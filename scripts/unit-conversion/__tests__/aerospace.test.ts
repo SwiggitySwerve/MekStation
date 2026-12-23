@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import cockpits from '../../../src/services/units/handlers/__tests__/fixtures/aerospace-cockpit-source.json';
+import cockpits from '../../../packages/engine/src/services/units/handlers/__tests__/fixtures/aerospace-cockpit-source.json';
 import fidelity from '../../__tests__/fixtures/blk_converter_fidelity.json';
 import mixed from '../../__tests__/fixtures/blk_mixed_chassis.json';
 import { aerospace, cockpitType } from '../families/aerospace';

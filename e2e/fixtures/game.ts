@@ -140,7 +140,7 @@ export async function getSelectedUnitId(page: Page): Promise<string | null> {
 }
 
 /**
- * The playable demo duel from src/engine/demoBattle.ts: two stock designs
+ * The playable demo duel from packages/engine/src/engine/demoBattle.ts: two stock designs
  * loaded from the unit catalog, fresh and undamaged.
  */
 export const DEMO_UNITS = {

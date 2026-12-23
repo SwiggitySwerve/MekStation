@@ -234,10 +234,10 @@ jobs:
       - name: Run CI-sized perf-sensitive simulation tests
         run: >-
           npx jest --selectProjects unit --ci --runInBand --runTestsByPath
-          src/simulation/__tests__/integration.test.ts
-          src/simulation/__tests__/simulation-combat-integration.test.ts
-          src/simulation/__tests__/swarm-pilot-skills-batch.test.ts
-          src/simulation/__tests__/swarm-throughput.test.ts
+          packages/engine/src/simulation/__tests__/integration.test.ts
+          packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
+          packages/engine/src/simulation/__tests__/swarm-pilot-skills-batch.test.ts
+          packages/engine/src/simulation/__tests__/swarm-throughput.test.ts
         env:
           SIMULATION_COUNT: '5'
           SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT: '10'
@@ -256,14 +256,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: >-
           npx jest --selectProjects unit --ci --runInBand --runTestsByPath
-          src/simulation/__tests__/simulation.test.ts
-          src/simulation/__tests__/scenarioGenerator.test.ts
-          src/lib/multiplayer/server/__tests__/fogOfWar.test.ts
-          src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts
-          src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts
+          packages/engine/src/simulation/__tests__/simulation.test.ts
+          packages/engine/src/simulation/__tests__/scenarioGenerator.test.ts
+          packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts
+          packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts
+          packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts
           src/__tests__/performance.test.tsx
           src/components/gameplay/__tests__/perfBudgets.test.tsx
-          src/replay-library/__tests__/storedBvRepair.cost.test.ts
+          packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts
         env:
           SIMULATION_PERF_ASSERTIONS: 'true'
           SIMULATION_COUNT: '10'
@@ -274,7 +274,7 @@ jobs:
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: >-
           npx jest --selectProjects unit --ci --runInBand --runTestsByPath
-          src/simulation/__tests__/integration.test.ts
+          packages/engine/src/simulation/__tests__/integration.test.ts
         env:
           SIMULATION_COUNT: '100'
           SIMULATION_PROFILE_AVG_GAME_BUDGET_MS: '4500'
@@ -295,9 +295,9 @@ jobs:
           --coverageReporters=text-summary
           --runInBand
           --runTestsByPath
-          src/simulation/__tests__/knownLimitations.test.ts
-          src/simulation/__tests__/simulation.test.ts
-          src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
+          packages/engine/src/simulation/__tests__/knownLimitations.test.ts
+          packages/engine/src/simulation/__tests__/simulation.test.ts
+          packages/engine/src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
           --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
           --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
           --collectCoverageFrom='packages/*/src/simulation/**/*.{ts,tsx}'

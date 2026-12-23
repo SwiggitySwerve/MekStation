@@ -212,11 +212,11 @@
           "id": "force-encounter-service-contracts",
           "tier": "core",
           "required": true,
-          "command": "npx jest --selectProjects unit --ci --runTestsByPath src/services/forces/__tests__/ForceService.test.ts src/services/encounter/__tests__/EncounterService.test.ts src/services/encounter/__tests__/encounterToGameSession.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath packages/server/src/services/forces/__tests__/ForceService.test.ts packages/server/src/services/encounter/__tests__/EncounterService.test.ts packages/play/src/services/encounter/__tests__/encounterToGameSession.test.ts --no-coverage",
           "evidence": [
-            "src/services/forces/__tests__/ForceService.test.ts",
-            "src/services/encounter/__tests__/EncounterService.test.ts",
-            "src/services/encounter/__tests__/encounterToGameSession.test.ts"
+            "packages/server/src/services/forces/__tests__/ForceService.test.ts",
+            "packages/server/src/services/encounter/__tests__/EncounterService.test.ts",
+            "packages/play/src/services/encounter/__tests__/encounterToGameSession.test.ts"
           ]
         }
       ],
@@ -298,11 +298,11 @@
           "id": "interactive-engine-agreement",
           "tier": "standard",
           "required": true,
-          "command": "npx jest --selectProjects unit --ci --runTestsByPath src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts src/engine/__tests__/InteractiveSession.movement.scenario.test.ts src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts packages/engine/src/engine/__tests__/InteractiveSession.movement.scenario.test.ts packages/engine/src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts --no-coverage",
           "evidence": [
-            "src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts",
-            "src/engine/__tests__/InteractiveSession.movement.scenario.test.ts",
-            "src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts"
+            "packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts",
+            "packages/engine/src/engine/__tests__/InteractiveSession.movement.scenario.test.ts",
+            "packages/engine/src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts"
           ]
         }
       ],
@@ -345,11 +345,11 @@
             "src/stores/campaign/__tests__/campaignBaySelectors.test.ts",
             "src/stores/campaign/__tests__/campaignBayActions.test.ts",
             "src/stores/campaign/__tests__/campaignCommandActions.test.ts",
-            "src/lib/campaign/processors/__tests__/salvageProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/repairQueueBuilderProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/acquisitionProcessor.test.ts",
-            "src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
+            "packages/play/src/lib/campaign/processors/__tests__/salvageProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/repairQueueBuilderProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/acquisitionProcessor.test.ts",
+            "packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
           ]
         },
         {
@@ -402,11 +402,11 @@
             "src/__tests__/unit/api/multiplayerMatchesFog.test.ts",
             "src/__tests__/unit/api/multiplayerSpectate.test.ts",
             "src/__tests__/integration/phase4Multiplayer.test.ts",
-            "src/lib/multiplayer/__tests__/turnOwnership.test.ts",
-            "src/lib/multiplayer/server/__tests__/ServerMatchHost.test.ts",
-            "src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts",
-            "src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
-            "src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts"
+            "packages/play/src/lib/multiplayer/__tests__/turnOwnership.test.ts",
+            "packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.test.ts",
+            "packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts",
+            "packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
+            "packages/server/src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts"
           ]
         }
       ],
@@ -443,9 +443,9 @@
           "id": "replay-determinism-contract",
           "tier": "core",
           "required": true,
-          "command": "npx jest --selectProjects unit --ci --runTestsByPath src/simulation/__tests__/replay-determinism.integration.test.ts --no-coverage",
+          "command": "npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts --no-coverage",
           "evidence": [
-            "src/simulation/__tests__/replay-determinism.integration.test.ts"
+            "packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts"
           ]
         },
         {
@@ -456,7 +456,7 @@
           "evidence": [
             "e2e/active-session-recovery.spec.ts",
             "src/stores/__tests__/useGameplayStore.recover.test.ts",
-            "src/engine/__tests__/InteractiveSession.recovery.test.ts"
+            "packages/engine/src/engine/__tests__/InteractiveSession.recovery.test.ts"
           ]
         }
       ],

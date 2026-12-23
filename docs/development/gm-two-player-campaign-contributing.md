@@ -4,16 +4,16 @@ How to change the GM plus two-player campaign authority path without inventing a
 
 ## Store boundaries and ports
 
-Match persistence is `IMatchStore`. Production is `DurableMatchStore` (SQLite). `InMemoryMatchStore` is for tests and must stay loud about non-durability (`src/lib/multiplayer/server/IMatchStore.ts`).
+Match persistence is `IMatchStore`. Production is `DurableMatchStore` (SQLite). `InMemoryMatchStore` is for tests and must stay loud about non-durability (`packages/play/src/lib/multiplayer/server/IMatchStore.ts`).
 
 Optional capabilities are structural flags — the methods exist or they do not:
 
-- `IViewerDeliveryStore` / `IViewerDeliveryAcknowledgementStore` on `IMatchStore` (`src/lib/multiplayer/server/IMatchStore.ts`).
-- Shared facade ports on both match and campaign stores (`src/lib/events/storeCapabilityPorts.ts`): `IEventHistoryBranchPort` (keyed by `IEventHistoryStreamRef`), `ICampaignSessionParticipantPort` (campaign / session / participant — never `matchId`), `IParticipantDeliveryCursorPort` (grant + viewer facts supplied on the ack call).
+- `IViewerDeliveryStore` / `IViewerDeliveryAcknowledgementStore` on `IMatchStore` (`packages/play/src/lib/multiplayer/server/IMatchStore.ts`).
+- Shared facade ports on both match and campaign stores (`packages/play/src/lib/events/storeCapabilityPorts.ts`): `IEventHistoryBranchPort` (keyed by `IEventHistoryStreamRef`), `ICampaignSessionParticipantPort` (campaign / session / participant — never `matchId`), `IParticipantDeliveryCursorPort` (grant + viewer facts supplied on the ack call).
 
 Guards: `hasViewerDeliveryStore`, `hasViewerDeliveryAcknowledgementStore`, `hasHistoryBranchStore`, `hasParticipantStore`, `hasDeliveryCursorStore`. Absence of a port is the pre-capability path; do not invent a default that papers over a missing store.
 
-`appendCommandBatch` is the authority write: identity, events, outbox, receipt, and head in one transaction (`src/lib/multiplayer/server/DurableMatchStore.ts`). Do not move the outbox insert after commit. Publication is a later drain of unpublished outbox rows.
+`appendCommandBatch` is the authority write: identity, events, outbox, receipt, and head in one transaction (`packages/server/src/lib/multiplayer/server/DurableMatchStore.ts`). Do not move the outbox insert after commit. Publication is a later drain of unpublished outbox rows.
 
 Zustand stores are projections, never authority (`openspec/changes/harden-gm-two-player-campaign-sessions/design.md`, D8).
 
@@ -23,10 +23,10 @@ Branch questions go through `IEventHistoryBranchPort` / `SQLiteEventHistoryBranc
 
 Rewind modules (combat stack):
 
-- Preview: `src/lib/multiplayer/server/history/GmCombatRewindPreview.ts` — non-mutating consult; same refusal vocabulary as commit, including `campaign-receipt-delivered`.
-- Commit: `src/lib/multiplayer/server/history/GmCombatRewindCommit.ts` — inbox read first, then correction lease, `createCorrectionCandidateBranch` at `baseRevision = targetRevision`, `verifyCandidatePath`, `deriveAndSealCandidateImpact`, `activateCandidateBranch`.
-- Activation: `src/lib/events/journal/EventHistoryActivation.ts` — prior branch superseded, candidate effective, supersession row, effective head, in one transaction.
-- Lineage projection: `src/lib/multiplayer/server/history/ViewerHistoryLineage.ts` — sibling `lineage` on timeline and export bodies; GM gets `reason` / `createdBy`, players do not.
+- Preview: `packages/server/src/lib/multiplayer/server/history/GmCombatRewindPreview.ts` — non-mutating consult; same refusal vocabulary as commit, including `campaign-receipt-delivered`.
+- Commit: `packages/server/src/lib/multiplayer/server/history/GmCombatRewindCommit.ts` — inbox read first, then correction lease, `createCorrectionCandidateBranch` at `baseRevision = targetRevision`, `verifyCandidatePath`, `deriveAndSealCandidateImpact`, `activateCandidateBranch`.
+- Activation: `packages/server/src/lib/events/journal/EventHistoryActivation.ts` — prior branch superseded, candidate effective, supersession row, effective head, in one transaction.
+- Lineage projection: `packages/play/src/lib/multiplayer/server/history/ViewerHistoryLineage.ts` — sibling `lineage` on timeline and export bodies; GM gets `reason` / `createdBy`, players do not.
 
 Do not patch current state or delete tail events (design D5). A delivered campaign receipt closes combat-only rewind. Coordinated post-receipt correction is a distinct command (design D6); task 17.2 is still open.
 

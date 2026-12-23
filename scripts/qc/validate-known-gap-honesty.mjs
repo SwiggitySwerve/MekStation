@@ -37,24 +37,24 @@ const defaultPaths = {
   ),
   knownLimitations: path.join(
     repoRoot,
-    locate(repoRoot, 'src/simulation/core/knownLimitations.ts'),
+    locate(repoRoot, 'packages/engine/src/simulation/core/knownLimitations.ts'),
   ),
   knownLimitationsDoc: path.join(
     repoRoot,
-    locate(repoRoot, 'src/simulation/known-limitations.md'),
+    locate(repoRoot, 'packages/engine/src/simulation/known-limitations.md'),
   ),
   combatScopeContract: path.join(
     repoRoot,
     locate(
       repoRoot,
-      'src/simulation/runner/__tests__/combatValidationScope.contract.test.ts',
+      'packages/engine/src/simulation/runner/__tests__/combatValidationScope.contract.test.ts',
     ),
   ),
   catalogTrapTest: path.join(
     repoRoot,
     locate(
       repoRoot,
-      'src/simulation/runner/__tests__/battlemechCombatCatalog.19.audits-known-limitation-traps-without-filtering-combat.fragment.ts',
+      'packages/engine/src/simulation/runner/__tests__/battlemechCombatCatalog.19.audits-known-limitation-traps-without-filtering-combat.fragment.ts',
     ),
   ),
   combatSuite: path.join(repoRoot, 'scripts', 'validate-combat-suite.mjs'),

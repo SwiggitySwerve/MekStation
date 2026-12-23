@@ -143,7 +143,7 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'Only seatUpdate (updateMatchSeats) calls the compare-and-swap primitive, so a concurrent writer is re-derived, not overwritten.',
     scope: ['src/'],
     pattern: /\.updateMatchMetaIf\s*\(/,
-    allow: ['src/lib/multiplayer/server/lobby/seatUpdate.ts'],
+    allow: ['packages/server/src/lib/multiplayer/server/lobby/seatUpdate.ts'],
   },
   {
     id: 'auto-release-rule-callers',
@@ -151,8 +151,8 @@ export const RULES: readonly IOwnershipRule[] = [
     scope: ['src/'],
     pattern: /\bisAutoReleasableSpectatorSeat\b/,
     allow: [
-      'src/lib/multiplayer/server/lobby/spectatorSeats.ts',
-      'src/lib/multiplayer/server/lobby/spectatorBootSweep.ts',
+      'packages/play/src/lib/multiplayer/server/lobby/spectatorSeats.ts',
+      'packages/server/src/lib/multiplayer/server/lobby/spectatorBootSweep.ts',
     ],
   },
   {
@@ -160,7 +160,9 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'The match store is process-global; construct it only in getDefaultMatchStore, never per request.',
     scope: ['src/', 'server.js', 'scripts/'],
     pattern: /\bnew\s+(DurableMatchStore|InMemoryMatchStore)\s*\(/,
-    allow: ['src/lib/multiplayer/server/getDefaultMatchStore.ts'],
+    allow: [
+      'packages/server/src/lib/multiplayer/server/getDefaultMatchStore.ts',
+    ],
   },
   {
     id: 'campaign-persistence-named-actions',
@@ -190,23 +192,31 @@ export const RULES: readonly IOwnershipRule[] = [
   {
     id: 'pause-frames-transport-only',
     why: 'MatchPaused/MatchResumed are transport snapshots: they never enter event types, replay schema packs or gameplay utils.',
-    scope: ['src/lib/events/', 'src/types/gameplay/', 'src/utils/gameplay/'],
+    scope: [
+      'src/lib/events/',
+      'packages/engine/src/types/gameplay/',
+      'src/utils/gameplay/',
+    ],
     pattern: /\b(MatchPaused|MatchResumed)\b/,
     allow: [],
   },
   {
     id: 'default-roller-seam',
     why: 'Seeded engine, server and simulation paths thread an injected roller; the Math.random default stays in its existing seams.',
-    scope: ['src/engine/', 'src/lib/multiplayer/server/', 'src/simulation/'],
+    scope: [
+      'packages/engine/src/engine/',
+      'src/lib/multiplayer/server/',
+      'src/simulation/',
+    ],
     pattern: /\bdefaultD6Roller\b/,
     allow: [
-      'src/engine/GameEngine.phases.ts',
-      'src/engine/legacyUnseededRecoveryD6Roller.ts',
+      'packages/engine/src/engine/GameEngine.phases.ts',
+      'packages/engine/src/engine/legacyUnseededRecoveryD6Roller.ts',
     ],
   },
   {
     id: 'retired-construction-tech-base-validation',
-    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in src/utils/techBaseValidation.ts.',
+    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in packages/engine/src/utils/techBaseValidation.ts.',
     scope: ['src/'],
     pattern:
       // A module specifier naming the retired file, or a new definition of one of its exports.
@@ -218,7 +228,7 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'Aerospace and capital weight class derivation has one owner, which the catalog converter calls too.',
     scope: ['src/'],
     pattern: /\bfunction\s+getAerospaceWeightClass\b/,
-    allow: ['src/utils/construction/aerospace/weightClass.ts'],
+    allow: ['packages/engine/src/utils/construction/aerospace/weightClass.ts'],
   },
   {
     id: 'vehicle-weight-class-owner',
@@ -226,7 +236,7 @@ export const RULES: readonly IOwnershipRule[] = [
     scope: ['src/', 'scripts/'],
     pattern:
       /\bfunction\s+getVehicleWeightClass\b|\b(?:const|let|var)\s+getVehicleWeightClass\s*[=:]/,
-    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/weightClass.ts'],
   },
   {
     id: 'vehicle-weight-class-bands',
@@ -237,27 +247,27 @@ export const RULES: readonly IOwnershipRule[] = [
       pattern: VEHICLE_CEILING_TABLE_PATTERN,
       gate: /\b(?:hover|vtol|wheeled|wige|tracked)\b/i,
     },
-    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/weightClass.ts'],
   },
   {
     id: 'small-support-vehicle-threshold',
     why: 'The small support-vehicle cut (under 5 t, EntityWeightClass) has one owner: isSmallSupportVehicle / getSupportVehicleSizeClass in engine.ts.',
     scope: [
-      'src/utils/construction/vehicle/',
-      'src/utils/construction/aerospace/',
+      'packages/engine/src/utils/construction/vehicle/',
+      'packages/engine/src/utils/construction/aerospace/',
       'src/services/units/',
       'src/stores/',
       'src/components/customizer/vehicle/',
     ],
     pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
-    allow: ['src/utils/construction/vehicle/engine.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/engine.ts'],
   },
   {
     id: 'vehicle-crew-formula',
     why: 'Vehicle crew (Compute.getFullCrewSize, ceil(tonnage / 15) for combat vehicles) has one owner: utils/construction/vehicle/crew.ts.',
     scope: ['src/'],
     pattern: /\btonnage\s*\/\s*15(?![\d.])/,
-    allow: ['src/utils/construction/vehicle/crew.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/crew.ts'],
   },
 ];
 
@@ -265,61 +275,65 @@ export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] 
   [
     {
       id: 'construction-run-mp-owner',
-      why: 'calculateRunMP has one owner in src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
+      why: 'calculateRunMP has one owner in packages/engine/src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateRunMP'],
-      allow: ['src/utils/construction/movementCalculations.ts'],
+      allow: ['packages/engine/src/utils/construction/movementCalculations.ts'],
     },
     {
       id: 'construction-walk-mp-owner',
-      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
+      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in packages/engine/src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateWalkMP', 'calculateEngineRating'],
-      allow: ['src/utils/construction/engineCalculations.ts'],
+      allow: ['packages/engine/src/utils/construction/engineCalculations.ts'],
     },
     {
       id: 'construction-gyro-weight-owner',
-      why: 'calculateGyroWeight has one owner in src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
+      why: 'calculateGyroWeight has one owner in packages/engine/src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateGyroWeight'],
-      allow: ['src/utils/construction/gyroCalculations.ts'],
+      allow: ['packages/engine/src/utils/construction/gyroCalculations.ts'],
     },
     {
       id: 'construction-armor-weight-owner',
-      why: 'calculateArmorWeight has one owner in src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
+      why: 'calculateArmorWeight has one owner in packages/engine/src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateArmorWeight'],
-      allow: ['src/utils/construction/armorCalculations/weight.ts'],
+      allow: [
+        'packages/engine/src/utils/construction/armorCalculations/weight.ts',
+      ],
     },
     {
       id: 'construction-franken-structure-owner',
-      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
+      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in packages/engine/src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
       scope: ['src/', 'scripts/'],
       symbols: [
         'calcFrankenStructure',
         'defaultFrankenTonnage',
         'calculateFrankenStructurePoints',
       ],
-      allow: ['src/utils/construction/structureCalculations.ts'],
+      allow: [
+        'packages/engine/src/utils/construction/structureCalculations.ts',
+      ],
     },
   ];
 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
   {
     id: 'gameplay-view-model-boundary',
-    why: 'Gameplay views render the view-model (src/types/**, src/stores/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
+    why: 'Gameplay views render the view-model (packages/engine/src/types/**, src/stores/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
     scope: ['src/components/gameplay/'],
     forbidden: [
-      'src/engine',
+      'packages/engine/src/engine',
       'src/simulation',
-      'src/utils/gameplay/gameSession*',
-      'src/utils/gameplay/gameState',
-      'src/utils/gameplay/gameEvents',
-      'src/utils/gameplay/gamePhaseTransitions',
-      'src/lib/combat/combatResolution',
+      'packages/engine/src/utils/gameplay/gameSession*',
+      'packages/engine/src/utils/gameplay/gameState',
+      'packages/engine/src/utils/gameplay/gameEvents',
+      'packages/engine/src/utils/gameplay/gamePhaseTransitions',
+      'packages/engine/src/lib/combat/combatResolution',
       'src/lib/combat/acar',
-      'src/lib/combat/baCombat',
-      'src/lib/combat/outcome/combatOutcome',
+      'packages/engine/src/lib/combat/baCombat',
+      'packages/engine/src/lib/combat/outcome/combatOutcome',
     ],
     exceptions: GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
   },

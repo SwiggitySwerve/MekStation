@@ -4,7 +4,7 @@ import { BREAKPOINTS as LAYOUT_BREAKPOINTS, TOUCH } from '@/constants/layout';
 
 /**
  * Tailwind-keyed breakpoints derived from the canonical layout constants.
- * @see src/constants/layout.ts
+ * @see packages/engine/src/constants/layout.ts
  */
 export const BREAKPOINTS = {
   sm: LAYOUT_BREAKPOINTS.SM,
@@ -53,7 +53,7 @@ export function useIsDesktop(): boolean {
 
 /**
  * WCAG 2.5.5 minimum touch target size in px.
- * @see src/constants/layout.ts
+ * @see packages/engine/src/constants/layout.ts
  */
 export const MIN_TOUCH_TARGET = TOUCH.MIN_TARGET_SIZE;
 

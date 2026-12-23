@@ -7,7 +7,7 @@ import {
   calculationStage,
   type CalculationUnit,
   type ICalculationStage,
-} from '../src/utils/validation/calculationAudit';
+} from '../packages/engine/src/utils/validation/calculationAudit';
 import { compareTerms, foldWeaponTerms, type IFigure } from './unit-bv-parity';
 import {
   STAGE_KEYS,

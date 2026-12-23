@@ -7,12 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { IScenarioPackQuarantine } from '../../e2e/scenario-packs/quarantine';
-import type { ManifestEntry } from '../../src/lib/scenarioPacks/packSchemas';
+import type { ManifestEntry } from '../../packages/play/src/lib/scenarioPacks/packSchemas';
 
 import {
   assertRunStatesEqual,
   type ComparableRunState,
-} from '../../src/lib/campaign/fastForward/invariants/comparableRunState';
+} from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
 
 export type GenesisClass =
   | 'flow-checkpoint'

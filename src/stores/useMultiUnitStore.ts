@@ -15,6 +15,13 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
 import {
+  MultiUnitState,
+  UnitTab,
+  UNIT_TEMPLATES,
+  IComponentSelections,
+  UnitTemplate,
+} from '@/stores/useMultiUnitStore.types';
+import {
   TechBaseMode,
   createDefaultComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
@@ -26,13 +33,6 @@ import {
   createComponentSelectionActions,
 } from './useMultiUnitStore.actions';
 import { createDefaultComponentSelections } from './useMultiUnitStore.helpers';
-import {
-  MultiUnitState,
-  UnitTab,
-  UNIT_TEMPLATES,
-  IComponentSelections,
-  UnitTemplate,
-} from './useMultiUnitStore.types';
 
 export type { MultiUnitState, UnitTab, UnitTemplate, IComponentSelections };
 export { UNIT_TEMPLATES, createDefaultComponentSelections };

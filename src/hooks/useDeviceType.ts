@@ -4,7 +4,7 @@ import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
 
 /**
  * Screen size breakpoints (in pixels)
- * @see src/constants/layout.ts
+ * @see packages/engine/src/constants/layout.ts
  */
 const BREAKPOINTS = {
   /** Mobile: < 768px */

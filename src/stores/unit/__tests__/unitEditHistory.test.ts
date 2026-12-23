@@ -1,3 +1,8 @@
+import {
+  getEditableUnitSnapshot,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/stores/unit/unitEditSnapshot';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { RulesLevel } from '@/types/enums/RulesLevel';
@@ -7,11 +12,6 @@ import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getUnitEditHistory, runUnitEditTransaction } from '../unitEditHistory';
-import {
-  getEditableUnitSnapshot,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '../unitEditSnapshot';
 import { createNewUnitStore, createUnitStore } from '../useUnitStore';
 
 const makeStore = () => {

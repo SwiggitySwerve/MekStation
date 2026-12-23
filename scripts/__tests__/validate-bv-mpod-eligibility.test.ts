@@ -1,11 +1,11 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
 import {
   getDefensiveEquipmentKind,
   isMechDefensiveEquipment,
-} from '../../src/utils/construction/battleValueEquipment';
-import { calculateUnitBV } from '../../src/utils/construction/mechBV/calculator';
-import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+} from '../../packages/engine/src/utils/construction/battleValueEquipment';
+import { calculateUnitBV } from '../../packages/engine/src/utils/construction/mechBV/calculator';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 import hachiwara from './fixtures/hachiwara-mpod.pinned.json';
 
 // MegaMek 48fcb2f64: BVCalculator.java:522-526,936-946 puts M-Pods in

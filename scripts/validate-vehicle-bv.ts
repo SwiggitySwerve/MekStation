@@ -35,14 +35,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { IVehicle } from '../src/types/unit/VehicleInterfaces';
-import type { IVehicleBVBreakdown } from '../src/utils/construction/vehicle/vehicleBV';
+import type { IVehicle } from '../packages/engine/src/types/unit/VehicleInterfaces';
+import type { IVehicleBVBreakdown } from '../packages/engine/src/utils/construction/vehicle/vehicleBV';
 
-import { calculateBattleValueForUnit } from '../src/utils/construction/battleValueCalculations';
+import { calculateBattleValueForUnit } from '../packages/engine/src/utils/construction/battleValueCalculations';
 import {
   contractUnitToBVUnit,
   type IContractBVSource,
-} from '../src/utils/construction/contractBVUnitAdapter';
+} from '../packages/engine/src/utils/construction/contractBVUnitAdapter';
 
 // =============================================================================
 // Report types

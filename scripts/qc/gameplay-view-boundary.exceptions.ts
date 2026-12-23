@@ -20,10 +20,10 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
   [
     {
       request: 'VM-R3',
-      why: 'The launcher takes IQuickResolveBattleConfig, which carries engine types (IAdaptedUnit, IGameEngineConfig), so it cannot move to src/types; needs a launch-side home that keeps adapted units out of the view.',
+      why: 'The launcher takes IQuickResolveBattleConfig, which carries engine types (IAdaptedUnit, IGameEngineConfig), so it cannot move to packages/engine/src/types; needs a launch-side home that keeps adapted units out of the view.',
       imports: {
         [`${G}/quickResolve/QuickResolveLauncher.tsx`]: [
-          'src/simulation/QuickResolveService',
+          'packages/engine/src/simulation/QuickResolveService',
         ],
       },
     },
@@ -32,10 +32,12 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
       why: 'Board read helpers hexTerrainFromGrid and computeMovementHeat live in engine/simulation runner modules; needs them in a projection home.',
       imports: {
         [`${G}/GameplayLayout.tsx`]: [
-          'src/engine/GameEngine.helpers',
-          'src/simulation/runner/phases/heatPhaseCalculations',
+          'packages/engine/src/engine/GameEngine.helpers',
+          'packages/engine/src/simulation/runner/phases/heatPhaseCalculations',
         ],
-        [`${G}/SpectatorView.logic.ts`]: ['src/engine/GameEngine.helpers'],
+        [`${G}/SpectatorView.logic.ts`]: [
+          'packages/engine/src/engine/GameEngine.helpers',
+        ],
       },
     },
     {
@@ -43,7 +45,7 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
       why: 'The session page lifecycle still drives combat resolution from the view tree until that orchestration moves to src/pages-modules/gameplay/.',
       imports: {
         [`${G}/pages/gameSession/GameSessionPage.lifecycle.ts`]: [
-          'src/lib/combat/combatResolution',
+          'packages/engine/src/lib/combat/combatResolution',
         ],
       },
     },

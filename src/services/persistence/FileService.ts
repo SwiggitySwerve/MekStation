@@ -6,19 +6,18 @@
  * @spec openspec/specs/persistence-services/spec.md
  */
 
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
-
-import { FileError } from '../common/errors';
+import { FileError } from '@/services/common/errors';
 import {
   IImportResult,
   IValidationResult,
   validResult,
   invalidResult,
   ValidationSeverity,
-} from '../common/types';
+} from '@/services/common/types';
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
 
 /**
  * File service interface

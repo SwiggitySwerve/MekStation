@@ -36,7 +36,7 @@
       "id": "module:construction",
       "kind": "module",
       "label": "BattleMech construction",
-      "ownerPath": "src/utils/construction"
+      "ownerPath": "packages/engine/src/utils/construction"
     },
     {
       "id": "module:combat",
@@ -557,7 +557,7 @@
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-src-services-encounter-tests-encounterservice-test-ts",
       "kind": "command",
-      "label": "npm test -- --watchAll=false --runTestsByPath src/services/encounter/__tests__/EncounterService.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath packages/server/src/services/encounter/__tests__/EncounterService.test.ts"
     },
     {
       "id": "command:npm-cmd-run-verify-qc-encounter-combat-continuity",
@@ -778,7 +778,7 @@
     {
       "id": "command:npx-cmd-jest-selectprojects-unit-ci-runtestsbypath-src-testing-tests-tactical-map-combat-scenari",
       "kind": "command",
-      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.combat-scenarios.test.ts src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage"
+      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.combat-scenarios.test.ts packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage"
     },
     {
       "id": "surface:isometric-rotatable-25d",
@@ -1049,7 +1049,7 @@
     {
       "id": "command:npx-cmd-jest-selectprojects-unit-ci-runtestsbypath-src-simulation-runner-tests-physicalweaponcat",
       "kind": "command",
-      "label": "npx jest --selectProjects unit --ci --runTestsByPath src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage"
+      "label": "npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage"
     },
     {
       "id": "surface:ejection-lifecycle-regression",
@@ -1276,7 +1276,7 @@
         "src/components/campaign/gm/GmCampaignInterventionControlPlane.tsx",
         "src/pages/gameplay/campaigns/[id]/gm-ledger.tsx",
         "e2e/gm-campaign-ledger-control-plane.spec.ts",
-        "src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts"
+        "packages/play/src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts"
       ]
     },
     {
@@ -1309,7 +1309,7 @@
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-src-lib-interventions-tests-gmcampaigninterventionimp",
       "kind": "command",
-      "label": "npm test -- --watchAll=false --runTestsByPath src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath packages/play/src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts"
     },
     {
       "id": "command:npm-cmd-run-qc-journeys-journey-contract-campaign-tier-standard",
@@ -1341,11 +1341,11 @@
         "scripts/qc/validate-gm-time-cascade-ledger.mjs",
         "scripts/__tests__/gm-time-cascade-qc.test.ts",
         "src/components/campaign/gm/GmCampaignInterventionControlPlane.tsx",
-        "src/lib/interventions/GmRosterRecoveryProjection.ts",
+        "packages/play/src/lib/interventions/GmRosterRecoveryProjection.ts",
         "e2e/gm-campaign-ledger-control-plane.spec.ts",
-        "src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts",
-        "src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
-        "src/lib/campaign/processors/__tests__/marketProcessors.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
+        "packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts",
         "2026-06-29 pilot recovery external effects are projected, displayed to the GM before approval, applied to roster state only after approval, and redacted from player logs."
       ]
     },
@@ -1383,7 +1383,7 @@
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-scripts-tests-gm-time-cascade-qc-test-ts-src-lib-inte",
       "kind": "command",
-      "label": "npm test -- --watchAll=false --runTestsByPath scripts/__tests__/gm-time-cascade-qc.test.ts src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts src/lib/campaign/processors/__tests__/processors.test.ts src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath scripts/__tests__/gm-time-cascade-qc.test.ts packages/play/src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts packages/play/src/lib/campaign/processors/__tests__/processors.test.ts packages/play/src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts"
     },
     {
       "id": "surface:multiplayer-coop-sync",
@@ -1478,7 +1478,7 @@
     {
       "id": "command:npm-cmd-test-watchall-false-runtestsbypath-src-simulation-tests-replay-determinism-integration-t",
       "kind": "command",
-      "label": "npm test -- --watchAll=false --runTestsByPath src/simulation/__tests__/replay-determinism.integration.test.ts"
+      "label": "npm test -- --watchAll=false --runTestsByPath packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts"
     },
     {
       "id": "surface:desktop-api-security",
@@ -1618,7 +1618,7 @@
         "Combat-state initialization tests now split shared fixtures from mech/vehicle, aero/proto, and infantry/battle-armor behavior suites; 16 focused tests pass, the gameState scanner slice reports 0 critical/high findings, and the raw scanner baseline drops to 1088.",
         "Post-combat runner phases now split PSR and heat resolution across focused PSR, heat accounting, heat lifecycle, and event helper modules; 158 focused PSR/heat tests and 83 catalog-contract tests pass, source refs are repinned, and the raw scanner baseline drops to 1083.",
         "Movement terrain skid modifier logic now uses a table-driven threshold lookup; 94 movement behavior tests and 58 terrain/BattleMech catalog-contract tests pass, and the raw scanner baseline drops to 1082.",
-        "Engine phase and AI dispatch now use early-return phase branches and focused AI phase helpers; 25 GameEngine/phase-loop tests, 37 interactive phase tests, and 139 movement/attack-projection engine tests pass, the src/engine code-smell critical slice clears, and the raw scanner baseline drops to 1079.",
+        "Engine phase and AI dispatch now use early-return phase branches and focused AI phase helpers; 25 GameEngine/phase-loop tests, 37 interactive phase tests, and 139 movement/attack-projection engine tests pass, the packages/engine/src/engine code-smell critical slice clears, and the raw scanner baseline drops to 1079.",
         "UnitHydration active-probe classification now uses ordered fallback predicates; 139 active-probe hydration, catalog, and critical-event tests pass, active-probe source refs are repinned, and the raw scanner baseline drops to 1078.",
         "SPA designation handoff now collects typed pilot designations through guard-return helpers; 166 focused SPA and pilot-modifier catalog tests pass, attacker SPA aggregation source refs are repinned, and the raw scanner baseline drops to 1077.",
         "Award store specific-event matching now uses a focused companion helper module with flat predicates; 40 award store tests pass with existing React act warnings, the stores code-smell critical slice clears, and the raw scanner baseline drops to 1074.",

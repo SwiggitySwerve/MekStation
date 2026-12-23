@@ -5,7 +5,7 @@
  * the duplicate action, SimulationRunner, CompendiumAdapter, forceSummary)
  * consumed unvalidated data. A cheap structural guard now runs on every cold
  * load; full `UnitContract` validation of the bundled corpus runs in CI
- * (`src/types/contracts/__tests__/unit.contract.test.ts`).
+ * (`packages/engine/src/types/contracts/__tests__/unit.contract.test.ts`).
  */
 
 import { CanonicalUnitService } from '@/services/units/CanonicalUnitService';

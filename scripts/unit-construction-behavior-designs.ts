@@ -7,7 +7,7 @@
  * authored explicitly to sit inside all unrelated legal bounds so each mutation
  * isolates a single construction property.
  */
-import type { IRawSerializedUnit } from '../src/services/units/unitLoaderService';
+import type { IRawSerializedUnit } from '../packages/engine/src/services/units/unitLoaderService';
 
 export type ProbeVariant =
   | 'baseline'
@@ -120,7 +120,7 @@ const MECH_DESIGN: IMechDesignSpec = {
   subtype: 'BattleMech',
   expectedHandler: 'UnitValidationOrchestrator',
   owner:
-    'src/services/validation/UnitValidationOrchestrator.ts validateUnit via src/utils/validation/mechValidationProjection.ts (VAL-UNIV-014)',
+    'packages/engine/src/services/validation/UnitValidationOrchestrator.ts validateUnit via packages/engine/src/utils/validation/mechValidationProjection.ts (VAL-UNIV-014)',
   invalidMutation: 'remove gyro on standard-cockpit BattleMech (VAL-BM-009)',
   designTons: 50,
   underweightDeltaTons: 5,
@@ -178,7 +178,7 @@ const PROTO_DESIGN: IBlkDesignSpec = {
   subtype: 'ProtoMek',
   expectedHandler: 'ProtoMechUnitHandler',
   owner:
-    'src/services/units/handlers/ProtoMechUnitHandler.ts validate -> src/utils/construction/protomech/validation.ts getProtoSourceConstructionErrors',
+    'packages/engine/src/services/units/handlers/ProtoMechUnitHandler.ts validate -> packages/engine/src/utils/construction/protomech/validation.ts getProtoSourceConstructionErrors',
   invalidMutation: 'head armor 10 exceeds 5 t Biped ProtoMek cap (4)',
   designTons: 5,
   underweightDeltaTons: 1,
@@ -243,7 +243,7 @@ const TANK_DESIGN: IBlkDesignSpec = {
   subtype: 'Tank',
   expectedHandler: 'VehicleUnitHandler',
   owner:
-    'src/services/units/handlers/VehicleUnitHandler.ts validate -> AbstractUnitTypeHandler.ts unitOverweightErrors',
+    'packages/engine/src/services/units/handlers/VehicleUnitHandler.ts validate -> AbstractUnitTypeHandler.ts unitOverweightErrors',
   invalidMutation: 'total armor 220 exceeds 50 t Tank maximum (215)',
   designTons: 50,
   underweightDeltaTons: 6,
@@ -297,7 +297,7 @@ const VTOL_DESIGN: IBlkDesignSpec = {
   subtype: 'VTOL',
   expectedHandler: 'VTOLUnitHandler',
   owner:
-    'src/services/units/handlers/VTOLUnitHandler.ts validate -> AbstractUnitTypeHandler.ts unitOverweightErrors',
+    'packages/engine/src/services/units/handlers/VTOLUnitHandler.ts validate -> AbstractUnitTypeHandler.ts unitOverweightErrors',
   invalidMutation: 'total armor 150 exceeds 30 t VTOL maximum (145)',
   designTons: 30,
   underweightDeltaTons: 6,
@@ -378,7 +378,7 @@ const SUPPORT_TANK_DESIGN: IBlkDesignSpec = {
   subtype: 'SupportTank',
   expectedHandler: 'SupportVehicleUnitHandler',
   owner:
-    'src/services/units/handlers/SupportVehicleUnitHandler.ts validate -> AbstractUnitTypeHandler.ts unitOverweightErrors',
+    'packages/engine/src/services/units/handlers/SupportVehicleUnitHandler.ts validate -> AbstractUnitTypeHandler.ts unitOverweightErrors',
   invalidMutation: 'BAR rating 12 outside legal 1..10 range',
   designTons: 50,
   underweightDeltaTons: 5,
@@ -428,7 +428,7 @@ const ASF_DESIGN: IBlkDesignSpec = {
   subtype: 'AeroSpaceFighter',
   expectedHandler: 'AerospaceUnitHandler',
   owner:
-    'src/services/units/handlers/AerospaceUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/AerospaceUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'heatsinks 5 below Aerospace Fighter minimum (10)',
   designTons: 50,
   underweightDeltaTons: 12,
@@ -501,7 +501,7 @@ const CONV_FIGHTER_DESIGN: IBlkDesignSpec = {
   subtype: 'ConvFighter',
   expectedHandler: 'ConventionalFighterUnitHandler',
   owner:
-    'src/services/units/handlers/ConventionalFighterUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/ConventionalFighterUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation:
     'year 3050 with Large Re-engineered Laser (intro 3115 > 3050 + 5)',
   designTons: 30,
@@ -569,7 +569,7 @@ const FWS_DESIGN: IBlkDesignSpec = {
   subtype: 'FixedWingSupport',
   expectedHandler: 'FixedWingSupportUnitHandler',
   owner:
-    'src/services/units/handlers/FixedWingSupportUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/FixedWingSupportUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'tonnage 205 exceeds Fixed-Wing Support maximum (200 t)',
   designTons: 50,
   underweightDeltaTons: 10,
@@ -632,7 +632,7 @@ const SMALL_CRAFT_DESIGN: IBlkDesignSpec = {
   subtype: 'SmallCraft',
   expectedHandler: 'SmallCraftUnitHandler',
   owner:
-    'src/services/units/handlers/SmallCraftUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/SmallCraftUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'zero crew quarters for 4 required crew',
   designTons: 150,
   underweightDeltaTons: 10,
@@ -697,7 +697,7 @@ const DROPSHIP_DESIGN: IBlkDesignSpec = {
   subtype: 'DropShip',
   expectedHandler: 'DropShipUnitHandler',
   owner:
-    'src/services/units/handlers/DropShipUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/DropShipUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'zero crew quarters for 10 required crew',
   designTons: 2000,
   underweightDeltaTons: 50,
@@ -758,7 +758,7 @@ const WARSHIP_DESIGN: IBlkDesignSpec = {
   subtype: 'WarShip',
   expectedHandler: 'WarShipUnitHandler',
   owner:
-    'src/services/units/handlers/WarShipUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/WarShipUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'officers 1 below required officer count (10) for 60 crew',
   designTons: 200000,
   underweightDeltaTons: 500,
@@ -815,7 +815,7 @@ const JUMPSHIP_DESIGN: IBlkDesignSpec = {
   subtype: 'JumpShip',
   expectedHandler: 'JumpShipUnitHandler',
   owner:
-    'src/services/units/handlers/JumpShipUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/JumpShipUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'officers 0 below required officer count (2) for 12 crew',
   designTons: 100000,
   underweightDeltaTons: 500,
@@ -870,7 +870,7 @@ const SPACE_STATION_DESIGN: IBlkDesignSpec = {
   subtype: 'SpaceStation',
   expectedHandler: 'SpaceStationUnitHandler',
   owner:
-    'src/services/units/handlers/SpaceStationUnitHandler.ts validate -> src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
+    'packages/engine/src/services/units/handlers/SpaceStationUnitHandler.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts validateAerospaceSource',
   invalidMutation: 'officers 0 below required officer count (2) for 12 crew',
   designTons: 50000,
   underweightDeltaTons: 500,
@@ -921,7 +921,7 @@ const BATTLE_ARMOR_DESIGN: IBlkDesignSpec = {
   subtype: 'BattleArmor',
   expectedHandler: 'BattleArmorUnitHandler',
   owner:
-    'src/services/units/handlers/BattleArmorUnitHandler.ts validate -> src/utils/construction/battlearmor/validation.ts validateBattleArmorSource',
+    'packages/engine/src/services/units/handlers/BattleArmorUnitHandler.ts validate -> packages/engine/src/utils/construction/battlearmor/validation.ts validateBattleArmorSource',
   invalidMutation: 'armor 11 per trooper exceeds Medium BA maximum (10)',
   designTons: 4,
   underweightDeltaTons: 2.7,
@@ -966,7 +966,7 @@ const INFANTRY_DESIGN: IBlkDesignSpec = {
   subtype: 'Infantry',
   expectedHandler: 'InfantryUnitHandler',
   owner:
-    'src/services/units/handlers/InfantryUnitHandler.ts validate -> src/utils/construction/infantry/validation.ts validateInfantrySource',
+    'packages/engine/src/services/units/handlers/InfantryUnitHandler.ts validate -> packages/engine/src/utils/construction/infantry/validation.ts validateInfantrySource',
   invalidMutation: 'squad_size 12 exceeds Foot Infantry maximum (10)',
   designTons: 0,
   underweightDeltaTons: 0,

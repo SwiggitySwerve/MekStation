@@ -4,13 +4,13 @@
  * - `vehicles/TestSupportVehicle`  `getWeightCeilingArmor` (provable, patchwork)
  * - `battlemechs/TestMek`          `getWeightCeilingGyro`  (half-integer domain)
  */
-import { BlkParserService } from '../src/services/conversion/BlkParserService';
-import { measureSupportVehicle } from '../src/services/units/handlers/supportRegistryMass';
-import { SupportVehicleUnitHandler } from '../src/services/units/handlers/SupportVehicleUnitHandler';
-import { GyroType } from '../src/types/construction/GyroType';
-import { computeFixedWingSupportWeight } from '../src/utils/construction/aerospace/fixedWingSupportWeight';
-import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../src/utils/construction/aerospace/fwsArmorIdentity';
-import { calculateGyroWeight } from '../src/utils/construction/gyroCalculations';
+import { BlkParserService } from '../packages/engine/src/services/conversion/BlkParserService';
+import { measureSupportVehicle } from '../packages/engine/src/services/units/handlers/supportRegistryMass';
+import { SupportVehicleUnitHandler } from '../packages/engine/src/services/units/handlers/SupportVehicleUnitHandler';
+import { GyroType } from '../packages/engine/src/types/construction/GyroType';
+import { computeFixedWingSupportWeight } from '../packages/engine/src/utils/construction/aerospace/fixedWingSupportWeight';
+import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../packages/engine/src/utils/construction/aerospace/fwsArmorIdentity';
+import { calculateGyroWeight } from '../packages/engine/src/utils/construction/gyroCalculations';
 import {
   applyJavaCeil,
   CEIL_TOLERANCE,
@@ -40,7 +40,7 @@ export interface ICeilingBlockerProbeOptions {
 // --- TestSupportVehicle :: getWeightCeilingArmor (patchwork) -----------------
 
 const GROUND_SV_PATCHWORK_OWNER =
-  'src/services/units/handlers/SupportVehicleUnitHandler.ts:199-209 parseTypeSpecificFields -> src/utils/construction/vehicle/supportWeight.ts:165-181 computeSupportVehicleWeight -> src/utils/construction/vehicle/supportPatchworkArmor.ts:384-499 extractSupportPatchworkArmor/computeSupportPatchworkArmorWeight';
+  'packages/engine/src/services/units/handlers/SupportVehicleUnitHandler.ts:199-209 parseTypeSpecificFields -> packages/engine/src/utils/construction/vehicle/supportWeight.ts:165-181 computeSupportVehicleWeight -> packages/engine/src/utils/construction/vehicle/supportPatchworkArmor.ts:384-499 extractSupportPatchworkArmor/computeSupportPatchworkArmorWeight';
 
 const APA_2_RAW = 2 / 12;
 const ABOVE_1T_MIXED_RAW = 18 / 16 + 1 / (16 * 1.12);
@@ -630,7 +630,7 @@ const GYRO_MULTIPLIERS: Readonly<Record<GyroType, number>> = {
 };
 
 const GYRO_OWNER =
-  'src/utils/construction/gyroCalculations.ts:22-38 calculateGyroWeight';
+  'packages/engine/src/utils/construction/gyroCalculations.ts:22-38 calculateGyroWeight';
 
 /** Probe `battlemechs/TestMek` `getWeightCeilingGyro` across every `GyroType`. */
 export function probeMekGyroCeiling(

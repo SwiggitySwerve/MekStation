@@ -3,10 +3,10 @@
  * history and dirty tracking, and are kept in the draft storage payload.
  */
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
+import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { createDefaultUnitState } from '../unitState';
 import { createUnitStore } from '../useUnitStore';
 
 function storeFor(configuration: MechConfiguration, tonnage: number) {

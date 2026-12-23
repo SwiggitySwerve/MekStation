@@ -29,7 +29,7 @@ on:
       - 'src/hooks/**'
       - 'src/services/**'
       - 'src/stores/**'
-      - 'src/types/**'
+      - 'packages/engine/src/types/**'
       - 'src/utils/**'
       - 'packages/*/src/constants/**'
       - 'packages/*/src/hooks/**'

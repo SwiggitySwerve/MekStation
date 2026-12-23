@@ -1,9 +1,9 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { EngineType } from '../../src/types/construction/EngineType';
-import { calculateOffensiveBVWithHeatTracking } from '../../src/utils/construction/battleValueHeatTracking';
-import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
-import { deriveBvHeatAndMovement } from '../../src/utils/construction/validate-bv-movement-derived';
+import { EngineType } from '../../packages/engine/src/types/construction/EngineType';
+import { calculateOffensiveBVWithHeatTracking } from '../../packages/engine/src/utils/construction/battleValueHeatTracking';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
+import { deriveBvHeatAndMovement } from '../../packages/engine/src/utils/construction/validate-bv-movement-derived';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

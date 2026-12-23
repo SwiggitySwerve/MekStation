@@ -178,7 +178,7 @@ src/services/core/types/BaseTypes.d.ts
 packages/*/src/services/core/types/BaseTypes.d.ts
 src/services/core/types/BaseTypes.d.ts.map
 packages/*/src/services/core/types/BaseTypes.d.ts.map
-src/services/core/types/BaseTypes.js
+packages/engine/src/services/core/types/BaseTypes.js
 src/services/core/types/BaseTypes.js.map
 packages/*/src/services/core/types/BaseTypes.js.map
 
@@ -249,7 +249,7 @@ storybook-static/
 
 
 # Simulation snapshots (keep directory, not files)
-src/simulation/__snapshots__/failed/*.json
+packages/engine/src/simulation/__snapshots__/failed/*.json
 
 # mm-data assets (fetched at build time from jsDelivr CDN)
 # These are CC-BY-NC-SA-4.0 licensed assets from MegaMek/mm-data

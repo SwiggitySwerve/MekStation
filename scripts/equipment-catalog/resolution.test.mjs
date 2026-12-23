@@ -3580,51 +3580,87 @@ async function capture(root, inputs) {
     );
     return { ok: true, status: 200, json: async () => read(file) };
   };
-  const bv = require(resolve(root, 'src/utils/construction/equipmentBV'));
-  const catalogsLoader = require(
-    resolve(root, 'src/utils/construction/equipmentBV/catalogLoader'),
+  const bv = require(
+    resolve(root, 'packages/engine/src/utils/construction/equipmentBV'),
   );
-  const { TechBase } = require(resolve(root, 'src/types/enums/TechBase'));
+  const catalogsLoader = require(
+    resolve(
+      root,
+      'packages/engine/src/utils/construction/equipmentBV/catalogLoader',
+    ),
+  );
+  const { TechBase } = require(
+    resolve(root, 'packages/engine/src/types/enums/TechBase'),
+  );
   const catalogs = require(
-    resolve(root, 'src/utils/construction/equipmentBVCatalogData'),
+    resolve(
+      root,
+      'packages/engine/src/utils/construction/equipmentBVCatalogData',
+    ),
   );
   const { getEquipmentRegistry } = require(
-    resolve(root, 'src/services/equipment/EquipmentRegistry'),
+    resolve(root, 'packages/engine/src/services/equipment/EquipmentRegistry'),
   );
   const { getEquipmentLoader } = require(
-    resolve(root, 'src/services/equipment/EquipmentLoaderService'),
+    resolve(
+      root,
+      'packages/engine/src/services/equipment/EquipmentLoaderService',
+    ),
   );
   const { EquipmentNameMapper } = require(
-    resolve(root, 'src/services/equipment/EquipmentNameMapper'),
+    resolve(root, 'packages/engine/src/services/equipment/EquipmentNameMapper'),
   );
   const { EquipmentNameResolver } = require(
-    resolve(root, 'src/services/conversion/EquipmentNameResolver'),
+    resolve(
+      root,
+      'packages/engine/src/services/conversion/EquipmentNameResolver',
+    ),
   );
   const conversion = new EquipmentNameResolver();
-  const aliases = require(resolve(root, 'src/services/equipment/aliases'));
+  const aliases = require(
+    resolve(root, 'packages/engine/src/services/equipment/aliases'),
+  );
   const patterns = require(
-    resolve(root, 'src/utils/construction/equipmentBV/normalizationPatterns'),
+    resolve(
+      root,
+      'packages/engine/src/utils/construction/equipmentBV/normalizationPatterns',
+    ),
   );
   const { getWeaponData } = require(
-    resolve(root, 'src/engine/adapters/CompendiumAdapter.weaponData'),
+    resolve(
+      root,
+      'packages/engine/src/engine/adapters/CompendiumAdapter.weaponData',
+    ),
   );
   const hydration = require(
-    resolve(root, 'src/simulation/runner/UnitHydrationCatalogLookup'),
+    resolve(
+      root,
+      'packages/engine/src/simulation/runner/UnitHydrationCatalogLookup',
+    ),
   );
   const { catalogWeaponStatsForEquipmentEntry } = require(
-    resolve(root, 'src/simulation/runner/UnitHydrationArtemis'),
+    resolve(root, 'packages/engine/src/simulation/runner/UnitHydrationArtemis'),
   );
   const printing = require(
     resolve(root, 'src/services/printing/recordsheet/equipmentUtils'),
   );
   const { getEquipmentLookupService } = require(
-    resolve(root, 'src/services/equipment/EquipmentLookupService'),
+    resolve(
+      root,
+      'packages/engine/src/services/equipment/EquipmentLookupService',
+    ),
   );
   const { restoreCriticalSlotEquipment } = require(
-    resolve(root, 'src/services/units/unitLoaderService/criticalSlotEquipment'),
+    resolve(
+      root,
+      'packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment',
+    ),
   );
   const { resolveEquipmentId } = require(
-    resolve(root, 'src/services/units/unitLoaderService/equipmentResolution'),
+    resolve(
+      root,
+      'packages/engine/src/services/units/unitLoaderService/equipmentResolution',
+    ),
   );
   const registry = getEquipmentRegistry();
   assert.equal(await registry.initialize(), 'ready');
@@ -4343,7 +4379,10 @@ if (process.argv.includes('--capture')) {
       const require = createRequire(resolve(process.cwd(), 'package.json'));
       require('tsx/cjs');
       const { getEquipmentEntry, resolveAmmoBV } = require(
-        resolve(process.cwd(), 'src/utils/construction/equipmentBV'),
+        resolve(
+          process.cwd(),
+          'packages/engine/src/utils/construction/equipmentBV',
+        ),
       );
       for (const name of [input, input.toUpperCase()]) {
         const entry = getEquipmentEntry(name);
@@ -4407,7 +4446,7 @@ if (process.argv.includes('--capture')) {
     const { parseCriticalSlotToken } = require(
       resolve(
         process.cwd(),
-        'src/services/units/unitLoaderService/equipmentResolution',
+        'packages/engine/src/services/units/unitLoaderService/equipmentResolution',
       ),
     );
     const bareName = (name) => parseCriticalSlotToken(name).lookupToken;

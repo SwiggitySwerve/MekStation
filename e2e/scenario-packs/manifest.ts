@@ -5,7 +5,7 @@
  * load so a malformed registry crashes any consumer immediately).
  *
  * Every entry is re-validated at module load against `manifestEntrySchema`
- * (`src/lib/scenarioPacks/packSchemas.ts`, task 2.1) — a hand-edited entry
+ * (`packages/play/src/lib/scenarioPacks/packSchemas.ts`, task 2.1) — a hand-edited entry
  * that drifts from the closed shape fails loud here, before any loader or
  * minter ever reads it. `MANIFEST_VERSION` below is asserted equal to the
  * pack library's own exported `MANIFEST_VERSION` constant by a guard test
@@ -21,7 +21,7 @@ import {
   manifestEntrySchema,
   MANIFEST_VERSION,
   type ManifestEntry,
-} from '../../src/lib/scenarioPacks/packSchemas';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
 
 /** Re-exported under the loader's own name (`scenarioPackLoading.ts` imports this type). */
 export type ScenarioPackManifestEntry = ManifestEntry;

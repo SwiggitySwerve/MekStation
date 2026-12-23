@@ -7,21 +7,20 @@
  *   - setSecondaryTurretType (no-op when disabled, TurretType.NONE disables)
  */
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
-
-import type { VehicleStore } from '../vehicleState';
+import type { VehicleStore } from '@/stores/vehicleState';
 
 import {
   setHasSecondaryTurretLogic,
   setSecondaryTurretTypeLogic,
   setTurretTypeLogic,
-} from '../useVehicleStore.actions';
+} from '@/stores/useVehicleStore.actions';
 import {
   createEmptyVehicleArmorAllocation,
   getTotalVehicleArmor,
-} from '../vehicleState';
+} from '@/stores/vehicleState';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 function makeState(overrides: Partial<VehicleStore> = {}): VehicleStore {
   return {

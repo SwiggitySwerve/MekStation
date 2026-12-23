@@ -27,7 +27,7 @@ describe('test groups a pull request leaves to main', () => {
 
   it('defers every group for an engine change and keeps the engine tests', () => {
     const groups = deferred.deferredGroups([
-      'src/utils/gameplay/toHit/calculate.ts',
+      'packages/engine/src/utils/gameplay/toHit/calculate.ts',
     ]);
     expect(groups).toEqual(Object.keys(deferred.GROUPS));
     const cut = testFiles.filter(deferred.deferredMatcher(groups.join(',')));

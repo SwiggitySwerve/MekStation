@@ -6,14 +6,14 @@
 
 Engineers touching any of the following modules should read this doc first:
 
-- `src/services/encounter/EncounterService.ts`
-- `src/engine/InteractiveSession.ts` and `src/engine/combatOutcomeBus.ts`
+- `packages/server/src/services/encounter/EncounterService.ts`
+- `packages/engine/src/engine/InteractiveSession.ts` and `packages/engine/src/engine/combatOutcomeBus.ts`
 - `src/stores/campaign/useCampaignStore.ts`
-- `src/lib/campaign/processors/postBattleProcessor.ts`
-- `src/lib/campaign/processors/salvageProcessor.ts`
-- `src/lib/campaign/processors/repairQueueBuilderProcessor.ts`
-- `src/lib/campaign/processors/contractProcessor.ts`
-- `src/lib/campaign/dailyBattleAuditBuilder.ts`
+- `packages/play/src/lib/campaign/processors/postBattleProcessor.ts`
+- `packages/play/src/lib/campaign/processors/salvageProcessor.ts`
+- `packages/play/src/lib/campaign/processors/repairQueueBuilderProcessor.ts`
+- `packages/play/src/lib/campaign/processors/contractProcessor.ts`
+- `packages/play/src/lib/campaign/dailyBattleAuditBuilder.ts`
 - `src/components/gameplay/pages/campaigns/dashboard/`
 - `src/pages/gameplay/games/[id]/review.tsx`
 

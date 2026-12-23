@@ -1371,7 +1371,9 @@ interface ISeatModule {
   ): Promise<ICampaignEvent<'CampaignSnapshotPublished'>>;
 }
 function seatModule(): ISeatModule {
-  return jest.requireActual('../campaignSyncTransportSeat') as ISeatModule;
+  return jest.requireActual(
+    '@/lib/campaign/coop/campaignSyncTransportSeat',
+  ) as ISeatModule;
 }
 function subscribeActive(matchId: string, onChange: () => void): () => void {
   const subscribe = (transportModule as unknown as Record<string, unknown>)

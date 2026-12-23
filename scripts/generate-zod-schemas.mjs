@@ -4,7 +4,7 @@
  *
  * Phase A schema-bridge generator. Reads each equipment-shape JSON Schema
  * under `public/data/equipment/_schema/` and emits a matching Zod module
- * under `src/types/contracts/generated/<name>.zod.ts`.
+ * under `packages/engine/src/types/contracts/generated/<name>.zod.ts`.
  *
  * Generated files are committed and never hand-edited. The companion
  * `--check` mode regenerates into a tmp directory and diffs against the
@@ -17,7 +17,7 @@
  * generated for completeness and consumed by PR-A2.
  *
  * Usage:
- *   node scripts/generate-zod-schemas.mjs           # write to src/types/contracts/generated
+ *   node scripts/generate-zod-schemas.mjs           # write to packages/engine/src/types/contracts/generated
  *   node scripts/generate-zod-schemas.mjs --check   # diff-only, no writes
  */
 
@@ -47,7 +47,10 @@ const __dirname = dirname(__filename);
 const REPO_ROOT = resolve(__dirname, '..');
 
 const SCHEMA_DIR = join(REPO_ROOT, 'public', 'data', 'equipment', '_schema');
-const OUTPUT_PATH = locate(REPO_ROOT, 'src/types/contracts/generated');
+const OUTPUT_PATH = locate(
+  REPO_ROOT,
+  'packages/engine/src/types/contracts/generated',
+);
 const OUTPUT_DIR = join(REPO_ROOT, OUTPUT_PATH);
 
 // PR-A1 ships only the weapon shape through to consumers; the other

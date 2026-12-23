@@ -1,0 +1,215 @@
+/**
+ * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-server/spec.md
+ */
+import { createHash } from 'node:crypto';
+
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
+
+import {
+  hasHistoryBranchStore,
+  isHistoryBranchStoreReady,
+} from '@/lib/events/storeCapabilityPorts';
+import {
+  hasMatchStreamRebuildReader,
+  type IMatchMeta,
+} from '@/lib/multiplayer/server/IMatchStore';
+import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+  type IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { logger } from '@/utils/logger';
+
+import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
+
+import { decideCommandBatch } from './ServerMatchHostDecision';
+import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority';
+
+/** Act only on the opponent identity selected by the shared activation rules. */
+function opposingActivation(session: IGameSession): string | null {
+  const state = session.currentState;
+  if (
+    state.status !== GameStatus.Active ||
+    ![
+      GamePhase.Movement,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    ].includes(state.phase)
+  )
+    return null;
+  const activeUnitId = getActivePhaseUnitId(session);
+  if (!activeUnitId) return null;
+  const side =
+    state.units[activeUnitId]?.side ??
+    session.units.find((unit) => unit.id === activeUnitId)?.side;
+  return side === GameSide.Opponent ? activeUnitId : null;
+}
+
+/**
+ * Release 4 alternates one activation at a time, so a decision that leaves
+ * the opponent's order choice or activation open would stall the turn. It
+ * is refused like any engine rejection instead of committing silently.
+ * Legacy battles keep their recorded behavior.
+ */
+function assertOpponentDecisionComplete(
+  after: IGameSession,
+  unitId: string | null,
+  pickingOrder: boolean,
+): void {
+  if (!after.currentState.sequencedTurns) return;
+  const open = pickingOrder
+    ? pendingInitiativeWinner(after) === GameSide.Opponent
+    : unitId !== null && getActivePhaseUnitId(after) === unitId;
+  if (open) throw new Error('opponent-decision-incomplete');
+}
+
+export function acceptedHead(ctx: IServerMatchHostIntentContext) {
+  const head =
+    hasHistoryBranchStore(ctx.store) && isHistoryBranchStoreReady(ctx.store)
+      ? ctx.store.readEffectiveHead({
+          streamType: 'match',
+          streamId: ctx.matchId,
+        })
+      : null;
+  const branchId = head?.branchId ?? 'main';
+  if (!isLivePathBranchId(branchId) && branchId !== ctx.servedBranchId) {
+    throw new Error('opponent-command-stale');
+  }
+  if (
+    hasMatchStreamRebuildReader(ctx.store) &&
+    ctx.store.readMatchStreamRebuild(ctx.matchId)
+  ) {
+    throw new Error('opponent-command-stale');
+  }
+  return [
+    branchId,
+    ctx.session.getSession().events.length,
+    head?.effectiveGeneration ?? 1,
+  ] as const;
+}
+
+/** Called only while ServerMatchHost holds its existing intent chain. */
+export async function driveCoopOpponent(input: {
+  readonly context: () => IServerMatchHostIntentContext;
+  readonly current: () => boolean;
+  readonly connected: (playerId: string) => boolean;
+  /** Whether every player who commands a unit is here; null if unknown. */
+  readonly crewConnected: () => boolean | null;
+  readonly bindCampaign: (sessionId: string) => Promise<void>;
+  readonly halt: () => void;
+}): Promise<readonly IServerMessage[]> {
+  const initial = input.context();
+  if (initial.closed || initial.isPaused || initial.rollbackBlockReason)
+    return [];
+  let meta: IMatchMeta;
+  try {
+    meta = await initial.store.getMatchMeta(initial.matchId);
+  } catch (cause) {
+    // An unknown engagement is not a failed mission command.
+    logger.warn('[CoopOpponentDriver] engagement lookup failed', cause);
+    return [];
+  }
+  if (!meta.coopMission || meta.coopCampaign || meta.status !== 'active')
+    return [];
+
+  const messages: IServerMessage[] = [];
+  try {
+    await input.bindCampaign(meta.coopMission.sessionId);
+    const participants =
+      meta.coopMission.deployingPlayerIds ??
+      meta.sideAssignments.map((side) => side.playerId);
+    const ready = () =>
+      input.current() &&
+      (input.crewConnected() ?? participants.every(input.connected));
+    // No timers and no phase-loop: at most this phase's remaining units.
+    for (
+      let left = initial.session.getSession().units.length;
+      left > 0 && ready();
+      left -= 1
+    ) {
+      const ctx = input.context();
+      if (ctx.closed || ctx.isPaused || ctx.rollbackBlockReason) break;
+      const unitId = opposingActivation(ctx.session.getSession());
+      // Release 4 waits on the initiative winner's order choice before any
+      // unit is active; the opponent's own pending choice is its work.
+      const pickingOrder =
+        pendingInitiativeWinner(ctx.session.getSession()) === GameSide.Opponent;
+      if (unitId === null && !pickingOrder) break;
+      const head = acceptedHead(ctx);
+      const identity = JSON.stringify([ctx.matchId, ...head, unitId]);
+      const digest = createHash('sha256').update(identity).digest('hex');
+      const intentId = `coop-ai:${digest}`;
+      const result = await commitJournalAuthorityCommand(
+        ctx,
+        {
+          playerId: 'server:coop-opponent',
+          intentId,
+        },
+        (deps) => {
+          // Recheck after the receipt await, immediately before synchronous
+          // DECIDE and the store's synchronous append transaction.
+          if (
+            !ready() ||
+            input.context().session !== ctx.session ||
+            JSON.stringify(acceptedHead(ctx)) !== JSON.stringify(head)
+          ) {
+            throw new Error('opponent-command-stale');
+          }
+          // The digest is public (match id, head, unit), so it seeds only the
+          // AI's choices. Dice come from the host's private source, whose
+          // capture returns a refused command's rolls like a player's.
+          // Without that source, refuse rather than roll from a seed.
+          if (deps.d6Roller == null)
+            throw new Error('opponent-dice-unavailable');
+          return decideCommandBatch(
+            ctx.session,
+            (scratch) => {
+              if (pickingOrder) {
+                // An automated initiative winner defers: the players lead.
+                scratch.advancePhase(GameSide.Player);
+              } else if (unitId !== null) {
+                scratch.runAITurn(GameSide.Opponent, unitId);
+              }
+              assertOpponentDecisionComplete(
+                scratch.getSession(),
+                unitId,
+                pickingOrder,
+              );
+            },
+            { ...deps, randomSeed: parseInt(digest.slice(0, 8), 16) },
+          );
+        },
+      );
+      messages.push(...result.messages);
+      if (result.recovery) input.halt();
+      if (
+        result.recovery ||
+        result.messages.some((message) => message.kind === 'Error') ||
+        input.context().session === ctx.session
+      )
+        break;
+    }
+  } catch (cause) {
+    // Infrastructure details and hidden AI inputs never become wire reasons.
+    const stale =
+      cause instanceof Error && cause.message === 'opponent-command-stale';
+    if (!stale) {
+      logger.error('[CoopOpponentDriver] command failed', cause);
+      input.halt();
+    }
+    const error = errorMessage(
+      initial.matchId,
+      stale ? 'STALE_BRANCH' : 'STORE_FAILURE',
+      stale ? 'opponent-command-stale' : 'opponent-command-unavailable',
+    );
+    initial.sendRefusal(error);
+    messages.push(error);
+  }
+  return messages;
+}

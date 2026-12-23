@@ -11,7 +11,7 @@
  * Honest scope: ViewerHistoryService (readHistory / readTimeline /
  * exportForViewer) has no HTTP routes yet. The browser cannot exercise
  * those application services. Their three-principal evidence lives in
- * src/lib/multiplayer/server/history/__tests__/ThreeContextPrivacyEvidence.test.ts
+ * packages/server/src/lib/multiplayer/server/history/__tests__/ThreeContextPrivacyEvidence.test.ts
  * over real SQLite + InMemoryEventJournal. There is also no production
  * write surface for private records, so this spec seeds no GM-private
  * payload; it scans structural leak indicators instead.

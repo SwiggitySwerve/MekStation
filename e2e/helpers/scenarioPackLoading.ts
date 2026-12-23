@@ -34,14 +34,14 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,
   encounterPackSchema,
   type CampaignPackPayload,
   type EncounterPackPayload,
-} from '../../src/lib/scenarioPacks/packSchemas';
-import { stampPackIds } from '../../src/lib/scenarioPacks/packStamping';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
+import { stampPackIds } from '../../packages/play/src/lib/scenarioPacks/packStamping';
+import { MATCH_LOG_DB_VERSION } from '../../src/lib/p2p/matchLogStorageSchema';
 import {
   getManifestEntry,
   type ScenarioPackManifestEntry,

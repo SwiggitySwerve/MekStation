@@ -347,7 +347,7 @@ test('generated technology sidecar contract agrees with its JSON Schema without 
   }
   const source = readFileSync(
     new URL(
-      '../../src/types/contracts/generated/technology-advancements.zod.ts',
+      '../../packages/engine/src/types/contracts/generated/technology-advancements.zod.ts',
       import.meta.url,
     ),
     'utf8',

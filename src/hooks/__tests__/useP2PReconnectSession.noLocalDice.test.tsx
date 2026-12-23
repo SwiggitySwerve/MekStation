@@ -27,6 +27,7 @@ jest.mock('@/lib/p2p/mirrorDiceRoller', () => ({
 import type { IGameSessionChannel } from '@/lib/p2p';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
+import { runHostThroughFirstTurn } from '@/engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { useP2PReconnectSession } from '@/hooks/useP2PReconnectSession';
 import * as mirrorDiceRoller from '@/lib/p2p/mirrorDiceRoller';
@@ -34,8 +35,6 @@ import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-
-import { runHostThroughFirstTurn } from '../../engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
 
 function makeChannel(matchId: string) {
   let replayCallback: Parameters<

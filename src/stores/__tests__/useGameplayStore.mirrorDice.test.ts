@@ -13,15 +13,14 @@ jest.mock('@/components/shared/Toast', () => ({
 }));
 
 import { toast } from '@/components/shared/Toast';
+import {
+  advanceHostToEndWithQueuedPsr,
+  makePsrFixtureHost,
+} from '@/engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { createMirrorDiceRoller } from '@/lib/p2p/mirrorDiceRoller';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GamePhase } from '@/types/gameplay';
-
-import {
-  advanceHostToEndWithQueuedPsr,
-  makePsrFixtureHost,
-} from '../../engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
 
 function adoptGuestAtEndWithQueuedPsr(): InteractiveSession {
   const host = makePsrFixtureHost();

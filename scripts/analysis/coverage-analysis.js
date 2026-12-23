@@ -78,18 +78,25 @@ function getCategory(filePath) {
   if (isIn(file, 'src/components/common')) return 'components/common';
   if (isIn(file, 'src/components/ui')) return 'components/ui';
   if (isIn(file, 'src/components')) return 'components/other';
-  if (isIn(file, 'src/services/construction')) return 'services/construction';
-  if (isIn(file, 'src/services/conversion')) return 'services/conversion';
-  if (isIn(file, 'src/services/equipment')) return 'services/equipment';
-  if (isIn(file, 'src/services/persistence')) return 'services/persistence';
-  if (isIn(file, 'src/services/units')) return 'services/units';
+  if (isIn(file, 'packages/engine/src/services/construction'))
+    return 'services/construction';
+  if (isIn(file, 'packages/engine/src/services/conversion'))
+    return 'services/conversion';
+  if (isIn(file, 'packages/engine/src/services/equipment'))
+    return 'services/equipment';
+  if (isIn(file, 'packages/server/src/services/persistence'))
+    return 'services/persistence';
+  if (isIn(file, 'packages/engine/src/services/units')) return 'services/units';
   if (isIn(file, 'src/services')) return 'services/other';
-  if (isIn(file, 'src/utils/construction')) return 'utils/construction';
-  if (isIn(file, 'src/utils/validation')) return 'utils/validation';
-  if (isIn(file, 'src/utils/serialization')) return 'utils/serialization';
-  if (isIn(file, 'src/utils/temporal')) return 'utils/temporal';
-  if (isIn(file, 'src/utils/physical')) return 'utils/physical';
-  if (isIn(file, 'src/utils/colors')) return 'utils/colors';
+  if (isIn(file, 'packages/engine/src/utils/construction'))
+    return 'utils/construction';
+  if (isIn(file, 'packages/engine/src/utils/validation'))
+    return 'utils/validation';
+  if (isIn(file, 'packages/engine/src/utils/serialization'))
+    return 'utils/serialization';
+  if (isIn(file, 'packages/engine/src/utils/temporal')) return 'utils/temporal';
+  if (isIn(file, 'packages/engine/src/utils/physical')) return 'utils/physical';
+  if (isIn(file, 'packages/engine/src/utils/colors')) return 'utils/colors';
   if (isIn(file, 'src/utils')) return 'utils/other';
   if (isIn(file, 'src/pages/api/units')) return 'pages/api/units';
   if (isIn(file, 'src/pages/api')) return 'pages/api';
@@ -323,12 +330,12 @@ coverageThreshold: {
     functions: 45,
     lines: 50
   },
-  './src/services/construction/': {
+  './packages/engine/src/services/construction/': {
     statements: 80,
     branches: 60,
     functions: 90
   },
-  './src/utils/construction/': {
+  './packages/engine/src/utils/construction/': {
     statements: 90,
     branches: 70,
     functions: 95

@@ -21,7 +21,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const campaignSyncPath = path.join(
   repoRoot,
-  locate(repoRoot, 'src/types/campaign/CampaignSync.ts'),
+  locate(repoRoot, 'packages/engine/src/types/campaign/CampaignSync.ts'),
 );
 const defaultScanRoots = locateAll(repoRoot, 'src').map((dir) =>
   path.join(repoRoot, dir),

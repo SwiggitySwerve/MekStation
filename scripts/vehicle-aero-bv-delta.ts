@@ -4,36 +4,36 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
 
-import type { IUnitValidateResult } from '../src/types/unit/UnitTypeHandler';
+import type { IUnitValidateResult } from '../packages/engine/src/types/unit/UnitTypeHandler';
 
-import { BlkParserService } from '../src/services/conversion/BlkParserService';
-import { getEquipmentLookupService } from '../src/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '../src/services/equipment/EquipmentRegistry';
-import { BattleArmorUnitHandler } from '../src/services/units/handlers/BattleArmorUnitHandler';
-import { InfantryUnitHandler } from '../src/services/units/handlers/InfantryUnitHandler';
+import { BlkParserService } from '../packages/engine/src/services/conversion/BlkParserService';
+import { getEquipmentLookupService } from '../packages/engine/src/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '../packages/engine/src/services/equipment/EquipmentRegistry';
+import { BattleArmorUnitHandler } from '../packages/engine/src/services/units/handlers/BattleArmorUnitHandler';
+import { InfantryUnitHandler } from '../packages/engine/src/services/units/handlers/InfantryUnitHandler';
 import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
-} from '../src/services/units/handlers/initializeHandlers';
-import { ProtoMechUnitHandler } from '../src/services/units/handlers/ProtoMechUnitHandler';
+} from '../packages/engine/src/services/units/handlers/initializeHandlers';
+import { ProtoMechUnitHandler } from '../packages/engine/src/services/units/handlers/ProtoMechUnitHandler';
 import {
   getUnitTypeRegistry,
   UnitTypeRegistry,
-} from '../src/services/units/UnitTypeRegistry';
-import { UnitContract } from '../src/types/contracts/generated/unit.zod';
-import { battleArmorBVTerms } from '../src/utils/construction/battlearmor/battleArmorBV';
-import { calculateBattleValueForUnit } from '../src/utils/construction/battleValueCalculations';
+} from '../packages/engine/src/services/units/UnitTypeRegistry';
+import { UnitContract } from '../packages/engine/src/types/contracts/generated/unit.zod';
+import { battleArmorBVTerms } from '../packages/engine/src/utils/construction/battlearmor/battleArmorBV';
+import { calculateBattleValueForUnit } from '../packages/engine/src/utils/construction/battleValueCalculations';
 import {
   calculateUnitBV as runtimeBV,
   type UnitData as RuntimeUnitData,
-} from '../src/utils/construction/bvAdapter';
+} from '../packages/engine/src/utils/construction/bvAdapter';
 import {
   contractUnitToBVUnit,
   type IContractBVSource,
-} from '../src/utils/construction/contractBVUnitAdapter';
-import { mechBVTerms } from '../src/utils/construction/mechBV/bvTrace';
-import { protoMechBVTerms } from '../src/utils/construction/protomech';
-import { withProtoMechNativeIndices } from '../src/utils/construction/protomech/nativeTraceEnrichment';
+} from '../packages/engine/src/utils/construction/contractBVUnitAdapter';
+import { mechBVTerms } from '../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { protoMechBVTerms } from '../packages/engine/src/utils/construction/protomech';
+import { withProtoMechNativeIndices } from '../packages/engine/src/utils/construction/protomech/nativeTraceEnrichment';
 import {
   buildDeltaReport,
   sourceKey,

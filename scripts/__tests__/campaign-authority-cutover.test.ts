@@ -2,7 +2,7 @@
  * The cutover CLI's argument contract (task 5.7, D10).
  *
  * The compositions themselves are proven in
- * `src/lib/campaign/authority/__tests__/campaignAuthorityCutoverOps.test.ts`.
+ * `packages/server/src/lib/campaign/authority/__tests__/campaignAuthorityCutoverOps.test.ts`.
  * What is proven HERE is the one thing only the CLI can get wrong: which
  * reviewed act it decides to run. A subcommand that fell through to a
  * default, or a missing id read as an empty campaign, would run the wrong

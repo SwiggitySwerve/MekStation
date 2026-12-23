@@ -25,7 +25,7 @@ import { create } from 'zustand';
  * are re-exported here so importers are unaffected.
  *
  * @see openspec/specs/campaign-unit-combat-state/spec.md
- * @see src/types/campaign/RosterUnitProjection.ts
+ * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
  * @see ./campaignRosterStore.types.ts
  * @see ./campaignRosterStore.helpers.ts
  */

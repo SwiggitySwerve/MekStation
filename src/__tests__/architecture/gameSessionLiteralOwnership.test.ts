@@ -28,17 +28,18 @@ import {
 const ROOT = process.cwd();
 const TEST_FILE =
   /(?:^|\/)(?:__tests__|__mocks__)\/|\.(?:test|spec|test-helpers)\.[cm]?[jt]sx?$/;
-const SESSION_TYPES = 'src/types/gameplay/GameSessionStateTypes.ts';
+const SESSION_TYPES =
+  'packages/engine/src/types/gameplay/GameSessionStateTypes.ts';
 const LOG_KEYS = new Set(['events', 'currentState']);
 const FAULT_SEAM = 'eventLogFault.test-helpers';
 
 /** `<file>#<enclosing function>`, the file by its `src/` path in any root. */
 const OWNER = new Set(
   [
-    'src/utils/gameplay/gameSessionCore.ts#createGameSession',
-    'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
-    'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
-    'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
+    'packages/engine/src/utils/gameplay/gameSessionCore.ts#createGameSession',
+    'packages/engine/src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
+    'packages/engine/src/utils/gameplay/gameSessionEvents.ts#appendEvent',
+    'packages/engine/src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
   ].map(srcPath),
 );
 
@@ -61,7 +62,7 @@ interface IAllowedBuilder {
 }
 
 const MATCH_PROJECTOR =
-  'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
+  'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
 
 const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
   'src/__fixtures__/gameplay/demoSession.ts#createDemoSession': {
@@ -111,14 +112,14 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       "{id:matchId,matchId,createdAt:'',updatedAt:'',config:SENTINEL_CONFIG,units:Object.freeze([]),events:Object.freeze([]),currentState:SENTINEL_STATE,}",
     ],
   },
-  'src/simulation/generator/ScenarioGenerator.ts#generate': {
+  'packages/engine/src/simulation/generator/ScenarioGenerator.ts#generate': {
     kind: 'production-follow-up',
     reason: 'simulation scenario: a hand-built initial state with an empty log',
     shapes: [
       '{id:`sim-${config.seed}`,createdAt:now,updatedAt:now,config:gameConfig,units:gameUnits,events:[],currentState:gameState,}',
     ],
   },
-  'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot': {
+  'packages/server/src/simulation/snapshot/SnapshotManager.ts#loadSnapshot': {
     kind: 'production-follow-up',
     reason:
       'simulation snapshot load: a hand-built state beside the saved events',
@@ -126,7 +127,7 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{id:`snapshot-${snapshot.seed}`,createdAt:snapshot.timestamp,updatedAt:snapshot.timestamp,config:gameConfig,units:[],events:snapshot.events,currentState:{gameId:`snapshot-${snapshot.seed}`,status:GameStatus.Active,turn:1,phase:GamePhase.Initiative,activationIndex:0,units:{},turnEvents:[],},}',
     ],
   },
-  'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
+  'packages/engine/src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
     {
       kind: 'production-follow-up',
       reason:
@@ -158,11 +159,11 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
  * three.
  */
 const PRODUCTION_FOLLOW_UPS = [
-  'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
-  'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
+  'packages/engine/src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
+  'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
-  'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
+  'packages/engine/src/simulation/generator/ScenarioGenerator.ts#generate',
+  'packages/server/src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
   'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
 const PRODUCTION_FOLLOW_UP_CEILING = 6;
@@ -362,11 +363,13 @@ describe('IGameSession literal ownership', () => {
       offendersOf(
         withLiteral(
           MATCH_PROJECTOR,
-          'src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+          'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
           '{...applyMatchEvent(matchId,state,event),events:[...state.events],currentState:state.currentState}',
         ),
       ),
-    ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:155']);
+    ).toEqual([
+      'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+    ]);
 
     // A second copy of a listed shape in the same function: one is exempt.
     const projectorShape = ALLOWED[MATCH_PROJECTOR]?.shapes[0] ?? '';
@@ -375,11 +378,13 @@ describe('IGameSession literal ownership', () => {
       offendersOf(
         withLiteral(
           MATCH_PROJECTOR,
-          'src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+          'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
           projectorShape,
         ),
       ),
-    ).toEqual(['src/lib/multiplayer/server/MatchSessionProjector.ts:160']);
+    ).toEqual([
+      'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+    ]);
 
     // A listed shape in another file, or in another function of the same file.
     for (const [key, at] of [
@@ -388,8 +393,8 @@ describe('IGameSession literal ownership', () => {
         'src/lib/multiplayer/server/OtherProjector.ts:1',
       ],
       [
-        'src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
-        'src/lib/multiplayer/server/MatchSessionProjector.ts:1',
+        'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
+        'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:1',
       ],
     ] as const)
       expect(offendersOf(withLiteral(key, at, projectorShape))).toEqual([at]);

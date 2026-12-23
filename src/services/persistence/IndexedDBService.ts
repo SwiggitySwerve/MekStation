@@ -6,12 +6,11 @@
  * @spec openspec/specs/persistence-services/spec.md
  */
 
+import { StorageError } from '@/services/common/errors';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-
-import { StorageError } from '../common/errors';
 
 export const DB_NAME = 'mekstation';
 export const DB_VERSION = 5; // Bumped for the legacy combat-state quarantine store

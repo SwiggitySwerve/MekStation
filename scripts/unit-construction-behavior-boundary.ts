@@ -9,7 +9,7 @@
  * - mass-legal `overLimit` mutation (+1 over limit) with domain-specific error
  *   attribution so unrelated rejections fail closed.
  */
-import type { IRawSerializedUnit } from '../src/services/units/unitLoaderService';
+import type { IRawSerializedUnit } from '../packages/engine/src/services/units/unitLoaderService';
 import type {
   BehaviorProbeStatus,
   CatalogCheckFn,

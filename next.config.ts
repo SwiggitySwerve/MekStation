@@ -123,8 +123,12 @@ const nextConfig = (phase: string): NextConfig => ({
   // (equipmentBVResolver.ts uses fs/path for catalog loading at runtime)
   turbopack: {
     resolveAlias: {
-      fs: { browser: './src/utils/construction/emptyModule.ts' },
-      path: { browser: './src/utils/construction/emptyModule.ts' },
+      fs: {
+        browser: './packages/engine/src/utils/construction/emptyModule.ts',
+      },
+      path: {
+        browser: './packages/engine/src/utils/construction/emptyModule.ts',
+      },
       ...productionHarnessAliases(phase === PHASE_PRODUCTION_BUILD, false),
     },
   },
@@ -213,8 +217,14 @@ const nextConfig = (phase: string): NextConfig => ({
     if (config.resolve) {
       const browserNodeAliases: Record<string, string> = !isServer
         ? {
-            fs: join(process.cwd(), 'src/utils/construction/emptyModule.ts'),
-            path: join(process.cwd(), 'src/utils/construction/emptyModule.ts'),
+            fs: join(
+              process.cwd(),
+              'packages/engine/src/utils/construction/emptyModule.ts',
+            ),
+            path: join(
+              process.cwd(),
+              'packages/engine/src/utils/construction/emptyModule.ts',
+            ),
           }
         : {};
       const e2eHarnessAliases = productionHarnessAliases(!dev, true);

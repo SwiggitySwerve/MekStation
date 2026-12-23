@@ -11,34 +11,34 @@
  */
 
 // Re-export common types and errors
-export * from './common';
+export * from '@/services/common';
 
 // Re-export persistence services
-export * from './persistence';
+export * from '@/services/persistence';
 
 // Re-export equipment services
-export * from './equipment';
+export * from '@/services/equipment';
 
 // Re-export unit services
-export * from './units';
+export * from '@/services/units';
 
 // Re-export construction services
-export * from './construction';
+export * from '@/services/construction';
 
 // Re-export conversion services
-export * from './conversion';
+export * from '@/services/conversion';
 
 // Re-export asset services
 export * from './assets';
 
 // Re-export pilot services
-export * from './pilots';
+export * from '@/services/pilots';
 
 // Re-export game resolution services
-export * from './game-resolution';
+export * from '@/services/game-resolution';
 
 export {
   initializeServices,
   services,
   shutdownServices,
-} from './serviceRegistry';
+} from '@/services/serviceRegistry';

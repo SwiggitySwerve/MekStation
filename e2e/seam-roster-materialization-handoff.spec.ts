@@ -68,7 +68,7 @@ interface ForceGetResponse {
 // roster store (`readLiveRosterSnapshot`,
 // `src/stores/campaign/useCampaignPersistenceStore.ts`) whose units
 // carry `unitRef` + `pilotId` — the SAME two fields
-// `rosterUnitsToForceUnits` (`src/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits.ts`)
+// `rosterUnitsToForceUnits` (`packages/play/src/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits.ts`)
 // reads to build each `PUT /api/forces/assignments/:id` body
 // (`unitId: unit.unitRef, pilotId: unit.pilotRef`,
 // `materializeCampaignMissionEncounter.ts:189-190`). Comparing the two

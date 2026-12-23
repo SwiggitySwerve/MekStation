@@ -20,14 +20,13 @@ import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics'
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
-import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
-
+import { getEditableUnitSnapshot } from '@/stores/unit/unitEditSnapshot';
 import {
   generateUnitId,
   type ISelectionMemory,
   type UnitState,
-} from '../unitState';
-import { getEditableUnitSnapshot } from './unitEditSnapshot';
+} from '@/stores/unitState';
+import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 
 function clonePlainValue<T>(value: T): T {
   if (Array.isArray(value)) {

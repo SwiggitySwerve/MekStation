@@ -1,8 +1,8 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { projectMechAmmoBVPools } from '../../src/utils/construction/battleValueAmmo';
-import { mechBVTerms } from '../../src/utils/construction/mechBV/bvTrace';
-import { calculatePhysicalBVTotal } from '../../src/utils/construction/validate-bv-physical-weapons';
+import { projectMechAmmoBVPools } from '../../packages/engine/src/utils/construction/battleValueAmmo';
+import { mechBVTerms } from '../../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { calculatePhysicalBVTotal } from '../../packages/engine/src/utils/construction/validate-bv-physical-weapons';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

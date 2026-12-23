@@ -1,8 +1,8 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { mechBVTerms } from '../../src/utils/construction/mechBV/bvTrace';
-import { buildMechBVWeapons } from '../../src/utils/construction/mechBV/weaponInputs';
-import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+import { mechBVTerms } from '../../packages/engine/src/utils/construction/mechBV/bvTrace';
+import { buildMechBVWeapons } from '../../packages/engine/src/utils/construction/mechBV/weaponInputs';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

@@ -5,7 +5,7 @@
  * lifecycles or multiplayer: it takes a `CommandAvailability`, a type this
  * layer already owns, and asserts that a refusing gate disables every
  * command WITH a reason. The posture-to-gate translation is tested in
- * `src/lib/multiplayer/__tests__/tacticalCommandGate.test.ts`, and the
+ * `packages/play/src/lib/multiplayer/__tests__/tacticalCommandGate.test.ts`, and the
  * wiring that joins them in `NetworkedGameSurface`.
  *
  * That split is deliberate. No component under `src/components/gameplay`

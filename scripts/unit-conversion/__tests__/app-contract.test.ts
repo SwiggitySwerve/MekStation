@@ -2,19 +2,19 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '../../../src/stores/vehicleState';
+import type { VehicleState } from '../../../packages/engine/src/stores/vehicleState';
 
+import { getEquipmentLookupService } from '../../../packages/engine/src/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
+import pinnedVehicles from '../../../packages/engine/src/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
+import { mapToVehicleState } from '../../../packages/engine/src/services/units/unitLoaderService/vehicleMapping';
+import { UnitContract } from '../../../packages/engine/src/types/contracts';
+import { Era } from '../../../packages/engine/src/types/temporal/Era';
+import { serializeCustomVehicleState } from '../../../packages/engine/src/utils/serialization/CustomUnitSerializer';
 import {
   calculateWeightBreakdown,
   validateStatusBarState,
 } from '../../../src/components/customizer/vehicle/VehicleStatusBar';
-import { getEquipmentLookupService } from '../../../src/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '../../../src/services/equipment/EquipmentRegistry';
-import pinnedVehicles from '../../../src/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
-import { mapToVehicleState } from '../../../src/services/units/unitLoaderService/vehicleMapping';
-import { UnitContract } from '../../../src/types/contracts';
-import { Era } from '../../../src/types/temporal/Era';
-import { serializeCustomVehicleState } from '../../../src/utils/serialization/CustomUnitSerializer';
 import infantryFixtures from '../../__tests__/fixtures/blk_infantry.json';
 import protomechFixtures from '../../__tests__/fixtures/protomechs.pinned.json';
 import { infantry } from '../families/infantry';
@@ -22,15 +22,18 @@ import { protomech } from '../families/protomech';
 import { vehicle } from '../families/vehicle';
 import { blkUnit } from './helpers';
 
-jest.mock('../../../src/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
+jest.mock(
+  '../../../packages/server/src/services/equipment/EquipmentFileReader',
+  () => ({
+    readJsonFile: async (file: string) =>
+      JSON.parse(
+        fs.readFileSync(
+          path.join(process.cwd(), 'public/data/equipment/official', file),
+          'utf8',
+        ),
       ),
-    ),
-}));
+  }),
+);
 
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();

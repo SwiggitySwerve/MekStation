@@ -6,30 +6,30 @@
  */
 import { z } from 'zod';
 
-import type { IBaseUnit } from '../src/types/unit/BaseUnitInterfaces';
+import type { IBaseUnit } from '../packages/engine/src/types/unit/BaseUnitInterfaces';
 import type { IReferenceIdentity } from './unit-bv-provenance';
 
-import { BlkParserService } from '../src/services/conversion/BlkParserService';
+import { BlkParserService } from '../packages/engine/src/services/conversion/BlkParserService';
 import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
-} from '../src/services/units/handlers/initializeHandlers';
-import { measureSupportVehicle } from '../src/services/units/handlers/supportRegistryMass';
+} from '../packages/engine/src/services/units/handlers/initializeHandlers';
+import { measureSupportVehicle } from '../packages/engine/src/services/units/handlers/supportRegistryMass';
 import {
   measureVehicleUnitWeight,
   measureVTOLUnitWeight,
-} from '../src/services/units/handlers/vehicleUnitHandlerWeight';
+} from '../packages/engine/src/services/units/handlers/vehicleUnitHandlerWeight';
 import {
   UnitLoaderService,
   type IRawSerializedUnit,
-} from '../src/services/units/unitLoaderService';
-import { getUnitTypeRegistry } from '../src/services/units/UnitTypeRegistry';
-import { getTotalAllocatedArmor } from '../src/stores/unitState';
+} from '../packages/engine/src/services/units/unitLoaderService';
+import { getUnitTypeRegistry } from '../packages/engine/src/services/units/UnitTypeRegistry';
+import { getTotalAllocatedArmor } from '../packages/engine/src/stores/unitState';
 import {
   getLocationSlotCount,
   getLocationsForConfig,
-} from '../src/types/construction/mechConfigHelpers';
-import { isProtoMech } from '../src/types/unit/PersonnelInterfaces';
+} from '../packages/engine/src/types/construction/mechConfigHelpers';
+import { isProtoMech } from '../packages/engine/src/types/unit/PersonnelInterfaces';
 import {
   isSupportVehicle,
   isVehicle,
@@ -37,18 +37,18 @@ import {
   type ISupportVehicle,
   type IVehicle,
   type IVTOL,
-} from '../src/types/unit/VehicleInterfaces';
+} from '../packages/engine/src/types/unit/VehicleInterfaces';
 import {
   getProtoArmorPoints,
   PROTO_CRITICAL_SLOT_COUNT,
-} from '../src/utils/construction/protomech';
-import { getProtoOverweightError } from '../src/utils/construction/protomech/validation';
+} from '../packages/engine/src/utils/construction/protomech';
+import { getProtoOverweightError } from '../packages/engine/src/utils/construction/protomech/validation';
 import {
   readUnitTechnology,
   toCompoundTechLevel,
-} from '../src/utils/construction/unitTechnology';
-import { getBlkVerifierCriticalSlots } from '../src/utils/construction/verifierSlotCapacity';
-import { constructionWeightErrors } from '../src/utils/validation/nativeConstructionMass';
+} from '../packages/engine/src/utils/construction/unitTechnology';
+import { getBlkVerifierCriticalSlots } from '../packages/engine/src/utils/construction/verifierSlotCapacity';
+import { constructionWeightErrors } from '../packages/engine/src/utils/validation/nativeConstructionMass';
 import {
   buildDeltaReport,
   FAMILIES,

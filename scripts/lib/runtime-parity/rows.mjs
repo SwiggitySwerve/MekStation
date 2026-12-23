@@ -301,7 +301,7 @@ const vehicleIssue = z.strictObject({
 
 const vehicleLoadBlock = z.strictObject({
   observed: vehicleObservation,
-  /** numericTerms(vehicleBVTerms(breakdown)) (src/utils/construction/vehicle/bvTrace.ts), names unchanged. */
+  /** numericTerms(vehicleBVTerms(breakdown)) (packages/engine/src/utils/construction/vehicle/bvTrace.ts), names unchanged. */
   terms,
   issues: z.array(vehicleIssue),
   /** The BV (and optional cost) the real vehicle preview hands to the record-sheet renderer; null = not captured. */

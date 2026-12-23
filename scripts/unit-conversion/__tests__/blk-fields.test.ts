@@ -5,7 +5,7 @@ import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import type { BlkTags } from '../source';
 
-import pinnedQuirks from '../../../src/services/conversion/__tests__/fixtures/weaponQuirks.pinned.json';
+import pinnedQuirks from '../../../packages/engine/src/services/conversion/__tests__/fixtures/weaponQuirks.pinned.json';
 import {
   appendWeaponQuirk,
   barArmorFields,
