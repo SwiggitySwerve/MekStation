@@ -1,0 +1,310 @@
+/**
+ * The way back from `dataExport.ts`. An export is untrusted input: it is
+ * unpacked into a staging folder, laid out like the data folder, and every
+ * part is checked there. Nothing of the player's is touched here; `dataSwap.ts`
+ * puts the staged files in place.
+ */
+import * as fs from 'fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import * as path from 'path';
+
+import { APP_FILE, assertIntact, SIDECAR } from './dataExport';
+import {
+  DAMAGED_ZIP,
+  extractZipEntry,
+  IZipEntry,
+  readZipEntries,
+} from './zipFile';
+
+/** Where an export's databases go, relative to the app's user data folder. */
+export const MAIN_DB = path.join('data', 'mekstation.db');
+export const MATCHES_DB = path.join('matches', 'multiplayer-matches.db');
+export const OLDER_MATCHES = /^pre-update-matches(-\d+)?$/;
+
+export interface IStoredCounts {
+  readonly customUnits: number;
+  readonly campaigns: number;
+  readonly pilots: number;
+  readonly forces: number;
+  readonly encounters: number;
+  readonly matches: number;
+}
+
+export interface IDatabaseVersions {
+  /** Highest migration the main database records; 0 without one. */
+  readonly main: number;
+  /** Highest `user_version` of the match databases; 0 without one. */
+  readonly matches: number;
+}
+
+export interface IStagedImport {
+  readonly appVersion: string;
+  readonly exportedAt: string;
+  /** What the export holds as the page's browser storage. */
+  readonly browserData: string;
+  readonly counts: IStoredCounts;
+}
+
+export interface IStageImportOptions {
+  /** Says why databases of these versions cannot be opened, or null. */
+  readonly versionRefusal: (
+    versions: IDatabaseVersions,
+  ) => Promise<string | null>;
+  /** Free bytes on the disk that holds `staging`. */
+  readonly freeBytes?: (staging: string) => Promise<number>;
+}
+
+/** Names inside `staging`. */
+export const STAGED_FILES = 'new';
+export const STAGED_SETTINGS = 'settings.json';
+export const STAGED_BROWSER_DATA = 'browser-data.json';
+const STAGED_INFO = 'export-info.json';
+
+const TEXT_ENTRIES = [STAGED_INFO, STAGED_BROWSER_DATA, STAGED_SETTINGS];
+
+/**
+ * Unpacks an export into `staging` and checks it. On any refusal the staging
+ * folder is removed and the error says why in words for the player.
+ */
+export async function stageImport(
+  zip: string,
+  staging: string,
+  { versionRefusal, freeBytes = diskFree }: IStageImportOptions,
+): Promise<IStagedImport> {
+  await fs.rm(staging, { recursive: true, force: true });
+  // The data folder is replaced even when the export holds nothing for it.
+  await fs.mkdir(path.join(staging, STAGED_FILES, 'data'), {
+    recursive: true,
+    mode: 0o700,
+  });
+  try {
+    const entries = await readZipEntries(zip);
+    const targets = plannedTargets(entries);
+    const needed = entries.reduce((sum, entry) => sum + entry.size, 0);
+    const free = await freeBytes(staging);
+    if (needed > free) {
+      throw new Error(
+        `There is not enough free disk space. The export unpacks to ${megabytes(needed)} and ${megabytes(free)} are free.`,
+      );
+    }
+    for (const [entry, target] of targets) {
+      const file = path.join(staging, target);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await extractZipEntry(zip, entry, file);
+    }
+
+    const info = await readJson(path.join(staging, STAGED_INFO));
+    if (info.format !== 'mekstation-export') throw new Error(DAMAGED_ZIP);
+    if (info.formatVersion !== 1) {
+      throw new Error(
+        'This export was made by a newer version of MekStation. Update MekStation to import it.',
+      );
+    }
+    await readJson(path.join(staging, STAGED_SETTINGS));
+    await readJson(path.join(staging, STAGED_BROWSER_DATA));
+
+    const files = path.join(staging, STAGED_FILES);
+    for (const [, target] of targets) {
+      const file = path.join(staging, target);
+      if (file.endsWith('.db') && !isUserFile(files, file)) {
+        checkDatabase(file);
+      } else if (isUserFile(files, file) && (await isDatabase(file))) {
+        throw new Error(DAMAGED_ZIP);
+      }
+    }
+    const refusal = await versionRefusal(await databaseVersions(files));
+    if (refusal) throw new Error(refusal);
+
+    return {
+      appVersion: String(info.appVersion),
+      exportedAt: String(info.exportedAt),
+      browserData: await fs.readFile(
+        path.join(staging, STAGED_BROWSER_DATA),
+        'utf8',
+      ),
+      counts: await countStored(files),
+    };
+  } catch (error) {
+    await fs.rm(staging, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+/**
+ * Where each entry is unpacked to, relative to the staging folder. Only the
+ * names an export writes are accepted, so none can leave that folder or take
+ * the place of a database or of one of the app's own files.
+ */
+function plannedTargets(
+  entries: readonly IZipEntry[],
+): ReadonlyMap<IZipEntry, string> {
+  const targets = new Map<IZipEntry, string>();
+  const taken = new Set<string>();
+  for (const entry of entries) {
+    const target = targetFor(entry.name);
+    const key = target?.toLowerCase();
+    if (!target || !key || taken.has(key)) {
+      throw new Error(
+        `The file holds "${entry.name}", which a MekStation export never does.`,
+      );
+    }
+    taken.add(key);
+    targets.set(entry, target);
+  }
+  for (const name of TEXT_ENTRIES) {
+    if (!taken.has(name)) throw new Error(DAMAGED_ZIP);
+  }
+  return targets;
+}
+
+function targetFor(name: string): string | null {
+  if (TEXT_ENTRIES.includes(name)) return name;
+  if (name === 'databases/mekstation.db') {
+    return path.join(STAGED_FILES, MAIN_DB);
+  }
+  if (name === 'databases/multiplayer-matches.db') {
+    return path.join(STAGED_FILES, MATCHES_DB);
+  }
+  const older = /^databases\/older-matches\/([1-9]\d{0,5})\.db$/.exec(name);
+  if (older) {
+    return path.join(
+      STAGED_FILES,
+      `pre-update-matches-${older[1]}`,
+      'multiplayer-matches.db',
+    );
+  }
+  const parts = name.split('/');
+  if (parts.shift() !== 'files' || parts.length === 0) return null;
+  // No empty, dot or dot-dot part, and nothing a file system reads otherwise
+  // (a drive or stream, a trailing dot or space, a Windows device name).
+  const unsafe = (part: string): boolean =>
+    part === '' ||
+    /[\\:\x00-\x1f]|[. ]$/.test(part) ||
+    /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part);
+  const relative = parts.join('/');
+  const last = parts[parts.length - 1].toLowerCase();
+  if (
+    parts.some(unsafe) ||
+    parts[0].toLowerCase() === '.metadata' ||
+    APP_FILE.test(relative.toLowerCase()) ||
+    SIDECAR.test(last) ||
+    /^mekstation\.db$/i.test(relative)
+  ) {
+    return null;
+  }
+  return path.join(STAGED_FILES, 'data', ...parts);
+}
+
+/** A file of the player's in the data folder, as opposed to a database. */
+function isUserFile(files: string, file: string): boolean {
+  const relative = path.relative(files, file);
+  return relative.startsWith(`data${path.sep}`) && relative !== MAIN_DB;
+}
+
+function checkDatabase(file: string): void {
+  let database: DatabaseSync | null = null;
+  try {
+    database = new DatabaseSync(file, { readOnly: true });
+    assertIntact(database);
+  } catch {
+    throw new Error('A database in the export is damaged.');
+  } finally {
+    database?.close();
+  }
+}
+
+async function isDatabase(file: string): Promise<boolean> {
+  const handle = await fs.open(file, 'r');
+  try {
+    const { buffer } = await handle.read(Buffer.alloc(16), 0, 16, 0);
+    return buffer.toString('latin1') === 'SQLite format 3\0';
+  } finally {
+    await handle.close();
+  }
+}
+
+async function readJson(file: string): Promise<Record<string, unknown>> {
+  try {
+    const value: unknown = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (value && typeof value === 'object') {
+      return value as Record<string, unknown>;
+    }
+  } catch {
+    // Reported below in the player's words.
+  }
+  throw new Error(DAMAGED_ZIP);
+}
+
+/** Reads one number from a database, or 0 without the file or the table. */
+function readNumber(file: string, table: string | null, sql: string): number {
+  let database: DatabaseSync;
+  try {
+    database = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+  } catch {
+    return 0;
+  }
+  try {
+    const hasTable =
+      table === null ||
+      database
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(table);
+    if (!hasTable) return 0;
+    return Number(Object.values(database.prepare(sql).get() ?? {})[0] ?? 0);
+  } finally {
+    database.close();
+  }
+}
+
+/** Every match database under a data root: the current one and older ones. */
+async function matchDatabases(root: string): Promise<string[]> {
+  const older = (await fs.readdir(root).catch(() => []))
+    .filter((name) => OLDER_MATCHES.test(name))
+    .map((name) => path.join(root, name, 'multiplayer-matches.db'));
+  return [path.join(root, MATCHES_DB), ...older];
+}
+
+async function databaseVersions(root: string): Promise<IDatabaseVersions> {
+  return {
+    main: readNumber(
+      path.join(root, MAIN_DB),
+      'migrations',
+      'SELECT MAX(version) FROM migrations',
+    ),
+    matches: Math.max(
+      0,
+      ...(await matchDatabases(root)).map((file) =>
+        readNumber(file, null, 'PRAGMA user_version'),
+      ),
+    ),
+  };
+}
+
+/** What a data folder (or a staged one) holds, for the player to compare. */
+export async function countStored(root: string): Promise<IStoredCounts> {
+  const count = (file: string, table: string) =>
+    readNumber(file, table, `SELECT COUNT(*) FROM ${table}`);
+  const main = path.join(root, MAIN_DB);
+  return {
+    customUnits: count(main, 'custom_units'),
+    campaigns: count(main, 'campaigns'),
+    pilots: count(main, 'pilots'),
+    forces: count(main, 'forces'),
+    encounters: count(main, 'encounters'),
+    matches: (await matchDatabases(root)).reduce(
+      (sum, file) => sum + count(file, 'mp_matches'),
+      0,
+    ),
+  };
+}
+
+async function diskFree(folder: string): Promise<number> {
+  const { bavail, bsize } = await fs.statfs(folder);
+  return bavail * bsize;
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.ceil(bytes / 1_000_000)} MB`;
+}

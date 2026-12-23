@@ -255,6 +255,14 @@
       "patterns": ["/gameplay/miniatures"],
       "proofTests": ["e2e/miniature-workshop.spec.ts"],
       "reason": "The miniature workshop renders a build-time catalog with model controls, so a focused spec owns its identity, controls and no-live-game checks rather than the shared shell proof."
+    },
+    {
+      "label": "desktop data restore",
+      "patterns": ["/data-restore"],
+      "proofTests": [
+        "src/components/settings/__tests__/DesktopSettingsDialog.data.test.tsx"
+      ],
+      "reason": "A bare page only the desktop app loads, between moving an import's files and showing the app. It has no shell, and in a browser it goes straight home."
     }
   ],
   "knownGapRoutes": [],
