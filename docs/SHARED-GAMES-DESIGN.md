@@ -1,0 +1,107 @@
+# Shared games between devices (proposal)
+
+Status: proposal of 23 December 2026. Nothing here is built. The owner's words are in [Owner decisions](OWNER-DECISIONS.md#campaign-and-shared-play).
+
+## What it should do
+
+- Any device can start a game. Others join it.
+- Every device keeps the whole record of the game and can replay what its player may see.
+- All devices agree on what happened, and notice when they do not.
+- A device that was away catches up in a moment, from whichever device is there. The one that started the game is only the first place to ask.
+- A game master (GM) leads. The GM is not one of the players.
+- Players' devices may carry hidden information, but cannot read it until the GM shows it.
+
+## The idea in short
+
+A game is one numbered list of events, as it already is today. The GM's device is the only one that adds to the list. Every device keeps a copy of the list and passes it on. Hidden parts travel in locked boxes; the GM holds the keys and gives a key to a player when that player may see what is inside.
+
+So one device _decides_, but no device is needed to _remember_.
+
+## The record
+
+Each entry holds:
+
+- its number, and a fingerprint of the entry before it, so that nothing can be removed or changed unnoticed;
+- the open part, which everyone reads;
+- sealed parts, each with a label that names its key but not its contents;
+- a fingerprint of the open state after the event, so that devices can compare results;
+- the GM's signature.
+
+Dice are part of the event, as today. Nobody rolls again during a replay.
+
+The first entry names the game's version, rules, catalog fingerprint, GM and players. A device with another version is told so before it joins, not after its battle has drifted.
+
+## Giving an order
+
+1. A player's device signs the order and sends it, directly or through another player.
+2. The GM's device checks it with the same engine, rolls, and adds the resulting events.
+3. All devices receive the new entries, check number, fingerprint and signature, and apply them.
+
+An order carries its own id, so sending it twice does nothing the second time.
+
+## Hidden information
+
+- Each secret (where a unit is, what it is, a sealed choice) is locked with its own key.
+- A unit that is seen and then lost again gets a new key. An old key never opens later news.
+- "Reveal" is an ordinary event: the GM adds the key for the players who may now see it. This fits the owner's rule that information appears step by step as things are revealed.
+- A key can be given to one player, a side, or everyone.
+- After the battle the GM can release all keys. Then everyone can replay the full battle.
+- The GM sends one sealed parcel of a fixed size for each phase. Otherwise the number and size of the boxes would tell a player how many hidden units moved.
+
+**What this does not protect.** The GM's device knows everything and is trusted. A player who hands over keys cannot be stopped. That is acceptable among people who know each other. Proofs that work without trusting anyone exist, but they are heavy and still experimental.
+
+## Catching up
+
+A device says how far its list goes and the fingerprint at the end. Any other device sends what is missing. Every entry proves itself, so it does not matter who sent it. When the lists disagree, both devices go back to the last entry they share, and the GM's signature settles which one continues.
+
+For a long campaign a device can start from a signed snapshot and fetch the older entries later. A replay is only offered for the part a device really holds.
+
+## When the GM's device is gone
+
+- The players keep the record and can replay it. The game waits; nobody can add to it.
+- The GM opens the game on another device with a recovery key and takes the record, sealed parts included, from any player.
+- The GM can hand the lead to another person with a signed entry.
+
+## A game without a game master
+
+Two friends who only want a battle have no GM. One device then runs an automatic referee: it follows the rules, shows its owner no secrets, and leads the record. Its owner could still cheat with enough effort. Without fog of war nothing is hidden, so nothing changes.
+
+## How devices find each other
+
+- At home the first device shows a short code and an address. Others type or scan it.
+- That device then introduces the others, and they also talk to each other directly.
+- Playing over the internet needs an introduction service or a private network, and stays under [Later](OPEN-WORK.md#later).
+
+A browser that opens the game from another computer's plain `http` address has no built-in encryption functions. The locks and signatures therefore need a small JavaScript library that works everywhere, for example the noble libraries. That is a new dependency.
+
+## What exists and what is missing
+
+| Part                                         | Today                                                                  |
+| -------------------------------------------- | ---------------------------------------------------------------------- |
+| Numbered events with dice, exact replay      | Works                                                                  |
+| Sending the missing events after a reconnect | Works, only from the server; a peer version exists but is switched off |
+| Deciding what each viewer may see            | Partly built; fog of war is refused because it is not complete         |
+| A replay from an incomplete view             | Missing, and the hardest part                                          |
+| Fingerprint chain, signatures, sealed parts  | Missing                                                                |
+| Comparing states between devices             | Partly built on the server                                             |
+| Joining from another computer                | Refused; the server answers only its own machine                       |
+| GM as a role of its own                      | Works for campaigns; a co-op battle treats the GM as a player          |
+
+## Order of work
+
+Each step is useful by itself.
+
+1. **One record.** Chain and sign the events, name the version in the first entry, compare states. One computer, no visible change.
+2. **Join from another computer at home.** The GM's device answers the local network, only for people with the code. No hidden information yet.
+3. **Every device remembers.** Each keeps the record, replays it, and helps others catch up. The game survives a restart of any device.
+4. **Views.** Each player's device plays correctly from what it may know. Fog of war opens on this.
+5. **Locked boxes.** Sealed parts, keys and reveals. The GM's device can be replaced from the players' copies.
+6. **Referee** for games without a GM.
+
+Step 1 changes how battles are stored. Old battles stay readable as they are and are not signed afterwards.
+
+## Questions for the owner
+
+1. May a battle without a GM use the automatic referee on one player's device?
+2. Are all secrets released after a battle, or does the GM decide each time?
+3. If the GM's device disappears during a battle, should the game wait, or may the players finish it without the GM?
