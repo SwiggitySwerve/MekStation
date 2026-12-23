@@ -101,7 +101,6 @@ function battleLog(
           side: sides[i],
           position: { q: 0, r: i === 0 ? -2 : 2 },
           fullUnit: readCatalogUnit(files[i]),
-          aiWeapons: unit.weapons,
           gunnery: 2,
           piloting: 5,
           sourceUnit: session.units[i],

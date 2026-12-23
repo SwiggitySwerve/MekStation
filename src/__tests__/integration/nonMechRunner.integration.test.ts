@@ -306,7 +306,6 @@ it('hydrates both native families and records the same native construction in Ga
         side: GameSide.Player,
         position: { q: 0, r: 0 },
         fullUnit: { ...load(ref), unitRef: ref },
-        aiWeapons: [],
       },
     ]),
   );

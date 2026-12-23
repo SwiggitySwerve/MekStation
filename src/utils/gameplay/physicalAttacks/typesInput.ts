@@ -30,6 +30,7 @@ export interface IPhysicalAttackInput {
   readonly hexesMoved?: number;
   readonly heat?: number;
   readonly hasTSM?: boolean;
+  readonly hasIndustrialTSM?: boolean;
   readonly isUnderwater?: boolean;
   /**
    * Source-backed Terrain Master: Frogman physical to-hit gate. MegaMek

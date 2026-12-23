@@ -23,6 +23,8 @@ export interface IPhysicalAttackContext {
   readonly pilotingSkill: number;
   /** Triple-strength myomer installed on the attacker. */
   readonly hasTSM?: boolean;
+  /** Industrial triple-strength myomer installed on the attacker. */
+  readonly hasIndustrialTSM?: boolean;
   /** True when the physical attack is occurring in water. */
   readonly isUnderwater?: boolean;
   /** Attacker water depth for source-backed Frogman physical to-hit relief. */

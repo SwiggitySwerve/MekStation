@@ -57,6 +57,8 @@ export interface IAttackerArcContext {
    */
   readonly composedTwist?: Facing | null;
   readonly prone?: boolean;
+  /** This 'Mech's torso does not turn at all (`torsoTwistRange` is 0). */
+  readonly torsoFixed?: boolean;
   readonly unitType?: string | null;
   readonly tokenUnitType?: TokenUnitType | null;
   readonly combatStateKind?: string | null;
@@ -91,6 +93,22 @@ const MECH_TORSO_TWIST_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
   'lam',
 ]);
 
+/**
+ * How many hexsides a 'Mech can turn its torso from its facing. No Torso Twist
+ * turns none. A four-legged 'Mech turns none without Extended Torso Twist and
+ * one with it (`QuadMek.java:251-265`). Any other 'Mech turns one, or two with
+ * the quirk.
+ */
+export function torsoTwistRange(
+  unit: Pick<IUnitGameState, 'isQuad' | 'unitQuirks'>,
+): 0 | 1 | 2 {
+  const quirks = unit.unitQuirks ?? [];
+  if (quirks.includes('no_twist')) return 0;
+  const extended = quirks.includes('ext_twist');
+  if (unit.isQuad) return extended ? 1 : 0;
+  return extended ? 2 : 1;
+}
+
 function normalizeArcFacing(facing: Facing): Facing {
   return (((Math.trunc(facing) % 6) + 6) % 6) as Facing;
 }
@@ -119,6 +137,7 @@ export function attackerArcContextFromUnitState(
     torsoTwist: unit.torsoTwist,
     composedTwist: options?.composedTwist,
     prone: unit.prone === true,
+    ...(torsoTwistRange(unit) === 0 ? { torsoFixed: true } : {}),
     unitType: unit.unitType ?? options?.unitType,
     combatStateKind: unit.combatState?.kind,
   };
@@ -143,15 +162,16 @@ export function attackerArcContextFromToken(
 
 /**
  * Whether this attacker can apply BattleMech torso twist (`secondaryFacing`).
- * Prone Meks and non-Mech represented families stay anchored to primary facing.
+ * Prone Meks, fixed torsos and non-Mech represented families stay anchored to
+ * primary facing.
  */
 export function attackerSupportsTorsoTwist(
   attacker: Pick<
     IAttackerArcContext,
-    'prone' | 'unitType' | 'tokenUnitType' | 'combatStateKind'
+    'prone' | 'torsoFixed' | 'unitType' | 'tokenUnitType' | 'combatStateKind'
   >,
 ): boolean {
-  if (attacker.prone === true) return false;
+  if (attacker.prone === true || attacker.torsoFixed === true) return false;
   if (attacker.combatStateKind) return false;
   if (attacker.tokenUnitType !== undefined && attacker.tokenUnitType !== null) {
     return attacker.tokenUnitType === TokenUnitType.Mech;
@@ -186,6 +206,7 @@ export function resolveAttackerTorsoFacing(
     | 'torsoTwist'
     | 'composedTwist'
     | 'prone'
+    | 'torsoFixed'
     | 'unitType'
     | 'tokenUnitType'
     | 'combatStateKind'
@@ -414,15 +435,21 @@ export function isTargetInAttackerTorsoFrontArc(
   attacker: IAttackerArcContext,
   targetPosition: IHexCoordinate,
 ): boolean {
-  return (
-    determineArc(
-      {
-        unitId: attacker.unitId ?? '_attacker',
-        coord: attacker.position,
-        facing: resolveAttackerTorsoFacing(attacker),
-        prone: attacker.prone === true,
-      },
-      targetPosition,
-    ).arc === 'front'
-  );
+  return attackerTorsoArcTo(attacker, targetPosition) === 'front';
+}
+
+/** The arc of the attacker's torso facing that a hex lies in. */
+export function attackerTorsoArcTo(
+  attacker: IAttackerArcContext,
+  targetPosition: IHexCoordinate,
+): ReturnType<typeof determineArc>['arc'] {
+  return determineArc(
+    {
+      unitId: attacker.unitId ?? '_attacker',
+      coord: attacker.position,
+      facing: resolveAttackerTorsoFacing(attacker),
+      prone: attacker.prone === true,
+    },
+    targetPosition,
+  ).arc;
 }

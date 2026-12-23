@@ -41,7 +41,6 @@ it('separates pure helper support from missing runner/application plumbing', () 
       'critical-prevention-edge-explosion-application',
       'dermal-armor-head-hit-pilot-damage-suppression',
       'dfa-miss-bioware-pilot-damage-avoidance',
-      'eagle-eyes-active-probe-range-application',
       'eagle-eyes-minefield-detonation-application',
       'edge-application',
       'edge-head-hit-reroll-application',

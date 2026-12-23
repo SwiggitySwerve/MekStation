@@ -98,7 +98,6 @@ const INTEGRATED_RESOLVER_SPA_ASSIGNMENT_EXCEPTIONS: Readonly<
   'nightwalker-light-movement-application': ['tm_nightwalker'],
   'dfa-miss-bioware-pilot-damage-avoidance': ['dermal_armor', 'tsm_implant'],
   'dermal-armor-head-hit-pilot-damage-suppression': ['dermal_armor'],
-  'eagle-eyes-active-probe-range-application': ['eagle_eyes'],
   'env-specialist-light-physical-to-hit-application': ['env_specialist'],
   'env-specialist-light-ranged-to-hit-application': ['env_specialist'],
   'env-specialist-fog-ranged-to-hit-application': ['env_specialist'],

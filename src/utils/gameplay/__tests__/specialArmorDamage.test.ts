@@ -14,7 +14,6 @@ import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.set
 import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
 import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDamageApplication';
 import { resolveWeaponHit as resolveRunnerWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
-import { hydrateMovementCapabilityFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   FiringArc,
@@ -522,7 +521,7 @@ describe('special armor: units from the catalog', () => {
   it('takes one MP off the run of a unit with hardened legs', () => {
     const capabilities = [
       toMovementCapability(adaptUnitFromData(titan)),
-      hydrateMovementCapabilityFromFullUnit(titan)!,
+      toMovementCapability(adaptUnitFromData(titan)),
     ];
 
     for (const capability of capabilities) {

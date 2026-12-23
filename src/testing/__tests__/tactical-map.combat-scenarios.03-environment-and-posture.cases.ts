@@ -12,18 +12,17 @@ describe('tactical map combat scenarios', () => {
         ...input.session,
         currentState: {
           ...currentState,
-          electronicWarfare: {
-            ecmSuites: [
-              {
-                type: 'guardian',
-                mode: 'ecm',
-                operational: true,
-                entityId: target.id,
-                teamId: String(target.side),
-                position: target.position,
-              },
-            ],
-            activeProbes: [],
+          units: {
+            ...currentState.units,
+            [target.id]: {
+              ...target,
+              ecmSuites: [
+                {
+                  type: 'guardian' as const,
+                  sourceEquipmentId: 'ISGuardianECMSuite',
+                },
+              ],
+            },
           },
         },
       },

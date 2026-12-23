@@ -20,7 +20,6 @@ import { DENSE_FOREST } from '@/constants/scenario/mapPresets';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -31,18 +30,10 @@ import atlas from '../../../public/data/units/battlemechs/2-star-league/standard
 import { BotPlayer } from '../ai/BotPlayer';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  type IHydratedUnitData,
-} from '../runner/UnitHydration';
+import { type IHydratedUnitData } from '../runner/UnitHydration';
 import { SnapshotManager } from '../snapshot/SnapshotManager';
 
 const fullUnit = atlas as unknown as IFullUnit;
-const aiWeapons = hydrateAIWeaponsFromFullUnit(
-  fullUnit,
-  buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES),
-);
 const FLAGS = ['tacops_grappling'];
 
 function config(seed: number): ISimulationConfig {
@@ -65,7 +56,6 @@ function hydration(): ReadonlyMap<string, IHydratedUnitData> {
         side,
         position: { q: 0, r: 0 },
         fullUnit,
-        aiWeapons,
         gunnery: 4,
         piloting: 5,
       });

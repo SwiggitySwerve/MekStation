@@ -55,7 +55,6 @@ export function hydratedC3Unit(
       equipment,
       ...(abilities !== undefined ? { abilities } : {}),
     },
-    aiWeapons: [],
     gunnery: 3,
     piloting: 4,
   };

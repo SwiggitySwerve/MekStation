@@ -7,7 +7,10 @@ import {
   IHexGrid,
 } from '@/types/gameplay';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
-import { getECMProtectedFlag } from '@/utils/gameplay/electronicWarfare';
+import {
+  getECMProtectedFlag,
+  electronicWarfareFromUnits,
+} from '@/utils/gameplay/electronicWarfare';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { type ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
@@ -324,16 +327,14 @@ function targetEcmProtectedForWeaponAttack(options: {
   readonly targetId: string;
   readonly attackerNow: IGameState['units'][string];
   readonly targetNow: IGameState['units'][string];
-}): boolean | undefined {
-  return options.currentState.electronicWarfare
-    ? getECMProtectedFlag(
-        options.attackerNow.position,
-        options.attackerNow.side as string,
-        options.unitId,
-        options.targetNow.position,
-        options.targetNow.side as string,
-        options.targetId,
-        options.currentState.electronicWarfare,
-      )
-    : undefined;
+}): boolean {
+  return getECMProtectedFlag(
+    options.attackerNow.position,
+    options.attackerNow.side as string,
+    options.unitId,
+    options.targetNow.position,
+    options.targetNow.side as string,
+    options.targetId,
+    electronicWarfareFromUnits(options.currentState.units),
+  );
 }

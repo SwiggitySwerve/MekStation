@@ -24,7 +24,6 @@ import type {
   IIndirectFireForwardObserverPayload,
   IIndirectFireSpotterSelectedPayload,
 } from '@/types/gameplay/IndirectFireInterfaces';
-import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
 import {
   Facing,
@@ -204,19 +203,6 @@ it('suppresses Artemis IV cluster bonus when target ECM covers direct fire', () 
     attackerWeapon: artemisLRM,
     attackerOverrides: { gunnery: 0 },
   });
-  const electronicWarfare: IElectronicWarfareState = {
-    ecmSuites: [
-      {
-        type: 'guardian',
-        mode: 'ecm',
-        operational: true,
-        entityId: 'opponent-ecm',
-        teamId: GameSide.Opponent,
-        position: { q: 10, r: 0 },
-      },
-    ],
-    activeProbes: [],
-  };
 
   const noEcmEvents = runPhase({
     ...noEcmScenario,
@@ -226,7 +212,21 @@ it('suppresses Artemis IV cluster bonus when target ECM covers direct fire', () 
   });
   const ecmEvents = runPhase({
     ...ecmScenario,
-    state: { ...ecmScenario.state, electronicWarfare },
+    state: {
+      ...ecmScenario.state,
+      units: {
+        ...ecmScenario.state.units,
+        'opponent-1': {
+          ...ecmScenario.state.units['opponent-1'],
+          ecmSuites: [
+            {
+              type: 'guardian' as const,
+              sourceEquipmentId: 'ISGuardianECMSuite',
+            },
+          ],
+        },
+      },
+    },
     grid: makeClearGrid(),
     random: new SequenceRandom([6, 6, 1, 2, 1, 1]),
     botPlayer: new ScriptedAttackAI(artemisLRM.id),
@@ -272,23 +272,25 @@ it.each([
       attackerWeapon: artemisLRM,
       attackerOverrides: { gunnery: 0 },
     });
-    const electronicWarfare: IElectronicWarfareState = {
-      ecmSuites: [
-        {
-          type: 'guardian',
-          mode,
-          operational: true,
-          entityId: 'opponent-ecm',
-          teamId: GameSide.Opponent,
-          position: { q: 10, r: 0 },
-        },
-      ],
-      activeProbes: [],
-    };
 
     const events = runPhase({
       ...scenario,
-      state: { ...scenario.state, electronicWarfare },
+      state: {
+        ...scenario.state,
+        units: {
+          ...scenario.state.units,
+          'opponent-1': {
+            ...scenario.state.units['opponent-1'],
+            ecmSuites: [
+              {
+                type: 'guardian' as const,
+                sourceEquipmentId: 'ISGuardianECMSuite',
+                mode,
+              },
+            ],
+          },
+        },
+      },
       grid: makeClearGrid(),
       random: new SequenceRandom([6, 6, 1, 2, 1, 1]),
       botPlayer: new ScriptedAttackAI(artemisLRM.id),

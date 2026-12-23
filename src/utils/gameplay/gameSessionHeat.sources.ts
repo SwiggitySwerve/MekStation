@@ -2,6 +2,7 @@ import { BASE_HEAT_SINKS, getEngineCriticalHeat } from '@/constants/heat';
 import {
   GamePhase,
   IAttackDeclaredPayload,
+  IEnvironmentalConditions,
   IGameEvent,
   IGameSession,
 } from '@/types/gameplay';
@@ -23,6 +24,7 @@ import { appendEvent } from './gameSessionCore';
 import {
   getWaterCoolingBonus,
   workingHeatSinkCapacity,
+  partialWingHeatCapacity,
   legHeatSinkCapacity,
 } from './heat';
 import { declaredMovementHeatForUnit } from './movement/declaredHeat';
@@ -236,12 +238,21 @@ function appendPositiveHeatGeneratedEvents(
 
 function calculateHeatDissipation(
   context: HeatPhaseUnitContext,
+  battleConditions: IEnvironmentalConditions | undefined,
 ): HeatDissipationBreakdown {
-  const baseDissipation = workingHeatSinkCapacity(
+  const sinkCapacity = workingHeatSinkCapacity(
     context.unit.heatSinks ?? BASE_HEAT_SINKS,
     context.unit.heatSinkType,
     context.unitState.componentDamage?.heatSinksDestroyed,
   );
+  const baseDissipation =
+    sinkCapacity +
+    partialWingHeatCapacity(
+      context.unitState,
+      context.options?.criticalManifestsByUnit?.get(context.unitId) ??
+        context.unitState.criticalSlotManifest,
+      context.options?.environmentalConditions ?? battleConditions,
+    );
   const waterDepth =
     context.options?.getWaterDepth !== undefined
       ? context.options.getWaterDepth(
@@ -251,7 +262,7 @@ function calculateHeatDissipation(
       : 0;
   const waterBonus = getWaterCoolingBonus(
     waterDepth,
-    baseDissipation,
+    sinkCapacity,
     context.unitState.prone,
     legHeatSinkCapacity(
       context.unitState,
@@ -292,7 +303,10 @@ export function appendHeatSourcesAndDissipation(
     context,
     collectHeatSourceTotals(turnEvents, context),
   );
-  const breakdown = calculateHeatDissipation(context);
+  const breakdown = calculateHeatDissipation(
+    context,
+    session.config.environmentalConditions,
+  );
   const currentHeatBeforeDissipation =
     heatGeneratedSession.currentState.units[context.unitId].heat;
   const newHeat = Math.max(

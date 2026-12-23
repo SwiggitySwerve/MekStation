@@ -42,7 +42,7 @@ export const CANONICAL_ONLY_SPA_SUPPORT: Readonly<
   ),
   eagle_eyes: integrated(
     'eagle_eyes',
-    'Canonical eagle_eyes is represented for MegaMek BattleMech combat effects: hydrated active-probe ECM-counter range gains one hex, and represented minefield entry rolls apply the Eagle Eyes +2 detonation target-number relief before BattleMech leg damage. Non-conventional type semantics remain tracked by an exact ruleSupport.terrainEnvironment minefield branch row rather than by this canonical SPA row',
+    'Canonical eagle_eyes is represented for MegaMek BattleMech combat effects: represented minefield entry rolls apply the Eagle Eyes +2 detonation target-number relief before BattleMech leg damage. Non-conventional type semantics remain tracked by an exact ruleSupport.terrainEnvironment minefield branch row rather than by this canonical SPA row',
     CANONICAL_EAGLE_EYES_SOURCE_REFS,
   ),
   env_specialist: integrated(

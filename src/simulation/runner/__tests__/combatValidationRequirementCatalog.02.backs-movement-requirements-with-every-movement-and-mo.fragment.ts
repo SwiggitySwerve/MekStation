@@ -297,7 +297,6 @@ it('backs SPA and quirk requirements with every support row', () => {
       'pilotSkills.pilotModifierResolvers.heavy-lifter-lift-capacity-application',
       'pilotSkills.pilotModifierResolvers.maneuvering-ace-lateral-movement-application',
       'pilotSkills.pilotModifierResolvers.vehicle-movement-application',
-      'pilotSkills.pilotModifierResolvers.eagle-eyes-active-probe-range-application',
       'pilotSkills.pilotModifierResolvers.eagle-eyes-minefield-detonation-application',
       'pilotSkills.pilotModifierResolvers.nightwalker-light-movement-application',
       'pilotSkills.pilotModifierResolvers.dermal-armor-head-hit-pilot-damage-suppression',

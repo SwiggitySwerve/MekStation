@@ -1,3 +1,5 @@
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+
 /** @spec openspec/specs/simulation-system/spec.md */
 import {
   StandStillAIPlayer,
@@ -157,7 +159,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         unitRef: 'nightstar-nsr-9j',
         heatSinks: { type: 'DOUBLE', count: 14 },
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
@@ -197,7 +198,6 @@ describe('SimulationRunner GameCreated seed event', () => {
           },
         ],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
@@ -207,7 +207,7 @@ describe('SimulationRunner GameCreated seed event', () => {
       new Map([['player-1', hydrated]]),
     );
 
-    expect(state.electronicWarfare?.ecmSuites).toEqual([
+    expect(electronicWarfareFromUnits(state.units).ecmSuites).toEqual([
       {
         type: 'guardian',
         mode: 'off',
@@ -217,6 +217,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         position: { q: -2, r: 5 },
       },
     ]);
-    expect(state.electronicWarfare?.activeProbes).toEqual([]);
+    expect(electronicWarfareFromUnits(state.units).activeProbes).toEqual([]);
   });
 });

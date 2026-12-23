@@ -16,24 +16,18 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   bindCriticalSlotWeaponsForLocation,
   catalogCriticalSlotsForWeapon,
 } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import {
-  buildWeaponLookupFromCatalogFiles,
   criticalSlotsFromFullUnit,
-  hydrateAIWeaponsFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
 } from '@/simulation/runner/UnitHydration';
 import { weaponForCriticalSlot } from '@/simulation/runner/UnitHydrationCriticalSlotSupport';
 import { FiringArc } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 describe('CJ-1 critical-slot weapon identity binding', () => {
   it('binds Atlas AS7-D CT repeated Medium Lasers to distinct stable weaponIds and re-hydrates identically', async () => {
@@ -42,11 +36,11 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
     expect(atlas).not.toBeNull();
     if (!atlas) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(atlas, weaponLookup);
+    const aiWeapons = adaptUnitFromData(atlas).weapons;
     const ctWeapons = aiWeapons.filter((w) => w.location === 'CENTER_TORSO');
     expect(ctWeapons.map((w) => w.id)).toEqual([
-      'medium-laser-5',
-      'medium-laser-6',
+      'atlas-as7-d-medium-laser-3',
+      'atlas-as7-d-medium-laser-4',
     ]);
 
     const manifest1 = hydrateCriticalSlotManifestFromFullUnit(atlas, aiWeapons);
@@ -55,8 +49,8 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
       (slot) => slot.componentType === 'weapon',
     );
     expect(ctSlots1.map((s) => [s.slotIndex, s.weaponId])).toEqual([
-      [10, 'medium-laser-5'],
-      [11, 'medium-laser-6'],
+      [10, 'atlas-as7-d-medium-laser-3'],
+      [11, 'atlas-as7-d-medium-laser-4'],
     ]);
 
     // Re-hydrating a second unit with the exact same shared `aiWeapons` array
@@ -71,7 +65,7 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
     expect(hunchback).not.toBeNull();
     if (!hunchback) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(hunchback, weaponLookup);
+    const aiWeapons = adaptUnitFromData(hunchback).weapons;
     const rtExpected = aiWeapons
       .filter((w) => w.location === 'RIGHT_TORSO')
       .map((w) => w.id);
@@ -93,7 +87,7 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
     expect(bellerophon).not.toBeNull();
     if (!bellerophon) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(bellerophon, weaponLookup);
+    const aiWeapons = adaptUnitFromData(bellerophon).weapons;
     const raLargeLasers = aiWeapons.filter(
       (w) => w.location === 'RIGHT_ARM' && w.name === 'Large Laser',
     );
@@ -188,11 +182,11 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
     expect(ares).not.toBeNull();
     if (!ares) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(ares, weaponLookup);
+    const aiWeapons = adaptUnitFromData(ares).weapons;
     const critSlots = criticalSlotsFromFullUnit(ares);
 
     const laErPpcs = aiWeapons.filter(
-      (w) => w.location === 'LEFT_ARM' && w.id.startsWith('er-ppc-'),
+      (w) => w.location === 'LEFT_ARM' && w.id.includes('-er-ppc-'),
     );
     expect(laErPpcs).toHaveLength(2);
     const laBindings = bindCriticalSlotWeaponsForLocation(
@@ -202,12 +196,12 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
       { isSuperHeavy: true },
     );
     const laBoundIds = Array.from(laBindings.values())
-      .filter((b) => b.weapon?.id.startsWith('er-ppc-'))
+      .filter((b) => b.weapon?.id.includes('-er-ppc-'))
       .map((b) => b.weapon?.id);
     expect(laBoundIds).toEqual(laErPpcs.map((w) => w.id));
 
     const raStreakSrm6s = aiWeapons.filter(
-      (w) => w.location === 'RIGHT_ARM' && w.id.startsWith('streak-srm-6-'),
+      (w) => w.location === 'RIGHT_ARM' && w.id.includes('-streak-srm-6-'),
     );
     expect(raStreakSrm6s).toHaveLength(3);
     const raBindings = bindCriticalSlotWeaponsForLocation(
@@ -217,7 +211,7 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
       { isSuperHeavy: true },
     );
     const raBoundIds = Array.from(raBindings.values())
-      .filter((b) => b.weapon?.id.startsWith('streak-srm-6-'))
+      .filter((b) => b.weapon?.id.includes('-streak-srm-6-'))
       .map((b) => b.weapon?.id);
     expect(raBoundIds).toEqual(raStreakSrm6s.map((w) => w.id));
   });

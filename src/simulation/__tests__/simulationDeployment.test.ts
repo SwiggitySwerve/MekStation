@@ -14,7 +14,6 @@ import {
   type IUnitFellPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 
@@ -31,10 +30,6 @@ import {
   createInitialState,
   type UnitHydrationMap,
 } from '../runner/SimulationRunnerState';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-} from '../runner/UnitHydration';
 
 const config = {
   seed: 42,
@@ -43,12 +38,10 @@ const config = {
   turnLimit: 6,
 };
 const catalog = getNodeCanonicalUnitService();
-const weapons = buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
 function roster(ref?: string): UnitHydrationMap | undefined {
   if (!ref) return undefined;
   const fullUnit = catalog.getByIdSync(ref);
   if (!fullUnit) throw new Error('Missing test construction');
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weapons);
   return new Map(
     [GameSide.Player, GameSide.Opponent].map((side) => {
       const runnerUnitId = side + '-1';
@@ -59,7 +52,6 @@ function roster(ref?: string): UnitHydrationMap | undefined {
           runnerUnitId,
           fullUnit,
           position: { q: 0, r: 0 },
-          aiWeapons,
           gunnery: 4,
           piloting: 5,
         },

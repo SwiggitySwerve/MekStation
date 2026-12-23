@@ -119,6 +119,7 @@ export function buildPhysicalAttackInput(options: {
         unit.targetedByDisplacementAttackerId,
       heat: unit.heat,
       hasTSM: unit.hasTSM ?? false,
+      hasIndustrialTSM: unit.hasIndustrialTSM,
       leftLegHasTalons: unit.leftLegHasTalons,
       rightLegHasTalons: unit.rightLegHasTalons,
       leftArmHasTalons: unit.leftArmHasTalons,
@@ -146,7 +147,7 @@ export function buildPhysicalAttackInput(options: {
         'tacops_jump_jet_attack',
       ),
       jumpJetAttackSelectedLeg: 'right',
-      rightReadyJumpJetCount: selection.movement.attackerJumpMP,
+      rightReadyJumpJetCount: selection.movement.attackerJumpJetMP,
       leftLegWeaponFiredThisTurn:
         selection.weaponUsage.leftLegWeaponFiredThisTurn,
       rightLegWeaponFiredThisTurn:

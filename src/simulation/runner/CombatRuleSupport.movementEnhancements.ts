@@ -220,7 +220,7 @@ export const MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT = {
   ),
   [MovementEnhancementType.TSM]: integrated(
     MovementEnhancementType.TSM,
-    'UnitHydration, physical damage resolution, getHeatAdjustedMovementCapability, and runMovementPhase consume source-backed active TSM for heat-gated melee damage and movement validation',
+    'UnitHydration, physical damage resolution, resolveRuntimeMovementCapability, and runMovementPhase consume source-backed active TSM for heat-gated melee damage and movement validation',
     MEGAMEK_TSM_MOVEMENT_SOURCE_REFS,
   ),
   [MovementEnhancementType.PARTIAL_WING]: integrated(

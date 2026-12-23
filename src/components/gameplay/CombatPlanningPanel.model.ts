@@ -30,7 +30,10 @@ import {
   combatStateForProjection,
 } from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
-import { getECMProtectedFlag } from '@/utils/gameplay/electronicWarfare';
+import {
+  getECMProtectedFlag,
+  electronicWarfareFromUnits,
+} from '@/utils/gameplay/electronicWarfare';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponToForecastInput } from '@/utils/gameplay/toHit/forecast';
@@ -66,10 +69,6 @@ interface AttackTargetProjectionInput {
    */
   readonly viewerTokens?: readonly IUnitToken[];
 }
-
-type EcmAwareTargetState = IGameSession['currentState']['units'][string] & {
-  readonly ecmProtected?: boolean;
-};
 
 export function createMovementPlan(
   movementType: MovementType,
@@ -232,17 +231,17 @@ export function forecastOptionsForAttackPlan({
   if (!targetUnit) return undefined;
   const network =
     !isIndirectFire && combatStateForProjection(viewState).c3State;
-  const targetEcmProtected = viewState.electronicWarfare
-    ? getECMProtectedFlag(
-        selected.state.position,
-        selected.state.side as string,
-        selected.id,
-        targetUnit.position,
-        targetUnit.side as string,
-        targetUnitId,
-        viewState.electronicWarfare,
-      )
-    : (targetUnit as EcmAwareTargetState).ecmProtected;
+  // Read from the units the viewer knows, so a hidden enemy's ECM suite is not
+  // given away by the preview.
+  const targetEcmProtected = getECMProtectedFlag(
+    selected.state.position,
+    selected.state.side as string,
+    selected.id,
+    targetUnit.position,
+    targetUnit.side as string,
+    targetUnitId,
+    electronicWarfareFromUnits(viewState.units),
+  );
 
   return {
     ...(viewState.rangedRules && { rules: viewState.rangedRules }),

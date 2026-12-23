@@ -24,10 +24,7 @@ import {
   MEGAMEK_LOW_ARMS_GAP_SOURCE_REFS,
   MEGAMEK_NO_ARMS_SOURCE_REFS,
 } from './CombatLegacyQuirkSourceRefs';
-import {
-  MEKSTATION_EAGLE_EYES_ACTIVE_PROBE_RANGE_SOURCE_REFS,
-  MEKSTATION_EAGLE_EYES_MINEFIELD_DETONATION_SOURCE_REFS,
-} from './CombatPilotModifierApplicationSupport.sourceRefs.eagleEyes';
+import { MEKSTATION_EAGLE_EYES_MINEFIELD_DETONATION_SOURCE_REFS } from './CombatPilotModifierApplicationSupport.sourceRefs.eagleEyes';
 import { MEKSTATION_ZWEIHANDER_PUNCH_SOURCE_REFS } from './CombatPilotModifierApplicationSupport.sourceRefs.environment';
 import {
   MEGAMEK_CALLED_SHOT_SOURCE_REFS,
@@ -195,11 +192,6 @@ export const PILOT_MODIFIER_RESOLVER_RANGED_PHYSICAL_SUPPORT = {
       ...(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.dermal_armor.sourceRefs ?? []),
       ...(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.tsm_implant.sourceRefs ?? []),
     ],
-  ),
-  'eagle-eyes-active-probe-range-application': integrated(
-    'eagle-eyes-active-probe-range-application',
-    'createInitialState consumes hydrated canonical eagle_eyes pilot ability state for the represented active-probe ECM-counter range slice, getProbeECMCounterRange adds one hex to the represented active probe range, and canBAPCounterECM uses that adjusted range during Guardian ECM countering; featureSupport.canonicalPilotAbilityScope.eagle_eyes is integrated for the canonical parent row',
-    MEKSTATION_EAGLE_EYES_ACTIVE_PROBE_RANGE_SOURCE_REFS,
   ),
   'eagle-eyes-minefield-detonation-application': integrated(
     'eagle-eyes-minefield-detonation-application',

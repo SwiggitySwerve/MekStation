@@ -19,12 +19,9 @@ import {
   WEAPON_CATALOG_FILES,
   buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
-  createHydratedUnitState,
+  runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -38,7 +35,8 @@ import {
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
+  adaptUnitFromData,
+  toMovementCapability,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateStructureFromFullUnit,
@@ -65,15 +63,14 @@ it('hydrates BattleMech stealth armor and critical-slot ECM from a real unit', a
     },
   ]);
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.hasStealthArmor).toBe(true);
 });
@@ -251,15 +248,14 @@ it('hydrates BattleMech C3 equipment roles from mounted equipment and critical s
     },
   ]);
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: c3Unit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.c3Equipment).toEqual(c3Equipment);
 });
@@ -283,15 +279,14 @@ it('hydrates Boosted Comm Implant pilot ability as represented BattleMech C3i ne
     },
   ]);
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: c3iImplantUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.c3Equipment).toEqual([
     {
@@ -353,12 +348,11 @@ it('hydrates represented initiative equipment into hydrated runner state', () =>
 
   expect(hydrateInitiativeEquipmentFromFullUnit(commandUnit)).toEqual(expected);
   expect(
-    createHydratedUnitState({
+    runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: commandUnit,
-      aiWeapons: hydrateAIWeaponsFromFullUnit(commandUnit, weaponLookup),
-    }).initiativeEquipment,
+    }).state.initiativeEquipment,
   ).toEqual(expected);
 });

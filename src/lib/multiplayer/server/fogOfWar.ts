@@ -233,7 +233,9 @@ function hasOwnerOnlyUnitConstruction(unit: GameCreatedUnit): boolean {
     unit.customUnitDefinition !== undefined ||
     unit.criticalSlotManifest !== undefined ||
     unit.weaponLocationById !== undefined ||
-    unit.ammoConstruction !== undefined
+    unit.ammoConstruction !== undefined ||
+    unit.ecmSuites !== undefined ||
+    unit.activeProbes !== undefined
   );
 }
 
@@ -242,7 +244,11 @@ function redactNonOwnerGameCreatedUnit(unit: GameCreatedUnit): GameCreatedUnit {
     customUnitDefinition: _snapshot,
     criticalSlotManifest: _manifest,
     weaponLocationById: _weaponLocations,
+    weaponQuirks: _weaponQuirks,
+    caseProtection: _caseProtection,
     ammoConstruction: _ammoConstruction,
+    ecmSuites: _ecmSuites,
+    activeProbes: _activeProbes,
     ...publicUnit
   } = unit;
   return publicUnit;

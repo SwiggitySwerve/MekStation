@@ -17,6 +17,7 @@ import {
   getGridTerrainHeatEffect,
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
+  partialWingHeatCapacity,
 } from '@/utils/gameplay/heat';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
@@ -171,6 +172,11 @@ export function computeHeatAccounting(options: {
   const dissipation = Math.max(
     0,
     baseDissipation +
+      partialWingHeatCapacity(
+        unit,
+        options.manifest ?? unit.criticalSlotManifest,
+        environmentalConditions,
+      ) +
       waterBonus +
       environmentalModifier +
       heatGenerationReduction,

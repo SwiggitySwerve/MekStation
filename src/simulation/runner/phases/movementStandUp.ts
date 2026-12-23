@@ -83,11 +83,7 @@ export function canAttemptRunnerStandUp(options: {
 
   const effectiveCapability =
     validationHeat > 0
-      ? getHeatAdjustedMovementCapability(
-          runtimeCapability,
-          validationHeat,
-          false,
-        )
+      ? getHeatAdjustedMovementCapability(runtimeCapability, validationHeat)
       : runtimeCapability;
 
   const standUpPsr = projectStandUpPsr({

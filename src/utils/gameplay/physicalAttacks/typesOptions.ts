@@ -38,6 +38,7 @@ export interface IChooseBestPhysicalAttackOptions {
   hasWorkingThrashArmOrLeg?: boolean;
   heat?: number;
   hasTSM?: boolean;
+  hasIndustrialTSM?: boolean;
   pilotAbilities?: readonly string[];
   unitQuirks?: readonly string[];
   attackerIsQuad?: boolean;

@@ -33,7 +33,7 @@ import {
 import { createGameEvent, createRunnerTurnStartedEvent } from './phases/utils';
 import {
   appendNativeRunnerDeploymentEvents,
-  nativeRunnerConstruction,
+  runnerConstruction,
   runnerHydrationFromSession,
   synchronizeNativeRunnerHeat,
 } from './SimulationRunner.nativeUnits';
@@ -60,10 +60,6 @@ import {
 import { createRunnerBoard } from './SimulationRunnerSupport';
 import { appendRunnerGameEndedEvent } from './SimulationRunnerTerminalEvent';
 import { IDetectorConfig, ISimulationRunResult } from './types';
-import {
-  hydrateCriticalSlotManifestFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
-} from './UnitHydration';
 
 /**
  * Default AI player factory — constructs a `BotPlayer` with the supplied
@@ -170,24 +166,11 @@ export class SimulationRunner {
       // is ES5 and downlevelIteration is off, so `for..of` over a Map
       // would force a transpile flag flip across the whole project.
       hydration.forEach((data, unitId) => {
-        weaponsMap.set(unitId, data.aiWeapons);
-        const native = nativeRunnerConstruction(data);
-        if (native) {
-          movementCapabilityMap.set(unitId, native.movement);
-          return;
-        }
-        const manifest = hydrateCriticalSlotManifestFromFullUnit(
-          data.fullUnit,
-          data.aiWeapons,
-        );
-        if (manifest !== undefined) {
-          manifestSeedMap.set(unitId, manifest);
-        }
-        const movementCapability = hydrateMovementCapabilityFromFullUnit(
-          data.fullUnit,
-        );
-        if (movementCapability !== undefined) {
-          movementCapabilityMap.set(unitId, movementCapability);
+        const { movement, state, weapons } = runnerConstruction(data);
+        weaponsMap.set(unitId, weapons);
+        movementCapabilityMap.set(unitId, movement);
+        if (state.criticalSlotManifest !== undefined) {
+          manifestSeedMap.set(unitId, state.criticalSlotManifest);
         }
       });
     }

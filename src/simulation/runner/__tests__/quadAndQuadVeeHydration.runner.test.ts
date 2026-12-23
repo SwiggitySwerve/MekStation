@@ -21,6 +21,7 @@ import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import type { ISimulationConfig } from '@/simulation/core/types';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   Facing,
   GameEventType,
@@ -34,6 +35,7 @@ import {
   type IMovementDeclaredPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
@@ -41,13 +43,11 @@ import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 import { canAttemptRunnerStandUp } from '../phases/movementStandUp';
 import { runMovementUnitTurn } from '../phases/movementUnitTurn';
 import {
-  nativeRunnerConstruction,
+  runnerConstruction,
   type IRunnerHydratedUnitData,
 } from '../SimulationRunner.nativeUnits';
 import { synthesizeGameUnits } from '../SimulationRunnerState';
 import { createMinimalGrid } from '../SimulationRunnerSupport';
-import { hydrateMovementCapabilityFromFullUnit } from '../UnitHydrationMovement';
-import { createHydratedUnitState } from '../UnitHydrationState';
 
 const UNITS_ROOT = path.resolve(process.cwd(), 'public/data/units');
 
@@ -74,7 +74,6 @@ function runnerHydratedData(
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons: [],
     gunnery: 4,
     piloting: 5,
     ...overrides,
@@ -148,7 +147,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     const goliath = loadCatalogJson(GOLIATH_PATH);
     const data = runnerHydratedData(goliath);
 
-    const state = createHydratedUnitState(data);
+    const state = runnerConstruction(data).state;
     expect(state.isQuad).toBe(true);
     expect('isTripod' in state).toBe(false);
     expect('conversionMode' in state).toBe(false);
@@ -183,11 +182,13 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     );
     expect(overriddenGameUnit.isQuad).toBe(false);
 
-    const capability = hydrateMovementCapabilityFromFullUnit(goliath);
+    const capability = toMovementCapability(adaptUnitFromData(goliath));
     expect(capability).toEqual({
       walkMP: 4,
       runMP: 6,
       jumpMP: 0,
+      movementHeatProfile: 'mek',
+      unitHeight: 1,
       standUpCapability: { standUpLegProfile: 'quad' },
     });
 
@@ -233,7 +234,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     const arion = loadCatalogJson(ARION_PATH);
     const data = runnerHydratedData(arion);
 
-    const mekState = createHydratedUnitState(data);
+    const mekState = runnerConstruction(data).state;
     expect('isQuad' in mekState).toBe(false);
     expect('isTripod' in mekState).toBe(false);
     expect('conversionMode' in mekState).toBe(false);
@@ -244,11 +245,12 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     );
     expect('isQuad' in gameUnit).toBe(false);
 
-    const capability = hydrateMovementCapabilityFromFullUnit(arion);
+    const capability = toMovementCapability(adaptUnitFromData(arion));
     expect(capability).toEqual({
       walkMP: 6,
       runMP: 9,
       jumpMP: 0,
+      movementHeatProfile: 'mek',
       unitHeight: 1,
       unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
     });
@@ -319,11 +321,12 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
       ...arion,
       conversionMode: 'tracked',
     } as unknown as IFullUnit;
-    const staticVehicleState = createHydratedUnitState(
+    const staticVehicleState = runnerConstruction(
       runnerHydratedData(staticVehicleArion),
+    ).state;
+    const staticVehicleCap = toMovementCapability(
+      adaptUnitFromData(staticVehicleArion),
     );
-    const staticVehicleCap =
-      hydrateMovementCapabilityFromFullUnit(staticVehicleArion);
     expect('isQuad' in staticVehicleState).toBe(false);
     expect(staticVehicleState.conversionMode).toBe('tracked');
     expect(staticVehicleCap?.unitHeight).toBe(0);
@@ -363,17 +366,17 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     // Regular Biped: Atlas AS7-D
     const atlas = loadCatalogJson(ATLAS_PATH);
     const atlasData = runnerHydratedData(atlas);
-    const atlasState = createHydratedUnitState(atlasData);
+    const atlasState = runnerConstruction(atlasData).state;
     const [atlasUnit] = synthesizeGameUnits(
       SINGLE_PLAYER_CONFIG,
       new Map([['player-1', atlasData]]),
     );
-    const atlasCap = hydrateMovementCapabilityFromFullUnit(atlas);
+    const atlasCap = toMovementCapability(adaptUnitFromData(atlas));
     expect('isQuad' in atlasState).toBe(false);
     expect('isTripod' in atlasState).toBe(false);
     expect('conversionMode' in atlasState).toBe(false);
     expect('isQuad' in atlasUnit).toBe(false);
-    expect(atlasCap).toEqual({ walkMP: 3, runMP: 5, jumpMP: 0 });
+    expect(atlasCap).toMatchObject({ walkMP: 3, runMP: 5, jumpMP: 0 });
     const atlasOrdinaryMove = runRunnerLateralTurn(atlasState, atlasCap!);
     expect(atlasOrdinaryMove.declared?.mpUsed).toBe(3);
     expect(atlasOrdinaryMove.declared?.steps?.map((s) => s.kind)).not.toContain(
@@ -383,17 +386,17 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     // Tripod: Ares ARS-V1 Zeus
     const ares = loadCatalogJson(ARES_PATH);
     const aresData = runnerHydratedData(ares);
-    const aresState = createHydratedUnitState(aresData);
+    const aresState = runnerConstruction(aresData).state;
     const [aresUnit] = synthesizeGameUnits(
       SINGLE_PLAYER_CONFIG,
       new Map([['player-1', aresData]]),
     );
-    const aresCap = hydrateMovementCapabilityFromFullUnit(ares);
+    const aresCap = toMovementCapability(adaptUnitFromData(ares));
     expect(aresState.isTripod).toBe(true);
     expect('isQuad' in aresState).toBe(false);
     expect(aresUnit.isTripod).toBe(true);
     expect('isQuad' in aresUnit).toBe(false);
-    expect(aresCap).toEqual({ walkMP: 2, runMP: 3, jumpMP: 0 });
+    expect(aresCap).toMatchObject({ walkMP: 2, runMP: 3, jumpMP: 0 });
 
     const intactTripodMove = runRunnerLateralTurn(
       { ...aresState, abilities: ['maneuvering_ace'] },
@@ -415,9 +418,9 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     );
     expect(damagedTripodMove.invalid).toBe(true);
 
-    // Non-Mek 1: Tracked Vehicle (AC/2 Carrier via nativeRunnerConstruction)
+    // Non-Mek 1: Tracked Vehicle (AC/2 Carrier via runnerConstruction)
     const carrier = loadCatalogJson(AC2_CARRIER_PATH);
-    const nativeCarrier = nativeRunnerConstruction(runnerHydratedData(carrier));
+    const nativeCarrier = runnerConstruction(runnerHydratedData(carrier));
     expect(nativeCarrier).not.toBeNull();
     expect('isQuad' in nativeCarrier!.unit).toBe(false);
     expect(nativeCarrier!.state.isQuad).toBeUndefined();
@@ -437,22 +440,11 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
       }),
     ).toBe(false);
 
-    // Non-Mek 2 & 3: Quad BattleArmor and Quad ProtoMech must never hydrate as QuadMek.
+    // Quad battle armor and ProtoMechs cannot fight yet, here or in a live battle.
     for (const rel of [BURAQ_QUAD_BA_PATH, BASILISK_QUAD_PROTO_PATH]) {
-      const unit = loadCatalogJson(rel);
-      const data = runnerHydratedData(unit);
-      const state = createHydratedUnitState(data);
-      const [seeded] = synthesizeGameUnits(
-        SINGLE_PLAYER_CONFIG,
-        new Map([['player-1', data]]),
-      );
-      const cap = hydrateMovementCapabilityFromFullUnit(unit);
-      expect('isQuad' in state).toBe(false);
-      expect('isTripod' in state).toBe(false);
-      expect('isQuad' in seeded).toBe(false);
-      expect('isTripod' in seeded).toBe(false);
-      expect(cap?.standUpCapability).toBeUndefined();
-      expect(cap?.unitHeightProfile).toBeUndefined();
+      expect(() =>
+        runnerConstruction(runnerHydratedData(loadCatalogJson(rel))),
+      ).toThrow('Unsupported combat unit family');
     }
 
     // Legacy synthetic fallback omits isQuad and isTripod.

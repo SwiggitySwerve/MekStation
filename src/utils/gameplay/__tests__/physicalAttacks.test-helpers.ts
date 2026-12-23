@@ -321,7 +321,6 @@ export {
   computeValidDisplacement,
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
   isTargetDirectlyAhead,
-  getEffectiveWeight,
   applyUnderwaterModifier,
   determinePhysicalHitLocation,
   resolvePhysicalAttack,

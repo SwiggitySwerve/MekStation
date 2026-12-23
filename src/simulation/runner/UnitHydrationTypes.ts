@@ -2,12 +2,9 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { GameSide, IHexCoordinate } from '@/types/gameplay';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 import type {
-  ECMMode,
-  ECMType,
-  IActiveProbe,
+  IActiveProbeMount,
+  IECMSuiteMount,
 } from '@/utils/gameplay/electronicWarfare';
-
-import type { IWeapon } from '../ai/types';
 
 export interface ICatalogWeaponStats {
   readonly id: string;
@@ -38,24 +35,9 @@ export interface ICatalogAmmoStats {
 
 export type AmmoLookup = (idOrName: string) => ICatalogAmmoStats | null;
 
-export interface IHydratedAIWeaponsReport {
-  readonly weapons: readonly IWeapon[];
-  readonly resolvedEquipmentIds: readonly string[];
-  readonly unresolvedEquipmentIds: readonly string[];
-}
+export type IHydratedECMSuiteData = IECMSuiteMount;
 
-export interface IHydratedECMSuiteData {
-  readonly type: ECMType;
-  readonly sourceEquipmentId: string;
-  readonly sourceLocation?: string;
-  readonly mode?: ECMMode;
-}
-
-export interface IHydratedActiveProbeData {
-  readonly type: IActiveProbe['type'];
-  readonly sourceEquipmentId: string;
-  readonly sourceLocation?: string;
-}
+export type IHydratedActiveProbeData = IActiveProbeMount;
 
 export type IHydratedC3EquipmentData = IC3EquipmentMountState;
 
@@ -99,7 +81,6 @@ export interface IHydratedUnitData {
   readonly side: GameSide;
   readonly position: IHexCoordinate;
   readonly fullUnit: IFullUnit;
-  readonly aiWeapons: readonly IWeapon[];
   readonly gunnery?: number;
   readonly piloting?: number;
 }

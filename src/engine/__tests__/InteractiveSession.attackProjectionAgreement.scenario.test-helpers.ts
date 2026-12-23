@@ -10,10 +10,8 @@ import type {
 } from '@/types/gameplay';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-} from '@/simulation/runner/UnitHydration';
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import {} from '@/simulation/runner/UnitHydration';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
@@ -31,7 +29,6 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
   addC3Network,
@@ -2910,9 +2907,6 @@ it('keeps represented multi-arc weapon mounts aligned between preview and commit
 // both the tactical-map projection and the committed attack path so the
 // two stay aligned for an arm weapon firing at a side-arc target.
 it('keeps hydrated arm-mounted weapon side-arc coverage aligned between preview and committed attacks (audit C-8)', () => {
-  const weaponLookup = buildWeaponLookupFromCatalogFiles(
-    WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-  );
   const fullUnit: IFullUnit = {
     id: 'synthetic-arm-arc-agreement',
     chassis: 'Synthetic',
@@ -2923,7 +2917,7 @@ it('keeps hydrated arm-mounted weapon side-arc coverage aligned between preview 
     unitType: 'BattleMech',
     equipment: [{ id: 'medium-laser', location: 'LEFT_ARM' }],
   };
-  const hydrated = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const hydrated = adaptUnitFromData(fullUnit).weapons;
   expect(hydrated).toHaveLength(1);
   const [armLaser] = hydrated;
 

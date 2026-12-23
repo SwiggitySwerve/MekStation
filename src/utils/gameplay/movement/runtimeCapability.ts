@@ -22,6 +22,11 @@ import {
   normalizedConversionMode,
   quadVeeRuntimeMovementHeatProfile,
 } from './runtimeConversionMode';
+import {
+  withActiveTSM,
+  withPartialWing,
+  withWorkingJumpJets,
+} from './runtimeEquipment';
 
 function normalizedHeight(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.floor(value));
@@ -398,36 +403,39 @@ export function resolveRuntimeMovementCapability(
   if (!capability) return undefined;
 
   const profile = capability.unitHeightProfile;
+  const jetted = withWorkingJumpJets(unit, capability);
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
-    capability,
+    jetted,
     profile,
   );
 
+  const adjusted = runtimeCapabilityHasChanges(jetted, adjustments)
+    ? applyRuntimeCapabilityAdjustments(jetted, profile, adjustments)
+    : jetted;
+  // A converted QuadVee (QuadVee.java:301-308) or LAM moves by its other
+  // mode's MP, which no equipment here raises.
+  if (movesInOtherMode(unit, profile)) return adjusted;
   return withArmedBoosters(
     unit,
-    runtimeCapabilityHasChanges(capability, adjustments)
-      ? applyRuntimeCapabilityAdjustments(capability, profile, adjustments)
-      : capability,
-    profile,
+    withActiveTSM(unit, withPartialWing(unit, adjusted)),
   );
 }
 
-/**
- * Count an armed MASC or Supercharger. A converted QuadVee (QuadVee.java:
- * 301-308) or LAM moves by its other mode's MP, which no booster raises.
- */
+function movesInOtherMode(
+  unit: IUnitGameState,
+  profile: MovementUnitHeightProfile | undefined,
+): boolean {
+  if (profile?.kind !== 'quadvee' && profile?.kind !== 'lam') return false;
+  const mode = normalizedConversionMode(unit.conversionMode, profile);
+  return mode === 'vehicle' || mode === 'airmek' || mode === 'fighter';
+}
+
+/** Count an armed MASC or Supercharger. */
 function withArmedBoosters(
   unit: IUnitGameState,
   capability: IMovementCapability,
-  profile: MovementUnitHeightProfile | undefined,
 ): IMovementCapability {
-  if (profile?.kind === 'quadvee' || profile?.kind === 'lam') {
-    const mode = normalizedConversionMode(unit.conversionMode, profile);
-    if (mode === 'vehicle' || mode === 'airmek' || mode === 'fighter') {
-      return capability;
-    }
-  }
   return applyActiveMPBoosters(
     capability,
     unit.activeMASC && hasWorkingMASC(unit),

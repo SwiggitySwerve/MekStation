@@ -29,7 +29,7 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { resolveWeaponHit as resolveRunnerWeaponHit } from '@/simulation/runner/phases/weaponAttackHitResolution';
-import { createHydratedUnitState } from '@/simulation/runner/UnitHydrationState';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import {
   ActuatorType,
   MechLocation,
@@ -311,13 +311,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       expect(adapted.structure.center_leg).toBe(adapted.structure.left_leg);
       expect(adapted.structure.center_leg).toBe(adapted.structure.right_leg);
 
-      const hydrated = createHydratedUnitState({
+      const hydrated = runnerConstruction({
         runnerUnitId: 'tripod-1',
         side: GameSide.Opponent,
         position: { q: 1, r: 0 },
         fullUnit: unit,
-        aiWeapons: [],
-      });
+      }).state;
       expect(hydrated.isTripod).toBe(true);
       expect(hydrated.structure.center_leg).toBeGreaterThan(0);
       expect(hydrated.structure.center_leg).toBe(hydrated.structure.left_leg);
@@ -329,13 +328,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     expect(adaptedQuad.isTripod).toBeUndefined();
     expect(adaptedQuad.structure.center_leg).toBeUndefined();
 
-    const hydratedQuad = createHydratedUnitState({
+    const hydratedQuad = runnerConstruction({
       runnerUnitId: 'quad-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: goliath,
-      aiWeapons: [],
-    });
+    }).state;
     expect(hydratedQuad.isTripod).toBeUndefined();
     expect(hydratedQuad.structure.center_leg).toBeUndefined();
   });
@@ -356,13 +354,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       expect(unit.tonnage).toBe(tonnage);
 
       expect(adaptUnitFromData(unit).structure.center_leg).toBe(legStructure);
-      const hydrated = createHydratedUnitState({
+      const hydrated = runnerConstruction({
         runnerUnitId: 'tripod-1',
         side: GameSide.Opponent,
         position: { q: 1, r: 0 },
         fullUnit: unit,
-        aiWeapons: [],
-      });
+      }).state;
       expect(hydrated.structure.center_leg).toBe(legStructure);
       expect(
         createDamageState(tonnage, {} as CombatLocationValues, {} as never, {
@@ -374,13 +371,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
 
   it('tripod takes a center-leg weapon hit in simulation runner, losing CL armor then structure, triggering LegDamage PSR, and transferring excess to CT', () => {
     const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x'); // 60t Tripod
-    const hydrated = createHydratedUnitState({
+    const hydrated = runnerConstruction({
       runnerUnitId: 'target',
       side: GameSide.Opponent,
       position: { q: 1, r: 0 },
       fullUnit: battleTripod,
-      aiWeapons: [],
-    });
+    }).state;
     const clArmor = hydrated.armor.center_leg;
     const clStructure = hydrated.structure.center_leg;
     const ctArmorBefore = hydrated.armor.center_torso;
@@ -594,13 +590,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
 
   it('partial cover absorbs a tripod center-leg hit as a miss', () => {
     const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x');
-    const hydrated = createHydratedUnitState({
+    const hydrated = runnerConstruction({
       runnerUnitId: 'target',
       side: GameSide.Opponent,
       position: { q: 1, r: 0 },
       fullUnit: battleTripod,
-      aiWeapons: [],
-    });
+    }).state;
     const attacker: IUnitGameState = {
       ...hydrated,
       id: 'attacker',
@@ -824,13 +819,12 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
 
   it('does not apply the biped-only 1-leg + 2-arms stand-up block to a tripod (Entity.java:9083-9089)', () => {
     const ares = loadCatalogUnit('ares-ars-v1-zeus');
-    const tripod = createHydratedUnitState({
+    const tripod = runnerConstruction({
       runnerUnitId: 'tripod-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: ares,
-      aiWeapons: [],
-    });
+    }).state;
     const oneLegAndArmsDestroyed: IUnitGameState = {
       ...tripod,
       prone: true,

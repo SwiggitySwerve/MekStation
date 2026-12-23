@@ -1,8 +1,6 @@
 import type { IGameEvent, IGameState, IUnitGameState } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
-import { weaponLocationByIdFromWeapons } from '@/simulation/runner/UnitHydrationState';
-
 import {
   deriveTurnWeaponUsage,
   resolveEventsForState,
@@ -17,6 +15,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { weaponLocationByIdFromWeapons } from './weaponLocationById';
 
 export interface IWeaponLocationSource {
   readonly id: string;

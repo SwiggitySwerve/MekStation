@@ -71,6 +71,8 @@ export interface ICatalogBattle {
     weaponIds: readonly string[],
     dice: readonly number[],
   ) => { events: readonly IGameEvent[]; diceDrawn: number };
+  /** The next dice the battle rolls; after them every die is a 3. */
+  readonly load: (dice: readonly number[]) => void;
   /** Play on to the next weapon phase with both units standing still. */
   readonly nextWeaponPhase: () => void;
 }
@@ -80,6 +82,7 @@ export function catalogBattle(
   attackerSource: string | CatalogUnitFile,
   distance: number,
   targetSource: string | CatalogUnitFile = TARGET,
+  optionalRules: readonly string[] = [],
 ): ICatalogBattle {
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
@@ -99,7 +102,7 @@ export function catalogBattle(
     [pilot(attacker.id, GameSide.Player), pilot(target.id, GameSide.Opponent)],
     {},
     d6,
-    [],
+    [...optionalRules],
     ['elimination'],
     7,
   );
@@ -145,6 +148,9 @@ export function catalogBattle(
     attacker,
     target,
     nextWeaponPhase,
+    load: (dice) => {
+      queue.push(...dice);
+    },
     fire(weaponIds, dice) {
       const from = session.getSession().events.length;
       session.applyAttack(attacker.id, target.id, [...weaponIds]);

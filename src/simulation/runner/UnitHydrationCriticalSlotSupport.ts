@@ -6,7 +6,6 @@ import {
   weaponCriticalSlotAliases,
   type IWeaponCriticalSlotBindingOptions,
 } from './criticalSlotWeaponIdentity';
-import { artemisFcsKindFromNormalizedId } from './UnitHydrationArtemis';
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentSignalKey,
@@ -194,40 +193,6 @@ export function linkedWeaponForRiscLaserPulseModule(
     );
   });
   return candidates.length === 1 ? candidates[0] : undefined;
-}
-
-export function linkedWeaponForArtemisFcs(
-  normalizedCriticalSlotText: string,
-  sourceLocation: string,
-  equipmentEntries: readonly IUnitEquipmentEntry[],
-  aiWeapons: readonly IWeapon[],
-): IWeapon | undefined {
-  const fcsKind = artemisFcsKindFromNormalizedId(normalizedCriticalSlotText);
-  if (fcsKind === undefined) return undefined;
-
-  const moduleEntry = equipmentEntries.find((entry) => {
-    return (
-      artemisFcsKindFromNormalizedId(normalizeEquipmentSignalKey(entry.id)) ===
-        fcsKind &&
-      normalizeEquipmentLocation(entry.location) ===
-        normalizeEquipmentLocation(sourceLocation) &&
-      Array.isArray(entry.linkedEquipment) &&
-      entry.linkedEquipment.length > 0
-    );
-  });
-  if (!moduleEntry) return undefined;
-
-  const linkedIds = new Set(
-    moduleEntry.linkedEquipment?.map((id) => normalizeEquipmentSignalKey(id)) ??
-      [],
-  );
-  return aiWeapons.find((weapon) => {
-    return (
-      weapon.location === normalizeEquipmentLocation(sourceLocation) &&
-      (linkedIds.has(normalizeEquipmentSignalKey(weapon.name)) ||
-        linkedIds.has(normalizeEquipmentSignalKey(weapon.id)))
-    );
-  });
 }
 
 function isBlueShieldEquipmentEntry(entry: IUnitEquipmentEntry): boolean {

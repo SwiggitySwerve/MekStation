@@ -6,13 +6,12 @@ import {
   getFriendlyECCMSources,
   getFriendlyECMSources,
 } from './ecmSources';
-import { canBAPCounterECM } from './probes';
 import { IECMStatus, IElectronicWarfareState } from './types';
 
 export function resolveECMStatus(
   position: IHexCoordinate,
   teamId: string,
-  entityId: string,
+  _entityId: string,
   ewState: IElectronicWarfareState,
 ): IECMStatus {
   const friendlyECMs = getFriendlyECMSources(position, teamId, ewState);
@@ -24,25 +23,8 @@ export function resolveECMStatus(
     friendlyECCMs,
   );
 
-  const unitProbes = ewState.activeProbes.filter(
-    (probe) => probe.entityId === entityId && probe.operational,
-  );
-
-  const bapCountered = new Set<string>();
-  for (const probe of unitProbes) {
-    for (const enemyECM of uncounteredEnemyECMs) {
-      if (canBAPCounterECM(probe, enemyECM)) {
-        bapCountered.add(enemyECM.entityId);
-      }
-    }
-  }
-
-  const finalUncountered = uncounteredEnemyECMs.filter(
-    (ecm) => !bapCountered.has(ecm.entityId),
-  );
-
   const ecmProtected = friendlyECMs.length > 0;
-  const ecmDisrupted = finalUncountered.length > 0;
+  const ecmDisrupted = uncounteredEnemyECMs.length > 0;
   const electronicsNullified = ecmDisrupted;
 
   return {
@@ -50,13 +32,8 @@ export function resolveECMStatus(
     ecmDisrupted,
     electronicsNullified,
     friendlyECMSources: friendlyECMs.map((ecm) => ecm.entityId),
-    enemyECMSources: finalUncountered.map((ecm) => ecm.entityId),
+    enemyECMSources: uncounteredEnemyECMs.map((ecm) => ecm.entityId),
     eccmSources: friendlyECCMs.map((ecm) => ecm.entityId),
-    bapCounterSources: unitProbes
-      .filter((probe) =>
-        uncounteredEnemyECMs.some((ecm) => canBAPCounterECM(probe, ecm)),
-      )
-      .map((probe) => probe.entityId),
   };
 }
 
@@ -89,7 +66,6 @@ type AttackECMProtectionArgs = readonly [
 interface IAttackECMProtectionContext {
   readonly attackerPosition: IHexCoordinate;
   readonly attackerTeamId: string;
-  readonly attackerEntityId: string;
   readonly targetPosition: IHexCoordinate;
   readonly targetTeamId: string;
   readonly ewState: IElectronicWarfareState;
@@ -101,7 +77,7 @@ function toAttackECMProtectionContext(
   const [
     attackerPosition,
     attackerTeamId,
-    attackerEntityId,
+    ,
     targetPosition,
     targetTeamId,
     ,
@@ -111,7 +87,6 @@ function toAttackECMProtectionContext(
   return {
     attackerPosition,
     attackerTeamId,
-    attackerEntityId,
     targetPosition,
     targetTeamId,
     ewState,
@@ -146,25 +121,9 @@ function resolveAttackECMProtection(
     return false;
   }
 
-  const attackerProbes = context.ewState.activeProbes.filter(
-    (probe) => probe.entityId === context.attackerEntityId && probe.operational,
-  );
-
-  for (const enemyECM of uncounteredEnemyECMs) {
-    let countered = false;
-    for (const probe of attackerProbes) {
-      if (canBAPCounterECM(probe, enemyECM)) {
-        countered = true;
-        break;
-      }
-    }
-
-    if (!countered) {
-      return true;
-    }
-  }
-
-  return false;
+  // Active probes cancel nothing: ECM shuts them off instead
+  // (MegaMek 48fcb2f64a1b CoreRulesEquipment.java:182).
+  return uncounteredEnemyECMs.length > 0;
 }
 
 export const isAttackECMProtected = (

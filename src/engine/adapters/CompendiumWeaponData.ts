@@ -232,6 +232,7 @@ export const WEAPON_ID_ALIASES: Readonly<Record<string, string>> = {
   sl: 'small-laser',
   ll: 'large-laser',
   mg: 'machine-gun',
+  clnarcbeacon: 'clan-narc',
   // Slash-style canonical (from MegaMek-ish sources)
   'ac-2': 'ac-2',
   'ac-5': 'ac-5',

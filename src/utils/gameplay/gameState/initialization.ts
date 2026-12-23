@@ -17,6 +17,7 @@ import {
 import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { buildCombatStateForUnit } from './combatStateInitialization';
+import { constructionFacts } from './constructionFields';
 
 export { DEFAULT_COMPONENT_DAMAGE };
 
@@ -56,10 +57,11 @@ export function createInitialUnitState(
   return {
     id: unit.id,
     unitType: unit.unitType,
-    ...(unit.tonnage !== undefined ? { tonnage: unit.tonnage } : {}),
+    hasTSM: false,
+    hasMASC: false,
+    hasSupercharger: false,
+    ...constructionFacts(unit),
     motionType: unit.motionType,
-    isQuad: unit.isQuad,
-    ...(unit.isTripod !== undefined ? { isTripod: unit.isTripod } : {}),
     armsFlipped: unit.armsFlipped,
     isPassenger: unit.isPassenger,
     isSwarming: unit.isSwarming,
@@ -89,13 +91,6 @@ export function createInitialUnitState(
     gunnery: unit.gunnery,
     piloting: unit.piloting,
     pilotSpas: unit.pilotSpas,
-    ...(unit.gyroType ? { gyroType: unit.gyroType } : {}),
-    ...(unit.cockpitType ? { cockpitType: unit.cockpitType } : {}),
-    heatSinks: unit.heatSinks,
-    heatSinkType: unit.heatSinkType,
-    hasTSM: unit.hasTSM ?? false,
-    hasMASC: unit.hasMASC ?? false,
-    hasSupercharger: unit.hasSupercharger ?? false,
     hasDroneOS: unit.hasDroneOS ?? false,
     activeMASC: unit.activeMASC ?? false,
     activeSupercharger: unit.activeSupercharger ?? false,
@@ -107,24 +102,16 @@ export function createInitialUnitState(
     abilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     ...(neuralInterfaceMode !== undefined ? { neuralInterfaceMode } : {}),
-    ...(unit.hasDNICockpitMod !== undefined
-      ? { hasDNICockpitMod: unit.hasDNICockpitMod }
-      : {}),
     edgePointsRemaining: unit.edgePointsRemaining,
     designatedWeaponType: unit.designatedWeaponType,
     designatedWeaponCategory: unit.designatedWeaponCategory,
     designatedTargetId: unit.designatedTargetId,
     designatedRangeBracket: unit.designatedRangeBracket,
     designatedEnvironment: unit.designatedEnvironment,
-    unitQuirks: unit.unitQuirks,
-    weaponQuirks: unit.weaponQuirks,
     leftArmCarryingCargo: unit.leftArmCarryingCargo,
     rightArmCarryingCargo: unit.rightArmCarryingCargo,
     initiativeHQBonus: unit.initiativeHQBonus,
     initiativeCommandBonus: unit.initiativeCommandBonus,
-    initiativeEquipment: unit.initiativeEquipment,
-    c3Equipment: unit.c3Equipment,
-    weaponLocationById: unit.weaponLocationById,
     // Seed armor/structure from the construction inputs when the producer
     // supplied them (per-type units seed through their `*Init` blocks;
     // BattleMechs seed through `armorByLocation`/`structureByLocation`,
@@ -158,15 +145,6 @@ export function createInitialUnitState(
     empInterferenceTurns: 0,
     empShutdownTurns: 0,
     ammoState,
-    ...(unit.criticalSlotManifest !== undefined
-      ? { criticalSlotManifest: unit.criticalSlotManifest }
-      : {}),
-    ...(unit.armorTypeByLocation !== undefined
-      ? { armorTypeByLocation: unit.armorTypeByLocation }
-      : {}),
-    ...(unit.caseProtection !== undefined
-      ? { caseProtection: unit.caseProtection }
-      : {}),
     ...startingArmorForCaseII(unit.caseProtection, unit.armorByLocation),
     pendingPSRs: [],
     weaponsFiredThisTurn: [],

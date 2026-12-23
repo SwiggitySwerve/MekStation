@@ -31,6 +31,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { constructionFacts } from '@/utils/gameplay/gameState/constructionFields';
+import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
 
 import type { IAdaptedUnit } from './types';
 
@@ -120,31 +122,17 @@ function adaptedCombatSeedPatch(
   unit: IGameUnit,
   adapted: IAdaptedUnit,
 ): MutableGameUnitPatch | null {
-  const patch: MutableGameUnitPatch = {};
-  if (
-    unit.hasDNICockpitMod === undefined &&
-    adapted.hasDNICockpitMod !== undefined
-  ) {
-    patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
-  }
-  if (unit.tonnage === undefined && adapted.tonnage !== undefined) {
-    // A fall's damage follows from the unit's mass (unitFall.ts).
-    patch.tonnage = adapted.tonnage;
-  }
-  if (unit.isQuad === undefined && adapted.isQuad === true) {
-    patch.isQuad = true;
-  }
-  if (unit.isTripod === undefined && adapted.isTripod === true) {
-    patch.isTripod = true;
-  }
-  if (unit.cockpitType === undefined && adapted.cockpitType !== undefined) {
-    patch.cockpitType = adapted.cockpitType;
-  }
-  if (unit.hasMASC === undefined && adapted.hasMASC === true) {
-    patch.hasMASC = true;
-  }
-  if (unit.hasSupercharger === undefined && adapted.hasSupercharger === true) {
-    patch.hasSupercharger = true;
+  // Every construction fact goes through GameCreated, so replay, recovery and
+  // multiplayer hosts derive the same unit. What the producer recorded wins.
+  const patch: MutableGameUnitPatch = constructionFacts(
+    {
+      ...adapted,
+      weaponLocationById: weaponLocationByIdFromWeapons(adapted.weapons),
+    },
+    unit,
+  );
+  if (unit.unitType === undefined && isMekUnitTypeValue(adapted.unitType)) {
+    patch.unitType = adapted.unitType;
   }
 
   if (adapted.vehicleInit !== undefined) {
@@ -161,15 +149,11 @@ function adaptedCombatSeedPatch(
   ) {
     patch.movementMode = adapted.movementMode;
   }
-  if (adapted.gyroType !== undefined && unit.gyroType !== adapted.gyroType) {
-    patch.gyroType = adapted.gyroType;
-  }
   if (adapted.aerospaceInit && isAerospaceUnitType(adapted)) {
     patch.unitType = unit.unitType ?? (adapted.unitType as UnitType);
     patch.aerospaceInit = unit.aerospaceInit ?? adapted.aerospaceInit;
   }
   appendAdaptedArmorSeeds(patch, unit, adapted);
-  appendAdaptedHeatSinkSeeds(patch, unit, adapted);
   if (
     unit.ammoConstruction === undefined &&
     adapted.ammoConstruction !== undefined
@@ -178,17 +162,20 @@ function adaptedCombatSeedPatch(
       ...bin,
     }));
   }
-  if (
-    unit.criticalSlotManifest === undefined &&
-    adapted.criticalSlotManifest !== undefined
-  ) {
-    // Seed through GameCreated so replay/recovery derive the same manifest.
-    patch.criticalSlotManifest = adapted.criticalSlotManifest;
-  }
   appendVehicleCriticalAvailabilitySeed(patch, unit, adapted);
   appendRecordedCustomCombatSnapshot(patch, unit, adapted);
 
   return Object.keys(patch).length > 0 ? patch : null;
+}
+
+function isMekUnitTypeValue(
+  unitType: string | undefined,
+): unitType is NonNullable<IGameUnit['unitType']> {
+  return (
+    unitType === UnitType.BATTLEMECH ||
+    unitType === UnitType.OMNIMECH ||
+    unitType === UnitType.INDUSTRIALMECH
+  );
 }
 
 function appendRecordedCustomCombatSnapshot(
@@ -219,27 +206,10 @@ function appendAdaptedArmorSeeds(
     patch.armorByLocation = { ...adapted.armor };
   }
   if (
-    unit.armorTypeByLocation === undefined &&
-    adapted.armorTypeByLocation !== undefined
-  ) {
-    patch.armorTypeByLocation = { ...adapted.armorTypeByLocation };
-  }
-  if (
     unit.structureByLocation === undefined &&
     Object.keys(adapted.structure ?? {}).length > 0
   ) {
     patch.structureByLocation = { ...adapted.structure };
-  }
-}
-
-function appendAdaptedHeatSinkSeeds(
-  patch: MutableGameUnitPatch,
-  unit: IGameUnit,
-  adapted: IAdaptedUnit,
-): void {
-  if (unit.heatSinks === undefined && adapted.heatSinks !== undefined) {
-    patch.heatSinks = adapted.heatSinks;
-    if (adapted.heatSinkType) patch.heatSinkType = adapted.heatSinkType;
   }
 }
 

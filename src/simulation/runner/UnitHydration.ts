@@ -17,7 +17,6 @@ export type {
   ICatalogAmmoStats,
   ICatalogWeaponStats,
   IHydratedActiveProbeData,
-  IHydratedAIWeaponsReport,
   IHydratedC3EquipmentData,
   IHydratedClawState,
   IHydratedECMSuiteData,
@@ -60,22 +59,11 @@ export {
   hydrateHasSuperchargerFromFullUnit,
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
-  hydrateMotionTypeFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateTalonStateFromFullUnit,
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from './UnitHydrationMovement';
-export {
-  createHydratedUnitState,
-  weaponLocationByIdFromWeapons,
-} from './UnitHydrationState';
-export {
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
-  toAIWeapon,
-} from './UnitHydrationWeapons';
+export { toAIWeapon } from './UnitHydrationWeapons';
 export { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
