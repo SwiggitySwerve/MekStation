@@ -73,6 +73,7 @@ jest.mock('@/components/campaign/CampaignNavigation', () => ({
 }));
 jest.mock('@/components/campaign/coop', () => ({
   CampaignCoopRouteSurfaceConnected: () => null,
+  CoopSessionControls: () => null,
 }));
 jest.mock('@/components/campaign/dashboard/CampaignDashboard', () => ({
   CampaignDashboard: () => <div />,

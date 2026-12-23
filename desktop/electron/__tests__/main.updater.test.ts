@@ -1,7 +1,10 @@
 import { EventEmitter } from 'events';
 
 const mockAutoUpdater = Object.assign(new EventEmitter(), {
+  allowDowngrade: true,
+  allowPrerelease: true,
   autoInstallOnAppQuit: true,
+  channel: '',
   checkForUpdates: jest.fn(),
   setFeedURL: jest.fn(),
 });
@@ -13,9 +16,14 @@ jest.mock('electron-updater', () => ({
   },
 }));
 
-import { initializeAutoUpdater } from '../main.updater';
+import { checkForUpdates, initializeAutoUpdater } from '../main.updater';
 
-const context = () => ({
+const context = (settings = {}) => ({
+  getSettings: () => ({
+    checkForUpdatesAutomatically: true,
+    updateChannel: 'stable' as const,
+    ...settings,
+  }),
   notifyUpdateAvailable: jest.fn(),
   notifyUpdateReady: jest.fn(),
   resetProgressBar: jest.fn(),
@@ -61,6 +69,43 @@ describe('desktop auto-updater', () => {
     expect(mockAutoUpdater.checkForUpdates).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledTimes(1);
   });
+
+  it('checks in the background only while automatic checks are on', () => {
+    const settings = { checkForUpdatesAutomatically: false };
+    mockAutoUpdater.checkForUpdates.mockResolvedValue(null);
+    initializeAutoUpdater({
+      ...context(),
+      getSettings: () => ({ ...settings, updateChannel: 'stable' }),
+    });
+    jest.advanceTimersByTime(3_600_000);
+    expect(mockAutoUpdater.checkForUpdates).not.toHaveBeenCalled();
+
+    settings.checkForUpdatesAutomatically = true;
+    jest.advanceTimersByTime(3_600_000);
+    expect(mockAutoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['stable', 'latest', false],
+    ['beta', 'beta', true],
+  ] as const)(
+    'follows the %s channel in background and manual checks',
+    async (updateChannel, channel, allowPrerelease) => {
+      const seen: unknown[] = [];
+      mockAutoUpdater.checkForUpdates.mockImplementation(async () => {
+        const { allowDowngrade } = mockAutoUpdater;
+        seen.push({
+          allowDowngrade,
+          allowPrerelease: mockAutoUpdater.allowPrerelease,
+          channel: mockAutoUpdater.channel,
+        });
+      });
+      initializeAutoUpdater(context({ updateChannel }));
+      await checkForUpdates(updateChannel);
+      const expected = { allowDowngrade: false, allowPrerelease, channel };
+      expect(seen).toEqual([expected, expected]);
+    },
+  );
 
   it('does not auto-check or auto-install unsigned macOS builds', () => {
     Object.defineProperty(process, 'platform', { value: 'darwin' });

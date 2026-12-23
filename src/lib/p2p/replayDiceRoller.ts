@@ -26,7 +26,7 @@
  * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 3
  */
 
-import type { IServerDiceRoller } from '@/lib/multiplayer/server/CryptoDiceRoller';
+import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 /**

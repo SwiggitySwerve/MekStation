@@ -52,7 +52,6 @@ export interface CustomizerSettingsState {
   // Customizer preferences (persisted)
   armorDiagramMode: ArmorDiagramMode;
   armorDiagramVariant: ArmorDiagramVariant;
-  showArmorDiagramSelector: boolean; // UAT feature flag
 
   // Draft customizer for live preview (not persisted)
   draftCustomizer: CustomizerSettings | null;
@@ -61,7 +60,6 @@ export interface CustomizerSettingsState {
   // Direct setters (immediately persisted)
   setArmorDiagramMode: (mode: ArmorDiagramMode) => void;
   setArmorDiagramVariant: (variant: ArmorDiagramVariant) => void;
-  setShowArmorDiagramSelector: (show: boolean) => void;
 
   // Draft customizer actions for live preview (requires explicit save)
   setDraftArmorDiagramMode: (mode: ArmorDiagramMode) => void;
@@ -82,7 +80,6 @@ export interface CustomizerSettingsState {
 type ActionKeys =
   | 'setArmorDiagramMode'
   | 'setArmorDiagramVariant'
-  | 'setShowArmorDiagramSelector'
   | 'setDraftArmorDiagramMode'
   | 'setDraftArmorDiagramVariant'
   | 'saveCustomizer'
@@ -95,7 +92,6 @@ type ActionKeys =
 const DEFAULT_CUSTOMIZER_SETTINGS: Omit<CustomizerSettingsState, ActionKeys> = {
   armorDiagramMode: 'silhouette',
   armorDiagramVariant: 'clean-tech',
-  showArmorDiagramSelector: true, // Enable UAT selector by default
   draftCustomizer: null,
   hasUnsavedCustomizer: false,
 };
@@ -112,8 +108,6 @@ export const useCustomizerSettingsStore = create<CustomizerSettingsState>()(
       setArmorDiagramMode: (mode) => set({ armorDiagramMode: mode }),
       setArmorDiagramVariant: (variant) =>
         set({ armorDiagramVariant: resolveArmorDiagramVariant(variant) }),
-      setShowArmorDiagramSelector: (show) =>
-        set({ showArmorDiagramSelector: show }),
 
       // Draft customizer setters for live preview (not persisted until save)
       setDraftArmorDiagramMode: (mode) =>
@@ -213,7 +207,6 @@ export const useCustomizerSettingsStore = create<CustomizerSettingsState>()(
         armorDiagramVariant: resolveArmorDiagramVariant(
           state.armorDiagramVariant,
         ),
-        showArmorDiagramSelector: state.showArmorDiagramSelector,
       }),
     },
   ),

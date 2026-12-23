@@ -4,6 +4,7 @@ import type {
   ICampaign,
   ICampaignOptions,
   IMission,
+  IOwedJourney,
 } from '@/types/campaign/Campaign';
 import type {
   ICampaignActiveContract,
@@ -187,6 +188,9 @@ export interface SerializedCampaignState {
   moraleTransitions?: readonly IMoraleTransition[];
   /** Match ids of the outcomes company morale has already counted. */
   moraleCountedMatchIds?: readonly string[];
+  /** Days whose work a co-op advance still owes (`ICampaign.owedDayWork`). */
+  owedDayWork?: readonly string[];
+  owedJourney?: IOwedJourney;
   /** Starmap "you are here" pin (`wire-starmap-into-campaign`; D-1 sweep). */
   currentSystemId?: string;
   /**
@@ -321,6 +325,8 @@ export function serializeCampaign(
     salvageReports: campaign.salvageReports,
     gmInterventionEvents: campaign.gmInterventionEvents,
     timeCascadeEvents: campaign.timeCascadeEvents,
+    owedDayWork: campaign.owedDayWork,
+    owedJourney: campaign.owedJourney,
     battleUnitManifests: campaign.battleUnitManifests,
     legacyCombatStateFlags: campaign.legacyCombatStateFlags,
     pendingQuarantineRecords: campaign.pendingQuarantineRecords,
@@ -423,6 +429,8 @@ export function deserializeCampaign(
     salvageReports: serialized.salvageReports,
     gmInterventionEvents: serialized.gmInterventionEvents,
     timeCascadeEvents: serialized.timeCascadeEvents,
+    owedDayWork: serialized.owedDayWork,
+    owedJourney: serialized.owedJourney,
     battleUnitManifests: serialized.battleUnitManifests,
     legacyCombatStateFlags: serialized.legacyCombatStateFlags,
     pendingQuarantineRecords: serialized.pendingQuarantineRecords,

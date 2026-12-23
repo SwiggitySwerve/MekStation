@@ -250,6 +250,8 @@ _Proof:_ custom formulas still win; `npm run validate:bv` output is identical; t
 
 ### 6. Split the unit job by package
 
+_Implemented 2026-12-23, switched off with the other tests; [`docs/ci/tests.md`](../ci/tests.md) describes it. The text below is the earlier plan._
+
 Four jobs: engine with play, server, and web split in two by test time. First give every test file a package: the last one it imports in the order engine, play, server, web. The `scripts/` and `openspec/` tests that did not move to Static Checks run in the engine job. A test with no job fails the check. _Proof:_ together they run exactly the test cases the old four jobs ran.
 
 ### 7. Teach the tools about `packages/`

@@ -165,6 +165,7 @@ export function buildWeaponAttackShotContext(options: {
     unitId: options.unitId,
     targetId: options.targetId,
     weaponId: options.weaponId,
+    weaponName: options.baseWeapon.name,
     attackerPosition: options.attackerNow.position,
     targetPosition: options.targetNow.position,
     optionalRules: options.optionalRules,
@@ -208,7 +209,11 @@ export function buildWeaponAttackShotContext(options: {
   );
   const c3State =
     isIndirectFire ||
-    resolveWeaponFireMode(options.weaponId, fireMode) === 'Indirect'
+    resolveWeaponFireMode(
+      options.weaponId,
+      fireMode,
+      options.baseWeapon.name,
+    ) === 'Indirect'
       ? undefined
       : hydrateC3StateForAttack(options.currentState, options.manifestsByUnit);
   const toHitCalc = calculateWeaponAttackToHit({

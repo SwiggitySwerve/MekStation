@@ -77,7 +77,7 @@ export function createMockElectronAPI(): IElectronAPI {
     removeRecentFile: async () => ({ success: true }),
     clearRecentFiles: async () => ({ success: true }),
     onRecentFilesUpdate: () => {},
-    updateMenuState: () => {},
+    setPageMenuCommands: () => {},
     onMenuCommand: () => {},
     serviceCall: async (method) => {
       console.log('[Mock Electron] serviceCall:', method);
@@ -88,11 +88,7 @@ export function createMockElectronAPI(): IElectronAPI {
       filePath: '/Users/pilot/Documents/mekstation-export-3025-01-01.zip',
       leftOut: ['Share link codes'],
     }),
-    onAutoSaveTrigger: () => {},
-    onImportUnitFile: () => {},
-    onImportUnitUrl: () => {},
     onOpenUnit: () => {},
-    onCreateNewUnit: () => {},
     onOpenSettings: () => {},
     removeAllListeners: () => {},
   };

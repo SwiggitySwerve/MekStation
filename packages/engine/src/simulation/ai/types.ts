@@ -316,8 +316,8 @@ export interface IAIUnitState {
    *
    * Optional for backward compatibility: a unit without this field falls
    * back to the canonical 10-sink baseline (`DEFAULT_HEAT_DISSIPATION`) at
-   * the consumer site. Production `toAIUnitState` reads it from the unit's
-   * heat-sink loadout. The `Green`/`Regular` tiers set `heatLookaheadTurns`
+   * the consumer site. `projectAIUnit` sets it only for a unit whose engine
+   * damage or stealth armor uses up sinks; it can then be negative. The `Green`/`Regular` tiers set `heatLookaheadTurns`
    * to `0`, so the planner never runs for them regardless.
    */
   readonly heatDissipation?: number;

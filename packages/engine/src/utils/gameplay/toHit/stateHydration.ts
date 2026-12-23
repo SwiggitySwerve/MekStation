@@ -14,6 +14,7 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import {
   effectiveSensorHits,
   isProtoMechSensorUnit,
@@ -191,6 +192,7 @@ export function buildWeaponAttackTargetToHitState(
     immobile: isRepresentedTargetImmobile(unit),
     partialCover,
     hullDown: unit.hullDown ?? false,
+    ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
     unitQuirks: unit.unitQuirks,
     weaponQuirks: unit.weaponQuirks,
     abilities: unit.abilities,

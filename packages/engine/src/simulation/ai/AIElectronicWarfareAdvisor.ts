@@ -89,14 +89,21 @@ const HOSTILE_BUBBLE_UNIT_PENALTY = 1;
  */
 const COVERAGE_UNIT_BONUS = 1;
 
-/** True when the moving unit carries an operational ECM suite. */
-function carriesECMSuite(
+/**
+ * The moving unit's own working suite set to ECM, or null. The suites come
+ * from `electronicWarfareFromUnits`, which names each one
+ * `unitId:equipment:index`.
+ */
+function carriedECMSuite(
   unit: IAIUnitState,
   ewState: IElectronicWarfareState,
 ): IECMSuite | null {
   return (
     ewState.ecmSuites.find(
-      (ecm) => ecm.entityId === unit.unitId && ecm.operational,
+      (ecm) =>
+        ecm.entityId.startsWith(`${unit.unitId}:`) &&
+        ecm.operational &&
+        ecm.mode === 'ecm',
     ) ?? null
   );
 }
@@ -138,7 +145,7 @@ export function adviseDestination(
 
   // Coverage — only an ECM carrier earns coverage. A non-carrier ends here
   // with the avoidance penalty only.
-  const ecmSuite = carriesECMSuite(movingUnit, ewState);
+  const ecmSuite = carriedECMSuite(movingUnit, ewState);
   if (!ecmSuite) {
     return { hostileBubblePenalty, coverageBonus: 0 };
   }
@@ -149,20 +156,14 @@ export function adviseDestination(
   // from the destination. The bubble is the suite repositioned (cloned, not
   // mutated) to the destination; `getFriendlyECMSources` reports whether a
   // lancemate's position falls inside it.
-  if (ecmSuite.mode === 'ecm') {
-    const repositioned: IECMSuite = { ...ecmSuite, position: destination };
-    const lancemates = context.lancemates ?? [];
-    for (const mate of lancemates) {
-      if (mate.destroyed) continue;
-      if (mate.unitId === movingUnit.unitId) continue;
-      const covering = getFriendlyECMSources(mate.position, movingUnitTeamId, {
-        ecmSuites: [repositioned],
-        activeProbes: [],
-      });
-      if (covering.length > 0) {
-        coverageBonus += COVERAGE_UNIT_BONUS;
-      }
-    }
+  const repositioned: IECMSuite = { ...ecmSuite, position: destination };
+  for (const mate of context.lancemates ?? []) {
+    if (mate.destroyed || mate.unitId === movingUnit.unitId) continue;
+    const covering = getFriendlyECMSources(mate.position, movingUnitTeamId, {
+      ecmSuites: [repositioned],
+      activeProbes: [],
+    });
+    if (covering.length > 0) coverageBonus += COVERAGE_UNIT_BONUS;
   }
 
   return { hostileBubblePenalty, coverageBonus };

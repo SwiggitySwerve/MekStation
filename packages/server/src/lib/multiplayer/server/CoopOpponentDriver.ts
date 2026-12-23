@@ -16,12 +16,14 @@ import {
 } from '@/lib/multiplayer/server/IMatchStore';
 import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import {
   GamePhase,
   GameSide,
   GameStatus,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
@@ -31,8 +33,73 @@ import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
 import { decideCommandBatch } from './ServerMatchHostDecision';
 import { commitJournalAuthorityCommand } from './ServerMatchHostJournalAuthority';
 
-/** Act only on the opponent identity selected by the shared activation rules. */
-function opposingActivation(session: IGameSession): string | null {
+/** What the server plays in one match. */
+interface IServerPlayedForces {
+  /** Players who must be connected before the server acts. */
+  readonly participants: readonly string[];
+  readonly plays: (side: GameSide, unitId: string) => boolean;
+  /** Sides without a player, whose initiative choice falls to the server. */
+  readonly sides: ReadonlySet<GameSide>;
+}
+
+/**
+ * A co-op mission gives the server the whole opponent side. A hosted lobby
+ * gives it the units of the computer seats: a side's units belong to its
+ * seats in seat order, repeating when there are more units than seats (the
+ * default setup creates one unit per seat in that order).
+ */
+function serverPlayedForces(
+  meta: IMatchMeta,
+  session: IGameSession,
+): IServerPlayedForces | null {
+  if (meta.coopMission) {
+    return {
+      participants:
+        meta.coopMission.deployingPlayerIds ??
+        meta.sideAssignments.map((assignment) => assignment.playerId),
+      plays: (side) => side === GameSide.Opponent,
+      sides: new Set([GameSide.Opponent]),
+    };
+  }
+  const seats = (meta.seats ?? []).filter(isPlayingSeat);
+  if (!seats.some((seat) => seat.kind === 'ai')) return null;
+  const battleSides = battleSidesOfSeats(seats);
+  const units = new Set<string>();
+  const sides = new Set<GameSide>();
+  for (const side of [GameSide.Player, GameSide.Opponent]) {
+    const sideSeats = seats.filter(
+      (seat) =>
+        battleSides.get(seat.side) ===
+        (side === GameSide.Player ? 'player' : 'opponent'),
+    );
+    if (sideSeats.length === 0) continue;
+    if (sideSeats.every((seat) => seat.kind === 'ai')) sides.add(side);
+    session.units
+      .filter((unit) => unit.side === side)
+      .forEach((unit, index) => {
+        if (sideSeats[index % sideSeats.length].kind === 'ai')
+          units.add(unit.id);
+      });
+  }
+  return {
+    participants: seats.flatMap((seat) =>
+      seat.occupant ? [seat.occupant.playerId] : [],
+    ),
+    plays: (_side, unitId) => units.has(unitId),
+    sides,
+  };
+}
+
+interface IServerActivation {
+  readonly side: GameSide;
+  readonly unitId: string;
+}
+
+/** Act only on the unit selected by the shared activation rules. */
+function serverActivation(
+  session: IGameSession,
+  forces: IServerPlayedForces,
+): IServerActivation | null {
   const state = session.currentState;
   if (
     state.status !== GameStatus.Active ||
@@ -48,23 +115,25 @@ function opposingActivation(session: IGameSession): string | null {
   const side =
     state.units[activeUnitId]?.side ??
     session.units.find((unit) => unit.id === activeUnitId)?.side;
-  return side === GameSide.Opponent ? activeUnitId : null;
+  return side !== undefined && forces.plays(side, activeUnitId)
+    ? { side, unitId: activeUnitId }
+    : null;
 }
 
 /**
  * Release 4 alternates one activation at a time, so a decision that leaves
- * the opponent's order choice or activation open would stall the turn. It
+ * the server's order choice or activation open would stall the turn. It
  * is refused like any engine rejection instead of committing silently.
  * Legacy battles keep their recorded behavior.
  */
 function assertOpponentDecisionComplete(
   after: IGameSession,
   unitId: string | null,
-  pickingOrder: boolean,
+  pickingSide: GameSide | null,
 ): void {
   if (!after.currentState.sequencedTurns) return;
-  const open = pickingOrder
-    ? pendingInitiativeWinner(after) === GameSide.Opponent
+  const open = pickingSide
+    ? pendingInitiativeWinner(after) === pickingSide
     : unitId !== null && getActivePhaseUnitId(after) === unitId;
   if (open) throw new Error('opponent-decision-incomplete');
 }
@@ -115,18 +184,16 @@ export async function driveCoopOpponent(input: {
     logger.warn('[CoopOpponentDriver] engagement lookup failed', cause);
     return [];
   }
-  if (!meta.coopMission || meta.coopCampaign || meta.status !== 'active')
-    return [];
+  if (meta.coopCampaign || meta.status !== 'active') return [];
+  const forces = serverPlayedForces(meta, initial.session.getSession());
+  if (!forces) return [];
 
   const messages: IServerMessage[] = [];
   try {
-    await input.bindCampaign(meta.coopMission.sessionId);
-    const participants =
-      meta.coopMission.deployingPlayerIds ??
-      meta.sideAssignments.map((side) => side.playerId);
+    if (meta.coopMission) await input.bindCampaign(meta.coopMission.sessionId);
     const ready = () =>
       input.current() &&
-      (input.crewConnected() ?? participants.every(input.connected));
+      (input.crewConnected() ?? forces.participants.every(input.connected));
     // No timers and no phase-loop: at most this phase's remaining units.
     for (
       let left = initial.session.getSession().units.length;
@@ -135,12 +202,13 @@ export async function driveCoopOpponent(input: {
     ) {
       const ctx = input.context();
       if (ctx.closed || ctx.isPaused || ctx.rollbackBlockReason) break;
-      const unitId = opposingActivation(ctx.session.getSession());
+      const activation = serverActivation(ctx.session.getSession(), forces);
+      const unitId = activation?.unitId ?? null;
       // Release 4 waits on the initiative winner's order choice before any
-      // unit is active; the opponent's own pending choice is its work.
-      const pickingOrder =
-        pendingInitiativeWinner(ctx.session.getSession()) === GameSide.Opponent;
-      if (unitId === null && !pickingOrder) break;
+      // unit is active; an automated side's pending choice is the server's work.
+      const winner = pendingInitiativeWinner(ctx.session.getSession());
+      const pickingSide = winner && forces.sides.has(winner) ? winner : null;
+      if (activation === null && !pickingSide) break;
       const head = acceptedHead(ctx);
       const identity = JSON.stringify([ctx.matchId, ...head, unitId]);
       const digest = createHash('sha256').update(identity).digest('hex');
@@ -170,16 +238,20 @@ export async function driveCoopOpponent(input: {
           return decideCommandBatch(
             ctx.session,
             (scratch) => {
-              if (pickingOrder) {
-                // An automated initiative winner defers: the players lead.
-                scratch.advancePhase(GameSide.Player);
-              } else if (unitId !== null) {
-                scratch.runAITurn(GameSide.Opponent, unitId);
+              if (pickingSide) {
+                // An automated initiative winner defers: the other side leads.
+                scratch.advancePhase(
+                  pickingSide === GameSide.Opponent
+                    ? GameSide.Player
+                    : GameSide.Opponent,
+                );
+              } else if (activation !== null) {
+                scratch.runAITurn(activation.side, activation.unitId);
               }
               assertOpponentDecisionComplete(
                 scratch.getSession(),
                 unitId,
-                pickingOrder,
+                pickingSide,
               );
             },
             { ...deps, randomSeed: parseInt(digest.slice(0, 8), 16) },

@@ -4,6 +4,7 @@
  */
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
+import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 
 /**
  * Every way a preview can be refused. A closed set, so a caller can
@@ -38,6 +39,22 @@ export type GmCombatRewindPreviewRefusal =
   /** The target sits outside the branch it would truncate. */
   | 'rewind-target-above-head'
   | 'rewind-target-below-branch-base';
+
+export type GmCombatRewindPreviewResult =
+  | {
+      readonly kind: 'preview';
+      readonly matchId: string;
+      readonly targetRevision: number;
+      /** The head the truncation would replace. */
+      readonly priorHead: IActiveBranchHead;
+      readonly changedViewerIds: readonly string[];
+      readonly entries: readonly IAffectedArtifact[];
+    }
+  | {
+      readonly kind: 'refused';
+      readonly reason: GmCombatRewindPreviewRefusal;
+      readonly detail: string;
+    };
 
 export const GM_COMBAT_REWIND_COMMIT_REFUSALS = [
   'gm-role-required',

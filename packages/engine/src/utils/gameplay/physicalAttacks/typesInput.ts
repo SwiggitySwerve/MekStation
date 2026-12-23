@@ -39,6 +39,8 @@ export interface IPhysicalAttackInput {
   readonly attackerWaterDepth?: number;
   readonly targetWaterDepth?: number;
   readonly targetHitArc?: FiringArc;
+  /** The target is not a 'Mech and picks its own hit location with its damage. */
+  readonly targetHasNativeHitTable?: boolean;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**

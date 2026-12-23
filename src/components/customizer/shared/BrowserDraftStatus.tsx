@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 import type { SaveState } from '@/stores/unitSaveState';
 
+import { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
 import {
   getLatestStorageWriteReceipt,
   safeGetItem,
@@ -10,7 +11,6 @@ import {
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { getLibrarySaveStore } from '../tabs/MultiUnitTabsUnitState';
-import { getCustomizerDraftStorageKey } from './customizerDraftStorage';
 
 export type DraftState = SaveState['draft'];
 

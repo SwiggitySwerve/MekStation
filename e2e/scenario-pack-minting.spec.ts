@@ -56,17 +56,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  MATCH_LOG_DB_NAME,
+  MATCH_LOG_DB_VERSION,
+  MATCH_LOG_STORES,
+} from '../packages/play/src/lib/p2p/matchLogStorageSchema';
+import {
   campaignPackSchema,
   encounterPackSchema,
   type CampaignPackPayload,
   type EncounterPackPayload,
 } from '../packages/play/src/lib/scenarioPacks/packSchemas';
 import { canonicalizePackPayload } from '../packages/play/src/lib/scenarioPacks/packStamping';
-import {
-  MATCH_LOG_DB_NAME,
-  MATCH_LOG_DB_VERSION,
-  MATCH_LOG_STORES,
-} from '../src/lib/p2p/matchLogStorageSchema';
 import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
 import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
 import {

@@ -1,3 +1,4 @@
+import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 /**
  * What the local owner, acting as the player, may hold of a solo campaign
  * battle: the props for SoloBattleBoard. The game is open-information, so
@@ -10,25 +11,13 @@
  * @spec openspec/specs/game-engine-orchestration/spec.md
  * @spec openspec/specs/game-session-management/spec.md
  */
-import type { IAdaptedUnit } from '@/engine/types';
-import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { ISoloPlayerView } from '@/lib/campaign/battle/soloBattleContract';
+import type { IGameEvent } from '@/types/gameplay';
 
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
 import { GameEventType, GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-
-export interface ISoloPlayerView {
-  /** The visible history and the state folded from it. */
-  readonly session: IGameSession;
-  /** The player's own combat profiles. Never the opponent's. */
-  readonly playerAdapted: readonly IAdaptedUnit[];
-  /** Pending activation in the authoritative battle, or null. */
-  readonly activeUnitId: string | null;
-  /** The server's event count, for the next stale-action check. */
-  readonly expectedEvents: number;
-}
 
 function withoutKey<T extends object>(value: T, key: string): T {
   if (!Object.hasOwn(value, key)) return value;

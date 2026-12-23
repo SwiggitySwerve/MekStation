@@ -32,6 +32,7 @@ import {
 } from './lineOfSight';
 import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
+import { weaponTypeText } from './weaponTypeText';
 
 export {
   ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
@@ -125,6 +126,7 @@ export interface IIndirectFireRequest {
   readonly targetPosition: IHexCoordinate;
   /** Weapon ID (used to check if LRM) */
   readonly weaponId: string;
+  readonly weaponName?: string;
   /** Whether the attacker has direct LOS to target */
   readonly attackerHasLOS: boolean;
   /** Whether the attacker is currently off-map (`Entity.isOffBoard()`). */
@@ -430,7 +432,7 @@ export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponF
 /**
  * Check if a weapon is capable of indirect fire.
  *
- * Uses substring matching against the weapon id as a pragmatic bridge
+ * Uses substring matching against the weapon's own type as a pragmatic bridge
  * until the per-weapon `family` field lands in the catalog. The matched
  * substrings map 1:1 with the families enumerated in
  * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
@@ -438,18 +440,22 @@ export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponF
  */
 function indirectWeaponKind(
   weaponId: string,
+  weaponName: string | undefined,
 ): 'launcher' | 'mortar' | undefined {
-  const id = weaponId.toLowerCase();
-  if (id.includes('streak')) return undefined;
+  const type = weaponTypeText(weaponId, weaponName).toLowerCase();
+  if (type.includes('streak')) return undefined;
   // LRM / LRM-IMP / NLRM / MML-LRM (MML in LRM mode) — all share 'lrm' substring.
-  if (id.includes('lrm')) return 'launcher';
+  if (type.includes('lrm')) return 'launcher';
   // Mek Mortar — 'mortar' or 'mek-mortar'.
-  if (id.includes('mortar')) return 'mortar';
+  if (type.includes('mortar')) return 'mortar';
   return undefined;
 }
 
-export function isIndirectFireCapable(weaponId: string): boolean {
-  return indirectWeaponKind(weaponId) !== undefined;
+export function isIndirectFireCapable(
+  weaponId: string,
+  weaponName?: string,
+): boolean {
+  return indirectWeaponKind(weaponId, weaponName) !== undefined;
 }
 
 /**
@@ -464,8 +470,12 @@ export function indirectWithDirectLosBlockedReason(
   mode: WeaponFireMode | undefined,
   attacker: IUnitGameState | undefined,
   location: string | undefined,
+  weaponName?: string,
 ): string | undefined {
-  if (mode !== 'Indirect' || indirectWeaponKind(weaponId) !== 'launcher')
+  if (
+    mode !== 'Indirect' ||
+    indirectWeaponKind(weaponId, weaponName) !== 'launcher'
+  )
     return undefined;
   if (
     attacker &&
@@ -546,7 +556,7 @@ export function resolveIndirectFire(
     );
   }
 
-  if (!isIndirectFireCapable(request.weaponId)) {
+  if (!isIndirectFireCapable(request.weaponId, request.weaponName)) {
     return rejectedIndirectResult(
       `Weapon '${request.weaponId}' is not capable of indirect fire`,
     );
@@ -675,7 +685,7 @@ export function resolveIndirectFireWithSemiGuided(
     request.targetOffMap !== true &&
     request.attackerAirborne !== true &&
     request.targetAirborne !== true &&
-    isIndirectFireCapable(request.weaponId) &&
+    isIndirectFireCapable(request.weaponId, request.weaponName) &&
     !baseResult.permitted
   ) {
     return {

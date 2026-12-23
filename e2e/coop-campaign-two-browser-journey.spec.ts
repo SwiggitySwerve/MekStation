@@ -548,6 +548,50 @@ test.describe('live co-op campaign two-browser journey', () => {
       await expect
         .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
         .toBe(sharedBalance);
+
+      // The host ends the session: the guest is told and leaves, the host
+      // keeps the campaign and can host the same one again.
+      await hostPage.getByTestId('end-coop-session-btn').click();
+      await hostPage.getByTestId('end-coop-session-confirm').click();
+      await guestPage.waitForURL(/\/gameplay\/campaigns$/, {
+        timeout: 20_000,
+      });
+      await expect(
+        guestPage.getByText('The host ended this co-op session.', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await expect(hostPage.getByTestId('coop-session-badge')).toHaveCount(0, {
+        timeout: 20_000,
+      });
+      expect(await readServerCampaignDate(request, guestCampaignId)).toBe(
+        advancedDate,
+      );
+
+      // Seeding the guest made it this server's active identity; the host signs
+      // in with their own password.
+      const reactivated = await request.delete('/api/e2e/vault-identity', {
+        headers: { [RUN_ID_HEADER]: e2eRunId() },
+        data: { ids: [], restoreActiveId: hostIdentity.id },
+      });
+      expect((await reactivated.json()).restored).toBe(true);
+      await hostPage.getByTestId('host-coop-session-btn').click();
+      await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
+      const rehosted = hostPage.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/multiplayer/matches') &&
+          response.request().method() === 'POST',
+        { timeout: 30_000 },
+      );
+      await hostPage.getByTestId('host-coop-session-confirm').click();
+      const again = (await (await rehosted).json()) as ICreateCoopMatchResponse;
+      expect(again.matchId).not.toBe(matchId);
+      matchId = again.matchId;
+      await expect(hostPage.getByTestId('coop-session-room-code')).toHaveText(
+        again.roomCode ?? '',
+        { timeout: 20_000 },
+      );
+      expect(campaignIdFromUrl(hostPage)).toBe(guestCampaignId);
     } finally {
       if (matchId && hostWireToken) {
         const deleteMatchResponse = await request.delete(

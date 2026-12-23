@@ -2,11 +2,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
-
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button } from '@/components/ui';
-import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import {
   connectCampaignSyncTransport,
   type ICampaignSyncTransport,
@@ -20,6 +17,7 @@ import {
   readCoopCampaignToken,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
 import {
   type IMintedCoopCredential,
   LocalSeatRequestError,
@@ -47,15 +45,6 @@ function defaultCoopCampaignName(roomCode: string): string {
 
 const DEFAULT_COOP_FACTION_ID = CampaignType.MERCENARY;
 const DEFAULT_COOP_PRESET = CampaignPreset.STANDARD;
-
-interface ICreateMatchResponse {
-  readonly matchId: string;
-  readonly roomCode?: string;
-  readonly meta: {
-    readonly matchId: string;
-    readonly roomCode?: string;
-  };
-}
 
 type CoopErrorKind = 'vault-identity' | 'generic';
 
@@ -154,11 +143,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         setCoopTokenState(auth);
       }
 
-      const config: IMatchConfig = {
-        mapRadius: 8,
-        turnLimit: 20,
-        fogOfWar: false,
-      };
       const previousCampaignState = store.getState();
       const previousPersistenceState = useCampaignPersistenceStore.getState();
       const campaignId = previousCampaignState.createCampaign(
@@ -215,51 +199,26 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
       }
       // Only the id acknowledged by this attempt's save is eligible for deletion.
       savedCampaignId = persisted.record.campaignId;
-      const rosterUnits = useCampaignRosterStore.getState().units;
-      const coopState = buildCampaignAuthoritativeState(
+      const { matchId, roomCode } = await createCoopCampaignMatch(
         createdCampaign,
-        rosterUnits,
+        useCampaignRosterStore.getState().units,
+        auth,
       );
-      const res = await fetch('/api/multiplayer/matches', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth.wireToken}`,
-        },
-        body: JSON.stringify({
-          config,
-          layout: '1v1',
-          hostSeatKind: 'spectator',
-          displayName: auth.displayName,
-          coopCampaign: {
-            campaignId: createdCampaign.id,
-            state: coopState,
-            arbitrationMode: 'host-review',
-          },
-        }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? `HTTP ${res.status}`);
-      }
-      const data = (await res.json()) as ICreateMatchResponse;
-      roomAcknowledged =
-        typeof data.matchId === 'string' && data.matchId.length > 0;
-      const roomCode = data.roomCode ?? data.meta?.roomCode;
+      roomAcknowledged = typeof matchId === 'string' && matchId.length > 0;
       if (!roomCode) {
         throw new Error("Server didn't return a co-op room code");
       }
       storeCoopCampaignToken({
-        matchId: data.matchId,
+        matchId,
         playerId: auth.token.playerId,
         wireToken: auth.wireToken,
         displayName: auth.displayName,
       });
-      rememberCoopCredential(data.matchId, 'primary', auth.token.playerId);
+      rememberCoopCredential(matchId, 'primary', auth.token.playerId);
       await Promise.resolve(
         store.getState().updateCampaign({
           name: defaultCoopCampaignName(roomCode),
-          coopSession: createHostCoopSession(roomCode, data.matchId),
+          coopSession: createHostCoopSession(roomCode, matchId),
         }),
       );
       const navigated = await router.push(`/gameplay/campaigns/${campaignId}`);

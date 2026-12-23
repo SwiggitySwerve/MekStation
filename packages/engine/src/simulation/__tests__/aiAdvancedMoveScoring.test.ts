@@ -170,7 +170,7 @@ describe('A4 advanced move scoring — ECM coverage', () => {
           type: 'guardian',
           mode: 'ecm',
           operational: true,
-          entityId: 'carrier',
+          entityId: 'carrier:ISGuardianECMSuite:0',
           teamId: 'friendly',
           position: { q: 0, r: 0 },
         },

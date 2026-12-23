@@ -32,10 +32,10 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { referenceRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';
 import {
   BranchCheckpointCache,
   checkpointRecoveryPort,
-  referenceRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteReplayCheckpointRepository } from '@/lib/events/journal/SQLiteReplayCheckpointRepository';

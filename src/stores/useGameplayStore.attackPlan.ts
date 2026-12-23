@@ -59,7 +59,7 @@ export function setPlannedWeaponModeLogic(
     const weaponName =
       unitWeapons.find((weapon) => weapon.id === weaponId)?.name ?? weaponId;
 
-    if (mode === 'Indirect' && !isIndirectFireCapable(weaponId)) {
+    if (mode === 'Indirect' && !isIndirectFireCapable(weaponId, weaponName)) {
       return {
         attackPlan: {
           ...state.attackPlan,

@@ -1,14 +1,12 @@
 import { IGameEvent, IGameState } from '@/types/gameplay';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon } from '../../ai/types';
 
 import { appendAttackResolvedEvent } from './utils';
 
 export function isPlasmaCannonWeapon(weapon: IWeapon): boolean {
-  const searchable = `${weapon.id} ${weapon.name}`.toLowerCase();
-  return (
-    searchable.includes('plasma-cannon') || /\bplasma cannon\b/.test(searchable)
-  );
+  return /plasma[ -]cannon\b/i.test(weaponTypeText(weapon.id, weapon.name));
 }
 
 const PLAYTEST_3_OPTIONAL_RULES = new Set([

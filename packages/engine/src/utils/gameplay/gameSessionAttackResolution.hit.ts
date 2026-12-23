@@ -48,6 +48,7 @@ import {
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 import { sessionCombatState } from './unitRosterTypes';
+import { weaponTypeText } from './weaponTypeText';
 
 export interface IResolveWeaponHitInput {
   readonly session: IGameSession;
@@ -107,7 +108,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
         ),
       ) +
       missileHitModifier(
-        input.weaponId,
+        weaponTypeText(input.weaponId, input.weaponName),
         {
           hasArtemisIV: guidance === 'artemis-iv',
           hasPrototypeArtemisIV: guidance === 'prototype-artemis-iv',

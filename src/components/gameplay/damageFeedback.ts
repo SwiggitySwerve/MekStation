@@ -32,6 +32,10 @@ export function formatDamageEntry(
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
   const glyph = payload.locationDestroyed ? '✕' : '✓';
+  // A melee hit on a vehicle in an old recording: it took no damage then.
+  if (payload.structureRemaining === undefined) {
+    return `${target} was hit for ${payload.damage} damage, but this older recording did not apply it`;
+  }
   const base = `${glyph} ${target} took ${payload.damage} damage to ${location}`;
   if (payload.locationDestroyed) {
     return `${base} — location destroyed`;
@@ -40,6 +44,19 @@ export function formatDamageEntry(
     return `${base} — armor breached, structure ${payload.structureRemaining} remaining`;
   }
   return `${base} (${payload.armorRemaining} armor / ${payload.structureRemaining} structure remaining)`;
+}
+
+/**
+ * An engine runs on until its third slot is gone, so a lost slot is a hit; the
+ * unit's own row says when the engine is destroyed.
+ */
+export function criticalOutcome(payload: {
+  readonly componentType?: string;
+  readonly destroyed: boolean;
+}): 'destroyed' | 'hit' {
+  return payload.destroyed && payload.componentType !== 'engine'
+    ? 'destroyed'
+    : 'hit';
 }
 
 /**
@@ -52,10 +69,7 @@ export function formatCriticalEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
-  if (payload.destroyed) {
-    return `⚠ Critical: ${payload.componentName} destroyed in ${target}'s ${location}`;
-  }
-  return `⚠ Critical: ${payload.componentName} hit in ${target}'s ${location}`;
+  return `⚠ Critical: ${payload.componentName} ${criticalOutcome(payload)} in ${target}'s ${location}`;
 }
 
 /**
@@ -115,8 +129,10 @@ function humanCause(cause: string): string {
       return 'pilot death';
     case 'shutdown':
       return 'shutdown';
+    case 'ct_destroyed':
+      return 'center torso destroyed';
     default:
-      return cause;
+      return cause.replace(/_/g, ' ');
   }
 }
 

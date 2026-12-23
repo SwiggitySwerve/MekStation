@@ -15,6 +15,7 @@ import {
   rollClusterParts,
 } from '@/utils/gameplay/clusterWeapons';
 import { isNarc } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -46,7 +47,7 @@ export interface IResolvedAMSInterception {
 }
 
 function isSingleMissileAMSWeaponMount(weapon: IWeapon): boolean {
-  const text = `${weaponTypeFromMountId(weapon.id)} ${weapon.id} ${weapon.name}`;
+  const text = weaponTypeText(weapon.id, weapon.name);
   return isNarc(text) || /thunderbolt/i.test(text);
 }
 

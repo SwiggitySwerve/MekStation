@@ -248,7 +248,7 @@ it('pins Multi-Trac to MegaMek secondary-target suppression semantics', () => {
   );
 });
 
-it('keeps legacy defensive to-hit aggregate separate from the promoted Distracting deviation', () => {
+it('keeps Distracting and Low Profile out of the to-hit number', () => {
   const distractingRefs = QUIRK_COMBAT_SUPPORT.distracting.sourceRefs ?? [];
   const lowProfileRefs = QUIRK_COMBAT_SUPPORT.low_profile.sourceRefs ?? [];
   const legacyResolver =
@@ -258,15 +258,11 @@ it('keeps legacy defensive to-hit aggregate separate from the promoted Distracti
 
   expect(QUIRK_COMBAT_SUPPORT.distracting).toMatchObject({
     level: 'integrated',
-    evidence: expect.stringContaining('local +1 target to-hit deviation'),
+    evidence: expect.stringContaining('no effect in battle'),
   });
-  expect(QUIRK_COMBAT_SUPPORT.distracting.evidence).toContain(
-    'runner and interactive BattleMech attack declaration behavior',
-  );
   expect(distractingRefs.map(({ citation }) => citation)).toEqual([
     'MegaMek OptionsConstants defines QUIRK_POS_DISTRACTING as distracting.',
     'MegaMek Quirks registers Distracting as a positive unit quirk option without a combat to-hit resolver in this source snapshot.',
-    'MekStation calculateDistractingModifier currently applies Distracting as a local +1 target to-hit helper.',
   ]);
 
   expect(QUIRK_COMBAT_SUPPORT.low_profile).toMatchObject({
@@ -291,7 +287,6 @@ it('keeps legacy defensive to-hit aggregate separate from the promoted Distracti
     'MegaMek HitData.makeGlancingBlow records glancing critical-hit-table modifiers as -2.',
     'MegaMek TWDamageManager applies hit.glancingMod() to normal critical-hit table rolls.',
     'MegaMek OptionsConstants defines QUIRK_POS_LOW_PROFILE as low_profile and notes the BMM Low Profile behavior changed.',
-    'MekStation calculateLowProfileModifier currently applies Low Profile as a local +1 target to-hit helper when partial cover is absent.',
   ]);
 
   expect(
@@ -303,16 +298,10 @@ it('keeps legacy defensive to-hit aggregate separate from the promoted Distracti
     level: 'out-of-scope',
     gap: expect.stringContaining('No source-backed producer/resolver'),
   });
-  expect(legacyResolver.evidence).toContain(
-    'local target to-hit helper/deviation path',
-  );
+  expect(legacyResolver.evidence).toContain('give no target to-hit modifier');
   expect(legacyResolver.evidence).toContain(
     'featureSupport.mechQuirks.low_profile',
   );
-  expect(legacyResolver).toMatchObject({
-    level: 'out-of-scope',
-    gap: expect.stringContaining('deviation-only'),
-  });
   expect(legacyResolver.gap).toContain('represented as glancing-blow damage');
   expect(legacyResolver.sourceRefs?.map(({ citation }) => citation)).toEqual([
     'MegaMek OptionsConstants defines QUIRK_POS_DISTRACTING as distracting.',
@@ -321,8 +310,6 @@ it('keeps legacy defensive to-hit aggregate separate from the promoted Distracti
     'MegaMek HitData.makeGlancingBlow records glancing critical-hit-table modifiers as -2.',
     'MegaMek TWDamageManager applies hit.glancingMod() to normal critical-hit table rolls.',
     'MegaMek OptionsConstants defines QUIRK_POS_LOW_PROFILE as low_profile and notes the BMM Low Profile behavior changed.',
-    'MekStation calculateDistractingModifier currently applies Distracting as a local +1 target to-hit helper.',
-    'MekStation calculateLowProfileModifier currently applies Low Profile as a local +1 target to-hit helper when partial cover is absent.',
   ]);
   expect(
     PILOT_MODIFIER_RESOLVER_ASSIGNMENTS['ranged-to-hit-calculation'].quirkIds,

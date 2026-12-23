@@ -34,6 +34,14 @@ import {
   CampaignSourcePrivateReplayError,
   replayCampaignSourceContracts,
 } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
+import {
+  CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
+  CampaignEventSequenceCollisionError,
+  type ICampaignCommittedBatch,
+  type ICampaignEventStore,
+} from '@/lib/campaign/sync/ICampaignEventStore';
+import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
@@ -47,17 +55,7 @@ import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import {
-  CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-  CampaignEventSequenceCollisionError,
-  type ICampaignCommittedBatch,
-  type ICampaignEventStore,
-} from '../ICampaignEventStore';
-import { InMemoryCampaignEventStore } from '../InMemoryCampaignEventStore';
-import {
   appendCampaignCommandBatch,
-  CAMPAIGN_JOURNAL_AUTHORITY_ENABLED,
-  computeCampaignStateDigest,
-  createDefaultCampaignEventStore,
   envelopeOf,
   JournalCampaignEventStore,
   toJournalBatch,
@@ -352,22 +350,6 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     );
     expect(computeCampaignStateDigest({ ...state, balance: 99 })).not.toBe(
       computeCampaignStateDigest(state),
-    );
-  });
-
-  it('hands a caller with a journal factory the journal store now that the flag is on', () => {
-    expect(CAMPAIGN_JOURNAL_AUTHORITY_ENABLED).toBe(true);
-    // The factory takes a thunk and calls it once, on the branch that uses
-    // the journal it opens.
-    const openJournal = jest.fn(() => journal);
-    expect(
-      createDefaultCampaignEventStore({ journal: openJournal }),
-    ).toBeInstanceOf(JournalCampaignEventStore);
-    expect(openJournal).toHaveBeenCalledTimes(1);
-    // A caller with no journal factory (the browser-side co-op runtime)
-    // still gets the in-memory store.
-    expect(createDefaultCampaignEventStore()).toBeInstanceOf(
-      InMemoryCampaignEventStore,
     );
   });
 });

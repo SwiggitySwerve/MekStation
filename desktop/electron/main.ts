@@ -17,19 +17,18 @@
  */
 
 import { app, BrowserWindow, Tray, protocol, shell } from 'electron';
-import { autoUpdater } from 'electron-updater';
 
 // Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import {
+  DEFAULT_DESKTOP_SETTINGS,
   IDesktopSettings,
   MenuCommand,
   RECENT_FILES_IPC_CHANNELS,
 } from '../types/BaseTypes';
 import {
-  importUnitFile as importUnitFileAction,
   notifyUpdateAvailable as notifyUpdateAvailableAction,
   notifyUpdateError as notifyUpdateErrorAction,
   notifyUpdateReady as notifyUpdateReadyAction,
@@ -57,6 +56,7 @@ import { serverDatabases } from './main.server';
 import { initializeDesktopServices } from './main.services';
 import { buildTrayMenu } from './main.tray';
 import {
+  checkForUpdates,
   initializeAutoUpdater as initializeAutoUpdaterEvents,
   isAutoUpdateSupported,
   RELEASES_PAGE_URL,
@@ -99,16 +99,16 @@ class MekStationApp {
     // Setup protocol handlers
     this.setupProtocolHandlers();
 
-    // Initialize auto-updater
-    if (this.config.enableAutoUpdater) {
-      this.initializeAutoUpdater();
-    }
-
     // Wait for app to be ready
     await app.whenReady();
 
     // Initialize services
     await this.initializeServices();
+
+    // The updater follows the saved settings.
+    if (this.config.enableAutoUpdater) {
+      this.initializeAutoUpdater();
+    }
 
     // Initialize menu manager
     this.initializeMenuManager();
@@ -160,7 +160,7 @@ class MekStationApp {
 
     app.whenReady().then(() => {
       protocol.registerStringProtocol('mekstation', (request, callback) => {
-        // Handle mekstation:// URLs for unit imports, etc.
+        // Handle mekstation:// URLs
         const url = request.url.substr('mekstation://'.length);
         this.handleDeepLink(url);
         callback('');
@@ -173,6 +173,7 @@ class MekStationApp {
    */
   private initializeAutoUpdater(): void {
     initializeAutoUpdaterEvents({
+      getSettings: () => this.getSettings(),
       notifyUpdateAvailable: (info) => this.notifyUpdateAvailable(info),
       notifyUpdateReady: () => this.notifyUpdateReady(),
       resetProgressBar: () => this.resetProgressBar(),
@@ -190,11 +191,15 @@ class MekStationApp {
       return;
     }
     try {
-      await autoUpdater.checkForUpdates();
+      await checkForUpdates(this.getSettings().updateChannel);
     } catch (error) {
       console.error('❌ Failed to check for updates:', error);
       this.notifyUpdateError(error);
     }
+  }
+
+  private getSettings(): IDesktopSettings {
+    return this.settingsService?.getAll() ?? DEFAULT_DESKTOP_SETTINGS;
   }
 
   /**
@@ -223,8 +228,7 @@ class MekStationApp {
   private initializeMenuManager(): void {
     this.menuManager = new MenuManager({
       developmentMode: this.config.developmentMode,
-      onMenuCommand: (command, ...args) =>
-        this.handleMenuCommand(command, ...args),
+      onMenuCommand: (command) => this.handleMenuCommand(command),
       onOpenRecent: (fileId) => this.handleOpenRecent(fileId),
     });
 
@@ -239,9 +243,8 @@ class MekStationApp {
   /**
    * Handle menu commands
    */
-  private handleMenuCommand(command: MenuCommand, ...args: unknown[]): void {
+  private handleMenuCommand(command: MenuCommand): void {
     handleMenuCommand({
-      args,
       checkForUpdates: () => this.checkForUpdates(),
       command,
       mainWindow: this.mainWindow,
@@ -376,11 +379,8 @@ class MekStationApp {
     const contextMenu = buildTrayMenu({
       checkForUpdates: () => this.checkForUpdates(),
       handleOpenRecent: (fileId) => this.handleOpenRecent(fileId),
-      importUnitFile: () => this.importUnitFile(),
+      onMenuCommand: (command) => this.handleMenuCommand(command),
       recentFiles: this.recentFilesService?.list() ?? [],
-      sendToRenderer: (channel, ...args) => {
-        void this.sendToRenderer(channel, ...args);
-      },
       showMainWindow: () => {
         if (!this.mainWindow) return;
         this.mainWindow.show();
@@ -426,11 +426,6 @@ class MekStationApp {
       const [action, ...params] = url.split('/');
 
       switch (action) {
-        case 'import':
-          if (params[0]) {
-            await this.importFromUrl(params[0]);
-          }
-          break;
         case 'open':
           if (params[0]) {
             await this.openUnit(params[0]);
@@ -474,26 +469,6 @@ class MekStationApp {
    */
   private getTrayIcon(): string {
     return getTrayIcon(__dirname);
-  }
-
-  /**
-   * Import unit from file
-   */
-  private async importUnitFile(): Promise<void> {
-    await importUnitFileAction(this.mainWindow, (channel, ...args) =>
-      this.sendToRenderer(channel, ...args),
-    );
-  }
-
-  /**
-   * Import from URL
-   */
-  private async importFromUrl(url: string): Promise<void> {
-    try {
-      await this.sendToRenderer('import-unit-url', url);
-    } catch (error) {
-      console.error('URL import failed:', error);
-    }
   }
 
   /**
@@ -558,8 +533,6 @@ class MekStationApp {
     await cleanupServices({
       localStorage: this.localStorage,
       recentFilesService: this.recentFilesService,
-      sendToRenderer: (channel, ...args) =>
-        this.sendToRenderer(channel, ...args),
       settingsService: this.settingsService,
     });
 

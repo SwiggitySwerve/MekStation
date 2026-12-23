@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+const { TEST_PACKAGES } = createRequire(import.meta.url)(
+  '../../config/jest/test-packages.js',
+);
 
 const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
@@ -12,7 +17,7 @@ const perfSensitiveTests = [
   'packages/engine/src/simulation/__tests__/swarm-throughput.test.ts',
   'packages/engine/src/simulation/__tests__/scenarioGenerator.test.ts',
   'src/components/gameplay/__tests__/perfBudgets.test.tsx',
-  // Stays in the unit shards for its functional assertions; its broadcast
+  // Stays in the package tests for its functional assertions; its broadcast
   // wall-clock budget is asserted only here (SIMULATION_PERF_ASSERTIONS=true).
   'packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
@@ -22,6 +27,14 @@ const perfSensitiveTests = [
 ];
 
 const lanes = {
+  // One lane per package: `npm run test:engine`, and so on. Together they run
+  // every file of `npm test` once (config/jest/test-packages.js).
+  ...Object.fromEntries(
+    TEST_PACKAGES.map((name) => [
+      name,
+      { env: { TEST_PACKAGE: name }, args: ['jest', '--watchAll=false'] },
+    ]),
+  ),
   stable: {
     env: {
       JEST_EXCLUDE_PERF_SENSITIVE: 'true',

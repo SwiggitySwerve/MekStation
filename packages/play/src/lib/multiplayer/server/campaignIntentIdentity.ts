@@ -25,7 +25,10 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
-import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
+import {
+  INTENT_IDENTITY_CONFLICT_REASON,
+  INVALID_CAMPAIGN_INTENT,
+} from '@/types/campaign/CampaignSync';
 
 /**
  * The deps bundle `replayCommittedIntent` consumes, with the typed
@@ -68,14 +71,18 @@ export interface ICampaignIntentCommandIdentity {
    * lists it in the campaign's intervention history (roadmap unit U97).
    */
   readonly gmInterventionId?: string;
+  /**
+   * Where an AdvanceDay that is a journey goes; absent for every other
+   * intent. The saved-record rewrite lists the journey with the days it owes.
+   */
+  readonly travelToSystemId?: string;
 }
-
-export const INTENT_IDENTITY_CONFLICT_REASON = 'intent-identity-conflict';
 
 /**
  * The identity for an intent, or undefined when the client offered no
  * `intentId` - in which case no dedupe is possible or wanted. An
- * ApplyGmIntervention's identity also carries its intervention id.
+ * ApplyGmIntervention's identity also carries its intervention id, and a
+ * journey's its destination.
  */
 export function intentCommandIdentity(
   campaignId: string,
@@ -89,6 +96,9 @@ export function intentCommandIdentity(
     intentFingerprint: sha256(canonicalizeJsonV1(intent)),
     ...(intent.kind === 'ApplyGmIntervention'
       ? { gmInterventionId: intent.payload.interventionId }
+      : {}),
+    ...(intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId
+      ? { travelToSystemId: intent.payload.travelToSystemId }
       : {}),
   };
 }

@@ -6,7 +6,7 @@
  */
 import type { ReactElement } from 'react';
 
-import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleView';
+import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { SoloBattleBoard } from '@/components/gameplay/soloBattle/SoloBattleBoard';

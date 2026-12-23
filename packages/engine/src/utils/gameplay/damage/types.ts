@@ -22,6 +22,9 @@ export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
 /**
  * Optional crit-resolution context attached to `IUnitDamageState`.
  *
+ * A side torso takes its engine slots with it only when this is present
+ * (`loseSideTorsoEngineSlots`), so every damage path supplies it.
+ *
  * Per `add-combat-fidelity-suite` Phase 3: when present, `resolveDamage`
  * dispatches `resolveCriticalHits()` on every triggered crit roll and
  * populates `IDamageResult.criticalHits[]` with the resolved slots. When

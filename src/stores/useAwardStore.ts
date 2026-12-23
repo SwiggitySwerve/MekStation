@@ -15,6 +15,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import {
+  AWARD_STORE_PERSIST_NAME,
+  AWARD_STORE_PERSIST_VERSION,
+} from '@/services/persistence/browserStoreNames';
 import { IAward, IAwardNotification } from '@/types/award';
 
 // =============================================================================
@@ -45,8 +49,6 @@ type AwardStore = AwardStoreState & AwardStoreActions;
  * in production ever wrote either, so an older blob loses no real data.
  * Notifications are not persisted.
  */
-export const AWARD_STORE_PERSIST_NAME = 'mekstation-awards';
-export const AWARD_STORE_PERSIST_VERSION = 2;
 
 function migrateAwardStore(): Record<string, never> {
   return {};

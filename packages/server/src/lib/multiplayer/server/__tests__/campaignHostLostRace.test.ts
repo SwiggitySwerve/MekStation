@@ -40,6 +40,8 @@ import type {
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -50,9 +52,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
-import { CampaignGmArbiter } from '../CampaignGmArbiter';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
-import { CampaignMatchHost } from '../CampaignMatchHost';
 
 const CAMPAIGN_ID = 'campaign-lost-race';
 const HOST_ID = 'host-player-1';

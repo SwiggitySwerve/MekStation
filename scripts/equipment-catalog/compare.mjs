@@ -249,7 +249,8 @@ function main() {
     .flatMap((file) =>
       json(join(root, file)).items.map((item) => ({ file, item })),
     );
-  const owner = '../../src/utils/construction/equipmentBVResolver.ts';
+  const owner =
+    '../../packages/engine/src/utils/construction/equipmentBVResolver.ts';
   register();
   const { getEquipmentEntry } = createRequire(import.meta.url)(owner);
   const unitFiles = String(

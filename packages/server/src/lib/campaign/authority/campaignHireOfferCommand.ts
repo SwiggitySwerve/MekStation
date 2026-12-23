@@ -32,6 +32,7 @@ import { authoritativePersonnelOfferOf } from '@/lib/campaign/markets/authoritat
 import { hireTransactionId } from '@/lib/campaign/markets/offerLifecycle';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { materializeCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -42,7 +43,6 @@ import type {
 } from './campaignCommandPipeline';
 
 import {
-  computeCampaignStateDigest,
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';

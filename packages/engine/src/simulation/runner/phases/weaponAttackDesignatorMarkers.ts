@@ -12,24 +12,22 @@ import {
   isNarc,
   isTAG,
 } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 import { appendAttackResolvedEvent, createGameEvent } from './utils';
-import { weaponTypeFromMountId } from './weaponAttackHelpers';
 
 export function isNarcBeaconWeapon(weapon: IWeapon): boolean {
-  const text =
-    `${weaponTypeFromMountId(weapon.id)} ${weapon.name}`.toLowerCase();
+  const text = weaponTypeText(weapon.id, weapon.name).toLowerCase();
   if (/\bi[-\s]?narc\b/.test(text) || text.includes('inarc')) {
     return false;
   }
-  return isNarc(weaponTypeFromMountId(weapon.id)) || isNarc(weapon.name);
+  return isNarc(text);
 }
 
 export function isINarcBeaconWeapon(weapon: IWeapon): boolean {
-  const text =
-    `${weaponTypeFromMountId(weapon.id)} ${weapon.name}`.toLowerCase();
+  const text = weaponTypeText(weapon.id, weapon.name).toLowerCase();
   return /\bi[-\s]?narc\b/.test(text) || text.includes('inarc');
 }
 
@@ -67,7 +65,7 @@ export function isINarcExplosiveAmmoWeaponType(
 }
 
 export function isTagDesignatorWeapon(weapon: IWeapon): boolean {
-  return isTAG(weaponTypeFromMountId(weapon.id)) || isTAG(weapon.name);
+  return isTAG(weaponTypeText(weapon.id, weapon.name));
 }
 
 export function markTargetNarcedBy(options: {
@@ -112,7 +110,7 @@ function isArtemisLinkedMissile(weapon: IWeapon): boolean {
 }
 
 function isAtmWeapon(weapon: IWeapon, ammoWeaponType: string): boolean {
-  const text = `${weaponTypeFromMountId(weapon.id)} ${weapon.name} ${ammoWeaponType}`;
+  const text = `${weaponTypeText(weapon.id, weapon.name)} ${ammoWeaponType}`;
   return /\batm[\s-]?\d*/i.test(text);
 }
 
@@ -120,7 +118,7 @@ function isSourceBackedNemesisLrmSrm(
   weapon: IWeapon,
   ammoWeaponType: string,
 ): boolean {
-  const text = `${weaponTypeFromMountId(weapon.id)} ${weapon.name} ${ammoWeaponType}`;
+  const text = `${weaponTypeText(weapon.id, weapon.name)} ${ammoWeaponType}`;
   return /\b(?:lrm|srm)[\s-]?\d*/i.test(text);
 }
 

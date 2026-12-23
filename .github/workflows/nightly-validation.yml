@@ -317,7 +317,7 @@ jobs:
   # coverageThreshold values since 2026-04-25, but no CI lane ever ran
   # with --coverage, so the ratchet never actually gated anything.
   #
-  # JEST_EXCLUDE_PERF_SENSITIVE=true matches the PR unit-shard test
+  # JEST_EXCLUDE_PERF_SENSITIVE=true matches the PR package-test
   # surface: the four full-size statistical suites are excluded here
   # because (a) they run for real in full-statistical-proofs above and
   # (b) coverage instrumentation distorts their wall-clock budgets.
@@ -326,15 +326,15 @@ jobs:
   #
   # Row 2.3.76: this job was the Nightly's long pole (1,236-2,003 s).
   # It now restores its own Jest transform cache, which holds the
-  # coverage-instrumented transforms (the unit shards' cache holds
+  # coverage-instrumented transforms (the package tests' cache holds
   # uninstrumented ones; the instrument flag is part of each entry's
   # key). An entry's key hashes the file's source text and path, the
   # swc and @swc/jest versions, the swc options and the instrument
   # flag, so changed source never reuses a stale transform. The
   # Actions key adds package-lock.json and jest.config.js: any
   # dependency or config change starts an empty cache. One snapshot
-  # is saved per UTC day, like the unit shards'.
-  # It also uses 4 workers on the 4 vCPUs, as the unit shards do,
+  # is saved per UTC day, like the package tests'.
+  # It also uses 4 workers on the 4 vCPUs, as the package tests do,
   # instead of Jest's default of 3. Same tests, same thresholds.
   # ---------------------------------------------------------------
   coverage:
@@ -540,7 +540,7 @@ jobs:
   # the other part. Each shard downloads the pinned model pack, runs every
   # sixth gallery file with the pack required, and fails unless each of its
   # files ran, at least one test ran, and none was skipped or failed. The
-  # env is the unit shards': these are unit files. The Jest JSON report is
+  # env is the package tests': these are unit files. The Jest JSON report is
   # uploaded so hosted durations can be read.
   # ---------------------------------------------------------------
   gallery-model-tests:

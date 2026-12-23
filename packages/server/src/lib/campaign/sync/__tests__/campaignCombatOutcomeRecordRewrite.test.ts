@@ -44,10 +44,8 @@ import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/camp
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
-import {
-  CAMPAIGN_JOURNAL_AUTHORITY_ENABLED,
-  computeCampaignStateDigest,
-} from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
+import { CAMPAIGN_JOURNAL_AUTHORITY_ENABLED } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import {
   campaignRecordRow,

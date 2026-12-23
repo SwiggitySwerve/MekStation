@@ -32,8 +32,6 @@ import {
   MEGAMEK_MULTI_TRAC_SOURCE_REFS,
   MEGAMEK_PROTOTYPE_CRITICAL_SOURCE_REFS,
   MEGAMEK_WEAK_LEGS_SOURCE_REFS,
-  MEKSTATION_DISTRACTING_TO_HIT_DEVIATION_SOURCE_REFS,
-  MEKSTATION_LOW_PROFILE_TO_HIT_DEVIATION_SOURCE_REFS,
   MEGAMEK_SENSOR_GHOSTS_TO_HIT_SOURCE_REFS,
   MEGAMEK_TARGETING_QUIRK_TO_HIT_SOURCE_REFS,
   MEGAMEK_WEAPON_COOLING_QUIRK_SOURCE_REFS,
@@ -120,19 +118,13 @@ export const QUIRK_COMBAT_SUPPORT = {
   ),
   distracting: integrated(
     'distracting',
-    'calculateDistractingModifier is consumed by calculateAttackerQuirkModifiers/calculateToHit after runAttackPhase and declareAttack hydrate target unitQuirks, exposing the accepted MekStation local +1 target to-hit deviation in runner and interactive BattleMech attack declaration behavior',
-    [
-      ...MEGAMEK_DISTRACTING_QUIRK_SOURCE_REFS,
-      ...MEKSTATION_DISTRACTING_TO_HIT_DEVIATION_SOURCE_REFS,
-    ],
+    'The quirk loads with the unit and has no effect in battle, as in MegaMek, which defines it and reads it in no rule',
+    MEGAMEK_DISTRACTING_QUIRK_SOURCE_REFS,
   ),
   low_profile: integrated(
     'low_profile',
-    'isLowProfileGlancingBlow plus runner resolveWeaponHit and interactive resolveAttack implement the source-backed Low Profile glancing-blow path by halving normal single-hit weapon damage when a Low Profile target is hit on the final target number or target number plus one, applying the source-backed -2 glancing critical-hit-table modifier to represented damage/critical resolution, and consuming Low Profile as a -4 cluster-table modifier for represented missile and LB-X cluster paths; the legacy local +1 target to-hit helper remains documented as deviation coverage',
-    [
-      ...MEGAMEK_LOW_PROFILE_GLANCING_SOURCE_REFS,
-      ...MEKSTATION_LOW_PROFILE_TO_HIT_DEVIATION_SOURCE_REFS,
-    ],
+    'isLowProfileGlancingBlow plus runner resolveWeaponHit and interactive resolveAttack implement the source-backed Low Profile glancing-blow path by halving normal single-hit weapon damage when a Low Profile target is hit on the final target number or target number plus one, applying the source-backed -2 glancing critical-hit-table modifier to represented damage/critical resolution, and consuming Low Profile as a -4 cluster-table modifier for represented missile and LB-X cluster paths; it gives no to-hit modifier',
+    MEGAMEK_LOW_PROFILE_GLANCING_SOURCE_REFS,
   ),
   easy_to_pilot: integrated(
     'easy_to_pilot',

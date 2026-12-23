@@ -1,14 +1,19 @@
 import type { IQuickGameScenarioConfig } from '@/types/quickgame/QuickGameInterfaces';
 
-import { Faction } from '@/constants/scenario/rats';
+import { Faction, FACTION_OPTIONS } from '@/constants/scenario/rats';
 
 /**
- * The enemy faction a Quick Game uses when the scenario config names none.
+ * The enemy faction a Quick Game uses: the one the scenario config names, or
+ * Pirates when it names none or one without a unit list (an older saved game),
+ * which the generator fields as Pirates.
  * Setup, review and scenario generation all read it here so the faction the
  * player sees is the faction the generator uses.
  */
 export function resolveQuickGameEnemyFaction(
   config: Pick<IQuickGameScenarioConfig, 'enemyFaction'> | undefined,
 ): Faction {
-  return (config?.enemyFaction as Faction) || Faction.PIRATES;
+  return (
+    FACTION_OPTIONS.find(({ value }) => value === config?.enemyFaction)
+      ?.value ?? Faction.PIRATES
+  );
 }

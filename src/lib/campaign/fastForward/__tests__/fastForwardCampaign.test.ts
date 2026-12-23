@@ -18,6 +18,7 @@ import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastFor
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { liveCampaignStores } from '@/__tests__/integration/fastForwardCampaignStores';
 import {
   _resetCombatOutcomeBus,
   publishCombatOutcome,
@@ -237,6 +238,7 @@ describe('fastForwardCampaign', () => {
       // The head read succeeds; the AUTHORITY refuses. The run must
       // stop at the first battle rather than fielding a stale one.
       const runner = createFastForwardCombatRunner({
+        stores: liveCampaignStores,
         fetchImpl: (async (input: unknown, init?: RequestInit) => {
           const url = String(input);
           if (url.endsWith('/launch-authority')) {
@@ -286,7 +288,9 @@ describe('fastForwardCampaign', () => {
       await expect(
         fastForwardCampaign(fixture.campaign, {
           days: 1,
-          runBridgedScenario: createFastForwardCombatRunner(),
+          runBridgedScenario: createFastForwardCombatRunner({
+            stores: liveCampaignStores,
+          }),
           launchHeadFetch: headFetch({ error: 'boom' }, 500),
         }),
       ).rejects.toThrow(/launch head unavailable/);

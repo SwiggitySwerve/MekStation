@@ -29,7 +29,7 @@ export function AccessibilitySettings({
     >
       <Toggle
         label="High Contrast"
-        description="Increase contrast for better visibility"
+        description="Brighter text and stronger borders"
         checked={highContrast}
         onChange={setHighContrast}
       />

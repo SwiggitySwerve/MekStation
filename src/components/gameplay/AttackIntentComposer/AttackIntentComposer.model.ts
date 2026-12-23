@@ -37,6 +37,7 @@ import {
   type IVolleyLedgerTotals,
 } from '@/stores/useGameplayStore.attackIntent.derive';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
+import { standingHeat } from '@/utils/gameplay/heat';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 
 import type {
@@ -213,8 +214,7 @@ function buildWeaponPaletteRow(
       (rowContext.projection.indirect.has(weapon.id)
         ? 'Indirect'
         : (weapon.mode ?? 'Direct')),
-    supportsIndirectMode:
-      isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name),
+    supportsIndirectMode: isIndirectFireCapable(weapon.id, weapon.name),
     listedStats: listedWeaponStats(weapon),
   };
 }
@@ -298,17 +298,22 @@ export function buildLedgerModel(
   projection.forecasts.forEach((forecast, weaponId) => {
     hitProbabilityByWeaponId[weaponId] = forecast.hitProbability;
   });
+  // Engine damage and stealth armor heat the unit whether or not it fires.
+  const standing = context.unit ? standingHeat(context.unit) : 0;
   const totals = deriveVolleyLedgerTotals({
     state: intent,
     weapons: context.weapons,
     hitProbabilityByWeaponId,
-    movementHeat: context.movementHeat,
+    movementHeat: context.movementHeat + standing,
     heatDissipation: context.heatDissipation,
   });
   const projectedHeat = Math.max(
     0,
     // Movement heat is already included in the runtime unit heat.
-    (context.unit?.heat ?? 0) + totals.weaponHeat - context.heatDissipation,
+    (context.unit?.heat ?? 0) +
+      standing +
+      totals.weaponHeat -
+      context.heatDissipation,
   );
 
   const shutdownTN = getShutdownTN(projectedHeat);

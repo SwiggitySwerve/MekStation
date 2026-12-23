@@ -246,6 +246,10 @@ export const shotSymbols = {
     'Chin turret pivot',
     'M3 5h18v6H3zM9 11v4h6v-4m0 2h7M4 16q4 7 14 3m-2-2 3 2-2 3',
   ),
+  stealth_armor: platformsAndTargets(
+    'Stealth armor',
+    'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 9l8 7M16 9l-8 7',
+  ),
   low_profile: platformsAndTargets(
     'Low profile',
     'M2 19h20M3 15l4-5h10l4 5zM12 2v5m-3-3 3 3 3-3',

@@ -7,7 +7,9 @@
  *
  * `DELETE /api/multiplayer/matches/:id` — host-only close. Wave 2
  * verifies the Ed25519 bearer token, then asserts the verified
- * `playerId === meta.hostPlayerId`.
+ * `playerId === meta.hostPlayerId`. On a co-op campaign match it ends the
+ * session: everybody connected is told, and the campaign can be hosted
+ * again. Answers 409 while a battle launched from it is being fought.
  *
  * @spec openspec/specs/player-identity/spec.md
  * @spec openspec/specs/multiplayer-server/spec.md
@@ -16,6 +18,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import {
   noPerViewerRevealProjection,
   FOG_REFUSAL,
@@ -141,7 +144,18 @@ export default async function handler(
       return;
     }
     try {
-      await getMatchHostRegistry().closeMatch(id);
+      if (!meta.coopCampaign) {
+        await getMatchHostRegistry().closeMatch(id);
+      } else if (
+        (await getCampaignHostRegistry().endSession(id)) ===
+        'battle-in-progress'
+      ) {
+        res.status(409).json({
+          error:
+            'A battle from this session is still being fought. Finish it, then end the session.',
+        });
+        return;
+      }
     } catch (e) {
       res.status(500).json({
         error: e instanceof Error ? e.message : 'Failed to close match',

@@ -9,6 +9,7 @@ if (typeof globalThis.structuredClone === 'undefined') {
   });
 }
 
+import { MATCH_LOG_DB_NAME, MatchLogStorage } from '@/lib/p2p/matchLogStorage';
 import {
   GameEventType,
   GamePhase,
@@ -20,7 +21,6 @@ import {
   reconcileMatchLogMirror,
   verifyMatchLogPrefix,
 } from '../matchLogPrefix';
-import { MATCH_LOG_DB_NAME, MatchLogStorage } from '../matchLogStorage';
 
 const BASE_TIME = '2026-04-30T00:00:00.000Z';
 

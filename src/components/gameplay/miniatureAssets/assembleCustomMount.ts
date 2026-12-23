@@ -57,6 +57,8 @@ export interface ICustomMountInput {
   /** The mech's tonnage: its weight class sets every gun's size. */
   readonly tonnage: number;
   readonly omittedSections?: readonly SectionId[];
+  /** Repair the cuts of the omitted sections. Only the game asks for it. */
+  readonly repair?: boolean;
 }
 
 export interface ICustomMountResult {
@@ -390,6 +392,7 @@ export function assembleCustomMount(
     input.bodySurfaces,
     omitted,
     input.table.sectionCuts,
+    { repair: input.repair },
   );
 
   // Allocate against the intact body. Removing a forearm must never move

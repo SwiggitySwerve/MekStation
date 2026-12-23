@@ -2,6 +2,7 @@ import type { IUnitIndexEntry } from '@/services/common/types';
 
 import { unitLoaderService } from '@/services/units/unitLoaderService';
 import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 
 import { loadUnitIntoTab } from '../useMultiUnitTabsController.helpers';
@@ -253,3 +254,78 @@ it.each(['canonical', 'custom'] as const)(
     expect(createUnitFromFullState).not.toHaveBeenCalled();
   },
 );
+
+describe('a unit opened from another page', () => {
+  const unit = {
+    id: 'atlas-as7-d',
+    chassis: 'Atlas',
+    variant: 'AS7-D',
+    tonnage: 100,
+    techBase: TechBase.INNER_SPHERE,
+    unitType: 'BattleMech',
+  } as IUnitIndexEntry;
+  const saved = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Saved',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+    unitType: 'BattleMech',
+  };
+  const open = async () => {
+    jest.mocked(unitLoaderService.loadUnit).mockResolvedValue({
+      success: true,
+      state: { ...unit, id: 'new-tab', name: 'Atlas AS7-D' },
+    } as never);
+    await loadUnitIntoTab({
+      unit,
+      source: 'canonical',
+      createTab: jest.fn(),
+      navigateToTab: jest.fn(),
+      setIsLoadDialogOpen: jest.fn(),
+      setIsLoadingUnit: jest.fn(),
+      showToast: jest.fn(),
+    });
+  };
+
+  afterEach(() => {
+    localStorage.clear();
+    Reflect.deleteProperty(window, 'electronAPI');
+  });
+
+  it('keeps the tabs saved by an earlier session', async () => {
+    useTabManagerStore.setState({ tabs: [], isLoading: true });
+    localStorage.setItem(
+      'megamek-tab-manager',
+      JSON.stringify({
+        state: { tabs: [saved], activeTabId: null },
+        version: 0,
+      }),
+    );
+
+    await open();
+
+    expect(useTabManagerStore.getState().tabs.map((tab) => tab.id)).toEqual([
+      saved.id,
+      'new-tab',
+    ]);
+  });
+
+  it('joins the Open Recent list of the desktop app', async () => {
+    const addRecentFile = jest.fn();
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: { addRecentFile },
+    });
+
+    await open();
+
+    expect(addRecentFile).toHaveBeenCalledWith({
+      id: 'canonical:battlemechs:atlas-as7-d',
+      name: 'Atlas',
+      variant: 'AS7-D',
+      path: 'new-tab',
+      tonnage: 100,
+      unitType: 'BattleMech',
+    });
+  });
+});

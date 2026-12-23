@@ -102,6 +102,7 @@ function applyMinefieldAndTerrainEffects(
     to: options.displacement.to,
     phase: GamePhase.PhysicalAttack,
     d6Roller: options.d6Roller,
+    manifestsByUnit: options.manifestsByUnit,
   });
   for (const psr of representedDominoTerrainPSRsForDisplacement({
     state: currentState,
