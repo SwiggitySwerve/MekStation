@@ -3,9 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const { TEST_PACKAGES } = createRequire(import.meta.url)(
-  '../../config/jest/test-packages.js',
-);
+const require = createRequire(import.meta.url);
+const { TEST_PACKAGES } = require('../../config/jest/test-packages.js');
+const { sectionNames } = require('../../config/jest/test-sections.js');
 
 const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
@@ -28,7 +28,8 @@ const perfSensitiveTests = [
 
 const lanes = {
   // One lane per package: `npm run test:engine`, and so on. Together they run
-  // every file of `npm test` once (config/jest/test-packages.js).
+  // every file of `npm test` once (config/jest/test-packages.js). Section names
+  // right after the lane name run only those (config/jest/test-sections.js).
   ...Object.fromEntries(
     TEST_PACKAGES.map((name) => [
       name,
@@ -90,6 +91,21 @@ export function buildLaneInvocations(lane, extraArgs = []) {
         label: testPath,
         args: [...selectedLane.baseArgs, testPath],
       })),
+    };
+  }
+
+  const names = TEST_PACKAGES.includes(lane) ? sectionNames(lane) : [];
+  const firstOther = extraArgs.findIndex((arg) => !names.includes(arg));
+  const count = firstOther === -1 ? extraArgs.length : firstOther;
+  if (count > 0) {
+    return {
+      env: {
+        ...selectedLane.env,
+        TEST_SECTIONS: extraArgs.slice(0, count).join(','),
+      },
+      invocations: [
+        { args: [...selectedLane.args, ...extraArgs.slice(count)] },
+      ],
     };
   }
 

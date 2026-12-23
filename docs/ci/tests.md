@@ -12,6 +12,24 @@
 
 Add Jest options after `--`, for example `npm run test:engine -- --listTests`. Each test file belongs to one package; [`test-packages.js`](../../config/jest/test-packages.js) decides which. Put a test in the highest package it imports.
 
+### Run a section
+
+Each package's tests are divided into named sections. Put one or more names after `--`:
+
+```bash
+npm run test:engine -- melee damage
+npm run test:web -- customizer --maxWorkers=3
+npm run test:engine -- shooting toHit      # within the section, only files whose path has "toHit"
+```
+
+| Command                              | Shows                                                              |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `npm run test:sections`              | Every section, with its number of files and its time on one worker |
+| `npm run test:sections -- engine`    | The sections of one package                                        |
+| `npm run test:sections -- --changed` | The commands for the sections your branch and open edits touch     |
+
+`--changed` names the sections the changed files are in, not every section that uses them. [`test-sections.js`](../../config/jest/test-sections.js) decides the sections. Every test is in exactly one; `other` holds what no pattern names.
+
 On a pull request, PR Checks tests each changed package and every package that may import it. [`ci-changes.mjs`](../../scripts/ci/ci-changes.mjs) decides. Shared configuration, pushes to main and the daily run test everything.
 
 Engine, play and server tests import nothing above their own package, and `npm run qc:boundaries` keeps it so. A change to a higher package therefore never needs to run them.
