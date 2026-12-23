@@ -56,7 +56,7 @@ import {
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
-import { supplyKindOf, supplyPrice } from '@/lib/campaign/repair/supplyPrice';
+import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -158,16 +158,6 @@ function isAvailabilityRating(value: unknown): value is AvailabilityRating {
   return Object.values(AvailabilityRating).includes(
     value as AvailabilityRating,
   );
-}
-
-/** What the campaign pays for `quantity` of a part ordered for stores. */
-export function orderedPartPrice(
-  options: ICampaign['options'],
-  part: string,
-  quantity: number,
-): number {
-  const partId = partIdFor(part);
-  return supplyPrice(options, supplyKindOf(partId), partId, quantity);
 }
 
 /** Orders move money, so only the campaign's owner places or cancels one. */

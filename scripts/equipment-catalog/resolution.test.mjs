@@ -3576,6 +3576,21 @@ export const APPROVED_JAVA_REROUTES = [
     reason:
       '#3733 reads a unit in battle through the catalog identity; MegaMek 48fcb2f64 megamek/src/megamek/common/weapons/other/clan/CLNarc.java:57 (CLNarcBeacon)',
   },
+  // Owner, 2026-12-23: the primitive PPC makes 15 heat, a PPC 10 (ISPPCPrimitive.java:64).
+  ...[
+    ['Primitive Prototype PPC'],
+    ['ppcp'],
+    ...['normalizer', 'equipment', 'compendium', 'hydrationWeapon'].map(
+      (api) => ['primitive-prototype-ppc', api],
+    ),
+  ].map(([name, api]) => ({
+    name,
+    ...(api ? { api } : {}),
+    oldTarget: 'ppc',
+    newTarget: 'primitive-prototype-ppc-registry',
+    weapon: true,
+    reason: 'Owner-approved catalog correction of 2026-12-23',
+  })),
 ];
 async function capture(root, inputs) {
   process.chdir(root);
@@ -4242,7 +4257,7 @@ if (process.argv.includes('--capture')) {
     }
     // Freeze all pre-existing approvals, including flags and reasons; y2 appends
     // its 146 additional literal transitions after this unchanged block, and
-    // #3733 the Clan Narc launcher.
+    // #3733 the Clan Narc launcher, and the owner's primitive PPC six.
     assert.equal(APPROVED_JAVA_REROUTES.slice(37, 1081).length, 1044);
     assert.equal(
       createHash('sha256')
@@ -4250,7 +4265,7 @@ if (process.argv.includes('--capture')) {
         .digest('hex'),
       '4f50e3029406bf1ebdd6a6f59f802e310ecf127923a1c336e54a759c2bf89f2c',
     );
-    assert.equal(APPROVED_JAVA_REROUTES.slice(1081).length, 147);
+    assert.equal(APPROVED_JAVA_REROUTES.slice(1081).length, 153);
   });
 
   // Pinned MegaMek 48fcb2f64; native identity constructors and runtime probe

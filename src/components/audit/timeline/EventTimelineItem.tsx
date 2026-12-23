@@ -253,7 +253,7 @@ export function EventTimelineItem({
 
       {/* Payload Summary */}
       {payloadSummary && (
-        <p className="text-text-theme-secondary mb-1 truncate text-sm">
+        <p className="text-text-theme-secondary mb-1 text-sm break-words">
           {payloadSummary}
         </p>
       )}

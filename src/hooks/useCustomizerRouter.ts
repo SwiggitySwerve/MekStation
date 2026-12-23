@@ -13,7 +13,7 @@
 import type { ParsedUrlQuery } from 'querystring';
 
 import { useRouter } from 'next/router';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { logger } from '@/utils/logger';
 import { isValidUUID } from '@/utils/uuid';
@@ -86,8 +86,6 @@ export interface CustomizerRouteParams {
 export interface CustomizerRouterActions {
   /** Navigate to a specific unit */
   navigateToUnit: (unitId: string, tabId?: CustomizerTabId) => void;
-  /** Navigate to a specific tab (keeps current unit) */
-  navigateToTab: (tabId: CustomizerTabId) => void;
   /** Navigate to the customizer index */
   navigateToIndex: () => void;
   /** Update URL without navigation (for syncing state) */
@@ -99,18 +97,6 @@ export interface CustomizerRouterActions {
  */
 export interface CustomizerRouterResult
   extends CustomizerRouteParams, CustomizerRouterActions {}
-
-/**
- * Options for the customizer router hook
- */
-export interface UseCustomizerRouterOptions {
-  /**
-   * Fallback unit ID to use when URL has no unit ID.
-   * Typically the active tab ID from the tab manager store.
-   * Enables tab navigation when on /customizer index page.
-   */
-  fallbackUnitId?: string | null;
-}
 
 // =============================================================================
 // Validation Helpers
@@ -208,25 +194,13 @@ function parseCustomizerSlugFromPath(
  *
  * Usage:
  * ```tsx
- * // Basic usage
- * const { unitId, tabId, navigateToUnit, navigateToTab } = useCustomizerRouter();
+ * const { unitId, tabId, navigateToUnit } = useCustomizerRouter();
  *
- * // With fallback for index page navigation
- * const { navigateToTab } = useCustomizerRouter({ fallbackUnitId: activeTabId });
- *
- * // Navigate to a specific unit
  * navigateToUnit('uuid-here', 'armor');
- *
- * // Change tabs (stays on current unit, or uses fallback)
- * navigateToTab('weapons');
  * ```
  */
-export function useCustomizerRouter(
-  options: UseCustomizerRouterOptions = {},
-): CustomizerRouterResult {
-  const { fallbackUnitId } = options;
+export function useCustomizerRouter(): CustomizerRouterResult {
   const router = useRouter();
-  const isNavigatingRef = useRef(false);
 
   const currentBrowserPath = browserAsPath();
 
@@ -298,7 +272,6 @@ export function useCustomizerRouter(
         return;
       }
 
-      isNavigatingRef.current = true;
       router.push(buildCustomizerUrl(unitId, tabId, router.query), undefined, {
         shallow: true,
       });
@@ -306,37 +279,7 @@ export function useCustomizerRouter(
     [router],
   );
 
-  const navigateToTab = useCallback(
-    (tabId: CustomizerTabId) => {
-      // Use URL unit ID first, then fallback to provided unit ID (e.g., active tab)
-      const effectiveUnitId =
-        params.unitId ||
-        (fallbackUnitId && isValidUUID(fallbackUnitId) ? fallbackUnitId : null);
-
-      if (!effectiveUnitId) {
-        logger.warn('navigateToTab: No current unit and no valid fallback');
-        return;
-      }
-
-      if (!isValidTabId(tabId)) {
-        logger.warn('navigateToTab: Invalid tab ID', tabId);
-        return;
-      }
-
-      isNavigatingRef.current = true;
-      router.push(
-        buildCustomizerUrl(effectiveUnitId, tabId, router.query),
-        undefined,
-        {
-          shallow: true,
-        },
-      );
-    },
-    [router, params.unitId, fallbackUnitId],
-  );
-
   const navigateToIndex = useCallback(() => {
-    isNavigatingRef.current = true;
     router.push(buildCustomizerIndexUrl(router.query), undefined, {
       shallow: true,
     });
@@ -353,8 +296,8 @@ export function useCustomizerRouter(
         return;
       }
 
-      isNavigatingRef.current = true;
-      router.replace(
+      // Leaving another unit is a step the Back button can undo.
+      router[params.unitId ? 'push' : 'replace'](
         buildCustomizerUrl(unitId, tabId, router.query),
         undefined,
         {
@@ -368,7 +311,6 @@ export function useCustomizerRouter(
   return {
     ...params,
     navigateToUnit,
-    navigateToTab,
     navigateToIndex,
     syncUrl,
   };

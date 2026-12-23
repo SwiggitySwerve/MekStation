@@ -555,7 +555,7 @@ describe('MultiUnitTabs', () => {
   // Tab Selection with lastSubTab Tests
   // ===========================================================================
   describe('Tab Selection with lastSubTab', () => {
-    it('navigates before URL synchronization selects the requested unit', () => {
+    it('selects the requested unit at once and moves the address to it', () => {
       mockTabManager = createMockTabManager({ tabs: [mockTab1, mockTab2] });
 
       renderWithToast(
@@ -573,7 +573,7 @@ describe('MultiUnitTabs', () => {
         undefined,
         { shallow: true },
       );
-      expect(mockTabManager.selectTab).not.toHaveBeenCalled();
+      expect(mockTabManager.selectTab).toHaveBeenCalledWith('tab-2');
     });
 
     it('should call getLastSubTab when selecting a tab', () => {

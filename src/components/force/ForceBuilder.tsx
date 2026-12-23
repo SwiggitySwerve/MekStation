@@ -41,6 +41,8 @@ export interface ForceBuilderProps {
   onSelectUnit?: (assignmentId: string) => void;
   /** Called when an assignment should be cleared */
   onClearAssignment?: (assignmentId: string) => void;
+  /** Called when a slot should become the lead */
+  onMakeLead?: (assignmentId: string) => void;
   /** Called when assignments should be swapped */
   onSwapAssignments?: (assignmentId1: string, assignmentId2: string) => void;
   /** Called when force name should be edited */
@@ -107,6 +109,7 @@ export function ForceBuilder({
   onSelectPilot,
   onSelectUnit,
   onClearAssignment,
+  onMakeLead,
   onSwapAssignments,
   onEditName,
   className = '',
@@ -366,6 +369,7 @@ export function ForceBuilder({
               onSelectPilot={() => onSelectPilot?.(assignment.id)}
               onSelectUnit={() => onSelectUnit?.(assignment.id)}
               onClear={() => onClearAssignment?.(assignment.id)}
+              onMakeLead={onMakeLead && (() => onMakeLead(assignment.id))}
             />
           );
         })}

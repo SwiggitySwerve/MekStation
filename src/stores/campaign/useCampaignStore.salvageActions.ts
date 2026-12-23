@@ -1,4 +1,7 @@
-/** Salvage enrollment commit, persistence and rollback actions. */
+/**
+ * Commit a unit joining or leaving the campaign: roster, forces and campaign
+ * change together, are saved, and all go back when the save is refused.
+ */
 import type { StateCreator } from 'zustand';
 
 import type { CampaignStore } from './useCampaignStore.types';
@@ -10,26 +13,29 @@ import { persistCampaignRecord } from './useCampaignStore.persistence';
 type CampaignSet = Parameters<StateCreator<CampaignStore>>[0];
 type CampaignGet = Parameters<StateCreator<CampaignStore>>[1];
 
-function commitRosterEnrollmentAction(
+function commitRosterChangeAction(
   set: CampaignSet,
   get: CampaignGet,
-): CampaignStore['commitRosterEnrollment'] {
-  return async (expected, unit, updates) => {
+): CampaignStore['commitRosterChange'] {
+  return async (expected, change, updates) => {
     const roster = useCampaignRosterStore.getState();
+    const next = change(roster);
     if (
       get().campaign !== expected ||
       roster.campaignId !== expected.id ||
-      roster.units.some((entry) => entry.unitId === unit.unitId)
+      !next
     ) {
       return {
         committed: false,
-        reason: 'Campaign or roster changed while preparing salvage; retry.',
+        reason: 'The campaign or its roster changed; retry.',
       };
     }
     const forcesStore = get().forcesStore;
-    const oldForce = forcesStore?.getState().getForce(expected.rootForceId);
-    const nextForce = updates.forces?.get(expected.rootForceId);
-    if (!nextForce || (forcesStore && !oldForce))
+    const nextForces = new Map(updates.forces);
+    if (
+      !nextForces.has(expected.rootForceId) ||
+      (forcesStore && !forcesStore.getState().getForce(expected.rootForceId))
+    )
       return {
         committed: false,
         reason: 'The campaign root force is missing.',
@@ -42,15 +48,17 @@ function commitRosterEnrollmentAction(
     ) {
       return {
         committed: false,
-        reason:
-          'Force assignments changed while preparing salvage; save and retry.',
+        reason: 'Force assignments changed; save and retry.',
       };
     }
-    const beforeUnits = roster.units;
+    const changedForces = Array.from(nextForces.values()).filter(
+      (force) => force !== expected.forces.get(force.id),
+    );
+    const { units: beforeUnits, pilots: beforePilots } = roster;
     const { pendingBattleOutcomes, processedBattleIds, reviewedBattleIds } =
       get();
-    const nextUnits = [...beforeUnits, unit];
-    const nextForces = new Map(updates.forces);
+    const nextUnits = [...next.units];
+    const nextPilots = [...next.pilots];
     const nextCampaign = {
       ...expected,
       ...updates,
@@ -62,15 +70,17 @@ function commitRosterEnrollmentAction(
       const currentRoster = useCampaignRosterStore.getState();
       if (currentRoster.units === nextUnits)
         currentRoster.replaceUnitsForCampaign(expected.id, beforeUnits);
-      if (forcesStore && oldForce) {
+      if (currentRoster.pilots === nextPilots)
+        currentRoster.replacePilotsForCampaign(expected.id, beforePilots);
+      if (forcesStore) {
         // A co-op conflict may already have adopted the server record. Keep
         // that record and align the child store with it instead of undoing it.
         const current = get().campaign;
-        const force =
-          current?.id === expected.id
-            ? current.forces.get(expected.rootForceId)
-            : oldForce;
-        if (force) forcesStore.getState().addForce(force);
+        const kept = current?.id === expected.id ? current : expected;
+        for (const { id } of changedForces) {
+          const force = kept.forces.get(id);
+          if (force) forcesStore.getState().addForce(force);
+        }
       }
       const active = get().campaign;
       persistCampaignRecord(
@@ -81,14 +91,19 @@ function commitRosterEnrollmentAction(
       );
     };
     try {
-      if (!roster.replaceUnitsForCampaign(expected.id, nextUnits))
+      if (
+        !roster.replaceUnitsForCampaign(expected.id, nextUnits) ||
+        !roster.replacePilotsForCampaign(expected.id, nextPilots)
+      )
         return {
           committed: false,
           reason: 'The campaign roster changed; retry.',
         };
-      forcesStore?.getState().updateForce(nextForce.id, nextForce);
-      const committedForce = forcesStore?.getState().getForce(nextForce.id);
-      if (committedForce) nextForces.set(committedForce.id, committedForce);
+      for (const force of changedForces) {
+        forcesStore?.getState().updateForce(force.id, force);
+        const committed = forcesStore?.getState().getForce(force.id);
+        if (committed) nextForces.set(committed.id, committed);
+      }
       set({ campaign: nextCampaign });
       // Cache writes that can fail happen before the acknowledged server write.
       persistCampaignRecord(
@@ -108,7 +123,7 @@ function commitRosterEnrollmentAction(
           reason:
             result.status === 'error'
               ? result.errorMessage
-              : 'Salvage save was refused; resync and retry.',
+              : 'The save was refused; resync and retry.',
         };
       }
       return { committed: true };
@@ -118,13 +133,12 @@ function commitRosterEnrollmentAction(
       } catch (restoreError) {
         return {
           committed: false,
-          reason: `Salvage enrollment failed; restoring the local cache also failed: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
+          reason: `The change failed; restoring the local cache also failed: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`,
         };
       }
       return {
         committed: false,
-        reason:
-          error instanceof Error ? error.message : 'Salvage enrollment failed.',
+        reason: error instanceof Error ? error.message : 'The change failed.',
       };
     }
   };
@@ -133,8 +147,18 @@ function commitRosterEnrollmentAction(
 export function createCampaignSalvageActions(
   set: CampaignSet,
   get: CampaignGet,
-): Pick<CampaignStore, 'commitRosterEnrollment'> {
+): Pick<CampaignStore, 'commitRosterChange' | 'commitRosterEnrollment'> {
+  const commitRosterChange = commitRosterChangeAction(set, get);
   return {
-    commitRosterEnrollment: commitRosterEnrollmentAction(set, get),
+    commitRosterChange,
+    commitRosterEnrollment: (expected, unit, updates) =>
+      commitRosterChange(
+        expected,
+        ({ units, pilots }) =>
+          units.some((entry) => entry.unitId === unit.unitId)
+            ? undefined
+            : { units: [...units, unit], pilots },
+        updates,
+      ),
   };
 }

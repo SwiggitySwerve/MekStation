@@ -15,13 +15,15 @@ import {
   type IDayProcessorResult,
 } from '../dayPipeline';
 import {
+  DEFAULT_DAILY_REPAIR_HOURS,
+  maintenanceShiftHours,
+} from '../maintenance/maintenanceHours';
+import {
   completeRepairTicket,
   inWorkOrder,
   isActiveRepairTicket,
   pruneTerminalRepairTickets,
 } from '../repair/repairTicketLifecycle';
-
-const DEFAULT_DAILY_REPAIR_HOURS = 8;
 
 /** Subtracting tenths of an hour can leave a fraction of a machine unit at
  * the end of a shift. For example 1.4 + 2.6 + 4 hours must finish today.
@@ -53,7 +55,8 @@ export const repairProgressProcessor: IDayProcessor = {
       return { events: [], campaign };
     }
 
-    let remainingHours = DEFAULT_DAILY_REPAIR_HOURS;
+    let remainingHours: number =
+      DEFAULT_DAILY_REPAIR_HOURS - maintenanceShiftHours(campaign, date);
     let inventory = extended.partsInventory ?? [];
     const unitCombatStates: Record<string, IUnitCombatState> = {
       ...campaign.unitCombatStates,
