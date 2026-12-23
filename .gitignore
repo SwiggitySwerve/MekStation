@@ -48,6 +48,8 @@ scripts/**
 !scripts/miniatures/**
 !scripts/unit-conversion/
 !scripts/unit-conversion/**
+!scripts/unit-sources/
+!scripts/unit-sources/**
 !scripts/
 !scripts/phase4/
 !scripts/phase4/**
