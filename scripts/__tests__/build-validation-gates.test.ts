@@ -49,14 +49,21 @@ const command = (job: Job, run: string, directory?: string): Step => {
 describe('artifact validation boundaries', () => {
   const pr = workflow('pr-checks.yml');
   const release = workflow('release.yml');
-  // Static Checks runs lint, typecheck and the desktop typecheck on one
-  // runner. `!cancelled()` runs each step even after an earlier check
-  // failed; it can never disable a step.
-  const EVEN_AFTER_FAILURE = '${{ !cancelled() }}';
+  // Static Checks runs the one list of static checks: every check runs, even
+  // after another failed (scripts/ci/static-checks.test.mjs).
+  const listed = JSON.parse(
+    spawnSync(process.execPath, ['scripts/ci/static-checks.mjs', '--list'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).stdout,
+  ) as { name: string; run: string[]; gates?: string[] }[];
 
   it('requires the static checks through the unconditional PR aggregator', () => {
     const aggregator = pr.jobs['lint-and-test'];
-    expect(aggregator.name).toBe('Lint and Test');
+    // Only a draft's run may carry another name than the required check.
+    expect(aggregator.name).toMatch(
+      /^\$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.draft && '[^']+' \|\| 'Lint and Test' \}\}$/,
+    );
     expect(aggregator.if).toBe('always()');
     expect(dependencies(aggregator)).toContain('static-checks');
     expect(pr.jobs['static-checks'].if).toBeUndefined();
@@ -105,27 +112,19 @@ describe('artifact validation boundaries', () => {
     expect(checkout?.with?.['sparse-checkout-cone-mode']).toBe(false);
   });
 
-  it('runs real PR validation commands and generates route types first', () => {
+  it('runs lint, typecheck and the desktop typecheck on every pull request, route types first', () => {
     const job = pr.jobs['static-checks'];
-    command(job, 'npm run lint');
-    command(job, 'npm run type-check', 'desktop');
-    const generate = command(job, 'npx next typegen');
-    const check = command(job, 'npm run typecheck');
-    expect(job.steps.indexOf(generate)).toBeLessThan(job.steps.indexOf(check));
-  });
-
-  it('runs every PR lint and typecheck step even after another check fails', () => {
-    const job = pr.jobs['static-checks'];
-    for (const step of [
-      command(job, 'npm run lint'),
-      command(job, 'npx next typegen'),
-      command(job, 'npm run typecheck'),
-      command(job, 'npm run type-check', 'desktop'),
+    expect(command(job, 'node scripts/ci/static-checks.mjs').if).toBe(
+      undefined,
+    );
+    for (const run of [
+      ['npm run lint'],
+      ['npx next typegen', 'npm run typecheck'],
+      ['npm --prefix desktop run type-check'],
     ]) {
-      expect({ name: step.name, if: step.if }).toEqual({
-        name: step.name,
-        if: EVEN_AFTER_FAILURE,
-      });
+      const check = listed.find((entry) => entry.run.includes(run[0]));
+      expect(check?.run).toEqual(run);
+      expect(check?.gates).toBeUndefined();
     }
     // Setup failing must fail the job: checkout and setup are unconditional.
     for (const step of job.steps.slice(0, 2)) {
@@ -362,6 +361,15 @@ describe('Lint and Test aggregator', () => {
       expect(gates[id]).toBeDefined();
       const gate = gates[id];
       for (const name of gate) expect(outputs).toContain(name);
+      if (id === 'e2e') {
+        // It starts without Detect Changes and spells `ready` from the event.
+        expect(gate).toEqual(['ready']);
+        expect(job.needs).toBeUndefined();
+        expect(job.if).toBe(
+          "github.event_name != 'pull_request' || !github.event.pull_request.draft",
+        );
+        continue;
+      }
       const detect = gate
         .map((name) => `needs.detect-changes.outputs.${name} == 'true'`)
         .join(' && ');

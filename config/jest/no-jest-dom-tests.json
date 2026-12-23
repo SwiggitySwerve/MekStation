@@ -29,7 +29,6 @@
   "scripts/__tests__/committed-catalog-parity.test.ts",
   "scripts/__tests__/committed-catalog-sources.test.ts",
   "scripts/__tests__/copy-directory.test.ts",
-  "scripts/__tests__/determinism-workflow.test.ts",
   "scripts/__tests__/dev-client-middleware-manifest.test.ts",
   "scripts/__tests__/dev-port.test.ts",
   "scripts/__tests__/format-event-log.test.ts",

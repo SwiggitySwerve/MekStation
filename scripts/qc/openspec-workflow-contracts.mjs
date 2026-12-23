@@ -35,8 +35,11 @@ function validateExecutionSafety(entry, label, invalidSteps) {
     invalidSteps.push(label + ' must use default/literal bash');
 }
 
-/** OpenSpec validation must run even on docs-only PRs and after earlier failures. */
-export function validateOpenSpecStaticChecks(workflowJobs, contract, errors) {
+/**
+ * The one step that runs the static check list must run it whole, on every pull
+ * request, and the list must hold every required check exactly as named.
+ */
+export function validateStaticChecks(workflowJobs, checks, contract, errors) {
   const job = workflowJobs[contract.jobId];
   const invalidSteps = [];
   if (!job || typeof job !== 'object') {
@@ -45,29 +48,28 @@ export function validateOpenSpecStaticChecks(workflowJobs, contract, errors) {
     if (job.if !== undefined)
       invalidSteps.push('job must not have a change gate');
     validateExecutionSafety(job, contract.jobId, invalidSteps);
-    const steps = Array.isArray(job.steps) ? job.steps : [];
-    let previous = -1;
-    for (const required of contract.steps) {
-      const positions = steps.flatMap((step, index) =>
-        step?.name === required.name ? [index] : [],
-      );
-      if (positions.length !== 1) {
-        invalidSteps.push(required.name + ' must occur exactly once');
-        continue;
-      }
-      const position = positions[0];
-      const step = steps[position];
-      if (typeof step.run !== 'string' || step.run.trim() !== required.run)
-        invalidSteps.push(required.name + ' must run ' + required.run);
-      if (step.if !== contract.stepIf)
-        invalidSteps.push(required.name + ' must use ' + contract.stepIf);
-      validateExecutionSafety(step, required.name, invalidSteps);
-      if (position <= previous)
-        invalidSteps.push(
-          'strict validation must precede delta-header regression tests',
-        );
-      previous = position;
+    const steps = (Array.isArray(job.steps) ? job.steps : []).filter(
+      (step) => step?.run?.trim() === contract.run,
+    );
+    if (steps.length !== 1)
+      invalidSteps.push(contract.run + ' must run exactly once');
+    for (const step of steps) {
+      if (step.if !== undefined)
+        invalidSteps.push(contract.run + ' must not have a condition');
+      if (step.env?.CI_GATES !== contract.gatesEnv)
+        invalidSteps.push('CI_GATES must be ' + contract.gatesEnv);
+      validateExecutionSafety(step, contract.run, invalidSteps);
     }
+  }
+  for (const required of contract.checks) {
+    const found = checks.filter(({ name }) => name === required.name);
+    const shape = ({ run, gates = [] }) => JSON.stringify({ run, gates });
+    if (found.length !== 1 || shape(found[0]) !== shape(required))
+      invalidSteps.push(
+        'the static check list must hold ' +
+          JSON.stringify(required) +
+          ' exactly once',
+      );
   }
   if (invalidSteps.length > 0)
     errors.push(
@@ -206,10 +208,18 @@ export function validateJobTokens(workflowJobs, contract, errors) {
       continue;
     }
     const step = matching[0];
-    if (step.if !== contract.changeGateIf)
+    const requiredIf = Object.hasOwn(requiredRun, 'if')
+      ? requiredRun.if
+      : contract.changeGateIf;
+    if (step.if !== requiredIf)
       invalidSteps.push(
-        requiredRun.id + ' must use the code/e2e change condition',
+        requiredRun.id +
+          (requiredIf
+            ? ' must use the code/e2e change condition'
+            : ' must run unconditionally'),
       );
+    if (requiredRun.stepId !== undefined && step.id !== requiredRun.stepId)
+      invalidSteps.push(requiredRun.id + ' must have id ' + requiredRun.stepId);
     for (const [key, expected] of Object.entries(requiredRun.env ?? {})) {
       if (step.env?.[key] !== expected)
         invalidSteps.push(requiredRun.id + ' must set ' + key + '=' + expected);
@@ -286,7 +296,7 @@ export function validateJobTokens(workflowJobs, contract, errors) {
     )
   ) {
     invalidSteps.push(
-      'asset setup, strict validation, production build, and browser run must execute in order',
+      'asset setup, change detection, strict validation, production build, and browser run must execute in order',
     );
   }
   const uploadPaths = String(uploadStep?.with?.path ?? '').split(/\s+/);
