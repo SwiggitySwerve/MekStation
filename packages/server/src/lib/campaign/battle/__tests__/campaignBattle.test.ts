@@ -8,6 +8,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { findBattle } from '@/__tests__/helpers/findBattle';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
@@ -82,35 +83,35 @@ it('shares only the sealed opening with a scratch decision and refuses divergent
   expect(JSON.stringify(session)).toBe(before);
 });
 
-it('retains the vehicle motive roll without counting it twice during recovery', () => {
+it('retains the vehicle motive roll without counting it twice during recovery', async () => {
   const opponentDesign = getNodeCanonicalUnitService().getByIdSync(
     'vehicles:manticore-heavy-tank',
     { strict: true },
   )!;
-  // Any battle with a motive hit will do, so take the first one that has it.
-  const start = (seed: number) =>
-    open({ opponentDesign, seed, damaged: false });
-  let battle = start(20);
-  let batch: readonly IGameEvent[] = [];
-  let motive: IGameEvent | undefined;
-  for (let seed = 20; !motive && seed < 60; seed++) {
-    battle = start(seed);
-    for (
-      let i = 0;
-      !motive &&
-      i < 80 &&
-      battle.session.currentState.status === GameStatus.Active;
-      i++
-    ) {
-      const before = battle.session.events.length;
-      battle = stepCampaignAutomation(battle);
-      batch = battle.session.events.slice(before);
-      motive = batch.find(
-        (event) => event.type === GameEventType.MotiveDamaged,
-      );
-    }
-  }
-  expect(motive).toBeDefined();
+  // The battle stops at the step that rolled, so recovery starts right there.
+  const { battle, batch, motive } = await findBattle({
+    needs: 'a hit that rolls motive damage on the Manticore',
+    firstSeed: 20,
+    seeds: 40,
+    play: (seed) => {
+      let battle = open({ opponentDesign, seed, damaged: false });
+      let batch: readonly IGameEvent[] = [];
+      let motive: IGameEvent | undefined;
+      while (
+        !motive &&
+        battle.session.currentState.status === GameStatus.Active
+      ) {
+        const before = battle.session.events.length;
+        battle = stepCampaignAutomation(battle);
+        batch = battle.session.events.slice(before);
+        motive = batch.find(
+          (event) => event.type === GameEventType.MotiveDamaged,
+        );
+      }
+      return { battle, batch, motive };
+    },
+    fits: ({ motive }) => motive !== undefined,
+  });
   expect(motive).not.toBe(batch[0]);
   expect(eventRolls(motive!)).toHaveLength(2);
   const recovered = resume(battle);

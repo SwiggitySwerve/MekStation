@@ -222,7 +222,9 @@ it('hurts both legs when MASC fails, and lets the unit plot again', () => {
   expectReplaysTheSame(session);
 
   // Already rolled this turn: the second plot is not checked again.
-  const second = move(session, 16);
+  // Each hurt leg took 1 MP off the walk of 8 (BipedMek.java:123-151).
+  expect(moved(move(session, 13))).toBe(false);
+  const second = move(session, 12);
   expect(checks(second)).toEqual([]);
   expect(moved(second)).toBe(true);
 });

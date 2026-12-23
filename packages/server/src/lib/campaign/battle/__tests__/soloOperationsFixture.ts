@@ -25,8 +25,7 @@ import {
 import { TerrainPreset } from '@/types/encounter';
 import { hashState } from '@/utils/events/hashUtils';
 
-import type { ICampaignBattle } from '../campaignBattle';
-
+import { campaignOutcome, type ICampaignBattle } from '../campaignBattle';
 import { inSoloDatabase, nondefault } from './soloFixture';
 
 /** The owner's own progress write, through the writer a settlement uses. */
@@ -60,6 +59,28 @@ export async function expectSameSoloPlay(
   expect(journal.diceState).toBe(snapshot.diceState);
   expect(journal.session.events.map((event) => event.type)).toEqual(
     snapshot.session.events.map((event) => event.type),
+  );
+}
+
+/** The unit lost armor but no location or component, and its pilot is fit. */
+export function damagedButDeployable(
+  battle: ICampaignBattle,
+  rosterUnitId = 'alpha',
+): boolean {
+  const { units, currentState } = battle.session;
+  const row = campaignOutcome(battle).roster.find(
+    (entry) => entry.rosterUnitId === rosterUnitId,
+  )!;
+  const opening = units.find((unit) => unit.id === row.unitId)!;
+  const { armor } = currentState.units[row.unitId];
+  return (
+    !row.destroyed &&
+    row.destroyedLocations.length === 0 &&
+    row.destroyedComponents.length === 0 &&
+    row.pilotState.wounds === 0 &&
+    Object.entries(opening.campaignCondition!.armor).some(
+      ([location, points]) => armor[location] < points,
+    )
   );
 }
 

@@ -652,9 +652,9 @@ describe('CampaignNavigation mounts renewal and recovery (LS22)', () => {
   it.each(surfaces)(
     'LS22 %s surface mounts the renewal for host and guest sessions only',
     (_surface, pageFile, currentPage) => {
-      expect(
-        readFileSync(path.join(process.cwd(), pageFile), 'utf8'),
-      ).toContain(`currentPage="${currentPage}"`);
+      expect(readFileSync(path.join(process.cwd(), pageFile), 'utf8')).toMatch(
+        new RegExp(`currentPage(=|: )["']${currentPage}["']`),
+      );
       seedJoined('seat1', PID.one, MATCH, 3 * MINUTE);
 
       const host = render(

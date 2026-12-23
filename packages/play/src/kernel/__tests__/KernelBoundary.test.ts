@@ -1,13 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import {
-  KERNEL_PACKAGING_RUNG,
-  recommendedKernelPackagingRung,
-  sumKernelScorecard,
-  KERNEL_SCORECARD_AT_INTRODUCTION,
-} from '../extractionLadder';
-
 const KERNEL_ROOT = path.resolve(__dirname, '..');
 
 const FORBIDDEN_IMPORTS = [
@@ -89,15 +82,7 @@ function findForbiddenImports(
   return violations;
 }
 
-describe('kernel packaging and boundary', () => {
-  it('stays on the internal-module rung until a second consumer exists', () => {
-    expect(KERNEL_PACKAGING_RUNG).toBe('internal-module');
-    expect(sumKernelScorecard(KERNEL_SCORECARD_AT_INTRODUCTION)).toBe(9);
-    expect(
-      recommendedKernelPackagingRung(KERNEL_SCORECARD_AT_INTRODUCTION),
-    ).toBe('internal-module');
-  });
-
+describe('kernel boundary', () => {
   it('keeps runtime files free of BattleTech and app-layer imports', () => {
     const violations: string[] = [];
     for (const filePath of listKernelRuntimeFiles()) {

@@ -287,12 +287,6 @@ it('pins every legacy quirk support row to anchored source refs', () => {
   );
   expect(QUIRK_COMBAT_SUPPORT.distracting).toMatchObject({
     level: 'integrated',
-    evidence: expect.stringContaining('runAttackPhase and declareAttack'),
+    evidence: expect.stringContaining('has no effect in battle'),
   });
-  expect(QUIRK_COMBAT_SUPPORT.distracting.evidence).toContain(
-    'local +1 target to-hit deviation',
-  );
-  expect(QUIRK_COMBAT_SUPPORT.distracting.evidence).toContain(
-    'runner and interactive BattleMech attack declaration behavior',
-  );
 });

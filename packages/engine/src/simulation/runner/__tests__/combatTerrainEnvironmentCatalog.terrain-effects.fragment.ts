@@ -72,7 +72,7 @@ describe('BattleMech terrain and environment combat support catalog', () => {
             }),
             expect.objectContaining({
               kind: 'mekstation-deviation',
-              url: 'packages/engine/src/simulation/runner/phases/weaponAttackModifierPayload.ts#L75-L99',
+              url: 'packages/engine/src/simulation/runner/phases/weaponAttackModifierPayload.ts#L69-L94',
             }),
           ]),
         );

@@ -25,6 +25,7 @@ import type {
 } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
+import { EngineType } from '@/types/construction/EngineType';
 import {
   Facing,
   FiringArc,
@@ -42,6 +43,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
 import type {
   IAIPlayer,
@@ -975,6 +977,15 @@ describe('Seam 6: runAttackPhase refreshes live ally/enemy AI snapshots before e
         [player2.id, [makeMediumLaser('p2-ml-0')]],
         [opponent1.id, [enemyLaser]],
         [opponent2.id, [makeMediumLaser('o2-ml-0')]],
+      ]),
+      // The shot runs on into the side torso, which holds no engine here.
+      manifestsByUnit: new Map([
+        [
+          opponent1.id,
+          buildStructuralCriticalSlotManifest({
+            engineType: EngineType.STANDARD,
+          }),
+        ],
       ]),
     });
 

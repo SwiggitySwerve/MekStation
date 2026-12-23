@@ -107,7 +107,7 @@ test('an unknown lane keeps its error and exit 1', () => {
     assert.equal(plan.exitCode, 1);
     assert.equal(
       plan.error,
-      `Unknown Jest lane "${lane ?? ''}". Expected one of: stable, corpus, perf-sensitive`,
+      `Unknown Jest lane "${lane ?? ''}". Expected one of: engine, play, server, web, stable, corpus, perf-sensitive`,
     );
   }
 });
