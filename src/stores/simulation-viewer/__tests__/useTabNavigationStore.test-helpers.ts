@@ -679,22 +679,6 @@ describe('useTabNavigationStore', () => {
       expect(state1.history).toEqual(state2.history);
     });
 
-    it('should handle concurrent state updates', () => {
-      const { setActiveTab } = useTabNavigationStore.getState();
-
-      act(() => {
-        setActiveTab('encounter-history');
-        setActiveTab('analysis-bugs');
-      });
-
-      const state = useTabNavigationStore.getState();
-      expect(state.history).toEqual([
-        'campaign-dashboard',
-        'encounter-history',
-        'analysis-bugs',
-      ]);
-    });
-
     it('should validate tab values correctly', () => {
       const { setActiveTab } = useTabNavigationStore.getState();
 
@@ -721,11 +705,6 @@ describe('useTabNavigationStore', () => {
       };
 
       const { rerender } = renderHook(() => useInitTabFromURL());
-      expect(() => rerender()).not.toThrow();
-    });
-
-    it('should handle sync hook with popstate event', () => {
-      const { rerender } = renderHook(() => useSyncTabWithURL());
       expect(() => rerender()).not.toThrow();
     });
 

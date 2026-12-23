@@ -169,11 +169,6 @@ describe('Settings Page', () => {
         screen.getByText('Customize your MekStation experience'),
       ).toBeInTheDocument();
     });
-
-    it('sets page title via Head', () => {
-      renderSettings();
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
   });
 
   describe('Section Presence', () => {

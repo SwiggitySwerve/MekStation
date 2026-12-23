@@ -62,13 +62,6 @@ describe('ValidationBadge', () => {
   });
 
   describe('label', () => {
-    it('should render without label', () => {
-      render(<ValidationBadge status="valid" />);
-
-      // Should still render the icon
-      expect(screen.getByText('✓')).toBeInTheDocument();
-    });
-
     it('should render with custom label', () => {
       render(<ValidationBadge status="error" label="3 Errors" />);
 

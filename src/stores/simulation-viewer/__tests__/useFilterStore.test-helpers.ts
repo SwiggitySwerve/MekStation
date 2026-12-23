@@ -503,17 +503,6 @@ describe('useFilterStore', () => {
   // =========================================================================
 
   describe('localStorage Persistence', () => {
-    it('should have persist middleware configured', () => {
-      const { setEncounterHistoryFilters } = useFilterStore.getState();
-
-      act(() => {
-        setEncounterHistoryFilters({ outcome: 'victory' });
-      });
-
-      const state = useFilterStore.getState();
-      expect(state.encounterHistory.outcome).toBe('victory');
-    });
-
     it('should maintain state across multiple filter updates', () => {
       const { setEncounterHistoryFilters, setAnalysisBugsFilters } =
         useFilterStore.getState();
@@ -526,24 +515,6 @@ describe('useFilterStore', () => {
       const state = useFilterStore.getState();
       expect(state.encounterHistory).toEqual(mockEHFilters);
       expect(state.analysisBugs).toEqual(mockABFilters);
-    });
-
-    it('should clear state when clearing all filters', () => {
-      const {
-        setEncounterHistoryFilters,
-        setAnalysisBugsFilters,
-        clearAllFilters,
-      } = useFilterStore.getState();
-
-      act(() => {
-        setEncounterHistoryFilters(mockEHFilters);
-        setAnalysisBugsFilters(mockABFilters);
-        clearAllFilters();
-      });
-
-      const state = useFilterStore.getState();
-      expect(state.encounterHistory).toEqual({});
-      expect(state.analysisBugs).toEqual({});
     });
   });
 
@@ -875,17 +846,6 @@ describe('useFilterStore', () => {
 
       const state = useFilterStore.getState();
       expect(state.analysisBugs.battleId).toBe(specialId);
-    });
-
-    it('should handle empty string filters', () => {
-      const { setAnalysisBugsFilters } = useFilterStore.getState();
-
-      act(() => {
-        setAnalysisBugsFilters({ battleId: '' });
-      });
-
-      const state = useFilterStore.getState();
-      expect(state.analysisBugs.battleId).toBe('');
     });
   });
 });

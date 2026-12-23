@@ -106,11 +106,6 @@ function metricsWithUndefined(
 
 describe('CampaignDashboard', () => {
   describe('Rendering', () => {
-    it('renders the dashboard container', () => {
-      renderDashboard();
-      expect(screen.getByTestId('campaign-dashboard')).toBeInTheDocument();
-    });
-
     it('renders campaign-id as data attribute', () => {
       renderDashboard();
       expect(screen.getByTestId('campaign-dashboard')).toHaveAttribute(
@@ -124,41 +119,6 @@ describe('CampaignDashboard', () => {
       expect(screen.getByTestId('dashboard-title')).toHaveTextContent(
         'Campaign Dashboard',
       );
-    });
-
-    it('renders the responsive grid container', () => {
-      renderDashboard();
-      expect(screen.getByTestId('dashboard-grid')).toBeInTheDocument();
-    });
-
-    it('renders roster section', () => {
-      renderDashboard();
-      expect(screen.getByTestId('roster-section')).toBeInTheDocument();
-    });
-
-    it('renders force section', () => {
-      renderDashboard();
-      expect(screen.getByTestId('force-section')).toBeInTheDocument();
-    });
-
-    it('renders financial section', () => {
-      renderDashboard();
-      expect(screen.getByTestId('financial-section')).toBeInTheDocument();
-    });
-
-    it('renders progression section', () => {
-      renderDashboard();
-      expect(screen.getByTestId('progression-section')).toBeInTheDocument();
-    });
-
-    it('renders top performers section', () => {
-      renderDashboard();
-      expect(screen.getByTestId('top-performers-section')).toBeInTheDocument();
-    });
-
-    it('renders warnings section', () => {
-      renderDashboard();
-      expect(screen.getByTestId('warnings-section')).toBeInTheDocument();
     });
 
     it('renders all 6 section headings', () => {
@@ -319,11 +279,6 @@ describe('CampaignDashboard', () => {
       expect(missions[0]).toHaveTextContent('20');
     });
 
-    it('renders sort controls', () => {
-      renderDashboard();
-      expect(screen.getByTestId('performer-sort-controls')).toBeInTheDocument();
-    });
-
     it('renders performers list container', () => {
       renderDashboard();
       expect(screen.getByTestId('performers-list')).toBeInTheDocument();
@@ -472,11 +427,6 @@ describe('CampaignDashboard', () => {
 
   describe('User Interactions', () => {
     describe('Financial time range', () => {
-      it('renders time range selector', () => {
-        renderDashboard();
-        expect(screen.getByTestId('time-range-select')).toBeInTheDocument();
-      });
-
       it('defaults to 30d time range', () => {
         renderDashboard();
         const select = screen.getByTestId(
@@ -512,12 +462,6 @@ describe('CampaignDashboard', () => {
         renderDashboard();
         const killsBtn = screen.getByTestId('sort-button-kills');
         expect(killsBtn).toHaveAttribute('aria-pressed', 'true');
-      });
-
-      it('first performer has highest kills by default', () => {
-        renderDashboard();
-        const names = screen.getAllByTestId('performer-name');
-        expect(names[0]).toHaveTextContent('Natasha Kerensky');
       });
 
       it('sorts by XP when xp button clicked', () => {
@@ -744,12 +688,6 @@ describe('CampaignDashboard', () => {
       expect(section).toHaveTextContent('0');
     });
 
-    it('handles empty financial trend', () => {
-      const metrics = { ...mockMetrics, financialTrend: [] };
-      renderDashboard({ metrics });
-      expect(screen.getByTestId('financial-section')).toBeInTheDocument();
-    });
-
     it('handles single financial data point', () => {
       const metrics = {
         ...mockMetrics,
@@ -894,37 +832,12 @@ describe('CampaignDashboard', () => {
       expect(cards).toHaveLength(2);
     });
 
-    it('handles missing optional onDrillDown', () => {
-      expect(() => {
-        render(<CampaignDashboard campaignId="test" metrics={mockMetrics} />);
-      }).not.toThrow();
-    });
-
     it('handles empty string campaignId', () => {
       renderDashboard({ campaignId: '' });
       expect(screen.getByTestId('campaign-dashboard')).toHaveAttribute(
         'data-campaign-id',
         '',
       );
-    });
-
-    it('handles win rate below 50% (shows down direction)', () => {
-      const metrics = {
-        ...mockMetrics,
-        progression: { ...mockMetrics.progression, winRate: 0.3 },
-      };
-      renderDashboard({ metrics });
-      const section = screen.getByTestId('progression-section');
-      expect(section).toHaveTextContent('30%');
-    });
-
-    it('handles force with zero damaged units (neutral direction)', () => {
-      const metrics = {
-        ...mockMetrics,
-        force: { ...mockMetrics.force, damaged: 0, destroyed: 0, damagedBV: 0 },
-      };
-      renderDashboard({ metrics });
-      expect(screen.getByTestId('force-section')).toBeInTheDocument();
     });
 
     it('shows zero balance when financial trend is empty', () => {

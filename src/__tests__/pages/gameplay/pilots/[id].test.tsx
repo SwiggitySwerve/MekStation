@@ -379,15 +379,6 @@ describe('Pilot Detail Page', () => {
 
       expect(screen.getByText('Pilot Rating:')).toBeInTheDocument();
     });
-
-    it('displays skill label badges', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      // Combat Skills heading should be present
-      expect(screen.getByText('Combat Skills')).toBeInTheDocument();
-    });
   });
 
   describe('Wounds Section', () => {

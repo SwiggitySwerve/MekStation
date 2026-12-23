@@ -91,16 +91,6 @@ describe('CriticalSlotsDisplay', () => {
     expect(screen.getByTestId('toolbar')).toBeInTheDocument();
   });
 
-  it('should render location grids with slots', () => {
-    render(<CriticalSlotsDisplay {...defaultProps} />);
-
-    // Should render for both mobile and desktop views
-    const headGrids = screen.getAllByTestId(
-      `location-grid-${MechLocation.HEAD}`,
-    );
-    expect(headGrids.length).toBeGreaterThanOrEqual(1);
-  });
-
   it('should call onAutoFillToggle when toggle is clicked', async () => {
     const user = userEvent.setup();
     render(<CriticalSlotsDisplay {...defaultProps} />);

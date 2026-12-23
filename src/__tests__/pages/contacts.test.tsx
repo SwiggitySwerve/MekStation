@@ -204,11 +204,6 @@ describe('Contacts Page', () => {
       expect(screen.getByText('Contacts')).toBeInTheDocument();
     });
 
-    it('sets page title via Head', async () => {
-      await renderContacts();
-      expect(screen.getByText('Contacts')).toBeInTheDocument();
-    });
-
     it('renders subtitle with contact count', async () => {
       await renderContacts();
       expect(
