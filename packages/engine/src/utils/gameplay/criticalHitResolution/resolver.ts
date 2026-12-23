@@ -264,6 +264,8 @@ function resolveSelectedCriticalHits(
   initialCritCount: number,
 ): void {
   let critCount = initialCritCount;
+  // One Edge reroll for a location's critical hits (TWGameManager.java:23468).
+  let edgeUsed = false;
   for (let i = 0; i < critCount; i++) {
     const selection = selectCriticalSlotWithEdge(
       state.currentManifest,
@@ -271,11 +273,12 @@ function resolveSelectedCriticalHits(
       input.diceRoller,
       {
         ...input.edgeOptions,
-        edgePointsRemaining: state.currentEdgePointsRemaining,
+        edgePointsRemaining: edgeUsed ? 0 : state.currentEdgePointsRemaining,
         unitId: input.unitId,
       },
     );
     if (!selection.slot) break;
+    edgeUsed ||= selection.edgePointsRemaining !== undefined;
 
     const result = resolveSelectedCriticalSlot(
       input,

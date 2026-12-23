@@ -18,7 +18,6 @@ import {
   calculateMultiTaskerModifier,
   calculateTerrainMasterDefensiveToHitModifier,
   getClusterHitterBonus,
-  getCoolUnderFireHeatReduction,
   getHotDogHeatTargetNumberModifier,
   getIronManModifier,
   getMeleeMasterDamageBonus,
@@ -89,8 +88,8 @@ describe('combat modifiers accept canonical ids', () => {
   it('Range Master fires on canonical id', () => {
     const mod = calculateRangeMasterModifier(
       ['range_master'],
-      RangeBracket.Short,
-      RangeBracket.Short,
+      RangeBracket.Medium,
+      RangeBracket.Medium,
       2,
     );
     expect(mod?.value).toBe(-2);
@@ -216,7 +215,6 @@ describe('combat modifiers accept canonical ids', () => {
   });
 
   it('heat SPA helpers fire on canonical ids', () => {
-    expect(getCoolUnderFireHeatReduction(['cool_under_fire'])).toBe(1);
     expect(getSomeLikeItHotHeatPenaltyReduction(['some_like_it_hot'])).toBe(1);
   });
 

@@ -51,6 +51,7 @@ import {
   terrainUnit,
   resolveTargetCoverOptionsForAI,
   collectBoardTerrainModifiers,
+  enhancedImagingFor,
   buildAttackerToHitState,
   buildTargetToHitState,
 } from './AIShotProjection';
@@ -166,6 +167,7 @@ function evaluateShot(
         abilities: ctx.attacker.abilities ?? base?.abilities,
         pilotSpas: shooter.pilotSpas,
         designatedEnvironment: base?.designatedEnvironment,
+        neuralInterfaceActive: base?.neuralInterfaceActive,
       },
       targetUnit: target,
     }),
@@ -177,6 +179,13 @@ function evaluateShot(
       indirect.spotterLos?.interveningTerrainEffects ?? [],
     );
     if (terrain) modifiers.push(terrain);
+    const imaging = enhancedImagingFor(
+      ctx.attacker,
+      ctx.target,
+      [],
+      indirect.spotterLos?.interveningTerrainEffects ?? [],
+    );
+    if (imaging) modifiers.push(imaging);
     if (indirect.penalty > 0)
       modifiers.push({
         name: 'Indirect fire',
@@ -327,6 +336,7 @@ export function estimateAIAttackToHit(
       los,
       target,
       usesIndirectFire,
+      attacker,
     ),
   });
 

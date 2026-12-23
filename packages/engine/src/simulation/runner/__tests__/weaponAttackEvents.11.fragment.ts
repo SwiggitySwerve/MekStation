@@ -125,7 +125,7 @@ it('Cluster Hitter SPA shifts missile cluster results in direct and runner resol
     selectedMode: undefined,
     d6Roller: sequenceD6Roller(4, 4),
     clusterContext: {
-      clusterHitterSPA: true,
+      attackerAbilities: ['cluster_hitter'],
     },
   });
   const baseScenario = buildScenario({

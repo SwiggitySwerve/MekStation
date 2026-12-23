@@ -15,6 +15,7 @@ import {
   movementCostContextForCapability,
   type IMovementCostContext,
 } from '@/utils/gameplay/movement/calculations';
+import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import {
   calculateGroundPathTurningMpCost,
   facingForPathEnd,
@@ -205,16 +206,14 @@ export function buildIntentMovementContext(
       ...(options.optionalRules !== undefined
         ? { optionalRules: options.optionalRules }
         : {}),
-      ...(unit.abilities !== undefined
-        ? { pilotAbilities: unit.abilities }
-        : {}),
+      ...pilotMovementFacts(unit),
       ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
     };
   }
   return movementCostContextForCapability(mode, capability, {
     environmentalConditions: options.environmentalConditions,
     optionalRules: options.optionalRules,
-    pilotAbilities: unit.abilities,
+    ...pilotMovementFacts(unit),
     lateralShiftUnit,
   });
 }

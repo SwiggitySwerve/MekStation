@@ -6,7 +6,12 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
-import { canonicalizeSPAIds, getAllSPAs, spaCreationRefusal } from '@/lib/spa';
+import {
+  canonicalizeSPAIds,
+  getAllSPAs,
+  isOfferedSPA,
+  spaCreationRefusal,
+} from '@/lib/spa';
 
 import { CategoryTabs, type CategoryTabId } from './CategoryTabs';
 import { SearchInput } from './SearchInput';
@@ -208,7 +213,7 @@ export function SPAPicker({
   allowedSources,
   mode = 'browse',
 }: SPAPickerProps): React.ReactElement {
-  const allSpas = useMemo(() => getAllSPAs(), []);
+  const allSpas = useMemo(() => getAllSPAs().filter(isOfferedSPA), []);
   const categories = useMemo(() => deriveCategories(allSpas), [allSpas]);
   const visibleSources = useMemo(
     () => deriveVisibleSources(allowedSources),

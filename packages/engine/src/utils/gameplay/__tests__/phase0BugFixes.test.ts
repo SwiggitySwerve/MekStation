@@ -6,7 +6,6 @@
  */
 
 import { MovementType, type CombatLocationValues } from '@/types/gameplay';
-import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
 
 import {
   CLUSTER_HIT_TABLE,
@@ -197,64 +196,6 @@ describe('Fix 0.4: Consciousness check uses >= comparison', () => {
     ) {
       expect(result.conscious).toBe(true);
     }
-  });
-});
-
-// =============================================================================
-// 0.5 — Weapon Specialist = -2
-// =============================================================================
-
-describe('Fix 0.5: Weapon Specialist modifier is -2', () => {
-  it('Weapon Specialist has -2 to-hit modifier', () => {
-    const ws = SPECIAL_ABILITIES['weapon-specialist'];
-    const params = ws.effectParams as Record<string, unknown>;
-    expect(params.modifier).toBe(-2);
-  });
-
-  it('description mentions -2', () => {
-    const ws = SPECIAL_ABILITIES['weapon-specialist'];
-    expect(ws.description).toContain('-2');
-  });
-});
-
-// =============================================================================
-// 0.6 — Sniper = halve positive range modifiers
-// =============================================================================
-
-describe('Fix 0.6: Sniper halves positive range modifiers', () => {
-  it('Sniper has halveRangeModifiers param instead of flat modifier', () => {
-    const sniper = SPECIAL_ABILITIES['sniper'];
-    const params = sniper.effectParams as Record<string, unknown>;
-    expect(params.halveRangeModifiers).toBe(true);
-    expect(params.modifier).toBeUndefined();
-  });
-
-  it('Sniper description mentions halving', () => {
-    const sniper = SPECIAL_ABILITIES['sniper'];
-    expect(sniper.description.toLowerCase()).toContain('halve');
-  });
-});
-
-// =============================================================================
-// 0.7 — Jumping Jack = +1 attacker jump modifier
-// =============================================================================
-
-describe('Fix 0.7: Jumping Jack reduces jump modifier to +1', () => {
-  it('Jumping Jack has jumpModifierOverride of 1', () => {
-    const jj = SPECIAL_ABILITIES['jumping-jack'];
-    const params = jj.effectParams as Record<string, unknown>;
-    expect(params.jumpModifierOverride).toBe(1);
-  });
-
-  it('Jumping Jack uses ToHitModifier effect type', () => {
-    const jj = SPECIAL_ABILITIES['jumping-jack'];
-    expect(jj.effectType).toBe('to_hit_modifier');
-  });
-
-  it('Jumping Jack condition is attacker_jumped', () => {
-    const jj = SPECIAL_ABILITIES['jumping-jack'];
-    const params = jj.effectParams as Record<string, unknown>;
-    expect(params.condition).toBe('attacker_jumped');
   });
 });
 

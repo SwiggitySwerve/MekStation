@@ -10,7 +10,7 @@ import {
 } from '@/utils/gameplay/missileGuidance';
 import {
   getLowProfileClusterModifier,
-  getSandblasterClusterModifier,
+  getPilotClusterModifier,
 } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
@@ -19,8 +19,6 @@ import type { IWeapon } from '../../ai/types';
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
 
 export interface IMissileClusterModifierContext extends IMissileShotContext {
-  readonly sandblasterSPA?: boolean;
-  readonly designatedWeaponType?: string;
   readonly attackRange?: number;
   readonly incomingAttackArc?: FiringArc;
   readonly targetWeapons?: readonly IWeapon[];
@@ -31,15 +29,15 @@ export interface IMissileClusterModifierContext extends IMissileShotContext {
   readonly optionalRules?: readonly string[];
 }
 
-export function sandblasterClusterModifier(
+export function pilotClusterModifier(
   weapon: IWeapon,
   context: IMissileClusterModifierContext | undefined,
 ): number {
-  return getSandblasterClusterModifier({
-    hasSandblaster: context?.sandblasterSPA,
+  return getPilotClusterModifier({
+    abilities: context?.attackerAbilities,
+    designatedClusterWeaponType: context?.designatedClusterWeaponType,
     weaponId: weaponTypeFromMountId(weapon.id),
     weaponName: weapon.name,
-    designatedWeaponType: context?.designatedWeaponType,
     range: context?.attackRange,
     shortRange: weapon.shortRange,
     mediumRange: weapon.mediumRange,
@@ -65,6 +63,6 @@ export function missileClusterModifier(options: {
     weaponTypeText(weapon.id, weapon.name),
     weapon,
     context,
-    sandblasterClusterModifier(weapon, context),
+    pilotClusterModifier(weapon, context),
   );
 }

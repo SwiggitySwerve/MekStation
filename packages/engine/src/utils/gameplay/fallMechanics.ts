@@ -4,6 +4,7 @@
  * prone state management, and pilot damage from falls.
  */
 
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
 import { CombatLocation, Facing, FiringArc } from '@/types/gameplay';
@@ -12,9 +13,10 @@ import { scaleFallDamage } from './environmentalModifiers';
 import {
   type D6Roller,
   determineHitLocation,
-  roll2d6,
+  type IHitLocationEdgeOptions,
   rollD6,
 } from './hitLocation';
+import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 
 // =============================================================================
 // Types
@@ -25,6 +27,8 @@ export interface IFallDamageCluster {
   readonly location: CombatLocation;
   /** The location roll came up 2: this group may also cause a through-armor critical. */
   readonly throughArmor: boolean;
+  /** An Edge reroll of this group's location. */
+  readonly edge?: IHitLocationEdgeSpend;
 }
 
 export interface IFallOptions extends IFallDrop {
@@ -32,6 +36,8 @@ export interface IFallOptions extends IFallDrop {
   /** Set when the fall direction is fixed instead of rolled. */
   readonly fallRoll?: number;
   readonly isTripod?: boolean;
+  /** The falling unit's Edge, which can reroll a group's location. */
+  readonly edge?: Omit<IHitLocationEdgeOptions, 'reroll'>;
 }
 
 export interface IFallResult {
@@ -174,17 +180,29 @@ export function resolveFall(
     options,
     options.gravity,
   );
+  let edgePointsRemaining = options.edge?.edgePointsRemaining;
   const clusters = [
     ...splitIntoClusters(surface),
     ...splitIntoClusters(bottom),
   ].map((damage): IFallDamageCluster => {
     const hit = determineHitLocation(arc, diceRoller, {
       isTripod: options.isTripod,
+      edge: options.edge && { ...options.edge, edgePointsRemaining },
     });
+    edgePointsRemaining = hit.edgePointsRemaining ?? edgePointsRemaining;
     return {
       damage,
       location: hit.location,
       throughArmor: hit.roll.total === 2,
+      ...(hit.edgeTrigger !== undefined
+        ? {
+            edge: {
+              edgeTrigger: hit.edgeTrigger,
+              edgePointsRemaining: hit.edgePointsRemaining,
+              edgeSupersededLocation: hit.supersededLocation,
+            },
+          }
+        : {}),
     };
   });
 
@@ -242,7 +260,7 @@ export function resolveFallPilotDamageAvoidance(
     };
   }
 
-  const roll = roll2d6(diceRoller);
+  const roll = rollSkillDice(diceRoller, hasPilotingAptitude(pilotAbilities));
   const passed = roll.total >= targetNumber;
   return {
     targetNumber,

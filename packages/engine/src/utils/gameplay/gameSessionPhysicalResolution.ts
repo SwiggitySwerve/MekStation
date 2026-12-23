@@ -38,6 +38,7 @@ import {
   resolvePhysicalAttack,
   sourceContainsGroundedDropShip,
 } from './physicalAttacks';
+import { withHeadHitEdge } from './physicalAttacks/resolution';
 import { physicalWindowStart } from './physicalTiming';
 
 type UnitState = IGameSession['currentState']['units'][string];
@@ -111,7 +112,13 @@ export function resolvePhysicalAttackDeclaration(options: {
     grid,
     deriveThrashBlockingTerrains: true,
   });
-  const result = resolvePhysicalAttack(input, d6Roller);
+  const result = withHeadHitEdge(
+    resolvePhysicalAttack(input, d6Roller),
+    attackerState,
+    targetState,
+    turn,
+    d6Roller,
+  );
   // An earlier strike may have moved either unit out of reach. An invalid
   // declaration consumes the activation without moving or dropping anyone.
   if (

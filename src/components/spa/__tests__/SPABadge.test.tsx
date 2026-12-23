@@ -36,6 +36,21 @@ describe('SPABadge', () => {
     expect(screen.getByText(/\(Medium Laser\)/)).toBeInTheDocument();
   });
 
+  it.each([
+    ['golden_goose', 'Golden Goose', 'No Effect Yet'],
+    ['marksman', 'Marksman', 'No Effect'],
+  ])('marks %s as doing nothing in battle', (spaId, name, mark) => {
+    render(<SPABadge spaId={spaId} />);
+    const badge = screen.getByTestId(`spa-badge-${spaId}`);
+    expect(badge).toHaveTextContent(name);
+    expect(badge).toHaveTextContent(mark);
+
+    fireEvent.mouseEnter(badge.parentElement!);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /No effect in battle/,
+    );
+  });
+
   it('returns null when the SPA id cannot be resolved', () => {
     const { container } = render(<SPABadge spaId="not-a-real-spa-id-12345" />);
     expect(container.firstChild).toBeNull();

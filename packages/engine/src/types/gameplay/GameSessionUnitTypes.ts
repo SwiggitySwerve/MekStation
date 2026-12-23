@@ -13,6 +13,7 @@ import type {
   VehicleLocation,
   VTOLLocation,
 } from '../construction/UnitLocation';
+import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
@@ -262,6 +263,10 @@ export interface IGameUnit {
   readonly designatedTargetId?: string;
   readonly designatedRangeBracket?: RangeBracket;
   readonly designatedEnvironment?: string;
+  /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
+  readonly designatedClusterWeaponType?: string;
+  /** The kind of unit Human TRO was taken for. */
+  readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids copied into combat state for modifier resolution. */
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;

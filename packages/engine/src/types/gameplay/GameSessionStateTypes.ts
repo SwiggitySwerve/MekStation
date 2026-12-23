@@ -19,8 +19,10 @@ import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
+import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
+import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IGameEvent } from './GameSessionStatusEvents';
@@ -654,6 +656,15 @@ export interface IUnitGameState {
   readonly designatedTargetId?: string;
   readonly designatedRangeBracket?: RangeBracket;
   readonly designatedEnvironment?: string;
+  /** Set only when the battle's weather changes a piloting roll. */
+  readonly pilotingWeather?: Pick<
+    IEnvironmentalConditions,
+    'precipitation' | 'wind'
+  >;
+  /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
+  readonly designatedClusterWeaponType?: string;
+  /** The kind of unit Human TRO was taken for. */
+  readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;

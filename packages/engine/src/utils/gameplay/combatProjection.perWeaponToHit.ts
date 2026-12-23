@@ -8,13 +8,19 @@ import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight'
 
 import { weaponBracketAtDistance } from './combatProjection.targeting';
 import { deriveToHitProjection } from './combatProjection.toHit';
+import { hasGunneryAptitude } from './naturalAptitude';
 import { getTwoD6HitProbability } from './toHit/forecast';
 
 type ToHitProjectionInput = Parameters<typeof deriveToHitProjection>[0];
 type ToHitProjection = NonNullable<ReturnType<typeof deriveToHitProjection>>;
 
-function expectedDamageForWeapon(damage: number, toHitNumber: number): number {
-  const expectedDamage = damage * (getTwoD6HitProbability(toHitNumber) / 100);
+function expectedDamageForWeapon(
+  damage: number,
+  toHitNumber: number,
+  aptitude: boolean,
+): number {
+  const expectedDamage =
+    damage * (getTwoD6HitProbability(toHitNumber, aptitude) / 100);
   return Math.round(expectedDamage * 100) / 100;
 }
 
@@ -95,6 +101,7 @@ export function withPerWeaponToHitProjections({
           expectedDamage: expectedDamageForWeapon(
             option.damage,
             projection.toHitNumber,
+            hasGunneryAptitude(combatState?.units[attacker.unitId]?.abilities),
           ),
         }
       : option;

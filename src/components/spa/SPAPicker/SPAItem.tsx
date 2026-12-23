@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import type {
   ISPADesignation,
   SPARangeBracket,
+  SPAUnitType,
   SPAWeaponCategory,
 } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
@@ -107,6 +108,12 @@ function buildDesignation(
       return {
         kind: 'skill',
         skillId: opt.value,
+        displayLabel: opt.label,
+      };
+    case 'unit_type':
+      return {
+        kind: 'unit_type',
+        unitType: opt.value as SPAUnitType,
         displayLabel: opt.label,
       };
     default: {

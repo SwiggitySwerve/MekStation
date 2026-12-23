@@ -128,6 +128,9 @@ export function buildWeaponAttackAttackerToHitState(
     }),
     weaponCategory: weapon?.category,
     designatedWeaponType: unit.designatedWeaponType,
+    ...(unit.designatedClusterWeaponType !== undefined && {
+      designatedClusterWeaponType: unit.designatedClusterWeaponType,
+    }),
     designatedWeaponCategory: unit.designatedWeaponCategory,
     targetId,
     secondaryTarget,

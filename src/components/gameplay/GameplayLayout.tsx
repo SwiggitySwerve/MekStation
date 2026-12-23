@@ -25,6 +25,7 @@ import {
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
@@ -684,7 +685,10 @@ export function GameplayLayout({
   const projectedToHit = commandPreviewInputs.combatInfo?.toHitNumber;
   const legacyHitChance =
     !attackComposerActive && activeTargetId && projectedToHit !== undefined
-      ? getTwoD6HitProbability(projectedToHit)
+      ? getTwoD6HitProbability(
+          projectedToHit,
+          hasGunneryAptitude(selectedUnitModel.selectedUnit?.abilities),
+        )
       : null;
 
   return (

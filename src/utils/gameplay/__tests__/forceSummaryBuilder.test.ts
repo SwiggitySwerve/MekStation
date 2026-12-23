@@ -161,6 +161,22 @@ describe('buildForceSummaryInput', () => {
     expect(input.units[0].spas.map((s) => s.spaId)).toContain('marksman');
   });
 
+  it('names every owned ability and marks the ones no battle reads', async () => {
+    const input = await buildForceSummaryInput({
+      side: GameSide.Player,
+      force: force([{ unitId: 'locust', pilotId: 'p-1' }]),
+      pilots: [
+        pilot('p-1', 4, 5, ['weapon_specialist', 'golden_goose', 'marksman']),
+      ],
+      preloadedUnits: new Map([['locust', fullUnit('locust')]]),
+    });
+    expect(input.units[0].spas.map((s) => s.name)).toEqual([
+      'Weapon Specialist',
+      'Golden Goose (No Effect Yet)',
+      'Marksman (No Effect)',
+    ]);
+  });
+
   it('marks units invalid when no canonical record exists', async () => {
     const f = force([{ unitId: 'unknown-id', pilotId: 'p-1' }]);
     const input = await buildForceSummaryInput({

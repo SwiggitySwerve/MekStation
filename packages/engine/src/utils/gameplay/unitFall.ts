@@ -163,8 +163,15 @@ export function unitFallEvents(
       gravity: session.config.environmentalConditions?.gravity,
       fallRoll: fall.fallRoll,
       isTripod: unit.isTripod,
+      edge: {
+        pilotAbilities: unit.abilities,
+        edgePointsRemaining: unit.edgePointsRemaining,
+        turn,
+        unitId,
+      },
     },
   );
+  const edgeSpends = result.clusters.flatMap(({ edge }) => edge ?? []);
 
   let current: ICombatLog = appendEvent(
     session,
@@ -180,6 +187,16 @@ export function unitFallEvents(
       location: fall.location,
       reason: fall.reason,
       reasonCode: fall.reasonCode,
+      ...(edgeSpends.length > 0
+        ? {
+            edgeRerolls: edgeSpends.map((spend) => ({
+              edgeTrigger: spend.edgeTrigger,
+              edgeSupersededLocation: spend.edgeSupersededLocation,
+            })),
+            edgePointsRemaining:
+              edgeSpends[edgeSpends.length - 1].edgePointsRemaining,
+          }
+        : {}),
     }),
   );
   const fellId = current.events[current.events.length - 1].id;
@@ -293,7 +310,6 @@ function appendFallCluster(
     damageResult,
     turn,
     targetId: unitId,
-    includeNeuralFeedback: true,
   });
 
   for (const damaged of damageResult.result.locationDamages) {

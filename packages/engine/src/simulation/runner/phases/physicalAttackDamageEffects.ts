@@ -103,6 +103,7 @@ function applyTargetPhysicalDamage(
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
     firstHitLocation: options.result.hitLocation,
+    firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
   });
 }
@@ -187,6 +188,7 @@ function applyBrushOffMissAttackerDamage(
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
     firstHitLocation: options.result.hitLocation,
+    firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
   });
 }

@@ -133,16 +133,6 @@ describe('calculateCalledShotModifier', () => {
     expect(mod?.description).toContain('Sharpshooter');
   });
 
-  it('should return +2 with canonical Marksman SPA and no teammate', () => {
-    const mod = calculateCalledShotModifier({
-      calledShot: true,
-      teammateCalledShot: false,
-      abilities: ['marksman'],
-    });
-    expect(mod?.value).toBe(2);
-    expect(mod?.description).toContain('Marksman');
-  });
-
   it('should return +0 with both teammate and Sharpshooter', () => {
     const mod = calculateCalledShotModifier({
       calledShot: true,
@@ -196,18 +186,6 @@ describe('calculateToHit with teammate called shot', () => {
       gunnery: 4,
       calledShot: true,
       abilities: ['sharpshooter'],
-    });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    const calledMod = result.modifiers.find((m) => m.name === 'Called Shot');
-    expect(calledMod?.value).toBe(2);
-  });
-
-  it('should apply +2 with canonical Marksman and no teammate', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      calledShot: true,
-      abilities: ['marksman'],
     });
     const target = createTestTargetState();
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);

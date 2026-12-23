@@ -41,6 +41,7 @@ import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
+import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { Era } from '@/types/temporal/Era';
 import {
   GroundMotionType,
@@ -720,6 +721,8 @@ export const gameUnitSchema = z
     designatedTargetId: z.string().optional(),
     designatedRangeBracket: z.nativeEnum(RangeBracket).optional(),
     designatedEnvironment: z.string().optional(),
+    designatedClusterWeaponType: z.string().optional(),
+    designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),

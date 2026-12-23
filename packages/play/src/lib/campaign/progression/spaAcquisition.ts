@@ -17,6 +17,8 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { ISpaPurchaseDelta } from '@/types/campaign/progression/progressionTypes';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { spaOfferRefusal } from '@/lib/spa';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -157,7 +159,8 @@ export const SPA_CATALOG: Record<string, ISpecialAbility> = {
  *
  * Logic:
  * - Returns null if entry already has veterancy SPA (hasGainedVeterancySPA flag)
- * - Filters eligible SPAs: not origin-only, not flaw, not already held
+ * - Filters eligible SPAs: offered (lib/spa), not origin-only, not flaw, not
+ *   already held
  * - 1/40 chance of flaw instead: Math.floor(random() * 40) === 0
  * - If flaw, selects from flaw pool; else from eligible pool
  * - Random selection: Math.floor(random() * pool.length)
@@ -188,10 +191,11 @@ export function rollVeterancySPA(
     return null;
   }
 
-  // Filter eligible SPAs: not origin-only, not flaw, not already held
-  const eligible = Object.values(SPA_CATALOG).filter(
-    (spa) => !spa.isOriginOnly && !spa.isFlaw && !pilotHasSPA(pilot, spa.id),
+  const offered = Object.values(SPA_CATALOG).filter(
+    (spa) => !spaOfferRefusal(spa.id) && !pilotHasSPA(pilot, spa.id),
   );
+  // Filter eligible SPAs: offered, not origin-only, not flaw, not already held
+  const eligible = offered.filter((spa) => !spa.isOriginOnly && !spa.isFlaw);
 
   if (eligible.length === 0) {
     return null;
@@ -201,11 +205,7 @@ export function rollVeterancySPA(
   const isFlaw = Math.floor(random() * 40) === 0;
 
   // Select pool based on flaw roll
-  const pool = isFlaw
-    ? Object.values(SPA_CATALOG).filter(
-        (spa) => spa.isFlaw && !pilotHasSPA(pilot, spa.id),
-      )
-    : eligible;
+  const pool = isFlaw ? offered.filter((spa) => spa.isFlaw) : eligible;
 
   if (pool.length === 0) {
     return null;
@@ -293,6 +293,11 @@ export function purchaseSPA(
       success: false,
       reason: `SPA '${spaId}' not found in catalog`,
     };
+  }
+
+  const notOffered = spaOfferRefusal(spaId);
+  if (notOffered) {
+    return { vault: null, roster: null, success: false, reason: notOffered };
   }
 
   // Check if pilot already has SPA

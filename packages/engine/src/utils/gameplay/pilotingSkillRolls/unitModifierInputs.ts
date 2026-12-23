@@ -3,6 +3,7 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { destroyedSensorSlots } from '../sensorDamage';
+import { weatherPilotingModifiers } from './weatherModifiers';
 
 /** The unit facts `calculatePSRModifiers` reads, besides damage and skill. */
 export type IPsrUnitModifierInputs = Required<
@@ -19,6 +20,7 @@ export type IPsrUnitModifierInputs = Required<
     | 'pilotConscious'
     | 'cockpitType'
     | 'headSensorHits'
+    | 'weatherModifiers'
   >;
 
 /**
@@ -45,6 +47,15 @@ export function buildPsrUnitModifierInputs(
     cockpitType: state.cockpitType,
     ...(state.cockpitType !== undefined
       ? { headSensorHits: destroyedSensorSlots(state, 'head') }
+      : {}),
+    ...(state.pilotingWeather
+      ? {
+          weatherModifiers: weatherPilotingModifiers(
+            state.pilotingWeather,
+            state.abilities ?? unit?.abilities ?? [],
+            state.designatedEnvironment,
+          ),
+        }
       : {}),
   };
 }

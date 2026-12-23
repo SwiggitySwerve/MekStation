@@ -17,6 +17,7 @@ import {
   type ITargetCoverOptions,
 } from '@/utils/gameplay/terrainCover';
 import {
+  calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
   calculateTargetTerrainModifierFromHex,
   combineAttackModifiers,
@@ -54,11 +55,28 @@ export function resolveTargetCoverOptionsForAI(
   return targetCoverOptionsForUnitState(terrainUnit(target));
 }
 
+export function enhancedImagingFor(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  targetTerrain: ReturnType<typeof terrainFeaturesAt>,
+  interveningEffects: ILOSResult['interveningTerrainEffects'],
+): IToHitModifierDetail | null {
+  const base = attacker.estimatedShotContext?.attackerState;
+  return calculateEnhancedImagingTerrainModifier({
+    abilities: attacker.abilities ?? base?.abilities ?? [],
+    neuralInterfaceActive: base?.neuralInterfaceActive,
+    targetTerrain,
+    target: terrainUnit(target),
+    interveningEffects,
+  });
+}
+
 export function collectBoardTerrainModifiers(
   grid: IHexGrid | undefined,
   los: ILOSResult | undefined,
   target: IAIUnitState,
   usesIndirectFire: boolean,
+  attacker: IAIUnitState,
 ): readonly IToHitModifierDetail[] {
   if (grid === undefined) return [];
   const modifiers: IToHitModifierDetail[] = [];
@@ -75,6 +93,13 @@ export function collectBoardTerrainModifiers(
     terrainUnit(target),
   );
   if (targetTerrain) modifiers.push(targetTerrain);
+  const imaging = enhancedImagingFor(
+    attacker,
+    target,
+    terrainFeaturesAt(grid, target.position),
+    usesIndirectFire ? [] : (los?.interveningTerrainEffects ?? []),
+  );
+  if (imaging) modifiers.push(imaging);
   return modifiers;
 }
 
