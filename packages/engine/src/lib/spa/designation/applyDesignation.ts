@@ -103,6 +103,9 @@ export function applyDesignation(
         context.terrainTypeId.toLowerCase()
       );
     }
+    // Combat reads Human TRO's choice from the unit (`designatedUnitType`).
+    case 'unit_type':
+      return false;
     case 'skill': {
       // Reserved for future ATOW SPAs. Not consumed by combat today.
       return false;

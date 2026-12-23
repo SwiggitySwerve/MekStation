@@ -3,7 +3,7 @@
  *
  * Reuses the canonical SPA registry (`@/lib/spa`), legacy pilot SPA table
  * (`@/types/pilot/SpecialAbilities`), and typed designation bridge
- * (`populateAttackerDesignations`) without dragging in services, API clients,
+ * (`collectAttackerDesignations`) without dragging in services, API clients,
  * Zustand stores, or SQLite.
  *
  * Preserves recognized stored SPA ids rather than collapsing legacy aliases
@@ -16,14 +16,10 @@
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
 
 import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
-import {
-  MovementType,
-  RangeBracket,
-  type IAttackerState,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { RangeBracket, type IGameUnit } from '@/types/gameplay';
+import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
-import { populateAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
+import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
 export type PilotAbilityProjection = Pick<
   IGameUnit,
@@ -33,18 +29,13 @@ export type PilotAbilityProjection = Pick<
   | 'designatedTargetId'
   | 'designatedRangeBracket'
   | 'designatedEnvironment'
+  | 'designatedClusterWeaponType'
+  | 'designatedUnitType'
 >;
 
 const VALID_RANGE_BRACKETS: ReadonlySet<string> = new Set(
   Object.values(RangeBracket),
 );
-
-const EMPTY_ATTACKER_BASE: IAttackerState = {
-  gunnery: 4,
-  movementType: MovementType.Stationary,
-  heat: 0,
-  damageModifiers: [],
-};
 
 function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0
@@ -56,6 +47,30 @@ function validRangeBracket(value: unknown): RangeBracket | undefined {
   return typeof value === 'string' && VALID_RANGE_BRACKETS.has(value)
     ? (value as RangeBracket)
     : undefined;
+}
+
+/** The choices made for a pilot's abilities, without blank or unknown values. */
+function checkedChoices(
+  from: Omit<PilotAbilityProjection, 'abilities' | 'designatedRangeBracket'> & {
+    readonly designatedRangeBracket?: string;
+  },
+): Omit<PilotAbilityProjection, 'abilities'> {
+  const choices = {
+    designatedWeaponType: nonEmptyString(from.designatedWeaponType),
+    designatedWeaponCategory: nonEmptyString(from.designatedWeaponCategory),
+    designatedTargetId: nonEmptyString(from.designatedTargetId),
+    designatedRangeBracket: validRangeBracket(from.designatedRangeBracket),
+    designatedEnvironment: nonEmptyString(from.designatedEnvironment),
+    designatedClusterWeaponType: nonEmptyString(
+      from.designatedClusterWeaponType,
+    ),
+    designatedUnitType: SPA_UNIT_TYPES.find(
+      (type) => type === from.designatedUnitType,
+    ),
+  };
+  return Object.fromEntries(
+    Object.entries(choices).filter(([, value]) => value !== undefined),
+  );
 }
 
 /**
@@ -133,29 +148,9 @@ export function projectAssignedPilotAbilities(
     return {};
   }
 
-  const populated = populateAttackerDesignations(
-    { abilities: trustedRefs },
-    EMPTY_ATTACKER_BASE,
-  );
-  const designatedWeaponType = nonEmptyString(populated.designatedWeaponType);
-  const designatedWeaponCategory = nonEmptyString(
-    populated.designatedWeaponCategory,
-  );
-  const designatedTargetId = nonEmptyString(populated.designatedTargetId);
-  const designatedRangeBracket = validRangeBracket(
-    populated.designatedRangeBracket,
-  );
-  const designatedEnvironment = nonEmptyString(populated.designatedEnvironment);
-
   return {
     abilities,
-    ...(designatedWeaponType !== undefined ? { designatedWeaponType } : {}),
-    ...(designatedWeaponCategory !== undefined
-      ? { designatedWeaponCategory }
-      : {}),
-    ...(designatedTargetId !== undefined ? { designatedTargetId } : {}),
-    ...(designatedRangeBracket !== undefined ? { designatedRangeBracket } : {}),
-    ...(designatedEnvironment !== undefined ? { designatedEnvironment } : {}),
+    ...checkedChoices(collectAttackerDesignations(trustedRefs)),
   };
 }
 
@@ -173,24 +168,5 @@ export function projectSkirmishPilotAbilities(
   if (!abilities) {
     return {};
   }
-  const designatedWeaponType = nonEmptyString(pilot.designatedWeaponType);
-  const designatedWeaponCategory = nonEmptyString(
-    pilot.designatedWeaponCategory,
-  );
-  const designatedTargetId = nonEmptyString(pilot.designatedTargetId);
-  const designatedRangeBracket = validRangeBracket(
-    pilot.designatedRangeBracket,
-  );
-  const designatedEnvironment = nonEmptyString(pilot.designatedEnvironment);
-
-  return {
-    abilities,
-    ...(designatedWeaponType !== undefined ? { designatedWeaponType } : {}),
-    ...(designatedWeaponCategory !== undefined
-      ? { designatedWeaponCategory }
-      : {}),
-    ...(designatedTargetId !== undefined ? { designatedTargetId } : {}),
-    ...(designatedRangeBracket !== undefined ? { designatedRangeBracket } : {}),
-    ...(designatedEnvironment !== undefined ? { designatedEnvironment } : {}),
-  };
+  return { abilities, ...checkedChoices(pilot) };
 }

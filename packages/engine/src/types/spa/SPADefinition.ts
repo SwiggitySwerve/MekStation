@@ -72,7 +72,8 @@ export type SPADesignationType =
   | 'target'
   | 'range_bracket'
   | 'skill'
-  | 'terrain';
+  | 'terrain'
+  | 'unit_type';
 
 // =============================================================================
 // Unified SPA definition

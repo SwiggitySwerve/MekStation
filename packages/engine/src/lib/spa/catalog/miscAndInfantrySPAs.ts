@@ -36,7 +36,7 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
     description: '+1 column on the critical hit table vs designated unit type.',
     pipelines: ['critical-hit'],
     requiresDesignation: true,
-    designationType: 'weapon_type',
+    designationType: 'unit_type',
   }),
   support({
     id: 'iron_man',

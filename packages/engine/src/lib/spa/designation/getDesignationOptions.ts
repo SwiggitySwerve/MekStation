@@ -149,6 +149,13 @@ const SKILLS: readonly IDesignationOption[] = [
   { value: 'piloting', label: 'Piloting' },
 ];
 
+const UNIT_TYPES: readonly IDesignationOption[] = [
+  { value: 'mek', label: 'BattleMech' },
+  { value: 'aero', label: 'Aerospace' },
+  { value: 'vehicle', label: 'Vehicle' },
+  { value: 'battle_armor', label: 'Battle Armor' },
+];
+
 // =============================================================================
 // Registry
 // =============================================================================
@@ -171,6 +178,8 @@ export function getOptionsForKind(
       return { kind, options: TERRAINS, deferred: false };
     case 'skill':
       return { kind, options: SKILLS, deferred: false };
+    case 'unit_type':
+      return { kind, options: UNIT_TYPES, deferred: false };
     case 'target':
       // The picker can't know the unit roster at SPA-purchase time. Show
       // a deferred notice instead and let the unit-card UI bind the real

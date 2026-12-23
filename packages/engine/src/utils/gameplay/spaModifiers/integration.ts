@@ -38,8 +38,10 @@ import {
   isRangeBracketDesignation,
   isTargetDesignation,
   isTerrainDesignation,
+  isUnitTypeDesignation,
   isWeaponCategoryDesignation,
   isWeaponTypeDesignation,
+  type SPAUnitType,
 } from '@/types/pilot/SPADesignation';
 
 import { infantryKind } from '../infantry/identity';
@@ -62,6 +64,8 @@ interface IAttackerDesignationFields {
   designatedTargetId?: string;
   designatedRangeBracket?: RangeBracket;
   designatedEnvironment?: string;
+  designatedClusterWeaponType?: string;
+  designatedUnitType?: SPAUnitType;
 }
 
 export function calculateAttackerSPAModifiers(
@@ -167,7 +171,7 @@ export function calculateAttackerSPAModifiers(
   return modifiers;
 }
 
-function collectAttackerDesignations(
+export function collectAttackerDesignations(
   abilities: readonly IPilotAbilityRef[],
 ): IAttackerDesignationFields {
   const designations: IAttackerDesignationFields = {};
@@ -186,9 +190,19 @@ function applyAttackerDesignation(
   const designation = ability.designation;
   if (!designation) return;
 
+  if (isUnitTypeDesignation(designation)) {
+    designations.designatedUnitType = designation.unitType;
+    return;
+  }
+
   if (isWeaponTypeDesignation(designation)) {
-    designations.designatedWeaponType =
-      designation.displayLabel || designation.weaponTypeId;
+    const weapon = designation.displayLabel || designation.weaponTypeId;
+    // A pilot may own both abilities, each for its own gun.
+    if (hasSPA([ability.abilityId], 'sandblaster')) {
+      designations.designatedClusterWeaponType = weapon;
+    } else {
+      designations.designatedWeaponType = weapon;
+    }
     return;
   }
 
