@@ -16,7 +16,6 @@ import {
   isGenericECMCriticalComponent,
   normalizeEquipmentText,
 } from '../gameState/criticalHitPayloadPredicates';
-import { hasSPA } from '../spaModifiers';
 
 /**
  * The electronic warfare on the board as the units stand: each working ECM
@@ -48,10 +47,6 @@ export function electronicWarfareFromUnits(
       });
     });
 
-    const eagleEyes = hasSPA(
-      [...(unit.abilities ?? []), ...(unit.pilotSpas ?? [])],
-      'eagle_eyes',
-    );
     unit.activeProbes?.forEach((mount) => {
       if (isActiveProbeLost(mount, lost)) return;
       activeProbes.push({
@@ -59,7 +54,6 @@ export function electronicWarfareFromUnits(
         type: mount.type,
         operational: true,
         entityId: unit.id,
-        ...(eagleEyes ? { eagleEyesRangeBonus: true } : {}),
       });
     });
   }

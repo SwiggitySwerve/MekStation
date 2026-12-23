@@ -70,7 +70,7 @@ import {
   runPhase,
 } from './weaponAttackIndirectFire.test-helpers';
 
-it('allows active probes to counter target ECM before Artemis IV suppression', () => {
+it('keeps Artemis IV suppressed by target ECM despite an attacker active probe', () => {
   const artemisLRM: IWeapon = {
     ...makeLRM15(),
     damage: 15,
@@ -116,8 +116,8 @@ it('allows active probes to counter target ECM before Artemis IV suppression', (
 
   expect(resolved.payload).toMatchObject({
     hit: true,
-    projectileCount: 9,
-    damage: 9,
+    projectileCount: 5,
+    damage: 5,
   });
 });
 

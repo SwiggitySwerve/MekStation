@@ -6,9 +6,6 @@ import {
   getEnemyECMSources,
   getFriendlyECCMSources,
   calculateECCMCountering,
-  getProbeECMCounterRange,
-  getBAPCounterSources,
-  canBAPCounterECM,
   resolveECMStatus,
   isAttackECMProtected,
   calculateStealthArmorModifier,
@@ -18,13 +15,7 @@ import {
   addECMSuite,
   addActiveProbe,
   ECM_RADIUS,
-  BAP_ECM_COUNTER_RANGE,
-  BLOODHOUND_ECM_COUNTER_RANGE,
-  CLAN_PROBE_ECM_COUNTER_RANGE,
-  LIGHT_PROBE_ECM_COUNTER_RANGE,
-  NOVA_CEWS_ECM_COUNTER_RANGE,
   STEALTH_ARMOR_MODIFIERS,
-  WATCHDOG_CEWS_ECM_COUNTER_RANGE,
   resolveC3ECMDisruption,
   IECMSuite,
   IActiveProbe,
@@ -103,50 +94,6 @@ describe('Complex Multi-ECM Scenarios', () => {
     const status = resolveECMStatus({ q: 3, r: 0 }, 'A', 'unit1', state);
     expect(status.ecmProtected).toBe(true);
     expect(status.ecmDisrupted).toBe(true);
-  });
-
-  it('ECCM + BAP combined should counter multiple ECM sources', () => {
-    const state = createEWState(
-      [
-        makeECM({
-          entityId: 'e_ecm1',
-          teamId: 'B',
-          type: 'guardian',
-          position: { q: 10, r: 0 },
-        }),
-        makeECM({
-          entityId: 'e_ecm2',
-          teamId: 'B',
-          type: 'guardian',
-          position: { q: 12, r: 0 },
-        }),
-        makeECM({
-          entityId: 'f_eccm',
-          teamId: 'A',
-          mode: 'eccm',
-          type: 'guardian',
-          position: { q: 0, r: 0 },
-        }),
-      ],
-      [
-        makeProbe({
-          entityId: 'attacker1',
-          teamId: 'A',
-          type: 'beagle',
-          position: { q: 8, r: 0 },
-        }),
-      ],
-    );
-    const ecmProtected = isAttackECMProtected(
-      { q: 8, r: 0 },
-      'A',
-      'attacker1',
-      { q: 10, r: 0 },
-      'B',
-      'target1',
-      state,
-    );
-    expect(ecmProtected).toBe(false);
   });
 
   it('Angel ECM resists Guardian ECCM but falls to Angel ECCM', () => {

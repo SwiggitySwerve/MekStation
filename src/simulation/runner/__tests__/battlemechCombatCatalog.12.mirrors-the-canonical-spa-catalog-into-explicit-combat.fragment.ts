@@ -333,21 +333,6 @@ it('mirrors the canonical SPA catalog into explicit combat scope support', () =>
     }
     expect(support.sourceRefs?.length ?? 0).toBeGreaterThan(0);
   }
-  expect(
-    PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-      'eagle-eyes-active-probe-range-application'
-    ],
-  ).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'represented active-probe ECM-counter range slice',
-    ),
-    sourceRefs: expect.arrayContaining([
-      expect.objectContaining({
-        citation: expect.stringContaining('adds a +1 active-probe range bonus'),
-      }),
-    ]),
-  });
   expect(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.aptitude_gunnery).toMatchObject({
     level: 'out-of-scope',
     gap: expect.stringContaining('ATOW/origin-level'),

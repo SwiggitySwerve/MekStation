@@ -258,7 +258,7 @@ it('keeps represented Artemis mechanics integrated while residual mechanics stay
   expect(
     SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['artemis-link-network-lifecycle']
       .evidence,
-  ).toContain('active-probe ECM countering');
+  ).toContain('active probes that cancel no ECM');
   expect(
     SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['artemis-link-network-lifecycle']
       .evidence,

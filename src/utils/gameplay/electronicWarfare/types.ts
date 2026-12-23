@@ -27,7 +27,6 @@ export interface IActiveProbe {
   readonly entityId: string;
   readonly teamId: string;
   readonly position: IHexCoordinate;
-  readonly eagleEyesRangeBonus?: boolean;
 }
 
 /** One ECM suite a unit was built with. */
@@ -59,7 +58,6 @@ export interface IECMStatus {
   readonly friendlyECMSources: readonly string[];
   readonly enemyECMSources: readonly string[];
   readonly eccmSources: readonly string[];
-  readonly bapCounterSources: readonly string[];
 }
 
 export interface IStealthModifier {

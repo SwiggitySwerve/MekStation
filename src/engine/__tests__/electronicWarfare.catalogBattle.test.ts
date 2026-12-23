@@ -2,7 +2,13 @@
  * Electronic warfare in a player's battle: catalog units, the compendium
  * adapter, then `InteractiveSession`.
  */
-import type { IAttackDeclaredPayload, IUnitGameState } from '@/types/gameplay';
+import type { IAdaptedUnit } from '@/engine/types';
+import type {
+  IAttackDeclaredPayload,
+  IAttackResolvedPayload,
+  IGameEvent,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core';
 import {
@@ -26,6 +32,50 @@ const C3_SPOTTER = 'battlemechs/4-clan-invasion/advanced/BattleMaster BLR-CM';
 /** Guardian ECM suite and Beagle active probe. */
 const ECM_RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
 const NO_ECM = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+/** ATM 6 and a Clan active probe. */
+const PROBE_SHOOTER = 'battlemechs/4-clan-invasion/advanced/Koshi E';
+
+function battle(units: readonly IAdaptedUnit[]) {
+  const queue: number[] = [];
+  const session = new InteractiveSession(
+    20,
+    0,
+    new SeededRandom(7),
+    createMinimalGrid(20),
+    units.filter((unit) => unit.side === GameSide.Player),
+    units.filter((unit) => unit.side === GameSide.Opponent),
+    units.map(({ id, side }) => ({
+      id,
+      name: id,
+      side,
+      unitRef: id,
+      pilotRef: id,
+      gunnery: 4,
+      piloting: 5,
+    })),
+    {},
+    () => queue.shift() ?? 3,
+    [],
+    ['elimination'],
+    7,
+  );
+  const state = () => session.getSession().currentState;
+  const reach = (phase: GamePhase): void => {
+    while (state().phase !== phase) session.advancePhase();
+  };
+  const walk = (id: string, step: number, facing: Facing): void => {
+    const { q, r } = state().units[id].position;
+    session.applyMovement(id, { q, r: r + step }, facing, MovementType.Walk);
+  };
+  return { session, queue, state, reach, walk };
+}
+
+function resolvedDamage(events: readonly IGameEvent[]): number {
+  const resolved = events.find(
+    (event) => event.type === GameEventType.AttackResolved,
+  );
+  return (resolved?.payload as IAttackResolvedPayload).damage ?? 0;
+}
 
 /**
  * Fire the shooter's laser at the target after the target has walked three
@@ -43,36 +93,7 @@ function c3Shot(targetFile: string) {
     ...adaptUnitFromData(readCatalogUnit(file), { side })!,
     id,
   }));
-  const session = new InteractiveSession(
-    20,
-    0,
-    new SeededRandom(7),
-    createMinimalGrid(20),
-    units.slice(0, 2),
-    units.slice(2),
-    units.map(({ id, side }) => ({
-      id,
-      name: id,
-      side,
-      unitRef: id,
-      pilotRef: id,
-      gunnery: 4,
-      piloting: 5,
-    })),
-    {},
-    () => 3,
-    [],
-    ['elimination'],
-    7,
-  );
-  const state = () => session.getSession().currentState;
-  const reach = (phase: GamePhase): void => {
-    while (state().phase !== phase) session.advancePhase();
-  };
-  const walk = (id: string, step: number, facing: Facing): void => {
-    const { q, r } = state().units[id].position;
-    session.applyMovement(id, { q, r: r + step }, facing, MovementType.Walk);
-  };
+  const { session, state, reach, walk } = battle(units);
   reach(GamePhase.Movement);
   walk('spotter', -3, Facing.North);
   walk('target', 3, Facing.South);
@@ -150,5 +171,16 @@ describe('ECM in a player battle', () => {
         },
       }),
     ).toEqual([]);
+  });
+
+  it('does not let the shooter’s active probe cancel the target’s ECM', () => {
+    const damage = (target: string): number => {
+      const { fire } = catalogBattle(PROBE_SHOOTER, 5, target);
+      return resolvedDamage(fire(['koshi-e-atm-6-1'], [6, 6, 3, 4]).events);
+    };
+
+    // ATM 6 with a 7 on the cluster table: five missiles guided, four not.
+    expect(damage(NO_ECM)).toBe(10);
+    expect(damage(ECM_RAVEN)).toBe(8);
   });
 });

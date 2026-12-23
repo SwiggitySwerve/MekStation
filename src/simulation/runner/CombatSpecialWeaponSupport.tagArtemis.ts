@@ -64,7 +64,7 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'artemis-cews-ecm-probe-lifecycle': integrated(
     'artemis-cews-ecm-probe-lifecycle',
-    'Source-backed Watchdog and Nova CEWS are represented only as combined ECM-suite plus active-probe equipment: UnitHydration maps their ECM and BAP ids into runner electronic-warfare state, active-probe ECM countering can preserve Artemis cluster guidance, and CriticalHitResolved replay can remove the same-unit CEWS ECM/probe capability without promoting Nova CEWS C3-style network behavior into Artemis FCS support',
+    'Source-backed Watchdog and Nova CEWS are represented only as combined ECM-suite plus active-probe equipment: UnitHydration maps their ECM and BAP ids onto the battle unit, their probe cancels no ECM, and CriticalHitResolved replay can remove the same-unit CEWS ECM/probe capability without promoting Nova CEWS C3-style network behavior into Artemis FCS support',
     [...MEGAMEK_ECM_SUITE_SOURCE_REFS, ...MEGAMEK_ACTIVE_PROBE_SOURCE_REFS],
   ),
   'nova-cews-c3-network-lifecycle': integrated(
@@ -74,7 +74,7 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'artemis-link-network-lifecycle': integrated(
     'artemis-link-network-lifecycle',
-    'Split-accounted Artemis lifecycle row: represented rows cover unambiguous single-launcher and exact-cardinality same-location Artemis IV/prototype IV/V FCS critical-slot hydration, explicit linkedEquipment FCS allocation when present, explicit linked FCS critical damage guidance removal, unambiguous same-location Artemis FCS critical damage guidance removal fallback when no explicit link exists, Artemis IV/prototype IV/V cluster-table modifiers, indirect-fire suppression, target/flight-path ECM suppression, ECM mode consumption for Artemis suppression, source-backed active-probe ECM countering from BAP/CEWS equipment state, CEWS as ECM/probe equipment, ECM-suite and active-probe hydration, ECM-suite and active-probe critical replay lifecycle, bounded Nova CEWS C3-style range sharing, active attacker-stealth suppression from runner electronic-warfare state, ECM-linked stealth damage lifecycle suppression removal, compact official IS/Clan launcher id resolution through source-backed name mappings, and whole-catalog non-torpedo Artemis FCS allocation audit coverage',
+    'Split-accounted Artemis lifecycle row: represented rows cover unambiguous single-launcher and exact-cardinality same-location Artemis IV/prototype IV/V FCS critical-slot hydration, explicit linkedEquipment FCS allocation when present, explicit linked FCS critical damage guidance removal, unambiguous same-location Artemis FCS critical damage guidance removal fallback when no explicit link exists, Artemis IV/prototype IV/V cluster-table modifiers, indirect-fire suppression, target/flight-path ECM suppression, ECM mode consumption for Artemis suppression, active probes that cancel no ECM, CEWS as ECM/probe equipment, ECM-suite and active-probe hydration, ECM-suite and active-probe critical replay lifecycle, bounded Nova CEWS C3-style range sharing, active attacker-stealth suppression from runner electronic-warfare state, ECM-linked stealth damage lifecycle suppression removal, compact official IS/Clan launcher id resolution through source-backed name mappings, and whole-catalog non-torpedo Artemis FCS allocation audit coverage',
     [
       ...MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS,
       ...MEGAMEK_ARTEMIS_FCS_SOURCE_REFS,
@@ -91,7 +91,7 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'artemis-active-probe-mode-authoring': integrated(
     'artemis-active-probe-mode-authoring',
-    'Source-backed Artemis active-probe authoring is represented by BAP/CEWS equipment hydration and operational lifecycle rather than a separate probe mode surface: UnitHydration maps active-probe and CEWS equipment ids into runner active probes, createInitialState seeds operational active probes, CriticalHitResolved replay can disable represented probe equipment, and runner missile cluster resolution consumes operational probes to counter target ECM before Artemis IV/prototype IV/V suppression while ECM-suite mode authoring stays covered by artemis-ew-mode-authoring',
+    'Source-backed Artemis active-probe authoring is represented by BAP/CEWS equipment hydration and operational lifecycle rather than a separate probe mode surface: UnitHydration maps active-probe and CEWS equipment ids into runner active probes, createInitialState seeds operational active probes, CriticalHitResolved replay can disable represented probe equipment, and no probe cancels ECM during Artemis IV/prototype IV/V suppression while ECM-suite mode authoring stays covered by artemis-ew-mode-authoring',
     [
       ...MEGAMEK_ACTIVE_PROBE_SOURCE_REFS,
       ...MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS,
@@ -109,7 +109,7 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'artemis-ecm-suppression': integrated(
     'artemis-ecm-suppression',
-    'Source-backed calculateClusterModifiers accepts ecmProtected and zeroes Artemis IV/prototype IV/V bonuses, and runAttackPhase derives target ECM coverage plus active-probe countering from the electronic warfare derived from the units before missile cluster resolution',
+    'Source-backed calculateClusterModifiers accepts ecmProtected and zeroes Artemis IV/prototype IV/V bonuses, and runAttackPhase derives target ECM coverage from the electronic warfare derived from the units before missile cluster resolution',
     MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS,
   ),
   'artemis-ecm-mode-lifecycle': integrated(
@@ -124,7 +124,7 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'active-probe-counter-hydration': integrated(
     'active-probe-counter-hydration',
-    'Source-backed UnitHydration maps Beagle, Bloodhound, Clan, light, Watchdog CEWS, and Nova CEWS active-probe equipment ids; createInitialState seeds active probes for ECM countering before Artemis cluster suppression and carries represented Eagle Eyes range-bonus state when hydrated pilot ability ids include eagle_eyes',
+    'Source-backed UnitHydration maps Beagle, Bloodhound, Clan, light, Watchdog CEWS, and Nova CEWS active-probe equipment ids; the battle unit records them and electronicWarfareFromUnits places them at the carrier hex; no probe cancels ECM (MegaMek CoreRulesEquipment.java:182)',
     MEGAMEK_ACTIVE_PROBE_SOURCE_REFS,
   ),
   'active-probe-critical-lifecycle': integrated(
