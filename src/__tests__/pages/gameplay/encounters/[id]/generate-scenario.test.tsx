@@ -183,6 +183,7 @@ it('saves the previewed opponent and map on the encounter', async () => {
   await waitFor(() => expect(savedEncounter().opponentForce).toBeTruthy());
   const { opponentForce, mapConfig, victoryConditions } = savedEncounter();
   expect(shown).toContain(`${opponentForce?.unitCount} units`);
+  expect(shown).toContain(`${opponentForce?.totalBV.toLocaleString()} BV`);
   const size = mapConfig.radius * 2 + 1;
   expect(shown).toContain(`${size}x${size}`);
   expect(mapConfig.terrain).toBe('urban');
