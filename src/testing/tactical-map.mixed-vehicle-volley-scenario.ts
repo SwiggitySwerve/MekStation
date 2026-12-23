@@ -2,7 +2,7 @@ import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { IGameState, IUnitToken } from '@/types/gameplay';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
+import { Facing, TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
@@ -50,6 +50,7 @@ export const tacticalMapMixedChinTurretPivotTokens: readonly IUnitToken[] = [
     designation: 'MCB',
     unitType: TokenUnitType.Vehicle,
     vehicleMotionType: VehicleMotionType.Tracked,
+    turretFacing: Facing.Southwest,
   }),
   tacticalMapTargetToken({
     unitId: tacticalMapMixedChinTurretPivotTargetId,
