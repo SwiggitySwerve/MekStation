@@ -58,19 +58,6 @@ import { applyMovementMinefieldEffects } from './movementMines';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
 
-export function hasSourceBackedRunnerMovementState(
-  unit: Pick<
-    IGameState['units'][string],
-    'hasTSM' | 'activeMASC' | 'activeSupercharger'
-  >,
-): boolean {
-  return (
-    unit.hasTSM === true ||
-    unit.activeMASC === true ||
-    unit.activeSupercharger === true
-  );
-}
-
 export function buildRunnerMovementPosition(
   unitId: string,
   unit: Pick<
@@ -454,7 +441,7 @@ function resolveCommittedMovementPath(
       newFacing: payload.facing as Facing,
       movementType,
       capability: legContext.capability,
-      currentHeat: hasSourceBackedRunnerMovementState(unit) ? 0 : unit.heat,
+      currentHeat: unit.heat,
       environmentalConditions: options.environmentalConditions,
       movementContext: legContext.movementContext,
       turnRules: legContext.turnRules,

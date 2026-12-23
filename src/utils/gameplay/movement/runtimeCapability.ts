@@ -8,10 +8,14 @@ import type {
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { isTSMActive } from '@/types/validation/HeatManagement';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
-import { applyActiveMPBoosters } from './movementCapability';
+import {
+  applyActiveMPBoosters,
+  withTripleStrengthMyomerWalkMP,
+} from './movementCapability';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -404,30 +408,58 @@ export function resolveRuntimeMovementCapability(
     profile,
   );
 
-  return withArmedBoosters(
-    unit,
-    runtimeCapabilityHasChanges(capability, adjustments)
-      ? applyRuntimeCapabilityAdjustments(capability, profile, adjustments)
-      : capability,
-    profile,
-  );
+  const adjusted = runtimeCapabilityHasChanges(capability, adjustments)
+    ? applyRuntimeCapabilityAdjustments(capability, profile, adjustments)
+    : capability;
+  // A converted QuadVee (QuadVee.java:301-308) or LAM moves by its other
+  // mode's MP, which no equipment here raises.
+  if (movesInOtherMode(unit, profile)) return adjusted;
+  return withArmedBoosters(unit, withActiveTSM(unit, adjusted));
+}
+
+function movesInOtherMode(
+  unit: IUnitGameState,
+  profile: MovementUnitHeightProfile | undefined,
+): boolean {
+  if (profile?.kind !== 'quadvee' && profile?.kind !== 'lam') return false;
+  const mode = normalizedConversionMode(unit.conversionMode, profile);
+  return mode === 'vehicle' || mode === 'airmek' || mode === 'fighter';
 }
 
 /**
- * Count an armed MASC or Supercharger. A converted QuadVee (QuadVee.java:
- * 301-308) or LAM moves by its other mode's MP, which no booster raises.
+ * Standard Triple Strength Myomer walks 2 MP further at heat 9 or more
+ * (industrial TSM never does). A biped or tripod needs every leg
+ * (BipedMek.java:192-201, TripodMek.java:229-233) and no tracks; a quad may
+ * lose one leg and gets nothing on tracks or wheels (QuadMek.java:201-215).
+ * The heat MP penalty is taken off later, by whoever spends the MP. The bonus
+ * is recorded on the capability so that resolving it again adds nothing.
  */
+function withActiveTSM(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  if (
+    unit.hasTSM !== true ||
+    !isTSMActive(unit.heat) ||
+    capability.tsmWalkBonus !== undefined ||
+    capability.movementMode === 'tracked' ||
+    (unit.isQuad === true && capability.movementMode === 'wheeled')
+  ) {
+    return capability;
+  }
+  const legs = unit.isQuad
+    ? ['left_leg', 'right_leg', 'left_arm', 'right_arm']
+    : ['left_leg', 'right_leg', 'center_leg'];
+  const lost = legs.filter((leg) => unit.destroyedLocations?.includes(leg));
+  if (lost.length > (unit.isQuad ? 1 : 0)) return capability;
+  return withTripleStrengthMyomerWalkMP(capability);
+}
+
+/** Count an armed MASC or Supercharger. */
 function withArmedBoosters(
   unit: IUnitGameState,
   capability: IMovementCapability,
-  profile: MovementUnitHeightProfile | undefined,
 ): IMovementCapability {
-  if (profile?.kind === 'quadvee' || profile?.kind === 'lam') {
-    const mode = normalizedConversionMode(unit.conversionMode, profile);
-    if (mode === 'vehicle' || mode === 'airmek' || mode === 'fighter') {
-      return capability;
-    }
-  }
   return applyActiveMPBoosters(
     capability,
     unit.activeMASC && hasWorkingMASC(unit),

@@ -14,6 +14,7 @@ import {
   getEffectiveWalkMP,
   getHeatAdjustedMovementCapability,
 } from '@/utils/gameplay/movement/calculations';
+import { withTripleStrengthMyomerWalkMP } from '@/utils/gameplay/movement/movementCapability';
 
 describe('getEffectiveWalkMP — TSM + heat-penalty interaction', () => {
   describe('TSM-active mech at heat 9 (TSM activation threshold)', () => {
@@ -82,24 +83,20 @@ describe('getHeatAdjustedMovementCapability', () => {
   it('derives run MP from heat-and-TSM adjusted walk MP; jump is heat-immune', () => {
     expect(
       getHeatAdjustedMovementCapability(
-        { walkMP: 4, runMP: 6, jumpMP: 3 },
+        withTripleStrengthMyomerWalkMP({ walkMP: 4, runMP: 6, jumpMP: 3 }),
         9,
-        true,
       ),
     ).toEqual({
+      tsmWalkBonus: 2,
       walkMP: 5,
       runMP: 8,
       jumpMP: 3,
     });
   });
 
-  it('keeps TSM dormant below heat 9 while still applying heat penalty', () => {
+  it('applies only the heat penalty to a capability without the bonus', () => {
     expect(
-      getHeatAdjustedMovementCapability(
-        { walkMP: 4, runMP: 6, jumpMP: 3 },
-        8,
-        true,
-      ),
+      getHeatAdjustedMovementCapability({ walkMP: 4, runMP: 6, jumpMP: 3 }, 8),
     ).toEqual({
       walkMP: 3,
       runMP: 5,
@@ -111,11 +108,7 @@ describe('getHeatAdjustedMovementCapability', () => {
   // penalty 2 → walk 3, run = ceil(3 * 1.5) = 5 (NOT 8 - 2 = 6).
   it('locks the C-1 worked example for non-TSM units at heat 10', () => {
     expect(
-      getHeatAdjustedMovementCapability(
-        { walkMP: 5, runMP: 8, jumpMP: 5 },
-        10,
-        false,
-      ),
+      getHeatAdjustedMovementCapability({ walkMP: 5, runMP: 8, jumpMP: 5 }, 10),
     ).toEqual({
       walkMP: 3,
       runMP: 5,

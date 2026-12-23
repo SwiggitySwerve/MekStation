@@ -279,31 +279,52 @@ function getRawMaxMP(
   }
 }
 
+/** Walking MP active Triple Strength Myomer adds (BipedMek.java:200). */
+export const TSM_WALK_MP_BONUS = 2;
+
 /**
- * Compute the effective walk MP for a unit given its base walk MP, current
- * heat, and TSM equipment status.
+ * Walk MP at a heat level, with or without standard Triple Strength Myomer. The
+ * customizer previews with this; a battle unit gets the bonus from
+ * `resolveRuntimeMovementCapability`.
  */
 export function getEffectiveWalkMP(
   baseWalkMP: number,
   currentHeat: number,
   hasTSM: boolean,
 ): number {
-  const tsmBonus = hasTSM && isTSMActive(currentHeat) ? 2 : 0;
+  const tsmBonus = hasTSM && isTSMActive(currentHeat) ? TSM_WALK_MP_BONUS : 0;
   const heatPenalty = getHeatMovementPenalty(currentHeat);
   return Math.max(0, baseWalkMP + tsmBonus - heatPenalty);
 }
 
 /**
- * Build the movement capability a BattleMech should validate against when TSM
- * and heat are both known at runner time.
+ * Add Triple Strength Myomer's walking MP, with run and sprint MP recomputed
+ * from the new walk MP. `resolveRuntimeMovementCapability` owns when it applies.
  */
+export function withTripleStrengthMyomerWalkMP(
+  capability: IMovementCapability,
+): IMovementCapability {
+  return {
+    ...withWalkMP(capability, capability.walkMP + TSM_WALK_MP_BONUS),
+    tsmWalkBonus: TSM_WALK_MP_BONUS,
+  };
+}
+
+/** The movement capability after the heat MP penalty. */
 export function getHeatAdjustedMovementCapability(
   capability: IMovementCapability,
   currentHeat: number,
-  hasTSM: boolean,
 ): IMovementCapability {
-  const walkMP = getEffectiveWalkMP(capability.walkMP, currentHeat, hasTSM);
+  return withWalkMP(
+    capability,
+    getEffectiveWalkMP(capability.walkMP, currentHeat, false),
+  );
+}
 
+function withWalkMP(
+  capability: IMovementCapability,
+  walkMP: number,
+): IMovementCapability {
   return {
     ...capability,
     walkMP,

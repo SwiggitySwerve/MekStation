@@ -20,14 +20,13 @@ import {
   getGoProneMpCost,
 } from '@/utils/gameplay/gameSessionProne';
 import {
-  applyActiveMPBoosters,
   applyJumpJetCriticalDamage,
   applyPartialWingJumpBonus,
-  getHeatAdjustedMovementCapability,
 } from '@/utils/gameplay/movement/calculations';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
@@ -41,7 +40,6 @@ import {
 } from '../SimulationRunnerSupport';
 import {
   commitValidatedMovement,
-  hasSourceBackedRunnerMovementState,
   planRunnerMovementLeg,
 } from './movementCommit';
 import {
@@ -268,22 +266,12 @@ function movementCapabilityContext(
     jumpDamageCapability,
     unit.partialWingJumpBonus,
   );
-  const hasSourceBackedMovementState = hasSourceBackedRunnerMovementState(unit);
-  const unboostedCapability = hasSourceBackedMovementState
-    ? getHeatAdjustedMovementCapability(
-        partialWingCapability,
-        unit.heat,
-        unit.hasTSM === true,
-      )
-    : partialWingCapability;
 
   return {
-    capability: applyActiveMPBoosters(
-      unboostedCapability,
-      unit.activeMASC,
-      unit.activeSupercharger,
-    ),
-    validationHeat: hasSourceBackedMovementState ? 0 : unit.heat,
+    capability:
+      resolveRuntimeMovementCapability(unit, partialWingCapability) ??
+      partialWingCapability,
+    validationHeat: unit.heat,
   };
 }
 

@@ -67,15 +67,10 @@ function canAttemptAIStandUp(
       ? { unitType: sessionUnit.unitType }
       : {}),
   };
-  const heatAdjustedCapability =
-    unit.hasTSM === true && unit.heat > 0
-      ? getHeatAdjustedMovementCapability(capability, unit.heat, true)
-      : capability;
-
   return canAttemptRunnerStandUp({
     unit: standUnit,
-    capability: heatAdjustedCapability,
-    validationHeat: unit.hasTSM === true ? 0 : unit.heat,
+    capability,
+    validationHeat: unit.heat,
     optionalRules: session.config.optionalRules,
   });
 }
@@ -87,14 +82,12 @@ function inPlaceStandUpPlan(
   readonly movementType: MovementType;
   readonly standingCost: number;
 } {
+  const runtimeCapability =
+    resolveRuntimeMovementCapability(unit, capability) ?? capability;
   const effectiveCapability =
     unit.heat > 0
-      ? getHeatAdjustedMovementCapability(
-          capability,
-          unit.heat,
-          unit.hasTSM === true,
-        )
-      : capability;
+      ? getHeatAdjustedMovementCapability(runtimeCapability, unit.heat)
+      : runtimeCapability;
   const standingCost = getStandingCost(effectiveCapability, 'normal');
   // MegaMek 48fcb2f64 `MoveStep.java:2680-2685`: 1-MP Mek uses MOVE_RUN for
   // GET_UP; Walk-1/Run-2 paying 2 MP exceeds Walk MP and also uses Run.
