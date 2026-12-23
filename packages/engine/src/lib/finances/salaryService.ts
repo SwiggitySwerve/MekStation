@@ -9,7 +9,7 @@
  * - calculateTotalMonthlySalary: Calculate total monthly salary for all campaign personnel
  *
  * Salary formula:
- *   salary = baseSalary × xpMultiplier × salaryMultiplier
+ *   salary = baseSalary × xpMultiplier × rankMultiplier × salaryMultiplier
  *   if (secondaryRole && payForSecondaryRole):
  *     salary += secondaryRoleBaseSalary × 0.5
  *
@@ -29,7 +29,10 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 
 import { getRankPayMultiplier } from '../campaign/ranks/rankPay';
-import { getDefaultRankSystem } from '../campaign/ranks/rankSystems';
+import {
+  getDefaultRankSystem,
+  getRankSystem,
+} from '../campaign/ranks/rankSystems';
 
 // =============================================================================
 // Experience Level Types
@@ -237,6 +240,8 @@ export interface SalaryOptions {
   readonly salaryMultiplier: number;
   /** Whether to pay for secondary roles */
   readonly payForSecondaryRole: boolean;
+  /** The campaign's rank system; an absent or unknown code uses the default. */
+  readonly rankSystemCode?: string;
 }
 
 /**
@@ -250,6 +255,7 @@ export function createSalaryOptions(
     salaryMultiplier: campaignOptions.salaryMultiplier,
     // Default to true — secondary roles are paid by default
     payForSecondaryRole: true,
+    rankSystemCode: campaignOptions.rankSystemCode,
   };
 }
 
@@ -276,7 +282,7 @@ export function getBaseSalaryForRole(role: CampaignPersonnelRole): number {
  * Calculates the monthly salary for a single roster entry.
  *
  * Formula:
- *   salary = baseSalary × xpMultiplier × salaryMultiplier
+ *   salary = baseSalary × xpMultiplier × rankMultiplier × salaryMultiplier
  *   (no secondary role: ICampaignRosterEntry has no secondaryRole field)
  *
  * NPC domain matrix (finance = PROCESS): NPC entries (pilot === null) still
@@ -304,7 +310,9 @@ export function calculatePersonSalary(
   const baseSalary = getBaseSalaryForRole(entry.primaryRole);
   const xpLevel = getExperienceLevel(entry, pilot);
   const xpMult = XP_SALARY_MULTIPLIER[xpLevel] ?? 1.0;
-  const rankMult = getRankPayMultiplier(entry, pilot, getDefaultRankSystem());
+  const rankSystem =
+    getRankSystem(options.rankSystemCode ?? '') ?? getDefaultRankSystem();
+  const rankMult = getRankPayMultiplier(entry, pilot, rankSystem);
 
   // ICampaignRosterEntry has no secondaryRole field — secondary role bonus is
   // not applicable at this layer. If secondaryRole support is added to the
