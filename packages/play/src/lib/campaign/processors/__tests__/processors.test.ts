@@ -417,7 +417,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
-    expect(processors).toHaveLength(26);
+    expect(processors).toHaveLength(29);
   });
 
   it('should register processors in correct phase order', () => {
