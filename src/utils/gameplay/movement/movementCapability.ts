@@ -1,4 +1,8 @@
-import { MovementType, type IMovementCapability } from '@/types/gameplay';
+import {
+  MovementType,
+  type IEnvironmentalConditions,
+  type IMovementCapability,
+} from '@/types/gameplay';
 import {
   getHeatMovementPenalty,
   isTSMActive,
@@ -77,6 +81,20 @@ export function applyPartialWingJumpBonus(
     jumpMP: capability.jumpMP + bonus,
     partialWingJumpBonus: bonus,
   };
+}
+
+/**
+ * What is left of a partial wing's jump bonus in thinner air: 1 less in a thin
+ * atmosphere for every weight class, nothing in trace or vacuum
+ * (Mek.java:1939-1968).
+ */
+export function partialWingJumpBonusInAtmosphere(
+  bonus: number | undefined,
+  atmosphere: IEnvironmentalConditions['atmosphere'] | undefined,
+): number {
+  const whole = normalizePartialWingJumpBonus(bonus);
+  if (atmosphere === 'trace' || atmosphere === 'vacuum') return 0;
+  return atmosphere === 'thin' ? Math.max(0, whole - 1) : whole;
 }
 
 /**

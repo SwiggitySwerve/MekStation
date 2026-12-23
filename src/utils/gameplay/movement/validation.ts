@@ -49,6 +49,7 @@ import {
 import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
+import { partialWingJumpBonusInAtmosphere } from './movementCapability';
 import { createPathSearchSpace, findPath } from './pathfinding';
 import { isStuckMovementBlocked } from './stuckState';
 import {
@@ -169,6 +170,7 @@ export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
     movementMode: input.capability.movementMode,
     movementHeatProfile: input.capability.movementHeatProfile,
     partialWingJumpBonus: input.capability.partialWingJumpBonus,
+    atmosphere: input.environmentalConditions?.atmosphere,
   });
 
   return {
@@ -528,8 +530,17 @@ export function getEnvironmentalMaxMP(
     return getMaxMP(capability, movementType, heatPenalty);
   }
 
+  const thinAirLoss =
+    partialWingJumpBonusInAtmosphere(
+      capability.partialWingJumpBonus,
+      undefined,
+    ) -
+    partialWingJumpBonusInAtmosphere(
+      capability.partialWingJumpBonus,
+      environmentalConditions.atmosphere,
+    );
   const scaledJumpMP = scaleJumpDistance(
-    capability.jumpMP,
+    capability.jumpMP - thinAirLoss,
     environmentalConditions.gravity,
   );
   return Math.max(

@@ -342,6 +342,7 @@ function buildBudgetOption(input: {
   readonly jumpHexes: number;
   readonly movementHeatProfile: MovementHeatProfile | undefined;
   readonly partialWingJumpBonus: number | undefined;
+  readonly atmosphere: IEnvironmentalConditions['atmosphere'] | undefined;
 }): IBudgetOption {
   const { mode, budgetMp, ledgerMp, jumpHexes, movementHeatProfile } = input;
   return {
@@ -355,6 +356,7 @@ function buildBudgetOption(input: {
       {
         movementHeatProfile,
         partialWingJumpBonus: input.partialWingJumpBonus,
+        atmosphere: input.atmosphere,
       },
     ),
     attackerToHitModifier: calculateAttackerMovementModifier(mode),
@@ -424,6 +426,7 @@ export function selectBudgetOptions(
         jumpHexes,
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,
+        atmosphere: environmentalConditions?.atmosphere,
       }),
     );
   }

@@ -2,7 +2,11 @@
  * Movement Modifiers
  */
 
-import type { MovementHeatProfile, MovementMotiveMode } from '@/types/gameplay';
+import type {
+  IEnvironmentalConditions,
+  MovementHeatProfile,
+  MovementMotiveMode,
+} from '@/types/gameplay';
 
 import {
   EVADE_HEAT_BONUS,
@@ -16,6 +20,8 @@ import {
   calculateAttackerMovementModifier as attackerMovementDetail,
   calculateTMM as calculateTargetMovementModifier,
 } from '@/utils/gameplay/toHit/movementModifiers';
+
+import { partialWingJumpBonusInAtmosphere } from './movementCapability';
 
 function motiveModeGeneratesMovementHeat(
   movementMode: MovementMotiveMode | undefined,
@@ -72,6 +78,8 @@ export interface IMovementHeatOptions {
   readonly movementHeatProfile?: MovementHeatProfile;
   /** Partial Wing jump-heat reduction, subtracted before the 3-heat floor. */
   readonly partialWingJumpBonus?: number;
+  /** Air the jump happens in; thinner air leaves less wing bonus. */
+  readonly atmosphere?: IEnvironmentalConditions['atmosphere'];
 }
 
 /**
@@ -88,13 +96,10 @@ export function calculateMovementHeat(
   options: IMovementHeatOptions = {},
 ): number {
   const { movementMode, movementHeatProfile } = options;
-  // Normalize the wing bonus defensively: hydration can leave it undefined
-  // and synthetic fixtures may carry non-finite values.
-  const partialWingJumpBonus =
-    typeof options.partialWingJumpBonus === 'number' &&
-    Number.isFinite(options.partialWingJumpBonus)
-      ? Math.max(0, Math.floor(options.partialWingJumpBonus))
-      : 0;
+  const partialWingJumpBonus = partialWingJumpBonusInAtmosphere(
+    options.partialWingJumpBonus,
+    options.atmosphere,
+  );
 
   if (movementHeatProfile === 'airmek') {
     const airMekHeat = calculateAirMekMovementHeat(movementType, hexesMoved);

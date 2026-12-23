@@ -6,6 +6,7 @@
  */
 
 import type {
+  IEnvironmentalConditions,
   IHexCoordinate,
   IHexGrid,
   IUnitGameState,
@@ -29,6 +30,43 @@ export function workingHeatSinkCapacity(
   destroyed = 0,
 ): number {
   return Math.max(0, count - destroyed) * (type === 'double' ? 2 : 1);
+}
+
+/** MegaMek 48fcb2f64 Mek.java:1995-2008. */
+const PARTIAL_WING_HEAT_CAPACITY = {
+  standard: 3,
+  thin: 2,
+  trace: 1,
+  vacuum: 0,
+} as const;
+
+/**
+ * Heat a partial wing sinks on top of the heat sinks, while any of its slots in
+ * either side torso is good; jump jets are not needed (Mek.java:2375-2385).
+ * Units recorded without `partialWingJumpBonus` predate the rule and get none.
+ */
+export function partialWingHeatCapacity(
+  unit: Pick<IUnitGameState, 'partialWingJumpBonus' | 'destroyedLocations'>,
+  manifest: CriticalSlotManifest | undefined,
+  environmentalConditions?: IEnvironmentalConditions,
+): number {
+  if (unit.partialWingJumpBonus === undefined) return 0;
+  const working = ['left_torso', 'right_torso'].some(
+    (location) =>
+      !unit.destroyedLocations.includes(location) &&
+      manifest?.[location]?.some(
+        (slot) =>
+          /partial ?wing/i.test(slot.componentName) &&
+          !slot.destroyed &&
+          !slot.breached &&
+          !slot.missing,
+      ),
+  );
+  return working
+    ? PARTIAL_WING_HEAT_CAPACITY[
+        environmentalConditions?.atmosphere ?? 'standard'
+      ]
+    : 0;
 }
 
 /**

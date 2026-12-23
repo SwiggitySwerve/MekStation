@@ -3,15 +3,21 @@
  * adapter, then `InteractiveSession`.
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IGameEvent, IGameUnit } from '@/types/gameplay';
+import type {
+  IEnvironmentalConditions,
+  IGameEvent,
+  IGameUnit,
+} from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core';
+import { computeHeatAccounting } from '@/simulation/runner/phases/postCombatHeatAccounting';
 import {
   GameEventType,
   GamePhase,
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import {
   createHeatGeneratedEvent,
   createCriticalHitResolvedEvent,
@@ -50,7 +56,11 @@ const pilot = (id: string, side: GameSide): IGameUnit => ({
 });
 
 /** A battle in its first movement phase, the two units ten hexes apart. */
-function movementBattle(file: string, facts: Partial<IAdaptedUnit> = {}) {
+function movementBattle(
+  file: string,
+  facts: Partial<IAdaptedUnit> = {},
+  atmosphere?: IEnvironmentalConditions['atmosphere'],
+) {
   const attacker = {
     ...adapted(file, GameSide.Player, 'attacker'),
     ...facts,
@@ -68,6 +78,7 @@ function movementBattle(file: string, facts: Partial<IAdaptedUnit> = {}) {
     [],
     ['elimination'],
     7,
+    atmosphere && { ...DEFAULT_ENVIRONMENTAL_CONDITIONS, atmosphere },
   );
   while (session.getSession().currentState.phase !== GamePhase.Movement) {
     session.advancePhase();
@@ -125,6 +136,34 @@ function movementBattle(file: string, facts: Partial<IAdaptedUnit> = {}) {
           destroyed: true,
         }),
       );
+    },
+    /** Destroy the wing's three slots in one side torso. */
+    loseWing(location: 'left_torso' | 'right_torso'): void {
+      const slots = state().criticalSlotManifest?.[location] ?? [];
+      for (const slot of slots.filter((s) => /wing/i.test(s.componentName))) {
+        record((game, sequence) =>
+          createCriticalHitResolvedEvent({
+            gameId: game.id,
+            sequence,
+            turn: game.currentState.turn,
+            phase: GamePhase.Movement,
+            unitId: 'attacker',
+            location,
+            slotIndex: slot.slotIndex,
+            componentType: slot.componentType,
+            componentName: slot.componentName,
+            effect: 'Equipment destroyed',
+            destroyed: true,
+          }),
+        );
+      }
+    },
+    /** The unit's heat after this turn's heat phase. */
+    heatAfterHeatPhase(): number {
+      while (session.getSession().currentState.phase !== GamePhase.End) {
+        session.advancePhase();
+      }
+      return state().heat;
     },
     /** Move `hexes` straight ahead and return what the move recorded. */
     advance(hexes: number, movementType: MovementType): readonly IGameEvent[] {
@@ -224,5 +263,47 @@ describe('Partial wing jumping (Mek.java:1854-1862,1939-1984)', () => {
       resolveRuntimeMovementCapability(battle.state(), once ?? undefined),
     ).toEqual(once);
     expect(types(jump(battle, 10))).toContain(GameEventType.MovementInvalid);
+  });
+});
+
+describe('Partial wing heat capacity (Mek.java:1995-2008,2375-2385)', () => {
+  it('sinks 3 more heat while a wing slot is good', () => {
+    const whole = movementBattle(WING_MEK);
+    whole.heatTo(30);
+    expect(whole.heatAfterHeatPhase()).toBe(7);
+
+    const oneSide = movementBattle(WING_MEK);
+    oneSide.loseWing('left_torso');
+    oneSide.heatTo(30);
+    expect(oneSide.heatAfterHeatPhase()).toBe(7);
+
+    const none = movementBattle(WING_MEK);
+    none.loseWing('left_torso');
+    none.loseWing('right_torso');
+    none.heatTo(30);
+    expect(none.heatAfterHeatPhase()).toBe(10);
+  });
+
+  it('gives the runner heat accounting the same capacity', () => {
+    const battle = movementBattle(WING_MEK);
+    battle.heatTo(30);
+    const accounting = computeHeatAccounting({
+      unit: battle.state(),
+      unitId: 'attacker',
+      declaredMovementHeat: 0,
+    });
+    expect(accounting.newHeat).toBe(7);
+  });
+
+  it('gives less jump and heat capacity in a thin atmosphere', () => {
+    const battle = movementBattle(WING_MEK, {}, 'thin');
+    expect(types(battle.advance(-10, MovementType.Jump))).toContain(
+      GameEventType.MovementInvalid,
+    );
+    const [declared] = battle.advance(-9, MovementType.Jump);
+    expect(declared).toMatchObject({ payload: { heatGenerated: 8 } });
+    battle.heatTo(30);
+    // 20 sunk and 2 by the wing, not 3.
+    expect(battle.heatAfterHeatPhase()).toBe(8);
   });
 });
