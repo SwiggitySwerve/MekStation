@@ -36,9 +36,9 @@ const report = derivePostBattleReport(finished);
 /** What the server supplies: the seeded opening folded before redaction. */
 const openingState = deriveState(finished.id, [battle.session.events[0]]);
 const total = finished.events.length;
-/** Without it, the unit keeps the heat the final state says it lost. */
-const lastCoolingEvent = finished.events.findLastIndex(
-  (event) => event.type === GameEventType.HeatDissipated,
+/** Without it, the unit keeps the armor or structure the final state lost. */
+const lastDamageEvent = finished.events.findLastIndex(
+  (event) => event.type === GameEventType.DamageApplied,
 );
 const seededAt = (index: number): IGameState =>
   deriveState(finished.id, [
@@ -325,7 +325,7 @@ describe('solo replay from the verified opening state', () => {
         {
           ...finished,
           events: finished.events.filter(
-            (_, index) => index !== lastCoolingEvent,
+            (_, index) => index !== lastDamageEvent,
           ),
         },
         openingState,

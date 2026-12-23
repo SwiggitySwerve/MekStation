@@ -1679,8 +1679,11 @@ it.each(
   'interactive aerospace %s routes %s hits through native damage and replay',
   (index, arc) => {
     const unit = adaptUnitFromData(aerospaceFixture(index));
+    const attacker = adaptUnitFromData(aerospaceFixture(index, 'attacker'), {
+      side: GameSide.Opponent,
+    });
     const initial = new GameEngine({ seed: 123 })
-      .createInteractiveSession([unit], [], roster([unit]))
+      .createInteractiveSession([unit], [attacker], roster([unit, attacker]))
       .getSession();
     expect(initial.currentState.units.aero.combatState?.kind).toBe('aero');
     const resolved = resolveWeaponHit({
