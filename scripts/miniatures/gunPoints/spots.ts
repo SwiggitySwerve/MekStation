@@ -476,6 +476,13 @@ export function createSpots(mech: IMech): ISpots {
       const first = own && !seat.extraPoint;
       return [{ x, z, along, width: w, height: h, pixel, own, first }];
     });
+    // What a gun of a one-sided location may line up with across.
+    const lines = mirrored(location)
+      ? []
+      : [
+          middleOf(location),
+          ...firsts.map(({ seat }) => seat.anchor.rest.origin[0]),
+        ];
     const images = twins.flatMap((seat) => {
       const { forward, origin } = seat.anchor.rest;
       const turn = flip(forward as FrameVec3);
@@ -527,6 +534,9 @@ export function createSpots(mech: IMech): ISpots {
           ? Math.max(0, Math.min(...ahead) - foot.depth)
           : 0,
         far: far.length ? Math.min(...far) : 0,
+        aside: lines.length
+          ? Math.min(...lines.map((line) => Math.abs(seat[0] - line))) / width
+          : 0,
         ...surroundings(found, shape, x, z, foot, location),
       };
     };

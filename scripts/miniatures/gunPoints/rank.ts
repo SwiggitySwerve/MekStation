@@ -54,6 +54,9 @@ export interface ISpot {
   readonly hides: number;
   /** Share of the places just around the gun with armor of its location. */
   readonly around: number;
+  /** In a location without another side: how far from the centre line and
+   * from every first gun's place across, in gun widths. */
+  readonly aside: number;
 }
 
 /**
@@ -67,6 +70,8 @@ export const LOOKS_LIMIT = 12;
 const NEAR = 1.2;
 /** A gun with less armor than this around it sits on a stub or an edge. */
 const SURROUNDED = 0.6;
+/** This far off the centre line, in gun widths, still looks centred. */
+const CENTRED = 0.15;
 
 /** A part of a score, and why. */
 export type SpotCost = readonly [string, number];
@@ -123,6 +128,7 @@ export function spotCosts(spot: ISpot): SpotCost[] | undefined {
   add('in front of another part of the mech', spot.hides * 6);
   // An arm gun belongs right by the one the arm carries.
   const far = Math.max(0, spot.far - NEAR);
+  add('off the centre line', Math.max(0, spot.aside - CENTRED) * 6);
   add('far from the first gun', far * (spot.onArm ? 1 : 0.5));
   const back = spot.setBack / size;
   add('set back behind the first gun', back * (spot.onArm ? 2 : 1));

@@ -256,8 +256,15 @@ describe('the ranking', () => {
     far: 1,
     hides: 0,
     around: 1,
+    aside: 0,
   };
   const score = (change: Partial<ISpot>) => spotScore({ ...spot, ...change })!;
+
+  it('refuses a gun well off the centre line where there is one side', () => {
+    expect(score({ aside: 0.1 })).toBe(score({}));
+    expect(score({ aside: 0.7 })).toBeLessThan(LOOKS_LIMIT);
+    expect(score({ aside: 1.7, neighbors: [] })).toBeGreaterThan(LOOKS_LIMIT);
+  });
 
   it('counts a spot alone, away from the first gun, as out of line', () => {
     const off = (change: Partial<ISpot>) =>
