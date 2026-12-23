@@ -92,7 +92,8 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
     input.damageResult.state.destroyedLocations,
   );
 
-  for (const locationDamage of input.damageResult.result.locationDamages) {
+  const { locationDamages } = input.damageResult.result;
+  for (const locationDamage of locationDamages) {
     currentSession = appendEvent(
       currentSession,
       createDamageAppliedEvent({
@@ -123,6 +124,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
           input.targetId,
           locationDamage.location,
           cascadedArm,
+          locationDamage !== locationDamages[0],
         ),
       );
 
@@ -135,6 +137,8 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
             input.turn,
             input.targetId,
             cascadedArm,
+            undefined,
+            false,
           ),
         );
       }
