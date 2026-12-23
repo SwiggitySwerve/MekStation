@@ -1,3 +1,4 @@
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
@@ -17,6 +18,7 @@ import {
   phaseDamageOf,
   resolveDamage,
 } from '@/utils/gameplay/damage';
+import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
 import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
@@ -77,6 +79,8 @@ export function resolveWeaponHit(options: {
   /** The shot already drew its round for an earlier group of projectiles. */
   ammoSpent?: boolean;
   projectileCount?: number;
+  /** `Heat` for a shot that heats the target instead of damaging it. */
+  mode?: WeaponFireMode;
   attackRoll: number;
   toHitNumber: number;
   firingArc: 'front' | 'left' | 'right' | 'rear';
@@ -188,17 +192,30 @@ export function resolveWeaponHit(options: {
   if (earlyResolution.resolved) return earlyResolution.currentState;
   currentState = earlyResolution.currentState;
 
-  const { damage, lowProfileCriticalHitModifier } = resolveWeaponHitDamage({
-    baseDamage: weapon.damage,
-    isINarcExplosiveAmmo: earlyResolution.isINarcExplosiveAmmo,
-    location,
-    target: currentState.units[targetId],
-    attackRoll,
-    toHitNumber,
-    projectileCount,
-  });
+  const { damage: shotDamage, lowProfileCriticalHitModifier } =
+    resolveWeaponHitDamage({
+      baseDamage: weapon.damage,
+      isINarcExplosiveAmmo: earlyResolution.isINarcExplosiveAmmo,
+      location,
+      target: currentState.units[targetId],
+      attackRoll,
+      toHitNumber,
+      projectileCount,
+    });
 
   const targetBefore = currentState.units[targetId];
+  const { damage, targetHeat } = hitEffect(
+    {
+      weaponId: weapon.id,
+      weaponName: weapon.name,
+      damage: shotDamage,
+      mode: options.mode,
+    },
+    targetBefore,
+    location,
+    d6Roller,
+    optionalRules,
+  );
   const damageState = buildDamageState(targetBefore);
 
   // Per `add-combat-fidelity-suite` Phase 3: thread a
@@ -321,6 +338,8 @@ export function resolveWeaponHit(options: {
     },
   };
 
+  currentState = withTargetHeat(currentState, targetId, targetHeat);
+
   // Per `combat-resolution` delta: emit `AttackResolved` AFTER the
   // roll resolves. Hit-location is included only on hits per the
   // discriminated-union contract.
@@ -335,6 +354,7 @@ export function resolveWeaponHit(options: {
     toHitNumber,
     location,
     damage,
+    targetHeat,
     heat: weapon.heat,
     projectileCount,
     firingArc,
@@ -481,6 +501,7 @@ interface IAppendWeaponHitResolvedEventInput {
   readonly toHitNumber: number;
   readonly location: string;
   readonly damage: number;
+  readonly targetHeat: number | undefined;
   readonly heat: number;
   readonly projectileCount: number | undefined;
   readonly firingArc: 'front' | 'left' | 'right' | 'rear';
@@ -513,6 +534,7 @@ function buildWeaponHitResolvedPayload(
     damage: options.damage,
     heat: options.heat,
     attackerArc: options.firingArc,
+    ...optionalAttackResolvedField('targetHeat', options.targetHeat),
     ...optionalAttackResolvedField('projectileCount', options.projectileCount),
     ...buildWeaponHitEdgePayload(options.hitLocationResult),
   };

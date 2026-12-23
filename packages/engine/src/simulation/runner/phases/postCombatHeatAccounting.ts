@@ -12,6 +12,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import {
   getGridTerrainHeatEffect,
@@ -35,7 +36,6 @@ import {
 } from './heatPhaseCalculations';
 import { emitHeatThresholdEvents } from './heatThresholdEvents';
 import { createD6Roller, createGameEvent } from './utils';
-import { EXTERNAL_HEAT_CAP_PER_TURN } from './weaponAttackPlasmaCannon';
 
 export interface IHeatEmissionContext {
   readonly events: IGameEvent[];
@@ -163,17 +163,9 @@ export function computeHeatAccounting(options: {
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],
   );
-  const pendingExternalHeat = Math.max(0, unit.pendingExternalHeat ?? 0);
-  const previousExternalHeat = Math.max(0, unit.externalHeatThisTurn ?? 0);
-  const remainingExternalHeat = Math.max(
-    0,
-    EXTERNAL_HEAT_CAP_PER_TURN - previousExternalHeat,
-  );
-  const externalHeat = Math.min(pendingExternalHeat, remainingExternalHeat);
-  const externalHeatThisTurn = Math.min(
-    EXTERNAL_HEAT_CAP_PER_TURN,
-    previousExternalHeat + externalHeat,
-  );
+  const externalHeat = externalHeatTaken(unit, environmentHeat);
+  const externalHeatThisTurn =
+    Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 
   const dissipation = Math.max(
     0,

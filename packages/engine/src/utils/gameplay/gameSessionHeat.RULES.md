@@ -117,3 +117,13 @@ owner without mutating `IGameState` or breaking v1/v2 replay digests:
 
 The UI ammo chip (`AttackIntentComposer.model.ts`) keeps its unreachable
 `Infinity` arm; that file has another owner.
+
+## Heat from outside
+
+`damage/targetHeat.ts` owns the heat a hit puts on its target (plasma weapons,
+flamers set to heat, inferno missiles), for the session and the runner. The hit
+records it as `targetHeat` on `AttackResolved`; the fold keeps it in
+`pendingExternalHeat` until the target's Heat Phase, where `externalHeatTaken`
+allows 15 points a turn, the heat of a fire on the hex included
+(`HeatResolver.java:260-266, 464-473`). Older recordings carry no `targetHeat`
+and replay unchanged.

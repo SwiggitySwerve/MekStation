@@ -54,6 +54,7 @@ import {
 } from '@/types/gameplay';
 
 import { removeSquadSwarmState } from '../attackLinks';
+import { withTargetHeat } from '../damage/targetHeat';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -138,14 +139,8 @@ function applyAttackResolvedEdgeSpend(
   state: IGameState,
   payload: IAttackResolvedPayload,
 ): IGameState {
-  if (payload.edgePointsRemaining === undefined) {
-    return state;
-  }
-
   const target = state.units[payload.targetId];
-  if (!target) {
-    return state;
-  }
+  if (payload.edgePointsRemaining === undefined || !target) return state;
 
   return {
     ...state,
@@ -157,6 +152,17 @@ function applyAttackResolvedEdgeSpend(
       },
     },
   };
+}
+
+function applyAttackResolved(
+  state: IGameState,
+  payload: IAttackResolvedPayload,
+): IGameState {
+  return withTargetHeat(
+    applyAttackResolvedEdgeSpend(state, payload),
+    payload.targetId,
+    payload.targetHeat,
+  );
 }
 
 function applySwarmDismounted(
@@ -308,9 +314,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.SwarmDismounted]:
     withPayload<ISwarmDismountedPayload>(applySwarmDismounted),
-  [GameEventType.AttackResolved]: withPayload<IAttackResolvedPayload>(
-    applyAttackResolvedEdgeSpend,
-  ),
+  [GameEventType.AttackResolved]:
+    withPayload<IAttackResolvedPayload>(applyAttackResolved),
   [GameEventType.TurnEnded]: noStateChange,
   [GameEventType.HeatEffectApplied]: noStateChange,
   [GameEventType.CriticalHit]: noStateChange,

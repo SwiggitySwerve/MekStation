@@ -137,7 +137,8 @@ export function declaredAttackPayloadMaps(options: {
   const { selectedAMSWeaponId, selectedMode, selectedModeId, weaponId } =
     options;
   return {
-    ...(selectedModeId && selectedMode !== undefined
+    ...(selectedModeId &&
+    (selectedMode !== undefined || selectedModeId === 'Heat')
       ? { declaredWeaponModes: { [weaponId]: selectedModeId } }
       : {}),
     ...(selectedAMSWeaponId !== undefined

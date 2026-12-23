@@ -165,9 +165,39 @@ export function hasBinFor(
   );
 }
 
-function isSameAmmunition(first: string, second: string): boolean {
-  const a = ammunitionTypeOf(first);
-  const b = ammunitionTypeOf(second);
+/** Loose inferno missiles, counted one by one, for any standard SRM rack. */
+export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
+  return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
+}
+
+/** Tubes of a standard SRM launcher; a Streak launcher fires no infernos. */
+function srmTubes(weaponType: string): number | undefined {
+  const tubes = /^SRM:(\d+)$/.exec(ammunitionTypeOf(weaponType).group)?.[1];
+  return tubes === undefined ? undefined : Number(tubes);
+}
+
+/** What one round of a weapon takes from this bin: a missile for each tube. */
+function takenPerRound(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+  weaponType: string,
+): number {
+  return isInfernoBin(bin) ? (srmTubes(weaponType) ?? 1) : 1;
+}
+
+/** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
+export function roundsInBin(
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'remainingRounds'>,
+  weaponType: string,
+): number {
+  return Math.floor(bin.remainingRounds / takenPerRound(bin, weaponType));
+}
+
+/** Whether the bin's ammunition fits the weapon. */
+function isSameAmmunition(weaponType: string, binType: string): boolean {
+  if (isInfernoBin({ weaponType: binType }))
+    return srmTubes(weaponType) !== undefined;
+  const a = ammunitionTypeOf(weaponType);
+  const b = ammunitionTypeOf(binType);
   return (
     a.group === b.group && (!a.missile || !b.missile || a.missile === b.missile)
   );
@@ -265,8 +295,14 @@ export function consumeShotAmmo(
   while (left > 0) {
     const bin = findAvailableAmmoBin(state, weaponType, weaponId);
     if (!bin) break;
-    const drawn = Math.min(left, bin.remainingRounds);
-    const result = consumeAmmo(state, unitId, weaponType, drawn, weaponId);
+    const drawn = Math.min(left, roundsInBin(bin, weaponType));
+    const result = consumeAmmo(
+      state,
+      unitId,
+      weaponType,
+      drawn * takenPerRound(bin, weaponType),
+      weaponId,
+    );
     if (!result) break;
     results.push(result);
     state = result.updatedAmmoState;
@@ -299,7 +335,7 @@ export function findAvailableAmmoBin(
 ): IAmmoSlotState | null {
   return (
     binsFor(ammoState, weaponType, weaponId).find(
-      (bin) => bin.remainingRounds > 0,
+      (bin) => roundsInBin(bin, weaponType) > 0,
     ) ?? null
   );
 }
@@ -314,10 +350,14 @@ export function getTotalAmmo(
   weaponId?: string,
 ): number {
   const types = typeof weaponTypes === 'string' ? [weaponTypes] : weaponTypes;
-  const bins = new Set(
-    types.flatMap((type) => binsFor(ammoState, type, weaponId)),
+  const rounds = new Map(
+    types.flatMap((type) =>
+      binsFor(ammoState, type, weaponId).map(
+        (bin) => [bin.binId, roundsInBin(bin, type)] as const,
+      ),
+    ),
   );
-  return [...bins].reduce((total, bin) => total + bin.remainingRounds, 0);
+  return [...rounds.values()].reduce((total, count) => total + count, 0);
 }
 
 /**

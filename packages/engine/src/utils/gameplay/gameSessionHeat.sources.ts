@@ -15,6 +15,7 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { externalHeatTaken } from './damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import {
   createHeatDissipatedEvent,
@@ -40,6 +41,7 @@ interface HeatSourceTotals {
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;
   readonly heatFromEnvironment: number;
+  readonly heatFromOutside: number;
 }
 
 interface HeatDissipationBreakdown {
@@ -165,6 +167,11 @@ function collectHeatSourceTotals(
 ): HeatSourceTotals {
   const componentDamage = context.unitState.componentDamage;
   const unitPosition = context.unitState.position;
+  const heatFromEnvironment = Math.max(
+    0,
+    context.options?.getEnvironmentHeatEffect?.(context.unitId, unitPosition) ??
+      0,
+  );
 
   return {
     heatFromMovement:
@@ -175,12 +182,8 @@ function collectHeatSourceTotals(
       context.unitState.shutdown ?? false,
     ),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
-    heatFromEnvironment: Math.max(
-      0,
-      context.options?.getEnvironmentHeatEffect !== undefined
-        ? context.options.getEnvironmentHeatEffect(context.unitId, unitPosition)
-        : 0,
-    ),
+    heatFromEnvironment,
+    heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
   };
 }
 
@@ -213,6 +216,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromEnvironment,
       source: 'environment' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromOutside,
+      source: 'external' as const,
       addsToRunningHeat: true,
     },
   ];

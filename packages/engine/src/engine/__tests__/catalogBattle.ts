@@ -150,8 +150,12 @@ export function catalogBattle(
     7,
   );
   const reach = (phase: GamePhase): void => {
-    do session.advancePhase();
-    while (session.getSession().currentState.phase !== phase);
+    let phases = 0;
+    do {
+      // A battle that has ended stays in its last phase.
+      if (phases++ > 10) throw new Error(`The battle never reached ${phase}`);
+      session.advancePhase();
+    } while (session.getSession().currentState.phase !== phase);
   };
   const nextWeaponPhase = (): void => reach(GamePhase.WeaponAttack);
   const at = (id: string) => session.getSession().currentState.units[id];
