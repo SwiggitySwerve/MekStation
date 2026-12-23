@@ -255,7 +255,8 @@ describe('Weapon Data Wiring', () => {
       const rolls = [
         createDiceRoll(6, 6), // attack hits
         createDiceRoll(6, 6), // LRM cluster roll before AMS
-        createDiceRoll(4, 3), // hit location
+        createDiceRoll(4, 3), // hit location of the first five missiles
+        createDiceRoll(4, 3), // hit location of the sixth missile
       ];
       let rollIndex = 0;
       session = resolveAllAttacks(session, () => rolls[rollIndex++]);
@@ -331,7 +332,8 @@ describe('Weapon Data Wiring', () => {
       const rolls = [
         createDiceRoll(6, 6), // attack hits
         createDiceRoll(4, 3), // cluster roll 7: LRM 10 lands 6 missiles, no AMS applies
-        createDiceRoll(4, 3), // hit location
+        createDiceRoll(4, 3), // hit location of the first five missiles
+        createDiceRoll(4, 3), // hit location of the sixth missile
       ];
       let rollIndex = 0;
       session = resolveAllAttacks(session, () => rolls[rollIndex++]);
