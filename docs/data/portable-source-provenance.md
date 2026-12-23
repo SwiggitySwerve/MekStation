@@ -91,17 +91,12 @@ contains synthetic accepted Git SHA-1/SHA-256, local, multiple-row and metadata
 examples, plus rejected identities, fields and versions. Its original bytes are
 included as hex solely for deterministic hash checks; these examples do not
 claim to identify real upstream designs. The generated boundary test checks
-lossless parse/JSON round trips over the same documents as the independent
-consumer:
+lossless parse/JSON round trips over these documents:
 
 ```text
-python scripts/__tests__/test_portable_source_provenance.py
 npm run schema:gen-check
 npx jest --selectProjects unit --runInBand --runTestsByPath src/types/contracts/__tests__/source-provenance.contract.test.ts
 ```
 
-The Python consumer needs `jsonschema` and reads only the published JSON schema
-and fixtures. It imports no application, React, Zustand or source-parser code.
-Terminal-newline cases enforce equivalent identity rejection across JavaScript
-and Python regular-expression engines. Regenerate TypeScript validators with
+Regenerate TypeScript validators with
 `npm run schema:gen`; never edit generated validators directly.
