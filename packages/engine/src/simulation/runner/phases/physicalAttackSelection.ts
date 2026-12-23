@@ -82,6 +82,7 @@ export function isInactivePhysicalAttackUnit(
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
+    unit.clearingJams === true ||
     !unit.pilotConscious
   );
 }

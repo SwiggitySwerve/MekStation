@@ -70,6 +70,7 @@ export function resetPerTurnUnitFields(
       ? { ecmMode: unit.pendingECMMode, pendingECMMode: undefined }
       : {}),
     ...nextTurnSwitchedGear(unit),
+    ...(unit.clearingJams ? { clearingJams: undefined } : {}),
     ...(explicit || unit.isLoadingOrUnloadingCargo !== undefined
       ? { isLoadingOrUnloadingCargo: false }
       : {}),

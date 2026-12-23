@@ -130,6 +130,7 @@ export function buildWeaponAttackAttackerToHitState(
     weaponType: weapon?.name ?? weapon?.id,
     ...(isApolloGuided(unit, weapon?.id) && { apolloGuided: true }),
     ...(weapon?.mode === 'Pulse' && { riscPulseShot: true }),
+    ...(weapon?.mode === 'Cluster' && { firesClusterRound: true }),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
     }),

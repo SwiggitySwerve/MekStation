@@ -31,6 +31,7 @@ import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
+import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -223,7 +224,7 @@ const attackGroup = z.object({
   targetId: z.string().min(1),
   weaponIds: z.array(z.string().min(1)).min(1),
   modesByWeaponId: z
-    .record(z.string().min(1), z.enum(['Direct', 'Indirect', 'Heat', 'Pulse']))
+    .record(z.string().min(1), z.enum(WEAPON_FIRE_MODES))
     .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({

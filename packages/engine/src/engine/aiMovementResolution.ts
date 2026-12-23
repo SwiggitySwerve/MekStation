@@ -11,6 +11,7 @@ import type {
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
+import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -34,6 +35,7 @@ import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getStandingCost } from '@/utils/gameplay/movement/validation';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
+import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 
 import {
   chooseAIMovement,
@@ -317,6 +319,10 @@ export function executeAuthoritativeAIMovement(
   input: IExecuteAuthoritativeAIMovementInput,
 ): IGameSession {
   const { grid, unitId, unit, capability } = input;
+  if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
+    const cleared = giveUnitOrder(input.session, unitId, 'clear-jam');
+    if (cleared !== input.session) return cleared;
+  }
   const moveEvent = chooseAIMovement(input);
   let session = input.session;
 

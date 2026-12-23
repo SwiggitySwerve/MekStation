@@ -52,6 +52,7 @@ import {
   type IUnitStuckPayload,
   type IStealthArmorSwitchedPayload,
   type IUnitOrderGivenPayload,
+  type IWeaponJamChangedPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
@@ -127,7 +128,7 @@ import {
 } from './switchedEquipmentState';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
-import { applyUnitOrderGiven } from './unitOrderState';
+import { applyUnitOrderGiven, applyWeaponJamChanged } from './unitOrderState';
 import {
   applyVehicleMotiveDamaged,
   applyVTOLCrashCheck,
@@ -319,6 +320,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IAMSInterceptionPayload>(applyAMSInterception),
   [GameEventType.DesignatorMarkerApplied]:
     withPayload<IDesignatorMarkerAppliedPayload>(applyDesignatorMarkerApplied),
+  [GameEventType.WeaponJamChanged]: withPayload<IWeaponJamChangedPayload>(
+    applyWeaponJamChanged,
+  ),
   [GameEventType.SpottingDeclared]: withPayload<ISpottingDeclaredPayload>(
     applySpottingDeclared,
   ),

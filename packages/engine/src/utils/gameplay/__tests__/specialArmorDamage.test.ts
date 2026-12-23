@@ -146,6 +146,8 @@ function sessionWeaponHit(
     weaponData,
     attackRollTotal: 9,
     weaponToHitNumber: 4,
+    shotsFired: 1,
+    clusterRound: false,
     firingArc: FiringArc.Front,
     arcString: 'front',
     ammoBinIdForResolved: null,

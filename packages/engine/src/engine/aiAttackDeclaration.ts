@@ -11,7 +11,8 @@ import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { stageAttackGroups } from './InteractiveSession.actions.attack';
 
-function validWeaponFireModes(
+/** The modes the computer chose, for the weapons that have one. */
+export function weaponFireModesOf(
   plan: IAttackEvent['payload'],
 ): Readonly<Record<string, WeaponFireMode>> {
   const modes = new Map<string, WeaponFireMode>();
@@ -97,7 +98,7 @@ export function declareAuthoritativeAIAttack(input: {
     optionalRules,
     compactRedundantEnrichment,
   } = input;
-  const weaponModesByWeaponId = validWeaponFireModes(attackEvent.payload);
+  const weaponModesByWeaponId = weaponFireModesOf(attackEvent.payload);
   const groups = weaponGroupsByTarget(attackEvent.payload);
   const primary = selectPrimaryWeaponAttackTargetId(
     input.session.currentState,

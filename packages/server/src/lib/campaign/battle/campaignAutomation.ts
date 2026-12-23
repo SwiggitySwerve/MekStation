@@ -2,9 +2,13 @@
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
  */
+import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
 import { giveGearOrder } from '@/engine/aiGearOrders';
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
-import { chooseAIPhysicalAttack } from '@/engine/aiPhysicalAttack';
+import {
+  chooseAIPhysicalAttack,
+  shouldAIDodge,
+} from '@/engine/aiPhysicalAttack';
 import {
   buildEnemyAIUnits,
   chooseInteractiveGearOrders,
@@ -16,6 +20,7 @@ import {
   type CampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
@@ -25,6 +30,7 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 
 import {
   CampaignActionRefused,
@@ -60,6 +66,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   if (phase === GamePhase.Movement) {
+    if (
+      shouldClearRotaryJams(unit, maps.weaponsByUnit.get(unitId) ?? []) &&
+      mayGiveUnitOrder(session, unitId, 'clear-jam')
+    )
+      return { kind: 'UnitOrder', unitId, order: 'clear-jam' };
     const raw = maps.movementByUnit.get(unitId);
     if (!raw) throw new Error('Missing campaign movement profile');
     const proposal = chooseAIMovement({
@@ -98,16 +109,20 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       attackerId: unitId,
       targetId,
       weaponIds: [...weaponIds],
+      modesByWeaponId: weaponFireModesOf(proposal.payload),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }
   if (unit.isWithdrawing) return pass;
-  const proposal = chooseAIPhysicalAttack({
+  const turn = {
     ...context,
     session,
     unit,
     enemies: buildEnemyAIUnits(context, side),
-  });
+  };
+  const proposal = chooseAIPhysicalAttack(turn);
+  if (shouldAIDodge(turn, proposal))
+    return { kind: 'UnitOrder', unitId, order: 'dodge' };
   if (!proposal) return pass;
   const { targetId, attackType, limb, twoHandedZweihander } = proposal.payload;
   return {

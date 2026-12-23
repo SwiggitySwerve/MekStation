@@ -1,4 +1,5 @@
 import type { IWeapon } from '@/simulation/ai/types';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 /**
  * Expected Damage + Damage Variance helpers.
  *
@@ -16,6 +17,8 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
 
+import { lbxRack, shotsOfMode } from '../autocannonModes';
+import { pilotClusterModifier } from '../clusterWeapons/autocannonFire';
 import {
   CLUSTER_SIZES,
   clusterParts,
@@ -130,17 +133,42 @@ for (const size of CLUSTER_SIZES) {
 export const expectedClusterHits: Readonly<Record<number, number>> =
   EXPECTED_CLUSTER_HITS_INTERNAL;
 
+/** The firing pilot's abilities that move a cluster roll. */
+export interface IClusterPilot {
+  readonly abilities?: readonly string[];
+  readonly designatedClusterWeaponType?: string;
+}
+
 /**
- * Mean damage of a hit with an autocannon that fires several shots: one attack
- * roll, then the cluster table (UltraWeaponHandler.java:92-111).
+ * Mean damage of a hit with an autocannon in this mode: one attack roll, then
+ * the cluster table for the shots of a burst or the pellets of a cluster round
+ * (`autocannonFire.ts`). Any other mode does the weapon's own damage.
  */
-export function rateOfFireHitDamage(
-  allShotsDamage: number,
-  shots: number,
+export function averageAutocannonDamage(
+  weapon: {
+    readonly id: string;
+    readonly name: string;
+    readonly damage: number;
+    readonly shortRange: number;
+    readonly mediumRange: number;
+  },
+  mode: WeaponFireMode | undefined,
+  range?: number,
+  pilot?: IClusterPilot,
 ): number {
-  return (
-    (allShotsDamage / shots) * (EXPECTED_CLUSTER_HITS_INTERNAL[shots] ?? 1)
-  );
+  const shots = shotsOfMode(mode);
+  if (shots === 1 && mode !== 'Cluster') return weapon.damage;
+  const modifier = pilotClusterModifier(weapon, {
+    attackerAbilities: pilot?.abilities,
+    designatedClusterWeaponType: pilot?.designatedClusterWeaponType,
+    attackRange: range,
+  });
+  return mode === 'Cluster'
+    ? expectedClusterHitsForSize(
+        lbxRack(weapon.id, weapon.name) ?? weapon.damage,
+        modifier,
+      )
+    : weapon.damage * expectedClusterHitsForSize(shots, modifier);
 }
 
 /**
@@ -181,8 +209,8 @@ function resolveClusterSize(weapon: ClusterWeaponFields): number | null {
  * Rack, damage per projectile and all-hit (Streak) total for a cluster weapon.
  * Missile launchers and Hyper-Assault Gauss rifles use the firing side's rack
  * (`clusterRackSize`), its cluster modifier and the total ÷ rack share; LB-X
- * keeps the legacy name/id lookup and its damage unchanged. Ultra and Rotary
- * autocannons are not listed: a player fires them one shot at a time.
+ * keeps the legacy name/id lookup and its damage unchanged. The modes of an
+ * autocannon are counted by `averageAutocannonDamage`.
  */
 function clusterProfile(
   weapon: ClusterWeaponFields,
@@ -299,10 +327,7 @@ export interface IExpectedDamageOptions {
   /** Hexes to the target; some weapons lose damage or hits with it. */
   readonly range?: number;
   /** Abilities of the firing pilot that move the cluster roll. */
-  readonly pilot?: {
-    readonly abilities?: readonly string[];
-    readonly designatedClusterWeaponType?: string;
-  };
+  readonly pilot?: IClusterPilot;
 }
 
 /**

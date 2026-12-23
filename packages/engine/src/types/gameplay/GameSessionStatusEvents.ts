@@ -235,6 +235,19 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly fromNextTurn?: boolean;
 }
 
+/** An autocannon jammed as it fired, or its crew rolled to clear it. */
+export interface IWeaponJamChangedPayload {
+  readonly unitId: string;
+  readonly weaponId: string;
+  readonly weaponName: string;
+  /** Whether the gun is jammed now. */
+  readonly jammed: boolean;
+  /** The attack roll that jammed it, or the crew's roll. */
+  readonly roll: number;
+  /** What the crew needed; absent for the jam itself. */
+  readonly targetNumber?: number;
+}
+
 /**
  * A unit declared source-backed target spotting for indirect fire. Mirrors
  * MegaMek SpotAction's entity id + target id pair while keeping the state
@@ -678,6 +691,7 @@ export type GameEventPayload =
   | IAMSInterceptionPayload
   | IRedactedAMSInterceptionPayload
   | IDesignatorMarkerAppliedPayload
+  | IWeaponJamChangedPayload
   | ISpottingDeclaredPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload

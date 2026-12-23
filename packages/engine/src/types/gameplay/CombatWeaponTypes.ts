@@ -140,8 +140,13 @@ export interface IWeapon {
  *     slug (focused).
  *   - `rate-of-fire`: Ultra / Rotary autocannon — a higher rate of fire
  *     trades heat and ammo for damage.
+ *   - `pulse`: a laser with a RISC laser pulse module, +2 heat for -2 to hit.
  */
-export type WeaponModeKind = 'ammo-mode' | 'cluster-slug' | 'rate-of-fire';
+export type WeaponModeKind =
+  | 'ammo-mode'
+  | 'cluster-slug'
+  | 'pulse'
+  | 'rate-of-fire';
 
 /**
  * One selectable firing mode of a multi-mode weapon.

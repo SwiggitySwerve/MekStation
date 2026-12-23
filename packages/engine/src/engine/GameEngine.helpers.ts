@@ -3,6 +3,7 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
+import { withFireModes } from '@/simulation/ai/AIWeaponFireModes';
 import { TerrainPreset } from '@/types/encounter';
 import {
   TerrainType as GameplayTerrainType,
@@ -107,7 +108,12 @@ export function toAIUnitState(
   options?: IToAIUnitStateOptions,
 ): IAIUnitState {
   return {
-    ...projectAIUnit(unit, weapons, gunnery, unit.ammo),
+    ...projectAIUnit(
+      unit,
+      weapons.map((weapon) => withFireModes(weapon, unit)),
+      gunnery,
+      unit.ammo,
+    ),
     ...(options?.hasJustStood === true && unit.prone !== true
       ? { hasJustStood: true }
       : {}),

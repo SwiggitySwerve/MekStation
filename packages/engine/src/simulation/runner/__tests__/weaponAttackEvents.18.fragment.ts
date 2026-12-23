@@ -208,12 +208,12 @@ it('applies LB-X cluster-mode -1 to-hit adjustment in declared attack math', () 
   const slugResult = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'slug'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Direct'),
   });
   const clusterResult = runPhaseWithResult({
     state,
     weaponsByUnit,
-    botPlayer: new ScriptedAttackAI(weapon.id, 'cluster'),
+    botPlayer: new ScriptedAttackAI(weapon.id, 'Cluster'),
   });
   const slugDeclared = slugResult.events.find(
     (event) => event.type === GameEventType.AttackDeclared,
@@ -222,7 +222,7 @@ it('applies LB-X cluster-mode -1 to-hit adjustment in declared attack math', () 
     (event) => event.type === GameEventType.AttackDeclared,
   ) as IGameEvent & { payload: IAttackDeclaredPayload };
 
-  expect(clusterDeclared.payload.weaponModes?.[weapon.id]).toBe('cluster');
+  expect(clusterDeclared.payload.weaponModes?.[weapon.id]).toBe('Cluster');
   expect(clusterDeclared.payload.toHitNumber).toBe(
     slugDeclared.payload.toHitNumber - 1,
   );

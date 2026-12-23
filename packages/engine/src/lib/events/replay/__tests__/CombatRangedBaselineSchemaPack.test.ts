@@ -45,6 +45,7 @@ const INVENTORY_RANGED_DISCRIMINANTS = [
   'ammo_consumed',
   'ams_interception',
   'designator_marker_applied',
+  'weapon_jam_changed',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -128,6 +129,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['marker'],
     (p) => (p['duration'] = 3),
     (p) => (p['podType'] = 'thunder'),
+  ],
+  weapon_jam_changed: [
+    (p) => delete p['jammed'],
+    (p) => (p['turn'] = 3),
+    (p) => (p['roll'] = 'eight'),
   ],
 };
 

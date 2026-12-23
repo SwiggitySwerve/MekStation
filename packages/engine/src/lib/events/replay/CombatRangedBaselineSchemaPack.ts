@@ -2,12 +2,12 @@
  * Combat ranged and indirect attack baseline schema pack (replay-safety
  * PR 6).
  *
- * Strict concrete v1 payload schemas for the thirteen ranged/indirect
+ * Strict concrete v1 payload schemas for the fourteen ranged/indirect
  * discriminants the frozen schema-pack-inventory row assigns to this
  * pack: `AttackDeclared`, `AttackInvalid`, `AttackLocked`,
  * `AttacksRevealed`, `AttackResolved`, `SpottingDeclared`, the four
- * indirect-fire payloads, `AmmoConsumed`, `AMSInterception`, and
- * `DesignatorMarkerApplied` — registered at baseline v1 with no
+ * indirect-fire payloads, `AmmoConsumed`, `AMSInterception`,
+ * `DesignatorMarkerApplied`, and `WeaponJamChanged` — registered at baseline v1 with no
  * transitions, keyed by the RUNTIME `GameEventType` values.
  *
  * `attack_resolved` is a UNION of the public payload and the fog-of-war
@@ -27,12 +27,13 @@ import { z } from 'zod';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
+import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
 import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
 
-/** The thirteen ranged/indirect discriminants this pack owns. */
+/** The fourteen ranged/indirect discriminants this pack owns. */
 export type CombatRangedEventType =
   | GameEventType.AttackDeclared
   | GameEventType.AttackInvalid
@@ -46,7 +47,8 @@ export type CombatRangedEventType =
   | GameEventType.IndirectFireNarcOverride
   | GameEventType.AmmoConsumed
   | GameEventType.AMSInterception
-  | GameEventType.DesignatorMarkerApplied;
+  | GameEventType.DesignatorMarkerApplied
+  | GameEventType.WeaponJamChanged;
 
 const finiteNumber = z.number().finite();
 
@@ -79,7 +81,7 @@ const weaponAttackDataSchema = z
     heat: finiteNumber,
     shortRange: finiteNumber.optional(),
     mediumRange: finiteNumber.optional(),
-    mode: z.enum(['Direct', 'Indirect', 'Heat', 'Pulse']).optional(),
+    mode: z.enum(WEAPON_FIRE_MODES).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
@@ -333,9 +335,19 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       fromNextTurn: z.boolean().optional(),
     })
     .strict(),
+  [GameEventType.WeaponJamChanged]: z
+    .object({
+      unitId: z.string(),
+      weaponId: z.string(),
+      weaponName: z.string(),
+      jammed: z.boolean(),
+      roll: finiteNumber,
+      targetNumber: finiteNumber.optional(),
+    })
+    .strict(),
 } satisfies Record<CombatRangedEventType, z.ZodType>;
 
-/** The thirteen runtime discriminant values this pack registers. */
+/** The fourteen runtime discriminant values this pack registers. */
 export const COMBAT_RANGED_EVENT_TYPES: readonly GameEventType[] =
   Object.freeze(Object.keys(COMBAT_RANGED_PAYLOAD_SCHEMAS) as GameEventType[]);
 

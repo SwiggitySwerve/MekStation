@@ -213,6 +213,8 @@ const SOURCE = {
   pendingPSRs: 'battle',
   weaponsFiredThisTurn: 'battle',
   jammedWeapons: 'battle',
+  rotaryJams: 'battle',
+  clearingJams: 'battle',
   narcedBy: 'battle',
   iNarcPods: 'battle',
   tagDesignated: 'battle',

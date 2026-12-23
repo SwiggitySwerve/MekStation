@@ -314,19 +314,18 @@ function projectVolleyGroups(
     const weapons = weaponIds
       .map((weaponId) => weaponsById.get(weaponId))
       .filter((weapon): weapon is IWeaponStatus => weapon !== undefined)
-      .map((weapon) =>
-        modesByWeaponId[weapon.id]
-          ? {
-              ...weapon,
-              mode: resolveWeaponFireMode(
-                weapon.id,
-                modesByWeaponId[weapon.id],
-                weapon.name,
-                unit,
-              ),
-            }
-          : weapon,
-      )
+      .map((weapon) => {
+        const chosen = modesByWeaponId[weapon.id];
+        const mode = resolveWeaponFireMode(
+          weapon.id,
+          chosen,
+          weapon.name,
+          unit,
+        );
+        // Nothing chosen leaves the trajectory open; an LB-X autocannon with
+        // no slugs left still fires its cluster rounds.
+        return chosen || mode !== 'Direct' ? { ...weapon, mode } : weapon;
+      })
       .map((weapon) => loadedStatus(weapon, unit.ammoState));
     if (weapons.length === 0) continue;
     const { attacker, tokens, combatState } = buildComposerProjectionInputs({
@@ -418,8 +417,12 @@ function projectVolleyGroups(
           weapon.id,
           forecastRow(
             shot.toHitNumber,
-            weaponImpactForStatus(weapon, distance, combatState.units[targetId])
-              .damage,
+            weaponImpactForStatus(
+              weapon,
+              distance,
+              combatState.units[targetId],
+              unit,
+            ).damage,
             hasGunneryAptitude(unit.abilities),
           ),
         );

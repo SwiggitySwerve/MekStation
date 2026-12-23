@@ -430,7 +430,7 @@ function canCompletePhysicalAttack(
 
   const unit = session.currentState.units[unitId];
   if (
-    !isPhaseActivationEligible(unit) ||
+    !isPhaseActivationEligible(unit, GamePhase.PhysicalAttack) ||
     (unit.lockState !== LockState.Pending &&
       unit.lockState !== LockState.Planning)
   ) {

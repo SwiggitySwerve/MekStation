@@ -10,7 +10,6 @@ import {
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
-import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -50,7 +49,8 @@ export function singleShotWeapon(
   return { ...shot, damage: shot.damage / shots, heat: shot.heat / shots };
 }
 
-function selectedShotCount(
+/** Shots of the selected mode; each of them heats (`fireModeHeat`). */
+export function selectedShotCount(
   weapon: IWeapon,
   mode: IWeaponFiringMode | undefined,
 ): number {
@@ -134,50 +134,6 @@ export function markWeaponFiredForHeat(
   };
 }
 
-export function markWeaponJammed(
-  currentState: IGameState,
-  unitId: string,
-  weaponId: string,
-): IGameState {
-  const unit = currentState.units[unitId];
-  const jammedWeapons = unit.jammedWeapons ?? [];
-  if (jammedWeapons.includes(weaponId)) {
-    return currentState;
-  }
-
-  return {
-    ...currentState,
-    units: {
-      ...currentState.units,
-      [unitId]: {
-        ...unit,
-        jammedWeapons: [...jammedWeapons, weaponId],
-      },
-    },
-  };
-}
-
 export function shouldSpendAmmoAndHeatOnMiss(weapon: IWeapon): boolean {
   return missSpendsAmmoAndHeat(weapon.id, weapon.name);
-}
-
-/**
- * Highest attack roll that jams an autocannon after `shotsFired` shots; 0 means
- * it cannot jam. A single shot never jams. A Rotary autocannon jams more easily
- * the faster it fires (MegaMek 48fcb2f64a1b RACHandler.java:122-129). Ultra and
- * rapid-fire autocannons jam only on a 2 (UltraWeaponHandler.java:164-168).
- */
-export function autocannonJamThreshold(
-  weapon: IWeapon,
-  shotsFired: number,
-): number {
-  if (weapon.firingModes?.kind !== 'rate-of-fire' || shotsFired <= 1) return 0;
-  if (!isRotaryAutocannon(weapon) || shotsFired <= 3) return 2;
-  return shotsFired >= 6 ? 4 : 3;
-}
-
-function isRotaryAutocannon(weapon: IWeapon): boolean {
-  return /(?:^|-)rac-\d+|rotary\s*AC/i.test(
-    weaponTypeText(weapon.id, weapon.name),
-  );
 }

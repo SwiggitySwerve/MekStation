@@ -160,6 +160,8 @@ export function sessionPrototypeHit(
     weaponData: prototypeWeapon,
     attackRollTotal: glancing ? 6 : 8,
     weaponToHitNumber: 6,
+    shotsFired: 1,
+    clusterRound: false,
     firingArc: FiringArc.Front,
     arcString: 'front',
     ammoBinIdForResolved: null,

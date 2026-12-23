@@ -4,10 +4,13 @@
  * orders themselves still decide what is allowed.
  */
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { HEAT_THRESHOLDS, STEALTH_ARMOR_HEAT } from '@/constants/heat';
+import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import {
   ecmSuiteMode,
   hasSwitchableStealthArmor,
@@ -19,11 +22,15 @@ import {
   holdsCharge,
   isPpcWeapon,
   ppcCapacitorMounts,
+  VIBROBLADE_ARMS,
+  workingVibroblade,
 } from '@/utils/gameplay/gameState/switchedEquipmentState';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   missileHitModifier,
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
+import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
@@ -146,6 +153,54 @@ function stealthOrders(situation: IGearSituation): readonly GearOrder[] {
     : [{ kind: 'SwitchStealthArmor', on }];
 }
 
+/**
+ * A vibroblade runs while an enemy stands beside the unit, its arm has not
+ * fired, it cuts deeper than the same blade swung as a sword, and its heat
+ * spoils no shot.
+ */
+function vibrobladeOrders(situation: IGearSituation): readonly GearOrder[] {
+  const { attack, enemies, shooter, unit } = situation;
+  const beside = enemies.some(
+    (enemy) => hexDistance(shooter.position, enemy.position) === 1,
+  );
+  let heat = heatAtTurnEnd(situation);
+  return VIBROBLADE_ARMS.flatMap((location): GearOrder[] => {
+    const blade = workingVibroblade(unit, location);
+    if (!blade) return [];
+    const damage = (attackType: PhysicalAttackType) =>
+      calculatePhysicalDamage({
+        attackType,
+        attackerCriticalSlots: unit.criticalSlotManifest,
+        attackerTonnage: unit.tonnage ?? 0,
+        componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+        hasTSM: unit.hasTSM,
+        heat: unit.heat,
+        limb: location === 'left_arm' ? 'leftArm' : 'rightArm',
+        pilotingSkill: 0,
+      }).targetDamage;
+    const armFired = shooter.weapons.some(
+      ({ id }) =>
+        attack?.payload.weapons.includes(id) &&
+        unit.weaponLocationById?.[id] === location,
+    );
+    const on =
+      beside &&
+      !armFired &&
+      blade.damage > damage('sword') &&
+      heat + blade.heat < HEAT_THRESHOLDS.TO_HIT_1;
+    if (on) heat += blade.heat;
+    return on === blade.active
+      ? []
+      : [
+          {
+            kind: 'SwitchEquipment',
+            on,
+            weaponId: vibrobladeOrderId(location),
+          },
+        ];
+  });
+}
+
 /** What guidance adds to the cluster rolls of `weapons`, as the battle rolls. */
 function guidanceBonus(
   known: IGameState,
@@ -216,5 +271,6 @@ export function chooseGearOrders(
     ...blueShieldOrders(situation),
     ...stealthOrders(situation),
     ...ecmOrders(situation),
+    ...vibrobladeOrders(situation),
   ];
 }

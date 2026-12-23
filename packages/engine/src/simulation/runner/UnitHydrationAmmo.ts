@@ -11,6 +11,7 @@ import {
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
@@ -111,13 +112,20 @@ function mmlAmmoWeaponType(ammoId: string): string | undefined {
   return mml ? `mml-${mml[1]}-${mml[2]}` : undefined;
 }
 
+/** LB-X cluster rounds, which a slug is never fired from. */
+function lbxClusterAmmoWeaponType(ammoId: string): string | undefined {
+  const lbx = /lb-(\d+)-x-cluster(?!.*thb)/.exec(ammoId);
+  return lbx ? lbxRoundType(Number(lbx[1]), 'cluster') : undefined;
+}
+
 function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   // This explicit full-bin catalog row feeds both machine guns (IS and Clan),
   // so no single compatible id names its family. Its packaging suffix is not
   // part of the weapon family consumed in combat.
   if (ammo.id === 'ammo-mg-full') return 'machine-gun';
-  const mml = mmlAmmoWeaponType(ammo.id);
-  if (mml) return mml;
+  const chosen =
+    mmlAmmoWeaponType(ammo.id) ?? lbxClusterAmmoWeaponType(ammo.id);
+  if (chosen) return chosen;
   if (ammo.compatibleWeaponIds.length === 1) {
     return ammo.compatibleWeaponIds[0];
   }
@@ -290,6 +298,7 @@ function hydrateNativeAmmo(
     const fallback = extractWeaponTypeFromAmmoId(ammo.id);
     const weaponType =
       mmlAmmoWeaponType(ammo.id) ??
+      lbxClusterAmmoWeaponType(ammo.id) ??
       (compatible.length === 1
         ? compatible[0]
         : (compatible.find((id) => id.startsWith('clan-') === clan) ??

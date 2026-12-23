@@ -18,6 +18,7 @@ import type {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type {
   PhysicalAttackLimb,
@@ -61,6 +62,8 @@ export interface IPhysicalAttackChoice {
   readonly attackTypes?: readonly PhysicalAttackType[];
   /** The hand weapons the attacker holds, offered beside a kick and a punch. */
   readonly weapons?: readonly PhysicalAttackType[];
+  /** The attacker's critical slots, which tell the size of a vibroblade. */
+  readonly criticalSlots?: CriticalSlotManifest;
   /**
    * The number this attack needs to hit, or null when the rules refuse it.
    * Each caller answers with the check that also guards its declaration.

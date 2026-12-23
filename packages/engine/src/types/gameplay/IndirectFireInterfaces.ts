@@ -29,9 +29,24 @@ export type IndirectFireBasis = 'los' | 'narc' | 'inarc' | 'semi-guided-tag';
  * Fire mode toggle for per-weapon combat state.
  * Indirect-eligible weapons (LRM family, MML-LRM mode, Mek Mortar) may be
  * toggled to 'Indirect'. A flamer may be set to 'Heat', and a laser with a
- * RISC laser pulse module to 'Pulse'; all others SHALL remain 'Direct'.
+ * RISC laser pulse module to 'Pulse'. An LB-X autocannon fires a slug as
+ * 'Direct' or a cluster round, and an Ultra or Rotary one a burst of that many
+ * shots; all others SHALL remain 'Direct'.
  */
-export type WeaponFireMode = 'Direct' | 'Indirect' | 'Heat' | 'Pulse';
+export const WEAPON_FIRE_MODES = [
+  'Direct',
+  'Indirect',
+  'Heat',
+  'Pulse',
+  'Cluster',
+  'Burst2',
+  'Burst3',
+  'Burst4',
+  'Burst5',
+  'Burst6',
+] as const;
+
+export type WeaponFireMode = (typeof WEAPON_FIRE_MODES)[number];
 
 /**
  * Result returned by `InteractiveSession.computeIndirectFireContext`.

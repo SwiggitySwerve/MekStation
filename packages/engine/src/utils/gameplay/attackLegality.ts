@@ -67,7 +67,8 @@ export type AttackerInoperableReason =
   | 'retreated'
   | 'ejected'
   | 'pilot_unconscious'
-  | 'shutdown';
+  | 'shutdown'
+  | 'clearing_jam';
 
 export interface IAttackerOperabilityCheck {
   readonly canAttack: boolean;
@@ -164,7 +165,14 @@ export function checkAttackerOperability(
   attackerId: string,
   attacker: IUnitGameState,
 ): IAttackerOperabilityCheck {
-  if (getUnitOperability(attacker).canAct) return { canAttack: true };
+  if (getUnitOperability(attacker).canAct) {
+    if (!attacker.clearingJams) return { canAttack: true };
+    return {
+      canAttack: false,
+      inoperableReason: 'clearing_jam',
+      details: `Attacker '${attackerId}' is clearing a jam and cannot declare attacks`,
+    };
+  }
   const lifecycle = getUnitLifecycle(attacker);
   const [inoperableReason, phrase]: readonly [
     AttackerInoperableReason,

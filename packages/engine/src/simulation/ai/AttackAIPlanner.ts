@@ -1,4 +1,8 @@
-import { isAmmoDependent } from '@/utils/gameplay/ammoTracking/weapons';
+import {
+  hasAmmoForAttack,
+  isAmmoDependent,
+  selectedAmmoWeaponType,
+} from '@/utils/gameplay/ammoTracking/weapons';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
@@ -7,6 +11,7 @@ import type { IAIUnitState, IWeapon } from './types';
 
 import { computeAmmoRunway } from './AIAmmoRunway';
 import {
+  estimateAIAttackToHit,
   hasEngageablePlannedWeapons,
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
@@ -191,14 +196,24 @@ export class AttackAI {
     );
     const distance = weaponAttackDistance(attacker, target);
 
-    const modeContextBase: Omit<IWeaponModeContext, 'ammoTurnsRemaining'> = {
+    const pilot = {
+      abilities: attacker.abilities,
+      designatedClusterWeaponType:
+        attacker.estimatedShotContext?.attackerState
+          .designatedClusterWeaponType,
+    };
+    const modeContextBase: Omit<
+      IWeaponModeContext,
+      'ammoTurnsRemaining' | 'heatHeadroom'
+    > = {
       distance,
+      pilot,
       targetStructure: target.structureState,
       targetEvading: target.isEvading,
-      // A generous default headroom when the caller does not supply one —
-      // mode selection still works, it just does not see heat pressure.
-      heatHeadroom: options.heatHeadroom ?? Number.POSITIVE_INFINITY,
     };
+    // Each weapon takes its heat from what the ones before it left. Without a
+    // budget from the caller no mode is refused for its heat.
+    let heatHeadroom = options.heatHeadroom ?? Number.POSITIVE_INFINITY;
 
     // Build a fire-list entry per weapon: runway + selected mode.
     const entries: IFireListEntry[] = ordered.map((weapon) => {
@@ -209,9 +224,28 @@ export class AttackAI {
       const runway = computeAmmoRunway(weapon, ammoRemaining, defaultShots);
       const mode = selectWeaponMode(
         weapon,
-        { ...modeContextBase, ammoTurnsRemaining: runway.turnsRemaining },
+        {
+          ...modeContextBase,
+          heatHeadroom,
+          ammoTurnsRemaining: runway.turnsRemaining,
+          hasRounds: (candidate) =>
+            hasAmmoForAttack(
+              attacker.ammoState,
+              weapon,
+              selectedAmmoWeaponType(weapon, candidate),
+            ),
+          ...(weapon.firingModes?.kind === 'pulse'
+            ? {
+                toHit: estimateAIAttackToHit(attacker, target, {
+                  weapon,
+                  grid: options.grid,
+                }).finalToHit,
+              }
+            : {}),
+        },
         resource.weaponModeSelection,
       );
+      heatHeadroom -= mode.effectiveHeat;
       // Re-project the runway against the SELECTED mode's shot count so a
       // higher-rate-of-fire mode shows its true (shorter) runway.
       const modeRunway = computeAmmoRunway(

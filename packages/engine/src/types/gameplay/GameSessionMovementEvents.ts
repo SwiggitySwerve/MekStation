@@ -242,9 +242,11 @@ export const UNIT_ORDERS = [
   'shut-down',
   'start-up',
   'dodge',
+  'clear-jam',
 ] as const;
 
-/** An ECM suite's mode, the reactor's manual switch, or a dodge. */
+/** An ECM suite's mode, the reactor's manual switch, a dodge, or clearing
+ * jammed Rotary autocannons. */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 
 export interface IUnitOrderGivenPayload {

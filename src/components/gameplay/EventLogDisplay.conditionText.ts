@@ -20,6 +20,7 @@ import {
   type IFacingChangedPayload,
   type IStealthArmorSwitchedPayload,
   type IUnitOrderGivenPayload,
+  type IWeaponJamChangedPayload,
   type UnitOrder,
   type IEquipmentSwitchedPayload,
   type IBlueShieldCheckedPayload,
@@ -149,6 +150,7 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
+  'clear-jam': 'Clearing a jam, so it makes no attacks this turn',
 };
 
 const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
@@ -230,6 +232,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
           : `Attached ${p.marker === 'narc' ? 'a Narc' : `an iNarc ${p.podType ?? 'homing'}`} pod to ${name(p.targetId)}${p.fromNextTurn ? ', working from next turn' : ''}`,
       'attackerId',
     ),
+  [GameEventType.WeaponJamChanged]: condition<IWeaponJamChangedPayload>(
+    'Weapon jam',
+    (p) =>
+      p.targetNumber === undefined
+        ? `${p.weaponName} jammed (rolled ${p.roll})`
+        : `${p.jammed ? 'Failed to clear' : 'Cleared'} the jammed ${p.weaponName}${rollComparison(p.roll, p.targetNumber)}`,
+  ),
   [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(
     'Heat effect',
     (p) => `${HEAT_EFFECTS[p.effect]} (heat ${p.heatLevel})`,

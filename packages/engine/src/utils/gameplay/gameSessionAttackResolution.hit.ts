@@ -15,6 +15,7 @@ import {
   projectileDamageGroups,
   weaponClusterModifier,
 } from './clusterWeapons';
+import { autocannonDamageGroups } from './clusterWeapons/autocannonFire';
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
@@ -68,6 +69,10 @@ export interface IResolveWeaponHitInput {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly weaponToHitNumber: number;
+  /** Shots an Ultra or Rotary autocannon fired; one for any other weapon. */
+  readonly shotsFired: number;
+  /** An LB-X autocannon fired a cluster round, not a slug. */
+  readonly clusterRound: boolean;
   readonly firingArc: ReturnType<typeof calculateFiringArc>;
   readonly arcString: 'front' | 'rear' | 'left' | 'right';
   readonly ammoBinIdForResolved: string | null;
@@ -131,6 +136,41 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       },
     };
   }
+  const shotContext = () =>
+    missileShotContext(
+      currentSession.currentState,
+      input.attackerId,
+      input.targetId,
+      input.attackRollTotal,
+      input.weaponToHitNumber,
+      input.ammoBinIdForResolved ?? undefined,
+    );
+  if (input.clusterRound || input.shotsFired > 1) {
+    const damageGroups = autocannonDamageGroups({
+      weapon: {
+        id: input.weaponId,
+        name: input.weaponName,
+        damage: weaponDamage,
+        shortRange: input.weaponData.shortRange ?? 0,
+        mediumRange: input.weaponData.mediumRange ?? 0,
+      },
+      shotsFired: input.shotsFired,
+      clusterRound: input.clusterRound,
+      targetIsPlatoon: input.targetState.combatState?.kind === 'platoon',
+      d6Roller: d6RollerFromDice(input.diceRoller),
+      clusterContext: { ...shotContext(), attackRange: distance },
+    });
+    const damage = damageGroups.reduce((sum, group) => sum + group, 0);
+    return {
+      session: currentSession,
+      prepared: {
+        weaponData: { ...resolvedWeaponData, damage },
+        damageGroups,
+        isClusterRack: true,
+        isIndirectFire: false,
+      },
+    };
+  }
   const guidance = input.weaponData.guidance;
   const isIndirectFire = isExplicitIndirectWeapon(
     input.payload,
@@ -138,16 +178,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponId,
   );
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
-  const shot = rackSize
-    ? missileShotContext(
-        currentSession.currentState,
-        input.attackerId,
-        input.targetId,
-        input.attackRollTotal,
-        input.weaponToHitNumber,
-        input.ammoBinIdForResolved ?? undefined,
-      )
-    : undefined;
+  const shot = rackSize ? shotContext() : undefined;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(

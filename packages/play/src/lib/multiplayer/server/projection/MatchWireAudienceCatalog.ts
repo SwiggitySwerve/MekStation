@@ -123,6 +123,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.AmmoConsumed]: PUBLIC,
   [GameEventType.AMSInterception]: PUBLIC,
   [GameEventType.DesignatorMarkerApplied]: PUBLIC,
+  [GameEventType.WeaponJamChanged]: PUBLIC,
   [GameEventType.AttackInvalid]: PUBLIC,
   [GameEventType.LocationDestroyed]: PUBLIC,
   [GameEventType.TransferDamage]: PUBLIC,

@@ -36,6 +36,7 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -230,9 +231,16 @@ function formatAttackDeclared(
     toHitNumber: number;
     weaponAttacks?: IAttackDeclaredPayload['weaponAttacks'];
   };
-  const pulsed = (payload.weaponAttacks ?? [])
-    .filter((weapon) => weapon.mode === 'Pulse')
-    .map((weapon) => `, ${weapon.weaponName} in Pulse mode`)
+  const modes = (payload.weaponAttacks ?? [])
+    .map((weapon) => {
+      const shots = shotsOfMode(weapon.mode);
+      if (shots > 1) return `, ${weapon.weaponName} fires ${shots} shots`;
+      if (weapon.mode === 'Pulse')
+        return `, ${weapon.weaponName} in Pulse mode`;
+      return weapon.mode === 'Cluster'
+        ? `, ${weapon.weaponName} with a cluster round`
+        : '';
+    })
     .join('');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
@@ -241,7 +249,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${pulsed}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}`,
   };
 }
 

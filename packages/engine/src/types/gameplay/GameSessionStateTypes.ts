@@ -720,6 +720,13 @@ export interface IUnitGameState {
    */
   readonly targetingComputerEquipment?: boolean;
   readonly isDodging?: boolean;
+  /** Rotary autocannons that jammed as they fired; the crew may clear them. */
+  readonly rotaryJams?: readonly {
+    readonly weaponId: string;
+    readonly weaponName: string;
+  }[];
+  /** The crew clears them this turn and does not attack. */
+  readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
   readonly jammedWeapons?: readonly string[];
   /** Target has Narc beacon attached */

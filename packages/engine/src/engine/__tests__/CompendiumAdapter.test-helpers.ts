@@ -1699,6 +1699,8 @@ it.each(
       weaponToHitNumber: 2,
       firingArc: arc,
       arcString: arc,
+      shotsFired: 1,
+      clusterRound: false,
       ammoBinIdForResolved: null,
       targetState: initial.currentState.units.aero,
       turn: initial.currentState.turn,

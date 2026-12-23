@@ -108,6 +108,12 @@ export function isPhaseActivationEligible(
       (unit.manualShutdown === true && phase === GamePhase.Movement)) &&
     !unit.hasRetreated &&
     !unit.hasEjected &&
-    unit.pilotConscious,
+    unit.pilotConscious &&
+    // Clearing a jam takes the unit's fire and its physical attack
+    // (TWRulesWeapons.java:55, TWRulesGame.java:72-77).
+    !(
+      unit.clearingJams &&
+      (phase === GamePhase.WeaponAttack || phase === GamePhase.PhysicalAttack)
+    ),
   );
 }
