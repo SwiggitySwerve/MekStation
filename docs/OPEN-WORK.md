@@ -117,6 +117,7 @@ The old records mention these. Nobody has confirmed them in the code.
 - Whether the co-op unit count should include destroyed units. The owner has not been asked.
 - Hyper-Assault Gauss 20, 30 and 40 show zero damage in the weapon catalog.
 - Phone layout faults from the July and September reviews.
+- Ideas nobody has decided on: campaigns where players fight each other; and a stronger computer opponent that plans several turns ahead, moves a lance together, and uses ECM and spotters. _Source:_ `playtest/ROADMAP_POST_WAVE_6.md` at `718d1917c`.
 
 ## Later
 

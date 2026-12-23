@@ -176,8 +176,7 @@ async function setDocumentVisibility(
  * In warm Chromium contexts that worker dispatch loses pagehide keepalive
  * writes when the document is replaced. A bare page without a worker
  * delivered 80/80; with a fetch-listener worker it delivered 0/80; a worker
- * without a listener delivered 20/20. Tab close remained green. See
- * campaign-save-loss/PR1-BODY.md for the original evidence paths.
+ * without a listener delivered 20/20. Tab close remained green.
  * The warm reload sweep is now in campaign-unload-adoption.spec.ts.
  *
  * Consequence for the assertions: a request issued as the page closes is

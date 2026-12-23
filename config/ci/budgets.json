@@ -145,7 +145,7 @@
       "medianSeconds": 419
     },
     "unit-test-shards": {
-      "minutes": 12,
+      "minutes": 20,
       "samples": [
         {
           "runId": 42171496788,
