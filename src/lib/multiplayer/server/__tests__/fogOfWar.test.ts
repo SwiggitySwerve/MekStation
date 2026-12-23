@@ -291,7 +291,6 @@ describe('fog-of-war event filtering', () => {
     expect(filtered.payload).toEqual({
       targetId: 'target',
       roll: 8,
-      toHitNumber: 7,
       hit: true,
       location: 'center_torso',
       damage: 5,
@@ -299,6 +298,7 @@ describe('fog-of-war event filtering', () => {
     });
     expect('attackerId' in filtered.payload).toBe(false);
     expect('weaponId' in filtered.payload).toBe(false);
+    expect('toHitNumber' in filtered.payload).toBe(false);
   });
 
   it('delivers full attack detail to the attacker owner', () => {

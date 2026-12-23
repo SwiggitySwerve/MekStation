@@ -18,6 +18,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type * as SharedTypes from '../types/BaseTypes';
 import type {
   IDesktopSettings,
+  IExportDataResult,
   IRecentFile,
   ISettingsChangeEvent,
   MenuCommand,
@@ -112,9 +113,8 @@ interface IElectronAPI {
   // Service operations
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
 
-  // Backup operations
-  createBackup(): Promise<boolean>;
-  restoreBackup(backupPath: string): Promise<boolean>;
+  // Data export
+  exportData(browserData: string): Promise<IExportDataResult>;
 
   // Event listeners
   onAutoSaveTrigger(callback: () => void): void;
@@ -283,13 +283,9 @@ const electronAPI: IElectronAPI = {
     return await ipcRenderer.invoke('service-call', method, ...args);
   },
 
-  // Backup operations
-  async createBackup(): Promise<boolean> {
-    return await ipcRenderer.invoke('create-backup');
-  },
-
-  async restoreBackup(backupPath: string): Promise<boolean> {
-    return await ipcRenderer.invoke('restore-backup', backupPath);
+  // Data export
+  async exportData(browserData: string): Promise<IExportDataResult> {
+    return await ipcRenderer.invoke('export-data', browserData);
   },
 
   // Event listeners

@@ -142,39 +142,70 @@ export function validateAllManipulatorCompatibility(
 }
 
 /**
- * Every F_BA_MANIPULATOR MiscType (MiscType.java:11500-11821, pin 48fcb2f64),
- * keyed by each name EquipmentType.get resolves (EquipmentType.java:873-895,
- * case-insensitive): internal name (BattleArmor.java:112-119), lookup aliases
- * and display name (BattleArmor.java:127-139). The value is the internal name.
+ * Every F_BA_MANIPULATOR MiscType (MiscType.java:11500-11821, pin 48fcb2f64):
+ * internal name (BattleArmor.java:112-119), short name, then the other names
+ * EquipmentType.get resolves (EquipmentType.java:873-895): the display name
+ * (BattleArmor.java:127-139) and lookup aliases. The short name is not one of
+ * them.
  */
-const BA_MANIPULATOR_INTERNAL_NAMES: ReadonlyMap<string, string> = new Map(
+const BA_MANIPULATORS: readonly (readonly [
+  internal: string,
+  shortName: string,
+  ...lookupNames: string[],
+])[] = [
+  ['BAArmoredGlove', 'Armored Glove', 'BA Manipulators [Armored Gloves]'],
   [
-    ['BAArmoredGlove', 'BA Manipulators [Armored Gloves]'],
-    ['BABasicManipulator', 'BA Manipulators [Manipulator (Basic)]'],
-    [
-      'BABasicManipulatorMineClearance',
-      'BA Manipulator Adaptation [Mine Clearance Equipment]',
-    ],
-    ['BABattleClaw', 'BA Manipulators [Battle Claw]'],
-    ['BABattleClawMagnets', 'BA Manipulator Adaptation [Magnetic Battle Claw]'],
-    ['BABattleClawVibro', 'BA Manipulator Adaptation [Vibro-Claw]'],
-    ['BAHeavyBattleClaw', 'BA Manipulators [Heavy Battle Claw]'],
-    [
-      'BAHeavyBattleClawMagnets',
-      'Heavy Battle Claw (w/ Magnets)',
-      'BA Manipulator Adaptation [Heavy Magnetic Battle Claw]',
-    ],
-    [
-      'BAHeavyBattleClawVibro',
-      'Heavy Battle Claw (w/ Vibro-Claws)',
-      'BA Manipulator Adaptation [Heavy Vibro-Claw]',
-    ],
-    ['BASalvageArm', 'BA Manipulators [Salvage Arm]'],
-    ['BACargoLifter', 'BA Manipulators [Cargo Lifter]'],
-    ['BAIndustrialDrill', 'BA Manipulators [Industrial Drill]'],
-  ].flatMap(([internal, ...names]) =>
+    'BABasicManipulator',
+    'Basic Manipulator',
+    'BA Manipulators [Manipulator (Basic)]',
+  ],
+  [
+    'BABasicManipulatorMineClearance',
+    'Mine Clearance Equipment',
+    'BA Manipulator Adaptation [Mine Clearance Equipment]',
+  ],
+  ['BABattleClaw', 'Battle Claw', 'BA Manipulators [Battle Claw]'],
+  [
+    'BABattleClawMagnets',
+    'Magnetic Battle Claw',
+    'BA Manipulator Adaptation [Magnetic Battle Claw]',
+  ],
+  ['BABattleClawVibro', 'Vibro-Claw', 'BA Manipulator Adaptation [Vibro-Claw]'],
+  [
+    'BAHeavyBattleClaw',
+    'Heavy Battle Claw',
+    'BA Manipulators [Heavy Battle Claw]',
+  ],
+  [
+    'BAHeavyBattleClawMagnets',
+    'Heavy Magnetic Battle Claw',
+    'Heavy Battle Claw (w/ Magnets)',
+    'BA Manipulator Adaptation [Heavy Magnetic Battle Claw]',
+  ],
+  [
+    'BAHeavyBattleClawVibro',
+    'Heavy Vibro-Claw',
+    'Heavy Battle Claw (w/ Vibro-Claws)',
+    'BA Manipulator Adaptation [Heavy Vibro-Claw]',
+  ],
+  ['BASalvageArm', 'Salvage Arm', 'BA Manipulators [Salvage Arm]'],
+  ['BACargoLifter', 'Cargo Lifter', 'BA Manipulators [Cargo Lifter]'],
+  [
+    'BAIndustrialDrill',
+    'Industrial Drill',
+    'BA Manipulators [Industrial Drill]',
+  ],
+];
+
+/** Internal name by each name EquipmentType.get resolves, lower-cased. */
+const BA_MANIPULATOR_INTERNAL_NAMES: ReadonlyMap<string, string> = new Map(
+  BA_MANIPULATORS.flatMap(([internal, , ...names]) =>
     [internal, ...names].map((name) => [name.toLowerCase(), internal] as const),
   ),
+);
+
+const BA_MANIPULATOR_SHORT_NAMES: ReadonlyMap<string, string> = new Map(
+  BA_MANIPULATORS.map(([internal, shortName]) => [internal, shortName]),
 );
 
 /** The internal names alone, without the aliases that the lookup above also takes. */
@@ -348,4 +379,22 @@ export function projectBattleArmorContractManipulators(input: {
     leftArm: projectArm(input.leftManipulator, mounted.leftArm),
     rightArm: projectArm(input.rightManipulator, mounted.rightArm),
   };
+}
+
+/**
+ * The name the record sheet prints for each arm: the short name of the
+ * manipulator the arm saves, or "None". The editor's own labels cannot be used,
+ * as it has no magnetic claws and shows them as plain ones. MegaMekLab prints
+ * the short name because every full name is over 20 characters
+ * (StandardInventoryEntry.getName, MegaMekLab 62bf193).
+ */
+export function battleArmorManipulatorSheetNames(
+  input: Parameters<typeof projectBattleArmorContractManipulators>[0],
+): { readonly left: string; readonly right: string } {
+  const { leftArm, rightArm } = projectBattleArmorContractManipulators(input);
+  const shortName = (internal: string | null): string =>
+    internal === null
+      ? 'None'
+      : (BA_MANIPULATOR_SHORT_NAMES.get(internal) ?? internal);
+  return { left: shortName(leftArm), right: shortName(rightArm) };
 }
