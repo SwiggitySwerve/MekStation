@@ -4,6 +4,7 @@ import type { IToHitModifier } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { FiringArc, RangeBracket } from '@/types/gameplay';
+import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -112,12 +113,5 @@ export function damagePerRoundForBin(
   bin: IAmmoSlotState,
   unitWeapons: readonly IWeapon[] | undefined,
 ): number {
-  if (!unitWeapons) return 1;
-  for (const weapon of unitWeapons) {
-    const baseType = weaponTypeFromMountId(weapon.id);
-    if (baseType === bin.weaponType) {
-      return weapon.damage > 0 ? weapon.damage : 1;
-    }
-  }
-  return 1;
+  return explosionDamagePerRound(bin, unitWeapons ?? []) ?? 1;
 }

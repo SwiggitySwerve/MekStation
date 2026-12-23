@@ -213,6 +213,7 @@ export function runWeaponAttackShots(options: {
         ammoBinId: findAvailableAmmoBin(
           attackerBeforeShot.ammoState ?? {},
           ammoWeaponType,
+          baseWeapon.id,
         )?.binId,
         isIndirectFire:
           indirectFireResolution?.permitted === true &&

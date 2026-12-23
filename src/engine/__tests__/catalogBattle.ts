@@ -7,9 +7,8 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
-import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { SeededRandom } from '@/simulation/core';
-import { Facing, GamePhase, GameSide } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -104,26 +103,31 @@ export function catalogBattle(
     ['elimination'],
     7,
   );
-  const nextWeaponPhase = (): void => {
+  const reach = (phase: GamePhase): void => {
     do session.advancePhase();
-    while (session.getSession().currentState.phase !== GamePhase.WeaponAttack);
-    replaceInteractiveState(session, (state) => ({
-      ...state,
-      units: {
-        ...state.units,
-        [attacker.id]: {
-          ...state.units[attacker.id],
-          position: { q: 0, r: distance },
-          facing: Facing.North,
-        },
-        [target.id]: {
-          ...state.units[target.id],
-          position: { q: 0, r: 0 },
-          facing: Facing.South,
-        },
-      },
-    }));
+    while (session.getSession().currentState.phase !== phase);
   };
+  const nextWeaponPhase = (): void => reach(GamePhase.WeaponAttack);
+  const row = (id: string): number =>
+    session.getSession().currentState.units[id].position.r;
+  // Both deploy in one column, ten hexes apart and facing each other. They
+  // walk forward, or backward, until the gap is `distance`.
+  const walk = (unit: IAdaptedUnit, toward: number, facing: Facing): void => {
+    const gap = row(attacker.id) - row(target.id) - distance;
+    const steps = Math.min(Math.abs(gap), Math.max(1, unit.walkMP));
+    const { position } = session.getSession().currentState.units[unit.id];
+    session.applyMovement(
+      unit.id,
+      { q: position.q, r: position.r + toward * Math.sign(gap) * steps },
+      facing,
+      steps === 0 ? MovementType.Stationary : MovementType.Walk,
+    );
+  };
+  while (row(attacker.id) - row(target.id) !== distance) {
+    reach(GamePhase.Movement);
+    walk(attacker, -1, Facing.North);
+    walk(target, 1, Facing.South);
+  }
   nextWeaponPhase();
   return {
     session,

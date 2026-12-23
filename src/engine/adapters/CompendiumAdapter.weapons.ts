@@ -13,6 +13,7 @@ import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBV
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
+import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
@@ -35,14 +36,19 @@ export type AdaptableEquipmentItem = Readonly<Record<string, unknown>> & {
 
 export function ammoConstructionFromState(
   ammoState: Record<string, IAmmoSlotState>,
+  weapons: readonly IWeapon[],
 ): IAmmoConstructionData[] {
   return Object.values(ammoState).map((bin) => ({
     binId: bin.binId,
     weaponType: bin.weaponType,
     location: bin.location,
     maxRounds: bin.maxRounds,
-    damagePerRound: getWeaponData(bin.weaponType)?.damage ?? 1,
+    damagePerRound:
+      explosionDamagePerRound(bin, weapons) ??
+      getWeaponData(bin.weaponType)?.damage ??
+      1,
     isExplosive: bin.isExplosive,
+    ...(bin.weaponId !== undefined ? { weaponId: bin.weaponId } : {}),
   }));
 }
 

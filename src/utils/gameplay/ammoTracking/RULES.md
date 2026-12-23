@@ -18,10 +18,30 @@ display name and prefixed mount ID. Runner selection uses the mode's explicit
 family, then that resolved identity, then its existing unprefixed mount convention.
 Live runner and engine AI projections use that same selection contract. Older
 adapter inputs without an explicit identity retain name-based projection.
-GameEngine and InteractiveSession firing still consume by display name through
-`resolveAttack`. Thus supplied `clan-srm-1/3/5` bins permit AI selection but
-`SRM N (ProtoMech)` attacks are refused as OutOfAmmo. Tests pin that inherited
-refusal and an ordinary LRM control; successful session firing remains open.
+GameEngine and InteractiveSession firing consume by display name through
+`resolveAttack`; both spellings lead to the same ammunition type.
+
+## Which bin feeds a weapon
+
+`state.ts` matches MegaMek's ammunition type and rack size, whatever the
+technology base (AmmoType.isAmmoValid, AmmoType.java:17147-17155, 48fcb2f64).
+The type comes from `utils/construction/battleValueAmmo.ts`, the owner of those
+identities, and an unknown key matches only its own spelling. A one-shot
+launcher brings its own rounds (Entity.java:5117-5175) in a bin that carries its
+`weaponId`: it draws from no other bin and no other weapon draws from it. These
+bins sit in no location and do not explode. TSEMP cannons, the Light Blazer and
+the Centurion Weapon System fire without ammunition.
+
+`roundDamage.ts` owns the damage of one round in an ammunition explosion, damage
+per missile times rack size (AmmoMounted.java:89-131).
+
+A battle that has already started keeps the bins of its opening event, so a
+rocket launcher in it still has no round to fire.
+
+A unit file that lists a torpedo launcher or a one-shot launcher under the id of
+the ordinary launcher leaves that weapon without ammunition; those are catalog
+corrections. So are the fluid gun, the nail/rivet gun and the SC Mortar-4, whose
+ammunition has no catalog record.
 
 Existing contracts remain distinct: ordinary AI allows an absent count for a
 positive-capacity weapon, while damage preview also recognizes explicit zero
@@ -31,8 +51,8 @@ Consolidation is separately committed and compared before the correction.
 Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` identifies these LRM
 types as LRM ammunition users. This slice establishes local readiness and
 runner consumption behavior; native per-shot masses, quantities, mount locations,
-implicit one-shot bins, cap grouping and full BV remain separate. Session
-resolution already refuses ammo-fed attacks when no matching bin exists.
+cap grouping and full BV remain separate. Session resolution refuses ammo-fed
+attacks when no matching bin exists.
 
 Per-weapon projection includes explicit firing-mode ammo families as well as the
 base family, deduplicated through the existing normalization contract. Otherwise
@@ -42,8 +62,6 @@ not repair the separate AI choice of mode when only a different mode has ammo.
 
 The retained capacity checks in hydration read a numeric catalog field, and the
 compendium page displays that field. They do not decide ammunition readiness.
-Implicit one-shot bin creation remains outside this change: an unknown-capacity
-one-shot missile, like other missiles, now needs explicit ammunition state.
 
 Catalog-wide readiness checks include positive-capacity weapons and recognized
 missiles. They verify supplied catalog-keyed bins, not native compatibility or

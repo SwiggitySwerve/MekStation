@@ -8,7 +8,9 @@ import {
   resolveNativeAmmoBin,
 } from '@/utils/construction/battleValueAmmo';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
 import type { AmmoLookup, ICatalogAmmoStats } from './UnitHydrationTypes';
@@ -93,11 +95,19 @@ function weaponTypeFromAmmoId(ammoId: string): string {
   return ammoId;
 }
 
+/** An MML bin feeds one of the launcher's two modes, `mml-5-lrm`. */
+function mmlAmmoWeaponType(ammoId: string): string | undefined {
+  const mml = /mml-?(\d+)-(lrm|srm)/.exec(ammoId);
+  return mml ? `mml-${mml[1]}-${mml[2]}` : undefined;
+}
+
 function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
   // This explicit full-bin catalog row feeds both machine guns (IS and Clan),
   // so no single compatible id names its family. Its packaging suffix is not
   // part of the weapon family consumed in combat.
   if (ammo.id === 'ammo-mg-full') return 'machine-gun';
+  const mml = mmlAmmoWeaponType(ammo.id);
+  if (mml) return mml;
   if (ammo.compatibleWeaponIds.length === 1) {
     return ammo.compatibleWeaponIds[0];
   }
@@ -205,6 +215,36 @@ export function hydrateAmmoStateFromFullUnit(
   return Object.keys(ammoState).length > 0 ? ammoState : undefined;
 }
 
+/**
+ * The rounds that come with one-shot launchers. MegaMek gives each its own
+ * ammunition at no location, one round and two for the Fusillade
+ * (Entity.java:5117-5175, 48fcb2f64), so it cannot explode in a critical hit.
+ */
+export function oneShotAmmoState(
+  weapons: readonly { readonly id: string; readonly ammoWeaponType?: string }[],
+): Record<string, IAmmoSlotState> {
+  const state: Record<string, IAmmoSlotState> = {};
+  const mounts = new Map<string, number>();
+  for (const weapon of weapons) {
+    const weaponType = selectedAmmoWeaponType(weapon);
+    if (!Object.hasOwn(nativeOneShotAmmoMounts, weaponType)) continue;
+    const mount = (mounts.get(weaponType) ?? 0) + 1;
+    mounts.set(weaponType, mount);
+    const binId = `one-shot-${weaponType}-${mount}`;
+    const rounds = nativeOneShotAmmoMounts[weaponType];
+    state[binId] = {
+      binId,
+      weaponType,
+      location: 'none',
+      remainingRounds: rounds,
+      maxRounds: rounds,
+      isExplosive: false,
+      weaponId: weapon.id,
+    };
+  }
+  return state;
+}
+
 /** One equipment occurrence is one physical bin; retain native location keys.
  * @spec openspec/specs/ammo-tracking/spec.md (Per-Bin Ammo State)
  */
@@ -227,16 +267,22 @@ function hydrateNativeAmmo(
     );
     const fallback = extractWeaponTypeFromAmmoId(ammo.id);
     const weaponType =
-      compatible.length === 1
+      mmlAmmoWeaponType(ammo.id) ??
+      (compatible.length === 1
         ? compatible[0]
         : (compatible.find((id) => id.startsWith('clan-') === clan) ??
-          (clan ? `clan-${fallback}` : fallback));
+          (clan ? `clan-${fallback}` : fallback)));
     if (!weaponType) return;
+    // `isthumpercannonammo` must not feed the Thumper: keep the bin's own type.
+    const ownType =
+      group === undefined || getNativeAmmoBVGroup(weaponType) === group
+        ? weaponType
+        : mount.id;
     const location = mount.location.toLowerCase();
     const binId = `${location}-${index}-${bin.ammoId}`;
     state[binId] = {
       binId,
-      weaponType,
+      weaponType: ownType,
       location,
       remainingRounds: bin.shots,
       maxRounds: bin.shots,

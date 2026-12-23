@@ -35,8 +35,10 @@ export function getFireableWeapons(
 }
 
 /**
- * Check if a weapon type requires ammo (is not an energy weapon).
- * Common energy weapons: lasers, PPCs, flamers.
+ * Check if a weapon fires without ammunition: lasers, PPCs, flamers, the
+ * TSEMP cannons, the Light Blazer and the Centurion Weapon System. MegaMek
+ * leaves their ammunition type at NA (TSEMPWeapon.java,
+ * ISCenturionWeaponSystem.java, 48fcb2f64).
  */
 export function isEnergyWeapon(weaponName: string): boolean {
   const name = weaponName.toLowerCase();
@@ -49,7 +51,8 @@ export function isEnergyWeapon(weaponName: string): boolean {
     name.includes('laser') ||
     name.includes('ppc') ||
     name.includes('flamer') ||
-    name.includes('plasma')
+    name.includes('plasma') ||
+    /tsemp|blazer|centurion weapon system/.test(name)
   );
 }
 
@@ -196,14 +199,14 @@ export function ammoFromWeapons<
           ) ?? []),
         ].map(normalizeAmmoWeaponType),
       );
-      ammo[weapon.id] = [...families].reduce(
-        (total, family) =>
-          total +
-          (requiresExplicitAmmo(weapon) &&
-          !hasAmmoForAttack(ammoState, weapon, family)
-            ? 0
-            : getTotalAmmo(ammoState, family)),
-        0,
+      ammo[weapon.id] = getTotalAmmo(
+        ammoState,
+        [...families].filter(
+          (family) =>
+            !requiresExplicitAmmo(weapon) ||
+            hasAmmoForAttack(ammoState, weapon, family),
+        ),
+        weapon.id,
       );
     }
   }
@@ -213,14 +216,15 @@ export function ammoFromWeapons<
 /** Require a usable selected bin for unknown-capacity missiles; retain legacy fallback. */
 export function hasAmmoForAttack(
   ammoState: Record<string, IAmmoSlotState> | undefined,
-  weapon: IWeaponAmmoData,
+  weapon: IWeaponAmmoData & { readonly id?: string },
   ammoWeaponType: string,
 ): boolean {
   if (requiresExplicitAmmo(weapon)) {
-    const bin = ammoState && findAvailableAmmoBin(ammoState, ammoWeaponType);
+    const bin =
+      ammoState && findAvailableAmmoBin(ammoState, ammoWeaponType, weapon.id);
     return isUsableRoundCount(bin?.remainingRounds);
   }
   if (isEnergyWeapon(weapon.name)) return true;
   if (!ammoState || Object.keys(ammoState).length === 0) return true;
-  return hasAmmoForWeapon(ammoState, ammoWeaponType);
+  return hasAmmoForWeapon(ammoState, ammoWeaponType, false, weapon.id);
 }

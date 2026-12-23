@@ -98,6 +98,7 @@ export function isSemiGuidedAmmoSelectedForWeapon(
   const selectedBin = findAvailableAmmoBin(
     ammoState,
     selectedAmmoWeaponType(weapon, mode),
+    weapon.id,
   );
   return selectedBin !== null && isSemiGuidedLRM(selectedBin.weaponType);
 }

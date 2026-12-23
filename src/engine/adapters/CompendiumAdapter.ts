@@ -15,7 +15,10 @@ import {
 } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from '@/simulation/runner/UnitHydrationAmmo';
 import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
@@ -172,7 +175,10 @@ export function adaptUnitFromData(
       : {}),
   };
   const gyroType = gyroTypeFromUnitData(unitData);
-  const ammoState = hydrateAmmoStateFromFullUnit(fullUnit) ?? {};
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...oneShotAmmoState(weapons),
+  };
   const ammo = ammoFromWeapons(weapons, ammoState);
   // Real critical layout (catalog or saved custom unit), not the legacy
   // XL-shaped default manifest (L0-06).
@@ -180,7 +186,7 @@ export function adaptUnitFromData(
   const criticalSlotManifest = vehicle
     ? undefined
     : hydrateCriticalSlotManifestFromFullUnit(fullUnit, weapons);
-  const ammoConstruction = ammoConstructionFromState(ammoState);
+  const ammoConstruction = ammoConstructionFromState(ammoState, weapons);
 
   const adapted: IAdaptedUnit = {
     ...nativeHardware,

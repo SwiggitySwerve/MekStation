@@ -126,7 +126,13 @@ export function consumeWeaponAmmo(options: {
   ) {
     const baseWeaponType =
       personal?.family ?? ammoWeaponType ?? weaponTypeFromMountId(weapon.id);
-    const ammoResult = consumeAmmo(ammoStateBefore, attackerId, baseWeaponType);
+    const ammoResult = consumeAmmo(
+      ammoStateBefore,
+      attackerId,
+      baseWeaponType,
+      1,
+      weapon.id,
+    );
     if (ammoResult) {
       currentState = {
         ...currentState,

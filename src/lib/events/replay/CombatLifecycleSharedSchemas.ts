@@ -291,6 +291,7 @@ const ammoConstructionInitSchema = z
     maxRounds: finiteNumber,
     damagePerRound: finiteNumber,
     isExplosive: z.boolean(),
+    weaponId: z.string().optional(),
   })
   .strict();
 
