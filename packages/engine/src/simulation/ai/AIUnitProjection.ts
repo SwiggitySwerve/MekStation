@@ -124,23 +124,17 @@ function applyUnitWeaponLocationsToWeapons(
 }
 
 /**
- * Engine damage and stealth armor use up heat sinks every turn, so only what is
- * left cools the weapons the computer player fires. Below zero the unit heats
- * up even when it holds its fire.
+ * Heat the working sinks remove each turn, less what engine damage and stealth
+ * armor add. Below zero the unit heats up even when it holds its fire.
  */
-function standingHeatForAI(
-  unit: IUnitGameState,
-): Pick<IAIUnitState, 'heatDissipation'> {
-  const standing = standingHeat(unit);
-  if (standing === 0) return {};
-  return {
-    heatDissipation:
-      workingHeatSinkCapacity(
-        unit.heatSinks ?? BASE_HEAT_SINKS,
-        unit.heatSinkType,
-        unit.componentDamage?.heatSinksDestroyed,
-      ) - standing,
-  };
+function heatDissipationForAI(unit: IUnitGameState): number {
+  return (
+    workingHeatSinkCapacity(
+      unit.heatSinks ?? BASE_HEAT_SINKS,
+      unit.heatSinkType,
+      unit.componentDamage?.heatSinksDestroyed,
+    ) - standingHeat(unit)
+  );
 }
 
 /**
@@ -176,7 +170,7 @@ export function projectAIUnit(
       : {}),
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
     heat: unit.heat,
-    ...standingHeatForAI(unit),
+    heatDissipation: heatDissipationForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(
       unit,
       applyDestroyedArtemisFcsToWeapons(

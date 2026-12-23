@@ -137,8 +137,8 @@ describe('Tasks 8.1-8.4 — edge cases', () => {
   });
 
   it('8.2 bot above safe-heat threshold still fires a single-weapon set if it brings net heat low enough', () => {
-    // Behavior threshold 13. Bot already at 15 heat. A single ML (3 heat)
-    // keeps projected heat at 18 — that's STILL above 13, so applyHeatBudget
+    // Behavior threshold 13. Bot already at 21 heat. A single ML (3 heat)
+    // leaves 14 after ten sinks — STILL above 13, so applyHeatBudget
     // drops it. This is actually the spec's harsh branch: if even one weapon
     // overflows, drop everything. Test that side of 8.2.
     const tight: IBotBehavior = { ...DEFAULT_BEHAVIOR, safeHeatThreshold: 13 };
@@ -149,7 +149,7 @@ describe('Tasks 8.1-8.4 — edge cases', () => {
       position: { q: 0, r: 0 },
       facing: Facing.South,
       weapons: [ml],
-      heat: 15, // above threshold already
+      heat: 21, // above threshold already
     });
     const target = makeUnit({
       unitId: 't',
@@ -163,7 +163,7 @@ describe('Tasks 8.1-8.4 — edge cases', () => {
   });
 
   it('8.2 variant: bot exactly at threshold + tiny heat weapon still fires', () => {
-    // currentHeat 12, threshold 13, single SL heat=1 → projected 13 ≤ 13.
+    // currentHeat 22, single SL heat=1, ten sinks → 13 left ≤ threshold 13.
     const behavior: IBotBehavior = {
       ...DEFAULT_BEHAVIOR,
       safeHeatThreshold: 13,
@@ -175,7 +175,7 @@ describe('Tasks 8.1-8.4 — edge cases', () => {
       position: { q: 0, r: 0 },
       facing: Facing.South,
       weapons: [sl],
-      heat: 12,
+      heat: 22,
     });
     const target = makeUnit({
       unitId: 't',

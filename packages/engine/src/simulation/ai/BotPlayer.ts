@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
+import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
@@ -51,11 +52,7 @@ import {
   VITAL_COMPONENT_TYPES,
 } from './BotPlayerRetreatSignals';
 import { MoveAI } from './MoveAI';
-import {
-  effectiveSafeHeatThreshold,
-  resolveEdge,
-  shouldRetreat,
-} from './RetreatAI';
+import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
 
 export type {
@@ -80,14 +77,6 @@ const DEFAULT_ATTACKER_TONNAGE = 65;
 const DEFAULT_PILOTING_SKILL = 5;
 /** Melee range in hexes — punches/kicks/charges all need adjacency. */
 const MELEE_RANGE_HEXES = 1;
-
-/**
- * Per `add-ai-resource-planning` (A2): the canonical 10-heat-sink baseline
- * dissipation used by the multi-turn heat planner when an `IAIUnitState`
- * does not carry an explicit `heatDissipation`. Matches the standard 'Mech
- * loadout (10 single heat sinks dissipating 1 each per turn).
- */
-const DEFAULT_HEAT_DISSIPATION = 10;
 
 export class BotPlayer implements IAIPlayer {
   private readonly moveAI: MoveAI;
@@ -257,6 +246,7 @@ export class BotPlayer implements IAIPlayer {
       advanced: this.advanced,
       resource: this.resource,
       random: this.random,
+      heatBudget: heatBudgetBeforeSinks(unit, this.behavior),
     });
     const turnOptions = resolveAIMoveTurnOptions(
       unit,
@@ -446,14 +436,13 @@ export class BotPlayer implements IAIPlayer {
       return null;
     }
 
-    // Per `improve-bot-basic-combat-competence` task 5: the heat budget.
-    // `effectiveSafeHeatThreshold` lowers the ceiling by 2 when the bot is
-    // retreating so it stops firing sooner and runs faster.
+    // The heat budget: what the sinks remove plus the heat left over that
+    // this behavior accepts.
     const movementHeat = computeMovementHeat(
       attacker.movementType,
       attacker.hexesMoved,
     );
-    const baseThreshold = effectiveSafeHeatThreshold(attacker, this.behavior);
+    const baseThreshold = heatBudgetBeforeSinks(attacker, this.behavior);
 
     // Per `add-ai-resource-planning` (A2) design D2: plan the fire list with
     // ammo-runway conservation and weapon-mode selection. For the inert
@@ -483,7 +472,7 @@ export class BotPlayer implements IAIPlayer {
     const effectiveThreshold = planEffectiveThreshold(
       baseThreshold,
       attacker.heat,
-      attacker.heatDissipation ?? DEFAULT_HEAT_DISSIPATION,
+      attacker.heatDissipation ?? BASE_HEAT_SINKS,
       perTurnHeatGenerated,
       movementHeat,
       this.resource.heatLookaheadTurns,
