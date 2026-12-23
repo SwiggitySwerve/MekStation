@@ -155,6 +155,8 @@ export interface IMotiveDamageState {
   readonly originalCruiseMP: number;
   /** Accumulated cruise-MP reduction (always ≥ 0). */
   readonly penaltyMP: number;
+  /** Degrees of motive damage suffered, each once. Absent while there are none. */
+  readonly steeringDamage?: readonly MotiveDamageSeverity[];
   /** Set once the vehicle is fully immobilized. */
   readonly immobilized: boolean;
   /**

@@ -29,18 +29,28 @@ const single = (...dice: number[]) => dice.flatMap((die) => [die, 3]);
 interface IShot {
   readonly altitude?: number;
   readonly overWater?: boolean;
+  readonly overWoods?: boolean;
   readonly weapon?: RegExp;
+  /** The dice of a second shot, after the attack roll. */
+  readonly then?: readonly number[];
 }
 
 function shootAt(
   target: string,
   dice: readonly number[],
-  { altitude, overWater = false, weapon = /medium laser/i }: IShot = {},
+  {
+    altitude,
+    overWater = false,
+    overWoods = false,
+    weapon = /medium laser/i,
+    then,
+  }: IShot = {},
 ) {
   const home = catalogBattle(ATLAS, DISTANCE, target).session.getSession()
     .currentState.units.target.position;
   const battle = catalogBattle(ATLAS, DISTANCE, target, [], {
     water: overWater ? [home] : [],
+    woods: overWoods ? [home] : [],
   });
   const { attacker, session } = battle;
   expect(session.getSession().currentState.units.target.position).toEqual(home);
@@ -50,9 +60,15 @@ function shootAt(
       vehicleAltitude: altitude,
     });
   }
-  const gun = attacker.weapons.find((w) => weapon.test(w.name));
-  if (!gun) throw new Error('No such weapon');
-  const { events } = battle.fire([gun.id], [...HIT, ...dice]);
+  const salvo = then ? [dice, then] : [dice];
+  const guns = attacker.weapons
+    .filter((w) => weapon.test(w.name))
+    .slice(0, salvo.length);
+  expect(guns).toHaveLength(salvo.length);
+  const { events } = battle.fire(
+    guns.map((gun) => gun.id),
+    salvo.flatMap((shot) => [...HIT, ...shot]),
+  );
   const { currentState, events: history, id } = session.getSession();
   const unit = currentState.units.target;
   // Rebuilding the battle from its record gives the same vehicle.
@@ -140,6 +156,28 @@ describe('a VTOL in the air', () => {
     expect(flights(events)).toHaveLength(3 - height);
   });
 
+  // It cannot go below 1 over water and 3 over woods.
+  it.each([
+    [{ altitude: 1, overWater: true }, ['crashed'], true, 0],
+    [{ altitude: 2, overWater: true }, ['dropped', 'crashed'], true, 0],
+    [{ altitude: 3, overWater: true }, ['dropped'], false, 2],
+    [{ altitude: 3, overWoods: true }, ['crashed'], true, 0],
+    [{ altitude: 4, overWoods: true }, ['dropped', 'crashed'], true, 0],
+    [{ altitude: 1 }, ['dropped'], false, 0],
+  ])(
+    'crashes at %j when it cannot sink lower: %j',
+    (at, results, lost, height) => {
+      const { events, unit, vehicle } = shootAt(
+        COBRA,
+        [...PILOT_HIT, ...single(3, 3)],
+        at,
+      );
+      expect(flights(events).map(({ result }) => result)).toEqual(results);
+      expect(unit.destroyed).toBe(lost);
+      expect(vehicle.altitude).toBe(height);
+    },
+  );
+
   it('stays on the ground when it is there already', () => {
     const { events } = shootAt(COBRA, ROTOR_DESTROYED);
     expect(flights(events)).toEqual([]);
@@ -177,6 +215,38 @@ describe('a WiGE in the air', () => {
       expect.objectContaining({ result: 'crashed', fallDamage: 10 }),
     ]);
   });
+});
+
+describe('a WiGE with a hit engine', () => {
+  // Both shots hit the right side for minor motive damage, which counts once;
+  // the second also hits the engine.
+  it('lands harder with steering damage', () => {
+    const { events } = shootAt(WIGE, [2, 3, ...single(1, 1)], {
+      altitude: 1,
+      then: [2, 3, ...single(1, 1), ...single(5, 6), ...single(2, 3)],
+    });
+    expect(flights(events)).toEqual([
+      expect.objectContaining({ result: 'crashed', targetNumber: 6, roll: 5 }),
+    ]);
+  });
+});
+
+it('makes a WiGE harder to land with its commander hit as well', () => {
+  // Three groups of five missiles: the front for a critical 10, the commander,
+  // then the right side twice as above.
+  const { events } = shootAt(
+    WIGE,
+    [
+      ...[6, 6],
+      ...[1, 1, ...single(5, 5)],
+      ...[2, 3, ...single(1, 1)],
+      ...[2, 3, ...single(1, 1), ...single(5, 6), ...single(3, 3)],
+    ],
+    { altitude: 1, weapon: /lrm/i },
+  );
+  expect(flights(events)).toEqual([
+    expect.objectContaining({ result: 'crashed', targetNumber: 7, roll: 6 }),
+  ]);
 });
 
 describe('a hovercraft stopped on water', () => {

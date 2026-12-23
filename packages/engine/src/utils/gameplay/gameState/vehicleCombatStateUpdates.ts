@@ -29,10 +29,7 @@ export function applyVehicleMotiveDamaged(
         kind: 'vehicle',
         state: {
           ...vehicle,
-          motive: applyMotiveDamageToState(vehicle.motive, {
-            mpPenalty: payload.mpPenalty,
-            immobilized: payload.severity === 'immobilized',
-          }),
+          motive: applyMotiveDamageToState(vehicle.motive, payload),
         },
       },
     };

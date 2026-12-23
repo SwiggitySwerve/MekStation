@@ -129,7 +129,7 @@ describe('motiveDamage', () => {
     });
 
     it('cruise floor at 0 (not negative)', () => {
-      const lost = { mpPenalty: 4, immobilized: false };
+      const lost = { mpPenalty: 4, severity: 'heavy' } as const;
       const eff = computeEffectiveMP(
         applyMotiveDamageToState(createMotiveDamageState(3), lost),
       );

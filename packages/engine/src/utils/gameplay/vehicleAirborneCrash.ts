@@ -18,8 +18,9 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { type D6Roller, roll2d6 } from './diceTypes';
-import { computeEffectiveMP } from './motiveDamage';
+import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
 import { terrainFeaturesAt } from './sessionTerrain';
+import { lowestAltitude } from './vehicleAltitude';
 
 /** A vehicle part way through a hit: its own state and the rest of the unit. */
 export interface IStruckVehicle {
@@ -120,12 +121,18 @@ function canRollToLand(
   );
 }
 
-/** Driving skill, 2 worse with the pilot hit and 3 without the flight stabilizer. */
+/**
+ * Driving skill, worse by steering damage, 1 with the commander or copilot hit,
+ * 2 with the driver hit (Tank.java:1484-1493) and 3 without the flight
+ * stabilizer.
+ */
 function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
   const rotor =
     unit.componentDamage?.vehicleCriticalsByLocation?.[VTOLLocation.ROTOR];
   return (
     (unit.piloting ?? 5) +
+    steeringPenalty(vehicle.motive) +
+    (vehicle.motive.commanderHits > 0 ? 1 : 0) +
     (vehicle.motive.driverHits > 0 ? 2 : 0) +
     (rotor?.flightStabilizerHit === true ? 3 : 0)
   );
@@ -146,7 +153,8 @@ function atAltitude(
 function crash(
   flight: IFlight,
   struck: IStruckVehicle,
-  roll?: Pick<IVTOLCrashCheckPayload, 'roll' | 'targetNumber'>,
+  roll: Pick<IVTOLCrashCheckPayload, 'roll' | 'targetNumber'> = {},
+  rerollRotor = false,
 ): IStruckVehicle {
   const { d6, grid, tonnage } = flight;
   const { unit, vehicle } = struck;
@@ -175,8 +183,6 @@ function crash(
   let fallen = atAltitude(struck, floor);
   if (drowned) return destroyed(fallen, 'sinking');
 
-  const rerollRotor =
-    roll !== undefined || flight.criticals.includes('rotor_destroyed');
   const hull = hullStructure(vehicle);
   for (
     let left = fallDamage;
@@ -236,11 +242,13 @@ function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
   const features = terrainFeaturesAt(flight.grid, unit.position);
   const floor = floorBelow(features, altitude);
   if (altitude <= floor) return struck;
-  if (!canRollToLand(features, isWiGE)) return crash(flight, struck, {});
+  if (!canRollToLand(features, isWiGE)) return crash(flight, struck, {}, true);
 
   const targetNumber = drivingTarget(struck) + (isWiGE ? 0 : 4);
   const roll = roll2d6(flight.d6).total;
-  if (roll < targetNumber) return crash(flight, struck, { targetNumber, roll });
+  if (roll < targetNumber) {
+    return crash(flight, struck, { targetNumber, roll }, true);
+  }
   flight.report({
     unitId: unit.id,
     altitude,
@@ -253,12 +261,25 @@ function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
   return atAltitude(struck, floor);
 }
 
-/** A hit pilot keeps the height on a driving roll or loses a level. */
+/**
+ * A hit pilot keeps the height on a driving roll or loses a level. A VTOL that
+ * cannot sink, or not further than that, crashes
+ * (TWGameManager.java:22681-22702).
+ */
 function steadyFlight(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
   const altitude = struck.vehicle.altitude ?? 0;
   const targetNumber = drivingTarget(struck);
   const roll = roll2d6(flight.d6).total;
   if (roll >= targetNumber) return struck;
+  const canSinkFrom = (height: number) =>
+    height >
+    lowestAltitude(
+      terrainFeaturesAt(flight.grid, struck.unit.position),
+      height,
+    );
+  if (!canSinkFrom(altitude)) {
+    return crash(flight, struck, { targetNumber, roll });
+  }
   flight.report({
     unitId: struck.unit.id,
     altitude,
@@ -268,7 +289,8 @@ function steadyFlight(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
     targetNumber,
     roll,
   });
-  return atAltitude(struck, altitude - 1);
+  const lower = atAltitude(struck, altitude - 1);
+  return canSinkFrom(altitude - 1) ? lower : crash(flight, lower);
 }
 
 /** Whether a hit brings a flying vehicle down, and what is left of it then. */
@@ -276,7 +298,9 @@ export function resolveAirborneConsequences(flight: IFlight): IStruckVehicle {
   const { after, before, criticals } = flight;
   const { vehicle } = after;
   if (vehicle.destroyed || (vehicle.altitude ?? 0) <= 0) return after;
-  if (criticals.includes('rotor_destroyed')) return crash(flight, after);
+  if (criticals.includes('rotor_destroyed')) {
+    return crash(flight, after, {}, true);
+  }
   const cannotFly =
     computeEffectiveMP(before.motive).cruiseMP > 0 &&
     computeEffectiveMP(vehicle.motive).cruiseMP === 0;

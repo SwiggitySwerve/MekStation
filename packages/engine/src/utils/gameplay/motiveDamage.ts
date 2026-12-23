@@ -104,20 +104,43 @@ export function motiveRollModifierForMotionType(
  */
 export function applyMotiveDamageToState(
   state: IMotiveDamageState,
-  rollResult: Pick<IMotiveDamageRollResult, 'mpPenalty' | 'immobilized'>,
+  {
+    mpPenalty,
+    severity,
+  }: Pick<IMotiveDamageRollResult, 'mpPenalty' | 'severity'>,
 ): IMotiveDamageState {
   if (state.immobilized) {
     // Already immobilized — no further motive damage changes anything.
     return state;
   }
 
-  const nextPenalty = Math.max(0, state.penaltyMP + rollResult.mpPenalty);
+  const nextPenalty = Math.max(0, state.penaltyMP + mpPenalty);
 
   return {
     ...state,
     penaltyMP: nextPenalty,
-    immobilized: rollResult.immobilized || state.immobilized,
+    immobilized: severity === 'immobilized',
+    ...(severity in STEERING_PENALTY &&
+    !state.steeringDamage?.includes(severity)
+      ? { steeringDamage: [...(state.steeringDamage ?? []), severity] }
+      : {}),
   };
+}
+
+const STEERING_PENALTY: Partial<Record<MotiveDamageSeverity, number>> = {
+  minor: 1,
+  moderate: 2,
+  heavy: 3,
+};
+
+/** Each degree of motive damage makes driving harder once (Tank.java:1990-2010). */
+export function steeringPenalty({
+  steeringDamage = [],
+}: IMotiveDamageState): number {
+  return steeringDamage.reduce(
+    (sum, severity) => sum + (STEERING_PENALTY[severity] ?? 0),
+    0,
+  );
 }
 
 /**
