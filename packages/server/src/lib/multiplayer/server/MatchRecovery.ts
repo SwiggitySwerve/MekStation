@@ -170,12 +170,7 @@ function recoveredCheckpoint(
     endsAtHead ? ownHistory.chainDigestAt(headRevision) : null;
   return {
     assertSlotAccepts: () =>
-      cache.assertSlotAccepts(pipeline, headRevision, async () => {
-        const digest = await ownDigest();
-        return digest === null
-          ? null
-          : { sourceTailDigest: digest, state: recovered };
-      }),
+      cache.assertSlotAccepts(pipeline, headRevision, ownDigest),
     write: async () => {
       const digest = await ownDigest();
       if (digest !== null) {
@@ -558,8 +553,8 @@ export async function recoverActiveMatches(
           await checkpoint.write();
         } else {
           // Fail closed here, where the inline write would fail: a head
-          // slot already holding another claim (drifted, corrupt or
-          // attesting another history) throws the same duplicate-checkpoint
+          // slot already holding a row that is corrupt or attests
+          // another history throws the same duplicate-checkpoint
           // error into this match's catch, before any host exists.
           await checkpoint.assertSlotAccepts();
           deferred.push({ matchId: meta.matchId, write: checkpoint.write });

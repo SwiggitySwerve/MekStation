@@ -289,20 +289,21 @@ describe('branch checkpoint cache', () => {
     expect(rows(db)).toEqual(before);
   });
 
-  it('refuses a different claim in an occupied slot and leaves it intact', () => {
+  it('keeps an occupied slot: same history from other reducer code is fine, another history is refused', () => {
     const db = database();
     cache(db).record(PIPELINE, 4, CHAIN[4] as string, stateAt(4), RECORDED_AT);
     const before = rows(db);
 
-    expect(() =>
+    const recordAs = (sourceTailDigest: string) =>
       cache(db).record(
         PIPELINE,
         4,
-        CHAIN[4] as string,
+        sourceTailDigest,
         { damage: 999, applied: [] },
         RECORDED_AT,
-      ),
-    ).toThrow(ReplayCheckpointError);
+      );
+    expect(recordAs(CHAIN[4] as string).kind).toBe('already-recorded');
+    expect(() => recordAs(CHAIN[3] as string)).toThrow(ReplayCheckpointError);
     expect(rows(db)).toEqual(before);
   });
 

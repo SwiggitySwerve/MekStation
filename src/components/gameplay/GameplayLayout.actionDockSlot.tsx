@@ -25,6 +25,7 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from './MovementIntentComposer';
+import { ServerSystemOrders } from './serverBattle/ServerSystemOrders';
 import {
   TacticalActionDock,
   type ICommandPreviewInputs,
@@ -109,6 +110,13 @@ export function GameplayActionDockSlot({
           {attackComposerContext?.active && !surface?.shooting && (
             <AttackIntentComposer context={attackComposerContext} />
           )}
+          <ServerSystemOrders
+            session={serverBattle.source.getSession()}
+            unitId={selectedUnit?.side === playerSide ? selectedUnit.id : null}
+            ctx={actionContext}
+            commandGate={commandGate}
+            onAction={onAction}
+          />
         </div>
       </ShellSlot>
     );

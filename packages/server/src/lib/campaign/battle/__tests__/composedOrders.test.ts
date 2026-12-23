@@ -12,9 +12,9 @@ import {
   createCampaignBattle,
   resolveCampaignAction,
   saveCampaignBattle,
-  recoverCampaignBattle,
 } from '../campaignBattle';
 import { open, opponentId, playerId } from './campaignBattleFixture';
+import { recoverNewBattle } from './replayCampaignBattle';
 
 const reserve = 'other-defender';
 
@@ -92,9 +92,7 @@ it('recovers one twisted volley across two targets and refuses a bad second grou
   expect(additions[1].payload).toMatchObject({ targetId: opponentId });
   expect(additions[2].payload).toMatchObject({ targetId: reserve });
   expect(additions[3].actorId).toBe(playerId);
-  const recovered = recoverCampaignBattle(
-    JSON.parse(JSON.stringify(saveCampaignBattle(committed))),
-  );
+  const recovered = recoverNewBattle(committed);
   expect(recovered.session.currentState).toEqual(
     committed.session.currentState,
   );

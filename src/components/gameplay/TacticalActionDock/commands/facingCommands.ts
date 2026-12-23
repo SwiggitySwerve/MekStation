@@ -43,6 +43,18 @@ export function buildFacingCommands(
       ? []
       : [FacingRotateLeftCommand, FacingRotateRightCommand]),
     ...(attackComposerOwnsOrder ? [] : [FacingTorsoTwistCommand]),
+    ...buildUnitSystemCommands(ctx),
+  ];
+}
+
+/** Clear Turret Jam and Stealth Armor, for the unit that may be told to. */
+export function buildUnitSystemCommands(
+  ctx?: Pick<
+    ITacticalCommandContext,
+    'activeUnitCanClearTurretJam' | 'activeUnitStealthArmorOrder'
+  >,
+): readonly ITacticalCommand[] {
+  return [
     ...(ctx?.activeUnitCanClearTurretJam ? [ClearTurretJamCommand] : []),
     ...(ctx?.activeUnitStealthArmorOrder
       ? [stealthArmorCommand(ctx.activeUnitStealthArmorOrder)]
