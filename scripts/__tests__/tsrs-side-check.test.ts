@@ -19,29 +19,50 @@ const invoke = (action: string, args: unknown[] = []) => {
     for await (const chunk of process.stdin) input += chunk;
     const { action, args } = JSON.parse(input);
     let result;
-    if (action === 'reportError' || action === 'simulateTimeout') {
+    if (action === 'reportError' || action === 'scripted') {
       const read = fs.readFileSync;
       const remove = fs.rmSync;
       const write = process.stdout.write;
       let stdout = '';
-      const timeouts = [];
+      const calls = [];
       process.stdout.write = (text) => { stdout += text; return true; };
       if (action === 'reportError') fs.readFileSync = () => { throw new Error(args[0]); };
       else {
-        fs.readFileSync = (file) => String(file).endsWith('package.json')
-          ? JSON.stringify({ version: '7.1.0', devDependencies: { tsrs: '7.1.0' } }) : read(file);
-        fs.rmSync = () => {};
-        childProcess.spawnSync = (_command, _args, options) => {
-          timeouts.push(options.timeout);
-          return { status: null, signal: 'SIGTERM', error: { code: 'ETIMEDOUT' }, stdout: '', stderr: '' };
+        // Each "project:compiler" key lists one outcome per attempt; the last
+        // one repeats. Unlisted runs are clean.
+        const [cwd, , outcomes] = args;
+        const diagnostic = 'src/a.ts(1,1): error TS2322: planted.';
+        const probeHangs = outcomes.probe?.[0] === 'timeout';
+        let clock = 0;
+        childProcess.spawnSync = (_command, argv, options) => {
+          const name = argv[0].includes('typescript7') ? 'TS7' : 'tsrs';
+          const ok = { status: 0, signal: null, stdout: '', stderr: '' };
+          const hang = () => {
+            clock += options.timeout;
+            return { ...ok, status: null, signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } };
+          };
+          if (argv.includes('--version')) return probeHangs ? hang() : { ...ok, stdout: 'Version 7.1.0' };
+          const config = argv[argv.indexOf('-p') + 1];
+          const project = !argv.includes('-p') ? 'root' : config.endsWith('test.json') ? 'script tests' : 'scripts';
+          const key = project + ':' + name;
+          const attempt = calls.filter((call) => call.key === key).length;
+          calls.push({ key, timeout: options.timeout });
+          const listed = outcomes[key] ?? ['clean'];
+          const outcome = listed[Math.min(attempt, listed.length - 1)];
+          if (outcome === 'timeout') return hang();
+          if (outcome === 'crash') return { ...ok, status: 3, stderr: 'panic' };
+          if (outcome === 'diagnostics') return { ...ok, status: 2, stdout: diagnostic };
+          return ok;
         };
         syncBuiltinESMExports();
+        // A fake clock: a run that hangs uses up the whole time it was given.
+        performance.now = () => clock;
       }
-      const status = check.runSideCheck({ summary: args[1] });
+      const status = check.runSideCheck({ summary: args[1], ...(action === 'scripted' && { cwd: args[0] }) });
       fs.readFileSync = read;
       fs.rmSync = remove;
       process.stdout.write = write;
-      result = { status, stdout, timeouts, summary: read(args[1], 'utf8') };
+      result = { status, stdout, calls, elapsedMs: performance.now(), summary: read(args[1], 'utf8') };
     } else result = action === 'parseWorkflow'
       ? (await import('yaml')).parse(args[0])
       : action === 'readExport' ? check[args[0]]
@@ -70,7 +91,7 @@ const run = (status: number | null, stdout = '', extra = {}) => ({
 const compare = (baseline: unknown, candidate: unknown) =>
   invoke('compareRuns', [baseline, candidate, '/repo']);
 
-describe('advisory tsrs side-check', () => {
+describe('tsrs side-check', () => {
   it('compares the same project arguments as the required typecheck script', () => {
     const typecheck = JSON.parse(
       fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
@@ -110,34 +131,23 @@ describe('advisory tsrs side-check', () => {
     expect(invoke('clip', ['unchanged'])).toBe('unchanged');
   });
 
-  it.each(['reportError', 'simulateTimeout'])(
-    'writes the summary and preserves full stdout for %s',
-    (action) => {
-      const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-report-'));
-      try {
-        const text = 'x'.repeat(2 * 1024 * 1024) + 'FULL_OUTPUT_END';
-        const result = invoke(action, [text, path.join(temp, 'summary.md')]);
-        expect(result.status).toBe(1);
-        expect(Buffer.byteLength(result.summary)).toBeLessThanOrEqual(
-          900 * 1024,
-        );
-        if (action === 'reportError') {
-          expect(result.summary).toContain('[truncated;');
-          expect(result.summary).not.toContain('FULL_OUTPUT_END');
-          expect(result.stdout).toContain(text);
-        } else {
-          // Two compilers for each of the three projects.
-          expect(result.timeouts).toEqual(Array(6).fill(180000));
-          expect(result.summary).toContain('root parity: **TIMEOUT**');
-          expect(result.summary).toContain('scripts parity: **TIMEOUT**');
-          expect(result.summary).toContain('script tests parity: **TIMEOUT**');
-          expect(result.summary).toContain('TIMEOUT after 180s');
-        }
-      } finally {
-        fs.rmSync(temp, { recursive: true, force: true });
-      }
-    },
-  );
+  it('writes a clipped summary and preserves full stdout', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-report-'));
+    try {
+      const text = 'x'.repeat(2 * 1024 * 1024) + 'FULL_OUTPUT_END';
+      const result = invoke('reportError', [
+        text,
+        path.join(temp, 'summary.md'),
+      ]);
+      expect(result.status).toBe(1);
+      expect(Buffer.byteLength(result.summary)).toBeLessThanOrEqual(900 * 1024);
+      expect(result.summary).toContain('[truncated;');
+      expect(result.summary).not.toContain('FULL_OUTPUT_END');
+      expect(result.stdout).toContain(text);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
 
   it('normalizes colors, CRLF, root prefixes and path separators without losing continuation text', () => {
     const output =
@@ -195,7 +205,7 @@ describe('advisory tsrs side-check', () => {
       run(null, '', { signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } }),
     );
     expect(result.parity).toBe('TIMEOUT');
-    expect(result.diff).toContain('tsrs: TIMEOUT after 180s');
+    expect(result.diff).toContain('tsrs: TIMEOUT');
     expect(compare(run(0), run(3)).parity).toBe('ERROR');
   });
 
@@ -213,48 +223,199 @@ describe('advisory tsrs side-check', () => {
     }
   });
 
-  it('refuses an installed tsrs that is not the pinned one, before running it', () => {
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-pin-'));
+  // A temporary install whose compilers are these scripts. The pin is 7.1.0.
+  const withInstall = <T>(
+    { tsrs = '', tsc = '', installed = '7.1.0' },
+    run: (temp: string, summary: string) => T,
+  ): T => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-install-'));
     try {
-      const install = (name: string, version: string, bin: string) => {
+      for (const [name, version, bin, source] of [
+        ['tsrs', installed, 'tsrs', tsrs],
+        ['typescript7', '7.1.0', 'tsc', tsc],
+      ]) {
         const folder = path.join(temp, 'node_modules', name);
         fs.mkdirSync(path.join(folder, 'bin'), { recursive: true });
         fs.writeFileSync(
           path.join(folder, 'package.json'),
           JSON.stringify({ version }),
         );
-        fs.writeFileSync(
-          path.join(folder, 'bin', bin),
-          "require('fs').writeFileSync('executed', '');",
-        );
-      };
-      install('tsrs', '7.0.9', 'tsrs');
-      install('typescript7', '7.1.2', 'tsc');
+        fs.writeFileSync(path.join(folder, 'bin', bin), source);
+      }
       fs.writeFileSync(
         path.join(temp, 'package.json'),
         JSON.stringify({ devDependencies: { tsrs: '7.1.0' } }),
       );
-      const summary = path.join(temp, 'summary.md');
-      const result = spawnSync(
-        process.execPath,
-        [path.join(root, 'scripts/qc/tsrs-side-check.mjs')],
-        {
-          cwd: temp,
-          encoding: 'utf8',
-          env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
-        },
-      );
-      expect(result.status).toBe(1);
-      expect(fs.readFileSync(summary, 'utf8')).toContain(
-        'tsrs 7.0.9 is installed but package.json pins 7.1.0',
-      );
-      expect(fs.existsSync(path.join(temp, 'executed'))).toBe(false);
+      return run(temp, path.join(temp, 'summary.md'));
     } finally {
       fs.rmSync(temp, { recursive: true, force: true });
     }
+  };
+  // A fake compiler: answers --version, otherwise runs `body`.
+  const fake = (body = '') =>
+    "if (process.argv.includes('--version')) console.log('Version 7.1.0');" +
+    `else { ${body} }`;
+  const reporting = fake(
+    `console.log(${JSON.stringify(diagnostic)}); process.exitCode = 2;`,
+  );
+  const cli = (temp: string, summary: string) =>
+    spawnSync(
+      process.execPath,
+      [path.join(root, 'scripts/qc/tsrs-side-check.mjs')],
+      {
+        cwd: temp,
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+      },
+    );
+  const warnings = (stdout: string) =>
+    stdout.split('\n').filter((line) => line.startsWith('::warning '));
+
+  it('fails when the compilers report different diagnostics', () => {
+    withInstall({ tsc: fake(), tsrs: reporting }, (temp, summary) => {
+      const result = cli(temp, summary);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('root parity: **MISMATCH**');
+      expect(warnings(result.stdout)).toEqual([]);
+    });
   });
 
-  it('keeps the check advisory inside the read-only Simulation Checks and Linux Pack job', () => {
+  it('passes when the compilers agree', () => {
+    withInstall({ tsc: reporting, tsrs: reporting }, (temp, summary) => {
+      const result = cli(temp, summary);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('scripts parity: **MATCH**');
+    });
+  });
+
+  it('warns, naming each project, when a compiler keeps crashing', () => {
+    const crash = fake("throw new Error('boom');");
+    withInstall({ tsc: fake(), tsrs: crash }, (temp, summary) => {
+      const result = cli(temp, summary);
+      expect(result.status).toBe(0);
+      expect(warnings(result.stdout)).toEqual([
+        expect.stringContaining('root project: ERROR'),
+        expect.stringContaining('scripts project: ERROR'),
+        expect.stringContaining('script tests project: ERROR'),
+      ]);
+    });
+  });
+
+  const scripted = (outcomes: Record<string, string[]>) =>
+    withInstall({}, (temp, summary) =>
+      invoke('scripted', [temp, summary, outcomes]),
+    );
+  const attempts = (result: { calls: { key: string }[] }, key: string) =>
+    result.calls.filter((call) => call.key === key).length;
+
+  it.each(['timeout', 'crash'])(
+    'retries a %s once and passes when the retry compares',
+    (failure) => {
+      const result = scripted({ 'root:tsrs': [failure, 'clean'] });
+      expect(result.status).toBe(0);
+      expect(attempts(result, 'root:tsrs')).toBe(2);
+      expect(attempts(result, 'root:TS7')).toBe(1);
+      expect(result.summary).toContain('root parity: **MATCH**');
+      expect(warnings(result.stdout)).toEqual([]);
+    },
+  );
+
+  it('warns without failing when a timeout persists', () => {
+    const result = scripted({ 'script tests:TS7': ['timeout'] });
+    expect(result.status).toBe(0);
+    expect(attempts(result, 'script tests:TS7')).toBe(2);
+    expect(result.summary).toContain('script tests parity: **TIMEOUT**');
+    expect(warnings(result.stdout)).toEqual([
+      expect.stringContaining('script tests project: TIMEOUT'),
+    ]);
+  });
+
+  it('fails when one project mismatches and another times out', () => {
+    const result = scripted({
+      'root:tsrs': ['diagnostics'],
+      'script tests:tsrs': ['timeout'],
+    });
+    expect(result.status).toBe(1);
+    expect(result.summary).toContain('root parity: **MISMATCH**');
+    expect(warnings(result.stdout)).toEqual([
+      expect.stringContaining('script tests project: TIMEOUT'),
+    ]);
+  });
+
+  it.each([
+    [
+      'one compiler hangs on every project',
+      ['root:TS7', 'scripts:TS7', 'script tests:TS7'],
+    ],
+    [
+      'both compilers hang from the version check on',
+      [
+        'probe',
+        'root:TS7',
+        'root:tsrs',
+        'scripts:TS7',
+        'scripts:tsrs',
+        'script tests:TS7',
+        'script tests:tsrs',
+      ],
+    ],
+  ])(
+    'stops after two minutes in total and only warns when %s',
+    (_name, keys) => {
+      const result = scripted(
+        Object.fromEntries(keys.map((key) => [key, ['timeout']])),
+      );
+      expect(result.status).toBe(0);
+      expect(result.elapsedMs).toBeLessThanOrEqual(2 * 60 * 1000);
+      expect(warnings(result.stdout)).toHaveLength(3);
+      expect(result.stdout).toContain(
+        'NOT RUN: the shared time limit is used up',
+      );
+    },
+  );
+
+  it('still fails on a mismatch found before the time ran out', () => {
+    const result = scripted({
+      'root:tsrs': ['diagnostics'],
+      'scripts:TS7': ['timeout'],
+      'scripts:tsrs': ['timeout'],
+    });
+    expect(result.status).toBe(1);
+    expect(result.elapsedMs).toBeLessThanOrEqual(2 * 60 * 1000);
+    expect(warnings(result.stdout)).toHaveLength(2);
+  });
+
+  it('refuses an installed tsrs that is not the pinned one, before running it', () => {
+    const marker = "require('fs').writeFileSync('executed', '');";
+    withInstall(
+      { installed: '7.0.9', tsrs: marker, tsc: marker },
+      (temp, summary) => {
+        expect(cli(temp, summary).status).toBe(1);
+        expect(fs.readFileSync(summary, 'utf8')).toContain(
+          'tsrs 7.0.9 is installed but package.json pins 7.1.0',
+        );
+        expect(fs.existsSync(path.join(temp, 'executed'))).toBe(false);
+      },
+    );
+  });
+
+  it.each([
+    ['no launcher', (temp: string) => fs.rmSync(temp)],
+    [
+      'a launcher whose compiler cannot start',
+      (temp: string) =>
+        fs.writeFileSync(temp, "throw new Error('missing native package');"),
+    ],
+  ])('fails on a setup error: %s', (_case, damage) => {
+    withInstall({ tsc: fake(), tsrs: fake() }, (temp, summary) => {
+      damage(path.join(temp, 'node_modules/tsrs/bin/tsrs'));
+      const result = cli(temp, summary);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('Side-check: **ERROR**');
+    });
+  });
+
+  it('runs as a blocking step of the read-only Simulation Checks and Linux Pack job', () => {
     const workflow = invoke('parseWorkflow', [
       fs.readFileSync(
         path.join(root, '.github/workflows/pr-checks.yml'),
@@ -262,7 +423,7 @@ describe('advisory tsrs side-check', () => {
       ),
     ]);
     // The side-check runs as one late step of Simulation Checks and Linux
-    // Pack: a read-only, non-persisted token, advisory, with its own timeout
+    // Pack: a read-only, non-persisted token, blocking, with its own timeout
     // (placement: scripts/ci/budget-workflow.test.mjs).
     const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
@@ -288,11 +449,11 @@ describe('advisory tsrs side-check', () => {
       'node scripts/qc/tsrs-side-check.mjs',
     ]);
     for (const step of tsrsSteps) {
-      expect(step['continue-on-error']).toBe(true);
-      expect(step['timeout-minutes']).toBeGreaterThan(0);
-      expect(step.name).toContain('(advisory)');
+      expect(step['continue-on-error']).toBeUndefined();
+      expect(step['timeout-minutes']).toBe(10);
+      expect(step.name).not.toContain('advisory');
       expect(step.if).toBe(
-        "${{ !cancelled() && github.event_name != 'pull_request' }}",
+        "${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}",
       );
     }
     const reporter = job.steps.find(
@@ -305,10 +466,10 @@ describe('advisory tsrs side-check', () => {
       'continue-on-error': true,
       env: { GH_TOKEN: '${{ github.token }}' },
     });
-    // Only the compiler comparison and the explicitly named read-only reporter
-    // are advisory. Every required validation step still blocks this job.
+    // Only the explicitly named read-only reporter is advisory. Every other
+    // step, the compiler comparison included, blocks this job.
     for (const step of job.steps) {
-      if (tsrsSteps.includes(step) || step === reporter) continue;
+      if (step === reporter) continue;
       expect(step['continue-on-error']).toBeUndefined();
     }
     const protection = fs.readFileSync(

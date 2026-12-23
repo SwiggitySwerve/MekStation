@@ -72,9 +72,10 @@ it.each([undefined, 'aerospace'] as const)(
       'tomahawk-c',
       { family: family ?? 'battlemechs' },
     );
-    expect(unit.res._getJSONData().data.unitType).toBe(
-      family ? UnitType.AEROSPACE : UnitType.BATTLEMECH,
-    );
+    expect(
+      (unit.res._getJSONData() as { data: { unitType: UnitType } }).data
+        .unitType,
+    ).toBe(family ? UnitType.AEROSPACE : UnitType.BATTLEMECH);
   },
 );
 
@@ -99,5 +100,5 @@ it('filters BV-enriched results by family without borrowing mech BV for aerospac
   expect(getNodeCanonicalUnitService().getIndexWithBV).toHaveBeenCalledWith({
     family: 'aerospace',
   });
-  expect(res._getJSONData().data).toEqual([fighter]);
+  expect((res._getJSONData() as { data: unknown }).data).toEqual([fighter]);
 });

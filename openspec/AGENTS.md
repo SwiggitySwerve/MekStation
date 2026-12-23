@@ -13,4 +13,4 @@
   - `node tools/openspec/run.mjs 1.5.0 list --json`
   - `node tools/openspec/run.mjs 1.5.0 validate <name> --strict`
   - `npm run openspec:validate`
-- Strict gates: `npm.cmd run spec:purpose:validate:strict`, `npm.cmd run terminology:validate:strict`, `npm.cmd run qc:openspec-ci:validate`.
+- Strict gates: `npm run spec:purpose:validate:strict`, `npm run terminology:validate:strict`, `npm run qc:openspec-ci:validate`.

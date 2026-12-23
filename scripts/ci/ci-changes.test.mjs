@@ -209,7 +209,13 @@ test('dependency, compiler, test-config and CI changes turn every gate on', () =
     '.github/actions/setup-node-and-install/action.yml',
     'scripts/ci/ci-changes.mjs',
   ]) {
-    assert.deepEqual(decide(root, [file]).gates, allTrue, file);
+    // `compilers` alone follows its own paths, even on a global change.
+    const compilers = /^(package(-lock)?|tsconfig[^/]*)\.json$/.test(file);
+    assert.deepEqual(
+      decide(root, [file]).gates,
+      { ...allTrue, compilers },
+      file,
+    );
   }
 });
 
@@ -352,7 +358,8 @@ test('each packaging input turns the packaging gate on', () => {
     'scripts/mm-data/sync-browser-config.mjs',
     'config/mm-data-assets.json',
     'scripts/ci/budget-artifacts.mjs',
-    'scripts/ci/budget-installer.py',
+    'scripts/ci/budget-census.mjs',
+    'scripts/ci/zip.mjs',
     '.github/actions/setup-node-and-install/action.yml',
     '.github/workflows/pr-checks.yml',
   ]) {
@@ -594,4 +601,24 @@ test('a snapshot-only change runs the suite that owns the snapshot', () => {
     'src/__tests__/service/printing/__snapshots__/catalogRecordSheets.battlemechs.1.test.ts.snap';
   assert.ok(fs.existsSync(path.join(root, snap)));
   assert.equal(decide(root, [snap]).gates.corpus, true);
+});
+
+test('the compilers gate follows manifests, the lockfile, any tsconfig and the comparison script', () => {
+  const gate = (file) => decide(root, [file]).gates.compilers;
+  for (const file of [
+    'package.json',
+    'package-lock.json',
+    'tsconfig.json',
+    'scripts/tsconfig.json',
+    'desktop/tsconfig.test.json',
+    'scripts/qc/tsrs-side-check.mjs',
+  ])
+    assert.equal(gate(file), true, file);
+  for (const file of [
+    'src/utils/uuid.ts',
+    'desktop/package.json',
+    '.github/workflows/pr-checks.yml',
+    'docs/tsconfig.md',
+  ])
+    assert.equal(gate(file), false, file);
 });

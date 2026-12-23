@@ -2,7 +2,7 @@
 
 Two layers of git hooks operate in MekStation:
 
-1. **Team-shared hooks** — managed by [husky](https://typicode.github.io/husky/) at `.husky/pre-commit`. Auto-install via `npm install` (postinstall script). Required for every contributor; same behaviour for everyone.
+1. **Team-shared hooks** — managed by [husky](https://typicode.github.io/husky/) at `.husky/pre-commit`. Auto-install via `npm install` (`prepare` script). Required for every contributor; same behaviour for everyone.
 2. **Personal hooks** — managed via [Git 2.54 config-based hooks](https://github.blog/open-source/git/highlights-from-git-2-54/). Set in your `~/.gitconfig` or per-repo `.git/config`. Do not affect teammates.
 
 The two layers compose: husky's script hooks fire **alongside** Git config hooks. Use husky for shared concerns, config hooks for personal augmentations.

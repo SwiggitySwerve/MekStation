@@ -84,7 +84,8 @@ Swarm mode (Phase 5):
   --pilots=STR             Override: pilot strategy (vault|template)
   --pilot-skill-band=STR   Override: pilot skill band (green|regular|veteran|elite)
   --map-radius=N       Override: hex grid radius
-  --terrain-biome=STR  Override: terrain biome key
+  --terrain-biome=STR  Override: temperate|desert|mountain|urban (recorded only;
+                       the simulated map does not use it)
   --output=PATH        Override: output JSON file path
 
 Examples:
@@ -120,6 +121,15 @@ export function getPresetConfig(
   }
 }
 
+/**
+ * Read the number after `=`. Text that is not a number, or no text, becomes
+ * NaN, which the config schema rejects.
+ */
+function numberFlag(arg: string): number {
+  const text = arg.slice(arg.indexOf('=') + 1).trim();
+  return text === '' ? NaN : Number(text);
+}
+
 export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
   let configPath: string | undefined;
   const overrides: SwarmOverrides = {};
@@ -128,14 +138,11 @@ export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
     if (arg.startsWith('--config=')) {
       configPath = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--runs=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.runs = n;
+      overrides.runs = numberFlag(arg);
     } else if (arg.startsWith('--seed=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.seed = n;
+      overrides.seed = numberFlag(arg);
     } else if (arg.startsWith('--bv-budget=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.bvBudget = n;
+      overrides.bvBudget = numberFlag(arg);
     } else if (arg.startsWith('--era=')) {
       overrides.era = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--tech-base=')) {
@@ -149,8 +156,7 @@ export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
     } else if (arg.startsWith('--pilots=')) {
       overrides.pilotStrategy = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--map-radius=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.mapRadius = n;
+      overrides.mapRadius = numberFlag(arg);
     } else if (arg.startsWith('--terrain-biome=')) {
       overrides.terrainBiome = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--output=')) {
@@ -174,50 +180,31 @@ export function loadSwarmConfig(
 
   const parsed = SwarmConfigSchema.parse(raw);
 
-  return {
+  // Overrides go back through the schema, so a flag is held to the same rules
+  // as the config file. An absent flag keeps the file's value.
+  const side = (
+    config: SwarmConfig['sideA'],
+    aiVariant: string | undefined,
+  ) => ({
+    ...config,
+    bvBudget: overrides.bvBudget ?? config.bvBudget,
+    era: overrides.era ?? config.era,
+    techBase: overrides.techBase ?? config.techBase,
+    aiVariant: aiVariant ?? config.aiVariant,
+    pilotStrategy: overrides.pilotStrategy ?? config.pilotStrategy,
+    pilotSkillBand: overrides.pilotSkillBand ?? config.pilotSkillBand,
+  });
+
+  return SwarmConfigSchema.parse({
     ...parsed,
     runs: overrides.runs ?? parsed.runs,
     seed: overrides.seed ?? parsed.seed,
     mapRadius: overrides.mapRadius ?? parsed.mapRadius,
-    terrainBiome:
-      (overrides.terrainBiome as SwarmConfig['terrainBiome']) ??
-      parsed.terrainBiome,
+    terrainBiome: overrides.terrainBiome ?? parsed.terrainBiome,
     output: overrides.output ?? parsed.output,
-    sideA: {
-      ...parsed.sideA,
-      bvBudget: overrides.bvBudget ?? parsed.sideA.bvBudget,
-      era: overrides.era ?? parsed.sideA.era,
-      techBase:
-        (overrides.techBase as SwarmConfig['sideA']['techBase']) ??
-        parsed.sideA.techBase,
-      aiVariant:
-        (overrides.aiSideA as SwarmConfig['sideA']['aiVariant']) ??
-        parsed.sideA.aiVariant,
-      pilotStrategy:
-        (overrides.pilotStrategy as SwarmConfig['sideA']['pilotStrategy']) ??
-        parsed.sideA.pilotStrategy,
-      pilotSkillBand:
-        (overrides.pilotSkillBand as SwarmConfig['sideA']['pilotSkillBand']) ??
-        parsed.sideA.pilotSkillBand,
-    },
-    sideB: {
-      ...parsed.sideB,
-      bvBudget: overrides.bvBudget ?? parsed.sideB.bvBudget,
-      era: overrides.era ?? parsed.sideB.era,
-      techBase:
-        (overrides.techBase as SwarmConfig['sideB']['techBase']) ??
-        parsed.sideB.techBase,
-      aiVariant:
-        (overrides.aiSideB as SwarmConfig['sideB']['aiVariant']) ??
-        parsed.sideB.aiVariant,
-      pilotStrategy:
-        (overrides.pilotStrategy as SwarmConfig['sideB']['pilotStrategy']) ??
-        parsed.sideB.pilotStrategy,
-      pilotSkillBand:
-        (overrides.pilotSkillBand as SwarmConfig['sideB']['pilotSkillBand']) ??
-        parsed.sideB.pilotSkillBand,
-    },
-  };
+    sideA: side(parsed.sideA, overrides.aiSideA),
+    sideB: side(parsed.sideB, overrides.aiSideB),
+  });
 }
 
 export function pilotSkillBandToTemplate(
