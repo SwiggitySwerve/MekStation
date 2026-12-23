@@ -1,23 +1,23 @@
-import * as aerospace from './tactical-map.aerospace-scenarios';
-import * as arcScenarios from './tactical-map.arc-scenarios';
-import * as battleArmor from './tactical-map.battle-armor-scenarios';
-import * as c3 from './tactical-map.c3-scenario';
-import * as combatScenarios from './tactical-map.combat-scenarios';
-import * as elevationLos from './tactical-map.elevation-los-scenario';
+import * as aerospace from '@/testing/tactical-map.aerospace-scenarios';
+import * as arcScenarios from '@/testing/tactical-map.arc-scenarios';
+import * as battleArmor from '@/testing/tactical-map.battle-armor-scenarios';
+import * as c3 from '@/testing/tactical-map.c3-scenario';
+import * as combatScenarios from '@/testing/tactical-map.combat-scenarios';
+import * as elevationLos from '@/testing/tactical-map.elevation-los-scenario';
 import {
   tacticalMapCombatState,
   tacticalMapOutOfRangeSelectedWeaponIds,
-} from './tactical-map.fixtures';
-import * as heatCombat from './tactical-map.heat-combat-scenario';
-import * as immobileCombat from './tactical-map.immobile-combat-scenario';
-import { tacticalMapIndirectFireHarnessScenarios as indirectFireHarnessScenarios } from './tactical-map.indirect-fire-harness';
-import * as mixedVehicle from './tactical-map.mixed-vehicle-volley-scenario';
-import * as movementCombat from './tactical-map.movement-combat-scenario';
-import * as proneCombat from './tactical-map.prone-combat-scenario';
-import * as sameHex from './tactical-map.same-hex-scenarios';
-import * as stackedLos from './tactical-map.stacked-los-scenario';
-import * as targetTerrain from './tactical-map.target-terrain-scenarios';
-import * as visibility from './tactical-map.visibility-scenarios';
+} from '@/testing/tactical-map.fixtures';
+import * as heatCombat from '@/testing/tactical-map.heat-combat-scenario';
+import * as immobileCombat from '@/testing/tactical-map.immobile-combat-scenario';
+import { tacticalMapIndirectFireHarnessScenarios as indirectFireHarnessScenarios } from '@/testing/tactical-map.indirect-fire-harness';
+import * as mixedVehicle from '@/testing/tactical-map.mixed-vehicle-volley-scenario';
+import * as movementCombat from '@/testing/tactical-map.movement-combat-scenario';
+import * as proneCombat from '@/testing/tactical-map.prone-combat-scenario';
+import * as sameHex from '@/testing/tactical-map.same-hex-scenarios';
+import * as stackedLos from '@/testing/tactical-map.stacked-los-scenario';
+import * as targetTerrain from '@/testing/tactical-map.target-terrain-scenarios';
+import * as visibility from '@/testing/tactical-map.visibility-scenarios';
 
 export const combatOnlyScenarios = new Set([
   ...Object.keys(indirectFireHarnessScenarios),

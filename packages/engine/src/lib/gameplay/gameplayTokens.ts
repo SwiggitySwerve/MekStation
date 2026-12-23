@@ -18,10 +18,6 @@ import {
   type IViewerVisibility,
 } from '@/utils/gameplay/viewerVisibility';
 
-export { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
-
-export { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
-
 const DEFAULT_FOG_SENSOR_RANGE = 10;
 
 /** What the viewer last saw of an enemy contact while it was visible. */

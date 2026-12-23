@@ -10,8 +10,8 @@ import React from 'react';
 import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
-import { buildEventActorLookup } from '@/components/gameplay/GameplayLayout.viewModel';
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
+import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
 import GamesListPage from '@/pages/gameplay/games';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 import {

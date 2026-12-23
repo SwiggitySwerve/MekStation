@@ -73,7 +73,7 @@ function resolveListenerHostname(packaged) {
  * Refuse to boot a non-test process that carries fault configuration
  * (umbrella task 20.2).
  *
- * `src/lib/testing/__tests__/faultControlsStartup.test.ts` spawns
+ * `packages/server/src/lib/server/__tests__/faultControlsStartup.test.ts` spawns
  * server.js to prove the refusal.
  *
  * Exiting rather than ignoring is the point. A process that boots and

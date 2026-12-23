@@ -9,7 +9,7 @@ import { buildMapViewBox } from '@/components/gameplay/HexMapDisplay/useMapInter
 import {
   resolveTacticalMapE2EHarnessConfig,
   TacticalMapHarnessLayout,
-} from '@/testing/tactical-map.e2e-harness-config';
+} from '@/pages-modules/e2e/tactical-map.e2e-harness-config';
 import { tacticalMapTabletopUrbanViewProps } from '@/testing/tactical-map.tabletop-urban-scenario';
 
 // The standard card keeps every existing scenario's 680px frame; the

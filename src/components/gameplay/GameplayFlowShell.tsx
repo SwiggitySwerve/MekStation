@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { GAMEPLAY_UI_FLOWS } from '@/qc/gameplayUiFlowShell';
+import { GAMEPLAY_UI_FLOWS } from '@/components/gameplay/gameplayUiFlowShell';
 
 import { Badge } from '../ui';
 

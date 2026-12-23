@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-import TacticalMapE2EHarness from '@/testing/TacticalMapE2EHarness';
+import TacticalMapE2EHarness from '@/pages-modules/e2e/TacticalMapE2EHarness';
 
 const mockRouter: { isReady: boolean; query: Record<string, string> } = {
   isReady: true,

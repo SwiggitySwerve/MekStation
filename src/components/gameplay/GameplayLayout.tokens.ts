@@ -9,15 +9,14 @@ import type {
 } from '@/types/gameplay';
 import type { GameplayVisibilityState } from '@/utils/gameplay/viewerVisibility';
 
+import {
+  buildGameplayTokens,
+  type IFogContactObservation,
+} from '@/lib/gameplay/gameplayTokens';
 import { GamePhase } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { resolveVisibilityStateWithOptionalRules } from '@/utils/gameplay/visibility';
-
-import {
-  buildGameplayTokens,
-  type IFogContactObservation,
-} from './GameplayLayout.viewModel';
 
 export interface GameplayFogContactMemory {
   readonly sessionId: string;

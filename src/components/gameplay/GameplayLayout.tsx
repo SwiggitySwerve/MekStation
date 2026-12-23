@@ -8,6 +8,8 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
+import { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
+import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
 import {
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
@@ -64,10 +66,6 @@ import {
   buildGameplayTokenProjection,
   resolveFogContactMemory,
 } from './GameplayLayout.tokens';
-import {
-  buildEventActorLookup,
-  buildEventWeaponLookup,
-} from './GameplayLayout.viewModel';
 import { recordSheetHeatDissipation } from './recordSheetLiveFacts';
 import {
   advanceLabel,

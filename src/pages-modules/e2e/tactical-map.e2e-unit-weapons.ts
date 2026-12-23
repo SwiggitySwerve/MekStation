@@ -1,6 +1,6 @@
-import * as arcScenarios from './tactical-map.arc-scenarios';
-import * as combatScenarios from './tactical-map.combat-scenarios';
-import { tacticalMapUnitWeapons } from './tactical-map.fixtures';
+import * as arcScenarios from '@/testing/tactical-map.arc-scenarios';
+import * as combatScenarios from '@/testing/tactical-map.combat-scenarios';
+import { tacticalMapUnitWeapons } from '@/testing/tactical-map.fixtures';
 
 const unitWeaponsByScenario: Record<string, typeof tacticalMapUnitWeapons> = {
   'airborne-aerospace-indirect-rejected':

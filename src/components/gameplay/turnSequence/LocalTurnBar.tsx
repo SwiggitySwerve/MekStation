@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
 import {
   GameSide,
   type IGameSession,
@@ -12,7 +13,6 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { resolveLocalFogPlayerId } from '@/utils/gameplay/viewerVisibility';
 
 import { useFogRedactedEvents } from '../GameplayLayout.fogEvents';
-import { buildEventActorLookup } from '../GameplayLayout.viewModel';
 import { attackPassReason, EARLY_MELEE_GUIDANCE } from './turnPresentation';
 import { InitiativeDecision, VolleyReview } from './TurnReadout';
 

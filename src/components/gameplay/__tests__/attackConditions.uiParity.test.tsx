@@ -74,6 +74,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
+import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer/AttackIntentComposer.model';
@@ -84,7 +85,6 @@ import {
   buildGameplayTokenProjection,
   buildGameplayVisibilityState,
 } from '../GameplayLayout.tokens';
-import { buildUnitInfoLookup } from '../GameplayLayout.viewModel';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   areLineOfSightOverlayPropsEqual,

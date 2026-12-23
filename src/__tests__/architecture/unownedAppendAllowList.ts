@@ -117,11 +117,12 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: attemptStandUp (gameSessionPSR.ts)',
   },
-  'src/testing/__tests__/tactical-map.combat-scenarios.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
+  'packages/engine/src/testing/__tests__/tactical-map.combat-scenarios.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+    },
   'packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts':
     {
       category: 'fixture-fold-diverges',

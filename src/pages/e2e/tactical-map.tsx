@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 type TacticalMapHarnessComponent =
-  (typeof import('@/testing/TacticalMapE2EHarness'))['default'];
+  (typeof import('@/pages-modules/e2e/TacticalMapE2EHarness'))['default'];
 
 const isTestEnv =
   process.env.NODE_ENV === 'development' ||
@@ -21,7 +21,7 @@ export default function TacticalMapE2EPage(): React.JSX.Element {
     if (!isTestEnv) return;
 
     let cancelled = false;
-    void import('@/testing/TacticalMapE2EHarness').then(
+    void import('@/pages-modules/e2e/TacticalMapE2EHarness').then(
       ({ default: Loaded }) => {
         if (!cancelled) {
           setHarness(() => Loaded);

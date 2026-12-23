@@ -9,7 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-const repoRoot = path.resolve(__dirname, '../../../..');
+const repoRoot = path.resolve(__dirname, '../../../../../..');
 const serverEntry = path.join(repoRoot, 'server.js');
 
 /** Boots server.js just far enough to hit the startup guards. */

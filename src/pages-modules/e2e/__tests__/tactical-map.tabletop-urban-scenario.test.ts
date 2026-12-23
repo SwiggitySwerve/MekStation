@@ -10,13 +10,6 @@
  */
 import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 
-import { GameSide, TerrainType } from '@/types/gameplay';
-import { hexesInRange } from '@/utils/gameplay/hexMath';
-
-import {
-  resolveTacticalMapE2EHarnessConfig,
-  TacticalMapHarnessLayout,
-} from '../tactical-map.e2e-harness-config';
 import {
   buildTacticalMapTabletopUrbanHexTerrain,
   TACTICAL_MAP_TABLETOP_URBAN_SCENARIO,
@@ -24,7 +17,14 @@ import {
   tacticalMapTabletopUrbanRadius,
   tacticalMapTabletopUrbanTokens,
   tacticalMapTabletopUrbanViewProps,
-} from '../tactical-map.tabletop-urban-scenario';
+} from '@/testing/tactical-map.tabletop-urban-scenario';
+import { GameSide, TerrainType } from '@/types/gameplay';
+import { hexesInRange } from '@/utils/gameplay/hexMath';
+
+import {
+  resolveTacticalMapE2EHarnessConfig,
+  TacticalMapHarnessLayout,
+} from '../tactical-map.e2e-harness-config';
 
 const key = (c: { q: number; r: number }) => `${c.q},${c.r}`;
 const legend: MapMovementKind = 'run';

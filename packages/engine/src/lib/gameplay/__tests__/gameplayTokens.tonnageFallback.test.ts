@@ -1,9 +1,8 @@
 /**
- * The live map passes each session unit's type and tonnage to the token
- * adapter, so a light 'Mech miniature is not drawn at the default medium
- * size. Fogged contacts still carry no size.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
+ * The token builder accepts a display-only tonnage fallback for session units
+ * that omit tonnage. The session's own tonnage wins, the fallback never
+ * reaches a unit outside the session roster, and fogged contacts still carry
+ * no size.
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -25,7 +24,7 @@ import {
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import { buildGameplayTokens } from '../GameplayLayout.viewModel';
+import { buildGameplayTokens } from '../gameplayTokens';
 
 function unitState(
   id: string,
@@ -52,17 +51,13 @@ function unitState(
   };
 }
 
-function woods(grid: IHexGrid, coord: IHexCoordinate): IHexGrid {
-  const key = coordToKey(coord);
-  const hexes = new Map(grid.hexes);
-  const hex = hexes.get(key)!;
-  hexes.set(key, { ...hex, terrain: TerrainType.HeavyWoods });
-  return { ...grid, hexes };
-}
-
-function build(grid: IHexGrid) {
+function build(
+  grid: IHexGrid,
+  tonnageFallbackByUnitId: Readonly<Record<string, number>>,
+  waspTonnage?: number,
+) {
   const currentState: IGameState = {
-    gameId: 'miniature-mass',
+    gameId: 'tonnage-fallback',
     status: GameStatus.Active,
     turn: 1,
     phase: GamePhase.Movement,
@@ -70,6 +65,7 @@ function build(grid: IHexGrid) {
     units: {
       wolverine: unitState('wolverine', GameSide.Player, { q: 0, r: 0 }),
       wasp: unitState('wasp', GameSide.Opponent, { q: 3, r: 0 }),
+      stray: unitState('stray', GameSide.Player, { q: -1, r: 0 }),
     },
     turnEvents: [],
   };
@@ -78,7 +74,7 @@ function build(grid: IHexGrid) {
     [GameSide.Opponent]: 'opponent-1',
   } as unknown as IGameSession['sideOwners'];
   const session = {
-    id: 'session-miniature-mass',
+    id: 'session-tonnage-fallback',
     config: { mapRadius: 4, fogOfWar: true } as IGameSession['config'],
     currentState,
     units: [
@@ -87,14 +83,13 @@ function build(grid: IHexGrid) {
         name: 'Wolverine WVR-6R',
         side: GameSide.Player,
         unitType: 'BattleMech',
-        tonnage: 55,
       },
       {
         id: 'wasp',
         name: 'Wasp WSP-1A',
         side: GameSide.Opponent,
         unitType: 'BattleMech',
-        tonnage: 20,
+        ...(waspTonnage !== undefined ? { tonnage: waspTonnage } : {}),
       },
     ],
     events: [
@@ -104,6 +99,7 @@ function build(grid: IHexGrid) {
           units: [
             { id: 'wolverine', side: GameSide.Player },
             { id: 'wasp', side: GameSide.Opponent },
+            { id: 'stray', side: GameSide.Player },
           ],
         },
       },
@@ -118,6 +114,7 @@ function build(grid: IHexGrid) {
     unitInfoLookup: {
       wolverine: { name: 'Wolverine WVR-6R', side: GameSide.Player },
       wasp: { name: 'Wasp WSP-1A', side: GameSide.Opponent },
+      stray: { name: 'Stray', side: GameSide.Player },
     },
     selectedUnitId: null,
     validTargetIds: [],
@@ -125,6 +122,7 @@ function build(grid: IHexGrid) {
     playerSide: GameSide.Player,
     localFogPlayerId: 'player-1',
     visibilityState: { ...currentState, sideOwners, grid },
+    tonnageFallbackByUnitId,
   });
 }
 
@@ -133,23 +131,38 @@ function weightOf(tokens: ReturnType<typeof build>, unitId: string) {
   return (token as unknown as Record<string, unknown> | undefined)?.weightClass;
 }
 
-describe('buildGameplayTokens miniature weight', () => {
-  it('sizes visible mechs from the session unit tonnage', () => {
-    const tokens = build(createMinimalGrid(4));
+const FALLBACK = { wolverine: 55, wasp: 20, stray: 100 } as const;
+
+describe('buildGameplayTokens tonnage fallback', () => {
+  it('sizes session units that omit tonnage from the fallback', () => {
+    const tokens = build(createMinimalGrid(4), FALLBACK);
     expect(weightOf(tokens, 'wolverine')).toBe(WeightClass.MEDIUM);
     expect(weightOf(tokens, 'wasp')).toBe(WeightClass.LIGHT);
   });
 
-  it('gives a fogged contact no size', () => {
+  it('keeps the session tonnage over the fallback', () => {
+    const tokens = build(createMinimalGrid(4), FALLBACK, 70);
+    expect(weightOf(tokens, 'wasp')).toBe(WeightClass.HEAVY);
+  });
+
+  it('gives no fallback to a unit outside the session roster', () => {
+    const tokens = build(createMinimalGrid(4), FALLBACK);
+    expect(weightOf(tokens, 'stray')).toBeUndefined();
+  });
+
+  it('gives a fogged contact no size from the fallback', () => {
     let grid = createMinimalGrid(4);
-    grid = woods(grid, { q: 1, r: 0 });
-    grid = { ...grid, hexes: new Map(grid.hexes) };
-    const light = grid.hexes.get(coordToKey({ q: 2, r: 0 }))!;
-    grid.hexes.set(coordToKey({ q: 2, r: 0 }), {
-      ...light,
+    const hexes = new Map(grid.hexes);
+    hexes.set(coordToKey({ q: 1, r: 0 }), {
+      ...hexes.get(coordToKey({ q: 1, r: 0 }))!,
+      terrain: TerrainType.HeavyWoods,
+    });
+    hexes.set(coordToKey({ q: 2, r: 0 }), {
+      ...hexes.get(coordToKey({ q: 2, r: 0 }))!,
       terrain: TerrainType.LightWoods,
     });
-    const tokens = build(grid);
+    grid = { ...grid, hexes };
+    const tokens = build(grid, FALLBACK);
     const wasp = tokens.find((token) => token.unitId === 'wasp');
     expect(wasp?.fogStatus).not.toBe('visible');
     expect(wasp).not.toHaveProperty('weightClass');

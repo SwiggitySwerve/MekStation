@@ -19,7 +19,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   buildGameplayTokens,
   type IFogContactObservation,
-} from '../GameplayLayout.viewModel';
+} from '../gameplayTokens';
 
 const SIDE_OWNERS = {
   [GameSide.Player]: 'player-1',

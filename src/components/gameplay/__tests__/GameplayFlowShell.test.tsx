@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 
+import { GAMEPLAY_UI_FLOW_SHELL } from '@/components/gameplay/gameplayUiFlowShell';
 import GameplayHubPage from '@/pages/gameplay';
-import { GAMEPLAY_UI_FLOW_SHELL } from '@/qc/gameplayUiFlowShell';
 
 import { GameplayFlowShell } from '../GameplayFlowShell';
 

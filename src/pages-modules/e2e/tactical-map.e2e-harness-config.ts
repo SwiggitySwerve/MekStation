@@ -10,6 +10,20 @@ import type { MapMovementKind } from '@/types/gameplay/MapMovementLegend';
 import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
 
 import {
+  tacticalMapCombatState,
+  tacticalMapHexTerrain,
+  tacticalMapHighlightPath,
+  tacticalMapMovementRange,
+  tacticalMapMpLegend,
+  tacticalMapSelectedWeaponIds,
+  tacticalMapTokens,
+} from '@/testing/tactical-map.fixtures';
+import { tacticalMapIndirectFireHarnessScenarios as indirectFireHarnessScenarios } from '@/testing/tactical-map.indirect-fire-harness';
+import * as mixedVehicle from '@/testing/tactical-map.mixed-vehicle-volley-scenario';
+import * as movement from '@/testing/tactical-map.movement-scenarios';
+import * as tabletopUrban from '@/testing/tactical-map.tabletop-urban-scenario';
+
+import {
   combatOnlyScenarios,
   combatStateByScenario,
   selectedWeaponIdsByScenario,
@@ -25,19 +39,6 @@ import {
   tokensByScenario,
 } from './tactical-map.e2e-harness-map-config';
 import { tacticalMapUnitWeaponsForE2EScenario } from './tactical-map.e2e-unit-weapons';
-import {
-  tacticalMapCombatState,
-  tacticalMapHexTerrain,
-  tacticalMapHighlightPath,
-  tacticalMapMovementRange,
-  tacticalMapMpLegend,
-  tacticalMapSelectedWeaponIds,
-  tacticalMapTokens,
-} from './tactical-map.fixtures';
-import { tacticalMapIndirectFireHarnessScenarios as indirectFireHarnessScenarios } from './tactical-map.indirect-fire-harness';
-import * as mixedVehicle from './tactical-map.mixed-vehicle-volley-scenario';
-import * as movement from './tactical-map.movement-scenarios';
-import * as tabletopUrban from './tactical-map.tabletop-urban-scenario';
 
 type IndirectFireHarnessScenario =
   (typeof indirectFireHarnessScenarios)[keyof typeof indirectFireHarnessScenarios];

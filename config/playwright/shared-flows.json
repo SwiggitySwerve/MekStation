@@ -239,6 +239,7 @@
         "src/components/gameplay/EventLog*",
         "packages/engine/src/engine/InteractiveSession*.ts",
         "src/stores/useGameplayStore*.ts",
+        "packages/engine/src/lib/gameplay/gameplayTokens.ts",
         "packages/engine/src/lib/gameplay/planning/attackIntent*.ts",
         "packages/engine/src/lib/gameplay/planning/movementIntent.ts",
         "packages/engine/src/lib/gameplay/planning/movementIntent.composition.ts",
@@ -407,9 +408,9 @@
       "id": "tactical-map-harness",
       "owner": "C4",
       "paths": [
-        "src/testing/TacticalMapE2EHarness.tsx",
-        "src/testing/tactical-map.e2e-harness-config.ts",
-        "src/testing/tactical-map.tabletop-urban-scenario.ts"
+        "src/pages-modules/e2e/TacticalMapE2EHarness.tsx",
+        "src/pages-modules/e2e/tactical-map.e2e-harness-config.ts",
+        "packages/engine/src/testing/tactical-map.tabletop-urban-scenario.ts"
       ],
       "specs": ["e2e/tactical-command-journey.spec.ts"],
       "tier": "pr",

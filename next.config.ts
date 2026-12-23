@@ -80,10 +80,10 @@ function productionHarnessAliases(
   absolute: boolean,
 ): Record<string, string> {
   if (!production || process.env.NEXT_PUBLIC_E2E_MODE === 'true') return {};
-  const target = './src/testing/emptyTacticalMapE2EHarness.tsx';
-  const storeExposure = './src/testing/emptyStoreExposure.ts';
+  const target = './src/pages-modules/e2e/emptyTacticalMapE2EHarness.tsx';
+  const storeExposure = './src/lib/e2e/emptyStoreExposure.ts';
   return {
-    '@/testing/TacticalMapE2EHarness': absolute
+    '@/pages-modules/e2e/TacticalMapE2EHarness': absolute
       ? resolve(process.cwd(), target)
       : target,
     '@/lib/e2e/storeExposure': absolute

@@ -1,39 +1,39 @@
-import * as aerospace from './tactical-map.aerospace-scenarios';
-import * as arcScenarios from './tactical-map.arc-scenarios';
-import * as battleArmor from './tactical-map.battle-armor-scenarios';
-import * as wreck from './tactical-map.battlefield-wreck-scenario';
-import * as c3 from './tactical-map.c3-scenario';
-import * as cappedStack from './tactical-map.capped-isometric-stack-scenario';
-import * as combatScenarios from './tactical-map.combat-scenarios';
-import * as elevationLos from './tactical-map.elevation-los-scenario';
+import * as aerospace from '@/testing/tactical-map.aerospace-scenarios';
+import * as arcScenarios from '@/testing/tactical-map.arc-scenarios';
+import * as battleArmor from '@/testing/tactical-map.battle-armor-scenarios';
+import * as wreck from '@/testing/tactical-map.battlefield-wreck-scenario';
+import * as c3 from '@/testing/tactical-map.c3-scenario';
+import * as cappedStack from '@/testing/tactical-map.capped-isometric-stack-scenario';
+import * as combatScenarios from '@/testing/tactical-map.combat-scenarios';
+import * as elevationLos from '@/testing/tactical-map.elevation-los-scenario';
 import {
   tacticalMapHexTerrain,
   tacticalMapMovementRange,
   tacticalMapMpLegend,
   tacticalMapTokens,
-} from './tactical-map.fixtures';
-import * as frogman from './tactical-map.frogman-scenario';
-import * as heatCombat from './tactical-map.heat-combat-scenario';
-import * as hoverWater from './tactical-map.hover-water-scenario';
-import * as immobileCombat from './tactical-map.immobile-combat-scenario';
-import * as lamAirborneFighter from './tactical-map.lam-airborne-fighter-scenario';
-import * as lamConversion from './tactical-map.lam-conversion-scenario';
-import * as largeTopdown from './tactical-map.large-topdown-legibility-scenario';
-import * as movementCombat from './tactical-map.movement-combat-scenario';
-import * as movement from './tactical-map.movement-scenarios';
-import * as multiOccluders from './tactical-map.multi-isometric-occluders-scenario';
-import * as naval from './tactical-map.naval-landfall-scenario';
-import * as occupiedDestination from './tactical-map.occupied-destination-scenario';
-import * as proneCombat from './tactical-map.prone-combat-scenario';
-import * as quadveeConversion from './tactical-map.quadvee-conversion-scenario';
-import * as runWater from './tactical-map.run-water-fallback-scenario';
-import * as sameHex from './tactical-map.same-hex-scenarios';
-import * as stackedLos from './tactical-map.stacked-los-scenario';
-import * as standUp from './tactical-map.standup-scenario';
-import * as swim from './tactical-map.swim-scenario';
-import * as targetTerrain from './tactical-map.target-terrain-scenarios';
-import * as trackedElevation from './tactical-map.tracked-elevation-scenario';
-import * as visibility from './tactical-map.visibility-scenarios';
+} from '@/testing/tactical-map.fixtures';
+import * as frogman from '@/testing/tactical-map.frogman-scenario';
+import * as heatCombat from '@/testing/tactical-map.heat-combat-scenario';
+import * as hoverWater from '@/testing/tactical-map.hover-water-scenario';
+import * as immobileCombat from '@/testing/tactical-map.immobile-combat-scenario';
+import * as lamAirborneFighter from '@/testing/tactical-map.lam-airborne-fighter-scenario';
+import * as lamConversion from '@/testing/tactical-map.lam-conversion-scenario';
+import * as largeTopdown from '@/testing/tactical-map.large-topdown-legibility-scenario';
+import * as movementCombat from '@/testing/tactical-map.movement-combat-scenario';
+import * as movement from '@/testing/tactical-map.movement-scenarios';
+import * as multiOccluders from '@/testing/tactical-map.multi-isometric-occluders-scenario';
+import * as naval from '@/testing/tactical-map.naval-landfall-scenario';
+import * as occupiedDestination from '@/testing/tactical-map.occupied-destination-scenario';
+import * as proneCombat from '@/testing/tactical-map.prone-combat-scenario';
+import * as quadveeConversion from '@/testing/tactical-map.quadvee-conversion-scenario';
+import * as runWater from '@/testing/tactical-map.run-water-fallback-scenario';
+import * as sameHex from '@/testing/tactical-map.same-hex-scenarios';
+import * as stackedLos from '@/testing/tactical-map.stacked-los-scenario';
+import * as standUp from '@/testing/tactical-map.standup-scenario';
+import * as swim from '@/testing/tactical-map.swim-scenario';
+import * as targetTerrain from '@/testing/tactical-map.target-terrain-scenarios';
+import * as trackedElevation from '@/testing/tactical-map.tracked-elevation-scenario';
+import * as visibility from '@/testing/tactical-map.visibility-scenarios';
 
 export const movementFixtureScenarios = new Set([
   'battlefield-wreck-rough-terrain',

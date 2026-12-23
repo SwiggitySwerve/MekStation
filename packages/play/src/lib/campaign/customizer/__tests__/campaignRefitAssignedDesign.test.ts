@@ -12,8 +12,8 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 
-import atlasDesign from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import clanAtlasDesign from '../../../../../public/data/units/battlemechs/3-succession-wars/advanced/Atlas C 2.json';
+import atlasDesign from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import clanAtlasDesign from '../../../../../../../public/data/units/battlemechs/3-succession-wars/advanced/Atlas C 2.json';
 import { loadCampaignRefitDesign } from '../campaignRefitAssignedDesign';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({

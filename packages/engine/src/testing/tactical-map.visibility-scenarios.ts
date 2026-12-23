@@ -9,7 +9,7 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { buildGameplayTokens } from '@/components/gameplay/GameplayLayout.viewModel';
+import { buildGameplayTokens } from '@/lib/gameplay/gameplayTokens';
 import { Facing, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 
