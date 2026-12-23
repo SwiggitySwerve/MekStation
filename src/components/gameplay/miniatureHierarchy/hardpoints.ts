@@ -20,6 +20,7 @@ import {
 import {
   isRecord,
   validateFrame,
+  validateOrigins,
   validateSeatGeometry,
 } from './hardpointGeometry';
 import {
@@ -41,7 +42,6 @@ import {
   type IHardpoint,
   type IChassisHardpointTable,
 } from './hardpointTypes';
-import { isFiniteVec3 } from './hardpointValues';
 import {
   SectionId,
   effectiveSection,
@@ -253,19 +253,7 @@ export function hardpointTableErrors(value: unknown): string[] {
           errors.push(`${where}: seat anchor id differs from its hardpoint`);
         }
         validateFrame(hp.anchor.rest, `${where} seat`, errors);
-        const { origins } = hp.anchor;
-        if (
-          origins !== undefined &&
-          (!isRecord(origins) ||
-            !Object.entries(origins).every(
-              ([level, origin]) =>
-                (level === 'board' || level === 'studio') &&
-                isFiniteVec3(origin),
-            ))
-        )
-          errors.push(
-            `${where}: origins must hold a finite point for board or studio`,
-          );
+        validateOrigins(hp.anchor.origins, where, errors);
       } else {
         errors.push(`${where}: invalid anchor kind ${String(hp.anchor.kind)}`);
       }

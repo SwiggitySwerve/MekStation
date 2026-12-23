@@ -138,6 +138,7 @@
   "scripts/miniatures/__tests__/galleryPairedTools.test.ts": 1460,
   "scripts/miniatures/__tests__/galleryParallelLip.test.ts": 2440,
   "scripts/miniatures/__tests__/galleryPieceEvidence.test.ts": 2870,
+  "scripts/miniatures/__tests__/galleryPlateClearance.test.ts": 5000,
   "scripts/miniatures/__tests__/galleryPodAlignment.test.ts": 5810,
   "scripts/miniatures/__tests__/galleryPodProfile.test.ts": 3730,
   "scripts/miniatures/__tests__/galleryPodSeating.test.ts": 2480,

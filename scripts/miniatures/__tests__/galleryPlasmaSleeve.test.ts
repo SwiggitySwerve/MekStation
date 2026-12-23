@@ -73,6 +73,8 @@ itWithModels(
         TONNAGE,
         stock.map(({ id }) => id),
         { record, stockIssues },
+        // The O and U hold the blade of the print, fitted as a tool.
+        ['mount:recovered:retractable-blade:Left Arm@4,5,6,7'],
       );
       expect(record.registrationIssues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);

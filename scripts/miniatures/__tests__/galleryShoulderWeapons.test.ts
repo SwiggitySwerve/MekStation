@@ -2,9 +2,17 @@
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  MountLevel,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { omittedSectionsForLocations } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
@@ -190,11 +198,28 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
           ).weapons[0];
           const components = stripMesh(originalGun, G.Upper).shells;
           expect(components).toHaveLength(4);
+          // One factor across the bore: the gun has the table's area there,
+          // and the artist's shroud is still one shell as wide as the gun.
+          const whole = groupBounds(originalGun, G.Upper);
           expect(
             components.some(
-              (s) => s.hi[0] - s.lo[0] > 3 && s.hi[1] - s.lo[1] > 6,
+              (s) =>
+                Math.abs(s.hi[0] - s.lo[0] - (whole.hi[0] - whole.lo[0])) <
+                  0.01 && s.hi[1] - s.lo[1] > 6,
             ),
           ).toBe(true);
+          const { lo, hi } = groupBounds(
+            transformByFrame(
+              originalGun,
+              invertFrame({ ...seat.anchor.rest, scale: 1 }),
+            ),
+            G.Upper,
+          );
+          const size = gunExtents(weapon.style, level, sizing);
+          expect((hi[0] - lo[0]) * (hi[2] - lo[2])).toBeCloseTo(
+            size.width * size.height,
+            2,
+          );
           expect(surfaceDigest(originalGun)).toBe(
             record.stockPieces?.find((p) => p.instanceId === weapon.instanceId)
               ?.surfaceHash,

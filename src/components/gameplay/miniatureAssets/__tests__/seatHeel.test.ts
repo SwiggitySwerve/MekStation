@@ -77,8 +77,8 @@ describe.each(LEVELS)('longer heel on %s', (level) => {
     const [deep, front] = along(got.supports);
     expect(front).toBeCloseTo(back, 4);
     expect(deep).toBeCloseTo(back - 0.75, 4);
-    // Its rear face has the corners of the gun's back, less the center one
-    // of the fan, which the gun has and the outline does not need.
+    // Its rear face has every corner of the gun's back, the center of the
+    // fan included.
     const outline = corners(plain.weapons[0], back);
     const rear = corners(got.supports, deep);
     expect(outline).toHaveLength(9);

@@ -58,6 +58,7 @@ import {
   MechPartMaterial as M,
   type MechPartGroup,
 } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { prepareBody } from './gallery/prepare';
 import type { IGalleryRoster } from './gallery/rosters';
@@ -94,9 +95,9 @@ export interface ISizedVariant {
   /** What the gallery's own check of the drawn variant found at each level.
    * It alone sees guns that run into something. */
   readonly issues?: Readonly<Partial<Record<MountLevel, readonly string[]>>>;
-  /** The variant has a hand fit which this check cannot replay, so only the
-   * gallery knows which of its guns lack a place. */
-  readonly handFit?: boolean;
+  /** The guns a hand fit holds, by instance. This check cannot replay the
+   * fit, so only the gallery knows whether one of them lacks a place. */
+  readonly handFitted?: readonly string[];
 }
 
 export interface IStockRow extends ISizedVariant {
@@ -226,7 +227,7 @@ function inspect({
   tonnage,
   withheld = [],
   issues,
-  handFit,
+  handFitted = [],
 }: ISizedVariant): { faults: IFault[]; wrong: string[] } {
   const faults = new Map<string, IFault>();
   const wrong = new Set<string>();
@@ -277,7 +278,7 @@ function inspect({
     for (const mount of guns)
       if (
         found.includes('missing:' + mount.instanceId) ||
-        (!handFit && !placed.has(mount.instanceId))
+        !(placed.has(mount.instanceId) || handFitted.includes(mount.instanceId))
       )
         fault(
           mount.instanceId,
@@ -291,7 +292,13 @@ function inspect({
         .filter((p) => p.hardpointId === seatId)
         .map((p) => p.instanceId);
     for (const issue of found) {
-      if (issue.startsWith(StockGapKind.Missing + ':')) continue;
+      const missing = StockGapKind.Missing + ':';
+      if (issue.startsWith(missing)) {
+        // A gun the unit data no longer has means an old record.
+        if (!guns.some((m) => missing + m.instanceId === issue))
+          wrong.add(`${variant}: ${issue} at ${level} names no stock gun`);
+        continue;
+      }
       const kind = CONTACT_KINDS.find((k) => issue.startsWith(k + ':'));
       if (!kind) {
         // A gun that floats, for one, is a fault which no list excuses.
@@ -493,8 +500,18 @@ export function movedLines(
 
 type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
 
-/** Hand fits which hold a gun the table has no seat for. */
-const HAND_FITS = ['armLaunchers', 'forearmPods'] as const;
+/** The arm launchers which a hand fit holds where the table has no seat. */
+function handFitted(variant: GalleryRecord['variants'][number]): string[] {
+  const arms = [
+    ...(variant.armLaunchers ? [L.LEFT_ARM, L.RIGHT_ARM] : []),
+    ...(variant.forearmPods?.studio.seats.map((s) => s.location) ?? []),
+  ];
+  return variant.weapons
+    .filter(
+      (w) => isLauncherStyle(w.style) && arms.some((l) => l === w.location),
+    )
+    .map((w) => w.instanceId);
+}
 
 /** The variants of one gallery record, without their loadouts. */
 export const recordRows = (record: GalleryRecord): RosterlessRow[] =>
@@ -507,7 +524,7 @@ export const recordRows = (record: GalleryRecord): RosterlessRow[] =>
       boardTable: record.levels.board.table,
       tonnage: record.tonnage,
       issues: { studio, board },
-      handFit: HAND_FITS.some((fit) => variant[fit]),
+      handFitted: handFitted(variant),
       shown: { unresolved, warnings },
     };
   });

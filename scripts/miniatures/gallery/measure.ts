@@ -611,7 +611,8 @@ export async function measureLevel(
     points ? mergePoints(finalized, points, level) : finalized,
     handed,
   );
-  // Added points and plates are hardware the checks above did not see.
+  // Added points and plates are hardware the checks above did not see, so the
+  // stock variants are checked again. The probe and custom guns are not.
   if (table !== finalized) {
     const merged = createGalleryVerifier(handed, table, level, body.tonnage);
     loadouts.forEach((row, i) => (stockIssues[i] = merged.checkLoadout(row)));

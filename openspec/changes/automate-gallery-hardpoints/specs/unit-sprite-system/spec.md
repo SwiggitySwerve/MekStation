@@ -308,7 +308,7 @@ Where the drawn gun is wider than the armor under it and corners of its back wou
 
 #### Scenario: A gun wider than the plate
 
-- **WHEN** a seat stores a heel depth and holds one gun
+- **WHEN** a seat stores a heel depth and holds the stock gun it was measured with
 - **THEN** every corner of the back of what is drawn there SHALL lie inside the armor, and the heel SHALL NOT come out elsewhere on the body or reach past the gun's outline
 
 ### Requirement: Size rules keep the viewer boundary and approved pack files

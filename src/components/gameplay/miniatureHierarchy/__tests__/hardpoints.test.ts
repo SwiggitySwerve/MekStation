@@ -127,6 +127,16 @@ describe('hardpoints', () => {
     [{ points: [0, 1, 0, 1, 1, 0, 0, 1, NaN], triangles: [0, 1, 2] }, false],
     [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1, 3] }, false],
     [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1] }, false],
+    [{ points: [], triangles: [] }, false],
+    [{ points: [0, 1, 0], triangles: [0, 0, 0] }, false],
+    // A sliver beside a real triangle, as sculpted faces have them.
+    [
+      {
+        points: [0, 1, 0, 1, 1, 0, 0, 1, 1, 2, 1, 0],
+        triangles: [0, 1, 2, 0, 1, 3],
+      },
+      true,
+    ],
   ])('takes %j as a cover plate: %s', (coverPlate, valid) => {
     const table = validPreparedTable();
     const [seat, ...rest] = table.hardpoints;

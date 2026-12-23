@@ -453,10 +453,19 @@ describe("what the gallery's own check found", () => {
     ]);
     const three = { ...row([gun('a'), gun('c')]), issues: both([]) };
     expect(weaponSizeReport([three], []).found).toHaveLength(1);
-    // Only a hand fit, which this check cannot replay, holds a second gun.
-    expect(weaponSizeReport([{ ...three, handFit: true }], []).found).toEqual(
-      [],
-    );
+    // Only a hand fit, which this check cannot replay, holds a second gun,
+    // and it excuses that gun alone.
+    const lost = (id: string) =>
+      weaponSizeReport([{ ...three, handFitted: [id] }], []).found;
+    expect(lost('c')).toEqual([]);
+    expect(lost('a')).toHaveLength(1);
+  });
+
+  it('fails on a record that misses a gun the unit does not have', () => {
+    expect(report(both(['missing:gone'])).failures).toEqual([
+      expect.stringContaining('missing:gone at board names no stock gun'),
+      expect.stringContaining('missing:gone at studio names no stock gun'),
+    ]);
   });
 
   it.each(['floating:arm[0]', 'cross-group:arm', 'placement:a@arm'])(

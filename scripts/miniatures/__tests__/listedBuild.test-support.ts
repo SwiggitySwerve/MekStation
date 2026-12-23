@@ -13,12 +13,15 @@ type Measured = Pick<
   'record' | 'stockIssues'
 >;
 
-/** `stockIds` name the loadouts in the order they were measured. */
+/** `stockIds` name the loadouts in the order they were measured. A level
+ * alone doesn't know the tools of the print, which are fitted later: `tools`
+ * names each one that the whole record confirms. */
 export async function expectListedBuild(
   modelId: string,
   tonnage: number,
   stockIds: readonly string[],
   { record, stockIssues }: Measured,
+  tools: readonly string[] = [],
 ): Promise<void> {
   expect(stockIssues).toHaveLength(stockIds.length);
   const build = {
@@ -36,9 +39,17 @@ export async function expectListedBuild(
       tonnage,
       // One table stands for both levels here.
       issues: { studio: stockIssues[i], board: stockIssues[i] },
-      // Tools are fitted after the levels: only a whole record knows them.
-      shown: { unresolved: [], warnings: [] },
     })),
   );
-  expect(weaponSizeReport(rows, listedGaps(build)).failures).toEqual([]);
+  const found = new Set<string>();
+  const drawn = rows.map((row) => ({
+    ...row,
+    withheld: row.withheld?.filter(({ instanceId }) => {
+      const tool = tools.includes(instanceId);
+      if (tool) found.add(instanceId);
+      return !tool;
+    }),
+  }));
+  expect(Array.from(found).sort()).toEqual([...tools].sort());
+  expect(weaponSizeReport(drawn, listedGaps(build)).failures).toEqual([]);
 }
