@@ -203,7 +203,7 @@ jest.mock('../PilotRepository', () => ({
   },
 }));
 
-import { getAllSPAs, getPurchasableSPAs } from '@/lib/spa';
+import { getAllSPAs, getPurchasableSPAs, isOfferedSPA } from '@/lib/spa';
 
 // Import AFTER mock so PilotService binds to it.
 import { PilotService, resetPilotService } from '../PilotService';
@@ -227,16 +227,17 @@ function makePilot(startingXp: number): IPilot {
 function getCheapPurchasable() {
   return getPurchasableSPAs()
     .filter((s) => s.xpCost !== null && s.xpCost > 0 && !s.isOriginOnly)
+    .filter((s) => isOfferedSPA(s) && !s.requiresDesignation)
     .sort((a, b) => (a.xpCost ?? 0) - (b.xpCost ?? 0))[0];
 }
 
 function getOriginOnly() {
-  return getAllSPAs().find((s) => s.isOriginOnly);
+  return getAllSPAs().find((s) => s.isOriginOnly && isOfferedSPA(s));
 }
 
 function getFlaw() {
   return getAllSPAs().find(
-    (s) => s.isFlaw && s.xpCost !== null && s.xpCost < 0,
+    (s) => s.isFlaw && s.xpCost !== null && s.xpCost < 0 && isOfferedSPA(s),
   );
 }
 
@@ -245,6 +246,28 @@ beforeEach(() => {
   idCounter = 0;
   jest.clearAllMocks();
   mockRepo.isInCreation.mockReturnValue(false);
+});
+
+describe('PilotService.createRandom', () => {
+  it('never rolls an ability no battle can run yet', () => {
+    const service = new PilotService();
+    for (let step = 0; step < 100; step++) {
+      const rolls = [0, step / 100];
+      service.createRandom(
+        { name: `Random ${step}` },
+        () => rolls.shift() ?? 0,
+        { gunnery: 4, piloting: 5 },
+      );
+    }
+
+    const rolled = Array.from(mockPilots.values()).flatMap((pilot) =>
+      pilot.abilities.map((ability) => ability.abilityId),
+    );
+    expect(rolled.length).toBeGreaterThan(0);
+    expect(
+      getAllSPAs().filter((s) => rolled.includes(s.id) && !isOfferedSPA(s)),
+    ).toEqual([]);
+  });
 });
 
 // =============================================================================

@@ -7,7 +7,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
-import { type IUnitDamageState, resolveDamage } from '../../damage';
+import { type IUnitDamageState, resolveDamage } from '..';
 
 const engineSlots = (count: number, destroyed = 0) =>
   Array.from({ length: count }, (_, slotIndex) => ({

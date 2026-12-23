@@ -10,6 +10,7 @@ import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegalit
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
+import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -143,6 +144,7 @@ export function projectAIUnit(
       : {}),
     ...(unit.isEvading === true ? { isEvading: true } : {}),
     abilities: unit.abilities,
+    ...(pilotMovementFacts(unit).animalMimicGait && { animalMimicGait: true }),
     estimatedShotContext: {
       attackerState,
       targetState,

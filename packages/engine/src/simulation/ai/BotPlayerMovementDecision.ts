@@ -139,16 +139,17 @@ export function resolveAIMoveTurnOptions(
 export function resolveBotMovementCostContext(
   movementType: MovementType,
   capability: IMovementCapability,
-  unit: Pick<IAIUnitState, 'abilities'>,
+  unit: Pick<IAIUnitState, 'abilities' | 'animalMimicGait'>,
   movementContext?: IMovementCostContext,
 ): IMovementCostContext {
   return resolveMovementCostContextForCapability(
     movementType,
     capability,
     movementContext,
-    unit.abilities !== undefined
-      ? { pilotAbilities: unit.abilities }
-      : undefined,
+    {
+      pilotAbilities: unit.abilities,
+      animalMimicGait: unit.animalMimicGait,
+    },
   );
 }
 

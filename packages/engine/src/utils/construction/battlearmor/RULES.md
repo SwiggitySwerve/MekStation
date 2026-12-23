@@ -119,7 +119,7 @@ decides: 60 pinned Leg-motion suits list `BAJumpJet` and 12 Jump-motion suits
 with 0 jump MP do too. `BLKBattleArmorFile.java:170-190` also adds the movement
 item when the file omits it; no pinned source does, so that is not modelled.
 
-The visited-name table lives in `scripts/__tests__/unit-bv-ba-terms.test.ts`:
+The visited-name table lives in `scripts/unit-parity/__tests__/unit-bv-ba-terms.test.ts`:
 every misc name the 1,188 pinned sources reach, plus `Mine`, with the `MiscType.java` /
 `ArmorType.java` line of its internal name and flags and its `misc.bv`. The test
 derives which names the probe visits from those flags and the list at

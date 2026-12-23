@@ -39,6 +39,7 @@ export type ICreatePSRTriggeredEventInput =
       readonly basePilotingSkill?: number;
       readonly reasonCode?: PSRTrigger;
       readonly fallDrop?: IFallDrop;
+      readonly terrainLevel?: number;
     };
 
 type PSRResolvedEventArgs = [
@@ -82,6 +83,9 @@ export function createPSRTriggeredEvent(
       : {}),
     ...(input.reasonCode !== undefined ? { reasonCode: input.reasonCode } : {}),
     ...(input.fallDrop !== undefined ? { fallDrop: input.fallDrop } : {}),
+    ...(input.terrainLevel !== undefined
+      ? { terrainLevel: input.terrainLevel }
+      : {}),
     ...projectPsrTriggerTarget(input),
   };
 

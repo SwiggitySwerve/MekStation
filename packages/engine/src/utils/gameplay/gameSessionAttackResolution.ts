@@ -45,6 +45,7 @@ import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { sessionCombatState } from './unitRosterTypes';
 
 /** Optional live installation identities for old games without a complete manifest. */
@@ -216,7 +217,12 @@ function processDeclaration(
     if (firesOnMiss) spendRound?.();
 
     const weaponToHitNumber = weaponData.toHitNumber ?? toHitNumber;
-    const attackRoll = diceRoller();
+    const attackRoll = rollSkillCheck(
+      diceRoller,
+      hasGunneryAptitude(
+        currentSession.currentState.units[attackerId]?.abilities,
+      ),
+    );
     let hit = attackRoll.total >= weaponToHitNumber;
 
     // Spotter-liveness mid-resolution re-check bound to this specific

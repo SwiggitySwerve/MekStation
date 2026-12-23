@@ -32,6 +32,7 @@ import { getClusterSizeForWeapon } from '../clusterWeapons/weaponSizes';
 import {
   getATMClusterBonus,
   getMRMClusterModifier,
+  getPilotClusterModifier,
 } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
 import { damageAtRange } from './rangeDamage';
@@ -179,6 +180,7 @@ function resolveClusterSize(weapon: IWeapon): number | null {
 function clusterProfile(
   weapon: IWeapon,
   range?: number,
+  pilot?: IExpectedDamageOptions['pilot'],
 ): {
   rackSize: number;
   modifier: number;
@@ -195,7 +197,15 @@ function clusterProfile(
           weaponTypeText(weapon.id, weapon.name),
           weapon.hasApollo,
         ) +
-        getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}),
+        getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}) +
+        getPilotClusterModifier({
+          ...pilot,
+          weaponId: weapon.id,
+          weaponName: weapon.name,
+          range,
+          shortRange: weapon.shortRange,
+          mediumRange: weapon.mediumRange,
+        }),
       perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
       allHitDamage: weapon.damage,
     };
@@ -281,6 +291,11 @@ export interface IExpectedDamageOptions {
   readonly remainingShots?: number;
   /** Hexes to the target; some weapons lose damage or hits with it. */
   readonly range?: number;
+  /** Abilities of the firing pilot that move the cluster roll. */
+  readonly pilot?: {
+    readonly abilities?: readonly string[];
+    readonly designatedClusterWeaponType?: string;
+  };
 }
 
 /**
@@ -310,7 +325,7 @@ export function expectedDamage(
   }
 
   const damage = damageAtRange(weapon.name, weapon.damage, options.range);
-  const cluster = clusterProfile(weapon, options.range);
+  const cluster = clusterProfile(weapon, options.range, options.pilot);
 
   if (cluster !== null) {
     if (isStreak(weapon)) {
@@ -359,7 +374,7 @@ export function damageVariance(
   }
 
   const damage = damageAtRange(weapon.name, weapon.damage, options.range);
-  const cluster = clusterProfile(weapon, options.range);
+  const cluster = clusterProfile(weapon, options.range, options.pilot);
 
   if (cluster !== null && !isStreak(weapon)) {
     const meanHits = expectedClusterHitsForSize(
@@ -402,8 +417,10 @@ export interface IClusterHitStats {
 export function clusterHitStats(
   weapon: IWeapon,
   range?: number,
+  pilot?: IExpectedDamageOptions['pilot'],
 ): IClusterHitStats {
-  const { rackSize = null, modifier = 0 } = clusterProfile(weapon, range) ?? {};
+  const { rackSize = null, modifier = 0 } =
+    clusterProfile(weapon, range, pilot) ?? {};
   if (rackSize === null || isStreak(weapon)) {
     if (isStreak(weapon) && rackSize !== null) {
       // Streak: all missiles hit on a lock — mean = rackSize, stddev = 0.

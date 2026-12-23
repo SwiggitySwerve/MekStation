@@ -26,7 +26,6 @@ on:
       - 'tsconfig.json'
       - 'scripts/next/**'
       - 'scripts/lib/package-roots.cjs'
-      - 'scripts/hydrate-next-standalone-multiplayer-server.mjs'
       - 'scripts/ci/check-server-runtime.mjs'
       - 'scripts/ci/runner-drift.mjs'
       - 'config/ci/runner-drift.json'

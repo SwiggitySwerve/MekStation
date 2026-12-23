@@ -13,6 +13,7 @@ export function expectedDamageForProjection(
   availableWeaponImpacts: readonly ICombatWeaponImpact[],
   weaponRangeOptions: readonly ICombatWeaponRangeOption[],
   fallbackToHitNumber: number | undefined,
+  aptitude = false,
 ): number | undefined {
   const expectedDamageByWeaponId = new Map(
     weaponRangeOptions.flatMap((option) =>
@@ -37,6 +38,6 @@ export function expectedDamageForProjection(
   if (fallbackToHitNumber === undefined) return undefined;
   return roundExpectedDamage(
     availableWeaponImpacts.reduce((sum, impact) => sum + impact.damage, 0) *
-      (getTwoD6HitProbability(fallbackToHitNumber) / 100),
+      (getTwoD6HitProbability(fallbackToHitNumber, aptitude) / 100),
   );
 }

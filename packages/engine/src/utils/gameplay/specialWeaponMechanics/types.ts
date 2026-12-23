@@ -67,10 +67,8 @@ export interface IClusterModifiers {
   readonly narcBonus: number;
   /** Low Profile target penalty (-4) */
   readonly lowProfilePenalty: number;
-  /** Sandblaster SPA bonus (+4/+3/+2 by range on designated weapons) */
-  readonly sandblasterBonus: number;
-  /** Cluster Hitter SPA bonus (+1) */
-  readonly clusterHitterBonus: number;
+  /** The firing pilot's one cluster ability (`getPilotClusterModifier`). */
+  readonly pilotBonus: number;
   /** MRM penalty (-1) */
   readonly mrmPenalty: number;
   /** ATM self-guidance (+2) */

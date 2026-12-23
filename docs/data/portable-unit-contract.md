@@ -150,7 +150,7 @@ the generated constant. Other majors and malformed versions fail before migratio
 no historical major-zero protocol is invented.
 
 There is one committed [example per family](examples/). Regenerate with
-`node --import tsx scripts/generate-portable-unit-examples.ts`; `--check` refuses
+`node --import tsx scripts/schema/generate-portable-unit-examples.ts`; `--check` refuses
 drift. The six editable examples pass through their production family serializers;
 the read-only capital example uses validated document serialization. Examples
 validate and round-trip through the portable boundary. Stable fixture mount IDs

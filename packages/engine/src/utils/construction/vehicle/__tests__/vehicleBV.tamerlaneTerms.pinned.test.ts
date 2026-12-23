@@ -1,7 +1,7 @@
 import {
   buildDeltaReport,
   JavaReference,
-} from '../../../../../../../scripts/unit-bv-parity';
+} from '../../../../../../../scripts/unit-parity/unit-bv-parity';
 import { calculateBattleValueForUnit } from '../../battleValueCalculations';
 import { contractUnitToBVUnit } from '../../contractBVUnitAdapter';
 

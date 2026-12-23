@@ -11,7 +11,8 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   {
     id: 'ei_implant',
     displayName: 'EI Implant',
-    description: 'Legacy Clan Enhanced Imaging system.',
+    description:
+      "Clan Enhanced Imaging: -1 on physical attacks and on a Mek's piloting rolls, and less darkness penalty. A hit on internal structure wounds the pilot on a 2D6 roll under 7.",
     category: 'bioware',
     source: 'Legacy',
     xpCost: null,
@@ -59,13 +60,15 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'weathered',
+    missingSystem: 'weather_light',
     displayName: 'Weathered',
-    description: 'Ignore weather-related gunnery penalties.',
+    description: '-1 to-hit when weather makes a shot harder.',
     source: 'Unofficial',
     pipelines: ['to-hit'],
   }),
   support({
     id: 'allweather',
+    missingSystem: 'weather_light',
     displayName: 'All Weather',
     description: 'Ignore weather-related PSR penalties.',
     source: 'Unofficial',
@@ -73,13 +76,15 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'blind_fighter',
+    missingSystem: 'weather_light',
     displayName: 'Blind Fighter',
-    description: 'Ignore darkness-related gunnery penalties.',
+    description: '-1 to-hit when darkness makes a shot harder.',
     source: 'Unofficial',
     pipelines: ['to-hit'],
   }),
   support({
     id: 'sensor_geek',
+    missingSystem: 'sensors',
     displayName: 'Sensor Geek',
     description: '-2 bonus on sensor detection checks.',
     source: 'Unofficial',

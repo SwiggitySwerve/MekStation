@@ -47,8 +47,8 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
     selectedMode: clusterMode,
     d6Roller: sequenceD6Roller(4, 4),
     clusterContext: {
-      sandblasterSPA: true,
-      designatedWeaponType: 'LB 10-X AC',
+      attackerAbilities: ['sandblaster'],
+      designatedClusterWeaponType: 'LB 10-X AC',
       attackRange: 6,
     },
   });
@@ -72,7 +72,7 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
     attackerWeapons: [lbx],
     attackerStateOverride: {
       abilities: ['sandblaster'],
-      designatedWeaponType: 'LB 10-X AC',
+      designatedClusterWeaponType: 'LB 10-X AC',
       gunnery: 0,
     },
     targetPosition: { q: 6, r: 0 },

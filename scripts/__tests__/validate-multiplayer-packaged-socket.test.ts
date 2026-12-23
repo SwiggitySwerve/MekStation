@@ -3,7 +3,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-const script = path.resolve('scripts/validate-multiplayer-packaged-socket.mjs');
+const script = path.resolve(
+  'scripts/server/validate-multiplayer-packaged-socket.mjs',
+);
 // server.js and the CommonJS modules it needs before it loads Next.
 const SERVER_FILES = [
   'server.js',

@@ -32,6 +32,7 @@ import {
   withPendingConversionProjection,
 } from './conversionAccounting';
 import { resolveMovementCostContextForCapability } from './costContext';
+import { pilotMovementFacts } from './costContext';
 import {
   groundTurnRulesForUnit,
   type IGroundTurnRules,
@@ -198,7 +199,7 @@ export function withSingleStepForwardLateralEnvelopeHexes(
     {
       environmentalConditions: ruleOptions.environmentalConditions,
       optionalRules: ruleOptions.optionalRules,
-      pilotAbilities: unit.abilities,
+      ...pilotMovementFacts(unit),
       lateralShiftUnit: lateralShiftUnitContextForUnit(unit, capability),
     },
   );

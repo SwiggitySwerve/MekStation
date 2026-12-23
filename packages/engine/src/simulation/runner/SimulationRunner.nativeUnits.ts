@@ -172,6 +172,7 @@ export function tryResolveNativeRunnerHit(
     weaponId: options.weaponId,
     weaponData,
     targetState,
+    attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
     attackDirection: options.firingArc,

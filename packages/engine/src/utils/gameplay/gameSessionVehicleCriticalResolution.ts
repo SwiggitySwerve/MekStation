@@ -52,6 +52,8 @@ interface IVehicleCriticalDispatchInput {
   readonly damageResult: IVehicleResolveDamageResult;
   readonly targetState: IUnitGameState;
   readonly d6Roller: D6Roller;
+  /** The shooter's bonus to the critical roll (Human TRO). */
+  readonly rollBonus?: number;
 }
 
 interface IVehicleCriticalDispatchResult {
@@ -111,7 +113,9 @@ function resolveOneVehicleCritical(
     EngineType.STANDARD;
   const hasAmmo = hasExplosiveAmmoForVehicle(unit.ammoState);
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
-    rollModifier: hardenedCriticalModifier(hit, unit.armorTypeByLocation),
+    rollModifier:
+      hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
+      (input.rollBonus ?? 0),
     location: input.location,
     motionType: state.motionType,
     engineType,

@@ -3,6 +3,9 @@
  * that backs the picker's per-kind option lists.
  */
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { getSPADefinition } from '@/lib/spa';
@@ -11,6 +14,7 @@ import {
   getOptionsForKind,
   isDeferredDesignationType,
 } from '@/lib/spa/designation/getDesignationOptions';
+import { isSameWeaponType } from '@/utils/gameplay/spaModifiers/weaponSpecialists';
 
 describe('getOptionsForKind', () => {
   it('returns the weapon type list with canonical slug values', () => {
@@ -27,20 +31,20 @@ describe('getOptionsForKind', () => {
     expect(ml?.label).toBe('Medium Laser');
   });
 
-  it('returns the four canonical weapon categories', () => {
+  // MegaMek has no physical gunnery specialization.
+  it('returns the three weapon categories', () => {
     const set = getOptionsForKind('weapon_category');
     expect(set.options.map((o) => o.value)).toEqual([
       'energy',
       'ballistic',
       'missile',
-      'physical',
     ]);
   });
 
-  it('returns all four range brackets', () => {
+  // Range Master swaps a bracket with short range, so short is no choice.
+  it('returns the range brackets beyond short', () => {
     const set = getOptionsForKind('range_bracket');
     expect(set.options.map((o) => o.value)).toEqual([
-      'short',
       'medium',
       'long',
       'extreme',
@@ -65,6 +69,27 @@ describe('getOptionsForKind', () => {
   it('returns the placeholder skill list', () => {
     const set = getOptionsForKind('skill');
     expect(set.options.length).toBe(2);
+  });
+});
+
+describe('weapon type picks', () => {
+  it('each name a weapon of the equipment catalog', () => {
+    const folder = join(
+      process.cwd(),
+      'public/data/equipment/official/weapons',
+    );
+    const names = readdirSync(folder).flatMap((file) => {
+      const { items } = JSON.parse(
+        readFileSync(join(folder, file), 'utf8'),
+      ) as {
+        items?: readonly { name: string }[];
+      };
+      return (items ?? []).map(({ name }) => name);
+    });
+    const unmatched = getOptionsForKind('weapon_type').options.filter(
+      ({ label }) => !names.some((name) => isSameWeaponType(label, name)),
+    );
+    expect(unmatched).toEqual([]);
   });
 });
 
@@ -98,7 +123,7 @@ describe('getDesignationOptions(spa)', () => {
     expect(rm).toBeDefined();
     const set = getDesignationOptions(rm as ISPADefinition);
     expect(set.kind).toBe('range_bracket');
-    expect(set.options.length).toBe(4);
+    expect(set.options.length).toBe(3);
   });
 
   it('returns the weapon_category list for Gunnery Specialization', () => {
@@ -106,7 +131,7 @@ describe('getDesignationOptions(spa)', () => {
     expect(gs).toBeDefined();
     const set = getDesignationOptions(gs as ISPADefinition);
     expect(set.kind).toBe('weapon_category');
-    expect(set.options.length).toBe(4);
+    expect(set.options.length).toBe(3);
   });
 
   it('returns MegaMek runtime-consumed environment choices for Environmental Specialist', () => {

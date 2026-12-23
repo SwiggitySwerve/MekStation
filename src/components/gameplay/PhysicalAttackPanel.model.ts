@@ -276,6 +276,7 @@ export function buildPhysicalAttackForecastInput({
     attackerTonnage,
     targetTonnage,
     pilotingSkill: selected.unit.piloting,
+    pilotAbilities: selected.state.abilities,
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
     limb: physicalAttackPlan.limb ?? undefined,

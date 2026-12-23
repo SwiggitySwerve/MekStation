@@ -47,7 +47,6 @@ docs
 !README.md
 
 # Development files
-scripts/analysis
 scripts/unit-conversion
 scripts/unit-sources
 scripts/java-reference

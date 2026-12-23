@@ -399,6 +399,7 @@ function buildPilotEnvironmentFields(
   const { attackerState, context, session } = options;
   return {
     pilotAbilities: context.pilotAbilities ?? attackerState.abilities,
+    neuralInterfaceActive: attackerState.neuralInterfaceActive,
     unitQuirks: context.unitQuirks ?? attackerState.unitQuirks,
     designatedEnvironment:
       context.designatedEnvironment ?? attackerState.designatedEnvironment,

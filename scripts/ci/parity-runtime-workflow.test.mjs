@@ -123,8 +123,11 @@ test('each measure maps to its port entry, which gets --family, and a missing en
   // One way to pass the family: the input, through env.
   assert.equal(step.env.FAMILY, '${{ inputs.family }}');
   assert.equal(step.env.ENTRY_FLAGS, undefined);
-  assert.match(run, /load\) entry=scripts\/runtime-path-bv\/run\.mjs/);
-  assert.match(run, /reopen\) entry=scripts\/runtime-roundtrip\/run\.mjs/);
+  assert.match(run, /load\) entry=scripts\/runtime-parity\/path-bv\/run\.mjs/);
+  assert.match(
+    run,
+    /reopen\) entry=scripts\/runtime-parity\/roundtrip\/run\.mjs/,
+  );
   assert.match(run, /if \[ ! -f "\$entry" \]; then[\s\S]*exit 1/);
   assert.match(
     run,
@@ -135,10 +138,13 @@ test('each measure maps to its port entry, which gets --family, and a missing en
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-census-step-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(root, 'bin'));
-  fs.mkdirSync(path.join(root, 'scripts/runtime-path-bv'), {
+  fs.mkdirSync(path.join(root, 'scripts/runtime-parity/path-bv'), {
     recursive: true,
   });
-  fs.writeFileSync(path.join(root, 'scripts/runtime-path-bv/run.mjs'), '');
+  fs.writeFileSync(
+    path.join(root, 'scripts/runtime-parity/path-bv/run.mjs'),
+    '',
+  );
   fs.writeFileSync(
     path.join(root, 'bin/node'),
     '#!/bin/sh\nif [ "$1" = "--version" ]; then echo v22; exit 0; fi\nprintf "%s\\n" "$@" > "$PARITY_RUNTIME_OUTPUT/args"\n',
@@ -165,7 +171,7 @@ test('each measure maps to its port entry, which gets --family, and a missing en
     assert.deepEqual(
       fs.readFileSync(path.join(out, 'args'), 'utf8').split('\n').slice(0, -1),
       [
-        'scripts/runtime-path-bv/run.mjs',
+        'scripts/runtime-parity/path-bv/run.mjs',
         '--out',
         out,
         '--family',
@@ -244,7 +250,7 @@ test('gate runs after census and retrieval, and preserves pass/regression/fail-c
   assert.equal(gate.env.FAMILY, '${{ inputs.family }}');
   assert.match(
     gate.run,
-    /node scripts\/lib\/runtime-parity\/gate\.mjs --family "\$FAMILY" --measure "\$MEASURE"/,
+    /node scripts\/runtime-parity\/shared\/gate\.mjs --family "\$FAMILY" --measure "\$MEASURE"/,
   );
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'runtime-gate-step-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

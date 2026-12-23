@@ -17,7 +17,7 @@ the global native type. Existing donor-tonnage payloads remain unchanged.
 Old documents without this map retain global structure behavior. Do not infer
 donor types from critical slots or rewrite old saves/catalogs. The unit JSON
 Schema owns canonical structure and location identities; generated Zod is
-produced by `scripts/generate-zod-schemas.mjs`.
+produced by `scripts/schema/generate-zod-schemas.mjs`.
 
 # Numeric fields
 

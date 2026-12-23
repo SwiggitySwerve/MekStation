@@ -604,7 +604,7 @@ describe('pilots', () => {
           (await call(route as Route, 'POST', { id: pilotId })).status,
         ).toBe(200);
       const ability = await call(abilityHandler, 'POST', { id: pilotId }, {});
-      expect(ability.json.error).toBe('Missing abilityId or spaId in body');
+      expect(ability.json.error).toBe('Missing spaId in request body');
     }
     const deleted = await call(pilotHandler, 'DELETE', {
       id: headlessPilot,

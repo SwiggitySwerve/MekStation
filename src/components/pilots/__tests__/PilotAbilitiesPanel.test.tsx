@@ -17,7 +17,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
 
-import { getAllSPAs } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
 import { PilotStatus, PilotType } from '@/types/pilot';
 
 // =============================================================================
@@ -115,7 +115,7 @@ describe('PilotAbilitiesPanel', () => {
     'disables an owned SPA with ample remaining XP (creation flow: %s)',
     (isCreationFlow) => {
       const owned: IPilotAbilityRef = {
-        abilityId: 'foot_cav',
+        abilityId: 'maneuvering_ace',
         acquiredDate: new Date().toISOString(),
         xpSpent: 15,
       };
@@ -127,7 +127,7 @@ describe('PilotAbilitiesPanel', () => {
       );
       fireEvent.click(screen.getByTestId('add-ability-btn'));
 
-      const ownedRow = screen.getByTestId('spa-item-foot_cav');
+      const ownedRow = screen.getByTestId('spa-item-maneuvering_ace');
       expect(ownedRow).toBeVisible();
       const ownedAction = within(ownedRow).getByRole('button', {
         name: 'Already owned',
@@ -163,7 +163,9 @@ describe('PilotAbilitiesPanel', () => {
   });
 
   it('offers flaws and origin-only abilities only while the pilot is being created', () => {
-    const creationOnly = getAllSPAs().filter((s) => s.isFlaw || s.isOriginOnly);
+    const creationOnly = getAllSPAs().filter(
+      (s) => (s.isFlaw || s.isOriginOnly) && isOfferedSPA(s),
+    );
     const offered = () =>
       creationOnly.filter((s) => screen.queryByTestId(`spa-item-${s.id}`));
     const pilot = makePilot({ xp: 1000 });
@@ -180,7 +182,7 @@ describe('PilotAbilitiesPanel', () => {
   it('retains the XP guard for paid abilities in the creation picker', () => {
     render(<PilotAbilitiesPanel pilot={makePilot()} isCreationFlow />);
     fireEvent.click(screen.getByTestId('add-ability-btn'));
-    const row = screen.getByTestId('spa-item-atow_combat_sense');
+    const row = screen.getByTestId('spa-item-aptitude_gunnery');
     fireEvent.click(within(row).getByRole('button', { name: 'Select' }));
 
     expect(mockPurchaseSPA).not.toHaveBeenCalled();
@@ -233,6 +235,38 @@ describe('PilotAbilitiesPanel', () => {
       });
     });
   });
+
+  it.each([
+    [
+      'golden_goose',
+      'Golden Goose',
+      'No effect in battle yet: the game has no bombing.',
+    ],
+    [
+      'marksman',
+      'Marksman',
+      'No effect in battle: this ability was removed from the game.',
+    ],
+  ])(
+    'tells the owner of %s that it does nothing and still removes it',
+    async (abilityId, name, note) => {
+      render(
+        <PilotAbilitiesPanel
+          pilot={makePilot({
+            abilities: [{ abilityId, acquiredDate: '2026-01-01' }],
+          })}
+          isCreationFlow
+        />,
+      );
+
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+      expect(screen.getByText(note)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /remove/i }));
+      await waitFor(() => {
+        expect(mockRemoveSPA).toHaveBeenCalledWith('pilot-test', abilityId);
+      });
+    },
+  );
 
   it('renders Remove disabled outside the creation flow', () => {
     const owned: IPilotAbilityRef = {

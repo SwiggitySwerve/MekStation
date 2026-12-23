@@ -81,8 +81,6 @@ cache. Reset clears both catalog contexts and the mapping caches.
 The critical-slot validator and full ammo audit retain their separate
 pattern-first policies, raw compatibleWeaponIds, overrides and filesystem data
 contract. Only their calls to this resolver's fallback observe the new context.
-`scripts/debug-bv.ts` has a distinct legacy name-based resolver reading a single
-ammunition.json file; it does not call this API and is not parity evidence.
 The equipment service and combat hydrator retain their different full-record
 and compatibility contracts. No duplicate normalizer or matching table is added.
 
@@ -133,7 +131,7 @@ earns no native ammo parity credit.
 Contextual loader lookup, exact mount semantics, full equipment/ammunition,
 complete source BV and production import/save/browser workflows remain open.
 
-After adding catalog records, run `node scripts/sync-equipment-index.mjs --write`
+After adding catalog records, run `node scripts/equipment-catalog/sync-equipment-index.mjs --write`
 and `--check` to regenerate and verify category counts. The existing weapon
 total counts ranged entries; physical weapons remain separately counted by the
 combat catalog contract. The generator preserves file paths and provenance.

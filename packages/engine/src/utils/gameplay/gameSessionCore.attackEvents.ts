@@ -26,11 +26,17 @@ function weaponAttackData(
   context: IDeclareAttackContext,
   toHit: IDeclaredAttackToHit,
 ): IWeaponAttackData[] {
+  const sandblaster =
+    context.session.currentState.units[context.attackerId]
+      ?.designatedClusterWeaponType;
   return context.weapons.map((weapon, index) => ({
     weaponId: weapon.weaponId,
     weaponName: weapon.weaponName,
     damage: weapon.damage,
     heat: weapon.heat,
+    ...(sandblaster
+      ? { shortRange: weapon.shortRange, mediumRange: weapon.mediumRange }
+      : {}),
     ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
     ...(weapon.mode && weapon.mode !== 'Direct' ? { mode: weapon.mode } : {}),
     ...toHit.weaponToHits?.[index],

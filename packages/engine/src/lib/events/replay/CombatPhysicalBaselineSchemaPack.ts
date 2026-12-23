@@ -168,6 +168,7 @@ const psrTriggeredDetails = {
   triggerSource: z.string(),
   basePilotingSkill: finiteNumber.optional(),
   reasonCode: psrTriggerSchema.optional(),
+  terrainLevel: finiteNumber.optional(),
   fallDrop: z
     .object({
       height: finiteNumber.optional(),
@@ -205,6 +206,17 @@ const COMBAT_PHYSICAL_PAYLOAD_SCHEMAS = {
       fallDamage: finiteNumber,
       newFacing: z.nativeEnum(Facing),
       pilotDamage: finiteNumber,
+      edgeRerolls: z
+        .array(
+          z
+            .object({
+              edgeTrigger: z.string(),
+              edgeSupersededLocation: z.string(),
+            })
+            .strict(),
+        )
+        .optional(),
+      edgePointsRemaining: finiteNumber.optional(),
       rolls: z.array(finiteNumber).optional(),
       location: z.string().optional(),
       reason: z.string().optional(),

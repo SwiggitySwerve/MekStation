@@ -53,6 +53,13 @@ if (isValidUnit(response.data)) {
 }
 ```
 
+### TypeScript setup
+
+- `tsconfig.json` is the shared base and must not extend another file, because the packaged server ships only that one. `scripts/tsconfig.json` and `scripts/tsconfig.test.json` extend it. `desktop/` is separate, with its own install, and is the only place where TypeScript writes the JavaScript we ship.
+- No project references: they need a build step and reject import cycles. No package-wide `index.ts`, which invites cycles and loads code nobody asked for.
+- `tsrs` is the check and `typescript7` verifies it; see [the side-check](../ci/tsrs-side-check.md). `typescript` (version 6) is here only because scripts and tests read source code with its JavaScript API.
+- Kept off on purpose: `noUnusedLocals` and `noUnusedParameters` (lint owns them), `erasableSyntaxOnly` (it bans enums), and `exactOptionalPropertyTypes` and `noPropertyAccessFromIndexSignature` (thousands of edits for few likely bugs).
+
 ## React Components
 
 ### Component Structure

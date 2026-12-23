@@ -53,6 +53,7 @@ import {
 } from './groundToGround';
 import { isRepresentedVehicleAttacker } from './hullDownRestrictions';
 import { losOptionsForEndpoints } from './lineOfSight.occupied';
+import { hasGunneryAptitude } from './naturalAptitude';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from './toHit';
 import {
@@ -347,6 +348,7 @@ function buildCombatRangeHex(
         availableWeaponState.availableWeaponImpacts,
         weaponRangeOptions,
         toHitProjection?.toHitNumber,
+        hasGunneryAptitude(combatState?.units[attacker.unitId]?.abilities),
       )
     : undefined;
   const lineOfSightBlocker = lineOfSightBlockerForLOS(los);

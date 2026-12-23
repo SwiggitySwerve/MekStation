@@ -55,6 +55,9 @@ const SOURCE = {
   designatedTargetId: 'pilot',
   designatedRangeBracket: 'pilot',
   designatedEnvironment: 'pilot',
+  pilotingWeather: 'scenario',
+  designatedClusterWeaponType: 'pilot',
+  designatedUnitType: 'pilot',
 
   ecmSuites: { unit: 'battlemechs/2-star-league/advanced/Dragoon AEM-01' },
   activeProbes: {

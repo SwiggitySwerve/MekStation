@@ -125,7 +125,6 @@ export const DESKTOP = [
   /^next\.config\.[^/]+$/,
   /^scripts\/next\//,
   /^scripts\/lib\/package-roots\.cjs$/,
-  /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^\.github\/workflows\/pr-checks\.yml$/,
   /^\.github\/actions\//,
 ];
@@ -144,7 +143,6 @@ const PACKAGING = [
   /^next\.config\.[^/]+$/,
   /^scripts\/next\//,
   /^scripts\/lib\/package-roots\.cjs$/,
-  /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
   /^scripts\/ci\/(package-contents\.mjs)$/,
@@ -194,7 +192,7 @@ const E2E = [/^e2e\//, /^playwright\.config\.[^/]+$/];
 // may introduce build tooling or inputs, so they must not silently skip it.
 const STORYBOOK_MAPPED = [...CODE, ...E2E, /^(docs|playtest)\//, /^[^/]+\.md$/];
 
-const COMBAT_SCRIPT = 'scripts/validate-combat-suite.mjs';
+const COMBAT_SCRIPT = 'scripts/qc/validate-combat-suite.mjs';
 const COMBAT_TEST_RE = new RegExp(
   `^\\s*'(${SOURCE_ROOT_PATTERN}/[^']+)',?$`,
   'gm',
@@ -216,7 +214,6 @@ export const CLOSURE_GATES = {
     },
     data: [
       /^scripts\/equipment-catalog\//,
-      /^scripts\/equipment-availability\//,
       /^public\/data\/(equipment|units)\//,
     ],
   },
@@ -240,7 +237,7 @@ export const CLOSURE_GATES = {
       /^public\/data\//,
       /^scripts\/unit-conversion\//,
       /^scripts\/equipment-catalog\//,
-      /^scripts\/validate-bv-[^/]*\.ts$/,
+      /^scripts\/validate-units\/validate-bv-[^/]*\.ts$/,
       /^src\/utils\/construction\/(validate-bv-[^/]*\.ts|capital-bv\.json)$/,
       /^config\/jest\//,
     ],

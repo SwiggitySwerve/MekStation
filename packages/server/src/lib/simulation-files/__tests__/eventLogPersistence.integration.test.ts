@@ -236,7 +236,7 @@ describe('add-always-on-event-log Phase 2 — eventLogPersistence', () => {
  * (no `<run-timestamp>/` segment, no legacy flat-layout writes).
  *
  * `writeSwarmEventLog` encapsulates that path so the caller
- * (`scripts/run-simulation.ts`) doesn't need to know the partition
+ * (`scripts/simulation/run-simulation.ts`) doesn't need to know the partition
  * convention. The tests below pin:
  *   - Path shape: `<cwd>/simulation-reports/swarm/<gameId>.jsonl`
  *   - 5-run swarm produces 5 sibling files in one directory

@@ -369,7 +369,7 @@ test('each packaging input turns the packaging gate on', () => {
     'scripts/next/deployment-files.mjs',
     'scripts/next/copy-directory.mjs',
     'scripts/next/runtime-packages.mjs',
-    'scripts/hydrate-next-standalone-multiplayer-server.mjs',
+    'scripts/next/hydrate-next-standalone-multiplayer-server.mjs',
     'scripts/mm-data/sync-browser-config.mjs',
     'config/mm-data-assets.json',
     'scripts/ci/package-contents.mjs',
