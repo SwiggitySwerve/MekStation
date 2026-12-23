@@ -16,8 +16,11 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBVArcs';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
+import { isOneShotMissileBVWeapon } from '@/utils/construction/equipmentBV/weaponHeat';
 export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
+import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
+import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking/weapons';
 import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
 import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
@@ -86,6 +89,13 @@ export function extractWeapons(
     // Custom/saved units list ammo bins and heat sinks in the same equipment
     // array as weapons; they are not weapons, so skip them without warning.
     if (isNonWeaponMount(sourceWeaponId)) continue;
+    // The Long Tom artillery piece resolves to the Long Tom Cannon, another
+    // gun (LongTom.java, not LongTomCannon.java). MegaMek fires the piece
+    // directly only at 7 to 17 hexes, with its own to-hit and area damage
+    // (ComputeToHitIsImpossible.java:1190-1201), which no battle here
+    // resolves. Its ammunition stays aboard.
+    if (/^is(?:primitive)?longtom(?:-registry)?(?::|$)/i.test(sourceWeaponId))
+      continue;
 
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
     const catalogData = getWeaponData(sourceWeaponId);
@@ -111,8 +121,12 @@ export function extractWeapons(
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
+      mountId: canonicalId,
       ammoWeaponType: data.id,
       ...torpedoMount(sourceWeaponId),
+      ...mountAmmoWeaponType(sourceWeaponId),
+      ...(isOneShotMissileBVWeapon(sourceWeaponId) &&
+        !isEnergyWeapon(data.name) && { isOneShot: true }),
       location,
       ...weaponMountArcsFromEquipment(item, unitData),
     });
@@ -129,6 +143,14 @@ export function extractWeapons(
         ),
       )
     : weapons;
+}
+
+/**
+ * The weapons as a battle unit carries them, without the two facts only the
+ * adapter reads: which mount of the unit file each is, and its one-shot mark.
+ */
+export function battleWeapons(weapons: readonly IWeapon[]): readonly IWeapon[] {
+  return weapons.map(({ mountId: _, isOneShot: __, ...weapon }) => weapon);
 }
 
 const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s:])|heat[-_\s]?sink/i;

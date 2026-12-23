@@ -108,9 +108,6 @@ const NO_AMMUNITION_RECORD =
 const FILE_LOST_THE_TYPE =
   /LRT|SRT|Torpedo|\((?:I-?)?OS\)|(?:\d|LRM|SRM)I?OS\b/i;
 
-/** The file calls its Primitive Prototype Autocannon an ordinary AC/10. */
-const ORION = 'Orion ON1-H: AC/10';
-
 it('feeds every ammunition weapon on a catalog BattleMech', () => {
   const dry = new Set<string>();
   for (const file of catalogUnitFiles(MECHS)) {
@@ -131,5 +128,5 @@ it('feeds every ammunition weapon on a catalog BattleMech', () => {
         dry.add(`${file.split('/').pop() ?? file}: ${weapon.name}`);
     }
   }
-  expect([...dry]).toEqual([ORION]);
+  expect([...dry]).toEqual([]);
 });

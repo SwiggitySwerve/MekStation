@@ -1,5 +1,7 @@
 import type { IAmmoSlotState } from '@/types/gameplay';
 
+import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
+
 import { roundsPerShot } from '../clusterWeapons/missileRack';
 import { drawsFromBin, isInfernoBin } from './state';
 
@@ -28,6 +30,9 @@ export function explosionDamagePerRound(
   }
   // A missile explodes for its usual 2 points (AmmoMounted.java:89-131).
   if (isInfernoBin(bin)) return 2;
+  // A Long Tom shell is 25 points whether or not a gun aboard can fire it
+  // (AmmoType.java:4175-4195, AmmoMounted.java:89-131).
+  if (getNativeAmmoBVGroup(bin.weaponType) === 'LONG_TOM:25') return 25;
   const weapon = weapons.find((candidate) => drawsFromBin(candidate, bin));
   if (!weapon || !(weapon.damage > 0)) return undefined;
   return weapon.damage / roundsPerShot(weapon.id, weapon.name);

@@ -152,14 +152,16 @@ export function battle(
         emitDesignatorMarkerApplied({
           gameId: s.id,
           events,
-          turn: 1,
-          unitId: 'e1',
-          targetId: 'p2',
-          weaponId: 'inarc',
-          marker: 'inarc',
-          podType: 'ecm',
-          persistent: true,
-          teamId: GameSide.Opponent,
+          payload: {
+            turn: 1,
+            attackerId: 'e1',
+            targetId: 'p2',
+            weaponId: 'inarc',
+            marker: 'inarc',
+            podType: 'ecm',
+            persistent: true,
+            teamId: GameSide.Opponent,
+          },
         });
         s = appendEvent(s, events[events.length - 1]);
       }

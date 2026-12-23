@@ -114,7 +114,8 @@ function ammunitionTypeOf(key: string): IAmmunitionType {
   if (known) return known;
   const normalized = normalizeAmmoWeaponType(key);
   let group: string | undefined;
-  for (const candidate of [normalized, key]) {
+  // Vehicle mounts arrive as registry ids, `clheavymg-registry`.
+  for (const candidate of [normalized, key, key.replace(/-registry$/, '')]) {
     group ??=
       getNativeAmmoBVGroup(candidate) ??
       getMachineGunArrayBVGroup(candidate) ??
@@ -144,9 +145,8 @@ function binsFor(
     const own = bins.filter((bin) => bin.weaponId === weaponId);
     if (own.length > 0) return own;
   }
-  // A torpedo launcher is named as the missile launcher it otherwise is.
   const type =
-    (weaponId && torpedoMount(weaponId)?.ammoWeaponType) || weaponType;
+    (weaponId && mountAmmoWeaponType(weaponId)?.ammoWeaponType) || weaponType;
   const normalized = normalizeAmmoWeaponType(type);
   const exact: IAmmoSlotState[] = [];
   const sameType: IAmmoSlotState[] = [];
@@ -156,6 +156,23 @@ function binsFor(
     else if (isSameAmmunition(type, bin.weaponType)) sameType.push(bin);
   }
   return [...exact, ...sameType];
+}
+
+const PRIMITIVE_AC_MOUNT = /(?:^|-)ac-(\d+)p(?:-\d+)?$/i;
+
+/**
+ * The ammunition of a mount that is named as the gun it otherwise is: a
+ * torpedo launcher, or the primitive autocannon `ac-10p`, which MegaMek feeds
+ * primitive rounds only (ISAC10Primitive.java:73, AmmoType.isAmmoValid,
+ * AmmoType.java:17147-17155). Takes a catalog id or a battle mount id.
+ */
+export function mountAmmoWeaponType(
+  mountId: string,
+): { readonly ammoWeaponType: string } | undefined {
+  const rack = PRIMITIVE_AC_MOUNT.exec(mountId)?.[1];
+  return rack
+    ? { ammoWeaponType: `ac-${rack}-primitive` }
+    : torpedoMount(mountId);
 }
 
 /** Whether a bin of any of these types feeds the weapon, spent or not. */
