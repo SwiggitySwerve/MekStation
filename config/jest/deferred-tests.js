@@ -53,7 +53,7 @@ const GROUPS = {
     keepWhen: [/^src\/services\/persistence\//, /^scripts\/phase[45]\//],
   },
   'record-sheets': {
-    tests: [/^src\/services\/printing\/(?:.*\/)?__tests__\//],
+    tests: [/^src\/services\/printing\/__tests__\//],
     keepWhen: [
       /^src\/services\/(printing|assets)\//,
       /^src\/utils\/construction\//,
