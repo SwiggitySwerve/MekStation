@@ -1621,7 +1621,6 @@
   "packages/play/src/lib/campaign/awards/__tests__/planAutoAwards.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/battleCondition.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/soloDeploymentCapacity.test.ts",
-  "packages/play/src/lib/campaign/battle/__tests__/soloHistoryCache.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/soloSalvageDesignation.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/soloUnitReadiness.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractCompletion.test.ts",

@@ -19,7 +19,6 @@ import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { playCampaignBattle } from '../campaignAutomation';
 import {
-  recoverCampaignBattle,
   resolveCampaignAction,
   saveCampaignBattle,
   type ICampaignBattle,
@@ -37,6 +36,7 @@ import {
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
 import { open, playerId, opponentId } from './campaignBattleFixture';
+import { recoverNewBattle } from './replayCampaignBattle';
 import {
   findSoloBattle,
   restart,
@@ -184,9 +184,7 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
   const batch = batchOf(ended)!;
   expect(batch.action.kind).toBe('AdvancePhase');
   expect(events[batch.through].type).toBe(GameEventType.PhaseChanged);
-  const recovered = recoverCampaignBattle(
-    JSON.parse(JSON.stringify(saveCampaignBattle(ended))),
-  );
+  const recovered = recoverNewBattle(ended);
   expect(recovered.session.currentState).toEqual(ended.session.currentState);
   expect(recovered.commands).toEqual(ended.commands);
   expect(recovered.diceState).toBe(ended.diceState);
