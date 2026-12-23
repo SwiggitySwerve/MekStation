@@ -23,7 +23,6 @@ import {
   isValidWoundsValue,
   MIN_SKILL_VALUE,
 } from '@/constants/PilotConstants';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
@@ -31,8 +30,10 @@ import type { ISoloRecoveryWork } from './soloRecoveryWork';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import {
   canReturnToDuty,
-  isRosterPilotDeparted,
+  hasLeftoverWounds,
   isRosterPilotDeployable,
+  isRosterPilotRecovering,
+  RETURNED_TO_DUTY,
 } from '../personnel/statusRules';
 import { getSkillImprovementCostWithTraits } from '../progression/skillCostTraits';
 import { awardVocationalXP } from '../progression/xpAwards';
@@ -42,14 +43,6 @@ export const SOLO_PILOT_DAY_PRICE = 1000;
 
 type TrainableSkill = keyof IPilotSkills;
 const TRAINABLE_SKILLS: readonly TrainableSkill[] = ['gunnery', 'piloting'];
-
-function isRecovering(entry: SerializedCampaignRosterEntry): boolean {
-  return (
-    !isRosterPilotDeparted(entry) &&
-    (entry.status === CampaignPilotStatus.Wounded ||
-      entry.status === CampaignPilotStatus.Critical)
-  );
-}
 
 /** Solo settlement records a wound count and a recovery clock. A separate
  * medical case must clear its own injuries before Solo can release a pilot.
@@ -83,12 +76,7 @@ function plural(count: number, noun: string): string {
 function returnedToDuty(
   entry: SerializedCampaignRosterEntry,
 ): SerializedCampaignRosterEntry {
-  return {
-    ...entry,
-    wounds: 0,
-    recoveryTime: 0,
-    status: CampaignPilotStatus.Active,
-  };
+  return { ...entry, ...RETURNED_TO_DUTY };
 }
 
 /**
@@ -102,13 +90,9 @@ export function recoverPilotOverTime(
 ): SerializedCampaignRosterEntry {
   if (!Number.isInteger(days) || days < 0)
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
-  const residualWounds =
-    isRosterPilotDeployable(entry) &&
-    entry.wounds > 0 &&
-    entry.recoveryTime === 0;
   if (
     days === 0 ||
-    (!isRecovering(entry) && !residualWounds) ||
+    (!isRosterPilotRecovering(entry) && !hasLeftoverWounds(entry)) ||
     recoveryBlocker(entry)
   )
     return entry;
@@ -322,7 +306,7 @@ export function soloPilotOrders(
   options: ICampaignOptions,
 ): ISoloRecoveryWork[] {
   if (pilot.id !== entry.pilotId) return [];
-  if (isRecovering(entry)) return [careOrder(entry)];
+  if (isRosterPilotRecovering(entry)) return [careOrder(entry)];
   if (
     !isRosterPilotDeployable(entry) ||
     entry.wounds !== 0 ||
