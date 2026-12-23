@@ -10,7 +10,7 @@ import type { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { secondaryWeaponCount as countSecondaryWeapons } from '@/utils/construction/infantry/platoonComposition';
 import { resolveInfantryConstructionLimits } from '@/utils/construction/infantry/validation';
-import { INFANTRY_WEAPON_TABLE } from '@/utils/construction/infantry/weaponTable';
+import { findWeaponById } from '@/utils/construction/infantry/weaponTable';
 
 /**
  * The validator's secondary weapons per squad maximum for this editor state
@@ -94,9 +94,7 @@ export function secondaryCountNote(
   troopersPerSquad: number,
   limit?: number,
 ): string | undefined {
-  const entry = INFANTRY_WEAPON_TABLE.find(
-    (weapon) => weapon.id === secondaryWeaponId,
-  );
+  const entry = findWeaponById(secondaryWeaponId ?? '');
   if (!entry) return undefined;
   const fallback = editorSecondaryDefault(
     troopersPerSquad,

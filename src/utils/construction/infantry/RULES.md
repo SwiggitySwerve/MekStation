@@ -22,13 +22,12 @@ baseline sits 1 unit below the top edge plus the ascent (upstream: on the top
 edge), and the 0.25 pt shrink starts from the size the MegaMekLab estimate
 picked, so sizes such as 6.51 occur and some notes upstream prints at 6.76
 print smaller or break differently here.
-`INFANTRY_WEAPON_TABLE` stays the editor's option list. Source-fact BV prices weapons by name through
-`getInfantryBVWeapon` and does not use the editor divisor.
-The editor checks available prices through `findInfantryBVWeapon` in the same
-table when `hasExplicitInfantryCatalogFacts` applies. A missing entry is
-different from a listed price of zero. A missing entry raises
-`UnresolvedInfantryBVWeaponError` during calculation. Its field can be corrected
-while the sheet retains any known weapon statistics and marks BV unavailable.
+The editor's option list, `getInfantryWeaponTable()`, is a view over that same
+catalog: each option names one catalog weapon and copies no number. BV prices
+weapons by name through `getInfantryBVWeapon` in the resolver and does not use
+the editor divisor. New editor platoons and library platoons use the same
+source-fact formula. A listed price of zero is a price; an unknown name raises
+`UnresolvedInfantryWeaponError`, never 0, and the editor marks BV unavailable.
 
 `infantryBV.ts` owns platoon arithmetic. Field guns and bins use the shared
 `battleValueAmmo.getNativeAmmoBVGroup` type:rack rule before the shared cap;
