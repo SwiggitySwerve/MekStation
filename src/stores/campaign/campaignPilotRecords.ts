@@ -1,7 +1,7 @@
 /**
  * Brings the pilot records up to date with the open campaign: a recruit gets
  * a record, what each pilot earned here joins the one total they spend from,
- * and bought implants become their abilities. The server adds each of these
+ * and bought implants and a veteran's ability become theirs. The server adds each of these
  * once
  * (`packages/server/src/services/pilots/campaignPilotRecords.ts`), so this can
  * run after every saved day, on every visit and again after a failure.
@@ -11,6 +11,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { isSoldImplant } from '@/lib/spa/catalog/implantPrices';
+import { isVeteranAbility } from '@/lib/spa/random';
 import { usePilotSelector, usePilotStore } from '@/stores/usePilotStore';
 import { logger } from '@/utils/logger';
 
@@ -52,8 +53,12 @@ async function sendRoster(): Promise<boolean> {
     return true;
   const records = campaignPilotRecords(campaign.id, roster.pilots);
   const pilots = records.pilots.filter(
-    ({ earned, unspent, recruit, implants }) =>
-      earned > 0 || unspent > 0 || recruit || implants?.length,
+    ({ earned, unspent, recruit, implants, veteranAbility }) =>
+      earned > 0 ||
+      unspent > 0 ||
+      recruit ||
+      implants?.length ||
+      veteranAbility,
   );
   const body = JSON.stringify({ ...records, pilots });
   if (pilots.length === 0 || body === lastSent) return true;
@@ -76,7 +81,7 @@ async function sendRoster(): Promise<boolean> {
 }
 
 /**
- * Take over the experience and new implants of known pilots and add recruits.
+ * Take over the experience and new abilities of known pilots and add recruits.
  * The rest of a known pilot stays: it may hold awards or records that are not
  * saved yet.
  */
@@ -94,7 +99,7 @@ function showChangedPilots(changed: readonly IPilot[]): void {
               ...pilot.abilities,
               ...update.abilities.filter(
                 ({ abilityId }) =>
-                  isSoldImplant(abilityId) &&
+                  (isSoldImplant(abilityId) || isVeteranAbility(abilityId)) &&
                   !pilot.abilities.some((own) => own.abilityId === abilityId),
               ),
             ],

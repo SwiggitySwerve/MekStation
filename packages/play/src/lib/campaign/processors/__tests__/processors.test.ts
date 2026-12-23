@@ -371,9 +371,9 @@ describe('registerBuiltinProcessors', () => {
     // vocational-training (audit finding D-2, 2026-06-09 — these four
     // were shipped and unit-tested but never registered in production),
     // plus repair-progress from close-campaign-economic-loop, plus
-    // contract-morale (the monthly enemy-morale check, M2), aging and
-    // profit-shares.
-    expect(processors).toHaveLength(25);
+    // contract-morale (the monthly enemy-morale check, M2), aging,
+    // profit-shares and service.
+    expect(processors).toHaveLength(26);
     expect(processors.map((p) => p.id).sort()).toEqual(
       [
         'healing',
@@ -401,6 +401,7 @@ describe('registerBuiltinProcessors', () => {
         'morale',
         'aging',
         'profit-shares',
+        'service',
       ].sort(),
     );
   });
@@ -410,7 +411,7 @@ describe('registerBuiltinProcessors', () => {
     registerBuiltinProcessors(campaignDayStores);
 
     const processors = getDayPipeline().getProcessors();
-    expect(processors).toHaveLength(25);
+    expect(processors).toHaveLength(26);
   });
 
   it('should register processors in correct phase order', () => {
@@ -432,8 +433,8 @@ describe('registerBuiltinProcessors', () => {
     // (EVENTS=800, last EVENTS step per MekHQ). close-campaign-economic-loop
     // adds repair-progress (UNITS=500). Expected order:
     //   PERSONNEL × 4, MARKETS × 3, post-battle, salvage, repair,
-    //   contracts, contract-morale (MISSIONS+10), refit (UNITS), FINANCES × 3,
-    //   EVENTS × 6, EVENTS+10, CLEANUP.
+    //   contracts, contract-morale (MISSIONS+10), refit (UNITS), service
+    //   (FORCES), FINANCES × 3, EVENTS × 6, EVENTS+10, CLEANUP.
     expect(processors[0].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[1].phase).toBe(DayPhase.PERSONNEL);
     expect(processors[2].phase).toBe(DayPhase.PERSONNEL);
@@ -448,16 +449,17 @@ describe('registerBuiltinProcessors', () => {
     expect(processors[11].phase).toBe(DayPhase.MISSIONS + 10);
     expect(processors[12].phase).toBe(DayPhase.UNITS);
     expect(processors[13].phase).toBe(DayPhase.UNITS);
-    expect(processors[14].phase).toBe(DayPhase.FINANCES);
+    expect(processors[14].phase).toBe(DayPhase.FORCES);
     expect(processors[15].phase).toBe(DayPhase.FINANCES);
     expect(processors[16].phase).toBe(DayPhase.FINANCES);
-    expect(processors[17].phase).toBe(DayPhase.EVENTS);
+    expect(processors[17].phase).toBe(DayPhase.FINANCES);
     expect(processors[18].phase).toBe(DayPhase.EVENTS);
     expect(processors[19].phase).toBe(DayPhase.EVENTS);
     expect(processors[20].phase).toBe(DayPhase.EVENTS);
     expect(processors[21].phase).toBe(DayPhase.EVENTS);
     expect(processors[22].phase).toBe(DayPhase.EVENTS);
-    expect(processors[23].phase).toBe(DayPhase.EVENTS + 10);
-    expect(processors[24].phase).toBe(DayPhase.CLEANUP);
+    expect(processors[23].phase).toBe(DayPhase.EVENTS);
+    expect(processors[24].phase).toBe(DayPhase.EVENTS + 10);
+    expect(processors[25].phase).toBe(DayPhase.CLEANUP);
   });
 });

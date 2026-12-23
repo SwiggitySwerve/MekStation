@@ -91,7 +91,6 @@ export interface IXPAwardEvent {
  *   techEmpathy: true,
  *   toughness: false,
  *   glassJaw: false,
- *   hasGainedVeterancySPA: false,
  *   vocationalXPTimer: 15
  * };
  */
@@ -114,59 +113,6 @@ export interface IPersonTraits {
   /** Glass Jaw: Reduced consciousness threshold (applied at age 61+ unless has Toughness) */
   readonly glassJaw?: boolean;
 
-  /** Flag indicating person has already gained a veterancy SPA (prevents duplicate rolls) */
-  readonly hasGainedVeterancySPA?: boolean;
-
   /** Days since last vocational training check (used for monthly vocational XP rolls) */
   readonly vocationalXPTimer?: number;
-}
-
-// =============================================================================
-// Progression Delta Types
-// =============================================================================
-
-/**
- * Delta returned by XP award functions.
- *
- * - vault: increment pilot's lifetime XP tracking (null for NPCs)
- * - roster: increment entry.xp and entry.campaignXpEarned (null for NPCs)
- *
- * The caller (PR3) commits these deltas atomically.
- */
-export interface IXpAwardDelta {
-  readonly vault: null;
-  readonly roster: {
-    readonly pilotId: string;
-    /** Amount to add to entry.xp */
-    readonly xpDelta: number;
-    /** Amount to add to entry.campaignXpEarned */
-    readonly campaignXpDelta: number;
-  } | null;
-}
-
-/**
- * Delta returned by SPA purchase.
- *
- * - vault: new ability ref to append to pilot.abilities (null for NPCs or failure)
- * - roster: XP delta to apply to entry (null for NPCs or failure)
- * - success: whether the purchase succeeded
- * - reason: failure reason if success is false
- */
-export interface ISpaPurchaseDelta {
-  readonly vault: {
-    readonly pilotId: string;
-    /** New ability reference to append to pilot.abilities */
-    readonly newAbility: {
-      readonly abilityId: string;
-      readonly acquiredDate: string;
-      readonly xpSpent: number;
-    };
-  } | null;
-  readonly roster: {
-    readonly pilotId: string;
-    /** Amount to subtract from entry.xp (negative delta) */
-    readonly xpDelta: number;
-  } | null;
-  readonly success: boolean;
-  readonly reason?: string;
 }

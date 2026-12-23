@@ -64,3 +64,30 @@ export function pickRandomSPA(
   const index = Math.floor(random() * pool.length);
   return pool[Math.min(index, pool.length - 1)] ?? null;
 }
+
+/** Abilities a new veteran may gain: none that ask the player to choose. */
+function veteranPool(flaws: boolean): readonly ISPADefinition[] {
+  return getEligibleSPAs({ includeFlaws: flaws }).filter(
+    (spa) => spa.isFlaw === flaws && !spa.requiresDesignation,
+  );
+}
+
+/**
+ * The ability a pilot gains on becoming a veteran, or null when they have
+ * them all. One time in forty it is a flaw. MekHQ
+ * `SingleSpecialAbilityGenerator.java` (e7adc2c).
+ */
+export function rollVeteranAbility(
+  random: RandomFn,
+  ownedIds: readonly string[],
+): ISPADefinition | null {
+  const flaw = Math.floor(random() * 40) === 0;
+  const pool = veteranPool(flaw).filter(({ id }) => !ownedIds.includes(id));
+  return pool[Math.floor(random() * pool.length)] ?? null;
+}
+
+export function isVeteranAbility(id: string): boolean {
+  return [...veteranPool(false), ...veteranPool(true)].some(
+    (spa) => spa.id === id,
+  );
+}

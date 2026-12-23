@@ -2,9 +2,12 @@
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
+import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import { getNumShares } from '@/lib/campaign/ranks/rankPay';
 import {
   getRankNameByIndex,
@@ -14,6 +17,12 @@ import {
   namedRankIndexes,
 } from '@/lib/campaign/ranks/rankService';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
+import { serviceContractEnd } from '@/lib/campaign/turnover/modifiers';
+import { monthlySalary } from '@/lib/finances/salaryService';
+import {
+  chooseSecondJob,
+  trainStaff,
+} from '@/stores/campaign/campaignPersonnelActions';
 import { changeRank } from '@/stores/campaign/campaignRankActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -43,6 +52,16 @@ export function ServicePanel({
   const indexes = named.includes(entry.rankIndex)
     ? named
     : [...named, entry.rankIndex].sort((a, b) => a - b);
+  const offered = secondJobsFor(entry);
+  // A second job held from an older version stays listed.
+  const secondJobs =
+    !entry.secondaryRole || offered.includes(entry.secondaryRole)
+      ? offered
+      : [entry.secondaryRole, ...offered];
+  const serving = isRosterPilotSalaryEligible(entry);
+  const contractEnd = serviceContractEnd(entry);
+  const training =
+    pilot || !serving ? undefined : staffTraining(entry, campaign.options);
 
   return (
     <div className="space-y-3 p-4 text-sm" data-testid="service-panel">
@@ -66,9 +85,32 @@ export function ServicePanel({
           ))}
         </select>
       </label>
+      <label className="text-text-theme-primary flex items-center gap-2 font-medium">
+        Second Job
+        <select
+          className="border-border-theme bg-surface-raised rounded-md border px-2 py-1"
+          value={entry.secondaryRole ?? ''}
+          disabled={guest || !serving}
+          onChange={(event) =>
+            setError(
+              chooseSecondJob(
+                pilotId,
+                offered.find((job) => job === event.target.value),
+              ).reason ?? null,
+            )
+          }
+        >
+          <option value="">None</option>
+          {secondJobs.map((job) => (
+            <option key={job} value={job}>
+              {job}
+            </option>
+          ))}
+        </select>
+      </label>
       {guest && (
         <p className="text-text-theme-secondary">
-          Only the host can change ranks.
+          Only the host can change ranks and jobs.
         </p>
       )}
       {error && (
@@ -86,9 +128,30 @@ export function ServicePanel({
         <Row label="Date Hired">
           {formatCampaignDate(new Date(entry.hireDate))}
         </Row>
+        {contractEnd && campaign.options.useTurnover && (
+          <Row label="Service Contract">
+            {contractEnd > campaign.currentDate ? 'Until' : 'Ended'}{' '}
+            {formatCampaignDate(contractEnd)}
+          </Row>
+        )}
+        {entry.loyalty !== undefined && (
+          <Row label="Loyalty">{entry.loyalty}</Row>
+        )}
+        {serving && (
+          <Row label="Monthly Salary">
+            {monthlySalary(entry, pilot, campaign.options).format()}
+          </Row>
+        )}
         <Row label="Role">{entry.primaryRole}</Row>
         {isSupportRole(entry.primaryRole) && (
-          <Row label="Experience">{experienceLabel(entry)}</Row>
+          <Row label="Experience">
+            {entry.experienceLevel
+              ? levelLabel(entry.experienceLevel)
+              : 'Not recorded'}
+          </Row>
+        )}
+        {isSupportRole(entry.primaryRole) && (
+          <Row label="Experience Points">{entry.xp}</Row>
         )}
         {campaign.options.useShareSystem && (
           <Row label="Profit Shares">
@@ -96,15 +159,22 @@ export function ServicePanel({
           </Row>
         )}
       </dl>
+      {training && !guest && (
+        <button
+          type="button"
+          className="border-border-theme bg-surface-raised text-text-theme-primary rounded-md border px-3 py-1.5 font-medium disabled:opacity-50"
+          disabled={entry.xp < training.cost}
+          onClick={() => setError(trainStaff(pilotId).reason ?? null)}
+        >
+          Train to {levelLabel(training.level)} ({training.cost} XP)
+        </button>
+      )}
     </div>
   );
 }
 
-/** The level they were hired at, capitalised. */
-function experienceLabel({ experienceLevel }: ICampaignRosterEntry): string {
-  if (!experienceLevel) return 'Not recorded';
-  return experienceLevel[0].toUpperCase() + experienceLevel.slice(1);
-}
+const levelLabel = (level: MarketExperienceLevel) =>
+  level[0].toUpperCase() + level.slice(1);
 
 function Row({
   label,

@@ -26,6 +26,7 @@ import { repairQueueBuilderProcessor } from './repairQueueBuilderProcessor';
 import { salvageProcessor } from './salvageProcessor';
 import { scenarioEncounterBridgeProcessor } from './scenarioEncounterBridgeProcessor';
 import { scenarioGenerationProcessor } from './scenarioGenerationProcessor';
+import { createServiceProcessor } from './serviceProcessor';
 import { createTurnoverProcessor } from './turnoverProcessor';
 import { createVocationalTrainingProcessor } from './vocationalTrainingProcessor';
 
@@ -81,6 +82,7 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   // expiry pass, before scenario generation reads the level. CampaignNewDayManager
   // .java:1264-1271 (e7adc2c).
   pipeline.register(contractMoraleProcessor);
+  pipeline.register(createServiceProcessor(stores));
   pipeline.register(createProfitShareProcessor(stores));
   pipeline.register(createDailyCostsProcessor(stores));
   // Per audit finding D-2 (2026-06-09): the role-based financial

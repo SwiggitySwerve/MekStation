@@ -1,7 +1,7 @@
 /**
  * What a campaign tells the pilot records about the people on its roster:
  * how much experience each earned here, who a recruit is and which implants
- * the campaign bought for them. The body of
+ * and veteran's ability the campaign gave them. The body of
  * POST /api/pilots/campaign-roster; both sides read this one shape.
  */
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { MAX_SKILL_VALUE, MIN_SKILL_VALUE } from '@/constants/PilotConstants';
 import { isSoldImplant } from '@/lib/spa/catalog/implantPrices';
+import { isVeteranAbility } from '@/lib/spa/random';
 
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const skill = z.number().int().min(MIN_SKILL_VALUE).max(MAX_SKILL_VALUE);
@@ -32,8 +33,10 @@ export const campaignPilotRecordsSchema = z.object({
             piloting: skill,
           })
           .optional(),
-        /** Bought in this campaign; no other ability is accepted. */
+        /** Bought in this campaign. */
         implants: z.array(z.string().refine(isSoldImplant)).optional(),
+        /** Gained here by becoming a veteran. */
+        veteranAbility: z.string().refine(isVeteranAbility).optional(),
       }),
     )
     .max(1000),
@@ -61,6 +64,10 @@ export function campaignPilotRecords(
         unspent: xp,
         recruit: recruit.success ? recruit.data : undefined,
         implants: entry.implants?.filter(isSoldImplant),
+        veteranAbility:
+          entry.veteranAbility && isVeteranAbility(entry.veteranAbility)
+            ? entry.veteranAbility
+            : undefined,
       });
       return parsed.success ? [parsed.data] : [];
     }),

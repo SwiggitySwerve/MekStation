@@ -7,8 +7,12 @@ import {
   surgeryRefusal,
   workingDoctors,
 } from '@/lib/campaign/medical/doctorCapacity';
+import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
+import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
@@ -87,5 +91,33 @@ export function orderSurgery(
         ),
       }
     );
+  });
+}
+
+/** Give someone a second job, or none. */
+export function chooseSecondJob(
+  pilotId: string,
+  job: CampaignPersonnelRole | undefined,
+): ICommandActionResult {
+  return changePerson(pilotId, (entry) =>
+    !isRosterPilotSalaryEligible(entry)
+      ? 'They no longer serve here.'
+      : job === undefined || secondJobsFor(entry).includes(job)
+        ? { secondaryRole: job }
+        : 'They cannot take that second job.',
+  );
+}
+
+/** Spend a staff member's experience on the next level of their profession. */
+export function trainStaff(pilotId: string): ICommandActionResult {
+  return changePerson(pilotId, (entry, { campaign, pilots }) => {
+    const next = pilots.has(pilotId)
+      ? undefined
+      : staffTraining(entry, campaign.options);
+    if (!next || !isRosterPilotSalaryEligible(entry))
+      return 'They cannot train further.';
+    if (entry.xp < next.cost)
+      return `They need ${next.cost} experience and have ${entry.xp}.`;
+    return { experienceLevel: next.level, xp: entry.xp - next.cost };
   });
 }

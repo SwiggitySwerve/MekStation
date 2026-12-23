@@ -249,3 +249,15 @@ it('gives no ability but a priced implant through the roster', async () => {
   expect(res._getStatusCode()).toBe(400);
   expect(serverPilot(pilotId)?.abilities).toHaveLength(1);
 });
+
+it("gives the pilot record a new veteran's ability once", async () => {
+  const { pilotId, send } = await buildWorld();
+  setEntry(pilotId, { veteranAbility: 'iron_man' });
+  for (let round = 0; round < 2; round += 1) {
+    resetCampaignPilotRecordsForTests();
+    expect(await send(syncCampaignPilotRecords)).toBe(true);
+  }
+  expect(serverPilot(pilotId)?.abilities.map((a) => a.abilityId)).toEqual([
+    'iron_man',
+  ]);
+});

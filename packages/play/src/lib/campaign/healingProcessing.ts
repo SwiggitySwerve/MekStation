@@ -29,6 +29,7 @@ import { assignDoctors, surgeonFor } from './medical/doctorCapacity';
 import { healInjuries } from './medical/healing';
 import { performMedicalCheck } from './medical/performMedicalCheck';
 import { performSurgery } from './medical/surgery';
+import { finishJobs } from './progression/serviceExperience';
 
 type EntryPatch = Partial<ICampaignRosterEntry>;
 
@@ -49,6 +50,7 @@ function careFor(
   const injuries = [...(patient.injuries ?? [])];
   const next = injuries.findIndex((injury) => !injury.permanent);
   let days = recoveryDaysOn(options, date);
+  let helped = false;
   if (next >= 0 && doctor) {
     const injury = { ...injuries[next], treated: true };
     injuries[next] = injury;
@@ -61,7 +63,10 @@ function careFor(
       options,
       random,
     });
-    if (healingDaysReduced !== 0) days = healingDaysReduced;
+    if (healingDaysReduced !== 0) {
+      days = healingDaysReduced;
+      helped = healingDaysReduced > 0;
+    }
   }
   const after = healInjuries({ ...patient, injuries }, days);
   // MekHQ: one in six, and only when no doctor ever worked on the injury
@@ -71,7 +76,12 @@ function careFor(
         .filter(({ treated }) => !treated && random() < 1 / 6)
         .map((injury) => ({ ...injury, permanent: true, daysToHeal: 0 }))
     : [];
-  return { ...after, injuries: [...after.injuries, ...lasting], lasting };
+  return {
+    ...after,
+    injuries: [...after.injuries, ...lasting],
+    lasting,
+    helped,
+  };
 }
 
 /** Carry out the surgery ordered for this person. */
@@ -128,6 +138,9 @@ export function processHealing(day: ICareDay): {
   const news: { personId: string; text: string }[] = [];
   const doctors = assignDoctors(day.entries, day.pilots, day.campaign.options);
 
+  /** Treatments that worked, by doctor. */
+  const jobs = new Map<string, number>();
+
   for (const entry of day.entries) {
     const personId = entry.pilotId;
     const surgery = operate(entry, day);
@@ -143,7 +156,10 @@ export function processHealing(day: ICareDay): {
     }
     if (!isRosterPilotRecovering(patient)) continue;
 
-    const care = careFor(patient, doctors.get(personId) ?? null, day);
+    const doctor = doctors.get(personId) ?? null;
+    const care = careFor(patient, doctor, day);
+    if (doctor && care.helped)
+      jobs.set(doctor.pilotId, (jobs.get(doctor.pilotId) ?? 0) + 1);
     const returnedToActive = canReturnToDuty(care.injuries, care.recoveryTime);
     patches.set(personId, {
       injuries: care.injuries,
@@ -164,6 +180,15 @@ export function processHealing(day: ICareDay): {
         healedInjuries: care.healed.map(({ id }) => id),
         returnedToActive,
       });
+  }
+  for (const entry of day.entries) {
+    const earned = finishJobs(
+      entry,
+      jobs.get(entry.pilotId) ?? 0,
+      day.campaign.options,
+    );
+    if (Object.keys(earned).length > 0)
+      patches.set(entry.pilotId, { ...patches.get(entry.pilotId), ...earned });
   }
   return { patches, events, news };
 }

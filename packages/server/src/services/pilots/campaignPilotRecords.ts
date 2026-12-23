@@ -1,8 +1,8 @@
 /**
  * A campaign's people on the pilot records: a recruit gets a record with the
  * skills of the offer, what a pilot earned in the campaign joins the one
- * total they spend from (`pilots.xp`), and an implant the campaign bought
- * becomes one of their abilities, once.
+ * total they spend from (`pilots.xp`), and an implant the campaign bought or
+ * an ability it gave a new veteran becomes one of their abilities, once.
  *
  * Experience is added by the campaign's lifetime count, which only grows. The
  * row in `pilot_campaign_xp` holds how much of it was added, so a repeated or
@@ -23,7 +23,7 @@ import { PilotStatus, PilotType } from '@/types/pilot';
  * Apply `records` in one transaction. Pilots without a record who are not
  * recruits are skipped, and so are pilots of a Solo workspace, whose
  * experience only that workspace spends. Returns the ids of the pilots whose
- * record changed, and of those sent with implants: the browser then gets
+ * record changed, and of those sent with abilities: the browser then gets
  * their abilities even when the first answer was lost.
  */
 export function applyCampaignPilotRecords(
@@ -51,12 +51,12 @@ export function applyCampaignPilotRecords(
       updated_at = ? WHERE id = ?`);
 
   // The table holds an ability once per pilot.
-  const addImplant = db.prepare(`
+  const addAbility = db.prepare(`
     INSERT OR IGNORE INTO pilot_abilities (id, pilot_id, ability_id, acquired_date)
     VALUES (?, ?, ?, ?)`);
 
   db.transaction(() => {
-    for (const { pilotId, earned, unspent, recruit, implants } of pilots) {
+    for (const { pilotId, earned, unspent, recruit, ...given } of pilots) {
       if (pilotHeldBySoloWorkspace(db, pilotId)) continue;
       if (!exists.get(pilotId)) {
         if (!recruit) continue;
@@ -73,8 +73,10 @@ export function applyCampaignPilotRecords(
         );
         changed.add(pilotId);
       }
-      for (const implant of implants ?? []) {
-        addImplant.run(uuidv4(), pilotId, implant, now);
+      const { implants = [], veteranAbility } = given;
+      for (const ability of [...implants, veteranAbility]) {
+        if (!ability) continue;
+        addAbility.run(uuidv4(), pilotId, ability, now);
         changed.add(pilotId);
       }
       const credited = readCredited.get(pilotId, campaignId) as

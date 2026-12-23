@@ -5,7 +5,15 @@ import React from 'react';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import {
+  isDoctor,
+  medicineTarget,
+} from '@/lib/campaign/personnel/supportSkills';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
+import {
+  chooseSecondJob,
+  trainStaff,
+} from '@/stores/campaign/campaignPersonnelActions';
 import { changeRank } from '@/stores/campaign/campaignRankActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -110,6 +118,64 @@ describe('service record', () => {
     expect(changeRank('Bo', 1).applied).toBe(false);
     expect(person('Ann').rankIndex).toBe(0);
     expect(person('Bo').rankIndex).toBe(0);
+  });
+
+  it('pays a second job and lets that person treat patients', () => {
+    addPerson('Ann');
+    openService('Ann');
+    const before = salary('Ann');
+    const jobs = screen.getByLabelText<HTMLSelectElement>('Second Job');
+    expect(Array.from(jobs.options).map(({ text }) => text)).toEqual([
+      'None',
+      'Doctor',
+      'Admin (HR)',
+    ]);
+    fireEvent.change(jobs, { target: { value: 'Doctor' } });
+    expect(isDoctor(person('Ann'))).toBe(true);
+    expect(medicineTarget(person('Ann'), null)).toBe(
+      medicineTarget(
+        {
+          ...person('Ann'),
+          primaryRole: CampaignPersonnelRole.DOCTOR,
+          experienceLevel: MarketExperienceLevel.GREEN,
+        },
+        null,
+      ),
+    );
+    expect(salary('Ann')).toBeGreaterThan(before);
+    fireEvent.change(jobs, { target: { value: '' } });
+    expect(salary('Ann')).toBe(before);
+  });
+
+  it('does not offer a doctor a second job as a doctor', () => {
+    addPerson('Bo', { primaryRole: CampaignPersonnelRole.DOCTOR });
+    openService('Bo');
+    const jobs = screen.getByLabelText<HTMLSelectElement>('Second Job');
+    expect(Array.from(jobs.options).map(({ text }) => text)).toEqual([
+      'None',
+      'Admin (HR)',
+    ]);
+    expect(chooseSecondJob('Bo', CampaignPersonnelRole.DOCTOR).applied).toBe(
+      false,
+    );
+  });
+
+  it('trains staff with their experience, one level at a time', () => {
+    addPerson('Bo', {
+      primaryRole: CampaignPersonnelRole.DOCTOR,
+      experienceLevel: MarketExperienceLevel.GREEN,
+      xp: 15,
+    });
+    openService('Bo');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Train to Regular (12 XP)' }),
+    );
+    expect(person('Bo')).toMatchObject({ experienceLevel: 'regular', xp: 3 });
+    expect(
+      screen.getByRole('button', { name: /^Train to Veteran/ }),
+    ).toBeDisabled();
+    expect(trainStaff('Bo').applied).toBe(false);
+    expect(person('Bo').xp).toBe(3);
   });
 
   it("lets a co-op guest read but not change the host's ranks", () => {

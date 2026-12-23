@@ -256,4 +256,13 @@ export interface ICampaignRosterEntry {
 
   /** Ability ids of the implants this campaign bought for this person. */
   readonly implants?: readonly string[];
+
+  /**
+   * Experience rank (Green 1 to Elite 4) the day step last saw, kept while
+   * veterans gain abilities, to notice who becomes one.
+   */
+  readonly experienceSeen?: number;
+
+  /** Ability id this person gained by becoming a veteran in this campaign. */
+  readonly veteranAbility?: string;
 }
