@@ -16,6 +16,7 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
+import { addCowlDamage } from '../damage/cowl';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
@@ -135,6 +136,7 @@ export function applyDamageApplied(
     ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
     destroyedLocations: newDestroyedLocations,
+    ...addCowlDamage(unit, [payload]),
     ...(payload.edgePointsRemaining !== undefined
       ? { edgePointsRemaining: payload.edgePointsRemaining }
       : {}),

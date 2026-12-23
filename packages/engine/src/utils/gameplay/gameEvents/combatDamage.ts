@@ -23,7 +23,11 @@ export interface ICreateDamageAppliedEventInput
     ICombatEventContext,
     Pick<
       IDamageAppliedPayload,
-      'aerospaceState' | 'aerospaceEvents' | 'sourceUnitId' | 'phaseDamage'
+      | 'aerospaceState'
+      | 'aerospaceEvents'
+      | 'sourceUnitId'
+      | 'phaseDamage'
+      | 'cowlDamage'
     > {
   readonly unitId: string;
   readonly location: string;
@@ -89,6 +93,7 @@ export function createDamageAppliedEvent(
 ): IGameEvent {
   const {
     armorRemaining,
+    cowlDamage,
     aerospaceState,
     aerospaceEvents,
     criticals,
@@ -112,6 +117,7 @@ export function createDamageAppliedEvent(
     location,
     damage,
     ...(phaseDamage !== undefined ? { phaseDamage } : {}),
+    ...(cowlDamage !== undefined ? { cowlDamage } : {}),
     armorRemaining,
     structureRemaining,
     locationDestroyed,

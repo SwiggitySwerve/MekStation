@@ -698,6 +698,8 @@ export interface IUnitGameState {
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */
   readonly designatedUnitType?: SPAUnitType;
+  /** Points a Cowl quirk has stopped this battle. */
+  readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;

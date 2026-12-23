@@ -17,6 +17,7 @@ import {
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
+  phaseDamageField,
   resolveDamage as resolveDamagePipeline,
 } from './damage';
 import { type D6Roller } from './diceTypes';
@@ -114,7 +115,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
         unitId: input.targetId,
         location: locationDamage.location,
         damage: locationDamage.damage,
-        phaseDamage: locationDamage.phaseDamage,
+        ...phaseDamageField(locationDamage),
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,

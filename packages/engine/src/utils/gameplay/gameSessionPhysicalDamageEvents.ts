@@ -1,4 +1,5 @@
 import type {
+  IHexCoordinate,
   IHexGrid,
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
@@ -12,6 +13,7 @@ import {
 } from '@/types/gameplay';
 
 import {
+  phaseDamageField,
   resolveDamage as resolveDamagePipeline,
   resolveInternalDamage,
 } from './damage';
@@ -83,10 +85,11 @@ export function resolvePhysicalLocationDamage(
   location: CombatLocation,
   damage: number,
   d6Roller: D6Roller,
+  attackerPosition?: IHexCoordinate,
 ): PhysicalDamageResult {
   return resolveDamagePipeline(
     {
-      ...buildDamageStateFromUnit(unitState),
+      ...buildDamageStateFromUnit(unitState, attackerPosition),
       turn: session.currentState.turn,
     },
     location,
@@ -124,7 +127,7 @@ export function appendPhysicalLocationDamage(
         ...(sequenced ? { phase: GamePhase.PhysicalAttack } : {}),
         location: locationDamage.location,
         damage: locationDamage.damage,
-        phaseDamage: locationDamage.phaseDamage,
+        ...phaseDamageField(locationDamage),
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
@@ -263,6 +266,7 @@ function appendTargetPhysicalDamageEvents(
         location,
         clusterDamage,
         options.d6Roller,
+        currentSession.currentState.units[payload.attackerId]?.position,
       ),
     });
   }

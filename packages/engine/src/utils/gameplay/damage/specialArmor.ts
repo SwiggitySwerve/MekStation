@@ -82,6 +82,7 @@ export function armorNegatedHit(
         | 'structureDamage'
         | 'transferredDamage'
         | 'destroyed'
+        | 'cowlDamage'
       >
     | undefined,
 ): boolean {
@@ -89,6 +90,8 @@ export function armorNegatedHit(
     hit !== undefined &&
     hit.damage > 0 &&
     !hit.destroyed &&
+    // A cowl stops the damage, not the blow to the pilot (:1228).
+    !hit.cowlDamage &&
     hit.armorDamage + hit.structureDamage + hit.transferredDamage === 0
   );
 }
@@ -130,9 +133,12 @@ export function phaseDamageOf(
   );
 }
 
-/** The `phaseDamage` entry of a DamageApplied event, when the hit has one. */
-export function phaseDamageField(hit: { readonly phaseDamage?: number }): {
-  readonly phaseDamage?: number;
-} {
-  return hit.phaseDamage === undefined ? {} : { phaseDamage: hit.phaseDamage };
+/** What a DamageApplied event records of armor or a cowl, when it mattered. */
+export function phaseDamageField(
+  hit: Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage'>,
+): Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage'> {
+  return {
+    ...(hit.phaseDamage === undefined ? {} : { phaseDamage: hit.phaseDamage }),
+    ...(hit.cowlDamage === undefined ? {} : { cowlDamage: hit.cowlDamage }),
+  };
 }

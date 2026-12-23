@@ -75,7 +75,12 @@ function resolvePhysicalDamageResult(
     manifest?: CriticalSlotManifest;
   },
 ): PhysicalDamageResult {
-  const damageState = buildDamageState(options.unitBefore);
+  const damageState = buildDamageState(
+    options.unitBefore,
+    options.sourceUnitId === options.unitId || !options.sourceUnitId
+      ? undefined
+      : options.state.units[options.sourceUnitId]?.position,
+  );
   const resolve = options.internal ? resolveInternalDamage : resolveDamage;
   return resolve(
     options.manifest === undefined

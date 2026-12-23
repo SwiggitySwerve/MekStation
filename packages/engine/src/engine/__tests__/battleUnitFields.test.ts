@@ -198,6 +198,7 @@ const SOURCE = {
   lockState: 'battle',
   pendingAction: 'battle',
   damageThisPhase: 'battle',
+  cowlDamage: 'battle',
   componentDamage: 'battle',
   prone: 'battle',
   isStuck: 'battle',

@@ -24,6 +24,7 @@ export const UNIT_QUIRK_IDS = {
   LOW_PROFILE: 'low_profile',
   PROTOTYPE: 'prototype',
   WEAK_LEGS: 'weak_legs',
+  COWL: 'cowl',
 
   // Piloting quirks
   EASY_TO_PILOT: 'easy_to_pilot',
@@ -90,7 +91,6 @@ const WITHOUT_EFFECT: readonly (readonly [
 ])[] = [
   ['atmo_flyer', 'Atmospheric Flyer', true],
   ['compact_mech', "Compact 'Mech", true],
-  ['cowl', 'Cowl', true],
   ['directional_torso_mount', 'Directional Torso Mount', true],
   ['directional_torso_mount_360', 'Directional Torso Mount (360)', true],
   ['docking_arms', 'Docking Arms', true],
@@ -197,6 +197,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     pipelines: ['to-hit'],
     combatEffect: 'The torso cannot twist',
     isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.COWL]: {
+    id: UNIT_QUIRK_IDS.COWL,
+    name: 'Cowl',
+    category: 'defensive',
+    pipelines: ['damage'],
+    combatEffect:
+      'Stops the first 3 damage to the head, unless it comes from straight ahead',
+    isPositive: true,
   },
   [UNIT_QUIRK_IDS.WEAK_LEGS]: {
     id: UNIT_QUIRK_IDS.WEAK_LEGS,

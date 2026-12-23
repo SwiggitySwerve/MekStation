@@ -51,6 +51,8 @@ export interface IUnitDamageState {
   readonly destroyedLocations: readonly CombatLocation[];
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  /** Points the Cowl quirk can still stop of a hit on the head. */
+  readonly cowlArmor?: number;
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;
   /** False when the pilot's neural interface is switched off. */
