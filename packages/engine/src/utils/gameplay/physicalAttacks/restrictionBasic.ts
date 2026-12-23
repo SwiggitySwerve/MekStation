@@ -123,6 +123,15 @@ export function canKick(
   const sharedRestriction = sharedPhysicalTargetRestriction(input);
   if (!sharedRestriction.allowed) return sharedRestriction;
 
+  // KickAttackAction.java:165
+  if (input.attackerStuck) {
+    return {
+      allowed: false,
+      reason: 'Cannot kick while bogged down',
+      reasonCode: 'AttackerStuck',
+    };
+  }
+
   if (input.attackerProne) {
     return {
       allowed: false,
