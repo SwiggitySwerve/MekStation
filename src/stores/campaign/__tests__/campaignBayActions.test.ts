@@ -430,7 +430,7 @@ describe('campaignBayActions', () => {
       expect(campaign.partsInventory).toEqual([
         expect.objectContaining({
           inventoryId: 'salvage-match-2-ac20',
-          partId: 'ac20',
+          partId: 'ac-20',
           partName: 'AC/20',
           quantity: 1,
           source: 'salvage',

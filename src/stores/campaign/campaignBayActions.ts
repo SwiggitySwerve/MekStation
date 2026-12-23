@@ -26,14 +26,18 @@ import type { IInventoryProjectionSources } from '@/lib/campaign/inventory/proje
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type {
-  ISalvageAllocation,
-  ISalvageCandidate,
-} from '@/types/campaign/Salvage';
+import type { SalvageStatus } from '@/types/campaign/Salvage';
 
 import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampaignInventory';
+import { partIdFor } from '@/lib/campaign/partIdentity';
 import { addInventoryItem } from '@/lib/campaign/partsInventory';
-import { isSalvageUnitEnrolled } from '@/lib/campaign/salvage/salvageAcceptance';
+import {
+  isSalvageUnitEnrolled,
+  salvageAcceptanceStatus,
+  salvageBayEntries,
+  salvageLotId,
+  type ISalvageBayEntry,
+} from '@/lib/campaign/salvage/salvageAcceptance';
 
 import type { MaybePromise } from './useCampaignStore.types';
 
@@ -170,23 +174,23 @@ export type ISalvageDecisionResult = ISalvageEnrollmentResult;
 
 /**
  * Map the bay UI's `accepted | declined` decision onto the engine's
- * `ISalvageCandidate.status` vocabulary. The engine uses `awarded` for an
- * allocated candidate; the bay derives acceptance from enrollment.
- * `declined` is shared.
+ * `ISalvageCandidate.status` vocabulary. An accepted unit stays `awarded`,
+ * since the bay derives its acceptance from enrollment; an accepted part has
+ * no such evidence once a repair uses it, so it is recorded as `accepted`.
  */
 function decisionToCandidateStatus(
   decision: SalvageDecision,
-): 'awarded' | 'declined' {
-  return decision === 'accepted' ? 'awarded' : 'declined';
+  source: ISalvageBayEntry['candidate']['source'],
+): SalvageStatus {
+  if (decision === 'declined') return 'declined';
+  return source === 'part' ? 'accepted' : 'awarded';
 }
 
-function salvageInventoryItem(
-  candidate: ISalvageCandidate,
-): IPartsInventoryItem {
-  const partId = candidate.partId ?? candidate.unitId;
+function salvageInventoryItem(entry: ISalvageBayEntry): IPartsInventoryItem {
+  const { candidate } = entry;
   return {
-    inventoryId: `salvage-${candidate.destroyedFromBattle}-${partId}`,
-    partId,
+    inventoryId: salvageLotId(entry),
+    partId: partIdFor(candidate.designation),
     partName: candidate.designation,
     quantity: 1,
     source: 'salvage',
@@ -204,9 +208,8 @@ const pendingSalvageDecisions = new Map<
 /**
  * Record the player's accept/decline decision on a salvage candidate.
  *
- * Finds the candidate by `partId` (falling back to its `unitId`, matching
- * the projection's `partId ?? unitId` rule) inside every allocation's
- * mercenary award and flips its `status`. The salvage *computation*
+ * Finds the candidate by the bay item id (`salvageBayEntries`) and flips its
+ * `status`. The salvage *computation*
  * (recovered value, disposition) is untouched — this only records the
  * player's decision on already-computed candidates (design D5).
  *
@@ -219,8 +222,6 @@ export function setSalvageItemStatus(
   partId: string,
   decision: SalvageDecision,
 ): MaybePromise<ISalvageDecisionResult> {
-  let applied = false;
-  const nextStatus = decisionToCandidateStatus(decision);
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return { applied: false, reason: 'No campaign is loaded.' };
   if (campaign.coopSession?.mode === 'guest')
@@ -228,18 +229,23 @@ export function setSalvageItemStatus(
       applied: false,
       reason: 'Only the campaign host may decide salvage.',
     };
-  const matches = Object.values(campaign.salvageAllocations ?? {}).flatMap(
-    (allocation) =>
-      allocation.mercenaryAward.candidates.filter(
-        (candidate) => (candidate.partId ?? candidate.unitId) === partId,
-      ),
+  const matches = salvageBayEntries(campaign.salvageAllocations).filter(
+    (entry) => entry.itemId === partId,
   );
   if (matches.length !== 1)
     return {
       applied: false,
       reason: 'The salvage identity is missing or ambiguous.',
     };
-  const candidate = matches[0];
+  const entry = matches[0];
+  const { candidate, allocationId } = entry;
+  // A stored part may already be in a repair, so its decision is final.
+  if (
+    candidate.source === 'part' &&
+    salvageAcceptanceStatus(campaign, entry) === 'accepted'
+  )
+    return { applied: false, reason: 'This part is already in stores.' };
+  const nextStatus = decisionToCandidateStatus(decision, candidate.source);
   const key = `${campaign.id}\0${partId}`;
   const pending = pendingSalvageDecisions.get(key);
   // K5: decline cannot undo custody or report an in-flight accept as a decline.
@@ -258,44 +264,28 @@ export function setSalvageItemStatus(
   if (pending) return pending;
 
   const mutate = (campaign: ICampaignWithBays): Partial<ICampaign> => {
-    const allocations = campaign.salvageAllocations ?? {};
-    const nextAllocations: Record<string, ISalvageAllocation> = {};
-    let nextPartsInventory = campaign.partsInventory ?? [];
-
-    for (const [battleId, allocation] of Object.entries(allocations)) {
-      const nextCandidates = allocation.mercenaryAward.candidates.map(
-        (candidate) => {
-          // `projectCampaignInventory` derives the bay item's `partId`
-          // as `candidate.partId ?? candidate.unitId` — match the same
-          // rule so the UI's id resolves back to the right candidate.
-          const candidateId = candidate.partId ?? candidate.unitId;
-          if (candidateId !== partId) return candidate;
-          applied = true;
-          if (nextStatus === 'awarded') {
-            if (candidate.source === 'part') {
-              nextPartsInventory = addInventoryItem(
-                nextPartsInventory,
-                salvageInventoryItem(candidate),
-              );
-            }
-          }
-          return { ...candidate, status: nextStatus };
-        },
-      );
-
-      nextAllocations[battleId] = {
-        ...allocation,
-        mercenaryAward: {
-          ...allocation.mercenaryAward,
-          candidates: nextCandidates,
-        },
-      };
-    }
-
+    const allocation = campaign.salvageAllocations![allocationId];
     return {
-      salvageAllocations: nextAllocations,
-      partsInventory: nextPartsInventory,
-    } as Partial<ICampaign>;
+      salvageAllocations: {
+        ...campaign.salvageAllocations,
+        [allocationId]: {
+          ...allocation,
+          mercenaryAward: {
+            ...allocation.mercenaryAward,
+            candidates: allocation.mercenaryAward.candidates.map((other) =>
+              other === candidate ? { ...other, status: nextStatus } : other,
+            ),
+          },
+        },
+      },
+      partsInventory:
+        nextStatus === 'accepted'
+          ? addInventoryItem(
+              campaign.partsInventory,
+              salvageInventoryItem(entry),
+            )
+          : (campaign.partsInventory ?? []),
+    };
   };
 
   if (decision === 'accepted' && candidate.source === 'unit') {
@@ -314,5 +304,5 @@ export function setSalvageItemStatus(
   }
   applyCampaignMutation(mutate);
 
-  return { applied };
+  return { applied: true };
 }
