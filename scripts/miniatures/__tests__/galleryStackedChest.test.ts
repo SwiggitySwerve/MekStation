@@ -26,6 +26,7 @@ import { frontFace } from '../gallery/stripCandidates';
 import { galleryEyes, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedBuild } from './listedBuild.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 70;
@@ -66,7 +67,12 @@ itWithModels(
       );
       expect(surfaceDigest(surfaces)).toBe(record.surfaceHash);
       expect(record.registrationIssues).toEqual([]);
-      expect(stockIssues).toEqual([[], [], [], []]);
+      await expectListedBuild(asset.id, TONNAGE, body.variantIds, {
+        record,
+        stockIssues,
+      });
+      // The current stock build itself has a place for every gun.
+      expect(stockIssues[body.variantIds.indexOf(stockId)]).toEqual([]);
       expect([
         ...record.issues,
         ...record.customIssues,

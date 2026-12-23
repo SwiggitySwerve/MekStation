@@ -275,7 +275,10 @@ describe('fitting the available artist appearances', () => {
               stockPlacements: [],
               damage: { omittedSections: [], lost: [], surviving: [] },
             },
-            stockIssues: loadouts.map((_, i) => errors('stock:' + i)),
+            stockIssues: loadouts.map((_, i) => [
+              ...errors('stock:' + i),
+              ...(i ? errors('missing:') : []),
+            ]),
             customPlacements: [],
             png: undefined,
           };
@@ -433,6 +436,27 @@ describe('fitting the available artist appearances', () => {
         fit: { geometry: false },
       });
     }
+  });
+  it.each(['seat-collar:left-arm', 'cut:open'])(
+    'never lets a print with a %s failure win over a sound one with other gaps',
+    async (fault) => {
+      const gaps = ['custom:floating', 'stock:0', 'stock:1'];
+      failures.set(first, [fault]);
+      failures.set(second, gaps);
+      expect((await run()).record.modelId).toBe(second);
+      failures.set(first, gaps);
+      failures.set(second, [fault]);
+      expect((await run()).record.modelId).toBe(first);
+    },
+  );
+  it('keeps a sound print whose variant only lacks a full-size spot, and records the gap', async () => {
+    const gap = 'missing:mount:Left Torso:srm-4:0';
+    failures.set(first, [gap]);
+    const { record, row } = await run();
+    expect(record.modelId).toBe(first);
+    expect(record.checks.geometry).toBe(false);
+    expect(row.issues).toEqual([second + ':board:' + gap]);
+    expect(read.mock.calls.map(([asset]) => asset.id)).toEqual([first, first]);
   });
   it('retains a strict improvement even if a section still fails', async () => {
     failures.set(first, ['cut:open', 'stock:0']);

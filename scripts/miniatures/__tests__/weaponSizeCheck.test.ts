@@ -395,6 +395,12 @@ describe("what the gallery's own check found", () => {
     ]);
   });
 
+  it('names a printed part without a location of its own', () => {
+    expect(found('collision:arm[0]/printed-hand')).toEqual([
+      ['collision', 'Medium Laser + printed-hand', 'Right Arm'],
+    ]);
+  });
+
   it('decides which guns have no place', () => {
     expect(found('missing:a')).toEqual([
       ['missing', 'Medium Laser', 'Right Arm'],

@@ -7,6 +7,7 @@ import {
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { BodyRegion } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { profileCells } from '@/components/gameplay/miniatureAssets/weapons/podProfile';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -21,23 +22,22 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 75;
-const SIZING = { tonnage: TONNAGE };
-
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 // Physical offsets inside the top chin mouth and the lower diagonal mouth.
-// Both bore centers and both front rims clear the carrier without a depth limit.
+// Both bore centers and both front rims clear the carrier without a depth
+// limit. The offsets are shares of the table tube radius.
 itWithModels.each([
-  ['bandersnatch-bndr-01a', 'bandersnatch-bndr-01ar', 'hd-front', 4, 0, 0.47],
-  ['fire-falcon-prime', 'fire-falcon-prime', 'lt-front', 2, 0.28, -0.28],
+  ['bandersnatch-bndr-01a', 'bandersnatch-bndr-01ar', 'hd-front', 4, 0, 0.76],
+  ['fire-falcon-prime', 'fire-falcon-prime', 'lt-front', 2, 0.55, -0.55],
 ] as const)(
   'keeps the folded stock openings on %s clear of the stripped carrier',
   async (id, model, socket, index, dx, dz) => {
     const { job } = exactGalleryPrint(id, model);
+    // The mech's tonnage sets every gun's size.
+    const sizing = { tonnage: job.body.tonnage };
     const print = await galleryPrintFixture(id, undefined, model)();
     const input = {
       ...job,
@@ -86,6 +86,8 @@ itWithModels.each([
         ).toBeLessThan(1e-5);
         expect(profile.wells![i].radius * frame.scale).toBeCloseTo(w.radius, 5);
       }
+      const radius = gunFactors(style, sizing).mouth! / 2;
+      const [x, z] = [dx, dz].map((share) => (share * radius) / frame.scale);
       // Trace the same off-axis ray into the emitted wall and the body.
       // The board simplification puts the Falcon's closure closer to the lip.
       const local = invertFrame(frame);
@@ -93,14 +95,13 @@ itWithModels.each([
         frontFace(
           stripMesh(transformByFrame(mesh, local), seat.group),
           undefined,
-          cells[index].x + dx / frame.scale,
-          cells[index].z + dz / frame.scale,
+          cells[index].x + x,
+          cells[index].z + z,
           1,
         ).depth;
       const armor = depth(surfaces);
-      const gun = depth(seatHardware(seat, [style], level, SIZING).weapons[0]);
-      const lip =
-        pod.front + podOffset(profile.ramp, cells[index].z + dz / frame.scale);
+      const gun = depth(seatHardware(seat, [style], level, sizing).weapons[0]);
+      const lip = pod.front + podOffset(profile.ramp, cells[index].z + z);
       expect(Number.isFinite(armor)).toBe(true);
       expect(gun).toBeGreaterThan(armor + 1e-5);
       expect(gun).toBeLessThan(lip - 1e-5);

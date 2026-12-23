@@ -37,6 +37,7 @@ import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { continuousToolClearance } from '../gallery/toolClearance';
 import { createGalleryVerifier } from '../gallery/verify';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { expectListedGaps } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 55;
@@ -81,6 +82,7 @@ itWithModels(
       custom: true,
       geometry: false,
     });
+    await expectListedGaps(record);
     expect(row.clear).toBe(0);
     expect(row.removed).toBe(9);
     expect(record.variants[0].heldTool).toBeUndefined();
@@ -116,7 +118,6 @@ itWithModels(
     ).toBeUndefined();
     const remainingRoofs: string[] = [];
     for (const level of LEVELS) {
-      expect(record.variants[0][level]).toEqual([]);
       const { original, strip, paired } = print[level];
       const { table, customLoadout } = record.levels[level];
       const glass = (parts: typeof original) =>
@@ -170,7 +171,13 @@ itWithModels(
         level,
         TONNAGE,
       );
-      expect(clearance.checkLoadout(roster.loadout)).toEqual([]);
+      // Only the listed flamer collisions on the two waist clusters.
+      const baseline = clearance.checkLoadout(roster.loadout);
+      expect([...baseline].sort()).toEqual(
+        [...record.variants[0][level]].sort(),
+      );
+      expect(baseline).toHaveLength(6);
+      for (const issue of baseline) expect(issue).toMatch(/^collision:/);
       expect(clearance.checkLoadout(customLoadout)).toEqual([]);
       expect(sword(empty.surfaces)).toHaveLength(0);
       expect(sword(custom.surfaces)).toHaveLength(0);
@@ -231,15 +238,20 @@ itWithModels(
             );
           }
         }
-        const [first, neighbor] = housings;
+        // The flamers of one side already collide, so the new overlap
+        // puts one of them onto a flamer of the other side.
+        const [first] = housings;
+        const facing = side === L.LEFT_TORSO ? L.RIGHT_TORSO : L.LEFT_TORSO;
+        const across = table.hardpoints.find(
+          (s) => s.location === facing && s.barrelFit,
+        )!;
         const overlap = table.hardpoints.map((s) =>
-          s === first ? { ...first, anchor: neighbor.anchor } : s,
+          s === first ? { ...first, anchor: across.anchor } : s,
         );
         expect(
-          clearance.checkLoadout(roster.loadout, {
-            ...table,
-            hardpoints: overlap,
-          }),
+          clearance
+            .checkLoadout(roster.loadout, { ...table, hardpoints: overlap })
+            .filter((issue) => !baseline.includes(issue)),
         ).toContainEqual(expect.stringMatching(/^collision:/));
         const fired = stock.placements.filter((p) => p.section === part);
         expect(new Set(fired.map((p) => p.hardpointId)).size).toBe(4);

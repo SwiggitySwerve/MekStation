@@ -20,6 +20,7 @@ import { pairedStaggeredTorso } from '../gallery/staggeredTorso';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { tableSized } from '../gallery/tableSized';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
@@ -86,9 +87,24 @@ itWithModels(
       ).toBe(true);
       const restored = artistStock!.hardware(seat, [gun.style], level, SIZING)
         .weapons[0];
-      const cannon = stripMesh(restored, G.Upper);
-      expect(cannon.shells).toHaveLength(5);
-      expect(inserts.every((s) => witnessedShell(cannon, s))).toBe(true);
+      const recovered = recoverShoulderShroud(
+        root,
+        seat,
+        source,
+        view.original,
+      )!;
+      const artist = stripMesh(recovered.surfaces, G.Upper);
+      expect(inserts.every((s) => witnessedShell(artist, s))).toBe(true);
+      // The restored cannon is that artist cannon at its table size.
+      expect(surfaceDigest(restored)).toBe(
+        surfaceDigest(
+          tableSized(recovered, seat, gun.style, level, {
+            tonnage: TONNAGE,
+            chassisId: record.table.chassisId,
+          }).surfaces,
+        ),
+      );
+      expect(stripMesh(restored, G.Upper).shells).toHaveLength(5);
       expect(
         surfaceDigest(
           artistStock!.hardware(seat, ['machine-gun.s1'], level, SIZING)

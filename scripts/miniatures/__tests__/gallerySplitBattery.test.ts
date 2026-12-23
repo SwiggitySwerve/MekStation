@@ -1,5 +1,7 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { type MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   frameErrors,
@@ -15,6 +17,7 @@ import { prepareBody } from '../gallery/prepare';
 import { pairedSplitBattery } from '../gallery/splitBattery';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -182,11 +185,13 @@ itWithModels(
     expect(record.approved).toBe(false);
     expect(record.checks).toMatchObject({
       geometry: false,
-      custom: true,
+      custom: false,
       sections: true,
       registration: true,
     });
-    expect(row.clear).toBe(13);
+    await expectListedGaps(record);
+    expect(record.variants).toHaveLength(13);
+    expect(row.clear).toBe(13 - listedVariants(record).length);
     for (const level of ['studio', 'board'] as const) {
       const measured = record.alignment.filter(
         (a) => a.level === level && a.instanceId?.includes('-laser:'),
@@ -197,11 +202,29 @@ itWithModels(
         expect(m.issue).toBeUndefined();
         const pulse = m.instanceId?.includes('pulse');
         const upper = m.instanceId?.includes('small');
-        expect(m.width).toBeCloseTo(pulse ? 3.195 : upper ? 1.377 : 2.296, 2);
+        const { style } = record.levels[level].stockPlacements.find(
+          (p) => p.instanceId === m.instanceId,
+        )!;
+        expect(style).toBe(
+          pulse ? 'pulse.s2' : upper ? 'laser.er.s1' : 'laser.er.s2',
+        );
+        expect(m.width).toBeCloseTo(
+          gunExtents(style, level as MountLevel, {
+            tonnage: job.body.tonnage,
+            chassisId: record.levels[level].table.chassisId,
+          }).width,
+          4,
+        );
         const extent = pulse ? 2.93 : upper ? 3.73 : 4.75;
         expect(Math.abs(m.depth! - extent)).toBeLessThan(0.06);
       }
       const r = record.levels[level];
+      // A table-size LRM 10 does not fit under the empty plate.
+      expect(r.customIssues).toEqual([
+        'blocked:lt-front[0]',
+        'collision:lt-front[0]/lt-front-2[plate0]',
+      ]);
+      expect(r.probeIssues).toEqual([]);
       expect(r.damage.lost).toContain('probe-Left Arm-front');
       expect(r.damage.surviving).toContain('probe-Right Arm-front');
       expect(r.warnings).toContain('strip-inferred:Left Torso:front:two-fours');

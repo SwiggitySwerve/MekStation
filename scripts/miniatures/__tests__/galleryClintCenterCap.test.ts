@@ -46,10 +46,10 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps } from './listedGaps.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 40;
-const SIZING = { tonnage: TONNAGE };
+/** A medium mech sizes the guns on the lone test seat. */
+const SIZING = { tonnage: 40 };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -171,7 +171,7 @@ async function prepared() {
     new Map([[record.stockId, rosters.get(record.stockId)!]]),
     directory,
   );
-  return { record, rosters, print };
+  return { record, rosters, print, tonnage: job.body.tonnage };
 }
 let source: ReturnType<typeof prepared> | undefined;
 
@@ -195,11 +195,12 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
   itWithModels(
     'covers the empty Clint centre torso flush on ' + level,
     async () => {
-      const { record, rosters, print } = await (source ??= prepared());
+      const { record, rosters, print, tonnage } = await (source ??= prepared());
+      const sizing = { tonnage };
       expect(record.variants.map((v) => v.stockId).sort()).toEqual(
         [...CT_VARIANTS, EMPTY_CT].sort(),
       );
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       expect(record.checks).toMatchObject({
         sections: true,
         custom: true,
@@ -229,7 +230,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
             geometry: print.geometry,
             cuts,
             level,
-            sizing: SIZING,
+            sizing,
           },
         );
       const { width } = strip.estimatedLeftLaserSize!;
@@ -283,7 +284,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       ).not.toBe(M.Armor);
 
       // The cover hides the whole cap, inside the torso seams.
-      const coverMesh = seatHardware(ct, [], level, SIZING).supports;
+      const coverMesh = seatHardware(ct, [], level, sizing).supports;
       const { lo, hi } = groupBounds(coverMesh, G.Upper);
       expect(lo[0]).toBeLessThan(cx - cap.width / 2);
       expect(hi[0]).toBeGreaterThan(cx + cap.width / 2);
@@ -297,7 +298,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
 
       const covers = (loadout: readonly IMiniatureMount[]) =>
         assembleCustomMount({
-          tonnage: TONNAGE,
+          tonnage,
           assetId: record.modelId,
           bodySurfaces: body,
           table,
@@ -353,7 +354,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
         expect(loadout.some((m) => m.location === L.CENTER_TORSO)).toBe(true);
         const now = covers(loadout);
         const old = assembleCustomMount({
-          tonnage: TONNAGE,
+          tonnage,
           assetId: record.modelId,
           bodySurfaces: body,
           table: before,
@@ -381,7 +382,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       for (const root of roots) {
         const omittedSections = sectionSubtree(root, C.BIPED);
         const lost = assembleCustomMount({
-          tonnage: TONNAGE,
+          tonnage,
           assetId: record.modelId,
           bodySurfaces: body,
           table,

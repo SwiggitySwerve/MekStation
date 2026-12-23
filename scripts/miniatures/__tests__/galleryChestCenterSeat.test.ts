@@ -7,6 +7,7 @@ import {
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   sectionSubtree,
@@ -23,10 +24,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { crosses, meshTree } from '../mounts/checks';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 70;
-const SIZING = { tonnage: TONNAGE };
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -59,7 +57,8 @@ itWithModels(
         custom: true,
       },
     });
-    expect(record.variants.filter((v) => !v.clear)).toEqual([]);
+    await expectListedGaps(record);
+    const sizing = { tonnage: job.body.tonnage };
     const print = selectGalleryPrint(job, recipes, rosters, directory);
     for (const level of LEVELS) {
       const { table, surfaceHash } = record.levels[level];
@@ -79,7 +78,7 @@ itWithModels(
       ).toBeCloseTo(y, 4);
       for (const id of ids.slice(1)) {
         const input = {
-          tonnage: TONNAGE,
+          ...sizing,
           table,
           level,
           bodySurfaces: body,
@@ -87,21 +86,29 @@ itWithModels(
           loadout: rosters.get(id)!.loadout,
         };
         const { placements } = assembleCustomMount(input);
-        const pair = placements.filter((p) => p.hardpointId === seat.id);
-        expect(pair).toHaveLength(2);
+        // The chest holds one laser at its size. The second is a listed gap,
+        // so no plate is needed to join two.
+        const guns = placements.filter((p) => p.hardpointId === seat.id);
+        expect(guns).toHaveLength(1);
+        const [{ style }] = guns;
         const { weapons, supports } = seatHardware(
           seat,
-          pair.map((p) => p.style),
+          [style],
           level,
-          SIZING,
+          sizing,
         );
-        const plate = meshTree(supports);
-        const { lo, hi } = groupBounds(supports, G.Upper);
-        expect(hi[2]).toBeLessThan(head.lo[2]);
+        expect(supports).toEqual([]);
+        expect(weapons).toHaveLength(1);
+        const [gun] = weapons;
+        const { lo, hi } = groupBounds(gun, G.Upper);
+        expect(hi[2] - lo[2]).toBeCloseTo(
+          gunExtents(style, level, sizing).height,
+          4,
+        );
+        expect((lo[2] + hi[2]) / 2).toBeLessThan(head.lo[2]);
         expect(lo[0]).toBeGreaterThan(head.lo[0]);
         expect(hi[0]).toBeLessThan(head.hi[0]);
-        for (const gun of weapons)
-          expect(crosses(meshTree(gun), plate)).toBe(true);
+        expect(crosses(meshTree(gun), meshTree(body))).toBe(true);
         for (const side of [S.LEFT_TORSO, S.RIGHT_TORSO, S.HEAD]) {
           const omittedSections = sectionSubtree(side, C.BIPED);
           const damaged = assembleCustomMount({ ...input, omittedSections });
@@ -114,9 +121,7 @@ itWithModels(
             cuts,
           ).surfaces;
           const remaining = meshTree(loss);
-          expect(crosses(plate, remaining)).toBe(true);
-          for (const gun of weapons)
-            expect(crosses(meshTree(gun), remaining)).toBe(false);
+          expect(crosses(meshTree(gun), remaining)).toBe(true);
         }
       }
     }

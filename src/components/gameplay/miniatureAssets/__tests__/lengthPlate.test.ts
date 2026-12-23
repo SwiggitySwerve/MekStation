@@ -84,10 +84,41 @@ describe('length', () => {
     expect(got.muzzle).toBeCloseTo(0.6, 2);
   });
 
-  it('takes the table length from an estimated barrel', () => {
-    const estimated = { ...barrel(9), estimated: true as const };
-    expect(drawn(seat({ barrelFit: estimated }), 'laser.s2')).toEqual(
+  // The face is 3 by 3, so a flush lens stands out less than 1.5.
+  it.each(LEVELS)(
+    'keeps the front of an estimated flush lens on %s',
+    (level) => {
+      const estimated = { ...barrel(1.9), estimated: true as const };
+      const got = drawn(seat({ barrelFit: estimated }), 'laser.s2', level);
+      const table = gunExtents('laser.s2', level, sizing);
+      expect(got.muzzle).toBeCloseTo(3.8, 2);
+      expect(got.width / table.width).toBeCloseTo(1, 2);
+      expect(got.height / table.height).toBeCloseTo(1, 2);
+    },
+  );
+
+  it.each([2, 9])(
+    'takes the table length from an estimated barrel with front %d',
+    (front) => {
+      const estimated = { ...barrel(front), estimated: true as const };
+      expect(drawn(seat({ barrelFit: estimated }), 'laser.s2')).toEqual(
+        drawn(seat(), 'laser.s2'),
+      );
+    },
+  );
+
+  it('takes no length from a shallow face of several ports', () => {
+    const face = { ...barrel(1), sleeveWells: 5 };
+    expect(drawn(seat({ barrelFit: face }), 'laser.s2')).toEqual(
       drawn(seat(), 'laser.s2'),
+    );
+  });
+
+  it('keeps the muzzle of a deep sleeve of several ports', () => {
+    const sleeve = { ...barrel(9), sleeveWells: 2 };
+    expect(drawn(seat({ barrelFit: sleeve }), 'laser.s2').muzzle).toBeCloseTo(
+      18,
+      2,
     );
   });
 

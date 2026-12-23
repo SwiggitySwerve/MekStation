@@ -22,9 +22,7 @@ import { completeRemoval, selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ARCHER, archerId } from './archerBody.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 70;
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -193,11 +191,11 @@ itWithModels(
     expect(narrowed.body.variantIds).toHaveLength(6);
     const { record } = await prepareBody(narrowed, recipes, directory, false);
     expect(record.approved).toBe(false);
-    console.log(
-      'PROBE ' +
-        JSON.stringify(record.variants.map(({ weapons: _, ...v }) => v)),
+    await expectListedGaps(record);
+    expect(record.variants).toHaveLength(6);
+    expect(record.variants.filter((v) => v.clear)).toHaveLength(
+      6 - listedVariants(record).length,
     );
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(6);
     expect(record.checks).toMatchObject({
       removals: false,
       sections: true,
@@ -215,7 +213,7 @@ itWithModels(
         record.levels[level].surfaceHash,
       );
       const request = {
-        tonnage: TONNAGE,
+        tonnage: job.body.tonnage,
         assetId: model,
         level,
         table,

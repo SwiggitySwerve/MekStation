@@ -20,6 +20,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -128,7 +129,15 @@ itWithModels(
       );
       expect(data.registrationIssues).toEqual([]);
     }
-    expect(record.checks.geometry).toBe(true);
+    expect(record.checks).toMatchObject({
+      removals: true,
+      sections: true,
+      registration: true,
+      custom: true,
+    });
+    expect(record.review).toEqual([]);
+    await expectListedGaps(record);
+    expect(record.checks.geometry).toBe(listedVariants(record).length === 0);
     expect(record.approved).toBe(false);
   },
   60_000,

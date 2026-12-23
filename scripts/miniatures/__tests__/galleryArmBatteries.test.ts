@@ -14,6 +14,7 @@ import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -128,7 +129,7 @@ for (const sample of cases) {
       expect(record.selection.identified).toBe(false);
       expect(record.review).toContain('strip-unlabeled:' + job.asset.id);
       expect(record.variants).toHaveLength(sample.variants);
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       for (const level of ['studio', 'board'] as const) {
         const { removals, warnings, table, stockPlacements } =
           record.levels[level];

@@ -7,7 +7,10 @@ import {
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  applyFrame,
+  rotation,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
@@ -19,8 +22,9 @@ import { connectedVertices } from '../articulation';
 import { fitBladeArm } from '../gallery/bladeArm';
 import { pairedBladePrint } from '../gallery/bladePrint';
 import { galleryCutPlan } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
+import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
+import { printedPartCheck } from '../gallery/printedParts';
 import { seatContact } from '../gallery/seats';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
@@ -28,10 +32,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { shellTree } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 70;
-const SIZING = { tonnage: TONNAGE };
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -64,9 +65,13 @@ itWithModels(
       requested: 4,
       registration: true,
       sections: true,
-      custom: true,
+      // The trial loadouts put a flamer on the seat beside the blade.
+      custom: false,
     });
-    expect(row.clear).toBe(9);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
     const p = await print();
     for (const lv of [MountLevel.Studio, MountLevel.Board]) {
       const { table, stockPlacements, removals, warnings, surfaceHash } =
@@ -156,19 +161,61 @@ itWithModels(
         return v !== undefined && root(v) === root(tip);
       });
       expect(blade.length).toBeGreaterThan(0);
+      const sizing = { tonnage: record.tonnage, chassisId: table.chassisId };
       const sword = shellTree(mesh, 0, blade);
       const union = shellTree(clean, 0);
+      const inTool = printedPartCheck(table.chassisId, strip.surfaces);
+      const through = `collision:${gauss.id}[0]/printed-blade`;
+      // One sleeve width outboard, the same guns pass the blade.
+      const [right] = rotation(gauss.anchor.rest);
+      const width = gauss.barrelFit!.width * gauss.anchor.rest.scale;
+      const [ox, oy, oz] = gauss.anchor.rest.origin;
+      const outboard = {
+        ...gauss,
+        anchor: {
+          ...gauss.anchor,
+          rest: {
+            ...gauss.anchor.rest,
+            origin: [
+              ox + right[0] * width,
+              oy + right[1] * width,
+              oz + right[2] * width,
+            ] as const,
+          },
+        },
+      };
       for (const style of [
         'gauss.s2',
         'ppc.er.s2',
         'rotary.s1.r5',
         'flamer.s1',
       ] as const) {
-        const gear = seatHardware(gauss, [style], lv, SIZING);
+        const gear = seatHardware(gauss, [style], lv, sizing);
         const gun = meshTree([...gear.supports, ...gear.weapons.flat()]);
         expect(crosses(gun, union)).toBe(true);
-        expect(crosses(gun, sword)).toBe(false);
+        // At table size the gun runs through the blade, and the check says so.
+        const drawn = meshTree(gear.weapons.flat());
+        expect(crosses(drawn, sword)).toBe(true);
+        expect(inTool([{ id: `${gauss.id}[0]`, tree: drawn }])).toEqual([
+          through,
+        ]);
+        const clear = meshTree(
+          seatHardware(outboard, [style], lv, sizing).weapons.flat(),
+        );
+        expect(crosses(clear, sword)).toBe(false);
+        expect(inTool([{ id: `${gauss.id}[0]`, tree: clear }])).toEqual([]);
       }
+      // Every stock variant with a gun there carries that gap.
+      const armed = record.variants.filter((v) =>
+        v.weapons.some((w) => w.location === 'Right Arm' && !w.isRearMounted),
+      );
+      expect(armed.length).toBeGreaterThan(0);
+      expect(record.levels[lv].probeIssues).toEqual([through]);
+      expect(record.levels[lv].customIssues).toEqual([through]);
+      for (const v of armed)
+        expect(v[lv === MountLevel.Studio ? 'studio' : 'board']).toContain(
+          through,
+        );
       const rack = seat('missile.lrm.s3.r20');
       expect(rack.section).toBe(S.LEFT_TORSO);
       expect(rack.id).not.toBe(seat('machine-gun.ams.s1').id);
@@ -239,6 +286,21 @@ itWithModels(
       );
       expect(laser.barrelFit!.width * scale).toBeCloseTo(1.407, 1);
       expect((laser.barrelFit!.front - HEEL_INSET) * scale).toBeCloseTo(4.4, 1);
+      const sizing = { tonnage: record.tonnage, chassisId: table.chassisId };
+      // The outstretched sleeve has no blade beside it.
+      expect(
+        printedPartCheck(
+          table.chassisId,
+          p[lv].strip.surfaces,
+        )([
+          {
+            id: `${laser.id}[0]`,
+            tree: meshTree(
+              seatHardware(laser, ['pulse.s1'], lv, sizing).weapons.flat(),
+            ),
+          },
+        ]),
+      ).toEqual([]);
       for (const section of [S.LEFT_UPPER_ARM, S.LEFT_FOREARM, S.LEFT_HAND]) {
         const omitted = sectionSubtree(section, p.geometry.configuration);
         const lost = segmentBodySurfaces(
@@ -254,7 +316,7 @@ itWithModels(
         if (section === S.LEFT_HAND) {
           // The lip below the new contact belongs to the forearm housing.
           expect(left).toBeCloseTo(-31.9665, 2);
-          const gear = seatHardware(laser, ['pulse.s1'], lv, SIZING);
+          const gear = seatHardware(laser, ['pulse.s1'], lv, sizing);
           expect(
             crosses(
               meshTree([...gear.supports, ...gear.weapons.flat()]),
@@ -271,6 +333,63 @@ itWithModels(
           ).toBe(false);
         }
       }
+    }
+  },
+  120000,
+);
+
+itWithModels(
+  'holds guns off the drill and cutter printed on the Dig Lord',
+  () => {
+    const {
+      jobs: [job],
+      directory,
+    } = readGalleryJobs(['dig-lord-rcl-4-miningmech']);
+    /** A small closed solid around one point of the print. */
+    const at = ([x, y, z]: readonly number[]) => {
+      const r = 0.2;
+      return meshTree([
+        {
+          positions: new Float32Array(
+            [
+              [x + r, y + r, z + r],
+              [x - r, y - r, z + r],
+              [x - r, y + r, z - r],
+              [x + r, y - r, z - r],
+            ].flat(),
+          ),
+          indices: new Uint32Array([0, 1, 2, 0, 3, 1, 0, 2, 3, 1, 3, 2]),
+        },
+      ]);
+    };
+    for (const lv of [MountLevel.Studio, MountLevel.Board]) {
+      const body = readGalleryLevel(job.asset, lv, directory);
+      const { positions, indices } = stripMesh(body, G.Upper);
+      const point = (v: number) => [...positions.subarray(3 * v, 3 * v + 3)];
+      const farthest = (reach: (x: number, y: number) => number) =>
+        point(
+          indices.reduce((best, v) =>
+            reach(positions[3 * v], positions[3 * v + 1]) >
+            reach(positions[3 * best], positions[3 * best + 1])
+              ? v
+              : best,
+          ),
+        );
+      const check = printedPartCheck(job.asset.id, body);
+      const found = (tip: readonly number[]) =>
+        check([{ id: 'gun', tree: at(tip) }]);
+      // The end of each tool, out along its splayed shaft.
+      for (const [side, key] of [
+        [-1, 'printed-drill'],
+        [1, 'printed-cutter'],
+      ] as const) {
+        const tip = farthest((x, y) =>
+          side * x > 0 ? side * x * 0.5 + y * Math.sqrt(0.75) : -Infinity,
+        );
+        expect(found(tip)).toEqual([`collision:gun/${key}`]);
+      }
+      // The back of the casting is no tool.
+      expect(found(farthest((_, y) => -y))).toEqual([]);
     }
   },
   120000,

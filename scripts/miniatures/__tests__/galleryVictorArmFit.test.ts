@@ -24,10 +24,14 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
+import list from '../mounts/missingStockGuns.json';
+import {
+  readMissingList,
+  recordRows,
+  weaponSizeReport,
+  withRosters,
+} from '../weaponSizeCheck';
 import { readHeldPrint } from './galleryHeldTool.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 80;
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -264,9 +268,30 @@ itWithModels(
       registration: true,
       paired: 4,
       requested: 4,
-      geometry: true,
+      removals: true,
+      sections: true,
+      custom: true,
+      geometry: false,
     });
-    expect(row.clear).toBe(4);
+    expect(record.review).toEqual([]);
+    // The list names this mech after its 9D print. Its entries for these
+    // four loads hold on the 9B print too.
+    const listed = readMissingList(list).filter(
+      (gap) => gap.body === 'victor-vtr-9d' && variantIds.includes(gap.variant),
+    );
+    const { failures } = weaponSizeReport(
+      await withRosters(recordRows(record)),
+      listed.map((gap) => ({ ...gap, body: record.modelId })),
+    );
+    expect(failures).toEqual([]);
+    const unclear = Array.from(new Set(listed.map((gap) => gap.variant)));
+    expect(
+      record.variants
+        .filter((v) => !v.clear)
+        .map((v) => v.stockId)
+        .sort(),
+    ).toEqual(unclear.sort());
+    expect(row.clear).toBe(record.variants.length - unclear.length);
     const input = await classicVictor(),
       pair = pairPrint(input);
     const alt = await readGalleryRoster(
@@ -295,7 +320,7 @@ itWithModels(
       ] as const) {
         const run = (section?: S) =>
           assembleCustomMount({
-            tonnage: TONNAGE,
+            tonnage: job.body.tonnage,
             assetId: id,
             level,
             table,

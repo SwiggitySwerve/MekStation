@@ -30,6 +30,7 @@ import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { correctYokeWinding } from '../gallery/yokeWinding';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -322,7 +323,10 @@ itWithModels(
       removals: true,
       geometry: false,
     });
-    expect(row.clear).toBe(job.body.variantIds.length);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      job.body.variantIds.length - listedVariants(record).length,
+    );
     expect(record.approved).toBe(false);
     for (const level of ['studio', 'board'] as const) {
       const fit = record.levels[level];

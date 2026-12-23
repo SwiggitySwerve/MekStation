@@ -3,12 +3,17 @@ import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/mo
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
+  FACE_RIM,
   isLauncherStyle,
   launcherOpenings,
   podFaceGrid,
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { launcherRegion } from '@/components/gameplay/miniatureAssets/weapons/podCellGeometry';
-import { rackSleeves } from '@/components/gameplay/miniatureAssets/weapons/racks';
+import {
+  cellGrid,
+  MIN_PITCH,
+} from '@/components/gameplay/miniatureAssets/weapons/rackCells';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   sectionSubtree,
@@ -25,9 +30,8 @@ import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 65;
+import { StockGapKind } from '../weaponSizeCheck';
+import { listedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -62,7 +66,8 @@ async function read() {
   const print = selectGalleryPrint(job, recipes, rosters, directory);
   const trial = await prepareBody(job, recipes, directory, false);
   verifyGalleryResult(job, trial, false);
-  return { print, record: trial.record };
+  // The mech's tonnage sets every gun's size.
+  return { print, record: trial.record, tonnage: job.body.tonnage };
 }
 
 let cached: ReturnType<typeof read> | undefined;
@@ -73,7 +78,7 @@ for (const level of ['board', 'studio'] as const) {
     'gives each Thunderbolt left launcher its own rolled panel above the three laser muzzles on ' +
       level,
     async () => {
-      const { print, record } = await load();
+      const { print, record, tonnage } = await load();
       expect(record.approved).toBe(false);
       expect(record.review).toEqual(['strip-unlabeled:thunderbolt-primitive']);
       expect(record.checks).toMatchObject({
@@ -85,7 +90,7 @@ for (const level of ['board', 'studio'] as const) {
       const { table } = record.levels[level];
       const bodySurfaces = print[level].strip.surfaces;
       const input = {
-        tonnage: TONNAGE,
+        tonnage,
         level,
         assetId: record.modelId,
         bodySurfaces,
@@ -93,12 +98,31 @@ for (const level of ['board', 'studio'] as const) {
       };
       const counts: number[] = [];
       for (const {
+        id,
         roster: { loadout },
         status,
       } of print.stock) {
         const mounted = assembleCustomMount({ ...input, loadout });
+        const leftOff: readonly string[] = mounted.leftOff;
         expect(mounted.placements.map((p) => p.instanceId)).toEqual(
-          status.weapons.map((w) => w.instanceId),
+          status.weapons
+            .map((w) => w.instanceId)
+            .filter((w) => !leftOff.includes(w)),
+        );
+        // Only the listed guns lack a point.
+        expect(
+          status.weapons
+            .filter((w) => leftOff.includes(w.instanceId))
+            .map((w) => w.location)
+            .sort(),
+        ).toEqual(
+          listedGaps(record)
+            .filter((g) => g.variant === id && g.kind === StockGapKind.Missing)
+            .map((g) => g.location)
+            .sort(),
+        );
+        expect(leftOff).toHaveLength(
+          status.weapons.filter((w) => leftOff.includes(w.instanceId)).length,
         );
         const guns = mounted.placements.filter(
           (p) => p.section === S.LEFT_TORSO,
@@ -125,14 +149,21 @@ for (const level of ['board', 'studio'] as const) {
             width,
             height,
           );
-          const sleeves = rackSleeves({
+          // The tubes have the table size; the face's own grid places them.
+          const mouth = gunFactors(rack.style, { tonnage }).mouth! / scale;
+          const rows = Math.ceil(count / columns);
+          const grid = cellGrid({
             n: count,
             cols: columns,
-            w: width,
-            h: height,
-            end: front,
+            width: Math.max(
+              width - 2 * FACE_RIM,
+              (columns * mouth) / MIN_PITCH,
+            ),
+            height: Math.max(height - 2 * FACE_RIM, (rows * mouth) / MIN_PITCH),
           });
-          for (const { x, z, radius } of sleeves) {
+          const radius = grid.step / 2;
+          for (let tube = 0; tube < count; tube++) {
+            const { x, z } = grid.at(tube);
             const depth = (dx: number) => {
               const [a, b, c] = applyFrame(seat.anchor.rest, [
                 x + dx,
@@ -147,6 +178,8 @@ for (const level of ['board', 'studio'] as const) {
             expect(depth(0)).toBeGreaterThan(0.5);
             expect(depth(0)).toBeLessThan(0.9);
             expect(depth(0.92 * radius)).toBeCloseTo(0, 2);
+            expect(depth(0.45 * mouth)).toBeGreaterThan(0);
+            expect(depth(0.51 * mouth)).toBeCloseTo(0, 2);
           }
         }
         counts.push(count);

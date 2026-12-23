@@ -3,6 +3,12 @@ import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons'
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  launcherRegion,
+  podCellGeometry,
+} from '@/components/gameplay/miniatureAssets/weapons/podCellGeometry';
+import { CELL_DEPTH } from '@/components/gameplay/miniatureAssets/weapons/rackCells';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
 import { validateSeatGeometry } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
 import {
@@ -204,9 +210,17 @@ it.each([MountLevel.Board, MountLevel.Studio])(
       }
       return [Math.min(...ys), Math.max(...ys)];
     });
+    // Each tube is as deep as a tube of the table size.
+    const { diameter } = podCellGeometry(
+      seat.podFace!,
+      seat.emptyCover!.depth,
+      style,
+      launcherRegion(seat.location),
+      gunFactors(style, SIZING).mouth,
+    )!;
     for (const [i, [rear, front]] of byTube.entries()) {
       expect(rear).toBeCloseTo(byTube[0][0], 5);
-      expect(rear).toBeLessThan(1.3 - 0.6);
+      expect(rear).toBeCloseTo(1.3 - diameter * CELL_DEPTH, 5);
       const w = steps.wells[i];
       expect(front).toBeCloseTo(
         1.3 + ('extension' in w ? Number(w.extension) : 0),

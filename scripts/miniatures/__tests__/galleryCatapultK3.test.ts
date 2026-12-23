@@ -2,10 +2,14 @@
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
@@ -13,11 +17,13 @@ import { prepareCatapultK3 } from '../gallery/catapultK3';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { checkedGalleryUnit } from '../mounts/hardpoints';
 import {
   expectDrumOnly,
   HIP_DRUMS,
   expectTorsoShells,
   expectWholeHipTops,
+  printedHipTops,
   vertices,
 } from './catapult.test-support';
 
@@ -27,6 +33,8 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const id = 'catapult-cplt-k3';
 const art = stockModel(id)!;
+/** The mech's tonnage sets every gun's size. */
+const { tonnage: TONNAGE } = checkedGalleryUnit(id, C.BIPED);
 
 it('rejects a substituted K3 print or mismatched stock identity', async () => {
   await expect(prepareCatapultK3(art, 'other')).rejects.toThrow(/identity/i);
@@ -58,7 +66,8 @@ describeWithModels('K3 artist carrier', () => {
     );
     expect(registration).toHaveLength(6);
     expect(registration.filter((c) => c.issue)).toEqual([]);
-    for (const level of [studio, board]) {
+    for (const detail of LEVELS) {
+      const level = candidate.levels[detail];
       const { original, stock, empty, body, pieces, assemble } = level;
       expect(level.stockIssues).toEqual([]);
       expect(level.sectionIssues).toEqual([]);
@@ -72,16 +81,18 @@ describeWithModels('K3 artist carrier', () => {
         section: p.seat.section,
         shells: stripMesh(p.surfaces, G.Upper).shells.map(shellWitness),
       }));
-      const detached = new Set(
-        hardware.flatMap((p) =>
-          p.shells.map((marker) => witnessedShell(print, marker)),
-        ),
+      // The artist's gun shells: what the print has and the bare body lacks,
+      // apart from the hip tops.
+      const tops = printedHipTops(original).map((t) => t.id);
+      const detached = print.shells.filter(
+        (s) => !tops.includes(s.id) && !witnessedShell(bare, shellWitness(s)),
       );
-      expect(detached.has(undefined)).toBe(false);
-      expect(detached.size).toBe(10);
+      expect(detached).toHaveLength(10);
       expectTorsoShells(
         level,
-        [...detached].map((shell) => shell!.id),
+        detail,
+        detached.map((shell) => shell.id),
+        TONNAGE,
       );
       const headless = vertices(
         stripMesh(assemble([S.HEAD]).surfaces, G.Upper),
@@ -143,8 +154,9 @@ describeWithModels('K3 artist carrier', () => {
     // Board simplification leaves the right hip top in one more piece.
     // Two right tops stand on a thigh casting and go with it.
     const leaving = { [S.RIGHT_THIGH]: 2 };
-    expectWholeHipTops(candidate.levels.studio, 4, leaving);
-    expectWholeHipTops(candidate.levels.board, 5, leaving);
+    const { studio, board } = candidate.levels;
+    expectWholeHipTops(studio, MountLevel.Studio, TONNAGE, 4, leaving);
+    expectWholeHipTops(board, MountLevel.Board, TONNAGE, 5, leaving);
   }, 240000);
 
   it('leaves only the hip drum on the side of a lost K3 leg', () => {

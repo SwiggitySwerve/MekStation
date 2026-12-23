@@ -13,6 +13,7 @@ import {
   isLauncherStyle,
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { podCellGeometry } from '@/components/gameplay/miniatureAssets/weapons/podCellGeometry';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   applyFrame,
@@ -33,6 +34,7 @@ import { frontFace } from '../gallery/stripCandidates';
 import { galleryEyes, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 100;
@@ -191,9 +193,7 @@ itWithModels(
       expect.arrayContaining(['strip-unlabeled:atlas-r3', 'strip-paired:0/7']),
     );
     expect(record.variants.map((v) => v.stockId)).toEqual(job.body.variantIds);
-    expect(record.variants.flatMap((v) => [...v.studio, ...v.board])).toEqual(
-      [],
-    );
+    await expectListedGaps(record);
     const asset = job.body.models.find((m) => m.id === record.modelId)!;
     const stock = (await load()).stock.find((v) => v.id === id)!.roster.loadout;
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
@@ -254,11 +254,30 @@ itWithModels(
         )!;
         expect(geometry.recess).toBeLessThan(gap);
       }
-      // The 20-tube stock plate already cleared the casting.
-      for (const styles of [[], ['missile.lrm.s3.r20']] as const)
-        expect(seatHardware(rack, styles, level, SIZING)).toEqual(
-          seatHardware(blank, styles, level, SIZING),
-        );
+      // The empty plate is the same with or without the measured shield.
+      expect(seatHardware(rack, [], level, SIZING)).toEqual(
+        seatHardware(blank, [], level, SIZING),
+      );
+      // The stock tubes of the table size sink no deeper than the shield
+      // allows, and no less than that.
+      const stockStyle = 'missile.lrm.s3.r20';
+      const tube =
+        gunFactors(stockStyle, SIZING).mouth! / rack.anchor.rest.scale;
+      const [shielded, open] = [pod, blank.podFace].map(
+        (face) =>
+          podCellGeometry(
+            face,
+            rack.emptyCover!.depth,
+            stockStyle,
+            BodyRegion.Torso,
+            tube,
+          )!,
+      );
+      expect(shielded.recess).toBeCloseTo(
+        Math.min(open.recess, pod.profile!.shieldClearance!),
+        6,
+      );
+      expect(shielded.recess).toBeLessThan(gap);
       const { omittedSections } = fit.damage;
       const base = {
         tonnage: TONNAGE,

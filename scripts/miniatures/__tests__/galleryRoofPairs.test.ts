@@ -1,6 +1,7 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
@@ -21,6 +22,8 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { galleryEyes, stripMesh } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { wristIssues } from './lightrayWrist.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -53,11 +56,16 @@ itWithModels(
       paired: 6,
       registration: true,
       sections: true,
-      custom: true,
-      geometry: true,
+      removals: true,
+      custom: false,
     });
-    expect(row.clear).toBe(4);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(row.variants - listedVariants(record).length);
     for (const level of ['studio', 'board'] as const) {
+      // Only custom racks lack a place under the right wrist.
+      const { customIssues, probeIssues } = record.levels[level];
+      expect(customIssues).toEqual(wristIssues(level as MountLevel));
+      expect(probeIssues).toEqual([]);
       const { original, strip, paired } = print[level];
       const { table } = record.levels[level];
       const before = stripMesh(original, G.Upper),

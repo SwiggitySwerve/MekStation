@@ -26,6 +26,7 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { printWithToolRetained } from './galleryHeldTool.test-support';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 30;
@@ -70,11 +71,11 @@ itWithModels(
       removals: true,
       paired: 5,
       requested: 5,
-      geometry: true,
       sections: true,
       custom: true,
       registration: true,
     });
+    await expectListedGaps(record);
     const selected = await print();
     for (const level of ['studio', 'board'] as const) {
       const {

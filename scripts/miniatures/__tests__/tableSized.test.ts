@@ -1,6 +1,7 @@
 /**
- * The artist's own cut-out gun keeps the artist's muzzle plane where the
- * printed barrel was measured, like our module on the same seat.
+ * The artist's own cut-out gun is sized with one factor across the bore. It
+ * keeps the artist's muzzle plane where the printed barrel was measured,
+ * like our module on the same seat.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -73,6 +74,33 @@ it('keeps the muzzle plane of a measured barrel', () => {
   expect(sized(seat({ barrelFit: fit })).muzzle).toBeCloseTo(6, 4);
 });
 
+it('keeps the depth of the artist piece on a shallow face of several ports', () => {
+  const face = { width: 4, height: 4, front: 1, sleeveWells: 5 };
+  expect(sized(seat({ barrelFit: face })).length).toBeCloseTo(6, 4);
+});
+
+/** Lowest point of the sized print, which reaches from 29 to 31. */
+function underside(standing?: true): number {
+  const [{ positions }] = tableSized(
+    { surfaces: print, standing },
+    seat({}),
+    'laser.s2',
+    MountLevel.Studio,
+    sizing,
+  ).surfaces;
+  return Math.min(positions[2], positions[5], positions[8]);
+}
+
+it('keeps a standing piece on its mounting face', () => {
+  expect(underside(true)).toBeCloseTo(29, 4);
+});
+
+it('scales another piece about its middle height', () => {
+  const { width, height } = gunExtents('laser.s2', MountLevel.Studio, sizing);
+  // The square print stays square, with the table's width times height.
+  expect(underside()).toBeCloseTo(30 - Math.sqrt(width * height) / 2, 4);
+});
+
 it('keeps a muzzle plane stored on the seat', () => {
   expect(sized(seat({ muzzle: 7 })).muzzle).toBeCloseTo(7, 4);
 });
@@ -82,4 +110,40 @@ it.each([
   ['no barrel', seat({})],
 ])('takes the table length with %s', (_name, at) => {
   expect(sized(at).length).toBeCloseTo(table, 4);
+});
+
+/** A print twice as wide as it is high: 4 by 2, and 6 long. */
+const flat: IMiniatureSurface = {
+  ...print[0],
+  positions: Float32Array.from([3, 1, 29, 7, 7, 29, 7, 7, 31]),
+};
+
+/** Factors by which width, length and height of the flat print are scaled. */
+function factors(closedPod?: true): number[] {
+  const [{ positions }] = tableSized(
+    { surfaces: [flat], closedPod },
+    seat({}),
+    'laser.s2',
+    MountLevel.Studio,
+    sizing,
+  ).surfaces;
+  return [4, 6, 2].map((size, axis) => {
+    const at = [0, 3, 6].map((i) => positions[i + axis]);
+    return (Math.max(...at) - Math.min(...at)) / size;
+  });
+}
+
+const box = gunExtents('laser.s2', MountLevel.Studio, sizing);
+// Width times height of the sized print is the table's.
+const across = Math.sqrt((box.width * box.height) / (4 * 2));
+
+it('takes one factor across the bore, so a round bore stays round', () => {
+  const [wide, long, high] = factors();
+  expect(wide).toBeCloseTo(across, 4);
+  expect(high).toBeCloseTo(across, 4);
+  expect(long).toBeCloseTo(box.length / 6, 4);
+});
+
+it('grows a closed pod in depth as much as across, not to the length', () => {
+  for (const factor of factors(true)) expect(factor).toBeCloseTo(across, 4);
 });

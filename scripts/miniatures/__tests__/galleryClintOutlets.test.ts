@@ -3,6 +3,11 @@ import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/mo
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import {
+  HEEL_INSET,
+  type ISeatHardpoint,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
@@ -20,11 +25,19 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { contactPoints, meshTree } from '../mounts/checks';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 40;
-const SIZING = { tonnage: TONNAGE };
+/** The farthest the back of the left laser stands in front of the plate. */
+const HEEL_HANG = { studio: 0.557, board: 0.628 };
+
+/** A barrel fit in body units: width, height and reach past the armor. */
+function envelope({ anchor, barrelFit }: ISeatHardpoint) {
+  const { width, height, front } = barrelFit!;
+  const { scale } = anchor.rest;
+  return [width * scale, height * scale, (front - HEEL_INSET) * scale];
+}
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -147,7 +160,11 @@ itWithModels(
       custom: true,
       registration: true,
     });
-    expect(row.clear).toBe(job.body.variantIds.length);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      job.body.variantIds.length - listedVariants(record).length,
+    );
+    const sizing = { tonnage: job.body.tonnage };
     expect(record.review).toContain('strip-paired:2/3');
     const roster = await readGalleryRoster(
       record.stockId,
@@ -164,16 +181,26 @@ itWithModels(
       const housing = record.alignment.find(
         (a) => a.level === lv && a.seat === 'ct-front',
       );
-      expect(housing?.depth).toBeCloseTo(1.22, 2);
-      expect(housing?.width).toBeCloseTo(1.84, 2);
+      // Both lasers are drawn at the table size of the mech.
+      const size = gunExtents('laser.s2', lv, sizing);
+      const chest = table.hardpoints.find((s) => s.id === 'ct-front')!;
+      const reach = (s: ISeatHardpoint) =>
+        size.length - HEEL_INSET * s.anchor.rest.scale;
+      expect(housing?.depth).toBeCloseTo(reach(chest), 3);
+      expect(housing?.width).toBeCloseTo(size.width, 3);
       expect(housing?.issue).toBe('Original axis unmeasured');
       const left = table.hardpoints.find((s) => s.id === 'lt-front')!;
       const estimate = record.alignment.find(
         (a) => a.level === lv && a.seat === left.id,
       );
-      expect(estimate?.depth).toBeCloseTo(housing!.depth!, 3);
-      expect(estimate?.width).toBeCloseTo(housing!.width!, 3);
+      expect(estimate?.depth).toBeCloseTo(reach(left), 3);
+      expect(estimate?.width).toBeCloseTo(size.width, 3);
       expect(estimate?.height).toBeCloseTo(housing!.height!, 3);
+      // The left laser's envelope is the one the chest socket measures.
+      const measured = envelope(chest);
+      expect(measured[0]).toBeCloseTo(1.84, 2);
+      expect(measured[2]).toBeCloseTo(1.22, 2);
+      envelope(left).forEach((v, i) => expect(v).toBeCloseTo(measured[i], 3));
       expect(estimate?.source).toBe('Estimated barrel size');
       expect(housing?.source).toBe('Barrel envelope');
       expect(estimate?.issue).toBe('Original axis unmeasured');
@@ -181,10 +208,8 @@ itWithModels(
       const bare = stripMesh(print[lv].strip.surfaces, G.Upper);
       const contact = seatContact(left);
       const { rest } = left.anchor;
-      const { positions } = stripMesh(
-        seatHardware(left, ['laser.s2'], lv, SIZING).weapons[0],
-        G.Upper,
-      );
+      const gun = seatHardware(left, ['laser.s2'], lv, sizing).weapons[0];
+      const { positions } = stripMesh(gun, G.Upper);
       const insets: number[] = [];
       for (let i = 0; i < positions.length; i += 3) {
         const y = positions[i + 1];
@@ -198,11 +223,15 @@ itWithModels(
         );
         insets.push(hit.depth - y);
       }
-      // The center alone passed on the old perch. Two outer corners
-      // hung beyond the bevel. Check the entire back of the stock laser.
+      // The gun at table size is wider than the flat plate: the armor holds
+      // five corners of its back and the outer four hang over the bevel.
       expect(insets).toHaveLength(9);
-      expect(Math.min(...insets)).toBeGreaterThan(0);
-      expect(contact[0]).toBeCloseTo(-6.15, 3);
+      expect(insets.filter((inset) => inset > 0)).toHaveLength(5);
+      expect(-Math.min(...insets)).toBeCloseTo(HEEL_HANG[lv], 2);
+      expect(
+        contactPoints(meshTree(gun), meshTree(print[lv].strip.surfaces)).length,
+      ).toBeGreaterThan(0);
+      expect(contact[0]).toBeCloseTo(-6.45, 3);
       expect(contact[2]).toBeCloseTo(38.85, 3);
       expect(contact[1]).toBeCloseTo(
         frontFace(bare, undefined, contact[0], contact[2], 1).depth,
@@ -210,8 +239,8 @@ itWithModels(
       );
       expect(rest.forward).toEqual([0, 1, 0]);
       expect(rest.up).toEqual([0, 0, 1]);
-      // The adjacent ray is still on LT if the seam moves outboard,
-      // but part of the full-width housing would then lie over CT.
+      // The next ray inboard hangs less. The seat takes it only when the
+      // drawn gun ends before the center torso seam.
       const { surfaces, removals, estimatedLeftLaserSize } = print[lv].strip;
       const initial = fitGallerySeats(
         surfaces,
@@ -220,19 +249,24 @@ itWithModels(
         removals,
       ).find((s) => s.id === left.id)!;
       expect(seatContact(initial)[0]).toBeCloseTo(-6.45, 3);
-      const cuts = table.sectionCuts!.map((cut) =>
-        cut.section === S.LEFT_TORSO
-          ? { ...cut, plane: { ...cut.plane, point: [-5.3, 0, 0] as const } }
-          : cut,
-      );
-      const [blocked] = fitClintLaser([initial], estimatedLeftLaserSize, {
-        surfaces,
-        geometry: print.geometry,
-        cuts,
-        level: lv,
-        sizing: SIZING,
-      });
-      expect(blocked.anchor).toEqual(initial.anchor);
+      const refit = (seam: number) =>
+        fitClintLaser([initial], estimatedLeftLaserSize, {
+          surfaces,
+          geometry: print.geometry,
+          cuts: table.sectionCuts!.map((cut) =>
+            cut.section === S.LEFT_TORSO
+              ? {
+                  ...cut,
+                  plane: { ...cut.plane, point: [seam, 0, 0] as const },
+                }
+              : cut,
+          ),
+          level: lv,
+          sizing,
+        })[0];
+      const end = -6.15 + size.width / 2;
+      expect(seatContact(refit(end + 0.05))[0]).toBeCloseTo(-6.15, 3);
+      expect(refit(end - 0.05).anchor).toEqual(initial.anchor);
       expect(record.levels[lv].removals.map((r) => r.location).sort()).toEqual([
         L.CENTER_TORSO,
         L.RIGHT_ARM,

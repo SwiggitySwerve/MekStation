@@ -22,6 +22,7 @@ import { prepareBody } from '../gallery/prepare';
 import { pairedSteppedForearm } from '../gallery/steppedForearm';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -104,12 +105,14 @@ itWithModels(
       directory,
     } = readGalleryJobs([id]);
     const { record, row } = await prepareBody(job, recipes, directory, false);
-    expect(row.clear).toBe(1);
+    await expectListedGaps(record);
+    expect(row.variants).toBe(1);
+    expect(row.clear).toBe(1 - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       geometry: false,
       registration: true,
       sections: true,
-      custom: true,
+      custom: false,
     });
     expect(row.issues).toContain('strip-unlabeled:super-wasp-standard');
     for (const level of LEVELS) {
@@ -140,8 +143,9 @@ itWithModels(
         lower.barrelFit!.front * lower.anchor.rest.scale,
         4,
       );
-      expect(r.customIssues).toEqual([]);
-      expect(r.probeIssues).toEqual([]);
+      // The lower laser stands behind its own rim at both levels.
+      expect(r.customIssues).toEqual(['blocked:ra-front[0]']);
+      expect(r.probeIssues).toEqual(['blocked:ra-front[0]']);
       expect(r.registrationIssues).toEqual([]);
     }
   },

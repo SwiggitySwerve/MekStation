@@ -4,6 +4,8 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
   sectionSubtree,
@@ -25,6 +27,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 90;
@@ -53,9 +56,8 @@ itWithModels(
       paired: 6,
       requested: 6,
       removals: true,
-      geometry: true,
+      geometry: false,
     });
-    expect(result.row.clear).toBe(4);
     expect(
       record.variants.filter((v) => v.armLaunchers).map((v) => v.stockId),
     ).toEqual([single, paired]);
@@ -111,7 +113,22 @@ itWithModels(
         const alternate = variant.armLaunchers!;
         const proof = alternate[level],
           n = id === single ? 1 : 2;
-        expect(variant).toMatchObject({ clear: true, studio: [], board: [] });
+        // The 2F keeps its arm racks although its leg machine guns and
+        // torso racks have no point.
+        const gaps =
+          id === single
+            ? [
+                'missing:mount:Left Leg:machine-gun:1',
+                'missing:mount:Right Leg:machine-gun:1',
+                'missing:mount:Left Torso:lrm-15:0',
+                'missing:mount:Right Torso:lrm-15:0',
+              ]
+            : [];
+        expect(variant).toMatchObject({
+          clear: !gaps.length,
+          studio: gaps,
+          board: gaps,
+        });
         expect(proof.carrierHash).toBe(fit.surfaceHash);
         expect(proof.sleeves).toHaveLength(5);
         expect(proof.seats).toHaveLength(2 * n);
@@ -182,8 +199,14 @@ itWithModels(
             });
             expect(orientation.roll).toBeCloseTo(5, 2);
             expect(orientation.pitch).toBeCloseTo(-0.74, 2);
-            expect(extent!.width).toBeCloseTo(id === single ? 4.4 : 3.87, 1);
-            expect(extent!.depth).toBeCloseTo(id === single ? 8.25 : 5.29, 1);
+            // The rack has its table size. Depth is measured from the
+            // armour contact, ahead of the heel.
+            const box = gunExtents(placements[0].style, level, SIZING);
+            expect(extent!.width).toBeCloseTo(box.width, 3);
+            expect(extent!.depth).toBeCloseTo(
+              box.length - HEEL_INSET * seat.anchor.rest.scale,
+              3,
+            );
           }
           const omittedSections = sectionSubtree(section, record.configuration);
           const damaged = assembleCustomMount({ ...input, omittedSections });
@@ -225,6 +248,10 @@ itWithModels(
         }
       }
     }
+    await expectListedGaps(record);
+    expect(result.row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
   },
   120_000,
 );

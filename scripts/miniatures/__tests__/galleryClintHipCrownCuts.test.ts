@@ -43,6 +43,7 @@ import { galleryPrintFixture } from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 40;
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -478,7 +479,7 @@ for (const level of LEVELS) {
         custom: true,
         registration: true,
       });
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       const { table, surfaceHash } = record.levels[level];
       const body = print[level].strip.surfaces;
       expect(surfaceDigest(body)).toBe(surfaceHash);

@@ -25,6 +25,7 @@ import { verifyGalleryResult } from '../gallery/results';
 import { HEEL_INSET } from '../gallery/seats';
 import { parseGalleryArgs, runGallery } from '../prepareGallery';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -95,16 +96,17 @@ describe('offline candidate preparation', () => {
       const report = await runGallery(
         parseGalleryArgs(['--out', out, '--bodies', id]),
       );
-      expect(report).toMatchObject({
-        bodies: 1,
-        variants: 28,
-        clear: 28,
-        failed: 0,
-        approved: 0,
-      });
       const result = JSON.parse(
         readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
       );
+      await expectListedGaps(result);
+      expect(report).toMatchObject({
+        bodies: 1,
+        variants: 28,
+        clear: 28 - listedVariants(result).length,
+        failed: 0,
+        approved: 0,
+      });
       expect(result.selection.identified).toBe(false);
       expect(result.approved).toBe(false);
       expect(result.checks.removals).toBe(false);
@@ -135,8 +137,6 @@ describe('offline candidate preparation', () => {
           sectionIssues: [],
           registrationIssues: [],
         });
-        for (const variant of result.variants)
-          expect(variant[level]).toEqual([]);
       }
     },
     120000,
@@ -207,6 +207,27 @@ describe('offline candidate preparation', () => {
       const kozo = JSON.parse(
         readFileSync(join(out, 'candidates', ids[1] + '.json'), 'utf8'),
       );
+      await expectListedGaps(kozo);
+      // The hanging print has one gun point on the left arm and no torso
+      // point for the BEO-14 small laser. It is not the gallery's print, so
+      // the one list does not name these guns.
+      const gap = (location: string, gun: string) =>
+        'missing:mount:' + location + ':' + gun;
+      const withoutPoint: Record<string, string[]> = {
+        'beowulf-beo-12': [gap('Left Arm', 'er-medium-laser:1')],
+        'beowulf-beo-14': [
+          gap('Left Arm', 'medium-vsp-laser:1'),
+          gap('Left Torso', 'small-laser:0'),
+        ],
+        'beowulf-beo-x-7a': [
+          gap('Left Arm', 'er-medium-laser:1'),
+          gap('Right Arm', 'er-medium-laser:1'),
+        ],
+        'beowulf-c': [gap('Left Arm', 'medium-pulse-laser:1')],
+      };
+      expect(beowulf.record.variants.map((v) => v.stockId).sort()).toEqual(
+        Object.keys(withoutPoint),
+      );
       for (const [result, modelId, triangles] of [
         [beowulf.record, job.asset.id, { studio: 410, board: 246 }],
         [kozo, ids[1], { studio: 724, board: 222 }],
@@ -235,8 +256,9 @@ describe('offline candidate preparation', () => {
           ).toEqual([]);
           expect(customIssues).toEqual([]);
           expect(probeIssues).toEqual([]);
-          for (const variant of result.variants)
-            expect(variant[level]).toEqual([]);
+          if (result === kozo) continue;
+          for (const variant of beowulf.record.variants)
+            expect(variant[level]).toEqual(withoutPoint[variant.stockId]);
         }
       }
     },
@@ -259,15 +281,27 @@ describe('offline candidate preparation', () => {
       );
       expect(result.modelId).toBe(print);
       expect(result.checks.registration).toBe(true);
+      await expectListedGaps(result);
       for (const level of ['studio', 'board']) {
         const { table, customIssues, probeIssues, sectionIssues } =
           result.levels[level];
         expect(sectionIssues).toEqual([]);
-        expect(customIssues).toEqual([]);
-        expect(probeIssues).toEqual([]);
-        for (const variant of result.variants)
-          expect(variant[level]).toEqual([]);
         const seats: ISeatHardpoint[] = table.hardpoints;
+        let blocked: string[] = [];
+        // A custom Large Laser on the board mesh is wider than the port.
+        if (id === 'hauptmann-ha1-o' && level === 'board') {
+          const { anchor, barrelFit } = seats.find((s) => s.id === 'la-front')!;
+          expect(
+            gunExtents('laser.s3', level as MountLevel, {
+              tonnage: result.tonnage,
+            }).width,
+          ).toBeGreaterThan(barrelFit!.width * anchor.rest.scale);
+          blocked = ['blocked:la-front[0]'];
+        }
+        // A table-size Flamer on the recessed port sits behind body armor.
+        if (id === 'silver-fox-svr-5x') blocked = ['blocked:ra-front[0]'];
+        expect(customIssues).toEqual(blocked);
+        expect(probeIssues).toEqual(blocked);
         if (id === 'silver-fox-svr-5x') {
           // The stock laser stays recessed. A replacement bell takes the
           // table thickness and the artist's muzzle.
@@ -302,16 +336,17 @@ describe('offline candidate preparation', () => {
       const report = await runGallery(
         parseGalleryArgs(['--out', out, '--bodies', id]),
       );
-      expect(report).toMatchObject({
-        bodies: 1,
-        variants: 2,
-        clear: 2,
-        failed: 0,
-        approved: 0,
-      });
       const result = JSON.parse(
         readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
       );
+      await expectListedGaps(result);
+      expect(report).toMatchObject({
+        bodies: 1,
+        variants: 2,
+        clear: 2 - listedVariants(result).length,
+        failed: 0,
+        approved: 0,
+      });
       for (const level of ['studio', 'board']) {
         const { table, registrationIssues, probeIssues, customIssues } =
           result.levels[level];
@@ -633,17 +668,19 @@ describe('offline candidate preparation', () => {
       const report = await runGallery(
         parseGalleryArgs(['--out', out, '--bodies', reference]),
       );
-      expect(report).toMatchObject({
-        bodies: 1,
-        variants: 2,
-        clear: 2,
-        failed: 0,
-        geometry: 1,
-        approved: 0,
-      });
       const result = JSON.parse(
         readFileSync(join(out, 'candidates', reference + '.json'), 'utf8'),
       );
+      await expectListedGaps(result);
+      const gaps = listedVariants(result).length;
+      expect(report).toMatchObject({
+        bodies: 1,
+        variants: 2,
+        clear: 2 - gaps,
+        failed: 0,
+        geometry: gaps ? 0 : 1,
+        approved: 0,
+      });
       for (const level of ['studio', 'board']) {
         const { table, removals, registrationIssues, customLoadout } =
           result.levels[level];
@@ -796,7 +833,10 @@ describe('offline candidate preparation', () => {
             }
           }
         }
-        expect(candidate.checks.geometry).toBe(true);
+        expect(candidate.checks.geometry).toBe(
+          listedVariants(candidate).length === 0,
+        );
+        await expectListedGaps(candidate);
       }
     },
     120000,

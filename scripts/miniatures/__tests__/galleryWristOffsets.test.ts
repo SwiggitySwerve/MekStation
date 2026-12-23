@@ -130,16 +130,17 @@ it.each(LEVELS)(
         surfaceDigest(seatHardware(seat, [style], level, SIZING).weapons[0]),
       );
     }
-    for (const styles of [
-      [],
-      ['flamer.s1'],
-      ['laser.s2', 'missile.lrm.s3.r20'],
-    ] as const) {
+    for (const styles of [[], ['flamer.s1']] as const) {
       const digest = (s: ISeatHardpoint) => {
         const g = seatHardware(s, styles, level, SIZING);
         return surfaceDigest([...g.supports, ...g.weapons.flat()]);
       };
       expect(digest(adjusted)).toBe(digest(seat));
     }
+    // A laser and a large rack have no two-slot bracket, shifted or not.
+    for (const s of [seat, adjusted])
+      expect(() =>
+        seatHardware(s, [laser.style, rack.style], level, SIZING),
+      ).toThrow('One gun per connection point: wrist');
   },
 );

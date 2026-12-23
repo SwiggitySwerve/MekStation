@@ -1,10 +1,14 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   MountLevel,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   frameErrors,
@@ -20,11 +24,9 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { createClearanceCheck } from '../gallery/verifyClearance';
+import list from '../mounts/missingStockGuns.json';
+import { readMissingList } from '../weaponSizeCheck';
 import { galleryPrintFixture } from './galleryPrint.test-support';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 70;
-const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -201,9 +203,28 @@ itWithModels(
         );
       expect(record.registrationIssues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);
-      expect(record.probeIssues).toEqual([]);
-      expect(record.customIssues).toEqual([]);
-      expect(stockIssues).toEqual([[], [], []]);
+      // At table size the custom PPC and flamer are blocked on both meshes.
+      const blocked = ['blocked:rt-front[0]', 'blocked:ra-front[0]'];
+      expect(record.probeIssues).toEqual(blocked);
+      expect(record.customIssues).toEqual(blocked);
+      // Stock lasers are blocked on the board mesh only, as listed.
+      const listed = readMissingList(list).filter(
+        (gap) => gap.body === asset.id,
+      );
+      const seatOf: Record<string, string> = {
+        [L.RIGHT_ARM]: 'ra-front',
+        [L.RIGHT_TORSO]: 'rt-front',
+      };
+      expect(stockIssues.map((issues) => [...issues].sort())).toEqual(
+        stock.map(({ id }) =>
+          level === MountLevel.Board
+            ? listed
+                .filter((gap) => gap.variant === id)
+                .map((gap) => gap.kind + ':' + seatOf[gap.location] + '[0]')
+                .sort()
+            : [],
+        ),
+      );
       const wrist = record.table.hardpoints.find((s) => s.id === 'ra-front')!;
       expect(wrist.barrelFit?.front).toBeCloseTo(0.76889, 3);
       expect(wrist.barrelFit).not.toHaveProperty('rim');
@@ -211,34 +232,47 @@ itWithModels(
       expect(
         customPlacements.filter((p) => p.hardpointId === wrist.id),
       ).toMatchObject([{ style: 'flamer.s1' }]);
-      const { inspect } = createClearanceCheck(surfaces, level, SIZING);
+      // The mech's tonnage sets every gun's size.
+      const sizing = { tonnage: job.body.tonnage };
+      const { inspect } = createClearanceCheck(surfaces, level, sizing);
       const styles = ['flamer.s1'] as const;
       const flamer = inspect({ seat: wrist, styles });
       expect(flamer.supported).toBe(true);
-      expect(flamer.issues).toEqual([]);
+      // It keeps the artist's muzzle, flush with the hand, so it is blocked.
+      expect(flamer.issues).toEqual(['blocked:ra-front[0]']);
       // The pilot projects beyond the bell. Check both sides of the open
       // crown against the actual stripped wrist, independently of tip rays.
       const local = invertFrame(wrist.anchor.rest);
       const gun = stripMesh(transformByFrame(flamer.mesh, local), G.Upper);
       const hand = stripMesh(transformByFrame(surfaces, local), G.Upper);
       const fit = wrist.barrelFit!;
-      const span = Math.min(fit.width, fit.height);
+      // Table width and height, the artist's muzzle plane.
+      const { lo, hi } = groupBounds(
+        transformByFrame(flamer.mesh, local),
+        G.Upper,
+      );
+      const table = gunExtents('flamer.s1', level, sizing);
+      const { scale } = wrist.anchor.rest;
+      expect(hi[0] - lo[0]).toBeCloseTo(table.width / scale, 4);
+      expect(hi[2] - lo[2]).toBeCloseTo(table.height / scale, 4);
+      expect(hi[1]).toBeCloseTo(fit.front, 4);
+      // The pilot tip is the muzzle. The band which floors the open crown
+      // and the crown's lip stand behind it in the module's proportions.
       const center = frontFace(gun, undefined, 0, 0, 1).depth;
-      expect(center).toBeGreaterThan(fit.front);
-      for (const x of [-0.16 * span, 0.16 * span]) {
+      expect(center).toBeCloseTo((fit.front * 4.94) / 5.943, 3);
+      const radius = 0.36 * (hi[0] - lo[0]);
+      for (const x of [-radius, radius]) {
         const lip = frontFace(gun, undefined, x, 0, 1).depth;
-        expect(lip - center).toBeCloseTo(0.183, 3);
+        expect(lip - center).toBeCloseTo((fit.front * 0.62) / 5.943, 3);
         expect(lip).toBeGreaterThan(frontFace(hand, undefined, x, 0, 1).depth);
       }
-      // A gun stretched to the entire laser envelope still clips the
-      // coarser wrist. The clearance check must keep detecting that case.
+      // The same gun at its full table length reaches clear of the wrist,
+      // so the check above is about the flush muzzle.
       const stretched = {
         ...wrist,
         barrelFit: { ...fit, estimated: true as const },
       };
-      expect(inspect({ seat: stretched, styles }).issues).toEqual(
-        level === MountLevel.Board ? ['blocked:ra-front[0]'] : [],
-      );
+      expect(inspect({ seat: stretched, styles }).issues).toEqual([]);
       reference = record.table.hardpoints;
     }
   },

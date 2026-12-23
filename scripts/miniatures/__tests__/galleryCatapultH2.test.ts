@@ -10,6 +10,7 @@ import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   applyFrame,
@@ -22,6 +23,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
@@ -33,6 +35,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { checkedGalleryUnit } from '../mounts/hardpoints';
 import {
   damage,
   expectDrumOnly,
@@ -43,16 +46,15 @@ import {
   vertices,
 } from './catapult.test-support';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 65;
-const SIZING = { tonnage: TONNAGE };
-
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 const id = 'catapult-cplt-h2';
 const asset = stockModel(id)!;
+/** The mech's tonnage sets every gun's size. */
+const { tonnage: TONNAGE } = checkedGalleryUnit(id, C.BIPED);
+const SIZING = { tonnage: TONNAGE };
 
 it('requires the exact H2 design and both measured conversions', async () => {
   await expect(prepareCatapultH2(asset, 'catapult-cplt-c1')).rejects.toThrow(
@@ -112,47 +114,6 @@ itWithModels(
         L.RIGHT_TORSO,
         L.RIGHT_TORSO,
       ]);
-      for (const { seat, style } of banks) {
-        const mouths = hardware(seat, [style], level, SIZING).mouths!;
-        expect(mouths).toHaveLength(20);
-        expect(new Set(mouths.map((m) => m.origin.join(','))).size).toBe(20);
-        expect(
-          mouths.every(
-            (m) =>
-              m.radius > 0 &&
-              m.direction.every((v, i) => v === seat.anchor.rest.forward[i]),
-          ),
-        ).toBe(true);
-        const pitch =
-          seat.location === L.LEFT_ARM
-            ? -0.06194
-            : seat.location === L.RIGHT_ARM
-              ? 0.0918
-              : 0;
-        expect(seat.anchor.rest.forward[2]).toBeCloseTo(pitch, 3);
-        const local = invertFrame(seat.anchor.rest);
-        const grid = mouths.map((m) => applyFrame(local, m.origin));
-        const span = (i: number) =>
-          Math.max(...grid.map((p) => p[i])) -
-          Math.min(...grid.map((p) => p[i]));
-        const portrait =
-          seat.id.endsWith('-outboard') || seat.id.endsWith('-cheek');
-        expect(span(portrait ? 2 : 0)).toBeCloseTo(4.99, 1);
-        expect(span(portrait ? 0 : 2)).toBeGreaterThan(3.6);
-        expect(span(portrait ? 0 : 2)).toBeLessThan(3.8);
-        expect(span(1)).toBeLessThan(0.001);
-        expect(mouths.every((m) => Math.abs(m.radius - 0.47) < 0.02)).toBe(
-          true,
-        );
-        if (seat.id.endsWith('-cheek')) {
-          expect(seat.emptyCover).toBeUndefined();
-          expect(seat.barrelFit?.sleeveWells).toBe(20);
-        } else {
-          expect(seat.emptyCover?.retainDoor).toBe(true);
-          expect(seat.podFace?.front).toBeCloseTo(grid[0][1], 4);
-          expect(seat.barrelFit).toBeUndefined();
-        }
-      }
       // A launcher plate is not a second PPC bore. Losing the PPC must
       // leave its socket empty and the original outboard bank in place.
       const ppc = pieces.find((p) => p.style === 'ppc.s2')!;
@@ -200,7 +161,7 @@ itWithModels(
       const absent = (surfaces: typeof original, trimmed = 0) => {
         const current = stripMesh(surfaces, G.Upper);
         const missing = print.shells
-          .filter((s) => !witnessedShell(current, shellWitness(s)))
+          .filter((s) => !witnessedShell(current, witnessOf(s)))
           .map((s) => s.id);
         expect(current.shells.length + missing.length).toBe(
           print.shells.length + trimmed,
@@ -228,7 +189,55 @@ itWithModels(
         21,
         22,
       ];
-      expectTorsoShells(result.levels[level], detached);
+      const sized = expectTorsoShells(
+        result.levels[level],
+        level,
+        detached,
+        TONNAGE,
+      );
+      const witnessOf = (s: (typeof print.shells)[number]) =>
+        sized.get(s.id)?.witness ?? shellWitness(s);
+      for (const { seat, style } of banks) {
+        const mouths = hardware(seat, [style], level, SIZING).mouths!;
+        expect(mouths).toHaveLength(20);
+        expect(new Set(mouths.map((m) => m.origin.join(','))).size).toBe(20);
+        for (const m of mouths)
+          m.direction.forEach((v, i) =>
+            expect(v).toBeCloseTo(seat.anchor.rest.forward[i], 9),
+          );
+        const pitch =
+          seat.location === L.LEFT_ARM
+            ? -0.06194
+            : seat.location === L.RIGHT_ARM
+              ? 0.0918
+              : 0;
+        expect(seat.anchor.rest.forward[2]).toBeCloseTo(pitch, 3);
+        const local = invertFrame(seat.anchor.rest);
+        const grid = mouths.map((m) => applyFrame(local, m.origin));
+        const span = (i: number) =>
+          Math.max(...grid.map((p) => p[i])) -
+          Math.min(...grid.map((p) => p[i]));
+        const portrait =
+          seat.id.endsWith('-outboard') || seat.id.endsWith('-cheek');
+        // The bank is the print's, scaled until its tubes are table size.
+        const radius = gunFactors(style, SIZING).mouth! / 2;
+        const { scale } = [...sized.values()].find((s) => s.seat === seat)!;
+        expect(span(portrait ? 2 : 0)).toBeCloseTo(4.99 * scale, 1);
+        expect(span(portrait ? 0 : 2)).toBeGreaterThan(3.6 * scale);
+        expect(span(portrait ? 0 : 2)).toBeLessThan(3.8 * scale);
+        expect(span(1)).toBeLessThan(0.001);
+        expect(mouths.every((m) => Math.abs(m.radius - radius) < 0.02)).toBe(
+          true,
+        );
+        if (seat.id.endsWith('-cheek')) {
+          expect(seat.emptyCover).toBeUndefined();
+          expect(seat.barrelFit?.sleeveWells).toBe(20);
+        } else {
+          expect(seat.emptyCover?.retainDoor).toBe(true);
+          expect(seat.podFace?.front).toBeCloseTo(grid[0][1] / scale, 4);
+          expect(seat.barrelFit).toBeUndefined();
+        }
+      }
       // A side torso trims the hull (shell 0), above the hip tops.
       for (const [section, count, lost, trimmed] of [
         [S.LEFT_UPPER_ARM, 9, leftArm, 0],
@@ -247,9 +256,10 @@ itWithModels(
       const kept = vertices(stripMesh(headless.surfaces, G.Upper));
       for (const n of [1, 2, 21, 22])
         expect(
-          [...vertices(print, print.shells[n].triangles)].every((p) =>
-            kept.has(p),
-          ),
+          [
+            ...(sized.get(n)?.points ??
+              vertices(print, print.shells[n].triangles)),
+          ].every((p) => kept.has(p)),
         ).toBe(true);
     }
   },
@@ -279,7 +289,7 @@ describeWithModels('H2 damage', () => {
   // Both tops stand on the drums, so neither leaves with a leg.
   it.each(LEVELS)(
     'carries both hip tops on the legs, clear of every torso loss, on %s',
-    (level) => expectWholeHipTops(result.levels[level], 2),
+    (level) => expectWholeHipTops(result.levels[level], level, TONNAGE, 2),
     240000,
   );
 
@@ -332,6 +342,18 @@ describeWithModels('H2 damage', () => {
     (level) => {
       const data = result.levels[level];
       const print = stripMesh(data.original, G.Upper);
+      // The chin lasers are drawn at their table size.
+      const chinLaser = (shell: number) => {
+        const side = Math.sign(print.shells[shell].lo[0]);
+        const piece = data.pieces.find(
+          (p) =>
+            p.seat.id.endsWith('-chin') &&
+            Math.sign(p.seat.anchor.rest.origin[0]) === side,
+        )!;
+        const { shells } = stripMesh(piece.surfaces, G.Upper);
+        expect(shells).toHaveLength(1);
+        return shellWitness(shells[0]);
+      };
       // Only what stands above the hip tops belongs to a side torso.
       const hips = Math.max(print.shells[19].hi[2], print.shells[20].hi[2]);
       for (const { sign, torso } of BODY_SIDES) {
@@ -364,7 +386,7 @@ describeWithModels('H2 damage', () => {
           [2, 21],
         ]) {
           const seat = witnessedShell(mesh, shellWitness(print.shells[collar]));
-          const gun = witnessedShell(mesh, shellWitness(print.shells[laser]));
+          const gun = witnessedShell(mesh, chinLaser(laser));
           expect(seat).toBeDefined();
           expect(gun).toBeDefined();
           expect(contacts.neighbors(gun!.id)).toContain(seat!.id);
