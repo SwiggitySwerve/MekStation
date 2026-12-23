@@ -7,13 +7,13 @@ import type { IMiniatureIdentity, IMiniatureSurface } from '../format';
 import type { IMiniatureAsset, IMountManifest } from '../pack';
 
 import installedMounts from '../../../../../public/miniature-mounts/manifest.json';
-import { encodeMiniature } from '../../../../../scripts/miniatures/encode';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
 import { stockModel } from '../catalog';
 import { decodeMiniature, decodeSurfaces, partsFromSurfaces } from '../decode';
+import { encodeMiniature } from '../encode';
 import { assetIdentity, assetPath, mountPartPath } from '../pack';
 import { surfaceDigest } from '../surfaces';
 import { itWithModels } from './modelFiles.test-support';
