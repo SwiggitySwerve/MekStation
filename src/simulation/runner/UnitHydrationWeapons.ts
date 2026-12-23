@@ -1,73 +1,58 @@
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { IWeaponData } from '@/engine/types';
 
 import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
-import { FiringArc } from '@/types/gameplay';
+import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import type { IWeapon, IWeaponFiringModes } from '../ai/types';
-import type {
-  ICatalogWeaponStats,
-  IHydratedAIWeaponsReport,
-  IUnitEquipmentEntry,
-  WeaponLookup,
-} from './UnitHydrationTypes';
+import type { ICatalogWeaponStats } from './UnitHydrationTypes';
 
-import {
-  applyArtemisGuidanceFlags,
-  artemisCompatibleWeaponCountByLocation,
-  catalogWeaponStatsForEquipmentEntry,
-} from './UnitHydrationArtemis';
-import {
-  criticalSlotsFromFullUnit,
-  equipmentEntriesFromFullUnit,
-  locationSlotTexts,
-} from './UnitHydrationEquipment';
-import { normalizeEquipmentLocation } from './UnitHydrationText';
+import { buildWeaponLookupFromCatalogFiles } from './UnitHydrationCatalogLookup';
 
-export function toAIWeapon(
-  catalogWeapon: ICatalogWeaponStats,
-  mountIndex: number,
-  location?: string,
-  mountingArcs?: readonly FiringArc[],
-): IWeapon {
-  const damage = resolveCatalogDamage(catalogWeapon.damage, catalogWeapon.id);
-  const firingModes = buildCatalogFiringModes(catalogWeapon, damage);
+/** A catalog weapon as combat reads it. */
+export function weaponDataFromCatalog(stats: ICatalogWeaponStats): IWeaponData {
   return {
-    id: `${catalogWeapon.id}-${mountIndex}`,
-    name: catalogWeapon.name,
-    shortRange: catalogWeapon.ranges.short,
-    mediumRange: catalogWeapon.ranges.medium,
-    longRange: catalogWeapon.ranges.long,
-    ...(catalogWeapon.ranges.extreme !== undefined
-      ? { extremeRange: catalogWeapon.ranges.extreme }
+    id: stats.id,
+    name: stats.name,
+    shortRange: stats.ranges.short,
+    mediumRange: stats.ranges.medium,
+    longRange: stats.ranges.long,
+    ...(stats.ranges.extreme !== undefined
+      ? { extremeRange: stats.ranges.extreme }
       : {}),
-    damage,
-    heat: catalogWeapon.heat,
-    minRange: catalogWeapon.ranges.minimum,
-    ammoPerTon: catalogWeapon.ammoPerTon ?? -1,
-    ...(location ? { location } : {}),
-    ...(mountingArcs && mountingArcs.length === 1
-      ? { mountingArc: mountingArcs[0] }
-      : {}),
-    ...(mountingArcs && mountingArcs.length > 0 ? { mountingArcs } : {}),
+    damage: resolveCatalogDamage(stats.damage, stats.id),
+    heat: stats.heat,
+    minRange: stats.ranges.minimum,
+    ammoPerTon: stats.ammoPerTon ?? -1,
     destroyed: false,
+  };
+}
+
+/** One catalog weapon on its own, mounted on no unit. */
+export function toAIWeapon(
+  stats: ICatalogWeaponStats,
+  mountIndex: number,
+): IWeapon {
+  const data = weaponDataFromCatalog(stats);
+  const firingModes = buildCatalogFiringModes(stats, data.damage);
+  return {
+    ...data,
+    id: `${stats.id}-${mountIndex}`,
     ...(firingModes ? { firingModes } : {}),
   };
 }
 
-function mountingArcsFromEquipment(
-  entry: IUnitEquipmentEntry,
-): readonly FiringArc[] {
-  if (entry.isRearMounted === true) return [FiringArc.Rear];
+const catalogWeaponStats =
+  buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
 
-  const location =
-    typeof entry.location === 'string'
-      ? normalizeEquipmentLocation(entry.location)
-          .toUpperCase()
-          .replace(/[\s-]+/g, '_')
-      : '';
-  if (location === 'LEFT_ARM') return [FiringArc.Front, FiringArc.Left];
-  if (location === 'RIGHT_ARM') return [FiringArc.Front, FiringArc.Right];
-  return [FiringArc.Front];
+/**
+ * The rates of fire and ammunition modes a simulated battle resolves. A
+ * player's battle has no way to pick or resolve one yet, so its weapons do
+ * not carry them.
+ */
+export function withCatalogFiringModes(weapon: IWeapon): IWeapon {
+  const stats = catalogWeaponStats(weapon.ammoWeaponType ?? weapon.id);
+  const firingModes = stats && buildCatalogFiringModes(stats, weapon.damage);
+  return firingModes ? { ...weapon, firingModes } : weapon;
 }
 
 function catalogText(catalogWeapon: ICatalogWeaponStats): string {
@@ -176,14 +161,14 @@ function buildCatalogFiringModes(
           damage,
           heat: catalogWeapon.heat,
           shotsPerTurn: 1,
-          ammoWeaponType: `srm-${rackSize}`,
+          ammoWeaponType: `mml-${rackSize}-srm`,
         },
         {
           id: 'lrm',
           damage: rackSize,
           heat: catalogWeapon.heat,
           shotsPerTurn: 1,
-          ammoWeaponType: `lrm-${rackSize}`,
+          ammoWeaponType: `mml-${rackSize}-lrm`,
         },
       ],
     };
@@ -195,91 +180,4 @@ function buildCatalogFiringModes(
 function missileCountFromWeaponId(weaponId: string): number {
   const match = weaponId.match(/(\d+)(?!.*\d)/);
   return match ? parseInt(match[1], 10) : 1;
-}
-
-export function hydrateAIWeaponsFromFullUnitWithReport(
-  fullUnit: IFullUnit,
-  weaponLookup: WeaponLookup,
-): IHydratedAIWeaponsReport {
-  const equipment =
-    (fullUnit.equipment as readonly unknown[] | undefined) ?? [];
-  const equipmentEntries = equipmentEntriesFromFullUnit(fullUnit);
-  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
-  const artemisCompatibleWeaponCountsByLocation =
-    artemisCompatibleWeaponCountByLocation(equipment, weaponLookup);
-  const out: IWeapon[] = [];
-  const resolvedEquipmentIds: string[] = [];
-  const unresolvedEquipmentIds: string[] = [];
-  let mountIndex = 0;
-  for (const raw of equipment) {
-    if (!raw || typeof raw !== 'object') continue;
-    const entry = raw as IUnitEquipmentEntry;
-    if (typeof entry.id !== 'string') continue;
-    const stats = catalogWeaponStatsForEquipmentEntry(entry, weaponLookup);
-    if (!stats) {
-      unresolvedEquipmentIds.push(entry.id);
-      continue;
-    }
-    const location =
-      typeof entry.location === 'string'
-        ? normalizeEquipmentLocation(entry.location)
-        : '';
-    const aiWeapon = toAIWeapon(
-      stats,
-      mountIndex,
-      location,
-      mountingArcsFromEquipment(entry),
-    );
-    out.push(
-      applyArtemisGuidanceFlags(
-        aiWeapon,
-        stats,
-        locationSlotTexts(criticalSlots, location),
-        {
-          equipmentEntries,
-          weaponEntry: entry,
-          location,
-          sameLocationArtemisCompatibleWeaponCount:
-            artemisCompatibleWeaponCountsByLocation.get(location) ?? 0,
-        },
-      ),
-    );
-    resolvedEquipmentIds.push(entry.id);
-    mountIndex++;
-  }
-  return { weapons: out, resolvedEquipmentIds, unresolvedEquipmentIds };
-}
-
-export function hydrateAIWeaponsFromFullUnitStrict(
-  fullUnit: IFullUnit,
-  weaponLookup: WeaponLookup,
-): readonly IWeapon[] {
-  const report = hydrateAIWeaponsFromFullUnitWithReport(fullUnit, weaponLookup);
-  const unitLabel =
-    [fullUnit.chassis, fullUnit.model ?? fullUnit.variant]
-      .filter((part): part is string => typeof part === 'string')
-      .join(' ')
-      .trim() || fullUnit.id;
-
-  if (report.unresolvedEquipmentIds.length > 0) {
-    throw new Error(
-      `Unable to hydrate combat weapons for ${unitLabel}: unresolved equipment ids ${report.unresolvedEquipmentIds.join(
-        ', ',
-      )}`,
-    );
-  }
-  if (report.weapons.length === 0) {
-    throw new Error(
-      `Unable to hydrate combat weapons for ${unitLabel}: no combat weapons resolved`,
-    );
-  }
-
-  return report.weapons;
-}
-
-export function hydrateAIWeaponsFromFullUnit(
-  fullUnit: IFullUnit,
-  weaponLookup: WeaponLookup,
-): readonly IWeapon[] {
-  return hydrateAIWeaponsFromFullUnitWithReport(fullUnit, weaponLookup).weapons;
 }

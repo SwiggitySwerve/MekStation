@@ -93,7 +93,7 @@ const MEKSTATION_PHYSICAL_PILOTING_SOURCE_REFS = [
 const MEKSTATION_PSR_PILOTING_SOURCE_REFS = [
   mekstationRef(
     'MekStation runPSRPhase resolves each unit pending PSRs with the unit piloting skill before emitting PSRResolved and fall aftermath events.',
-    'src/simulation/runner/phases/postCombatPsr.ts#L301-L314',
+    'src/simulation/runner/phases/postCombatPsr.ts#L177-L185',
   ),
   mekstationRef(
     'MekStation resolvePSR and resolveAllPSRs compute PSR target numbers from pilotingSkill plus accumulated modifiers.',
@@ -101,7 +101,7 @@ const MEKSTATION_PSR_PILOTING_SOURCE_REFS = [
   ),
   mekstationRef(
     'MekStation resolvePendingPSRs mirrors interactive PSR resolution through resolveAllPSRs with the unit piloting skill.',
-    'src/utils/gameplay/gameSessionPSRResolution.ts#L174-L192',
+    'src/utils/gameplay/gameSessionPSRResolution.ts#L192-L213',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -114,20 +114,16 @@ const MEKSTATION_PSR_EVENT_STAMPING_SOURCE_REFS = [
     'MekStation heatCriticalDamage stamps basePilotingSkill when translating heat-critical PSR trigger events.',
     'src/simulation/runner/phases/heatCriticalDamage.ts#L151-L152',
   ),
-  mekstationRef(
-    'MekStation movementEnhancementFailureEvents stamps basePilotingSkill for MASC/Supercharger failure PSR trigger events.',
-    'src/simulation/runner/phases/movementEnhancementFailureEvents.ts#L121-L123',
-  ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
 const MEKSTATION_STAND_UP_PILOTING_SOURCE_REFS = [
   mekstationRef(
     'MekStation resolveRunnerStandUpAttempt resolves prone stand-up attempts with unit piloting, component damage, pilot wounds, quirks, and abilities.',
-    'src/simulation/runner/phases/movementStandUp.ts#L19-L99',
+    'src/simulation/runner/phases/movementStandUp.ts#L128-L221',
   ),
   mekstationRef(
     'MekStation attemptStandUp computes the interactive stand-up target number from piloting plus gyro, wound, trigger, quirk, and SPA modifiers.',
-    'src/utils/gameplay/gameSessionPSR.ts#L95-L203',
+    'src/utils/gameplay/gameSessionPSR.ts#L99-L221',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -156,7 +152,7 @@ const MEKSTATION_RANGED_WOUND_SOURCE_REFS = [
 const MEKSTATION_PSR_WOUND_SOURCE_REFS = [
   mekstationRef(
     'MekStation runPSRPhase threads current unit pilotWounds into runner PSR resolution.',
-    'src/simulation/runner/phases/psrEdgeRerolls.ts#L88-L111',
+    'src/simulation/runner/phases/psrEdgeRerolls.ts#L44-L61',
   ),
   mekstationRef(
     'MekStation calculatePSRModifiers adds one PSR target-number modifier per pilot wound.',
@@ -164,18 +160,18 @@ const MEKSTATION_PSR_WOUND_SOURCE_REFS = [
   ),
   mekstationRef(
     'MekStation resolvePendingPSRs threads interactive unit pilotWounds into resolveAllPSRs.',
-    'src/utils/gameplay/gameSessionPSRResolution.ts#L174-L192',
+    'src/utils/gameplay/gameSessionPSRResolution.ts#L192-L213',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
 const MEKSTATION_STAND_UP_WOUND_SOURCE_REFS = [
   mekstationRef(
     'MekStation runner stand-up resolution passes unit pilotWounds into resolvePSR before deciding whether the unit stands.',
-    'src/simulation/runner/phases/movementStandUp.ts#L48-L57',
+    'src/simulation/runner/phases/movementStandUp.ts#L158-L172',
   ),
   mekstationRef(
     'MekStation interactive stand-up resolution projects unitState, including pilot wounds, through projectStandUpPsr before using its target number.',
-    'src/utils/gameplay/gameSessionPSR.ts#L114-L171',
+    'src/utils/gameplay/gameSessionPSR.ts#L119-L190',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

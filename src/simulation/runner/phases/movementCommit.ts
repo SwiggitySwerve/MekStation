@@ -54,23 +54,9 @@ import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
-import { queueMovementEnhancementPSRs } from './movementEnhancementPsr';
 import { applyMovementMinefieldEffects } from './movementMines';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
-
-export function hasSourceBackedRunnerMovementState(
-  unit: Pick<
-    IGameState['units'][string],
-    'hasTSM' | 'activeMASC' | 'activeSupercharger'
-  >,
-): boolean {
-  return (
-    unit.hasTSM === true ||
-    unit.activeMASC === true ||
-    unit.activeSupercharger === true
-  );
-}
 
 export function buildRunnerMovementPosition(
   unitId: string,
@@ -332,20 +318,7 @@ export function commitValidatedMovement(
     legContext.committedContext,
   );
 
-  let nextState = queueMovementEnhancementPSRs({
-    currentState,
-    events,
-    gameId,
-    unitId,
-    movementType: committedPayload.movementType,
-    activeMASC: unit.activeMASC,
-    activeSupercharger: unit.activeSupercharger,
-    mascTurnsUsed: unit.mascTurnsUsed,
-    superchargerTurnsUsed: unit.superchargerTurnsUsed,
-    optionalRules,
-  });
-
-  nextState = applyMovementEvent(nextState, unitId, {
+  let nextState = applyMovementEvent(currentState, unitId, {
     ...committedPayload,
     hexesMoved: decomposition.hexesMoved,
     steps: decomposition.steps,
@@ -468,7 +441,7 @@ function resolveCommittedMovementPath(
       newFacing: payload.facing as Facing,
       movementType,
       capability: legContext.capability,
-      currentHeat: hasSourceBackedRunnerMovementState(unit) ? 0 : unit.heat,
+      currentHeat: unit.heat,
       environmentalConditions: options.environmentalConditions,
       movementContext: legContext.movementContext,
       turnRules: legContext.turnRules,

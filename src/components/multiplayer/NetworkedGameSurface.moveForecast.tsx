@@ -9,6 +9,7 @@
 import React from 'react';
 
 import { MOVEMENT_TYPE_LABEL } from '@/components/gameplay/movementTypeLabels';
+import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
 import { MovementType } from '@/types/gameplay';
 
 import type { NetworkedMovePreview } from './NetworkedGameSurface.movementPlan';
@@ -92,7 +93,8 @@ export function NetworkedMoveForecast({
             >
               {preview.forecast.checks.map((check) => (
                 <li key={check.step + ':' + check.reason}>
-                  {check.reason} at {check.hex.q}, {check.hex.r}
+                  {boosterCheckName(check.reasonCode) ?? check.reason} at{' '}
+                  {check.hex.q}, {check.hex.r}
                   {check.targetNumber !== undefined &&
                     ' — needs ' + check.targetNumber + '+'}
                 </li>

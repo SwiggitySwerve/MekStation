@@ -96,9 +96,6 @@ export {
   getActuatorToHitModifier,
   actuatorPreventsAttack,
   actuatorHalvesDamage,
-  isHardenedArmor,
-  isFerroLamellorArmor,
-  halveCritCount,
 } from '../criticalHitResolution';
 export type {
   ICriticalSlotEntry,

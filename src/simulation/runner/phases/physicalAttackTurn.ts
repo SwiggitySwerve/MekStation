@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
+  type IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
@@ -35,6 +36,7 @@ export function runPhysicalAttackForUnit(options: {
   >;
   readonly optionalRules?: readonly string[];
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  readonly environmentalConditions?: IEnvironmentalConditions;
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
   const unit = options.currentState.units[options.unitId];
   if (isInactivePhysicalAttackUnit(unit)) {
@@ -88,6 +90,7 @@ export function runPhysicalAttackForUnit(options: {
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
+    environmentalConditions: options.environmentalConditions,
     effectiveLimb: builtAttack.effectiveLimb,
     declaredTwoHandedZweihander: selection.declaredTwoHandedZweihander,
     selectedINarcPod: selection.selectedINarcPod,

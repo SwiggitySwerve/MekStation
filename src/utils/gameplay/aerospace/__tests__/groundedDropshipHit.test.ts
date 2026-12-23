@@ -674,7 +674,7 @@ describe('aerospaceResolveDamage — explicit groundedDropShip control-roll excl
       state,
       arc: AerospaceArc.LEFT_SIDE,
       damage: 5,
-      pilotSkill: 0,
+      pilotSkill: 4,
       diceRoller: failDice.roller,
     });
 

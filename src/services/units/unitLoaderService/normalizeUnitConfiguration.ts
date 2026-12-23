@@ -6,7 +6,10 @@ import {
   getCockpitTypeFromSystems,
 } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  EngineType,
+  resolveXXLEngineSide,
+} from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
@@ -25,12 +28,12 @@ import {
   normalizeMechCrewSeats,
 } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
+import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { IRawSerializedUnit } from './types';
 
-import { deriveEffectiveConfiguration } from '../../../../scripts/validate-bv-calculator-setup';
 import { calculateArmorTonnage } from './armorCalculations';
 import {
   mapEngineType,
@@ -128,9 +131,13 @@ function deriveTechBaseContext(
 function deriveEngineState(
   serialized: IRawSerializedUnit,
   techBase: TechBase,
+  engineTechBase: TechBase,
 ): EngineState {
   const engineType = serialized.engine?.type
-    ? mapEngineType(serialized.engine.type, techBase)
+    ? resolveXXLEngineSide(
+        mapEngineType(serialized.engine.type, techBase),
+        engineTechBase,
+      )
     : EngineType.STANDARD;
   const engineRating =
     serialized.engine?.rating ??
@@ -325,7 +332,11 @@ export function normalizeUnitConfiguration(
   const normalized = {
     ...deriveIdentityState(serialized, model, rulesLevel, techBase),
     ...configuration,
-    ...deriveEngineState(serialized, techBase),
+    ...deriveEngineState(
+      serialized,
+      techBase,
+      configuration.componentTechBases.engine,
+    ),
     gyroType: deriveGyroType(serialized),
     internalStructureType: deriveStructureType(serialized, techBase),
     ...(serialized.structure?.typeByLocation !== undefined ||

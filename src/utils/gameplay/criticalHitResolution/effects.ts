@@ -1,3 +1,5 @@
+import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
+
 import { describeEffect } from './effectDescriptions';
 import { resolveCriticalSlotEffect } from './slotEffectResolution';
 import {
@@ -25,14 +27,18 @@ export function applyCriticalHitEffect(
     effectOptions: options,
   });
 
-  events.unshift({
+  const [componentName, pairedName] =
+    slot.pairedAmmoBinId !== undefined
+      ? parsePipeSeparatedCritEntry(slot.componentName)
+      : [slot.componentName];
+  const resolved: CriticalHitEvent & { type: 'critical_hit_resolved' } = {
     type: 'critical_hit_resolved',
     payload: {
       unitId,
       location,
       slotIndex: slot.slotIndex,
       componentType: slot.componentType,
-      componentName: slot.componentName,
+      componentName,
       ...(slot.weaponId !== undefined ? { weaponId: slot.weaponId } : {}),
       ...(slot.ammoBinId !== undefined ? { ammoBinId: slot.ammoBinId } : {}),
       ...(slot.hotLoaded === true ? { hotLoaded: true } : {}),
@@ -51,7 +57,25 @@ export function applyCriticalHitEffect(
       destroyed: effectResolution.destroyed,
       ...(effectResolution.breached === true ? { breached: true } : {}),
     },
-  });
+  };
+  // One critical hit destroys both mounts of a superheavy slot, and each bin
+  // explodes with its own rounds (Entity.java:13903-13924,
+  // TWGameManager.java:24475-24482, 48fcb2f64).
+  events.unshift(
+    resolved,
+    ...(slot.pairedAmmoBinId !== undefined
+      ? [
+          {
+            ...resolved,
+            payload: {
+              ...resolved.payload,
+              componentName: pairedName ?? componentName,
+              ammoBinId: slot.pairedAmmoBinId,
+            },
+          },
+        ]
+      : []),
+  );
 
   return {
     slot,

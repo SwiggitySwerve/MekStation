@@ -40,6 +40,10 @@ import {
 } from '@/utils/construction/slotOperations/splitAllocation';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 import {
+  canShareSuperheavySlot,
+  pairedSlotTexts,
+} from '@/utils/construction/superheavyAmmoPairs';
+import {
   HEAT_SINK_EQUIPMENT_IDS,
   TARGETING_COMPUTER_IDS,
 } from '@/utils/equipment/equipmentConstants';
@@ -111,6 +115,8 @@ interface IResolvedCriticalSlot {
   readonly text?: string;
   readonly equipmentDef?: IEquipmentItem;
   readonly equipmentId?: string;
+  /** The second ammunition bin of a superheavy slot. */
+  readonly pairedDef?: IEquipmentItem;
   readonly heatSinkType?: HeatSinkType;
   readonly isRearMounted: boolean;
   readonly parsedToken?: ReturnType<typeof parseCriticalSlotToken>;
@@ -163,10 +169,47 @@ function resolveSlotIdentity(
   return { equipmentDef, equipmentId: equipmentDef?.id ?? registryId };
 }
 
+/** Both bins of a superheavy `X Ammo|X Ammo` slot, or nothing for any other. */
+function resolveSuperheavyAmmoPair(
+  entry: string,
+  unitTechBase: TechBase,
+  unitTechBaseMode: TechBaseMode,
+): Omit<IResolvedCriticalSlot, 'index'> | undefined {
+  const bins = pairedSlotTexts(entry).map((text) => {
+    const parsedToken = parseCriticalSlotToken(text);
+    return {
+      parsedToken,
+      ...resolveSlotIdentity(
+        parsedToken.lookupToken,
+        unitTechBase,
+        unitTechBaseMode,
+        [],
+      ),
+    };
+  });
+  const [first, second] = bins;
+  if (
+    !first?.equipmentDef ||
+    !second?.equipmentDef ||
+    !canShareSuperheavySlot(
+      { ...first.equipmentDef, equipmentId: first.equipmentDef.id },
+      { ...second.equipmentDef, equipmentId: second.equipmentDef.id },
+    )
+  )
+    return undefined;
+  return {
+    text: entry,
+    ...first,
+    pairedDef: second.equipmentDef,
+    isRearMounted: first.parsedToken.isRearMounted,
+  };
+}
+
 function resolveCriticalSlots(
   criticalSlots: UnitCriticalSlots | undefined,
   unitTechBase: TechBase,
   unitTechBaseMode: TechBaseMode,
+  tonnage: number | undefined,
 ): ReadonlyMap<MechLocation, readonly IResolvedCriticalSlot[]> {
   const result = new Map<MechLocation, readonly IResolvedCriticalSlot[]>();
   if (!criticalSlots) return result;
@@ -179,6 +222,14 @@ function resolveCriticalSlots(
       location,
       entries.map((entry, index) => {
         if (typeof entry !== 'string') return { index, isRearMounted: false };
+        if (tonnage !== undefined && isSuperHeavy(tonnage)) {
+          const pair = resolveSuperheavyAmmoPair(
+            entry,
+            unitTechBase,
+            unitTechBaseMode,
+          );
+          if (pair) return { index, ...pair };
+        }
 
         const parsedToken = parseCriticalSlotToken(entry);
         const { lookupToken, isRearMounted } = parsedToken;
@@ -496,6 +547,7 @@ function recognizeResolvedCriticalSlotEntries(
         lookupToken: parsedToken.lookupToken,
         equipmentId: slot.equipmentId,
         definition: slot.equipmentDef,
+        pairedDefinition: slot.pairedDef,
         kind,
         effect:
           kind === 'armor-marker' || kind === 'structure-marker'
@@ -522,6 +574,7 @@ export function recognizeCriticalSlotEntries(
       input.criticalSlots,
       input.unitTechBase,
       input.unitTechBaseMode,
+      input.tonnage,
     ),
   );
 }
@@ -601,21 +654,20 @@ export function recoverCriticalSlotEntries(
         count,
         definition.category === EquipmentCategory.AMMUNITION,
       );
-      return matching.length === count
-        ? [
-            {
-              ...createMountedEquipment(
-                { ...definition, criticalSlots: count },
-                recoveredMountInstanceId(definition.id, [
-                  { location, slots: matching.map((cell) => cell.index) },
-                ]),
-              ),
-              location,
-              slots: matching.map((cell) => cell.index),
-              isRearMounted: matching.some((cell) => cell.isRearMounted),
-            },
-          ]
-        : [];
+      if (matching.length !== count) return [];
+      const cells = matching.map((cell) => cell.index);
+      return [
+        definition,
+        ...(entry.pairedDefinition ? [entry.pairedDefinition] : []),
+      ].map((bin, copy) => ({
+        ...createMountedEquipment(
+          { ...bin, criticalSlots: count },
+          recoveredMountInstanceId(bin.id, [{ location, slots: cells }], copy),
+        ),
+        location,
+        slots: cells,
+        isRearMounted: matching.some((cell) => cell.isRearMounted),
+      }));
     }
     case 'weapon': {
       const mount = input.sourceWeapon;
@@ -742,6 +794,7 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
     criticalSlots,
     unitTechBase,
     unitTechBaseMode,
+    tonnage,
   );
   // A saved targeting computer carries no mass: size it from the listed
   // weapons with the existing owner before it claims its cells.

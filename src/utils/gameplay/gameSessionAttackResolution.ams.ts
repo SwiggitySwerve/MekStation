@@ -20,6 +20,7 @@ import {
   usableAMSAmmoState,
 } from './amsEligibility';
 import {
+  clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
   isStreakWeapon,
@@ -274,9 +275,9 @@ export function resolveSelectedAMSCluster(input: {
 }
 
 /**
- * A committed missile attack with no selected AMS: the cluster roll picks how
- * many missiles land, and the launcher total becomes the damage of that many
- * missiles. Streak lands every missile on a hit and rolls nothing.
+ * A committed cluster attack with no selected AMS: the cluster roll picks how
+ * many projectiles land, and the launcher total becomes the damage of that many
+ * projectiles. Streak lands every missile on a hit and rolls nothing.
  */
 export function resolveMissileClusterDamage(input: {
   readonly clusterModifier?: number;
@@ -285,14 +286,9 @@ export function resolveMissileClusterDamage(input: {
   readonly damage: number;
   readonly diceRoller: DiceRoller;
 }): number | undefined {
-  if (
-    !isMissileClusterWeapon(input.weaponId, input.weaponName) ||
-    isStreakMissile(input.weaponId, input.weaponName)
-  ) {
-    return undefined;
-  }
+  if (isStreakMissile(input.weaponId, input.weaponName)) return undefined;
 
-  const rackSize = missileRackSize(input.weaponId, input.weaponName);
+  const rackSize = clusterRackSize(input.weaponId, input.weaponName);
   if (rackSize === undefined) return undefined;
 
   return damageForProjectiles(

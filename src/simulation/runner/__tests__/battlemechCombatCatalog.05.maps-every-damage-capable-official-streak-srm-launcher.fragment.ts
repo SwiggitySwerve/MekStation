@@ -324,7 +324,8 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
     ),
   ).toMatchObject({
     modeId: 'double',
-    effectiveDamage: 10,
+    // Two 5-point shots land 51/36 hits on average.
+    effectiveDamage: expect.closeTo((5 * 51) / 36, 10),
     effectiveHeat: 2,
     effectiveShots: 2,
   });
@@ -341,7 +342,8 @@ it('lets hydrated special-mode weapons participate in AI mode selection', () => 
     ),
   ).toMatchObject({
     modeId: 'rof-6',
-    effectiveDamage: 30,
+    // Six 5-point shots land 4 hits on average.
+    effectiveDamage: expect.closeTo(20, 10),
     effectiveHeat: 6,
     effectiveShots: 6,
   });

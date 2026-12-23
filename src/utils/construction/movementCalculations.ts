@@ -25,16 +25,19 @@ export { calculateWalkMP } from './engineCalculations';
 /**
  * Calculate run MP from walk MP
  *
- * runMP = ceil(walkMP × 1.5)
+ * runMP = ceil(walkMP × 1.5), less 1 for a BattleMech in hardened armor
  *
  * @param walkMP - Walking movement points
+ * @param mechArmorType - A BattleMech's armor type, in catalog or display spelling
  * @returns Run MP
  */
-export function calculateRunMP(walkMP: number): number {
+export function calculateRunMP(walkMP: number, mechArmorType?: string): number {
   if (walkMP <= 0) {
     return 0;
   }
-  return calculateMechRunMP(walkMP);
+  return calculateMechRunMP(walkMP, {
+    hardenedArmor: mechArmorType?.toLowerCase() === 'hardened',
+  });
 }
 
 // =============================================================================

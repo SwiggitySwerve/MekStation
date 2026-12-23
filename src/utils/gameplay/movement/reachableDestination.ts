@@ -151,6 +151,7 @@ function buildDestinationProjectionContext(input: {
     movementMode: input.capability.movementMode,
     movementHeatProfile: input.capability.movementHeatProfile,
     partialWingJumpBonus: input.capability.partialWingJumpBonus,
+    atmosphere: input.ruleOptions.environmentalConditions?.atmosphere,
   });
   const movementMode = destinationMovementMode(input.mpType, input.capability);
   const costContext = movementCostContextForCapability(

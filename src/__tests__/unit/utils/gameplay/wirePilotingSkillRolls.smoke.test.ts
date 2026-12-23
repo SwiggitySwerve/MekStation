@@ -207,13 +207,12 @@ describe('wire-piloting-skill-rolls — smoke test', () => {
     session = checkAndQueueDamagePSRs(session);
 
     // Roll 2 (snake eyes) — fails TN 5. Expect PSRResolved failure +
-    // UnitFell + PilotHit. The fall direction roll uses dice[0] of the
-    // next dice; we feed extra rolls to cover the fall path.
+    // UnitFell + PilotHit. Each d6 of the fall uses dice[0] of the next dice.
     session = resolvePendingPSRs(
       session,
       mockDiceRoller([
         { dice: [1, 1], total: 2 }, // PSR roll → fail
-        { dice: [3, 0], total: 3 }, // fall direction (uses dice[0] = 3)
+        { dice: [2, 0], total: 2 }, // each d6 of the fall: the pilot rolls 4
       ]),
     );
 
@@ -228,13 +227,10 @@ describe('wire-piloting-skill-rolls — smoke test', () => {
     );
     expect(fellEvents).toHaveLength(1);
 
-    // Per `denormalize-event-envelope-and-close-emission-contract-gaps`
-    // (piloting-skill-rolls delta — UnitFell Carries Location and Reason):
-    // the failed-PSR-induced fall MUST carry both `location` and `reason`
-    // on the payload. Location defaults to `'center_torso'`; reason
-    // mirrors the failed PSR's reason string.
+    // The fall repeats the failed check's reason. Its hits carry their own
+    // locations, so the fall names none.
     const fellPayload = fellEvents[0].payload as IUnitFellPayload;
-    expect(fellPayload.location).toBe('center_torso');
+    expect(fellPayload.location).toBeUndefined();
     expect(typeof fellPayload.reason).toBe('string');
     expect(fellPayload.reason!.length).toBeGreaterThan(0);
 

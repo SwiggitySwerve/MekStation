@@ -379,7 +379,12 @@ describe('resolveHeatPhase', () => {
           event.phase === GamePhase.Heat &&
           (event.payload as IPilotHitPayload).source === 'ammo_explosion',
       );
-      expect(pilotHit).toBeUndefined();
+      // MegaMek 48fcb2f64 TWGameManager.java:24662-24694: CASE contains the
+      // damage, not the two pilot hits.
+      expect(pilotHit?.payload as IPilotHitPayload).toMatchObject({
+        wounds: 2,
+        totalWounds: 2,
+      });
 
       expect(
         session.events.some(

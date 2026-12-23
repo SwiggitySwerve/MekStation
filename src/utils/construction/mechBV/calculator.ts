@@ -2,27 +2,11 @@
  * Gate rules retained for numerical parity; pure scan helpers
  * remain at their compatibility paths until a separate relocation can fit the lane budget.
  */
-import type {
-  UnitData,
-  ValidationResult,
-} from '../../../../scripts/validate-bv-types';
+import type { UnitData, ValidationResult } from '../validate-bv-types';
 
-import { deriveUnitBvCalculatorSetup } from '../../../../scripts/validate-bv-calculator-setup';
-import { hasClanChassis } from '../../../../scripts/validate-bv-chassis';
-import { scanCrits } from '../../../../scripts/validate-bv-crit-scan';
-import { deriveBvHeatAndMovement } from '../../../../scripts/validate-bv-movement-derived';
-import { toMechLoc } from '../../../../scripts/validate-bv-normalizers';
-import { calculatePhysicalBVTotal } from '../../../../scripts/validate-bv-physical-weapons';
 import {
-  calcTotalArmor,
-  getArmorBAR,
-  mapArmorType,
-} from '../../../../scripts/validate-bv-unit-derived';
-import { KNOWN_HD_GYRO_UNITS } from '../../../../scripts/validate-bv-unit-overrides';
-import { resolveWeaponForUnit } from '../../../../scripts/validate-bv-weapon-resolution';
-import {
-  EngineType,
-  getEngineDefinition,
+  getEngineSideTorsoSlots,
+  isXXLEngineType,
 } from '../../../types/construction/EngineType';
 import { isBimodalLAM } from '../../../types/construction/lamConfig';
 import {
@@ -44,6 +28,19 @@ import {
   getAmsBVWeaponKind,
 } from '../battleValueDefensive';
 import { calculateOffensiveSpeedFactor } from '../battleValueMovement';
+import { deriveUnitBvCalculatorSetup } from '../validate-bv-calculator-setup';
+import { hasClanChassis } from '../validate-bv-chassis';
+import { scanCrits } from '../validate-bv-crit-scan';
+import { deriveBvHeatAndMovement } from '../validate-bv-movement-derived';
+import { toMechLoc } from '../validate-bv-normalizers';
+import { calculatePhysicalBVTotal } from '../validate-bv-physical-weapons';
+import {
+  calcTotalArmor,
+  getArmorBAR,
+  mapArmorType,
+} from '../validate-bv-unit-derived';
+import { KNOWN_HD_GYRO_UNITS } from '../validate-bv-unit-overrides';
+import { resolveWeaponForUnit } from '../validate-bv-weapon-resolution';
 import { deriveMechArmorSections, patchworkArmorTypes } from './armorInputs';
 import { buildMechBVOffensiveInputs } from './weaponInputs';
 
@@ -122,6 +119,7 @@ export function calculateUnitBV(
     caseLocations: cs.caseLocs,
     caseIILocations: cs.caseIILocs,
     engineType,
+    isSuperheavy: setup.unitIsSuperheavy,
     isQuad: effectiveConfig?.toLowerCase() === 'quad',
   });
 
@@ -131,8 +129,10 @@ export function calculateUnitBV(
   let blueShieldExplosivePenalty = 0;
   if (cs.hasBlueShield) {
     const isClan = hasClanChassis(unit, unitId);
-    const engineDef = getEngineDefinition(engineType);
-    const sideTorsoSlots = engineDef?.sideTorsoSlots ?? 0;
+    const sideTorsoSlots = getEngineSideTorsoSlots(
+      engineType,
+      setup.unitIsSuperheavy,
+    );
     const bodyLocs: MechLocation[] = ['CT', 'RT', 'LT', 'RA', 'LA', 'RL', 'LL'];
     for (const loc of bodyLocs) {
       // CASE II protects fully
@@ -359,7 +359,7 @@ export function calculateUnitBV(
       offensiveEquipmentBV: offensiveEquipBV,
       hasImprovedJJ: cs.hasImprovedJJ,
       hasPrototypeIJJ: cs.hasPrototypeIJJ,
-      isXXLEngine: engineType === EngineType.XXL,
+      isXXLEngine: isXXLEngineType(engineType),
       engineType,
       coolantPods: cs.coolantPods,
       heatSinkCount: effectiveHSCount,

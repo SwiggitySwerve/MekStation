@@ -48,12 +48,12 @@ const MEGAMEK_325B_LRM_ARTEMIS_INDIRECT_GUARD = combatFeatureSourceRef(
 export const SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT = {
   'ultra-ac': integrated(
     'ultra-ac',
-    'Exact official UAC ids feed UnitHydration.buildCatalogFiringModes + expandSelectedModeIntoShots + shouldJamOnNaturalTwo + markWeaponJammed + AIWeaponModeSelector',
+    'Exact official UAC ids feed UnitHydration.buildCatalogFiringModes + shotsFiredThisAttack + rateOfFireHits + autocannonJamThreshold + markWeaponJammed + AIWeaponModeSelector',
     MEGAMEK_UAC_SOURCE_REFS,
   ),
   'rotary-ac': integrated(
     'rotary-ac',
-    'Exact official RAC ids feed UnitHydration.buildCatalogFiringModes + expandSelectedModeIntoShots + shouldJamOnNaturalTwo + markWeaponJammed + AIWeaponModeSelector',
+    'Exact official RAC ids feed UnitHydration.buildCatalogFiringModes + shotsFiredThisAttack + rateOfFireHits + autocannonJamThreshold + markWeaponJammed + AIWeaponModeSelector',
     MEGAMEK_RAC_SOURCE_REFS,
   ),
   'lb-x-ac': integrated(
@@ -91,7 +91,7 @@ export const SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT = {
   ),
   artemis: integrated(
     'artemis',
-    'Represented BattleMech Artemis family support covers explicit linkedEquipment FCS allocation when present, unambiguous single-launcher or exact-cardinality same-location Artemis IV/prototype IV/V FCS critical-slot hydration fallback, explicit linked FCS critical damage guidance removal, unambiguous same-location Artemis FCS critical damage guidance removal fallback when no explicit link exists, Artemis IV/prototype IV/V cluster-table modifiers, indirect-fire suppression, target/flight-path ECM suppression, represented ECM mode consumption for Artemis suppression, active-probe ECM countering from source-backed BAP/CEWS equipment state, ECM-suite and active-probe critical replay lifecycle, bounded Nova CEWS C3-style range sharing, active attacker-stealth suppression from runner electronic-warfare state, and ECM-linked stealth damage lifecycle suppression removal; mixed-kind, mismatched-count, or otherwise ambiguous multi-launcher/FCS allocation authoring without explicit metadata remains explicit under the Artemis residual leaf row',
+    'Represented BattleMech Artemis family support covers explicit linkedEquipment FCS allocation when present, unambiguous single-launcher or exact-cardinality same-location Artemis IV/prototype IV/V FCS critical-slot hydration fallback, explicit linked FCS critical damage guidance removal, unambiguous same-location Artemis FCS critical damage guidance removal fallback when no explicit link exists, Artemis IV/prototype IV/V cluster-table modifiers, indirect-fire suppression, target/flight-path ECM suppression, represented ECM mode consumption for Artemis suppression, BAP/CEWS probes that cancel no ECM, ECM-suite and active-probe critical replay lifecycle, bounded Nova CEWS C3-style range sharing, active attacker-stealth suppression from runner electronic-warfare state, and ECM-linked stealth damage lifecycle suppression removal; mixed-kind, mismatched-count, or otherwise ambiguous multi-launcher/FCS allocation authoring without explicit metadata remains explicit under the Artemis residual leaf row',
     [
       ...MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS,
       ...MEGAMEK_ARTEMIS_FCS_SOURCE_REFS,

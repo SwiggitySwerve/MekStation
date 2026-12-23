@@ -33,6 +33,8 @@ function normalizeECMMode(mode: string | undefined): ECMMode | undefined {
 }
 
 const ECM_TYPE_BY_EQUIPMENT_ID: Readonly<Record<string, ECMType>> = {
+  electronicwarfareequipment: 'guardian',
+  iselectronicwarfareequipment: 'guardian',
   guardianecm: 'guardian',
   guardianecmsuite: 'guardian',
   guardianecmsuiteprototype: 'guardian',

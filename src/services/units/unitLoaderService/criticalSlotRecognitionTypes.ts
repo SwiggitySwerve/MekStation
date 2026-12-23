@@ -54,6 +54,8 @@ export interface IRecognizedCriticalEntry extends IUnrecoveredCriticalSlot {
   readonly lookupToken: string;
   readonly equipmentId?: string;
   readonly definition?: IEquipmentItem;
+  /** The second ammunition bin of a superheavy slot. */
+  readonly pairedDefinition?: IEquipmentItem;
   readonly kind: CriticalEntryKind;
   readonly effect: CriticalEntryEffect;
   readonly isRearMounted: boolean;

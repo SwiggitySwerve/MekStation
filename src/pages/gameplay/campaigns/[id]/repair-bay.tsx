@@ -11,6 +11,7 @@
 import React, { useState } from 'react';
 
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
+import { ticketsFilledFromStores } from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
 import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
@@ -60,6 +61,10 @@ export default function RepairBayPage(): React.ReactElement {
       {saveError ?? (
         <RepairBay
           repairBay={repairBay}
+          inStores={ticketsFilledFromStores(
+            campaign.repairQueue,
+            campaign.partsInventory,
+          )}
           onReorder={handleReorder}
           focusUnitId={focusUnitId}
         />

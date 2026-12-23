@@ -23,24 +23,17 @@
  * AI's emitted attack payloads, not the post-damage event counts.
  */
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { GameSide } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import { ISimulationConfig, ISimulationResult } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  type IHydratedUnitData,
-} from '../runner/UnitHydration';
+import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 /**
  * Build a hydration map placing two Atlases (player vs opponent) on the
@@ -56,7 +49,7 @@ async function buildAtlasMirrorHydration(): Promise<
   expect(atlas).not.toBeNull();
   if (!atlas) throw new Error('Atlas catalog miss');
 
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(atlas, weaponLookup);
+  const aiWeapons = adaptUnitFromData(atlas).weapons;
   expect(aiWeapons.length).toBe(7);
 
   const map = new Map<string, IHydratedUnitData>();
@@ -66,7 +59,6 @@ async function buildAtlasMirrorHydration(): Promise<
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: atlas,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   });
@@ -75,7 +67,6 @@ async function buildAtlasMirrorHydration(): Promise<
     side: GameSide.Opponent,
     position: { q: 0, r: 0 },
     fullUnit: atlas,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   });
@@ -142,8 +133,8 @@ describe('Atlas-vs-Atlas mirror — multi-weapon AttackDeclared (P1, task 1.5)',
     expect(playerData).toBeDefined();
     if (!playerData) return;
 
-    const weaponIds = playerData.aiWeapons.map((w) =>
-      w.id.replace(/-\d+$/, ''),
+    const weaponIds = runnerConstruction(playerData).weapons.map(
+      (w) => w.ammoWeaponType,
     );
 
     // The 7 catalog mounts MUST all surface in the AI snapshot. The
@@ -153,7 +144,7 @@ describe('Atlas-vs-Atlas mirror — multi-weapon AttackDeclared (P1, task 1.5)',
     expect(weaponIds.filter((id) => id === 'ac-20')).toHaveLength(1);
     expect(weaponIds.filter((id) => id === 'lrm-20')).toHaveLength(1);
     expect(weaponIds.filter((id) => id === 'srm-6')).toHaveLength(1);
-    expect(playerData.aiWeapons).toHaveLength(7);
+    expect(runnerConstruction(playerData).weapons).toHaveLength(7);
   });
 
   it('runs to turn limit without crashing when both sides are Atlases (1v1, 5 turns)', async () => {

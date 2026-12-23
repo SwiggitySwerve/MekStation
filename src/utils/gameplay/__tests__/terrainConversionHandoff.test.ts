@@ -23,7 +23,6 @@ import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import {
   applyInteractiveSessionMovement,
   applyInteractiveSessionRuntimeMovementState,
@@ -31,7 +30,6 @@ import {
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
 import { queueMovementTerrainPSRs } from '@/simulation/runner/phases/movementTerrainPsr';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
-import { hydrateMovementCapabilityFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import {
   Facing,
   GameEventType,
@@ -53,6 +51,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import {
   advancePhase,
   createGameSession,
@@ -534,7 +533,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
   });
 
   describe('Runner path (commitValidatedMovement -> movementTerrainPsr & movementDamagePsr)', () => {
-    const hydrated = hydrateMovementCapabilityFromFullUnit(arionCatalog);
+    const hydrated = toMovementCapability(adaptUnitFromData(arionCatalog));
     if (!hydrated) throw new Error('Missing Arion movement capability');
     const runnerCapability = hydrated;
 

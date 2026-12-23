@@ -83,6 +83,7 @@ export function buildPhysicalAttackInput(
       options.twoHandedZweihander ?? context.twoHandedZweihander,
     hexesMoved: context.hexesMoved,
     hasTSM: context.hasTSM,
+    hasIndustrialTSM: context.hasIndustrialTSM,
     targetObjectType,
     ...buildWaterFields(options),
     ...buildAttackerStateFields(options, attackerUnit, attackerWeaponUsage),

@@ -3,8 +3,6 @@ import { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 import { WeaponCategory } from '@/types/gameplay';
 
 import {
-  resolveUltraAC,
-  resolveRotaryAC,
   resolveLBXSlug,
   resolveLBXCluster,
   resolveAMS,
@@ -31,9 +29,7 @@ import {
   isTAG,
   isNarc,
   isSemiGuidedLRM,
-  getDefaultFireMode,
   getLBXClusterToHitModifier,
-  getFireModeHeatMultiplier,
   buildINarcPodBrushOffTargetOptions,
   iNarcPodDisplayName,
   iNarcPodBrushOffTargetId,
@@ -44,7 +40,6 @@ import {
   DiceRoller,
   ITargetStatusFlags,
   IWeaponEquipmentFlags,
-  RACRateOfFire,
 } from '../specialWeaponMechanics';
 
 function createWeapon(overrides: Partial<IWeaponAttack> = {}): IWeaponAttack {
@@ -340,28 +335,6 @@ describe('Special Weapon Mechanics', () => {
           podType: 'haywire',
         }),
       ).toBe(pods);
-    });
-  });
-
-  // =========================================================================
-  // Fire Mode Helpers
-  // =========================================================================
-  describe('Fire Mode Helpers', () => {
-    it('should return correct default fire modes', () => {
-      expect(getDefaultFireMode('uac-5')).toBe('ultra');
-      expect(getDefaultFireMode('rac-5')).toBe('rotary');
-      expect(getDefaultFireMode('lb-10-x')).toBe('lbx-cluster');
-      expect(getDefaultFireMode('ac-5')).toBe('standard');
-      expect(getDefaultFireMode('lrm-10')).toBe('standard');
-    });
-
-    it('should calculate fire mode heat multiplier', () => {
-      expect(getFireModeHeatMultiplier('ultra')).toBe(2);
-      expect(getFireModeHeatMultiplier('rotary', 4)).toBe(4);
-      expect(getFireModeHeatMultiplier('rotary', 6)).toBe(6);
-      expect(getFireModeHeatMultiplier('standard')).toBe(1);
-      expect(getFireModeHeatMultiplier('lbx-slug')).toBe(1);
-      expect(getFireModeHeatMultiplier('lbx-cluster')).toBe(1);
     });
   });
 });

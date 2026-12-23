@@ -122,10 +122,6 @@ export const PILOT_MODIFIER_RESOLVER_ASSIGNMENTS = {
     spaIds: ['dermal_armor'],
     quirkIds: [],
   },
-  'eagle-eyes-active-probe-range-application': {
-    spaIds: ['eagle_eyes'],
-    quirkIds: [],
-  },
   'eagle-eyes-minefield-detonation-application': {
     spaIds: ['eagle_eyes'],
     quirkIds: [],

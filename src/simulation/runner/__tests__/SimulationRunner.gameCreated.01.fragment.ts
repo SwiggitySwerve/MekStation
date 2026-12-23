@@ -32,7 +32,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         unitRef: 'grasshopper-ghr-5h',
         abilities: ['edge', 'edge_when_headhit'],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
@@ -75,7 +74,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         unitType: 'BattleMech',
         equipment: [{ id: 'targeting-computer', location: 'RIGHT_TORSO' }],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };

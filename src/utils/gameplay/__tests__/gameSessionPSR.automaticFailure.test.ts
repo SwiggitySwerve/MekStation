@@ -4,6 +4,7 @@ import {
   GameSide,
   type IGameSession,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import { createPSRResolvedEvent } from '../gameEvents';
 import { serializeEvents } from '../gameEvents/serialization';
@@ -12,7 +13,7 @@ import { attemptStandUp, resolvePendingPSRs } from '../gameSessionPSR';
 import { createDefaultComponentDamage } from '../gameSessionPSRResolution';
 import { createDamagePSR } from '../pilotingSkillRolls';
 
-function damagedSession(): IGameSession {
+function damagedSession(prone = true): IGameSession {
   const session = startGame(
     createGameSession(
       {
@@ -21,17 +22,7 @@ function damagedSession(): IGameSession {
         victoryConditions: ['elimination'],
         optionalRules: [],
       },
-      [
-        {
-          id: 'mek',
-          name: 'Mek',
-          side: GameSide.Player,
-          unitRef: 'mek',
-          pilotRef: 'pilot',
-          gunnery: 4,
-          piloting: 5,
-        },
-      ],
+      [turnUnit('mek', { side: GameSide.Player })],
     ),
     GameSide.Player,
   );
@@ -44,7 +35,7 @@ function damagedSession(): IGameSession {
         ...session.currentState.units,
         mek: {
           ...session.currentState.units.mek,
-          prone: true,
+          prone,
           componentDamage: { ...createDefaultComponentDamage(), gyroHits: 2 },
           pendingPSRs: [createDamagePSR('mek')],
         },
@@ -80,7 +71,7 @@ describe('session PSR automatic failure writers', () => {
   });
 
   it('records each destroyed-gyro pending PSR with an explicit automatic failure', () => {
-    const next = resolvePendingPSRs(damagedSession(), dice);
+    const next = resolvePendingPSRs(damagedSession(false), dice);
     const resolved = next.events.filter(
       (event) => event.type === GameEventType.PSRResolved,
     );

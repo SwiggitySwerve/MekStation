@@ -1,8 +1,8 @@
-import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';

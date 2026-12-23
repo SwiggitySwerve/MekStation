@@ -117,7 +117,9 @@ function filterEngines(techBase: TechBase): EngineDefinition[] {
     if (engine.type === EngineType.XL_CLAN) return techBase === TechBase.CLAN;
     if (engine.type === EngineType.LIGHT)
       return techBase === TechBase.INNER_SPHERE;
-    if (engine.type === EngineType.XXL) return true; // Available to both
+    if (engine.type === EngineType.XXL)
+      return techBase === TechBase.INNER_SPHERE;
+    if (engine.type === EngineType.XXL_CLAN) return techBase === TechBase.CLAN;
 
     // Non-fusion engines (available to IS only typically)
     return techBase === TechBase.INNER_SPHERE;

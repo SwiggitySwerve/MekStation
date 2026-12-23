@@ -307,8 +307,8 @@ function makeGridWithBlocker(blockerHex: { q: number; r: number }): IHexGrid {
   return { config: { radius }, hexes };
 }
 
-describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandblaster dice', () => {
-  it('consumes zero RNG when direct LOS is blocked for a Sandblaster rate-of-fire autocannon', () => {
+describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before any dice', () => {
+  it('refuses a rate-of-fire autocannon when direct LOS is blocked', () => {
     const uac5 = makeUltraAC5('uac-5-0');
     const selectedMode = getSelectedFiringMode(uac5, 'double');
     const grid = makeGridWithBlocker({ q: 2, r: 0 });
@@ -326,7 +326,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
     const target = makeUnit('opponent-1', GameSide.Opponent, { q: 4, r: 0 });
     const state = makeState([attacker, target]);
     const events: IGameEvent[] = [];
-    let diceRolled = 0;
 
     const shotContext = buildWeaponAttackShotContext({
       currentState: state,
@@ -334,10 +333,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
       gameId: 'seam-1-los',
       unitId: attacker.id,
       weaponId: uac5.id,
-      d6Roller: () => {
-        diceRolled++;
-        return 6;
-      },
       grid,
       attackEvent: {
         type: GameEventType.AttackDeclared,
@@ -357,7 +352,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
     });
 
     expect(shotContext).toBeUndefined();
-    expect(diceRolled).toBe(0);
     expect(events).toHaveLength(1);
     expect(events[0].type).toBe(GameEventType.AttackInvalid);
     expect(events[0].payload).toMatchObject({
@@ -368,7 +362,7 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
     });
   });
 
-  it('consumes zero RNG in buildWeaponAttackShotContext when weapon is jammed on clear LOS, and rolls 2d6 on a legal clear shot', () => {
+  it('refuses a jammed weapon on clear LOS and allows a clear one', () => {
     const uac5 = makeUltraAC5('uac-5-0');
     const selectedMode = getSelectedFiringMode(uac5, 'double');
     const grid = makeGridWithBlocker({ q: 0, r: 4 });
@@ -387,7 +381,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
       },
     );
     const jammedEvents: IGameEvent[] = [];
-    let jammedRolls = 0;
 
     const jammedContext = buildWeaponAttackShotContext({
       currentState: makeState([jammedAttacker, target]),
@@ -395,10 +388,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
       gameId: 'seam-1-jammed',
       unitId: jammedAttacker.id,
       weaponId: uac5.id,
-      d6Roller: () => {
-        jammedRolls++;
-        return 6;
-      },
       grid,
       attackEvent: {
         type: GameEventType.AttackDeclared,
@@ -418,7 +407,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
     });
 
     expect(jammedContext).toBeUndefined();
-    expect(jammedRolls).toBe(0);
     expect(jammedEvents[0].payload).toMatchObject({
       reason: 'WeaponJammed',
     });
@@ -435,7 +423,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
       },
     );
     const clearEvents: IGameEvent[] = [];
-    let clearRolls = 0;
 
     const clearContext = buildWeaponAttackShotContext({
       currentState: makeState([clearAttacker, target]),
@@ -443,10 +430,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
       gameId: 'seam-1-clear',
       unitId: clearAttacker.id,
       weaponId: uac5.id,
-      d6Roller: () => {
-        clearRolls++;
-        return 6;
-      },
       grid,
       attackEvent: {
         type: GameEventType.AttackDeclared,
@@ -466,8 +449,6 @@ describe('Seam 1: buildWeaponAttackShotContext rejects blocked LOS before Sandbl
     });
 
     expect(clearContext).toBeDefined();
-    expect(clearRolls).toBe(2);
-    expect(clearContext?.selectedShotWeapons).toHaveLength(2);
     expect(clearEvents).toHaveLength(0);
   });
 

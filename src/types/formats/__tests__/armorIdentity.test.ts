@@ -30,10 +30,10 @@ import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
  * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  */
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
+import { mapArmorType as bvArmorKey } from '@/utils/construction/validate-bv-unit-derived';
 import { ARMOR_TYPE } from '@/utils/serialization/CustomUnitSerializer.tags';
 
 import schema from '../../../../public/data/equipment/_schema/unit-schema.json';
-import { mapArmorType as bvArmorKey } from '../../../../scripts/validate-bv-unit-derived';
 import { ARMOR_IDENTITY_ROWS, armorTagForEnumKey } from '../ArmorIdentity';
 import { isClanTechLevel } from '../ArmorTechSide';
 import blkArmorCodes from '../blk-armor-codes.json';

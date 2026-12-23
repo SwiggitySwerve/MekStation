@@ -1,0 +1,70 @@
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
+
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
+
+import {
+  hasTerrainFeature,
+  terrainAt,
+  terrainFeaturesFromTag,
+} from './terrainFeatureQueries';
+
+/**
+ * The water a unit falls into in this hex. Ice holds the unit above it
+ * (MegaMek 48fcb2f64 TWGameManager.java:24855).
+ */
+export function fallWaterDepth(
+  grid: IHexGrid,
+  position: IHexCoordinate,
+): number {
+  const features = terrainFeaturesFromTag(terrainAt(grid, position));
+  return hasTerrainFeature(features, TerrainType.Ice)
+    ? 0
+    : waterDepthAtPosition(grid, position);
+}
+
+/**
+ * The drop for a unit that falls while walking from one hex to the next. It
+ * lands in the lower hex, and falls the difference between the two hexes,
+ * each measured to the bottom of its water
+ * (MegaMek 48fcb2f64 TWGameManager.doEntityFallsInto, L9554-9592). Undefined
+ * when the fall is no different from one on dry level ground.
+ */
+export function fallDropBetween(
+  grid: IHexGrid,
+  from: IHexCoordinate | undefined,
+  to: IHexCoordinate | undefined,
+): IFallDrop | undefined {
+  const source = from && grid.hexes.get(coordToKey(from));
+  const destination = to && grid.hexes.get(coordToKey(to));
+  if (!source || !destination) return undefined;
+
+  const footing = (hex: typeof source): number =>
+    hex.elevation - fallWaterDepth(grid, hex.coord);
+  const landing =
+    source.elevation < destination.elevation ? source : destination;
+  const height = Math.abs(footing(source) - footing(destination));
+  const waterDepth = fallWaterDepth(grid, landing.coord);
+  return height > 0 || waterDepth > 0 ? { height, waterDepth } : undefined;
+}
+
+/**
+ * The drop for a unit pushed off a ledge. A drop of one level or less is
+ * undefined: the unit steps down and keeps its footing
+ * (MegaMek 48fcb2f64 TWGameManager.doEntityDisplacement, L9737-9750).
+ */
+export function displacementFallDrop(
+  grid: IHexGrid,
+  from: IHexCoordinate,
+  to: IHexCoordinate,
+): IFallDrop | undefined {
+  const source = grid.hexes.get(coordToKey(from));
+  const destination = grid.hexes.get(coordToKey(to));
+  if (!source || !destination) return undefined;
+  const standing = source.elevation - fallWaterDepth(grid, from);
+  return standing - destination.elevation > 1
+    ? fallDropBetween(grid, from, to)
+    : undefined;
+}

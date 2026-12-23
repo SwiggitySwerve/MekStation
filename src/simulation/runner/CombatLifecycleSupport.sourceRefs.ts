@@ -117,8 +117,15 @@ export const LOCAL_PSR_RESOLUTION_SOURCE_REFS = [
   {
     kind: 'mekstation-deviation',
     citation:
+      'MekStation unitFallEvents is the one fall owner: it writes UnitFell, the 5-point damage groups with their criticals, and the pilot roll for the session and the runner.',
+    url: 'src/utils/gameplay/unitFall.ts#L146-L242',
+    sourceVersion: MEKSTATION_SOURCE_VERSION,
+  },
+  {
+    kind: 'mekstation-deviation',
+    citation:
       'MekStation runPSRPhase resolves unit.pendingPSRs, emits PSRResolved/UnitFell/PilotHit/UnitDestroyed, and clears pendingPSRs after resolution.',
-    url: 'src/simulation/runner/phases/postCombatPsr.ts#L279-L331',
+    url: 'src/simulation/runner/phases/postCombatPsr.ts#L147-L202',
     sourceVersion: MEKSTATION_SOURCE_VERSION,
   },
   {
@@ -136,7 +143,7 @@ export function interactivePsrResolutionRef(
 ): ICombatFeatureSourceReference {
   return mekstationDeviationSourceRef(
     citation,
-    'src/utils/gameplay/gameSessionPSRResolution.ts#L55-L404',
+    'src/utils/gameplay/gameSessionPSRResolution.ts#L60-L346',
   );
 }
 

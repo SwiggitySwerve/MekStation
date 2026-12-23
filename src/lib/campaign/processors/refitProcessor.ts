@@ -5,9 +5,15 @@
  * available tech-hours, mirroring how repair tickets are worked
  * (`add-campaign-refit-and-prestige` design D5). When a refit's
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
- * unit's campaign configuration (`campaign.unitConfigurations[unitId]`) is
- * replaced with the order's `targetConfiguration` and a day event is
- * emitted.
+ * unit's repair limits and any damage still to repair move to the order's
+ * saved design (`refitDesign.ts`), its campaign configuration
+ * (`campaign.unitConfigurations[unitId]`) becomes the order's
+ * `targetConfiguration`, and a day event is emitted. The roster is not part
+ * of the campaign: the day's install moves the roster unit to the design
+ * (`campaignDayCommit.ts`).
+ *
+ * An order from before designs were recorded is cancelled with a warning:
+ * it never said where weapons and armor go, so the unit keeps its design.
  *
  * Phase: UNITS — the "maintenance, parts, refits" block. A campaign with
  * no `in-progress` refit orders is a no-op (reference equality preserved).
@@ -23,7 +29,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IRefitOrder } from '@/types/campaign/Refit';
+import type { IRefitOrder, IRefitTargetDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import {
@@ -32,9 +38,11 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { refittedCombatState, refitDesignName } from '../refit/refitDesign';
 import {
   DEFAULT_DAILY_REFIT_HOURS,
   applyRefitHours,
+  cancelRefitOrder,
   getConflictingRefitUnitIds,
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
@@ -72,20 +80,33 @@ export const refitProcessor: IDayProcessor = {
     }
     const existingConfigs = campaign.unitConfigurations ?? {};
     const nextConfigs: Record<string, MechBuildConfig> = { ...existingConfigs };
+    const designs = new Map<string, IRefitTargetDesign>();
 
     const nextOrders: IRefitOrder[] = orders.map((order) => {
       if (!isActiveRefitOrder(order) || conflictingUnitIds.has(order.unitId)) {
         return order;
       }
 
+      const { targetDesign } = order;
+      if (!targetDesign) {
+        events.push({
+          type: 'refit-cancelled',
+          description:
+            'A refit was cancelled: it was ordered before refits recorded weapons and armor placement. Order it again from the Mech Bay.',
+          severity: 'warning',
+          data: { refitOrderId: order.id, unitId: order.unitId },
+        });
+        return cancelRefitOrder(order);
+      }
+
       const result = applyRefitHours(order, DEFAULT_DAILY_REFIT_HOURS);
 
       if (result.completed) {
-        // Replace the unit's campaign configuration with the target.
+        designs.set(order.unitId, targetDesign);
         nextConfigs[order.unitId] = order.targetConfiguration;
         events.push({
           type: 'refit-completed',
-          description: `Refit of ${order.unitId} completed (${order.refitClass})`,
+          description: `Refit to ${refitDesignName(targetDesign)} completed (${order.refitClass})`,
           severity: 'info',
           data: {
             refitOrderId: order.id,
@@ -97,7 +118,7 @@ export const refitProcessor: IDayProcessor = {
       } else {
         events.push({
           type: 'refit-progressed',
-          description: `Refit of ${order.unitId} advanced ${result.hoursConsumed}h (${result.order.hoursCompleted}/${order.estimatedHours}h)`,
+          description: `Refit to ${refitDesignName(targetDesign)} advanced ${result.hoursConsumed}h (${result.order.hoursCompleted}/${order.estimatedHours}h)`,
           severity: 'info',
           data: {
             refitOrderId: order.id,
@@ -112,10 +133,24 @@ export const refitProcessor: IDayProcessor = {
       return result.order;
     });
 
+    const unitCombatStates = { ...campaign.unitCombatStates };
+    const unitMaxStates = { ...campaign.unitMaxStates };
+    for (const [unitId, design] of Array.from(designs)) {
+      const state = unitCombatStates[unitId];
+      if (state)
+        unitCombatStates[unitId] = refittedCombatState(
+          state,
+          unitMaxStates[unitId],
+          design.limits,
+        );
+      unitMaxStates[unitId] = design.limits;
+    }
+
     const updatedCampaign: ICampaign = {
       ...campaign,
       refitOrders: nextOrders,
       unitConfigurations: nextConfigs,
+      ...(designs.size > 0 ? { unitCombatStates, unitMaxStates } : {}),
     };
 
     return { events, campaign: updatedCampaign };

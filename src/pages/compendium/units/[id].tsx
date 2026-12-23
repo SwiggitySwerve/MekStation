@@ -28,6 +28,7 @@ import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
+import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 function unitDisplayName(unit: IUnitDetails): string {
   return (
@@ -96,7 +97,9 @@ function MovementCard({
             <StatRow
               label="Run MP"
               value={
-                unit.movement?.walk ? Math.ceil(unit.movement.walk * 1.5) : '—'
+                unit.movement?.walk
+                  ? calculateRunMP(unit.movement.walk, unit.armor?.type)
+                  : '—'
               }
             />
             <StatRow label="Jump MP" value={unit.movement?.jump || 0} />

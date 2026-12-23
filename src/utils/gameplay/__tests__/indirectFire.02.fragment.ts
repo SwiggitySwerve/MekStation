@@ -99,14 +99,14 @@ describe('Spotter Mechanics', () => {
       expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
     });
 
-    it('should reject running spotter', () => {
+    it('should accept running spotter', () => {
       const spotter = makeSpotter({ movementType: MovementType.Run });
-      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(false);
+      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
     });
 
-    it('should reject jumping spotter', () => {
+    it('should accept jumping spotter', () => {
       const spotter = makeSpotter({ movementType: MovementType.Jump });
-      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(false);
+      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
     });
 
     it('should reject sprinting or evading spotters', () => {
@@ -269,15 +269,7 @@ describe('Spotter Mechanics', () => {
       expect(result!.spotter.entityId).toBe('has-los');
     });
 
-    it('should filter out running, jumping, sprinting, and evading spotters', () => {
-      const running = makeSpotter({
-        entityId: 'runner',
-        movementType: MovementType.Run,
-      });
-      const jumping = makeSpotter({
-        entityId: 'jumper',
-        movementType: MovementType.Jump,
-      });
+    it('should filter out sprinting and evading spotters', () => {
       const sprinting = makeSpotter({
         entityId: 'sprinter',
         sprintedThisTurn: true,
@@ -287,7 +279,7 @@ describe('Spotter Mechanics', () => {
         isEvading: true,
       });
       const result = findBestSpotter(
-        [running, jumping, sprinting, evading],
+        [sprinting, evading],
         'attacker-1',
         'team-A',
         { q: 5, r: 0 },

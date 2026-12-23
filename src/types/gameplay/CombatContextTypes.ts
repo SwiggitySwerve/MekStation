@@ -115,6 +115,8 @@ export interface ISecondaryTarget {
   readonly isSecondary: boolean;
   /** Whether the secondary target is in the front arc */
   readonly inFrontArc: boolean;
+  /** Set when the secondary target is in the rear arc. */
+  readonly inRearArc?: boolean;
 }
 
 /**

@@ -240,7 +240,7 @@ it('commits TacOps Sprint as run-based movement with source-backed sprint state'
   });
 });
 
-it('applies active MASC/Supercharger sprint MP and queues their failure PSRs', () => {
+it('applies active MASC/Supercharger sprint MP after their failure checks', () => {
   const target = { q: 12, r: 0 };
   const { next, events } = runScriptedMove(
     createMinimalGrid(13),

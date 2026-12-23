@@ -6,10 +6,6 @@ import type {
 } from './physicalAttackResolutionTypes';
 
 import { applyPhysicalDamageEffects } from './physicalAttackDamageEffects';
-import {
-  applyDfaMissFallEffects,
-  physicalDfaMissFall,
-} from './physicalAttackDfaMiss';
 import { applyPhysicalDisplacementsToGrid } from './physicalAttackDisplacement';
 import {
   applyBreakGrappleEffects,
@@ -21,6 +17,10 @@ import {
   emitPhysicalAttackDeclaredEvent,
   emitPhysicalAttackResolvedEvent,
 } from './physicalAttackEvents';
+import {
+  applyPhysicalFalls,
+  physicalDfaMissFallApplies,
+} from './physicalAttackFalls';
 import { queuePhysicalAttackPSRs } from './physicalAttackPsrEffects';
 
 export function applyPhysicalAttackResolution(
@@ -34,7 +34,7 @@ export function applyPhysicalAttackResolution(
     ...options,
     displacements,
   });
-  const dfaMissFall = physicalDfaMissFall({
+  const dfaMissFallApplies = physicalDfaMissFallApplies({
     ...options,
     displacements,
     impossibleDisplacementDestroyedUnitId,
@@ -63,7 +63,7 @@ export function applyPhysicalAttackResolution(
     ...options,
     state: currentState,
     chargeHitDisplacementBlocked,
-    dfaMissFall,
+    dfaMissFallApplies,
     displacements,
     impossibleDisplacementDestroyedUnitId,
   });
@@ -81,10 +81,11 @@ export function applyPhysicalAttackResolution(
     options.grid,
     displacements,
   );
-  currentState = applyDfaMissFallEffects({
+  currentState = applyPhysicalFalls({
     ...options,
     state: currentState,
-    dfaMissFall,
+    displacements,
+    dfaMissFallApplies,
   });
   currentState = applyImpossibleDisplacementDestruction({
     state: currentState,

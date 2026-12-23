@@ -14,6 +14,8 @@
  * @module lib/campaign/dayPipeline
  */
 
+import type { IDayEvent } from '@/types/campaign/DayEvent';
+
 import { createSingleton } from '@/services/core/createSingleton';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { logger } from '@/utils/logger';
@@ -63,26 +65,7 @@ export enum DayPhase {
 // Pipeline Event Types
 // =============================================================================
 
-/**
- * A generic event produced by a day processor.
- *
- * Events are the primary communication mechanism between processors and
- * the UI. Each processor produces events describing what happened during
- * its processing phase.
- *
- * The `type` field is used for backward compatibility mapping to legacy
- * DayReport types (e.g., 'healing', 'contract_expired', 'daily_costs').
- */
-export interface IDayEvent {
-  /** Event type identifier (e.g., 'healing', 'contract_expired', 'daily_costs') */
-  readonly type: string;
-  /** Human-readable description of the event */
-  readonly description: string;
-  /** Severity level for UI display */
-  readonly severity: 'info' | 'warning' | 'critical';
-  /** Arbitrary event-specific data */
-  readonly data?: Record<string, unknown>;
-}
+export type { IDayEvent };
 
 // =============================================================================
 // Processor Interface
@@ -402,6 +385,11 @@ export function getDayEventsSoFar(campaign: ICampaign): readonly IDayEvent[] {
  */
 export function isFirstOfMonth(date: Date): boolean {
   return date.getUTCDate() === 1;
+}
+
+/** Whether a date is the first day of January, April, July or October. */
+export function isFirstOfQuarter(date: Date): boolean {
+  return isFirstOfMonth(date) && date.getUTCMonth() % 3 === 0;
 }
 
 /**

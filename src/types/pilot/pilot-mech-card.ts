@@ -85,7 +85,7 @@ export interface IPilotMechCardData {
   // === Effective Stats (Calculated) ===
   /** Base to-hit number (4 + gunnery) */
   readonly baseToHit: number;
-  /** Consciousness roll target (3 + wounds) */
+  /** Consciousness roll target for the pilot's next hit */
   readonly consciousnessTarget: number;
 
   // === Mech Data ===

@@ -65,6 +65,7 @@ export function buildInteractiveMovementTerrainEvents(
       triggerSource: psr.triggerSource,
       basePilotingSkill: piloting,
       reasonCode: psr.reasonCode,
+      fallDrop: psr.fallDrop,
       ...projectPsrTriggerTarget(psr),
     });
   });

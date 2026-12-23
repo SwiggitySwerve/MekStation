@@ -10,6 +10,12 @@ import type {
   IUnitCombatState,
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
+import type {
+  IMissionReadinessReason,
+  IUnitReadiness,
+  MissionReadinessReasonSeverity,
+  MissionReadinessUnitStatus,
+} from '@/types/campaign/UnitReadiness';
 
 import { projectRepairBay } from '@/lib/campaign/inventory/projectCampaignInventory';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
@@ -17,17 +23,12 @@ import { isActiveRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
-export type MissionReadinessReasonSeverity = 'blocker' | 'warning' | 'info';
-export type MissionReadinessUnitStatus = 'eligible' | 'risky' | 'blocked';
-
-export interface IMissionReadinessReason {
-  readonly code: string;
-  readonly message: string;
-  readonly severity: MissionReadinessReasonSeverity;
-  readonly subjectId?: string;
-  readonly actionLabel?: string;
-  readonly actionHref?: string;
-}
+export type {
+  IMissionReadinessReason,
+  IUnitReadiness,
+  MissionReadinessReasonSeverity,
+  MissionReadinessUnitStatus,
+};
 
 export type ReadinessPilot = Pick<
   ICampaignRosterEntry,
@@ -79,15 +80,6 @@ export interface ISelectUnitReadinessInput {
   readonly authority?: ReadinessAuthority;
   readonly repairTickets?: readonly IRepairBayItem[];
   readonly baseCampaignHref?: string;
-}
-
-export interface IUnitReadiness {
-  readonly unit: IRosterUnitProjection;
-  readonly readiness: IRosterUnitProjection['readiness'];
-  readonly status: MissionReadinessUnitStatus;
-  readonly reasons: readonly IMissionReadinessReason[];
-  readonly repairTicketCount: number;
-  readonly blockingRepairTicketCount: number;
 }
 
 const BLOCKING_REPAIR_STATUSES = new Set<IRepairBayItem['status']>([

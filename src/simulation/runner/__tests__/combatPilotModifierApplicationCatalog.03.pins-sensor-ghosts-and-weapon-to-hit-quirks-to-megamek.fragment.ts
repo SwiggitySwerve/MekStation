@@ -195,7 +195,7 @@ it('splits represented DFA-miss bioware pilot-damage avoidance from broad implan
   expect(resolver).toMatchObject({
     level: 'integrated',
     evidence: expect.stringContaining(
-      'represented missed-DFA fall pilot-damage immunity slice',
+      'represented fall pilot-damage immunity slice',
     ),
   });
   expect(resolver.evidence).toContain(
@@ -212,7 +212,7 @@ it('splits represented DFA-miss bioware pilot-damage avoidance from broad implan
   ).toEqual(['dermal_armor', 'tsm_implant']);
   expect(citations).toEqual(
     expect.arrayContaining([
-      'MekStation resolveDfaMissFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as missed-DFA fall pilot-damage immunity only.',
+      'MekStation resolveFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as fall pilot-damage immunity only.',
       'MekStation physical attack helper coverage proves dermal_armor and tsm_implant suppress missed-DFA fall pilot damage without rolling a pilot-damage avoidance check.',
       'MekStation event-sourced physical combat coverage proves a passed missed-DFA fall pilot-damage avoidance emits UnitFell without PilotHit or pilot wounds.',
       'MegaMek TWGameManager.checkPilotAvoidFallDamage skips fall pilot-damage avoidance rolls when the entity has Dermal Armor or TSM Implant.',
@@ -268,44 +268,15 @@ it('splits represented Dermal Armor head-hit suppression from broad implant hydr
   });
 });
 
-it('represents Eagle Eyes active-probe range and minefield detonation relief', () => {
-  const activeProbeResolver =
-    PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-      'eagle-eyes-active-probe-range-application'
-    ];
+it('represents Eagle Eyes minefield detonation relief', () => {
   const minefieldResolver =
     PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
       'eagle-eyes-minefield-detonation-application'
     ];
-  const activeProbeCitations = activeProbeResolver.sourceRefs?.map(
-    ({ citation }) => citation,
-  );
   const minefieldCitations = minefieldResolver.sourceRefs?.map(
     ({ citation }) => citation,
   );
 
-  expect(activeProbeResolver).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining('active-probe ECM-counter range slice'),
-  });
-  expect(activeProbeResolver.evidence).toContain(
-    'featureSupport.canonicalPilotAbilityScope.eagle_eyes',
-  );
-  expect(activeProbeResolver.gap).toBeUndefined();
-  expect(
-    PILOT_MODIFIER_RESOLVER_ASSIGNMENTS[
-      'eagle-eyes-active-probe-range-application'
-    ].spaIds,
-  ).toEqual(['eagle_eyes']);
-  expect(activeProbeCitations).toEqual(
-    expect.arrayContaining([
-      'MegaMek Entity.getBAPRange adds a +1 active-probe range bonus when the pilot has MISC_EAGLE_EYES.',
-      'MekStation represented active-probe ECM counter range accepts eagleEyesRangeBonus and adds one hex without changing base probe ranges.',
-      'MekStation buildElectronicWarfareState, called by createInitialState, seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
-      'MekStation electronic warfare coverage proves Eagle Eyes extends represented active-probe Guardian ECM countering by one hex.',
-      'MekStation GameCreated coverage proves hydrated eagle_eyes ability state is projected onto active probes as eagleEyesRangeBonus.',
-    ]),
-  );
   expect(minefieldResolver).toMatchObject({
     level: 'integrated',
     evidence: expect.stringContaining('detonation roll'),
@@ -328,9 +299,7 @@ it('represents Eagle Eyes active-probe range and minefield detonation relief', (
   );
   expect(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.eagle_eyes).toMatchObject({
     level: 'integrated',
-    evidence: expect.stringContaining(
-      'active-probe ECM-counter range gains one hex',
-    ),
+    evidence: expect.stringContaining('represented minefield entry rolls'),
   });
   expect(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.eagle_eyes.gap).toBeUndefined();
   expect(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.eagle_eyes.evidence).toContain(

@@ -26,6 +26,7 @@
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { AttackAI } from '@/simulation/ai/AttackAI';
 import {
@@ -36,9 +37,11 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { resolveCriticalHits } from '@/utils/gameplay/criticalHitResolution';
 import { calculateCommandConsoleInitiativeBonus } from '@/utils/gameplay/initiativeModifiers';
 
+import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   createMinimalUnitState,
@@ -46,10 +49,6 @@ import {
 } from '../SimulationRunnerSupport';
 import {
   buildWeaponLookupFromCatalogFiles,
-  createHydratedUnitState,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateArmorFromFullUnit,
   hydrateActiveProbesFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -61,7 +60,6 @@ import {
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydratePartialWingJumpBonusFromFullUnit,
   hydrateTargetingComputerEquipmentFromFullUnit,
@@ -105,12 +103,9 @@ export {
   WEAPON_CATALOG_FILES,
   buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
-  createHydratedUnitState,
+  runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -124,7 +119,8 @@ export {
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
+  adaptUnitFromData,
+  toMovementCapability,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateStructureFromFullUnit,

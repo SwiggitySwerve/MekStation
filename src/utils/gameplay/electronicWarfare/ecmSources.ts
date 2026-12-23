@@ -4,6 +4,11 @@ import { hexDistance } from '../hexMath';
 import { ECM_RADIUS } from './constants';
 import { IECMSuite, IElectronicWarfareState } from './types';
 
+/** Whether `position` lies within the suite's own reach. */
+function reaches(ecm: IECMSuite, position: IHexCoordinate): boolean {
+  return hexDistance(position, ecm.position) <= (ecm.range ?? ECM_RADIUS);
+}
+
 export function isInECMBubble(
   position: IHexCoordinate,
   ecmSource: IECMSuite,
@@ -12,7 +17,7 @@ export function isInECMBubble(
     return false;
   }
 
-  return hexDistance(position, ecmSource.position) <= ECM_RADIUS;
+  return reaches(ecmSource, position);
 }
 
 export function getFriendlyECMSources(
@@ -25,7 +30,7 @@ export function getFriendlyECMSources(
       ecm.teamId === teamId &&
       ecm.mode === 'ecm' &&
       ecm.operational &&
-      hexDistance(position, ecm.position) <= ECM_RADIUS,
+      reaches(ecm, position),
   );
 }
 
@@ -39,7 +44,7 @@ export function getEnemyECMSources(
       ecm.teamId !== teamId &&
       ecm.mode === 'ecm' &&
       ecm.operational &&
-      hexDistance(position, ecm.position) <= ECM_RADIUS,
+      reaches(ecm, position),
   );
 }
 
@@ -53,6 +58,6 @@ export function getFriendlyECCMSources(
       ecm.teamId === teamId &&
       ecm.mode === 'eccm' &&
       ecm.operational &&
-      hexDistance(position, ecm.position) <= ECM_RADIUS,
+      reaches(ecm, position),
   );
 }

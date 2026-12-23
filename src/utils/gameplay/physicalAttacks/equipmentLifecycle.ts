@@ -36,6 +36,21 @@ function isPartialWingEquipment(name: string): boolean {
   );
 }
 
+/** "ISTargeting Computer", "CLTargeting Computer (OMNIPOD)" and the like. */
+function isTargetingComputerEquipment(name: string): boolean {
+  return normalizeEquipmentName(name).includes('targetingcomputer');
+}
+
+/**
+ * A destroyed, missing or breached slot, or the loss of its location, stops the
+ * targeting computer (MegaMek 48fcb2f64a1b Entity.java:7026-7034).
+ */
+function loseTargetingComputer(unit: IUnitGameState): IUnitGameState {
+  return unit.targetingComputerEquipment === true
+    ? { ...unit, targetingComputerEquipment: false }
+    : unit;
+}
+
 function payloadRemovesMountedEquipment(
   payload: ICriticalHitResolvedPayload,
 ): boolean {
@@ -195,6 +210,10 @@ export function applyDamagedPhysicalEquipmentCritical(
     return clearPhysicalEquipmentFlag(unit, flag);
   }
 
+  if (isTargetingComputerEquipment(payload.componentName)) {
+    return loseTargetingComputer(unit);
+  }
+
   if (isPartialWingEquipment(payload.componentName)) {
     return decrementPartialWingJumpBonus(unit);
   }
@@ -212,6 +231,12 @@ export function applyDestroyedLocationPhysicalEquipmentState(
   let nextUnit = unit;
 
   for (const location of destroyedLocations) {
+    const slots = unit.criticalSlotManifest?.[location] ?? [];
+    if (
+      slots.some((slot) => isTargetingComputerEquipment(slot.componentName))
+    ) {
+      nextUnit = loseTargetingComputer(nextUnit);
+    }
     if (location === 'left_arm') {
       const updates: {
         leftArmHasClaw?: boolean;

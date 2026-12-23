@@ -45,7 +45,10 @@ import type {
 
 import { isGroundToAirAerospaceAttack } from './aerospace/groundToAir';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
-import { getECMProtectedFlag } from './electronicWarfare';
+import {
+  getECMProtectedFlag,
+  electronicWarfareFromUnits,
+} from './electronicWarfare';
 import { hasAerospaceUnitType, isAirborneGameUnit } from './groundToGround';
 import { infantryKind } from './infantry/identity';
 import {
@@ -67,7 +70,6 @@ export interface IRepresentedTargetBeaconStatus {
 export type LegacyIndirectMarkerUnitState = IUnitGameState & {
   readonly narcMarkedByTeams?: readonly string[];
   readonly iNarcMarkedByTeams?: readonly string[];
-  readonly ecmProtected?: boolean;
 };
 
 export type AirborneAeroSpottingUnitState = IUnitGameState & {
@@ -299,17 +301,16 @@ export function extractTargetIndirectBeaconStatus(
     ...(legacyTargetMarkers.iNarcMarkedByTeams ?? []),
   ];
   const ecmProtected =
-    gameState.electronicWarfare && attackerUnit
-      ? getECMProtectedFlag(
-          attackerUnit.position,
-          attackerUnit.side as string,
-          attackerUnit.id,
-          targetUnit.position,
-          targetUnit.side as string,
-          targetUnitId,
-          gameState.electronicWarfare,
-        )
-      : legacyTargetMarkers.ecmProtected === true;
+    attackerUnit !== undefined &&
+    getECMProtectedFlag(
+      attackerUnit.position,
+      attackerUnit.side as string,
+      attackerUnit.id,
+      targetUnit.position,
+      targetUnit.side as string,
+      targetUnitId,
+      electronicWarfareFromUnits(gameState.units),
+    );
 
   return {
     narcMarkedByTeams,

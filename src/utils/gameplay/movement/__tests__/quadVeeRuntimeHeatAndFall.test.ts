@@ -20,12 +20,10 @@ import path from 'node:path';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import {
   applyInteractiveSessionMovement,
   applyInteractiveSessionRuntimeMovementState,
 } from '@/engine/InteractiveSession.actions';
-import { hydrateMovementCapabilityFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import {
   Facing,
   GameEventType,
@@ -45,6 +43,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import {
   advancePhase,
   createGameSession,
@@ -192,10 +191,8 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
   const arionCatalog = loadCatalogUnit(ARION_PATH);
   const arionAdapted = adaptUnitFromData(arionCatalog);
   const arionCompendiumCapability = toMovementCapability(arionAdapted);
-  const arionRunnerCapability =
-    hydrateMovementCapabilityFromFullUnit(arionCatalog)!;
 
-  it('proves real catalog Arion CompendiumAdapter vs UnitHydrationMovement capability shapes', () => {
+  it('gives the catalog Arion its QuadVee movement', () => {
     expect(arionCatalog.unitType).toBe('BattleMech');
     expect(arionCompendiumCapability).toMatchObject({
       walkMP: 6,
@@ -205,14 +202,6 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       unitHeight: 1,
       unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
     });
-    expect(arionRunnerCapability).toMatchObject({
-      walkMP: 6,
-      runMP: 9,
-      jumpMP: 0,
-      unitHeight: 1,
-      unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
-    });
-    expect(arionRunnerCapability.movementHeatProfile).toBeUndefined();
   });
 
   it('sets movementHeatProfile="none" and suppresses movement heat in explicit QuadVee vehicle modes when not converting', () => {
@@ -226,10 +215,7 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       { conversionMode: 1, expectedMovementMode: 'tracked' },
     ];
 
-    for (const baseCapability of [
-      arionCompendiumCapability,
-      arionRunnerCapability,
-    ]) {
+    for (const baseCapability of [arionCompendiumCapability]) {
       for (const { conversionMode, expectedMovementMode } of vehicleCases) {
         const unit = makeUnitState({ conversionMode });
         const resolved = resolveRuntimeMovementCapability(unit, baseCapability);
@@ -261,7 +247,7 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
     }
   });
 
-  it('keeps Mek movement heat while actively converting (QuadVee.java:314-343) on both Compendium and Runner capabilities', () => {
+  it('keeps Mek movement heat while actively converting (QuadVee.java:314-343)', () => {
     const convertingCases: readonly {
       readonly conversionMode: MovementConversionMode | number;
       readonly expectedMovementMode: 'tracked' | 'wheeled';
@@ -272,10 +258,7 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
       { conversionMode: 1, expectedMovementMode: 'tracked' },
     ];
 
-    for (const baseCapability of [
-      arionCompendiumCapability,
-      arionRunnerCapability,
-    ]) {
+    for (const baseCapability of [arionCompendiumCapability]) {
       for (const { conversionMode, expectedMovementMode } of convertingCases) {
         const convertingUnit = makeUnitState({
           conversionMode,

@@ -13,6 +13,7 @@
 import {
   test,
   expect,
+  type Locator,
   type Page,
   request as playwrightRequest,
 } from '@playwright/test';
@@ -657,6 +658,66 @@ test.describe('Campaign Flow - Roster', () => {
       await expect(page.getByTestId('roster-unit-card')).toContainText('Ready');
     },
   );
+
+  test(
+    'keeps a pilot seated from the personnel page after a reload',
+    { tag: ['@campaign'] },
+    async ({ page }) => {
+      const campaignId = await createRosteredCampaignViaWizard(page);
+      persistedCampaignIds.add(campaignId);
+      type Roster = { units: { unitId: string; pilotId?: string }[] };
+      const path = `/api/campaigns/${campaignId}`;
+      const record = (await (await page.request.get(path)).json()) as {
+        body: { rosterProjection: Roster };
+      };
+      const [unit] = record.body.rosterProjection.units;
+      const pilotId = unit.pilotId;
+      expect(pilotId).toBeTruthy();
+      /** Click, then wait for the campaign PUT that carries the new seat. */
+      const save = (control: Locator, seated: string | undefined) =>
+        Promise.all([
+          page.waitForResponse((response) => {
+            const request = response.request();
+            if (request.method() !== 'PUT' || !response.url().endsWith(path))
+              return false;
+            const { envelope } = request.postDataJSON() as {
+              envelope: { body: { rosterProjection: Roster } };
+            };
+            const sent = envelope.body.rosterProjection.units[0].pilotId;
+            return response.ok() && (sent ?? undefined) === seated;
+          }),
+          control.click(),
+        ]);
+      const row = page.getByTestId(`pilot-row-${pilotId}`);
+
+      // The side panel's Assignment tab.
+      await page.goto(`/gameplay/campaigns/${campaignId}/personnel`);
+      await row.click();
+      await page.getByRole('tab', { name: 'Assignment' }).click();
+      await save(page.getByTestId('unassign-button'), undefined);
+      await save(
+        page.getByRole('button', { name: 'Assign to Locust LCT-1V' }),
+        pilotId,
+      );
+      await page.reload();
+      await row.click();
+      await page.getByRole('tab', { name: 'Assignment' }).click();
+      await expect(page.getByTestId('current-assignment-unit')).toHaveText(
+        'Locust LCT-1V',
+      );
+
+      // The picker a blocked unit's "Assign pilot" link opens.
+      await save(page.getByTestId('unassign-button'), undefined);
+      await page.goto(
+        `/gameplay/campaigns/${campaignId}/personnel?intent=assign-pilot&unit=${unit.unitId}`,
+      );
+      await save(page.getByTestId(`assign-pilot-${pilotId}`), pilotId);
+      await page.reload();
+      await expect(page.getByTestId('unit-pilot-picker')).toContainText(
+        'MechWarrior 1 is assigned to Locust LCT-1V.',
+      );
+    },
+  );
 });
 
 test.describe('Campaign Flow - Mission Generation', () => {
@@ -822,6 +883,16 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await expect(page.getByTestId('salvage-panel')).toBeVisible({
           timeout: 20_000,
         });
+        // Leaving the page inside the auto-save delay would drop the edit.
+        const partSaved = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            response.url().endsWith(`/api/campaigns/${seeded.campaignId}`) &&
+            response.ok(),
+          { timeout: 30_000 },
+        );
+        await page.getByTestId('salvage-accept-salvage-medium-laser').click();
+        await partSaved;
         await expect(page.getByTestId('salvage-value-total')).toContainText(
           '250,000 C-Bills',
         );
@@ -902,7 +973,8 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         }, seeded.campaignId);
         expect(serverRecord).toEqual({
           campaignId: seeded.campaignId,
-          version: saved.version,
+          // Accepting the salvaged part above is saved too.
+          version: saved.version + 1,
           repairTicketCount: 1,
           salvageReportValue: 250_000,
           auditEntryCount: 1,

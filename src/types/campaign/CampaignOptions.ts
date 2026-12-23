@@ -16,6 +16,8 @@ export interface ICampaignOptions {
   readonly retirementAge: number;
   readonly healingWaitingPeriod: number;
   readonly medicalSystem: MedicalSystem;
+  /** Standard medical checks get harder with each injury beyond two. Absent in older saves, which means on. */
+  readonly tougherHealing?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
   readonly xpPerMission: number;
@@ -104,9 +106,6 @@ export interface ICampaignOptions {
   readonly turnoverCheckFrequency: TurnoverFrequency;
   readonly turnoverCommanderImmune: boolean;
   readonly turnoverPayoutMultiplier: number;
-  readonly turnoverUseSkillModifiers: boolean;
-  readonly turnoverUseAgeModifiers: boolean;
-  readonly turnoverUseMissionStatusModifiers: boolean;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;

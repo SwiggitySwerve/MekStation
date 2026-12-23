@@ -87,7 +87,7 @@ export interface ISpotterCandidate {
    * backward compatibility — existing call sites that do not supply pilot data
    * leave this undefined and receive no SPA-driven modifier cancellations.
    * When present, the `FORWARD_OBSERVER` id cancels the +1 spotter-walked
-   * penalty (the unit still must have walked, not run/jumped, to be eligible).
+   * penalty; it leaves the run and jump penalties in place.
    */
   readonly pilotSpas?: readonly string[];
   /**
@@ -230,7 +230,9 @@ function hasAirborneAeroSpottingEquipment(
  * A valid spotter must:
  * - Be operational (not destroyed/shutdown)
  * - Be on the same team as the attacker
- * - NOT be sprinting/evading (not represented by the current MovementType)
+ * - NOT have sprinted or evaded. A unit that walked, ran or jumped may spot;
+ *   `calculateSpotterMovementPenalty` prices its movement
+ *   (MegaMek 48fcb2f64 Entity.java:11287-11293).
  * - NOT be the attacker itself
  * - Have line of sight to the target
  */
@@ -260,8 +262,6 @@ export function isEligibleSpotter(
   }
 
   if (
-    candidate.movementType === MovementType.Run ||
-    candidate.movementType === MovementType.Jump ||
     candidate.movementType === MovementType.Sprint ||
     candidate.movementType === MovementType.Evade ||
     candidate.sprintedThisTurn === true ||
@@ -273,6 +273,7 @@ export function isEligibleSpotter(
   return true;
 }
 
+/** MegaMek 48fcb2f64 Compute.getSpotterMovementModifier, Compute.java:2851-2875. */
 export function calculateSpotterMovementPenalty(
   candidate: ISpotterCandidate,
 ): number {
@@ -488,9 +489,9 @@ export function indirectWithDirectLosBlockedReason(
  *    ComputeToHit.java L1512-1545 (audit C-5)
  *
  * Resolution priority when attacker has no LOS:
- *   a. NARC mark by attacker's team → basis='narc', spotterId=null
- *   b. iNarc mark by attacker's team → basis='inarc', spotterId=null
- *   c. LOS spotter elected → basis='los'
+ *   a. LOS spotter elected → basis='los', unless b or c costs less
+ *   b. NARC mark by attacker's team → basis='narc', spotterId=null
+ *   c. iNarc mark by attacker's team → basis='inarc', spotterId=null
  *   d. None of the above → rejected
  *
  * When both NARC and iNarc are true, NARC takes precedence (basis='narc').
@@ -551,10 +552,12 @@ export function resolveIndirectFire(
     );
   }
 
-  // Prefer a represented LOS spotter when one exists; NARC/iNarc then covers
-  // otherwise unspotted indirect fire.
-  const narcMarked = request.targetNarcMarkedByTeam === true;
-  const inarcMarked = request.targetINarcMarkedByTeam === true;
+  const beaconBasis = request.targetNarcMarkedByTeam
+    ? 'narc'
+    : request.targetINarcMarkedByTeam
+      ? 'inarc'
+      : undefined;
+  const beaconPenalty = Math.max(0, 1 + obliqueAttackerModifier);
 
   const spotterResult = findBestSpotter(
     request.spotterCandidates,
@@ -601,45 +604,40 @@ export function resolveIndirectFire(
         obliqueAttackerModifier,
     );
 
+    // A beacon shot never pays for a spotter's movement or attacks, so a marked
+    // target uses the beacon when that is cheaper
+    // (MegaMek 48fcb2f64 ComputeToHit.java:366-372,1690).
+    if (!beaconBasis || toHitPenalty <= beaconPenalty) {
+      return {
+        permitted: true,
+        isIndirect: true,
+        basis: 'los',
+        spotter,
+        spotterWalked,
+        toHitPenalty,
+        spotterAttackedThisTurn,
+        forwardObserverApplied,
+        obliqueAttackerApplied,
+        commImplantApplied,
+        spotterMovementPenaltyCancelled: forwardObserverApplied ? 1 : 0,
+        commImplantPenaltyRelief,
+        spotterLOS: losResult,
+      };
+    }
+  }
+
+  if (beaconBasis) {
     return {
       permitted: true,
       isIndirect: true,
-      basis: 'los',
-      spotter,
-      spotterWalked,
-      toHitPenalty,
-      spotterAttackedThisTurn,
-      forwardObserverApplied,
+      basis: beaconBasis,
+      spotterWalked: false,
+      toHitPenalty: beaconPenalty,
       obliqueAttackerApplied,
-      commImplantApplied,
-      spotterMovementPenaltyCancelled: forwardObserverApplied ? 1 : 0,
-      commImplantPenaltyRelief,
-      spotterLOS: losResult,
     };
   }
 
   // No spotter and no NARC/iNarc override — reject.
-  if (narcMarked) {
-    return {
-      permitted: true,
-      isIndirect: true,
-      basis: 'narc',
-      spotterWalked: false,
-      toHitPenalty: Math.max(0, 1 + obliqueAttackerModifier),
-      obliqueAttackerApplied,
-    };
-  }
-
-  if (inarcMarked) {
-    return {
-      permitted: true,
-      isIndirect: true,
-      basis: 'inarc',
-      spotterWalked: false,
-      toHitPenalty: Math.max(0, 1 + obliqueAttackerModifier),
-      obliqueAttackerApplied,
-    };
-  }
 
   return rejectedIndirectResult(
     'No friendly unit with line of sight to target is available as spotter',

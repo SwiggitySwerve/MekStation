@@ -177,6 +177,22 @@ export const STATIC_CHECKS = [
   },
 ];
 
+const TEST_COMMAND =
+  /^(npx jest|node --test|npm run test:|npm --prefix desktop test)\b/;
+
+/**
+ * The checks without their test commands; a check that only runs tests goes.
+ * Tests are off during the repository split (see `tests` in pr-checks.yml).
+ */
+function withoutTests(checks) {
+  return checks
+    .map((check) => ({
+      ...check,
+      run: check.run.filter((command) => !TEST_COMMAND.test(command)),
+    }))
+    .filter(({ run }) => run.length);
+}
+
 /** The checks to run: gates apply only when `gates` (ci-changes output) is given. */
 export function selectChecks(checks, { gates, only = [], pullRequest } = {}) {
   const names = new Set(checks.map(({ name }) => name));
@@ -297,7 +313,10 @@ async function main(argv) {
     only.push(argv[i + 1]);
   }
   const hosted = process.env.GITHUB_ACTIONS === 'true';
-  const checks = selectChecks(STATIC_CHECKS, {
+  const skipTests =
+    hosted && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch';
+  const list = skipTests ? withoutTests(STATIC_CHECKS) : STATIC_CHECKS;
+  const checks = selectChecks(list, {
     gates: process.env.CI_GATES ? JSON.parse(process.env.CI_GATES) : undefined,
     only,
     pullRequest: process.env.GITHUB_EVENT_NAME === 'pull_request',

@@ -456,3 +456,26 @@ describe('integration tests', () => {
     expect(result.healingDaysReduced).toBe(0);
   });
 });
+
+describe('tougher healing option', () => {
+  const injuries = Array.from({ length: 4 }, () => createTestInjury());
+  const tougher = (tougherHealing: boolean | undefined) =>
+    standardMedicalCheck(
+      createTestEntry({ injuries }),
+      injuries[0],
+      createTestEntry(),
+      null,
+      { ...createDefaultCampaignOptions(), tougherHealing },
+      createMockRandom([0.5]),
+    ).modifiers.find((modifier) => modifier.name === 'Tougher Healing')?.value;
+
+  it('makes the check harder by one per injury beyond two', () => {
+    expect(tougher(true)).toBe(2);
+  });
+  it('stays on for saves from before the option', () => {
+    expect(tougher(undefined)).toBe(2);
+  });
+  it('does nothing when off', () => {
+    expect(tougher(false)).toBeUndefined();
+  });
+});

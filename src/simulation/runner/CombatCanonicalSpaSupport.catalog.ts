@@ -87,7 +87,7 @@ function canonicalSpaFallback(spa: ISPADefinition): ICombatFeatureSupportEntry {
   if (spa.category === 'edge' && spa.id === 'edge_when_masc_fails') {
     return integrated(
       spa.id,
-      `${evidence}; runPSRPhase consumes this trigger for source-backed MASC and Supercharger failure rerolls, spends Edge, emits superseded/reroll evidence, and suppresses failure aftermath when the reroll passes`,
+      `${evidence}; the movement booster check consumes this trigger for source-backed MASC and Supercharger failure rerolls, spends Edge, emits superseded/reroll evidence, and suppresses failure aftermath when the reroll passes`,
       canonicalSpaScopeSourceRefs(spa),
     );
   }

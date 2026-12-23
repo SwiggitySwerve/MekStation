@@ -1,4 +1,5 @@
 /** @spec openspec/specs/record-sheet-export/spec.md */
+import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { IAmmunition, WeaponCategory } from '@/types/equipment';
@@ -99,10 +100,15 @@ function mapWeaponEquipment(
   weaponData: WeaponLookupResult,
 ): IRecordSheetEquipment {
   const damageCode = getDamageCode(weaponData.category);
+  // Only a printed 0 is replaced; "2/missile" stays as the sheet shows it.
+  const damage =
+    weaponData.damage === 0
+      ? resolveCatalogDamage(0, weaponData.id)
+      : weaponData.damage;
   const isMissile = weaponData.category === WeaponCategory.MISSILE;
   const formattedDamage = isMissile
-    ? formatMissileDamage(eq.name, weaponData.damage)
-    : String(weaponData.damage);
+    ? formatMissileDamage(eq.name, damage)
+    : String(damage);
 
   return {
     id: eq.id,

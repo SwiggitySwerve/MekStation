@@ -40,6 +40,17 @@ export interface IPilotWakeUpCheckResult {
   readonly conscious?: boolean;
 }
 
+const CONSCIOUSNESS_TARGETS = [3, 5, 7, 10, 11] as const;
+
+/**
+ * Roll needed to stay conscious on the pilot's nth hit (MegaMek
+ * RulesCharts.java:53 escalatingFailure; every hit past the fifth is 11).
+ */
+export function consciousnessTargetForHits(totalHits: number): number {
+  const index = Math.min(totalHits, CONSCIOUSNESS_TARGETS.length) - 1;
+  return CONSCIOUSNESS_TARGETS[Math.max(0, index)];
+}
+
 function getConsciousnessTarget(
   totalWounds: number,
   pilotAbilities: readonly string[],
@@ -47,13 +58,17 @@ function getConsciousnessTarget(
 ): number {
   const toughnessModifier = Math.max(0, Math.trunc(pilotToughness));
   return (
-    3 +
-    totalWounds +
+    consciousnessTargetForHits(totalWounds) +
     getConsciousnessCheckModifier(pilotAbilities) -
     toughnessModifier
   );
 }
 
+/**
+ * Rolls once for each hit just taken and stops at the first failure (MegaMek
+ * RulesPilot.java:68 pilotHits). The result describes the last roll made. Edge
+ * can replace a failed roll once per hit while points remain.
+ */
 export function resolvePilotConsciousnessCheck(
   totalWounds: number,
   woundsInflicted: number,
@@ -68,8 +83,35 @@ export function resolvePilotConsciousnessCheck(
     return { consciousnessCheckRequired };
   }
 
+  let result: IPilotConsciousnessCheckResult = { consciousnessCheckRequired };
+  for (
+    let hit = Math.max(1, totalWounds - woundsInflicted + 1);
+    hit <= totalWounds;
+    hit++
+  ) {
+    result = {
+      // An Edge point spent on an earlier hit stays on the record.
+      ...result,
+      ...rollConsciousnessForHit(hit, pilotAbilities, roller, pilotToughness, {
+        ...edgeOptions,
+        edgePointsRemaining:
+          result.edgePointsRemaining ?? edgeOptions.edgePointsRemaining,
+      }),
+    };
+    if (!result.conscious) break;
+  }
+  return result;
+}
+
+function rollConsciousnessForHit(
+  hit: number,
+  pilotAbilities: readonly string[],
+  roller: D6Roller | undefined,
+  pilotToughness: number,
+  edgeOptions: IPilotConsciousnessEdgeOptions,
+): Omit<IPilotConsciousnessCheckResult, 'consciousnessCheckRequired'> {
   const consciousnessTarget = getConsciousnessTarget(
-    totalWounds,
+    hit,
     pilotAbilities,
     pilotToughness,
   );
@@ -93,7 +135,6 @@ export function resolvePilotConsciousnessCheck(
     if (edgeResolution.used) {
       const reroll = roll2d6(roller);
       return {
-        consciousnessCheckRequired,
         consciousnessRoll: reroll,
         consciousnessTarget,
         conscious: reroll.total >= consciousnessTarget,
@@ -106,12 +147,7 @@ export function resolvePilotConsciousnessCheck(
     }
   }
 
-  return {
-    consciousnessCheckRequired,
-    consciousnessRoll,
-    consciousnessTarget,
-    conscious: firstRollPassed,
-  };
+  return { consciousnessRoll, consciousnessTarget, conscious: firstRollPassed };
 }
 
 export function resolvePilotWakeUpCheck(

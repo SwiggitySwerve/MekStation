@@ -28,7 +28,10 @@ import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { salvageAcceptanceStatus } from '@/lib/campaign/salvage/salvageAcceptance';
+import {
+  salvageAcceptanceStatus,
+  salvageBayEntries,
+} from '@/lib/campaign/salvage/salvageAcceptance';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 // =============================================================================
@@ -95,23 +98,14 @@ function projectSalvageBay(
   campaign: ICampaign,
   allocations: Readonly<Record<string, ISalvageAllocation>>,
 ): readonly ISalvageBayItem[] {
-  const items: ISalvageBayItem[] = [];
-  for (const allocation of Object.values(allocations)) {
-    for (const candidate of allocation.mercenaryAward.candidates) {
-      items.push({
-        // `partId` is set for part-source candidates; fall back to the
-        // unit id for whole-unit candidates so the field is always
-        // populated.
-        partId: candidate.partId ?? candidate.unitId,
-        sourceUnitId: candidate.unitId,
-        designation: candidate.designation,
-        recoveredValue: candidate.recoveredValue,
-        disposition: mapSalvageDisposition(candidate.disposition),
-        status: salvageAcceptanceStatus(campaign, candidate),
-      });
-    }
-  }
-  return items;
+  return salvageBayEntries(allocations).map((entry) => ({
+    partId: entry.itemId,
+    sourceUnitId: entry.candidate.unitId,
+    designation: entry.candidate.designation,
+    recoveredValue: entry.candidate.recoveredValue,
+    disposition: mapSalvageDisposition(entry.candidate.disposition),
+    status: salvageAcceptanceStatus(campaign, entry),
+  }));
 }
 
 // =============================================================================

@@ -1,32 +1,7 @@
-import type { CritScan } from '../../../../scripts/validate-bv-crit-scan';
-import type {
-  UnitData,
-  ValidationResult,
-} from '../../../../scripts/validate-bv-types';
 import type { OffensiveBVConfig } from '../battleValueOffensiveTypes';
+import type { CritScan } from '../validate-bv-crit-scan';
+import type { UnitData, ValidationResult } from '../validate-bv-types';
 
-import {
-  applyWeaponPostScanModifiers,
-  type WeaponEntry,
-} from '../../../../scripts/validate-bv-calculator-weapons';
-import { consumeCritWeaponMount } from '../../../../scripts/validate-bv-crit-weapon-mounts';
-import {
-  isRearLoc,
-  normalizeEquipId,
-} from '../../../../scripts/validate-bv-normalizers';
-import {
-  calculatePhysicalWeaponBV,
-  getPhysicalWeaponBVHeat,
-} from '../../../../scripts/validate-bv-physical-weapons';
-import {
-  countISEquipTokensAtLocation,
-  isClanEquipAtLocation,
-} from '../../../../scripts/validate-bv-unit-derived';
-import {
-  isDefEquip,
-  isWeaponEquip,
-  resolveWeaponForUnit,
-} from '../../../../scripts/validate-bv-weapon-resolution';
 import {
   calculateAmmoBVPools,
   getMechDiagnosticAmmoBVGroup,
@@ -44,6 +19,25 @@ import {
   isOneShotMissileBVWeapon,
 } from '../equipmentBV/weaponHeat';
 import { getEquipmentEntry } from '../equipmentBVResolver';
+import {
+  applyWeaponPostScanModifiers,
+  type WeaponEntry,
+} from '../validate-bv-calculator-weapons';
+import { consumeCritWeaponMount } from '../validate-bv-crit-weapon-mounts';
+import { isRearLoc, normalizeEquipId } from '../validate-bv-normalizers';
+import {
+  calculatePhysicalWeaponBV,
+  getPhysicalWeaponBVHeat,
+} from '../validate-bv-physical-weapons';
+import {
+  countISEquipTokensAtLocation,
+  isClanEquipAtLocation,
+} from '../validate-bv-unit-derived';
+import {
+  isDefEquip,
+  isWeaponEquip,
+  resolveWeaponForUnit,
+} from '../validate-bv-weapon-resolution';
 
 function isExplicitlyRear(item: UnitData['equipment'][number]): boolean {
   return item.isRearMounted === true || isRearLoc(item.location);

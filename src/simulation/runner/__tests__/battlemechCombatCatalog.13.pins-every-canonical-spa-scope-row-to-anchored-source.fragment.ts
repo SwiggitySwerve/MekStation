@@ -220,7 +220,7 @@ it('pins every canonical SPA scope row to anchored source refs', () => {
   ).toEqual(
     expect.arrayContaining([
       'MegaMek TWGameManager consumes EDGE_WHEN_MASC_FAILS to reroll failed MASC checks, spends Edge, and suppresses failure processing when the reroll passes.',
-      'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
+      'MekStation resolveMovementEnhancementChecks consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure checks before applying booster-failure damage.',
       'MekStation Edge SPA table defines trigger-specific canonical Edge rows; canonicalPilotAbilityScope marks proven Mek Edge triggers integrated row-by-row, keeps aggregate Edge helper rows separate, and splits Aero Edge triggers out-of-scope.',
     ]),
   );
@@ -244,7 +244,7 @@ it('pins every canonical SPA scope row to anchored source refs', () => {
       ),
     ).toEqual(
       expect.arrayContaining([
-        'MekStation resolveDfaMissFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as missed-DFA fall pilot-damage immunity only.',
+        'MekStation resolveFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as fall pilot-damage immunity only.',
         'MekStation physical attack helper coverage proves dermal_armor and tsm_implant suppress missed-DFA fall pilot damage without rolling a pilot-damage avoidance check.',
         'MekStation event-sourced physical combat coverage proves a passed missed-DFA fall pilot-damage avoidance emits UnitFell without PilotHit or pilot wounds.',
         'MekStation bioware SPA table defines Manei Domini neural, comm, dermal, myomer, sensory, prosthetic, gas-effuser, proto-DNI, and suicide-implant rows; canonicalPilotAbilityScope keeps unresolved BattleMech-relevant source-boundary rows as explicit unsupported gaps and splits infantry/personnel-only implant rows out of the BattleMech matrix.',

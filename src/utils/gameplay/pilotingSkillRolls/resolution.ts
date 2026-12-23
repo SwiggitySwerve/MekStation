@@ -164,14 +164,21 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
     isTripodMek: input.isTripodMek,
     destroyedLocations: input.destroyedLocations,
     unitType: input.unitType,
+    cockpitType: input.cockpitType,
+    headSensorHits: input.headSensorHits,
     pilotingSkill,
   });
 
   const totalModifier = modifiers.reduce((sum, m) => sum + m.value, 0);
 
+  // An unconscious pilot fails every check (MegaMek 48fcb2f64
+  // Entity.java:8869-8872, TWGameManager.java:18418-18445).
+  const automaticFailure =
+    psr.automaticFailure === true || input.pilotConscious === false;
+
   // Internal diagnostic TN retains the old arithmetic/dice behavior. Events
   // project the explicit automatic-failure arm and never store this Infinity.
-  const targetNumber = psr.automaticFailure
+  const targetNumber = automaticFailure
     ? Infinity
     : usesFixedTargetNumber
       ? psr.fixedTargetNumber + totalModifier
@@ -242,6 +249,9 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
       isTripodMek: input.isTripodMek,
       destroyedLocations: input.destroyedLocations,
       unitType: input.unitType,
+      pilotConscious: input.pilotConscious,
+      cockpitType: input.cockpitType,
+      headSensorHits: input.headSensorHits,
     });
     results.push(result);
 

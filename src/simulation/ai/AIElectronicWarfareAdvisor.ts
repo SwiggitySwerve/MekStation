@@ -3,16 +3,15 @@
  *
  * Per `add-ai-advanced-systems` design D2: the engine ships a complete
  * electronic-warfare module (`src/utils/gameplay/electronicWarfare/`) —
- * ECM bubbles, ECCM countering, BAP probe counters — and the bot consults
+ * ECM bubbles and ECCM countering — and the bot consults
  * none of it. This advisor consumes that module (without modifying it) and
  * advises move scoring:
  *
  *   - **avoidance** — a destination inside a hostile ECM bubble earns a
  *     penalty. Hostile ECM degrades the bot's own electronics (C3, targeting
  *     computers, Artemis), so the bot prefers clean hexes.
- *   - **coverage** — when the moving unit carries an ECM suite or a BAP
- *     probe, a destination whose ECM bubble covers more lancemates, or whose
- *     probe counters an enemy ECM source, earns a bonus.
+ *   - **coverage** — when the moving unit carries an ECM suite, a destination
+ *     whose ECM bubble covers more lancemates earns a bonus.
  *
  * **Scope boundary (design D2 / proposal Non-Goals):** this advisor only
  * *reads* electronic-warfare state. It never writes the EW module and never
@@ -28,13 +27,11 @@
 
 import type { IHexCoordinate } from '@/types/gameplay';
 import type {
-  IActiveProbe,
   IECMSuite,
   IElectronicWarfareState,
 } from '@/utils/gameplay/electronicWarfare';
 
 import {
-  canBAPCounterECM,
   getEnemyECMSources,
   getFriendlyECMSources,
 } from '@/utils/gameplay/electronicWarfare';
@@ -50,7 +47,7 @@ import type { IAIUnitState } from './types';
 export interface IElectronicWarfareAdvice {
   /** Penalty magnitude for ending inside a hostile ECM bubble (>= 0). */
   readonly hostileBubblePenalty: number;
-  /** Bonus magnitude for an ECM/probe carrier covering or countering (>= 0). */
+  /** Bonus magnitude for an ECM carrier covering (>= 0). */
   readonly coverageBonus: number;
 }
 
@@ -74,7 +71,7 @@ export interface IElectronicWarfareContext {
   /**
    * The moving unit's lancemates (excluding the unit itself), used to score
    * how many friendly units an ECM bubble would cover from the destination.
-   * Empty / absent => coverage scores only enemy-ECM countering.
+   * Empty / absent => there is no coverage bonus.
    */
   readonly lancemates?: readonly IAIUnitState[];
 }
@@ -88,8 +85,7 @@ const HOSTILE_BUBBLE_UNIT_PENALTY = 1;
 
 /**
  * The coverage bonus per friendly lancemate an ECM carrier's bubble would
- * cover from the destination, and per enemy ECM source a probe carrier would
- * counter from it. The caller scales this raw count by `ecmCoverageWeight`.
+ * cover from the destination. The caller scales this raw count by `ecmCoverageWeight`.
  */
 const COVERAGE_UNIT_BONUS = 1;
 
@@ -105,18 +101,6 @@ function carriesECMSuite(
   );
 }
 
-/** True when the moving unit carries an operational active probe. */
-function carriesProbe(
-  unit: IAIUnitState,
-  ewState: IElectronicWarfareState,
-): IActiveProbe | null {
-  return (
-    ewState.activeProbes.find(
-      (probe) => probe.entityId === unit.unitId && probe.operational,
-    ) ?? null
-  );
-}
-
 /**
  * Advise move scoring for one candidate destination of the moving unit.
  *
@@ -126,11 +110,9 @@ function carriesProbe(
  *     the same in-bubble test `isInECMBubble` applies per source — so each
  *     returned source adds `HOSTILE_BUBBLE_UNIT_PENALTY`.
  *   - `coverageBonus` is non-zero only when the moving unit carries an ECM
- *     suite or a probe:
- *       - ECM carrier — counts lancemates whose position would fall inside
- *         the carrier's `ECM_RADIUS` bubble centered on the destination.
- *       - Probe carrier — counts enemy ECM sources within the probe's
- *         counter range of the destination (`canBAPCounterECM`).
+ *     suite: it counts lancemates whose position would fall inside the
+ *     carrier's bubble centered on the destination. An active probe earns
+ *     nothing, as it cancels no ECM.
  *
  * The carrier's *own* ECM suite is repositioned to the destination for the
  * coverage computation by cloning it with the new position — the advisor
@@ -154,11 +136,10 @@ export function adviseDestination(
   const hostileBubblePenalty =
     hostileSources.length * HOSTILE_BUBBLE_UNIT_PENALTY;
 
-  // Coverage — only an ECM/probe carrier earns coverage. A non-carrier ends
-  // here with the avoidance penalty only.
+  // Coverage — only an ECM carrier earns coverage. A non-carrier ends here
+  // with the avoidance penalty only.
   const ecmSuite = carriesECMSuite(movingUnit, ewState);
-  const probe = carriesProbe(movingUnit, ewState);
-  if (!ecmSuite && !probe) {
+  if (!ecmSuite) {
     return { hostileBubblePenalty, coverageBonus: 0 };
   }
 
@@ -168,7 +149,7 @@ export function adviseDestination(
   // from the destination. The bubble is the suite repositioned (cloned, not
   // mutated) to the destination; `getFriendlyECMSources` reports whether a
   // lancemate's position falls inside it.
-  if (ecmSuite && ecmSuite.mode === 'ecm') {
+  if (ecmSuite.mode === 'ecm') {
     const repositioned: IECMSuite = { ...ecmSuite, position: destination };
     const lancemates = context.lancemates ?? [];
     for (const mate of lancemates) {
@@ -179,26 +160,6 @@ export function adviseDestination(
         activeProbes: [],
       });
       if (covering.length > 0) {
-        coverageBonus += COVERAGE_UNIT_BONUS;
-      }
-    }
-  }
-
-  // Probe carrier — count enemy ECM sources the probe would counter from the
-  // destination. A probe that moves into counter range of an enemy ECM
-  // suite neutralizes it, so positioning the probe usefully earns the bonus.
-  if (probe) {
-    const repositioned: IActiveProbe = { ...probe, position: destination };
-    // Every hostile ECM suite on the board, not just those covering the
-    // destination — the probe counters at range.
-    const allHostileEcm = ewState.ecmSuites.filter(
-      (ecm) =>
-        ecm.teamId !== movingUnitTeamId &&
-        ecm.mode === 'ecm' &&
-        ecm.operational,
-    );
-    for (const enemyEcm of allHostileEcm) {
-      if (canBAPCounterECM(repositioned, enemyEcm)) {
         coverageBonus += COVERAGE_UNIT_BONUS;
       }
     }

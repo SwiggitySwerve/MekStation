@@ -3,8 +3,6 @@ import { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 import { WeaponCategory } from '@/types/gameplay';
 
 import {
-  resolveUltraAC,
-  resolveRotaryAC,
   resolveLBXSlug,
   resolveLBXCluster,
   resolveAMS,
@@ -31,9 +29,7 @@ import {
   isTAG,
   isNarc,
   isSemiGuidedLRM,
-  getDefaultFireMode,
   getLBXClusterToHitModifier,
-  getFireModeHeatMultiplier,
   buildINarcPodBrushOffTargetOptions,
   iNarcPodDisplayName,
   iNarcPodBrushOffTargetId,
@@ -44,7 +40,6 @@ import {
   DiceRoller,
   ITargetStatusFlags,
   IWeaponEquipmentFlags,
-  RACRateOfFire,
 } from '../specialWeaponMechanics';
 
 function createWeapon(overrides: Partial<IWeaponAttack> = {}): IWeaponAttack {

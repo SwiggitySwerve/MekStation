@@ -181,7 +181,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const session = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5, 6, 6],
     });
     makeUnitProneFacingNorth(session, 'p0');
     const origin = session.getState().units.p0.position;
@@ -226,7 +226,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const session = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5],
     });
     makeUnitProneFacingNorth(session, 'p0');
     const origin = session.getState().units.p0.position;
@@ -251,7 +251,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const session = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5],
     });
     makeUnitProneFacingNorth(session, 'p0');
     const origin = session.getState().units.p0.position;
@@ -295,7 +295,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const session = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5],
     });
     makeUnitProneFacingNorth(session, 'p0');
     const origin = session.getState().units.p0.position;
@@ -338,7 +338,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const walk2Session = createHumanMovementSession({
       walkMP: 2,
       runMP: 3,
-      rollSequence: [6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5],
     });
     makeUnitProneFacingNorth(walk2Session, 'p0');
     const origin2 = walk2Session.getState().units.p0.position;
@@ -358,7 +358,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const run1Session = createHumanMovementSession({
       walkMP: 1,
       runMP: 1,
-      rollSequence: [6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5],
     });
     makeUnitProneFacingNorth(run1Session, 'p0');
     const origin1 = run1Session.getState().units.p0.position;
@@ -382,7 +382,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
         walkMP: 4,
         runMP: 6,
         jumpMP: 4,
-        rollSequence: [6, 6, 6, 6],
+        rollSequence: [6, 6, 6, 5],
       });
       makeUnitProneFacingNorth(session, 'p0');
       const origin = session.getState().units.p0.position;
@@ -408,7 +408,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const session = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6, 6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5, 6, 6, 6, 6],
     });
     makeUnitProneFacingNorth(session, 'p0');
     const origin = session.getState().units.p0.position;
@@ -457,7 +457,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const session = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5, 6, 6],
     });
     makeUnitProneFacingNorth(session, 'p0');
     session.attemptStandUp('p0');
@@ -487,7 +487,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
       runMP: 6,
       isQuad: true,
       // Low roll would fail a PSR if one were mistakenly rolled.
-      rollSequence: [1, 1, 1, 1],
+      rollSequence: [2, 1, 1, 1],
     });
     makeUnitProneFacingNorth(session, 'p0');
 
@@ -510,7 +510,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
       walkMP: 4,
       runMP: 6,
       piloting: 6,
-      rollSequence: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      rollSequence: [2, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     });
     makeUnitProneFacingNorth(failSession, 'p0');
     failSession.attemptStandUp('p0');
@@ -525,7 +525,7 @@ describe('F2: human standalone attemptStandUp retains paid MP and hasJustStood u
     const doubleSession = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
-      rollSequence: [6, 6, 6, 6],
+      rollSequence: [6, 6, 6, 5],
     });
     makeUnitProneFacingNorth(doubleSession, 'p0');
     doubleSession.attemptStandUp('p0');

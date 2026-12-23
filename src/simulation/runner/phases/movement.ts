@@ -1,3 +1,5 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
 import {
   GamePhase,
   type IEnvironmentalConditions,
@@ -36,6 +38,7 @@ export function runMovementPhase(options: {
   environmentalConditions?: IEnvironmentalConditions;
   optionalRules?: readonly string[];
   random?: SeededRandom;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
   const {
     botPlayer,
@@ -75,6 +78,7 @@ export function runMovementPhase(options: {
       environmentalConditions,
       optionalRules,
       d6Roller,
+      manifestsByUnit: options.manifestsByUnit,
     });
   }
 

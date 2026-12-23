@@ -1369,9 +1369,9 @@ describe('SINGLE_OWNER_DEFINITION_RULES (construction ownership)', () => {
       symbol: 'calculateArmorWeight',
     },
     'construction-franken-structure-owner': {
-      file: 'scripts/validate-bv-unit-derived.ts',
+      file: 'src/utils/construction/validate-bv-unit-derived.ts',
       def: 'function calcFrankenStructure(ton: number): number { return ton; }',
-      call: "import { calculateFrankenStructurePoints } from '../src/utils/construction/structureCalculations';\nexport { calculateFrankenStructurePoints };",
+      call: "import { calculateFrankenStructurePoints } from './structureCalculations';\nexport { calculateFrankenStructurePoints };",
       symbol: 'calcFrankenStructure',
     },
   };

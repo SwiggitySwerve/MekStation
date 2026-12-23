@@ -215,7 +215,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     });
   });
 
-  it('fans out failed AirMek landing fall destruction before the pilot hit', () => {
+  it('stops a failed AirMek landing fall at the hit that destroys the unit', () => {
     const session = setupSessionAtMovement(
       { center_torso: 1 },
       { center_torso: 4 },
@@ -251,7 +251,6 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
       GameEventType.DamageApplied,
       GameEventType.LocationDestroyed,
       GameEventType.UnitDestroyed,
-      GameEventType.PilotHit,
     ]);
 
     expect(appended[4].payload as IDamageAppliedPayload).toMatchObject({
@@ -266,7 +265,6 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     expect(appended[5].payload as ILocationDestroyedPayload).toMatchObject({
       unitId: 'lam-1',
       location: 'center_torso',
-      viaTransfer: false,
     });
     expect(appended[5].phase).toBe(GamePhase.Movement);
     expect(appended[6].payload as IUnitDestroyedPayload).toMatchObject({
@@ -277,7 +275,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     expect(result.currentState.units['lam-1']).toMatchObject({
       destroyed: true,
       destroyedLocations: ['center_torso'],
-      pilotWounds: 1,
+      pilotWounds: 0,
       armor: expect.objectContaining({ center_torso: 0 }),
       structure: expect.objectContaining({ center_torso: 0 }),
     });
@@ -319,8 +317,8 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
       GameEventType.DamageApplied,
       GameEventType.CriticalHit,
       GameEventType.CriticalHitResolved,
+      // The fall clears every check it raises (TWGameManager.java:25158).
       GameEventType.ComponentDestroyed,
-      GameEventType.PSRTriggered,
       GameEventType.PilotHit,
     ]);
 

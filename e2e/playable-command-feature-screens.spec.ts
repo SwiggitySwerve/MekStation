@@ -62,7 +62,9 @@ const expectedEvidenceFiles = [
 ] as const;
 
 test.setTimeout(180_000);
-test.use({ viewport: { width: 1440, height: 1000 } });
+// UTC, as CI runs: the starmap shows a midnight-UTC date that crosses a clock
+// change a day early in other zones.
+test.use({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } });
 
 test.describe('playable command feature screen evidence', () => {
   test('captures hydrated product and harness command screens with manifest metadata', async ({

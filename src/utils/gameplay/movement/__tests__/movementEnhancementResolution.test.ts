@@ -114,7 +114,7 @@ describe('resolveMovementEnhancementCheck', () => {
 
       expect(roller.drawn()).toBe(2);
       expect(result.failure).toEqual({
-        legCrits: ['left_leg', 'right_leg'],
+        hitsEveryLeg: true,
         engineHits: 0,
         destroyEnhancement: false,
       });
@@ -139,7 +139,7 @@ describe('resolveMovementEnhancementCheck', () => {
 
         expect(roller.drawn()).toBe(4);
         expect(result.failure).toEqual({
-          legCrits: [],
+          hitsEveryLeg: false,
           engineHits,
           failureHitsRoll: hitsDice[0] + hitsDice[1],
           destroyEnhancement: true,
@@ -205,7 +205,7 @@ describe('resolveMovementEnhancementCheck', () => {
 
       expect(roller.drawn()).toBe(4);
       expect(result.passed).toBe(false);
-      expect(result.failure?.legCrits).toEqual(['left_leg', 'right_leg']);
+      expect(result.failure?.hitsEveryLeg).toBe(true);
       expect(result.edgePointsRemaining).toBe(1);
     });
 

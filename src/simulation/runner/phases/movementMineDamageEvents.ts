@@ -1,5 +1,3 @@
-import type { IResolveDamageResult } from '@/utils/gameplay/damage';
-
 import {
   CombatLocation,
   GameEventType,
@@ -8,6 +6,10 @@ import {
   type IPendingPSR,
   type GamePhase,
 } from '@/types/gameplay';
+import {
+  type IResolveDamageResult,
+  phaseDamageField,
+} from '@/utils/gameplay/damage';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import {
@@ -54,6 +56,7 @@ export function emitMovementDamageChainEvents(options: {
           unitId,
           location: locDamage.location,
           damage: locDamage.damage,
+          ...phaseDamageField(locDamage),
           armorRemaining: locDamage.armorRemaining,
           structureRemaining: locDamage.structureRemaining,
           locationDestroyed: locDamage.destroyed,

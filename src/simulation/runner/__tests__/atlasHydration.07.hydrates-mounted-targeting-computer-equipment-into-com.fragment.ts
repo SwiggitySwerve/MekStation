@@ -1,3 +1,5 @@
+import { readCatalogUnit } from '@/engine/__tests__/catalogBattle';
+
 import type {
   IFullUnit,
   IHydratedUnitData,
@@ -19,12 +21,9 @@ import {
   WEAPON_CATALOG_FILES,
   buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
-  createHydratedUnitState,
+  runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateAIWeaponsFromFullUnitStrict,
-  hydrateAIWeaponsFromFullUnitWithReport,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -38,7 +37,8 @@ import {
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
+  adaptUnitFromData,
+  toMovementCapability,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateStructureFromFullUnit,
@@ -67,13 +67,12 @@ it('hydrates mounted Targeting Computer equipment into combat state', () => {
 
   expect(hydrateTargetingComputerEquipmentFromFullUnit(unit)).toBe(true);
   expect(
-    createHydratedUnitState({
+    runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit: unit,
-      aiWeapons: [],
-    }).targetingComputerEquipment,
+    }).state.targetingComputerEquipment,
   ).toBe(true);
 });
 
@@ -236,17 +235,16 @@ it('produces a fully-hydrated IUnitGameState with armor / structure / weapons al
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const aiWeapons = adaptUnitFromData(fullUnit).weapons;
   const hydrated: IHydratedUnitData = {
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   };
-  const unitState = createHydratedUnitState(hydrated);
+  const unitState = runnerConstruction(hydrated).state;
 
   // Identity + spawn fields.
   expect(unitState.id).toBe('player-1');
@@ -260,28 +258,24 @@ it('produces a fully-hydrated IUnitGameState with armor / structure / weapons al
   const armorTotal = Object.values(unitState.armor).reduce((a, b) => a + b, 0);
   expect(armorTotal).toBe(ATLAS_CANONICAL_TOTAL_ARMOR);
   expect(unitState.structure.center_torso).toBe(31);
-  expect(unitState.armorTypeByLocation).toBeDefined();
-  expect(Object.keys(unitState.armorTypeByLocation ?? {}).sort()).toEqual(
-    Object.keys(unitState.armor).sort(),
-  );
-  expect(unitState.armorTypeByLocation?.head).toBe('STANDARD');
-  expect(unitState.armorTypeByLocation?.center_torso_rear).toBe('STANDARD');
+  // Standard armor changes no damage, so a battle does not record it.
+  expect(unitState.armorTypeByLocation).toBeUndefined();
 
   // startingInternalStructure is seeded for the retreat-trigger ratio.
   expect(unitState.startingInternalStructure).toBeDefined();
   expect(unitState.startingInternalStructure?.center_torso).toBe(31);
+});
 
-  const wigeState = createHydratedUnitState({
-    ...hydrated,
-    fullUnit: {
-      ...fullUnit,
-      id: 'wige-motion-state-test',
-      unitType: 'Vehicle',
-      motionType: GroundMotionType.WIGE,
-    },
+it('carries a catalog WiGE vehicle into its state with its motion', () => {
+  const fullUnit = readCatalogUnit('vehicles/Fensalir Combat WiGE');
+  const { state } = runnerConstruction({
+    runnerUnitId: 'player-1',
+    side: GameSide.Player,
+    position: { q: 0, r: 0 },
+    fullUnit,
   });
-  expect(wigeState.unitType).toBe('Vehicle');
-  expect(wigeState.motionType).toBe(GroundMotionType.WIGE);
+  expect(state.motionType).toBe(GroundMotionType.WIGE);
+  expect(state.combatState?.kind).toBe('vehicle');
 });
 
 describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
@@ -294,11 +288,11 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
     expect(fullUnit.chassis).toBe('Locust');
     expect(fullUnit.tonnage).toBe(LOCUST_TONNAGE);
 
-    const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+    const weapons = adaptUnitFromData(fullUnit).weapons;
     expect(weapons).toHaveLength(3);
 
     const idCounts = weapons.reduce<Record<string, number>>((acc, w) => {
-      const baseId = w.id.replace(/-\d+$/, '');
+      const baseId = w.ammoWeaponType ?? w.id;
       acc[baseId] = (acc[baseId] ?? 0) + 1;
       return acc;
     }, {});

@@ -170,6 +170,13 @@ const psrTriggeredDetails = {
   triggerSource: z.string(),
   basePilotingSkill: finiteNumber.optional(),
   reasonCode: psrTriggerSchema.optional(),
+  fallDrop: z
+    .object({
+      height: finiteNumber.optional(),
+      waterDepth: finiteNumber.optional(),
+    })
+    .strict()
+    .optional(),
 };
 
 const COMBAT_PHYSICAL_PAYLOAD_SCHEMAS = {
@@ -289,10 +296,11 @@ const SWAMP_UNSTUCK_REVISED_EVENT_TYPES: ReadonlySet<GameEventType> =
   ]);
 
 function combatPhysicalSchemaId(eventType: GameEventType): string {
-  if (
-    eventType === GameEventType.PSRTriggered ||
-    eventType === GameEventType.PSRResolved
-  )
+  // `fallDrop` joined PSRTriggered the same way: optional, so older payloads
+  // still parse, with a new id to retire older checkpoints.
+  if (eventType === GameEventType.PSRTriggered)
+    return `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1.fall-drop-1`;
+  if (eventType === GameEventType.PSRResolved)
     return `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1`;
   return SWAMP_UNSTUCK_REVISED_EVENT_TYPES.has(eventType)
     ? `combat.${eventType}.v1.swamp-unstuck-1`

@@ -139,7 +139,7 @@ describe('aerospaceResolveDamage — control roll trigger', () => {
   });
 
   it('failed control roll costs +1 SI and +1 thrust penalty', () => {
-    // Roller that always returns 1 → 2d6 = 2. Pilot skill 4 + mod = low. TN=8.
+    // Always rolls 2, below any control target.
     const alwaysFail = () => 1;
     const state = makeState({ nose: 0, si: 10 });
     const r = aerospaceResolveDamage({
@@ -147,7 +147,7 @@ describe('aerospaceResolveDamage — control roll trigger', () => {
       state,
       arc: AerospaceArc.NOSE,
       damage: 3, // excess 3 → 0 SI from floor(3/10), control roll applies +1 SI
-      pilotSkill: 0,
+      pilotSkill: 4,
       diceRoller: alwaysFail,
     });
     expect(r.controlRoll?.passed).toBe(false);

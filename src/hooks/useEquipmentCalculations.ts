@@ -13,10 +13,8 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { EquipmentCategory } from '@/types/equipment';
-import {
-  getTotalEquipmentSlots,
-  getEquipmentByCategory,
-} from '@/types/equipment/MountedEquipment';
+import { getEquipmentByCategory } from '@/types/equipment/MountedEquipment';
+import { countEquipmentSlots } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { tonnageDifference } from '@/utils/physical/tonnage';
@@ -131,7 +129,7 @@ export function useEquipmentCalculations(
 
     // Calculate totals
     const totalWeight = getEquipmentPayloadWeight(equipment);
-    const totalSlots = getTotalEquipmentSlots(equipment);
+    const totalSlots = countEquipmentSlots(equipment);
 
     const isWeapon = (item: IMountedEquipmentInstance) =>
       [
@@ -200,7 +198,7 @@ export function useRemainingCapacity(
 ): { remainingWeight: number | undefined; remainingSlots: number } {
   return useMemo(() => {
     const equipmentWeight = getEquipmentPayloadWeight(equipment);
-    const equipmentSlots = getTotalEquipmentSlots(equipment);
+    const equipmentSlots = countEquipmentSlots(equipment);
 
     // Total available slots is 78 minus actuators and fixed systems
     // For simplicity, using approximate available slots

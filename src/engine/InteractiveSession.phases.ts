@@ -305,6 +305,7 @@ export function advanceInteractiveSessionPhase(
     session = resolvePendingPSRs(
       session,
       context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
     );
     // PR-L2 §3: BA swarm-fire-while-attached.  Every BA squad currently
     // attached to a host mek fires its swarm-eligible weapons once at

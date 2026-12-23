@@ -80,6 +80,8 @@ export function emitAerospaceAttackHit(
       isTAC: hit.isTAC,
       groundedDropShip: groundedHit !== undefined,
       pilotSkill: input.targetState.piloting,
+      pilotWounds: input.targetState.pilotWounds,
+      priorDamageThisPhase: input.targetState.damageThisPhase,
       diceRoller,
     },
     output,

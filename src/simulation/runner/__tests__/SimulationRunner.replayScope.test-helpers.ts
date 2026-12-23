@@ -2,17 +2,12 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { SimulationRunner } from '../SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  type IHydratedUnitData,
-} from '../UnitHydration';
+import { type IHydratedUnitData } from '../UnitHydration';
 
 // D-8's reproducible corpus. Keep these inputs stable when fixing replay gaps.
 export const RUNNER_REPLAY_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
@@ -26,10 +21,6 @@ export const RUNNER_REPLAY_CONFIG = {
 // environment reads to this test's cache dependency graph. The service returns
 // this same parsed object without coercion; catalog contract tests validate it.
 const fullUnit = atlas as unknown as IFullUnit;
-const aiWeapons = hydrateAIWeaponsFromFullUnit(
-  fullUnit,
-  buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES),
-);
 
 function corpusHydration(): ReadonlyMap<string, IHydratedUnitData> {
   const hydration = new Map<string, IHydratedUnitData>();
@@ -45,7 +36,6 @@ function corpusHydration(): ReadonlyMap<string, IHydratedUnitData> {
         side,
         position: { q: 0, r: 0 },
         fullUnit,
-        aiWeapons,
         gunnery: 4,
         piloting: 5,
       });
@@ -100,12 +90,23 @@ export function runReplayCorpusSample(seed: number) {
   }
   const gameId = result.events[0].gameId;
   const originalEvents = JSON.stringify(result.events);
+  // In a battle decided early, the closing piloting checks come after the
+  // observed state, so a fall there turns a unit the runner state shows upright.
+  const closingChecks = endedBeforeEndPhase
+    ? result.events.findIndex(
+        (event) =>
+          event.turn === result.turns &&
+          event.phase === GamePhase.WeaponAttack &&
+          event.type === GameEventType.PSRResolved,
+      )
+    : -1;
   return {
     seed,
     gameId,
     result,
     originalEvents,
     runnerState,
+    observedEvents: closingChecks < 0 ? result.events.length : closingChecks,
     endedBeforeEndPhase,
     replayState: deriveState(gameId, result.events),
   };

@@ -1,4 +1,5 @@
 import { isAmmoDependent } from '@/utils/gameplay/ammoTracking/weapons';
+import { rateOfFireHitDamage } from '@/utils/gameplay/damage/expectedDamage';
 /**
  * AI Weapon-Mode Selector — multi-mode weapon mode choice.
  *
@@ -110,7 +111,11 @@ function modeToSelection(
   return {
     weaponId: weapon.id,
     modeId: mode.id,
-    effectiveDamage: mode.damage,
+    // `mode.damage` counts every shot; only some of a burst lands.
+    effectiveDamage:
+      weapon.firingModes?.kind === 'rate-of-fire'
+        ? rateOfFireHitDamage(mode.damage, Math.max(1, mode.shotsPerTurn))
+        : mode.damage,
     effectiveHeat: mode.heat,
     effectiveShots: mode.shotsPerTurn,
     ...(mode.ammoWeaponType !== undefined

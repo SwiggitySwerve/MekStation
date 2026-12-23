@@ -35,6 +35,8 @@ export interface ICriticalSlotEntry {
   readonly actuatorType?: ActuatorType;
   readonly weaponId?: string;
   readonly ammoBinId?: string;
+  /** The second bin of a superheavy slot; one critical hit destroys both. */
+  readonly pairedAmmoBinId?: string;
   readonly hotLoaded?: boolean;
   readonly linkedCriticalWeaponId?: string;
   readonly linkedCriticalWeaponName?: string;

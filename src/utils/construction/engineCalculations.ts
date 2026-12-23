@@ -9,10 +9,13 @@
 import {
   EngineType,
   getEngineDefinition,
+  getEngineSideTorsoSlots,
   isFusionEngineType,
   type VehicleEngineType,
 } from '../../types/construction/EngineType';
 import { roundToHalfTon, ceilToHalfTon } from '../physical/weightUtils';
+
+export { getEngineSideTorsoSlots };
 
 /**
  * Standard engine weight table - engine weights by rating
@@ -284,17 +287,6 @@ export function getEngineCTSlots(
   // Rating 1-100: 3 slots, 101-200: 4 slots, 201-300: 5 slots, 301+: 6 slots
   // However, the standard definition uses 6 as base
   return definition.ctSlots;
-}
-
-/**
- * Get side torso slots required for engine (per side)
- *
- * @param engineType - Type of engine
- * @returns Slots per side torso
- */
-export function getEngineSideTorsoSlots(engineType: EngineType): number {
-  const definition = getEngineDefinition(engineType);
-  return definition?.sideTorsoSlots ?? 0;
 }
 
 /**

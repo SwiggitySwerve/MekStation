@@ -37,6 +37,8 @@ export interface IEmitCritEventsOptions {
    * `IUnitGameState.piloting`.
    */
   targetPilotingSkill?: number;
+  /** Phase recorded on the events; weapon attack when omitted. */
+  phase?: GamePhase;
 }
 
 export interface IEmitCritEventsResult {
@@ -55,7 +57,7 @@ function emitCriticalHitEvent(
       options.events.length,
       GameEventType.CriticalHit,
       options.turn,
-      GamePhase.WeaponAttack,
+      options.phase ?? GamePhase.WeaponAttack,
       {
         unitId: options.targetId,
         location: p.location,
@@ -108,7 +110,7 @@ function emitCriticalHitResolvedEvent(
       options.events.length,
       GameEventType.CriticalHitResolved,
       options.turn,
-      GamePhase.WeaponAttack,
+      options.phase ?? GamePhase.WeaponAttack,
       criticalHitResolvedPayload(event),
       options.attackerId,
     ),
@@ -126,7 +128,7 @@ function emitComponentDestroyedEvent(
       options.events.length,
       GameEventType.ComponentDestroyed,
       options.turn,
-      GamePhase.WeaponAttack,
+      options.phase ?? GamePhase.WeaponAttack,
       {
         unitId: p.unitId,
         location: p.location,
@@ -179,7 +181,7 @@ function emitPsrTriggeredEvent(
       options.events.length,
       GameEventType.PSRTriggered,
       options.turn,
-      GamePhase.WeaponAttack,
+      options.phase ?? GamePhase.WeaponAttack,
       psrTriggeredPayload(event, options.targetPilotingSkill),
       options.attackerId,
     ),
@@ -197,7 +199,7 @@ function emitPilotHitEvent(
       options.events.length,
       GameEventType.PilotHit,
       options.turn,
-      GamePhase.WeaponAttack,
+      options.phase ?? GamePhase.WeaponAttack,
       {
         unitId: p.unitId,
         wounds: p.wounds,

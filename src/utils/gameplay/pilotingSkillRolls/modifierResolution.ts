@@ -26,6 +26,7 @@ import {
   getMountaineerRubblePSRModifier,
   getSwampBeastBogDownPSRModifier,
 } from '../spaModifiers';
+import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
 import { IPSRModifier, PSRTrigger } from './types';
 
@@ -44,6 +45,12 @@ export interface IPSRResolutionOptions extends Pick<
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly pilotingSkill?: number;
+  /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
+  readonly pilotConscious?: boolean;
+  /** Recorded only for the cockpits that change a piloting roll. */
+  readonly cockpitType?: string;
+  /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
+  readonly headSensorHits?: number;
 }
 
 export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
@@ -66,6 +73,11 @@ export interface INormalizedPSRResolutionOptions extends Pick<
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly pilotingSkill?: number;
+  readonly pilotConscious?: boolean;
+  /** Recorded only for the cockpits that change a piloting roll. */
+  readonly cockpitType?: string;
+  /** Destroyed sensor slots in the head, for a torso-mounted cockpit. */
+  readonly headSensorHits?: number;
 }
 
 type LegacyCalculatePSRModifiersArgs = readonly [
@@ -146,6 +158,9 @@ export function normalizeResolutionOptions(
     destroyedLocations: options.destroyedLocations,
     unitType: options.unitType ?? fallbackUnitType,
     pilotingSkill: options.pilotingSkill ?? fallbackPilotingSkill,
+    pilotConscious: options.pilotConscious,
+    cockpitType: options.cockpitType,
+    headSensorHits: options.headSensorHits,
   };
 }
 
@@ -177,6 +192,8 @@ function normalizeModifierInput(
       destroyedLocations: input.destroyedLocations,
       unitType: input.unitType,
       pilotingSkill: input.pilotingSkill,
+      cockpitType: input.cockpitType,
+      headSensorHits: input.headSensorHits,
     };
   }
 
@@ -229,6 +246,7 @@ export function calculatePSRModifiers(
 
   appendDamageStateModifiers(input, modifiers);
   appendTripodBonus(input, modifiers);
+  appendCockpitModifiers(input, modifiers);
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
   appendTriggerSpaModifiers(input, modifiers);
@@ -291,6 +309,22 @@ function appendTripodBonus(
   if (!input.isTripodMek) return;
   const badLeg = (input.destroyedLocations ?? []).some(isLegLocation);
   if (!badLeg) appendModifier(modifiers, 'Tripod bonus', -1, 'tripod');
+}
+
+function appendCockpitModifiers(
+  input: INormalizedPSRModifierInput,
+  modifiers: IPSRModifier[],
+): void {
+  for (const { name, value } of cockpitPilotingModifiers({
+    cockpitType: input.cockpitType,
+    sensorHits: input.componentDamage.sensorHits,
+    headSensorHits: input.headSensorHits,
+    pilotAbilities: input.pilotAbilities,
+    neuralInterfaceMode: input.neuralInterfaceMode,
+    hasDNICockpitMod: input.hasDNICockpitMod,
+  })) {
+    appendModifier(modifiers, name, value, 'cockpit');
+  }
 }
 
 function appendGyroModifier(

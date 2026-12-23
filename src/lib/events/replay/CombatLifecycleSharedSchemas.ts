@@ -154,6 +154,30 @@ export const c3EquipmentMountStateSchema = z
   })
   .strict();
 
+const ecmSuiteMountSchema = z
+  .object({
+    type: z.enum(['guardian', 'angel', 'clan']),
+    sourceEquipmentId: z.string(),
+    sourceLocation: z.string().optional(),
+    mode: z.enum(['ecm', 'eccm', 'off']).optional(),
+  })
+  .strict();
+
+const activeProbeMountSchema = z
+  .object({
+    type: z.enum([
+      'beagle',
+      'bloodhound',
+      'clan-active-probe',
+      'light-active-probe',
+      'watchdog-cews',
+      'nova-cews',
+    ]),
+    sourceEquipmentId: z.string(),
+    sourceLocation: z.string().optional(),
+  })
+  .strict();
+
 const c3NetworkUnitSchema = z
   .object({
     entityId: z.string(),
@@ -291,6 +315,7 @@ const ammoConstructionInitSchema = z
     maxRounds: finiteNumber,
     damagePerRound: finiteNumber,
     isExplosive: z.boolean(),
+    weaponId: z.string().optional(),
   })
   .strict();
 
@@ -317,6 +342,7 @@ const criticalSlotEntrySchema = z
     actuatorType: z.nativeEnum(ActuatorType).optional(),
     weaponId: z.string().optional(),
     ammoBinId: z.string().optional(),
+    pairedAmmoBinId: z.string().optional(),
     hotLoaded: z.boolean().optional(),
     linkedCriticalWeaponId: z.string().optional(),
     linkedCriticalWeaponName: z.string().optional(),
@@ -618,6 +644,17 @@ const vehicleInitSchema = z
 // Game unit (IGameUnit)
 // =============================================================================
 
+export const movementConversionModeSchema = z.enum([
+  'mek',
+  'mech',
+  'airmek',
+  'airmech',
+  'fighter',
+  'vehicle',
+  'tracked',
+  'wheeled',
+]);
+
 export const gameUnitSchema = z
   .object({
     id: z.string(),
@@ -648,10 +685,12 @@ export const gameUnitSchema = z
       ])
       .optional(),
     gyroType: z.string().optional(),
+    cockpitType: z.string().optional(),
     tonnage: finiteNumber.optional(),
     heatSinks: finiteNumber.optional(),
     heatSinkType: z.enum(['single', 'double']).optional(),
     hasTSM: z.boolean().optional(),
+    hasIndustrialTSM: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
     hasDroneOS: z.boolean().optional(),
@@ -679,6 +718,19 @@ export const gameUnitSchema = z
     initiativeEquipment: initiativeEquipmentProfileSchema.optional(),
     c3Equipment: z.array(c3EquipmentMountStateSchema).optional(),
     weaponLocationById: z.record(z.string(), z.string()).optional(),
+    partialWingJumpBonus: finiteNumber.optional(),
+    leftLegHasTalons: z.boolean().optional(),
+    rightLegHasTalons: z.boolean().optional(),
+    leftArmHasTalons: z.boolean().optional(),
+    rightArmHasTalons: z.boolean().optional(),
+    leftArmHasClaw: z.boolean().optional(),
+    rightArmHasClaw: z.boolean().optional(),
+    hasStealthArmor: z.boolean().optional(),
+    ecmSuites: z.array(ecmSuiteMountSchema).optional(),
+    activeProbes: z.array(activeProbeMountSchema).optional(),
+    conversionMode: z
+      .union([movementConversionModeSchema, finiteNumber])
+      .optional(),
     ammoConstruction: z.array(ammoConstructionInitSchema).optional(),
     criticalSlotManifest: criticalSlotManifestSchema.optional(),
     armorTypeByLocation: z.record(z.string(), z.string()).optional(),

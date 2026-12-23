@@ -8,6 +8,7 @@
 
 import { FormulaRegistry } from '@/services/equipment/FormulaRegistry';
 import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
+import { customFormulaStorage } from '@/services/persistence/customFormulaStorage';
 import {
   IVariableFormulas,
   fixed,
@@ -39,7 +40,7 @@ describe('FormulaRegistry', () => {
   let registry: FormulaRegistry;
 
   beforeEach(() => {
-    registry = new FormulaRegistry();
+    registry = new FormulaRegistry(customFormulaStorage);
     jest.clearAllMocks();
   });
 

@@ -31,8 +31,8 @@ export function buildLocationSlots(
   const filled = new Map<number, SlotContent>();
   for (const item of equipment) {
     if (item.location !== location) continue;
-    item.slots?.forEach((index, offset) =>
-      filled.set(index, {
+    item.slots?.forEach((index, offset) => {
+      const slot: SlotContent = {
         index,
         type: 'equipment',
         name: item.name,
@@ -42,8 +42,11 @@ export function buildLocationSlots(
         totalSlots: item.criticalSlots,
         isRemovable: item.isRemovable,
         isOmniPodMounted: item.isOmniPodMounted,
-      }),
-    );
+      };
+      // A superheavy slot can hold a second ammunition bin.
+      const first = filled.get(index);
+      filled.set(index, first ? { ...first, secondary: slot } : slot);
+    });
   }
   return Array.from(
     { length: LOCATION_SLOT_COUNTS[location] || 6 },

@@ -184,7 +184,7 @@ export class CalculationService implements ICalculationService {
    */
   calculateMovement = (mech: IEditableMech): IMovementProfile => {
     const walkMP = mech.walkMP;
-    const runMP = calculateRunMP(walkMP);
+    const runMP = calculateRunMP(walkMP, mech.armorType);
     const jumpMP = extractJumpMP(mech);
 
     return {

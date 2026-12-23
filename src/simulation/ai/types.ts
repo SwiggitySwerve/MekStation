@@ -265,10 +265,8 @@ export interface IAIUnitState {
   readonly secondaryFacing?: Facing;
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 3.2: optional
-   * pending torso-twist state used when filtering weapons by arc.
-   * When present, the twist shifts the forward arc by one hex side.
-   * `undefined` = no twist (most common case).
+   * A saved battle's twist label (`IUnitGameState.torsoTwist`, where "left"
+   * is clockwise), read only when `secondaryFacing` is absent.
    */
   readonly torsoTwist?: 'left' | 'right';
 

@@ -2,6 +2,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import {
   GamePhase,
+  type IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
@@ -29,6 +30,7 @@ export function runPhysicalAttackPhase(options: {
   movementCapabilitiesByUnit?: ReadonlyMap<string, IMovementCapability>;
   optionalRules?: readonly string[];
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  environmentalConditions?: IEnvironmentalConditions;
 }): IGameState {
   const {
     botPlayer,
@@ -65,6 +67,7 @@ export function runPhysicalAttackPhase(options: {
       movementCapabilitiesByUnit,
       optionalRules,
       manifestsByUnit,
+      environmentalConditions: options.environmentalConditions,
     });
     currentState = turnResult.state;
     physicalGrid = turnResult.grid;

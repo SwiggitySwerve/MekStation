@@ -117,7 +117,11 @@ export function extractCriticals(
   const locations = getCriticalLocationsForMechType(mechType);
 
   // Calculate engine slot requirements
-  const engineSlots = getEngineSlots(unit.engine.type, unit.engine.rating);
+  const engineSlots = getEngineSlots(
+    unit.engine.type,
+    unit.techBase,
+    unit.tonnage,
+  );
   const gyroSlots = getGyroSlots(unit.gyro.type);
   const engineName = formatEngineName(unit.engine.type);
 

@@ -1,3 +1,4 @@
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
   IMovementStandUpCapability,
   IMovementWaterCapability,
@@ -7,6 +8,9 @@ import type {
   MovementTerrainProfile,
   MovementUnitHeightProfile,
 } from '@/types/gameplay/HexGridInterfaces';
+
+import { hasHardenedLegArmor } from '@/simulation/runner/UnitHydrationArmor';
+import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 
 import {
   booleanField,
@@ -31,6 +35,7 @@ import { turnsAreFreeFromUnitData } from './CompendiumAdapter.turnRules';
 export interface AdaptedMovementState {
   walkMP: number;
   runMP: number;
+  hardenedLegArmor?: boolean;
   jumpMP: number;
   movementMode?: MovementMotiveMode;
   movementHeatProfile?: MovementHeatProfile;
@@ -58,7 +63,11 @@ export function calculateMovement(
     numberField(movement, 'jump', 'jumpMP', 'jumpingMP') ??
     numberField(unitData, 'jumpMP', 'jumpingMP') ??
     0;
-  const runMP = explicitRunMP ?? deriveRunMP(unitData, walkMP);
+  const hardenedLegArmor = hasHardenedLegArmor(
+    unitData as unknown as IFullUnit,
+  );
+  const runMP =
+    explicitRunMP ?? deriveRunMP(unitData, walkMP, hardenedLegArmor);
   const movementMode = movementModeFromUnitData(unitData);
   const movementHeatProfile = movementHeatProfileFromUnitData(unitData);
   const movementTerrainProfile = movementTerrainProfileFromUnitData(unitData);
@@ -73,6 +82,7 @@ export function calculateMovement(
     walkMP,
     runMP,
     jumpMP,
+    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
     ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
@@ -88,6 +98,7 @@ export function calculateMovement(
 function deriveRunMP(
   unitData: Record<string, unknown>,
   walkMP: number,
+  hardenedLegArmor: boolean,
 ): number {
   const unitType = normalizedKey(unitData.unitType);
   const fastInfantryMove = tacOpsFastInfantryMoveEnabled(unitData);
@@ -99,7 +110,7 @@ function deriveRunMP(
     return fastInfantryMove ? walkMP + 1 : walkMP;
   }
 
-  return Math.ceil(walkMP * 1.5);
+  return calculateMechRunMP(walkMP, { hardenedArmor: hardenedLegArmor });
 }
 
 function tacOpsFastInfantryMoveEnabled(

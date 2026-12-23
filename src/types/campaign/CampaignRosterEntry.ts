@@ -100,8 +100,8 @@ export interface ICampaignRosterEntry {
   // ===========================================================================
 
   /**
-   * Currently assigned unit ID. Mirrors the Force-slot assignment from
-   * `useForceStore` for read convenience; the Force slot is authoritative.
+   * Currently assigned unit ID, mirroring that roster unit's `pilotId`.
+   * `lib/campaign/personnel/pilotSeats.ts` changes both sides together.
    */
   readonly assignedUnitId?: string;
 

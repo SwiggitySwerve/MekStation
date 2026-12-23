@@ -237,48 +237,6 @@ describe('AIElectronicWarfareAdvisor.adviseDestination', () => {
 
       expect(advice.coverageBonus).toBe(0);
     });
-
-    it('rewards a probe carrier for countering an enemy ECM source', () => {
-      const carrier = makeUnit({ unitId: 'probe-carrier' });
-      const ewState: IElectronicWarfareState = {
-        ecmSuites: [
-          ecmSuite({
-            entityId: 'enemy-ecm',
-            teamId: 'enemy',
-            position: { q: 5, r: 0 },
-          }),
-        ],
-        activeProbes: [
-          probe({
-            entityId: 'probe-carrier',
-            teamId: 'friendly',
-            type: 'bloodhound',
-          }),
-        ],
-      };
-
-      // Bloodhound counter range is 8 — a destination within 8 of the enemy
-      // ECM counters it; one far away does not.
-      const countering = adviseDestination(
-        carrier,
-        { q: 3, r: 0 },
-        {
-          movingUnitTeamId: 'friendly',
-          ewState,
-        },
-      );
-      const notCountering = adviseDestination(
-        carrier,
-        { q: 20, r: 0 },
-        {
-          movingUnitTeamId: 'friendly',
-          ewState,
-        },
-      );
-
-      expect(countering.coverageBonus).toBeGreaterThan(0);
-      expect(notCountering.coverageBonus).toBe(0);
-    });
   });
 
   describe('Scenario: Awareness does not touch combat resolution', () => {
