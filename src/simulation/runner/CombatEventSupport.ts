@@ -289,6 +289,10 @@ export const BATTLEMECH_COMBAT_EVENT_SUPPORT = {
     GameEventType.ForcedWithdrawalTriggered,
     'forced-withdrawal checks emit ForcedWithdrawalTriggered paired with WithdrawalDeclared',
   ),
+  [GameEventType.UnitControlChanged]: integrated(
+    GameEventType.UnitControlChanged,
+    'the match host appends UnitControlChanged when a co-op teammate takes over a unit or its owner gets it back, and the reducer records the commanding player',
+  ),
 } satisfies Record<string, ICombatFeatureSupportEntry>;
 
 export const NON_BATTLEMECH_EVENT_SCOPE_SUPPORT = {

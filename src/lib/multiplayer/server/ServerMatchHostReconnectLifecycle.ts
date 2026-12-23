@@ -33,11 +33,21 @@ export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptur
   readonly tryPublishOutcome: () => void;
   /** Current pause snapshot across every cause; null when none is active. */
   readonly pauseSnapshot: () => IMatchPaused | null;
+  /**
+   * Co-op missions only: hand the missing player's units to a teammate
+   * instead of conceding. False when this match has no such rule.
+   */
+  readonly takeOverUnits?: (playerId: string) => boolean;
 }
+
+/** P1A missions persist participant identities without lobby seats. */
+const missionSlotId = (playerId: string): string => `coop:${playerId}`;
 
 export interface IPauseCauses {
   readonly matchId: string;
   readonly pending: readonly IPendingPeerEntry[];
+  /** Mission players past their reconnect time with nobody to stand in. */
+  readonly unattended?: readonly string[];
   readonly gmAbsent: boolean;
   readonly opponentFaulted: boolean;
 }
@@ -45,15 +55,19 @@ export interface IPauseCauses {
 /**
  * M-H3: one `MatchPaused` snapshot for every active pause cause. The
  * reason is the cause with the highest precedence (opponent fault, then
- * GM absence, then a pending peer); the pending seats are always listed,
- * and the grace fields ride only with a pending seat.
+ * GM absence, then a missing peer); the missing seats are always listed,
+ * and the grace fields ride only while a seat's reconnect time runs.
  */
 export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
+  const missingSlots = [
+    ...causes.pending.map((p) => p.slotId),
+    ...(causes.unattended ?? []).map(missionSlotId),
+  ];
   const reason: MatchPauseReason | null = causes.opponentFaulted
     ? 'opponent-fault'
     : causes.gmAbsent
       ? 'gm-absent'
-      : causes.pending.length > 0
+      : missingSlots.length > 0
         ? 'peer-pending'
         : null;
   if (reason === null) return null;
@@ -62,7 +76,7 @@ export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
     matchId: causes.matchId,
     ts: nowIso(),
     reason,
-    pendingSlots: causes.pending.map((p) => p.slotId),
+    pendingSlots: missingSlots,
   };
   if (causes.pending.length === 0) return paused;
   const nextExpiry = Math.min(...causes.pending.map((p) => p.expiresAt));
@@ -105,11 +119,10 @@ export async function maybeMarkPlayerPending(
   const seat = seats.find(
     (s) => s.kind === 'human' && s.occupant?.playerId === playerId,
   );
-  // P1A missions persist participant identities without lobby seats.
   const slotId =
     seat?.slotId ??
     (meta.coopMission && meta.playerIds.includes(playerId)
-      ? `coop:${playerId}`
+      ? missionSlotId(playerId)
       : null);
   if (slotId === null) return;
   ctx.pendingPeers.markPending(playerId, slotId, (entry) =>
@@ -123,6 +136,7 @@ export function handleGraceTimeout(
   entry: IPendingPeerEntry,
 ): void {
   if (ctx.closed) return;
+  if (ctx.takeOverUnits?.(entry.playerId)) return;
   const msg: IServerMessage = {
     kind: 'SeatTimedOut',
     matchId: ctx.matchId,
@@ -135,7 +149,7 @@ export function handleGraceTimeout(
 }
 
 /**
- * Lift the peer pause once no seat is pending. Another cause (GM absent,
+ * Lift the peer pause once no seat is missing. Another cause (GM absent,
  * opponent fault) keeps the match paused, so the broadcast is then a new
  * snapshot rather than `MatchResumed`. Returns whether it broadcast.
  */
@@ -143,12 +157,13 @@ export function maybeResume(ctx: {
   readonly matchId: string;
   readonly isPaused: boolean;
   readonly pendingPeers: PendingPeerTracker;
+  readonly unattended?: readonly string[];
   readonly setPaused: (paused: boolean) => void;
   readonly broadcast: (message: IServerMessage) => void;
   readonly pauseSnapshot: () => IMatchPaused | null;
 }): boolean {
   if (!ctx.isPaused) return false;
-  if (ctx.pendingPeers.size() > 0) return false;
+  if (ctx.pendingPeers.size() > 0 || ctx.unattended?.length) return false;
   ctx.setPaused(false);
   ctx.broadcast(
     ctx.pauseSnapshot() ?? {
@@ -170,7 +185,8 @@ function broadcastPauseSnapshot(ctx: IServerMatchHostReconnectContext): void {
 }
 
 /**
- * Conclude a match whose reconnect grace window expired.
+ * Conclude a match whose reconnect grace window expired. A co-op mission
+ * never gets here: its units change hands instead (`takeOverUnits`).
  *
  * Per `harden-multiplayer-transport` design D5: a server-authoritative
  * match must NOT end via the legacy `reason: 'aborted'` abort path.

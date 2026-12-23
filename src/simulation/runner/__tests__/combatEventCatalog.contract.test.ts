@@ -160,7 +160,7 @@ describe('BattleMech combat event support catalog', () => {
         'src/utils/gameplay/gameSessionCore.ts#L398-L430',
         'src/utils/gameplay/gameSessionAttackReveal.ts#L22-L87',
         'src/utils/gameplay/gameState/actionLocking.ts#L158-L206',
-        'src/utils/gameplay/gameState/eventDispatch.ts#L219-L220',
+        'src/utils/gameplay/gameState/eventDispatch.ts#L220-L221',
       ]),
     );
     expect(urlsFor(GameEventType.CommandResultPublished)).toEqual(

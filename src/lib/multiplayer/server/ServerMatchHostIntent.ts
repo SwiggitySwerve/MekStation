@@ -7,6 +7,10 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import {
+  readUnitOwners,
+  unitCommander,
+} from '@/lib/multiplayer/coopUnitControl';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import {
   intentHasForbiddenDiceField,
@@ -73,6 +77,7 @@ import {
   commitThenPublish,
   outboxCommitDeps,
 } from './ServerMatchHostPublication';
+import { UNIT_CONTROL_INTENT_PREFIX } from './ServerMatchHostUnitControl';
 import { sideOfPlayer } from './sideAssignments';
 
 /** Per-host journal-authority handle. Absent / disabled = live dispatch. */
@@ -205,7 +210,10 @@ export async function handleIntent(
     return [err];
   }
 
-  if (envelope.intentId?.startsWith('coop-ai:')) {
+  if (
+    envelope.intentId?.startsWith('coop-ai:') ||
+    envelope.intentId?.startsWith(UNIT_CONTROL_INTENT_PREFIX)
+  ) {
     const err = errorMessage(
       ctx.matchId,
       'AUTH_REJECTED',
@@ -579,7 +587,7 @@ async function refuseUnauthorizedCommand(
 
 /**
  * Refuses a unit-scoped command whose actor unit sits on a side the
- * caller does not hold.
+ * caller does not hold, and a concession for a side they do not play on.
  *
  * Force-scope authorization cannot catch this and never could: a Move
  * names `unitId`, not `forceId`, so `commandRequestFromIntent` builds an
@@ -595,9 +603,10 @@ async function refuseUnauthorizedCommand(
  * every unit in engine state carries its side — so nothing new has to be
  * threaded through the wire to make the comparison.
  *
- * Deliberately narrow in three ways. Co-op matches are exempt, because
- * there both players' mechs sit on one shared side and a side check
- * would refuse a teammate their own roster. Server-internal callers are
+ * Deliberately narrow in three ways. Co-op campaign matches are exempt,
+ * because there both players' mechs sit on one shared side and a side
+ * check would refuse a teammate their own roster. A co-op mission compares
+ * the unit's current commander instead of its side. Server-internal callers are
  * exempt:
  * they are the host acting, not a principal claiming scope. And a
  * refusal needs BOTH sides to resolve, so a match whose meta carries no
@@ -612,6 +621,24 @@ async function refuseForeignUnitCommand(
   viewer: IAuthorizedViewer,
 ): Promise<readonly IServerMessage[] | null> {
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
+
+  if (envelope.intent.kind === 'Concede') {
+    // Conceding for the other side would win the battle. In a co-op campaign
+    // match everyone plays the `player` side, whatever seat they hold.
+    const meta = await ctx.store.getMatchMeta(ctx.matchId);
+    const played = meta.coopCampaign
+      ? 'player'
+      : sideOfPlayer(meta.sideAssignments, verifiedPrincipalId);
+    return played === envelope.intent.side
+      ? null
+      : rejectCommand(
+          ctx,
+          envelope,
+          viewer,
+          'INVALID_INTENT',
+          'side-not-played',
+        );
+  }
 
   const actorUnitId = readActorUnitId(envelope.intent);
   if (
@@ -660,10 +687,21 @@ async function refuseForeignUnitCommand(
   // commands are unconstrained, exactly as they were before this guard.
   if (meta?.coopCampaign) return null;
 
-  const callerSide = sideOfPlayer(meta?.sideAssignments, verifiedPrincipalId);
-  if (callerSide === undefined) return null;
-
-  if (callerSide === unitSide) return null;
+  // In a mission teammates share a side too, but each unit has one
+  // commander at a time: its owner, or the teammate standing in for them.
+  // Fail closed, so a GM without units and an unowned unit are refused.
+  if (meta?.coopMission) {
+    const commander = unitCommander(
+      readUnitOwners(meta.unitBootstrap),
+      ctx.session.getSession().currentState.units,
+      actorUnitId,
+    );
+    if (commander === verifiedPrincipalId) return null;
+  } else {
+    const callerSide = sideOfPlayer(meta?.sideAssignments, verifiedPrincipalId);
+    if (callerSide === undefined) return null;
+    if (callerSide === unitSide) return null;
+  }
 
   return rejectCommand(
     ctx,

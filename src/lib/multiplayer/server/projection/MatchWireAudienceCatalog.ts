@@ -151,6 +151,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.MoraleShifted]: PUBLIC,
   [GameEventType.WithdrawalDeclared]: PUBLIC,
   [GameEventType.ForcedWithdrawalTriggered]: PUBLIC,
+  [GameEventType.UnitControlChanged]: PUBLIC,
 } as const satisfies Record<
   GameEventType,
   IViewerAudienceEventDecision['decision']
