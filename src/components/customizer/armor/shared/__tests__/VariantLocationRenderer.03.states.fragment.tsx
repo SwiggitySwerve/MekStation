@@ -216,7 +216,9 @@ describe('VariantLocationRenderer', () => {
         data: { current: 0, maximum: 0 },
         showRear: false,
       });
-      expect(() => renderInSvg(props)).not.toThrow();
+      const { container } = renderInSvg(props);
+      expect(container.querySelector('text')).not.toBeNull();
+      expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
     });
 
     it('handles current exceeding maximum', () => {
@@ -224,7 +226,9 @@ describe('VariantLocationRenderer', () => {
         data: { current: 100, maximum: 47 },
         showRear: false,
       });
-      expect(() => renderInSvg(props)).not.toThrow();
+      const { container } = renderInSvg(props);
+      expect(container.querySelector('text')).not.toBeNull();
+      expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
     });
   });
 });

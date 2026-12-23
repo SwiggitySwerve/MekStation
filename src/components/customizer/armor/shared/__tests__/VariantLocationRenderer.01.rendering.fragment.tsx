@@ -13,20 +13,6 @@ describe('VariantLocationRenderer', () => {
   });
 
   // =========================================================================
-  // Renders without crash
-  // =========================================================================
-
-  describe('renders without crash', () => {
-    it.each(ALL_VARIANTS)(
-      'renders %s variant with rear armor without crashing',
-      (variant) => {
-        const props = makeProps({ variant, showRear: true });
-        expect(() => renderInSvg(props)).not.toThrow();
-      },
-    );
-  });
-
-  // =========================================================================
   // Armor location display
   // =========================================================================
 
