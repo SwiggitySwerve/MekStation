@@ -10,10 +10,7 @@ import {
   type GamePhase,
 } from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
-import {
-  buildDefaultCriticalSlotManifest,
-  type CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { type CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import {
   type IUnitDamageState,
   type IResolveDamageResult,
@@ -21,6 +18,7 @@ import {
   resolveDamage,
 } from '@/utils/gameplay/damage';
 import { type D6Roller } from '@/utils/gameplay/hitLocation';
+import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import {
   emitMovementDamageChainEvents,
@@ -39,10 +37,7 @@ function withCriticalSlots(
     ...damageState,
     criticalContext: {
       unitId: unit.id,
-      manifest:
-        manifestsByUnit?.get(unit.id) ??
-        unit.criticalSlotManifest ??
-        buildDefaultCriticalSlotManifest(),
+      manifest: criticalSlotsNow(unit, manifestsByUnit?.get(unit.id)),
       componentDamage:
         unit.componentDamage ?? buildDefaultComponentDamageState(),
     },

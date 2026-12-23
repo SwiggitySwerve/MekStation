@@ -13,7 +13,6 @@ import {
 } from '@/types/gameplay';
 import {
   resolveCriticalHits,
-  buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
   type ICriticalResolutionResult,
 } from '@/utils/gameplay/criticalHitResolution';
@@ -33,6 +32,7 @@ import {
   rollMeleeHitLocation,
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import { applyNativeRunnerEvents } from '../SimulationRunner.nativeUnits';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
@@ -167,15 +167,14 @@ export function applyPhysicalCriticalHits(options: {
     const unitBefore = currentState.units[options.unitId];
     if (!unitBefore || unitBefore.destroyed) continue;
 
-    const manifest = options.rollNumber
-      ? (options.manifestsByUnit?.get(options.unitId) ??
-        unitBefore.criticalSlotManifest ??
-        buildDefaultCriticalSlotManifest())
+    const kept = options.rollNumber
+      ? options.manifestsByUnit?.get(options.unitId)
       : getOrSeedPhysicalCriticalManifest(
           options.manifestsByUnit,
           options.unitId,
         );
-    if (!manifest) continue;
+    if (!kept && !options.rollNumber) continue;
+    const manifest = criticalSlotsNow(unitBefore, kept);
 
     const criticalResult = resolveCriticalHits(
       options.unitId,

@@ -24,6 +24,7 @@ import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
 import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
+import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -226,7 +227,10 @@ export function resolveWeaponHit(options: {
   // 2d6 trigger crosses 8+. The context bundles the resolver's
   // required parameters (`unitId` / `manifest` / `componentDamage`) so
   // callers don't have to thread positional arguments.
-  const targetManifest = getOrSeedManifest(targetId);
+  const targetManifest = criticalSlotsNow(
+    targetBefore,
+    getOrSeedManifest(targetId),
+  );
   const targetComponentDamage =
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =

@@ -22,7 +22,6 @@ import type {
 import type { D6Roller } from './diceTypes';
 
 import {
-  buildDefaultCriticalSlotManifest,
   checkTACTrigger,
   processTAC,
   resolveCriticalHits,
@@ -64,6 +63,7 @@ import { fallWaterDepth } from './movement/fallDrop';
 import { calculatePSRModifiers } from './pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { criticalSlotsNow } from './weaponExplosion';
 
 /** Mass of a unit whose state carries none (synthetic battles only). */
 const UNKNOWN_TONNAGE = 65;
@@ -356,8 +356,7 @@ function appendFallCritical(
   const unit = session.currentState.units[unitId];
   if (unit.destroyed) return session;
 
-  const manifest =
-    unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest();
+  const manifest = criticalSlotsNow(unit);
   const components = unit.componentDamage ?? buildDefaultComponentDamageState();
   const edge = {
     optionalRules: session.config.optionalRules,

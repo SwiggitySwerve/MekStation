@@ -13,10 +13,7 @@ import type {
 } from './criticalHitResolution';
 import type { D6Roller } from './diceTypes';
 
-import {
-  buildDefaultCriticalSlotManifest,
-  resolveCriticalHits,
-} from './criticalHitResolution';
+import { resolveCriticalHits } from './criticalHitResolution';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -27,6 +24,7 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { criticalSlotsNow } from './weaponExplosion';
 
 /** The normal-check adapter retains the critical owner's complete payload. */
 export function retainPhysicalCriticalPayloads(
@@ -110,7 +108,7 @@ export function appendPhysicalCriticalChecks(
     const result = resolveCriticalHits(
       options.unitId,
       location,
-      unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest(),
+      criticalSlotsNow(unit),
       unit.componentDamage ?? buildDefaultComponentDamageState(),
       options.d6Roller,
       undefined,

@@ -15,10 +15,7 @@ import {
 import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
-import {
-  buildDefaultCriticalSlotManifest,
-  type CriticalHitEvent,
-} from './criticalHitResolution';
+import { type CriticalHitEvent } from './criticalHitResolution';
 import { type IUnitDamageState } from './damage';
 import {
   createComponentDestroyedEvent,
@@ -29,6 +26,7 @@ import {
   createUnitDestroyedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { criticalSlotsNow } from './weaponExplosion';
 
 export function firingArcToString(
   arc: FiringArc,
@@ -291,7 +289,7 @@ export function buildDamageStateFromUnit(
     destroyed: unit.destroyed,
     criticalContext: {
       unitId: unit.id,
-      manifest: unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest(),
+      manifest: criticalSlotsNow(unit),
       componentDamage:
         unit.componentDamage ?? buildDefaultComponentDamageState(),
     },

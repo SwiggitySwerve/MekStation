@@ -24,6 +24,7 @@ import {
   applyPhysicalEquipmentCriticalEvents,
   physicalEquipmentLifecycleEventsFromManifest,
 } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import {
   applyDamageResultToState,
@@ -255,10 +256,11 @@ export function applyPhysicalDamage(
   const unitBefore = options.state.units[options.unitId];
   if (!unitBefore || unitBefore.destroyed) return options.state;
 
-  const manifest = getOrSeedPhysicalCriticalManifest(
+  const kept = getOrSeedPhysicalCriticalManifest(
     options.manifestsByUnit,
     options.unitId,
   );
+  const manifest = kept && criticalSlotsNow(unitBefore, kept);
   const damageResult = resolvePhysicalDamageResult({
     ...options,
     unitBefore,

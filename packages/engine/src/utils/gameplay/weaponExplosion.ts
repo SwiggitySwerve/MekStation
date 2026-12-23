@@ -1,3 +1,9 @@
+import type { IUnitGameState } from '@/types/gameplay';
+
+import type { CriticalSlotManifest } from './criticalHitResolution/types';
+
+import { buildDefaultCriticalSlotManifest } from './criticalHitResolution/manifest';
+
 /**
  * The damage a gun does to its own unit when a critical destroys it, or 0 for
  * one that does not explode (MegaMek 48fcb2f64a1b GaussWeapon.java:59,
@@ -5,8 +11,7 @@
  * ISLGaussRifle.java:88, ISMagshotGaussRifle.java:77, CLAPGaussRifle.java:78,
  * CLHAG20.java:76, CLImprovedHeavyLaserLarge.java:79, Medium and Small beside
  * it, ISRISCHyperLaser.java:90, TSEMPWeapon.java:71, ISMekTaser.java:86).
- * Guns that explode only in some state, a jammed Rotary AC or a Hyper-Velocity
- * AC with rounds left (EquipmentType.java:470-501), are left out.
+ * Guns that explode only in some state are `explosionDamageNow`'s.
  */
 export function weaponExplosionDamage(weaponName: string): number {
   const hag = /^HAG\/(\d+)/i.exec(weaponName);
@@ -22,4 +27,71 @@ export function weaponExplosionDamage(weaponName: string): number {
   if (/improved heavy/i.test(weaponName)) return 30;
   if (/heavy/i.test(weaponName)) return 25;
   return /light/i.test(weaponName) ? 16 : 20;
+}
+
+/** By its name or that of its critical slots, `ISRotaryAC5`. */
+const ROTARY = /rotary/i;
+
+export function isHyperVelocityAutocannon(name: string): boolean {
+  return /hyper[\s-]?velocity|hvac/i.test(name);
+}
+
+/**
+ * The damage the gun would do now, by the state it is in: a Rotary autocannon
+ * explodes only while it is jammed, a Hyper-Velocity one only while the unit
+ * has a round for one (EquipmentType.java:470-501). A Clan Rotary has no
+ * explosion damage to do (CLRAC5.java, RACWeapon.java:72).
+ */
+export function explosionDamageNow(
+  weaponId: string,
+  name: string,
+  unit: Pick<IUnitGameState, 'ammoState' | 'jammedWeapons'>,
+): number {
+  const size = Number(/(\d+)\D*$/.exec(name)?.[1] ?? 0);
+  if (isHyperVelocityAutocannon(name)) {
+    return Object.values(unit.ammoState ?? {}).some(
+      ({ remainingRounds, weaponType }) =>
+        remainingRounds > 0 && isHyperVelocityAutocannon(weaponType),
+    )
+      ? size
+      : 0;
+  }
+  if (ROTARY.test(name)) {
+    const clan = /^cl|\(clan\)/i.test(name);
+    return !clan && unit.jammedWeapons?.includes(weaponId) ? size : 0;
+  }
+  return weaponExplosionDamage(name);
+}
+
+/**
+ * The unit's critical slots as a critical hit finds them: a gun that explodes
+ * only at times is marked while it would. `manifest` stands in for the unit's
+ * own where the slots are kept beside it.
+ */
+export function criticalSlotsNow(
+  unit: IUnitGameState,
+  manifest: CriticalSlotManifest = unit.criticalSlotManifest ??
+    buildDefaultCriticalSlotManifest(),
+): CriticalSlotManifest {
+  return Object.fromEntries(
+    Object.entries(manifest).map(([location, slots]) => [
+      location,
+      slots.map((slot) => {
+        const { componentName, componentType, weaponId } = slot;
+        if (
+          componentType !== 'weapon' ||
+          !weaponId ||
+          !(
+            isHyperVelocityAutocannon(componentName) ||
+            ROTARY.test(componentName)
+          )
+        ) {
+          return slot;
+        }
+        const { explosionDamage: _, ...rest } = slot;
+        const damage = explosionDamageNow(weaponId, componentName, unit);
+        return damage > 0 ? { ...rest, explosionDamage: damage } : rest;
+      }),
+    ]),
+  );
 }

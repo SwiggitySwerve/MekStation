@@ -17,6 +17,7 @@ import {
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
+import { explodeOnTwo } from './attackRollExplosion';
 import {
   jamOnAttackRoll,
   recordWeaponJam,
@@ -59,7 +60,6 @@ import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
-import { explodeRiscPulseModuleOnTwo } from './riscPulseExplosion';
 import { sessionCombatState } from './unitRosterTypes';
 
 /** Optional live installation identities for old games without a complete manifest. */
@@ -288,16 +288,20 @@ function processDeclaration(
       weaponId,
       attackRoll.total,
     );
-    currentSession = explodeRiscPulseModuleOnTwo(
+    const intact = currentSession;
+    currentSession = explodeOnTwo(
       currentSession,
       {
         unitId: attackerId,
         weaponId,
+        weaponName,
         mode: weaponData.mode,
         attackRoll: attackRoll.total,
       },
       d6RollerFromDice(diceRoller),
     );
+    // A pulse module's laser still fires; an autocannon that blows up does not.
+    if (currentSession !== intact && weaponData.mode !== 'Pulse') hit = false;
 
     // Spotter-liveness mid-resolution re-check bound to this specific
     // AttackDeclared event, turn, attacker, and weapon (prevents stale

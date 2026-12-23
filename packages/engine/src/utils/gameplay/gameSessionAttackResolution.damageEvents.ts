@@ -14,7 +14,6 @@ import {
   checkTACTrigger,
   processTAC,
   resolveCriticalHits,
-  buildDefaultCriticalSlotManifest,
 } from './criticalHitResolution';
 import {
   armorNegatedHit,
@@ -42,6 +41,7 @@ import {
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { isLegLocation } from './pilotingSkillRolls';
+import { criticalSlotsNow } from './weaponExplosion';
 
 export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
 
@@ -207,9 +207,7 @@ export function emitDamageCriticalEvents(input: {
   let currentSession = input.session;
   const slotHits: CriticalHitEvent[] = [];
   let manifest =
-    input.damageResult.manifest ??
-    input.targetStateForDamage.criticalSlotManifest ??
-    buildDefaultCriticalSlotManifest();
+    input.damageResult.manifest ?? criticalSlotsNow(input.targetStateForDamage);
   let targetComponentDamage =
     input.damageResult.componentDamage ??
     input.targetStateForDamage.componentDamage ??

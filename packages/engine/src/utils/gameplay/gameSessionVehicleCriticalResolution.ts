@@ -47,7 +47,7 @@ import {
   isSecondaryTurretLocked,
 } from './vehicleFiringArc';
 import { jammableVehicleGuns } from './vehicleWeaponJam';
-import { weaponExplosionDamage } from './weaponExplosion';
+import { explosionDamageNow } from './weaponExplosion';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -168,7 +168,7 @@ function resolveOneVehicleCritical(
     critResult.applied.kind === 'weapon_destroyed' && gun
       ? holdsCharge(unit.ppcCapacitors?.[gun.id])
         ? 15
-        : weaponExplosionDamage(gun.name)
+        : explosionDamageNow(gun.id, gun.name, unit)
       : 0;
   const critical = emitVehicleCriticalEvents(
     input.output,
