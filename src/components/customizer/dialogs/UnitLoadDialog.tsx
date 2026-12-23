@@ -63,28 +63,33 @@ export interface UnitLoadDialogProps {
   onCancel: () => void;
 }
 
-function getUnitsForSource(
+/** Every unit: custom designs first, then by name ignoring leading punctuation. */
+function sortedUnits(
   canonicalUnits: IUnitIndexEntry[],
   customUnits: ICustomUnitIndexEntry[],
-  sourceFilter: UnitSource,
-) {
-  const units: UnitWithSource[] = [];
+): UnitWithSource[] {
+  const byName = <T extends UnitWithSource>(units: T[]) =>
+    units
+      .map((unit) => ({
+        unit,
+        name: `${unit.chassis} ${unit.variant}`.replace(
+          /^[\p{P}\p{Z}\s]+/u,
+          '',
+        ),
+      }))
+      .sort((a, b) => NAME_ORDER.compare(a.name, b.name))
+      .map(({ unit }) => unit);
 
-  if (sourceFilter !== 'custom') {
-    units.push(
-      ...canonicalUnits.map((unit) => ({
-        ...unit,
-        source: 'canonical' as const,
-      })),
-    );
-  }
-
-  if (sourceFilter !== 'canonical') {
-    units.push(...customUnits.map(mapCustomUnitIndexEntry));
-  }
-
-  return units;
+  return [
+    ...byName(customUnits.map(mapCustomUnitIndexEntry)),
+    ...byName(
+      canonicalUnits.map((unit) => ({ ...unit, source: 'canonical' as const })),
+    ),
+  ];
 }
+
+/** The order `localeCompare` gives, without a new collator per comparison. */
+const NAME_ORDER = new Intl.Collator();
 
 function matchesSearch(unit: UnitWithSource, searchQuery: string) {
   if (!searchQuery) return true;
@@ -97,10 +102,14 @@ function matchesFilters(
   unit: UnitWithSource,
   filters: {
     searchQuery: string;
+    sourceFilter: UnitSource;
     techBaseFilter: TechBase | 'all';
     weightClassFilter: WeightClass | 'all';
   },
 ) {
+  if (filters.sourceFilter !== 'all' && unit.source !== filters.sourceFilter) {
+    return false;
+  }
   if (!matchesSearch(unit, filters.searchQuery)) return false;
   if (
     filters.techBaseFilter !== 'all' &&
@@ -116,16 +125,6 @@ function matchesFilters(
   }
 
   return true;
-}
-
-function sortUnitsBySourceAndName(a: UnitWithSource, b: UnitWithSource) {
-  if (a.source !== b.source) {
-    return a.source === 'custom' ? -1 : 1;
-  }
-
-  const nameKey = (unit: UnitWithSource) =>
-    `${unit.chassis} ${unit.variant}`.replace(/^[\p{P}\p{Z}\s]+/u, '');
-  return nameKey(a).localeCompare(nameKey(b));
 }
 
 // =============================================================================
@@ -196,30 +195,23 @@ export function UnitLoadDialog({
     };
   }, [isOpen, retryCount]);
 
-  // Combine and filter units
-  const filteredUnits = useMemo(() => {
-    const allUnits = getUnitsForSource(
-      canonicalUnits,
-      customUnits,
-      sourceFilter,
-    );
-    return allUnits
-      .filter((unit) =>
+  // Sorting 10,000 names is the slow part, so it waits for new data only.
+  const allUnits = useMemo(
+    () => sortedUnits(canonicalUnits, customUnits),
+    [canonicalUnits, customUnits],
+  );
+  const filteredUnits = useMemo(
+    () =>
+      allUnits.filter((unit) =>
         matchesFilters(unit, {
           searchQuery,
+          sourceFilter,
           techBaseFilter,
           weightClassFilter,
         }),
-      )
-      .sort(sortUnitsBySourceAndName);
-  }, [
-    canonicalUnits,
-    customUnits,
-    searchQuery,
-    techBaseFilter,
-    weightClassFilter,
-    sourceFilter,
-  ]);
+      ),
+    [allUnits, searchQuery, sourceFilter, techBaseFilter, weightClassFilter],
+  );
 
   useEffect(() => {
     if (
@@ -380,6 +372,7 @@ export function UnitLoadDialog({
               filteredUnits={filteredUnits}
               handleDoubleClick={handleDoubleClick}
               isLoading={isLoading}
+              listRef={listRef}
               selectedUnit={selectedUnit}
               setSelectedUnit={handleSelection}
             />

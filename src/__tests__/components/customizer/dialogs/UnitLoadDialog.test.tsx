@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -104,6 +111,54 @@ describe('UnitLoadDialog', () => {
         within(row).getAllByRole('cell')[0].textContent?.trim(),
       ),
     ).toEqual(['Custom', 'Atlas', '“Battle Tripod”', "'Wing' Wraith"]);
+  });
+
+  it('draws the rows near the viewport and the rest as the list scrolls', async () => {
+    const heights = [
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return 30 * this.querySelectorAll('tbody > tr').length;
+        }),
+      jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600),
+    ];
+    try {
+      (getCanonicalUnitService().getIndex as jest.Mock).mockResolvedValue(
+        Array.from({ length: 1000 }, (_, i) => ({
+          ...mockCanonicalUnit,
+          id: `atlas-${i}`,
+          variant: `V${String(i).padStart(4, '0')}`,
+        })),
+      );
+      render(<UnitLoadDialog {...defaultProps} />);
+      const table = await screen.findByRole('table');
+      const rows = () => table.querySelectorAll('tbody > tr');
+      const list = table.parentElement!;
+
+      expect(screen.getByText('1,001 units found')).toBeInTheDocument();
+      expect(table).toHaveAttribute('aria-rowcount', '1002');
+      expect(rows()).toHaveLength(100);
+      // The undrawn 901 rows keep their height, so the scrollbar is true.
+      expect(table.nextElementSibling).toHaveStyle({ height: '27030px' });
+
+      list.scrollTop = 6000;
+      fireEvent.scroll(list);
+      expect(rows()).toHaveLength(300);
+      expect(rows()[299]).toHaveAttribute('aria-rowindex', '301');
+
+      list.scrollTop = 29430;
+      fireEvent.scroll(list);
+      expect(rows()).toHaveLength(1001);
+      expect(rows()[1000]).toHaveTextContent('V0999');
+      expect(table.nextElementSibling).toBeNull();
+
+      // Every unit stays findable whether or not its row was drawn.
+      await userEvent.type(screen.getByRole('textbox'), 'V0777');
+      expect(rows()).toHaveLength(1);
+      expect(screen.getByText('1 unit found')).toBeInTheDocument();
+    } finally {
+      heights.forEach((spy) => spy.mockRestore());
+    }
   });
 
   it('should not render when closed', () => {
