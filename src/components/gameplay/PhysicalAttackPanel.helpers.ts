@@ -113,6 +113,9 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   UnsupportedAttackType: 'Attack type is unsupported',
   PhysicalAttackLimitReached: 'Physical attack allowance used this turn',
   RetractableBladeNotExtended: 'Retractable blade is not extended',
+  WeaponNotCarried: 'No such weapon in that arm',
+  WeaponDamaged: 'Weapon is damaged',
+  TargetNotInArc: 'Target is not in the arm arc',
   RequiredSpaMissing: 'Required pilot ability is missing',
   DestinationBlocked: 'Push destination is blocked',
 };

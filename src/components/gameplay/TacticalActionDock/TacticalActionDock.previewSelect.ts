@@ -74,9 +74,6 @@ function commandIdForPhysicalAttack(
     case 'dfa':
       return 'physical.dfa';
     case 'hatchet':
-    case 'sword':
-    case 'mace':
-    case 'lance':
       return 'physical.club';
     default:
       return `physical.${attackType}`;

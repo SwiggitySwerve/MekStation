@@ -5,6 +5,7 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+import { carriedPhysicalWeapons } from './carriedWeapons';
 import {
   calculateBrushOffDamage,
   calculateChargeDamageToTarget,
@@ -232,19 +233,27 @@ function appendMeleeWeaponCandidate(
   baseInput: IPhysicalAttackInput,
   options: IChooseBestPhysicalAttackOptions,
 ): void {
-  if (!options.hasMeleeWeapon) return;
+  for (const { attackType, limb } of carriedPhysicalWeapons(
+    baseInput.attackerCriticalSlots,
+  )) {
+    const input: IPhysicalAttackInput = {
+      ...baseInput,
+      attackType,
+      limb,
+      targetProne: options.targetProne,
+      weaponsFiredFromArm:
+        limb === 'leftArm'
+          ? options.weaponsFiredFromLeftArm
+          : options.weaponsFiredFromRightArm,
+    };
+    if (!canMeleeWeapon(input).allowed) continue;
 
-  const input: IPhysicalAttackInput = {
-    ...baseInput,
-    attackType: options.hasMeleeWeapon,
-  };
-  if (!canMeleeWeapon(input).allowed) return;
-
-  const calculateDamage = MELEE_DAMAGE_BY_TYPE[options.hasMeleeWeapon];
-  candidates.push({
-    type: options.hasMeleeWeapon,
-    expectedDamage: calculateDamage ? calculateDamage(input) : 0,
-  });
+    const calculateDamage = MELEE_DAMAGE_BY_TYPE[attackType];
+    candidates.push({
+      type: attackType,
+      expectedDamage: calculateDamage ? calculateDamage(input) : 0,
+    });
+  }
 }
 
 const CANDIDATE_APPENDERS: readonly CandidateAppender[] = [

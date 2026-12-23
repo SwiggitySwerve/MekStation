@@ -33,10 +33,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 
-import type {
-  IPhysicalAttackOption,
-  PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks/types';
+import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   useGameplaySelector,
@@ -103,8 +100,6 @@ export interface PhysicalAttackPanelProps {
    * from the engine tonnage map (`resolvePhysicalAttackTonnages`).
    */
   attackerTonnage?: number;
-  /** Optional list of melee weapons the attacker has equipped. */
-  meleeWeaponsEquipped?: readonly PhysicalAttackType[];
   /**
    * Emitted when the player hovers an eligible row whose attack type
    * supports an intent arrow (charge / dfa / push). Parent (typically
@@ -123,7 +118,6 @@ export interface PhysicalAttackPanelProps {
 
 export function PhysicalAttackPanel({
   attackerTonnage: attackerTonnageOverride,
-  meleeWeaponsEquipped,
   onIntentChange,
   viewerSide = GameSide.Player,
   className = '',
@@ -262,7 +256,6 @@ export function PhysicalAttackPanel({
         selectedTargetIsINarcPod,
         attackerTonnage,
         targetTonnage,
-        meleeWeaponsEquipped,
         physicalGrid,
         attackerWeapons,
       }),
@@ -274,7 +267,6 @@ export function PhysicalAttackPanel({
       selectedTargetIsINarcPod,
       attackerTonnage,
       targetTonnage,
-      meleeWeaponsEquipped,
       physicalGrid,
       attackerWeapons,
     ],
@@ -295,7 +287,6 @@ export function PhysicalAttackPanel({
         selectedTargetIsINarcPod,
         attackerTonnage,
         targetTonnage,
-        meleeWeaponsEquipped,
         physicalGrid,
         attackerWeapons,
         emptyDamage: EMPTY_DAMAGE,
@@ -308,7 +299,6 @@ export function PhysicalAttackPanel({
       selectedTargetIsINarcPod,
       attackerTonnage,
       targetTonnage,
-      meleeWeaponsEquipped,
       physicalGrid,
       attackerWeapons,
     ],

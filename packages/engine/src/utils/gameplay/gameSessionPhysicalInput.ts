@@ -96,6 +96,8 @@ export function buildPhysicalAttackInput(
     ...buildTacOpsFields(options, attackerWeaponUsage),
     ...buildTargetGeometryFields(options),
     ...buildPilotEnvironmentFields(options),
+    // A declared attack is checked against the slots even when there are none.
+    attackerCriticalSlots: options.attackerState.criticalSlotManifest ?? {},
     hitTableOverride: options.hitTableOverride,
   };
 }

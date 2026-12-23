@@ -6,7 +6,10 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
+import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { PhysicalAttackLimb, PhysicalAttackType } from './types';
+
+import { carriedWeaponLimb, isPhysicalWeaponAttack } from './carriedWeapons';
 
 export const BASE_ALLOWED_PHYSICAL_ATTACKS = 1;
 export const MELEE_MASTER_ALLOWED_PHYSICAL_ATTACKS = 2;
@@ -48,9 +51,16 @@ export function physicalAttackLimbForDeclaration(
   options: {
     readonly limb?: PhysicalAttackLimb;
     readonly arm?: 'left' | 'right';
+    readonly manifest?: CriticalSlotManifest;
   } = {},
 ): PhysicalAttackLimb | undefined {
   if (options.limb) return options.limb;
+
+  // A weapon order that names no arm swings the one that holds the weapon.
+  if (isPhysicalWeaponAttack(attackType)) {
+    if (options.arm) return options.arm === 'left' ? 'leftArm' : 'rightArm';
+    return carriedWeaponLimb(options.manifest, attackType);
+  }
 
   if (attackType === 'punch' || attackType === 'brush-off') {
     return options.arm === 'left' ? 'leftArm' : 'rightArm';

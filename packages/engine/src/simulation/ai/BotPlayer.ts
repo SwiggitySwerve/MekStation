@@ -44,7 +44,7 @@ import {
   applyObjectiveTargetDiscipline,
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
-import { firstLegalAttack, kickAndPunch } from './BotPlayerPhysical';
+import { firstLegalAttack, openAttacks } from './BotPlayerPhysical';
 import {
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
@@ -594,7 +594,7 @@ export class BotPlayer implements IAIPlayer {
     const attack = firstLegalAttack(
       target,
       meleeTargets,
-      options.attackTypes ?? kickAndPunch(bestAttack),
+      openAttacks(bestAttack, options, tonnage, piloting),
       options.toHitFor,
     );
     if (!attack) return null;

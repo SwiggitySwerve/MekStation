@@ -57,6 +57,8 @@ export interface IPhysicalAttackChoice {
   readonly pilotingSkill?: number;
   /** Only these attacks are open now; absent for a kick or a punch. */
   readonly attackTypes?: readonly PhysicalAttackType[];
+  /** The hand weapons the attacker holds, offered beside a kick and a punch. */
+  readonly weapons?: readonly PhysicalAttackType[];
   /**
    * The number this attack needs to hit, or null when the rules refuse it.
    * Each caller answers with the check that also guards its declaration.

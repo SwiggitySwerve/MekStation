@@ -212,6 +212,9 @@ export type PhysicalAttackInvalidReason =
   | 'UnsupportedAttackType'
   | 'PhysicalAttackLimitReached'
   | 'RetractableBladeNotExtended'
+  | 'WeaponNotCarried'
+  | 'WeaponDamaged'
+  | 'TargetNotInArc'
   | 'RequiredSpaMissing'
   | 'DestinationBlocked';
 

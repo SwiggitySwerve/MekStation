@@ -29,6 +29,8 @@ export function chooseBestPhysicalAttack(
     pilotAbilities: options.pilotAbilities,
     unitQuirks: options.unitQuirks,
     attackerIsQuad: options.attackerIsQuad,
+    attackerCriticalSlots: options.attackerCriticalSlots,
+    targetArcFromTorso: options.targetArcFromTorso,
     leftLegHasTalons: options.leftLegHasTalons,
     rightLegHasTalons: options.rightLegHasTalons,
     leftArmHasTalons: options.leftArmHasTalons,

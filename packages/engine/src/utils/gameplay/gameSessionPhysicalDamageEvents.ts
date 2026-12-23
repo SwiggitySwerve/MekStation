@@ -10,7 +10,10 @@ import {
   IGameSession,
 } from '@/types/gameplay';
 
-import { resolveDamage as resolveDamagePipeline } from './damage';
+import {
+  resolveDamage as resolveDamagePipeline,
+  resolveInternalDamage,
+} from './damage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
@@ -31,6 +34,11 @@ import {
   type IPhysicalAttackResult,
   splitPhysicalDamageIntoClusters,
 } from './physicalAttacks';
+import {
+  LANCE_PIERCE_CRITICAL_MODIFIER,
+  LANCE_PIERCE_DAMAGE,
+  rollLancePierce,
+} from './physicalAttacks/lancePenetration';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
@@ -46,6 +54,7 @@ interface IAppendDamageAppliedEventsOptions {
   readonly sourceUnitId: string;
   /** Version 4 only: injected roller for the critical determinations. */
   readonly d6Roller: D6Roller;
+  readonly criticalHitModifier?: number;
 }
 
 interface IAppendPhysicalAttackDamageEventsOptions {
@@ -148,6 +157,7 @@ export function appendPhysicalLocationDamage(
     sourceUnitId: options.sourceUnitId,
     d6Roller: options.d6Roller,
     locations: criticalCheckLocations(options.damageResult),
+    criticalHitModifier: options.criticalHitModifier,
   });
 }
 
@@ -237,19 +247,44 @@ function appendTargetPhysicalDamageEvents(
     });
   }
 
-  return currentSession;
+  return appendLancePierceEvents(
+    { ...options, session: currentSession },
+    result.hitLocation,
+  );
 }
 
-function appendBrushOffAttackerDamageEvents(
+function appendLancePierceEvents(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+  location: CombatLocation,
+): IGameSession {
+  const { d6Roller, payload, session } = options;
+  const target = session.currentState.units[payload.targetId];
+  if (!rollLancePierce(payload.attackType, target, location, d6Roller)) {
+    return session;
+  }
+  return appendPhysicalLocationDamage({
+    session,
+    turn: options.turn,
+    unitId: payload.targetId,
+    sourceUnitId: payload.attackerId,
+    d6Roller,
+    criticalHitModifier: LANCE_PIERCE_CRITICAL_MODIFIER,
+    damageResult: resolveInternalDamage(
+      { ...buildDamageStateFromUnit(target), turn: session.currentState.turn },
+      location,
+      LANCE_PIERCE_DAMAGE,
+      d6Roller,
+      { rollCriticalHits: false },
+    ),
+  });
+}
+
+/** A missed brush-off or own flail or wrecking ball hits the attacker. */
+function appendMissSelfDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
   const { payload, result } = options;
-  if (
-    result.hit ||
-    payload.attackType !== 'brush-off' ||
-    result.attackerDamage <= 0 ||
-    !result.hitLocation
-  ) {
+  if (result.hit || result.attackerDamage <= 0 || !result.hitLocation) {
     return options.session;
   }
 
@@ -369,7 +404,7 @@ export function appendPhysicalAttackDamageEvents(
     { ...options, session: currentSession },
     'target',
   );
-  currentSession = appendBrushOffAttackerDamageEvents({
+  currentSession = appendMissSelfDamageEvents({
     ...options,
     session: currentSession,
   });

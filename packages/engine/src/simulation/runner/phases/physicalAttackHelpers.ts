@@ -14,6 +14,7 @@ import {
   isZweihanderPhysicalAttackType,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { isPhysicalWeaponAttack } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
 export function dfaMissDropsAttacker(
@@ -90,19 +91,6 @@ export function armWeaponsForPhysicalLimb(options: {
     : options.weaponsFiredFromRightArm;
 }
 
-export function armMountedPhysicalWeaponAttack(
-  attackType: PhysicalAttackType,
-): boolean {
-  return (
-    attackType === 'hatchet' ||
-    attackType === 'sword' ||
-    attackType === 'mace' ||
-    attackType === 'lance' ||
-    attackType === 'retractable-blade' ||
-    attackType === 'flail'
-  );
-}
-
 export function weaponsFiredFromPhysicalAttackArm(options: {
   readonly attackType: PhysicalAttackType;
   readonly declaredTwoHandedZweihander?: boolean;
@@ -137,7 +125,7 @@ export function weaponsFiredFromPhysicalAttackArm(options: {
   if (
     attackType === 'punch' ||
     attackType === 'brush-off' ||
-    armMountedPhysicalWeaponAttack(attackType)
+    isPhysicalWeaponAttack(attackType)
   ) {
     return armWeaponsForPhysicalLimb({
       limb,
@@ -154,7 +142,7 @@ export function defaultPhysicalAttackLimb(
   if (
     attackType === 'punch' ||
     attackType === 'brush-off' ||
-    armMountedPhysicalWeaponAttack(attackType)
+    isPhysicalWeaponAttack(attackType)
   ) {
     return 'rightArm';
   }

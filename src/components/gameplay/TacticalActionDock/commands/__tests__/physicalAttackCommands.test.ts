@@ -161,12 +161,40 @@ describe('physicalAttackCommands', () => {
     expect(result).toEqual({ available: true });
   });
 
+  it('a weapon command is closed to a unit that does not hold the weapon', () => {
+    const club = commands.find((c) => c.id === 'physical.club')!;
+    const ctx = makeCtx({
+      targetPhysicalAttackOptions: [
+        makePhysicalOption({ attackType: 'sword', limb: 'rightArm' }),
+      ],
+    });
+
+    expect(club.availability(ctx)).toEqual({
+      available: false,
+      reason: 'No Hatchet equipped.',
+    });
+  });
+
+  it('a weapon command stages the arm that can swing it', () => {
+    const sword = commands.find((c) => c.id === 'physical.sword')!;
+    const ctx = makeCtx({
+      targetPhysicalAttackOptions: [
+        makePhysicalOption({ attackType: 'sword', limb: 'leftArm' }),
+      ],
+    });
+
+    expect(sword.commit(ctx)).toEqual({
+      actionId: 'physical-attack',
+      payload: { attackType: 'sword', limb: 'leftArm' },
+    });
+  });
+
   it('club is disabled by matching melee-weapon projection restrictions', () => {
     const club = commands.find((c) => c.id === 'physical.club')!;
     const result = club.availability(
       makeCtx({
         targetPhysicalAttackOption: makePhysicalOption({
-          attackType: 'sword',
+          attackType: 'hatchet',
           toHit: {
             baseToHit: 5,
             finalToHit: Number.POSITIVE_INFINITY,

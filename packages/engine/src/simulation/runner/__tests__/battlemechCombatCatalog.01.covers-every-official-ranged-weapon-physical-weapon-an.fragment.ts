@@ -5,6 +5,7 @@ import {
   javaAdditionRunnerDamage,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 
 import type {
   ICatalogWeaponStats,
@@ -318,8 +319,12 @@ it('does not let AI unit conversion hide missing hydration with fallback weapons
     'Laser Anti-Missile System',
     'Laser Anti-Missile System (Clan)',
   ]);
+  // Nor does it fire TAG, which only marks a target.
   expect(toCatalogAIUnitState(unit, hydrated).weapons).toEqual(
-    hydrated.filter((weapon) => !antiMissile.includes(weapon)),
+    hydrated.filter(
+      (weapon) =>
+        !antiMissile.includes(weapon) && !isTagDesignatorWeapon(weapon),
+    ),
   );
   expect(() => toCatalogAIUnitState(unit, [])).toThrow(
     'refusing synthetic Medium Laser fallback',

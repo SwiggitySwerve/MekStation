@@ -9,6 +9,7 @@ import {
   calculateTMM,
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
+import { attackerTorsoArcTo } from '../weaponMountFiringArc';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -26,6 +27,8 @@ export function physicalAttackCircumstances(
   | 'targetImmobile'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'attackerCriticalSlots'
+  | 'targetArcFromTorso'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -37,11 +40,17 @@ export function physicalAttackCircumstances(
       attacker.movementThisTurn,
     )?.value ?? 0);
   const attackerHasModularArmor = hasWorkingModularArmor(attacker);
-  if (!target) return { attackerMovementModifier, attackerHasModularArmor };
+  const own = {
+    attackerMovementModifier,
+    attackerHasModularArmor,
+    attackerCriticalSlots: attacker.criticalSlotManifest,
+  };
+  if (!target) return own;
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
   return {
-    attackerMovementModifier,
+    ...own,
+    targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
       (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
@@ -52,7 +61,6 @@ export function physicalAttackCircumstances(
       target.isAirborne === true ||
       (target.combatState?.kind === 'aero' &&
         target.combatState.state.airborneState === 'airborne'),
-    attackerHasModularArmor,
   };
 }
 

@@ -1,3 +1,4 @@
+import { handWeapons } from './handWeapons.test-helpers';
 import {
   ActuatorType,
   GameSide,
@@ -68,6 +69,7 @@ describe('physicalAttacks', () => {
         GameSide.Player,
         { q: 0, r: 0 },
         {
+          criticalSlotManifest: handWeapons('Sword', 'IS Wrecking Ball'),
           componentDamage: {
             ...DEFAULT_COMPONENT_DAMAGE,
             actuatorsByLocation: {
@@ -84,7 +86,6 @@ describe('physicalAttacks', () => {
       const options = getEligiblePhysicalAttacks(attacker, target, {
         attackerTonnage: 80,
         attackerPilotingSkill: 5,
-        meleeWeaponsEquipped: ['sword', 'wrecking-ball'],
       });
 
       expect(
@@ -99,9 +100,10 @@ describe('physicalAttacks', () => {
             option.attackType === 'sword' && option.limb === 'rightArm',
         )?.restrictionsFailed,
       ).toContain('MissingActuator');
+      // A wrecking ball needs no hand.
       expect(
-        options.find((option) => option.attackType === 'wrecking-ball')?.limb,
-      ).toBeUndefined();
+        options.find((option) => option.attackType === 'wrecking-ball'),
+      ).toMatchObject({ limb: 'rightArm', restrictionsFailed: [] });
     });
 
     it('disallows different-board targets across supported physical attack families', () => {

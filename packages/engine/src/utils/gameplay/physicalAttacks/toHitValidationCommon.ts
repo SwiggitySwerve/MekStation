@@ -12,7 +12,7 @@ import {
   TSM_ACTIVATION_HEAT,
   UPPER_ARM_PUNCH_MODIFIER,
 } from './constants';
-import { selectedArmActuatorDestroyed } from './restrictionLimbValidationHelpers';
+import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
 import { appendBuildModifiers } from './toHitBuildModifiers';
 import {
@@ -230,17 +230,17 @@ export function appendMeleeArmActuatorModifiers(
   modifiers: IPhysicalModifier[],
   input: IPhysicalAttackInput,
 ): void {
-  if (!meleeWeaponIsArmMounted(input.attackType)) return;
-  if (selectedArmActuatorDestroyed(input, ActuatorType.UPPER_ARM)) {
+  if (!meleeWeaponIsArmMounted(input)) return;
+  if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) {
     modifiers.push({
       name: 'Upper arm actuator destroyed',
       value: UPPER_ARM_PUNCH_MODIFIER,
       source: 'actuator',
     });
   }
-  if (selectedArmActuatorDestroyed(input, ActuatorType.LOWER_ARM)) {
+  if (selectedArmActuatorDown(input, ActuatorType.LOWER_ARM)) {
     modifiers.push({
-      name: 'Lower arm actuator destroyed',
+      name: 'Lower arm actuator missing or destroyed',
       value: LOWER_ARM_PUNCH_MODIFIER,
       source: 'actuator',
     });

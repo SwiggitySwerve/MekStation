@@ -329,129 +329,65 @@ const PhysicalDeathFromAboveCommand: ITacticalCommand = {
   },
 };
 
-const PhysicalClubCommand: ITacticalCommand = {
-  id: 'physical.club',
-  category: 'physical',
-  label: 'Club',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    const base = requireProjectedPhysicalAttack(ctx, [
-      'hatchet',
-      'sword',
-      'mace',
-      'lance',
-    ]);
-    if (!base.available) return base;
-    // Club requires a held weapon (hatchet, sword, mace, etc).
-    // Engine refuses the commit until that lands in context.
-    return { available: true };
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'hatchet' } };
-  },
-};
+/**
+ * A hand weapon's command: open only when the unit holds the weapon, and
+ * staged on the arm the projection says can swing it.
+ */
+function weaponCommand(
+  id: string,
+  attackType: PhysicalAttackType,
+  label: string,
+): ITacticalCommand {
+  const rows = (ctx: ITacticalCommandContext) =>
+    [
+      ...(ctx.targetPhysicalAttackOption
+        ? [ctx.targetPhysicalAttackOption]
+        : []),
+      ...(ctx.targetPhysicalAttackOptions ?? []),
+    ].filter((option) => option.attackType === attackType);
+  return {
+    id,
+    category: 'physical',
+    label,
+    phaseConstraints: [GamePhase.PhysicalAttack],
+    requiresConfirmation: true,
+    undoable: false,
+    targetsEnemy: true,
+    availability(ctx) {
+      const base = requireProjectedPhysicalAttack(ctx, [attackType]);
+      if (!base.available) return base;
+      const projected =
+        ctx.targetPhysicalAttackOption ?? ctx.targetPhysicalAttackOptions;
+      return projected && rows(ctx).length === 0
+        ? { available: false, reason: `No ${label} equipped.` }
+        : base;
+    },
+    commit(ctx) {
+      const limb = rows(ctx).find(isPhysicalOptionAvailable)?.limb;
+      return {
+        actionId: 'physical-attack',
+        payload: { attackType, ...(limb ? { limb } : {}) },
+      };
+    },
+  };
+}
 
-const PhysicalSwordCommand: ITacticalCommand = {
-  id: 'physical.sword',
-  category: 'physical',
-  label: 'Sword',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['sword']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'sword' } };
-  },
-};
-
-const PhysicalMaceCommand: ITacticalCommand = {
-  id: 'physical.mace',
-  category: 'physical',
-  label: 'Mace',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['mace']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'mace' } };
-  },
-};
-
-const PhysicalLanceCommand: ITacticalCommand = {
-  id: 'physical.lance',
-  category: 'physical',
-  label: 'Lance',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['lance']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'lance' } };
-  },
-};
-
-const PhysicalRetractableBladeCommand: ITacticalCommand = {
-  id: 'physical.retractable-blade',
-  category: 'physical',
-  label: 'Retractable Blade',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['retractable-blade']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'retractable-blade' },
-    };
-  },
-};
-
-const PhysicalFlailCommand: ITacticalCommand = {
-  id: 'physical.flail',
-  category: 'physical',
-  label: 'Flail',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['flail']);
-  },
-  commit() {
-    return { actionId: 'physical-attack', payload: { attackType: 'flail' } };
-  },
-};
-
-const PhysicalWreckingBallCommand: ITacticalCommand = {
-  id: 'physical.wrecking-ball',
-  category: 'physical',
-  label: 'Wrecking Ball',
-  phaseConstraints: [GamePhase.PhysicalAttack],
-  requiresConfirmation: true,
-  undoable: false,
-  targetsEnemy: true,
-  availability(ctx) {
-    return requireProjectedPhysicalAttack(ctx, ['wrecking-ball']);
-  },
-  commit() {
-    return {
-      actionId: 'physical-attack',
-      payload: { attackType: 'wrecking-ball' },
-    };
-  },
-};
+const PhysicalClubCommand = weaponCommand(
+  'physical.club',
+  'hatchet',
+  'Hatchet',
+);
+const PhysicalSwordCommand = weaponCommand('physical.sword', 'sword', 'Sword');
+const PhysicalMaceCommand = weaponCommand('physical.mace', 'mace', 'Mace');
+const PhysicalLanceCommand = weaponCommand('physical.lance', 'lance', 'Lance');
+const PhysicalRetractableBladeCommand = weaponCommand(
+  'physical.retractable-blade',
+  'retractable-blade',
+  'Retractable Blade',
+);
+const PhysicalFlailCommand = weaponCommand('physical.flail', 'flail', 'Flail');
+const PhysicalWreckingBallCommand = weaponCommand(
+  'physical.wrecking-ball',
+  'wrecking-ball',
+  'Wrecking Ball',
+);
