@@ -337,7 +337,8 @@ describe('SimulationRunner weaponAttackAMS sibling roster and reactive ammo/heat
     const standardResult = runPhaseWithResult({
       ...standardScenario,
       botPlayer: new ScriptedMultiWeaponAttackAI(['lrm-10-0', 'lrm-10-1']),
-      random: new SequenceRandom([6, 6, 4, 4, 3, 4, 6, 6, 4, 4, 3, 4]),
+      // The second launcher lands two groups, so it rolls two locations.
+      random: new SequenceRandom([6, 6, 4, 4, 3, 4, 6, 6, 4, 4, 3, 4, 3, 4]),
     });
     const standardInterceptions = standardResult.events
       .filter((e) => e.type === GameEventType.AMSInterception)

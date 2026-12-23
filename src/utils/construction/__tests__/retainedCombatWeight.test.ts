@@ -187,7 +187,8 @@ it.each([
   ['6-dark-age/experimental/Ares ARS-V1D Hephaestus', 7],
   ['5-civil-war/standard/Pariah (Septicemia) Z', 12],
   ['6-dark-age/standard/Quasimodo QSM-3D', 3],
-  ['6-dark-age/standard/Orca OC-1X', 8],
+  // Both bins of its four shared slots are mounted equipment, so none remain.
+  ['6-dark-age/standard/Orca OC-1X', 0],
   ['6-dark-age/standard/Minsk 2', 4],
   ['5-civil-war/advanced/Avatar AV1-OH', 3],
   ['2-star-league/standard/Exterminator EXT-4C', 0],
