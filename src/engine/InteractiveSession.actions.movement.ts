@@ -15,6 +15,7 @@ import {
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import { applyAirMekLandingControlPSR } from '@/utils/gameplay/airMekLandingPsr';
+import { d6RollerFromDice, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { createRuntimeMovementStateChangedEvent } from '@/utils/gameplay/gameEvents';
 import {
   attemptStandUp,
@@ -45,6 +46,7 @@ import {
 } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
+import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
 import {
@@ -243,7 +245,21 @@ export function applyInteractiveSessionMovement(
     movementCapability !== undefined &&
     getHullDownExitCost(unit, movementCapability, input.movementType) > 0;
 
-  let session = input.session;
+  const boosted = appendMovementBoosterChecks(
+    input.session,
+    {
+      unit,
+      capability: movementCapability,
+      movementType: input.movementType,
+      mpUsed: validation.mpCost,
+      heatPenalty: getHeatMovementPenalty(unit.heat),
+      optionalRules: input.session.config.optionalRules,
+    },
+    () => d6RollerFromDice(input.diceRoller ?? roll2d6),
+  );
+  if (!boosted.mayMove) return boosted.session;
+
+  let session = boosted.session;
   let standUpSucceeded: boolean | undefined;
   const standUpMode = input.standUpMode ?? 'normal';
   if (standUpAttempt) {
@@ -254,24 +270,25 @@ export function applyInteractiveSessionMovement(
       input.diceRoller,
       standUpMode,
       movementCapability,
+      input.grid,
+      (attempted) =>
+        commitFailedStandUpMovement({
+          session: attempted,
+          unitId: input.unitId,
+          from,
+          facing: unit.facing,
+          movementType: input.movementType,
+          movementCapability,
+          standUpMode,
+          pendingConversion,
+          pendingAltitudeControl,
+        }),
     );
     standUpSucceeded = session.events
       .slice(beforeStandEventCount)
       .some((event) => event.type === GameEventType.UnitStood);
 
-    if (!standUpSucceeded) {
-      return commitFailedStandUpMovement({
-        session,
-        unitId: input.unitId,
-        from,
-        facing: unit.facing,
-        movementType: input.movementType,
-        movementCapability,
-        standUpMode,
-        pendingConversion,
-        pendingAltitudeControl,
-      });
-    }
+    if (!standUpSucceeded) return session;
   }
 
   session = declareMovement(

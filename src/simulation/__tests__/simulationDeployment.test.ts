@@ -11,9 +11,9 @@ import {
   GameSide,
   type IGameState,
   type IGameCreatedPayload,
+  type IUnitFellPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 
@@ -30,10 +30,6 @@ import {
   createInitialState,
   type UnitHydrationMap,
 } from '../runner/SimulationRunnerState';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-} from '../runner/UnitHydration';
 
 const config = {
   seed: 42,
@@ -42,12 +38,10 @@ const config = {
   turnLimit: 6,
 };
 const catalog = getNodeCanonicalUnitService();
-const weapons = buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
 function roster(ref?: string): UnitHydrationMap | undefined {
   if (!ref) return undefined;
   const fullUnit = catalog.getByIdSync(ref);
   if (!fullUnit) throw new Error('Missing test construction');
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weapons);
   return new Map(
     [GameSide.Player, GameSide.Opponent].map((side) => {
       const runnerUnitId = side + '-1';
@@ -58,7 +52,6 @@ function roster(ref?: string): UnitHydrationMap | undefined {
           runnerUnitId,
           fullUnit,
           position: { q: 0, r: 0 },
-          aiWeapons,
           gunnery: 4,
           piloting: 5,
         },
@@ -176,9 +169,20 @@ it.each([undefined, 'atlas-as7-d'])(
     expect(moved).toBeGreaterThan(0);
     expect(observed.size).toBe(result.turns);
     expect(tail.at(-1)?.type).toBe(GameEventType.GameEnded);
-    expect(poses(deriveState(first.gameId, result.events))).toEqual(
-      observed.get(result.turns),
-    );
+    // A deadly fall can end the battle after the last check. It turns the
+    // unit but does not move it.
+    const last = { ...observed.get(result.turns) };
+    for (const event of tail) {
+      if (event.turn !== result.turns || event.type !== GameEventType.UnitFell)
+        continue;
+      const { newFacing, unitId } = event.payload as IUnitFellPayload;
+      last[unitId] = {
+        ...last[unitId],
+        facing: newFacing,
+        secondaryFacing: newFacing,
+      };
+    }
+    expect(poses(deriveState(first.gameId, result.events))).toEqual(last);
   },
 );
 

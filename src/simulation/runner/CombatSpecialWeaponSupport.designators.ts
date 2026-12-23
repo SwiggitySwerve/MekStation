@@ -27,12 +27,12 @@ import {
 export const SPECIAL_WEAPON_DESIGNATOR_COMBAT_SUPPORT = {
   'uac-rate-of-fire': integrated(
     'uac-rate-of-fire',
-    'UnitHydration.buildCatalogFiringModes exposes single/double Ultra AC modes and runAttackPhase expands selected modes into shots',
+    'UnitHydration.buildCatalogFiringModes exposes single/double Ultra AC modes and runAttackPhase makes one attack roll, then rolls the shots that hit on the cluster table',
     MEGAMEK_UAC_SOURCE_REFS,
   ),
   'uac-jam-on-natural-two': integrated(
     'uac-jam-on-natural-two',
-    'shouldJamOnNaturalTwo plus markWeaponJammed handles Ultra AC jam state on natural 2',
+    'autocannonJamThreshold plus markWeaponJammed jams a two-shot Ultra AC on an attack roll of 2',
     MEGAMEK_UAC_SOURCE_REFS,
   ),
   'rac-rate-of-fire': integrated(
@@ -40,9 +40,9 @@ export const SPECIAL_WEAPON_DESIGNATOR_COMBAT_SUPPORT = {
     'UnitHydration.buildCatalogFiringModes exposes Rotary AC rate-of-fire modes and AIWeaponModeSelector can select them',
     MEGAMEK_RAC_SOURCE_REFS,
   ),
-  'rac-jam-on-natural-two': integrated(
-    'rac-jam-on-natural-two',
-    'shouldJamOnNaturalTwo plus markWeaponJammed handles Rotary AC jam state on natural 2',
+  'rac-jam-by-rate-of-fire': integrated(
+    'rac-jam-by-rate-of-fire',
+    'autocannonJamThreshold plus markWeaponJammed jams a Rotary AC on 2 at 2-3 shots, 3 or less at 4-5 and 4 or less at 6; one shot never jams',
     MEGAMEK_RAC_SOURCE_REFS,
   ),
   'lbx-slug-cluster-modes': integrated(

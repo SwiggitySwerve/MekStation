@@ -45,6 +45,7 @@ interface IWeaponHitCommonOptions {
   weaponId: string;
   weapon: IWeapon;
   ammoWeaponType?: string;
+  ammoSpent?: boolean;
   projectileCount?: number;
   attackRoll: number;
   toHitNumber: number;
@@ -208,6 +209,7 @@ function resolvePartialCoverLegHit(
     attackerId: options.unitId,
     weapon: options.weapon,
     ammoWeaponType: options.ammoWeaponType,
+    ammoSpent: options.ammoSpent,
   });
 }
 
@@ -394,5 +396,6 @@ function consumeHitAmmo(
     attackerId: options.unitId,
     weapon: options.weapon,
     ammoWeaponType: options.ammoWeaponType,
+    ammoSpent: options.ammoSpent,
   });
 }

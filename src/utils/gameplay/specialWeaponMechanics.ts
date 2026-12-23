@@ -2,8 +2,6 @@
  * Special Weapon Mechanics Module (Facade)
  *
  * Implements BattleTech special weapon resolution:
- * - Ultra AC: 2 independent shots, jam on natural 2
- * - Rotary AC: 1-6 shots selected by pilot, jam on natural 2
  * - LB-X: slug (standard) vs cluster (cluster table, -1 to-hit) modes
  * - AMS: Reduce incoming missile cluster hits
  * - Artemis IV/V: +2/+3 cluster table roll bonus

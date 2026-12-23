@@ -147,13 +147,21 @@ describe('Combat Quirks', () => {
     expect(mod!.value).toBe(-1);
   });
 
-  it('Multi-Trac: no effect on non-front-arc secondary', () => {
+  it('Multi-Trac: cancels the side arc penalty but not the rear arc one', () => {
     const mod = calculateMultiTracModifier(
       [UNIT_QUIRK_IDS.MULTI_TRAC],
       true,
       false,
     );
-    expect(mod).toBeNull();
+    expect(mod?.value).toBe(-2);
+    expect(
+      calculateMultiTracModifier(
+        [UNIT_QUIRK_IDS.MULTI_TRAC],
+        true,
+        false,
+        true,
+      ),
+    ).toBeNull();
   });
 
   it('Multi-Trac: no effect on primary target', () => {

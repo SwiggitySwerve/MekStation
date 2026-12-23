@@ -159,6 +159,59 @@ it('applies encoded represented minefield damage level without promoting minefie
   ).toBeUndefined();
 });
 
+it('rolls the neural feedback of a mine from the battle dice', () => {
+  const source = { q: 0, r: 0 };
+  const target = { q: 1, r: 0 };
+  const unit = createMinimalUnitState('player-1', GameSide.Player, source);
+  const enter = (unseeded: number) => {
+    const random = jest.spyOn(Math, 'random').mockReturnValue(unseeded);
+    const next = applyMovementMinefieldEffects({
+      currentState: {
+        gameId: 'runner-mine-neural-feedback',
+        status: GameStatus.Active,
+        turn: 1,
+        phase: GamePhase.Movement,
+        activationIndex: 0,
+        units: {
+          'player-1': {
+            ...unit,
+            abilities: ['vdni'],
+            armor: { ...unit.armor, left_leg: 0, right_leg: 0 },
+          },
+        },
+        minefields: {
+          [coordToKey(target)]: {
+            type: 'conventional',
+            damagePerLeg: 2,
+            source: 'scenario',
+          },
+        },
+        turnEvents: [],
+      },
+      events: [],
+      gameId: 'runner-mine-neural-feedback',
+      grid: setTerrain(createMinimalGrid(3), target, TerrainType.Clear),
+      unitId: 'player-1',
+      steps: [
+        {
+          kind: 'forward',
+          index: 0,
+          from: source,
+          to: target,
+          terrainEntered: TerrainType.Clear,
+        },
+      ],
+      d6Roller: () => 6,
+    });
+    random.mockRestore();
+    return next.units['player-1'].pilotWounds;
+  };
+
+  // Both legs take structure damage and 12 is a feedback wound each time,
+  // whatever the unseeded generator would have said.
+  expect([enter(0), enter(0.99)]).toEqual([2, 2]);
+});
+
 it('applies represented battle-wide minefield state damage from coordinate entries', () => {
   const source = { q: 0, r: 0 };
   const target = { q: 1, r: 0 };

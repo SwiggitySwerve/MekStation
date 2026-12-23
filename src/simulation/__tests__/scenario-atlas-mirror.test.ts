@@ -42,21 +42,12 @@ import {
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
 } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import { ISimulationConfig, ISimulationResult } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  type IHydratedUnitData,
-} from '../runner/UnitHydration';
+import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 /**
  * Build the canonical 1v1 Atlas-vs-Atlas hydration map. Mirrors
@@ -70,15 +61,12 @@ async function buildAtlasMirrorHydration(): Promise<
   const atlas = await service.getById('atlas-as7-d');
   if (!atlas) throw new Error('Atlas catalog miss');
 
-  const aiWeapons = hydrateAIWeaponsFromFullUnit(atlas, weaponLookup);
-
   const map = new Map<string, IHydratedUnitData>();
   map.set('player-1', {
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: atlas,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   });
@@ -87,7 +75,6 @@ async function buildAtlasMirrorHydration(): Promise<
     side: GameSide.Opponent,
     position: { q: 0, r: 0 },
     fullUnit: atlas,
-    aiWeapons,
     gunnery: 4,
     piloting: 5,
   });

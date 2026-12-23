@@ -196,6 +196,7 @@ export function projectMechEquipment(
     | 'gyroType'
     | 'cockpitType'
     | 'armActuators'
+    | 'tonnage'
   >,
   dependencies: MechEquipmentDependencies,
 ): EquipmentValidationData {
@@ -212,6 +213,7 @@ export function projectMechEquipment(
       state.gyroType,
       state.armActuators,
       state.cockpitType,
+      state.tonnage,
     ),
   };
 }

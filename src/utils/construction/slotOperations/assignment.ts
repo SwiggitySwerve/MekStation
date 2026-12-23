@@ -48,9 +48,21 @@ function createLocationAssignments(
     (_, index) => index,
   ).filter((index) => !fixedSlots.has(index));
   const assignments: SlotAssignment[] = [];
+  // Ammunition bins that share a superheavy slot move as one.
+  const movedTo = new Map<number, readonly number[]>();
 
   for (const item of locationEquipment) {
     if (isFixedOmniEquipment(isOmni, item)) continue;
+    const [previous] = item.slots ?? [];
+    const shared = previous !== undefined ? movedTo.get(previous) : undefined;
+    if (shared) {
+      assignments.push({
+        instanceId: item.instanceId,
+        location,
+        slots: [...shared],
+      });
+      continue;
+    }
     if (item.criticalSlots === 0) {
       assignments.push({ instanceId: item.instanceId, location, slots: [] });
       continue;
@@ -70,6 +82,8 @@ function createLocationAssignments(
       { length: item.criticalSlots },
       (_, offset) => start + offset,
     );
+    if (previous !== undefined && slots.length === 1)
+      movedTo.set(previous, slots);
     const occupied = new Set(slots);
     emptySlots = emptySlots.filter((index) => !occupied.has(index));
     assignments.push({ instanceId: item.instanceId, location, slots });

@@ -4,6 +4,8 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatProjectionInput } from '@/utils/gameplay/combatProjection.types';
 
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+
 import { ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON } from '../../indirectFire';
 import { referenceDeriveCombatRangeHexes } from './rangeHex.reference';
 
@@ -135,16 +137,18 @@ function trajectoryExpectation(
   // The frozen caller omits the attacker id when explaining the rejection.
   // The synthetic Guardian suite is on the tagged target. This supplies the
   // same detail as the original fixture's explicit ecmProtected marker.
-  const suite = input.combatState?.electronicWarfare?.ecmSuites[0];
+  const suite = electronicWarfareFromUnits(input.combatState?.units ?? {})
+    .ecmSuites[0];
+  const suiteUnitId = suite?.entityId.split(':')[0] ?? '';
   if (
     input.weapons.length === 1 &&
     input.weapons[0].id === 'semi-guided-lrm-15' &&
-    suite?.entityId === 'indirect-target' &&
+    suiteUnitId === 'indirect-target' &&
     suite.type === 'guardian' &&
     suite.mode === 'ecm' &&
     suite.operational &&
-    input.combatState?.units[suite.entityId]?.tagDesignated &&
-    frozen.visibleTargetUnitIds.includes(suite.entityId) &&
+    input.combatState?.units[suiteUnitId]?.tagDesignated &&
+    frozen.visibleTargetUnitIds.includes(suiteUnitId) &&
     frozen.attackInvalidReason === 'NoLineOfSight' &&
     !frozen.indirectFireUnavailableReason
   ) {

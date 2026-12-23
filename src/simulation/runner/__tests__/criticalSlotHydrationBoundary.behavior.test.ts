@@ -1,26 +1,20 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { CriticalSlotComponentType } from '@/utils/gameplay/criticalHitResolution';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
   CATALOG_CRITICAL_SLOT_HYDRATION_GAPS,
   CRITICAL_SLOT_HYDRATION_COMBAT_SUPPORT,
 } from '../CombatCriticalSlotHydrationSupport';
+import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
-  buildWeaponLookupFromCatalogFiles,
-  createHydratedUnitState,
   hydrateCASEProtectionFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
-  hydrateAIWeaponsFromFullUnit,
 } from '../UnitHydration';
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 function manifestComponentTypes(): readonly CriticalSlotComponentType[] {
   return Array.from(
@@ -39,19 +33,18 @@ describe('catalog critical-slot hydration boundary', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+    const aiWeapons = adaptUnitFromData(fullUnit).weapons;
     expect(aiWeapons).toHaveLength(7);
     expect(aiWeapons.some((weapon) => weapon.ammoPerTon > 0)).toBe(true);
 
-    const unitState = createHydratedUnitState({
+    const unitState = runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons,
       gunnery: 4,
       piloting: 5,
-    });
+    }).state;
 
     expect(unitState.heatSinks).toBe(20);
     expect(Object.keys(unitState.ammoState ?? {})).toHaveLength(5);
@@ -92,15 +85,12 @@ describe('catalog critical-slot hydration boundary', () => {
         isExplosive: true,
       },
     });
-    expect(
-      (unitState as unknown as Record<string, unknown>).criticalSlotManifest,
-    ).toBeUndefined();
-
     const manifest = hydrateCriticalSlotManifestFromFullUnit(
       fullUnit,
       aiWeapons,
     );
     expect(manifest).toBeDefined();
+    expect(unitState.criticalSlotManifest).toEqual(manifest);
     if (!manifest) return;
 
     expect(
@@ -172,15 +162,14 @@ describe('catalog critical-slot hydration boundary', () => {
       right_torso: 'case',
     });
 
-    const unitState = createHydratedUnitState({
+    const unitState = runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons: [],
       gunnery: 4,
       piloting: 5,
-    });
+    }).state;
 
     expect(unitState.caseProtection).toEqual({
       left_torso: 'case',
@@ -194,9 +183,9 @@ describe('catalog critical-slot hydration boundary', () => {
     expect(fullUnit).not.toBeNull();
     if (!fullUnit) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
-    const plasmaCannon = aiWeapons.find((weapon) =>
-      weapon.id.startsWith('clan-plasma-cannon-'),
+    const aiWeapons = adaptUnitFromData(fullUnit).weapons;
+    const plasmaCannon = aiWeapons.find(
+      (weapon) => weapon.ammoWeaponType === 'clan-plasma-cannon',
     );
     expect(plasmaCannon).toMatchObject({
       name: 'Plasma Cannon (Clan)',
@@ -204,15 +193,14 @@ describe('catalog critical-slot hydration boundary', () => {
       location: 'RIGHT_ARM',
     });
 
-    const unitState = createHydratedUnitState({
+    const unitState = runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
-      aiWeapons,
       gunnery: 4,
       piloting: 5,
-    });
+    }).state;
 
     expect(unitState.ammoState).toMatchObject({
       'right_arm-5-clan-plasma-cannon-ammo': {

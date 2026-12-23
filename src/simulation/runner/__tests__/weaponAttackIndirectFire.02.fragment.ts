@@ -166,6 +166,32 @@ it('emits Forward Observer event when a walking spotter cancels the walked penal
   });
 });
 
+it.each([
+  [MovementType.Run, 3],
+  [MovementType.Jump, 4],
+] as const)(
+  'fires through a spotter that used %s movement and records its penalty',
+  (movementThisTurn, toHitPenalty) => {
+    const { state, weaponsByUnit } = buildScenario({ includeSpotter: true });
+    state.units['player-2'] = { ...state.units['player-2'], movementThisTurn };
+
+    const events = runPhase({ state, weaponsByUnit, grid: makeBlockedGrid() });
+
+    const declared = events.find(
+      (e) =>
+        e.type === GameEventType.AttackDeclared &&
+        (e.payload as IAttackDeclaredPayload).attackerId === 'player-1',
+    )?.payload as IAttackDeclaredPayload | undefined;
+    expect(
+      declared?.modifiers.find((m) => m.name === 'Indirect fire'),
+    ).toMatchObject({ value: toHitPenalty });
+    expect(
+      events.find((e) => e.type === GameEventType.IndirectFireSpotterSelected)
+        ?.payload,
+    ).toMatchObject({ spotterId: 'player-2', toHitPenalty });
+  },
+);
+
 it('applies Comm Implant spotter relief to runner indirect-fire penalty math', () => {
   const { state, weaponsByUnit } = buildScenario({ includeSpotter: true });
   state.units['player-2'] = {

@@ -31,7 +31,10 @@ export {
   deriveIndirectFireUnavailableReason,
 } from './combatProjection.indirectFire';
 import { minimumRangeForWeapons } from './combatProjection.targeting';
-import { getECMProtectedFlag } from './electronicWarfare';
+import {
+  getECMProtectedFlag,
+  electronicWarfareFromUnits,
+} from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { isSemiGuidedLRM } from './specialWeaponMechanics';
@@ -80,7 +83,6 @@ interface IToHitProjectionResult {
 
 type UnitState = IGameState['units'][string];
 type VolleyResult = ReturnType<typeof calculateVolleyToHit>;
-type EcmAwareUnitState = UnitState & { readonly ecmProtected?: boolean };
 
 interface IResolvedProjectionInput extends IToHitProjectionInput {
   readonly combatState: IGameState;
@@ -196,20 +198,16 @@ function targetEcmProtectedForProjection({
 }: Pick<
   IResolvedProjectionInput,
   'attacker' | 'attackerUnit' | 'combatState' | 'targetUnit' | 'targetUnitId'
->): boolean | undefined {
-  if (combatState.electronicWarfare) {
-    return getECMProtectedFlag(
-      attackerUnit.position,
-      attackerUnit.side as string,
-      attacker.unitId,
-      targetUnit.position,
-      targetUnit.side as string,
-      targetUnitId,
-      combatState.electronicWarfare,
-    );
-  }
-
-  return (targetUnit as EcmAwareUnitState).ecmProtected;
+>): boolean {
+  return getECMProtectedFlag(
+    attackerUnit.position,
+    attackerUnit.side as string,
+    attacker.unitId,
+    targetUnit.position,
+    targetUnit.side as string,
+    targetUnitId,
+    electronicWarfareFromUnits(combatState.units),
+  );
 }
 
 function buildProjectionSemiGuidedTagContext(

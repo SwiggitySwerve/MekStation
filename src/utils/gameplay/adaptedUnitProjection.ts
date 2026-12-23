@@ -13,6 +13,7 @@ export type IAdaptedMovementFacts = Pick<
   | 'walkMP'
   | 'runMP'
   | 'jumpMP'
+  | 'hardenedLegArmor'
   | 'movementMode'
   | 'movementHeatProfile'
   | 'movementTerrainProfile'
@@ -45,6 +46,7 @@ export function toMovementCapability(
   };
   return {
     ...capability,
+    ...(adapted.hardenedLegArmor ? { hardenedLegArmor: true } : {}),
     ...(adapted.movementMode ? { movementMode: adapted.movementMode } : {}),
     ...(adapted.movementHeatProfile
       ? { movementHeatProfile: adapted.movementHeatProfile }

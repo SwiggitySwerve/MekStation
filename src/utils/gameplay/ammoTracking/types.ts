@@ -50,10 +50,6 @@ export interface IAmmoExplosionResult {
   readonly location: string;
   /** CASE protection level at location */
   readonly caseProtection: CASEProtectionLevel;
-  /** Damage that transfers to adjacent locations */
-  readonly transferDamage: number;
-  /** Whether pilot takes damage */
-  readonly pilotDamage: number;
   /** Whether the bin was destroyed */
   readonly binDestroyed: boolean;
   /** Updated ammo state with bin marked as destroyed */
@@ -62,20 +58,4 @@ export interface IAmmoExplosionResult {
   readonly binId: string;
   /** Weapon type of exploded ammo */
   readonly weaponType: string;
-}
-
-/**
- * Result of a Gauss rifle explosion.
- */
-export interface IGaussExplosionResult {
-  /** Always 20 damage */
-  readonly totalDamage: number;
-  /** Location of the Gauss rifle */
-  readonly location: string;
-  /** Whether CASE limits the explosion */
-  readonly caseProtection: CASEProtectionLevel;
-  /** Damage transferred */
-  readonly transferDamage: number;
-  /** Pilot damage */
-  readonly pilotDamage: number;
 }

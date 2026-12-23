@@ -140,7 +140,9 @@ export function CriticalSlotsTab({
         equipmentNames={[
           ...locations.flatMap((location) =>
             getLocationData(location).slots.flatMap((slot) =>
-              slot.type === 'equipment' && slot.name ? [slot.name] : [],
+              [slot, slot.secondary].flatMap((half) =>
+                half?.type === 'equipment' && half.name ? [half.name] : [],
+              ),
             ),
           ),
           ...unassignedEquipment.map((item) => item.name),
@@ -169,7 +171,7 @@ export function CriticalSlotsTab({
         }}
         notice={
           isSuperheavy
-            ? 'Shared-slot pairing is not supported by this editor. Place equipment in separate empty slots.'
+            ? 'Ammunition that shares a slot stays together, but this editor cannot pair more. Place equipment in separate empty slots.'
             : undefined
         }
       />
@@ -183,8 +185,8 @@ export function CriticalSlotsTab({
 
       {isSuperheavy && !workbench && (
         <p className="text-text-theme-secondary px-4 py-2 text-sm">
-          Shared-slot pairing is not supported by this editor. Place equipment
-          in separate empty slots.
+          Ammunition that shares a slot stays together, but this editor cannot
+          pair more. Place equipment in separate empty slots.
         </p>
       )}
       {placementIssues.length > 0 && !workbench && (

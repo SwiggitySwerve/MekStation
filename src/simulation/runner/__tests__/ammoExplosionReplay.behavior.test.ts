@@ -12,7 +12,6 @@ import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import { applyHeatInducedAmmoExplosions } from '../phases/heatAmmoExplosions';
 import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import { buildDamageState } from '../SimulationRunnerState';
 import { createUnit, makeMinimalState } from './heatEvents.test-helpers';
 
 const targetId = 'opponent-1';
@@ -82,11 +81,7 @@ function explodeCritical(
     gameId: state.gameId,
     unitId: 'player-1',
     targetId,
-    damageResult: {
-      state: buildDamageState(state.units[targetId]),
-      result: { locationDamages: [], criticalHits: [], unitDestroyed: false },
-      criticalEvents,
-    },
+    damageResult: { criticalEvents },
     d6Roller: () => 6,
     critUnitDestroyed: false,
     critDestructionCause: undefined,

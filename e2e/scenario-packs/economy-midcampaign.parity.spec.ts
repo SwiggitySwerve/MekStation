@@ -33,14 +33,14 @@ test.describe(
 
       // Balance (design D9: "the route-rendered economy surfaces agree with
       // the mint-time invariant summary" — the payload's committed
-      // `body.finances.balance` is `1299600` C-bills: starting 1,000,000 +
-      // the paid contract's 300,000 closure payout - two 200 C-bill daily
+      // `body.finances.balance` is `1449600` C-bills: starting 1,000,000 +
+      // the paid contract's 450,000 closure payout - two 200 C-bill daily
       // salary postings).
       await expect(page.getByTestId('finances-balance')).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.getByTestId('finances-balance')).toContainText(
-        '1,299,600.00 C-bills',
+        '1,449,600.00 C-bills',
       );
 
       // Mixed transaction types (design D6: "≥1 contract paid, mixed-type
@@ -55,11 +55,10 @@ test.describe(
 
       // Contract status (design D9's invariant summary includes
       // `contractStatuses`) — the mint's committed provenance records the
-      // fixture's single contract closed `Failed` (the fixture's
-      // deterministic seed/combat outcome), still paying its (nonzero)
-      // failurePayment — proving "a contract paid" never implies "a
-      // contract won".
-      await expect(ledger).toContainText('Failed');
+      // fixture's single contract closed `Partial Success` (its battle is a
+      // turn-limit draw), paying its partial payment — proving "a contract
+      // paid" never implies "a contract won".
+      await expect(ledger).toContainText('Partial Success');
     });
   },
 );

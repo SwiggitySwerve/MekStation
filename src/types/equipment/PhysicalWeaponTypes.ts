@@ -44,14 +44,6 @@ export interface IPhysicalWeapon extends Pick<
   readonly tonnageDivisor?: number;
   /** For fixed: exact weight */
   readonly fixedWeight?: number;
-  /** Damage formula type */
-  readonly damageFormula: 'tonnage_divisor' | 'tonnage_divisor_plus' | 'fixed';
-  /** Damage divisor */
-  readonly damageDivisor?: number;
-  /** Damage bonus (for tonnage_divisor_plus) */
-  readonly damageBonus?: number;
-  /** Fixed damage */
-  readonly fixedDamage?: number;
   /** Critical slots per weapon */
   readonly criticalSlots: number;
   /** Requires lower arm actuator */
@@ -73,8 +65,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.STANDARD,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 15,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 5,
     criticalSlots: 0, // Calculated: 1 per 15 tons
     requiresLowerArm: true,
     requiresHand: true,
@@ -88,9 +78,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.STANDARD,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 15,
-    damageFormula: 'tonnage_divisor_plus',
-    damageDivisor: 10,
-    damageBonus: 1,
     criticalSlots: 0, // Calculated
     requiresLowerArm: true,
     requiresHand: true,
@@ -104,8 +91,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.EXPERIMENTAL,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 15,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 7,
     criticalSlots: 0,
     requiresLowerArm: true,
     requiresHand: false, // Replaces hand
@@ -119,8 +104,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.ADVANCED,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 10,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 4,
     criticalSlots: 0,
     requiresLowerArm: true,
     requiresHand: true,
@@ -134,8 +117,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.ADVANCED,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 20,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 5, // Double when charging
     criticalSlots: 0,
     requiresLowerArm: true,
     requiresHand: true,
@@ -149,9 +130,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.EXPERIMENTAL,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 15,
-    damageFormula: 'tonnage_divisor_plus',
-    damageDivisor: 5,
-    damageBonus: 0, // Adds to standard kick damage
     criticalSlots: 0,
     requiresLowerArm: false, // Leg mount
     requiresHand: false,
@@ -165,8 +143,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.ADVANCED,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 20,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 10,
     criticalSlots: 0,
     requiresLowerArm: true,
     requiresHand: false, // Can use with no hand
@@ -180,8 +156,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.ADVANCED,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 10,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 4,
     criticalSlots: 0,
     requiresLowerArm: true,
     requiresHand: true,
@@ -195,8 +169,6 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
     rulesLevel: RulesLevel.ADVANCED,
     weightFormula: 'tonnage_divisor',
     tonnageDivisor: 10,
-    damageFormula: 'tonnage_divisor',
-    damageDivisor: 5,
     criticalSlots: 0,
     requiresLowerArm: false, // Mounted on torso
     requiresHand: false,
@@ -255,29 +227,6 @@ export function calculatePhysicalWeaponWeight(
   }
 
   return Math.ceil(mechTonnage / (def.tonnageDivisor ?? 15));
-}
-
-/**
- * Calculate physical weapon damage
- */
-export function calculatePhysicalWeaponDamage(
-  type: PhysicalWeaponType,
-  mechTonnage: number,
-): number {
-  const def = getPhysicalWeaponDefinition(type);
-  if (!def) return 0;
-
-  if (def.damageFormula === 'fixed') {
-    return def.fixedDamage ?? 0;
-  }
-
-  const baseDamage = Math.floor(mechTonnage / (def.damageDivisor ?? 5));
-
-  if (def.damageFormula === 'tonnage_divisor_plus') {
-    return baseDamage + (def.damageBonus ?? 0);
-  }
-
-  return baseDamage;
 }
 
 /**

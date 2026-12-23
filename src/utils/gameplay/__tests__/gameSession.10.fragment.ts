@@ -141,26 +141,27 @@ describe('rollInitiative', () => {
       ...session,
       currentState: {
         ...session.currentState,
-        electronicWarfare: {
-          ecmSuites: [
-            {
-              type: 'guardian',
-              mode: 'ecm',
-              operational: true,
-              entityId: 'opponent-1:guardian:0',
-              teamId: GameSide.Opponent,
-              position: { ...playerOnePosition },
-            },
-            {
-              type: 'guardian',
-              mode: 'ecm',
-              operational: true,
-              entityId: 'player-1:guardian:0',
-              teamId: GameSide.Player,
-              position: { ...playerOnePosition },
-            },
-          ],
-          activeProbes: [],
+        units: {
+          ...session.currentState.units,
+          'opponent-1': {
+            ...session.currentState.units['opponent-1'],
+            position: { ...playerOnePosition },
+            ecmSuites: [
+              {
+                type: 'guardian' as const,
+                sourceEquipmentId: 'ISGuardianECMSuite',
+              },
+            ],
+          },
+          'player-1': {
+            ...session.currentState.units['player-1'],
+            ecmSuites: [
+              {
+                type: 'guardian' as const,
+                sourceEquipmentId: 'ISGuardianECMSuite',
+              },
+            ],
+          },
         },
       },
     };

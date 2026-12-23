@@ -5,8 +5,8 @@
 import type { UnitData, ValidationResult } from '../validate-bv-types';
 
 import {
-  EngineType,
-  getEngineDefinition,
+  getEngineSideTorsoSlots,
+  isXXLEngineType,
 } from '../../../types/construction/EngineType';
 import { isBimodalLAM } from '../../../types/construction/lamConfig';
 import {
@@ -119,6 +119,7 @@ export function calculateUnitBV(
     caseLocations: cs.caseLocs,
     caseIILocations: cs.caseIILocs,
     engineType,
+    isSuperheavy: setup.unitIsSuperheavy,
     isQuad: effectiveConfig?.toLowerCase() === 'quad',
   });
 
@@ -128,8 +129,10 @@ export function calculateUnitBV(
   let blueShieldExplosivePenalty = 0;
   if (cs.hasBlueShield) {
     const isClan = hasClanChassis(unit, unitId);
-    const engineDef = getEngineDefinition(engineType);
-    const sideTorsoSlots = engineDef?.sideTorsoSlots ?? 0;
+    const sideTorsoSlots = getEngineSideTorsoSlots(
+      engineType,
+      setup.unitIsSuperheavy,
+    );
     const bodyLocs: MechLocation[] = ['CT', 'RT', 'LT', 'RA', 'LA', 'RL', 'LL'];
     for (const loc of bodyLocs) {
       // CASE II protects fully
@@ -356,7 +359,7 @@ export function calculateUnitBV(
       offensiveEquipmentBV: offensiveEquipBV,
       hasImprovedJJ: cs.hasImprovedJJ,
       hasPrototypeIJJ: cs.hasPrototypeIJJ,
-      isXXLEngine: engineType === EngineType.XXL,
+      isXXLEngine: isXXLEngineType(engineType),
       engineType,
       coolantPods: cs.coolantPods,
       heatSinkCount: effectiveHSCount,

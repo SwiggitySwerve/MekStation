@@ -64,7 +64,7 @@ export const DAMAGE_RESOLUTION_COMBAT_SUPPORT = {
   ),
   'case-ammo-explosion-containment': integrated(
     'case-ammo-explosion-containment',
-    'UnitHydration and IGameUnit setup project CASE, CASE-P/prototype CASE, and CASE II into per-location combat state; heat, crit, and event-sourced heat cookoffs emit caseProtection, route explosion damage directly to internal structure, blow out rear armor for surviving protected torso locations, and cap protected damage before transfer can occur',
+    'UnitHydration and IGameUnit setup project CASE, CASE-P/prototype CASE, and CASE II into per-location combat state; heat, crit, and event-sourced heat cookoffs emit caseProtection, and share resolveExplosionDamage: damage goes directly to internal structure and rolls for criticals, CASE stops the transfer, and CASE II blows off armor for the damage less one and prevents criticals on 8+',
     MEGAMEK_CASE_AMMO_EXPLOSION_SOURCE_REFS,
   ),
   'destruction-cause-state-persistence': integrated(

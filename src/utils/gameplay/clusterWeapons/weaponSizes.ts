@@ -32,16 +32,6 @@ export const CLUSTER_WEAPON_SIZES: Readonly<Record<string, number>> = {
   'atm-9': 9,
   'atm-12': 12,
 
-  // Rotary AC (special - multiple shots)
-  'rac-2': 6, // Max 6 shots
-  'rac-5': 6,
-
-  // Ultra AC (special - 2 shots)
-  'uac-2': 2,
-  'uac-5': 2,
-  'uac-10': 2,
-  'uac-20': 2,
-
   // LB-X AC (cluster mode)
   'lb-2-x': 2,
   'lb-5-x': 5,

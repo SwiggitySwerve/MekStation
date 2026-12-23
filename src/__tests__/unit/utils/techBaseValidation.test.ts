@@ -186,7 +186,7 @@ describe('techBaseValidation', () => {
       expect(clanEngines).toEqual([
         EngineType.STANDARD,
         EngineType.XL_CLAN,
-        EngineType.XXL,
+        EngineType.XXL_CLAN,
         EngineType.COMPACT,
       ]);
     });

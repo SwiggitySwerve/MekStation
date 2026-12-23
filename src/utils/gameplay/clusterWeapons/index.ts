@@ -29,10 +29,18 @@ export {
 } from './resolution';
 
 // Total launcher damage to landed-projectile damage
-export { damageForProjectiles } from './projectileDamage';
+export {
+  damageForProjectiles,
+  projectileDamageGroups,
+} from './projectileDamage';
 
 // Missile rack identification shared by firing side and previews
-export { isMissileClusterWeapon, missileRackSize } from './missileRack';
+export {
+  clusterRackSize,
+  isMissileClusterWeapon,
+  missileRackSize,
+  weaponClusterModifier,
+} from './missileRack';
 
 // Streak weapons
 export { isStreakWeapon, resolveStreakAttack } from './streak';

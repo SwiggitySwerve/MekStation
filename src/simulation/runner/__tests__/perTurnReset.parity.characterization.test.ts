@@ -82,6 +82,7 @@ const TRANSIENT_DIRT: Partial<IUnitGameState> = {
   isEvading: true,
   evasionBonus: 1,
   activeMASC: true,
+  mascUsedThisTurn: true,
   weaponsFiredThisTurn: ['w1'],
   pendingPSRs: [QUEUED_PSR],
   damageThisPhase: 15,
@@ -128,6 +129,7 @@ const AGREEING_FIELDS: readonly (keyof IUnitGameState)[] = [
   'isEvading',
   'evasionBonus',
   'activeMASC',
+  'mascUsedThisTurn',
   'mascTurnsUsed',
   'mascFailureLevelIncreasedLastTurn',
   'weaponsFiredThisTurn',
@@ -229,6 +231,7 @@ describe('per-turn reset parity: runner resetTurnState vs reducer boundary', () 
           sprintedThisTurn: false,
           isEvading: false,
           activeMASC: false,
+          mascUsedThisTurn: false,
           weaponsFiredThisTurn: [],
           pendingPSRs: [],
           damageThisPhase: 0,
@@ -242,7 +245,7 @@ describe('per-turn reset parity: runner resetTurnState vs reducer boundary', () 
 
   it('advances the MASC and EMP-shutdown counters once per boundary on both paths', () => {
     const [turn2, turn3] = SNAPSHOTS;
-    // mascTurnsUsed 1 -> 2 -> 3 (active both turns); empShutdownTurns 3 -> 2 -> 1.
+    // mascTurnsUsed 1 -> 2 -> 3 (used both turns); empShutdownTurns 3 -> 2 -> 1.
     expect(turn2.runner.mascTurnsUsed).toBe(2);
     expect(turn3.runner.mascTurnsUsed).toBe(3);
     expect(turn2.reducer.empShutdownTurns).toBe(2);

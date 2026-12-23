@@ -1,6 +1,11 @@
 import type { IGameState, IINarcPodState } from '@/types/gameplay';
 
-import { ECM_RADIUS, getECMProtectedFlag } from './electronicWarfare';
+import {
+  ECM_RADIUS,
+  getECMProtectedFlag,
+  electronicWarfareFromUnits,
+  resolveECMStatus,
+} from './electronicWarfare';
 import { hexDistance } from './hexMath';
 import { hasLowProfile } from './quirkModifiers';
 import { getClusterHitterBonus } from './spaModifiers';
@@ -13,21 +18,16 @@ export function isAttackerStealthArmorActive(
   attacker: IGameState['units'][string],
   state: IGameState,
 ): boolean {
-  if (
-    attacker.hasStealthArmor !== true ||
-    attacker.shutdown === true ||
-    !state.electronicWarfare
-  ) {
+  if (attacker.hasStealthArmor !== true || attacker.shutdown === true) {
     return false;
   }
 
-  return state.electronicWarfare.ecmSuites.some(
+  return electronicWarfareFromUnits(state.units).ecmSuites.some(
     (suite) =>
       suite.teamId === attacker.side &&
       suite.mode === 'ecm' &&
       suite.operational &&
-      (suite.entityId === attacker.id ||
-        suite.entityId.startsWith(`${attacker.id}:`)) &&
+      suite.entityId.startsWith(`${attacker.id}:`) &&
       hexDistance(attacker.position, suite.position) <= ECM_RADIUS,
   );
 }
@@ -80,24 +80,34 @@ export function missileShotContext(
 ): IMissileShotContext {
   const attacker = state.units[attackerId];
   const target = state.units[targetId];
-  const targetEcmProtected = state.electronicWarfare
-    ? getECMProtectedFlag(
-        attacker.position,
-        attacker.side,
-        attackerId,
-        target.position,
-        target.side,
-        targetId,
-        state.electronicWarfare,
-      )
-    : undefined;
+  const ew = electronicWarfareFromUnits(state.units);
+  const targetEcmProtected = getECMProtectedFlag(
+    attacker.position,
+    attacker.side,
+    attackerId,
+    target.position,
+    target.side,
+    targetId,
+    ew,
+  );
+  // Narc asks about the target's hex alone (MissileWeaponHandler.java:224);
+  // Artemis and ATM also lose out when enemy ECM covers the shooter
+  // (MissileWeaponHandler.java:141, LRMHandler.java:244, MegaMek 48fcb2f64a1b).
+  const attackerEcmAffected = resolveECMStatus(
+    attacker.position,
+    attacker.side,
+    attackerId,
+    ew,
+  ).ecmDisrupted;
   return {
     attackerTeamId: attacker.side,
     targetNarcedBy: target.narcedBy,
     targetINarcedBy: iNarcHomingTeams(target),
     targetEcmProtected,
     flightPathEcmAffected:
-      targetEcmProtected === true || isFlightPathAffectedByINarcECM(attacker),
+      targetEcmProtected ||
+      attackerEcmAffected ||
+      isFlightPathAffectedByINarcECM(attacker),
     attackerStealthActive: isAttackerStealthArmorActive(attacker, state),
     targetLowProfile: hasLowProfile(target.unitQuirks ?? []),
     attackRoll,

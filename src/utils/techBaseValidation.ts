@@ -17,6 +17,7 @@
  */
 
 import { ISelectionMemory } from '@/stores/unitState';
+import { resolveXXLEngineSide } from '@/types/construction/EngineType';
 import {
   IComponentTechBases,
   TechBaseMode,
@@ -116,6 +117,11 @@ export function getFullyValidatedSelections(
 ): ComponentSelections {
   const { engine, gyro, structure, cockpit, heatSink, armor } =
     COMPONENT_VALIDATORS;
+  // Both sides build an XXL, so the choice survives a side change.
+  const engineType = resolveXXLEngineSide(
+    currentSelections.engineType,
+    componentTechBases.engine,
+  );
 
   if (mode === TechBaseMode.MIXED) {
     // MegaMek 48fcb2f64 TestEntity.java:1266-1269,1320-1323,1346-1349,
@@ -124,7 +130,7 @@ export function getFullyValidatedSelections(
     return {
       engineType: getMixedSelection(
         engine,
-        currentSelections.engineType,
+        engineType,
         componentTechBases.engine,
       ),
       gyroType: getMixedSelection(
@@ -159,7 +165,7 @@ export function getFullyValidatedSelections(
     return {
       engineType: getValueWithMemory(
         engine,
-        currentSelections.engineType,
+        engineType,
         componentTechBases.engine,
         memory.engine[memoryTechBase],
       ),
@@ -197,11 +203,8 @@ export function getFullyValidatedSelections(
   }
 
   return {
-    engineType: engine.isValid(
-      currentSelections.engineType,
-      componentTechBases.engine,
-    )
-      ? currentSelections.engineType
+    engineType: engine.isValid(engineType, componentTechBases.engine)
+      ? engineType
       : engine.getDefault(componentTechBases.engine),
     gyroType: gyro.isValid(currentSelections.gyroType, componentTechBases.gyro)
       ? currentSelections.gyroType

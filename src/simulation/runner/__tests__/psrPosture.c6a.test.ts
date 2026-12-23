@@ -9,8 +9,10 @@ import {
   PSRTrigger,
   type IGameEvent,
   type IGameState,
+  type IUnitFellPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { dfaMissFall } from '@/utils/gameplay/gameSessionPhysicalFalls';
 import { applyUnitFell } from '@/utils/gameplay/gameState/pilotingState';
 import { resetPerTurnMovementState } from '@/utils/gameplay/movement/perTurnMovementState';
 import {
@@ -19,8 +21,8 @@ import {
 } from '@/utils/gameplay/pilotingSkillRolls';
 
 import { SeededRandom } from '../../core/SeededRandom';
-import { markUnitFallenAfterDfaMiss } from '../phases/physicalAttackState';
 import { runPSRPhase } from '../phases/postCombatPsr';
+import { applyRunnerUnitFall } from '../phases/runnerUnitFall';
 import { applyDamageThresholdPSR } from '../phases/weaponAttackHitResolution.helpers';
 import { resetTurnState } from '../SimulationRunnerState';
 
@@ -134,26 +136,38 @@ describe('C6a runner PSRs and fall posture', () => {
       events.find((event) => event.type === GameEventType.UnitFell)?.payload,
     ).toMatchObject({
       unitId: 'target',
-      newFacing: Facing.South,
-      fallDamage: 0,
+      // The state carries no mass, so the fall uses 65 tons.
+      fallDamage: 7,
       pilotDamage: 1,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });
     expect(next.units.target).toMatchObject({
       prone: true,
-      facing: Facing.South,
-      armor: original.units.target.armor,
-      structure: original.units.target.structure,
       hullDown: false,
       pendingPSRs: [],
     });
+    expect(next.units.target.facing).toBe(
+      (
+        events.find((event) => event.type === GameEventType.UnitFell)
+          ?.payload as IUnitFellPayload
+      ).newFacing,
+    );
+    expect(next.units.target.armor).not.toEqual(original.units.target.armor);
   });
 
   it('clears hull-down on a runner DFA miss', () => {
     const original = state(
       unit({ hullDown: true, pendingPSRs: [createDamagePSR('target')] }),
     );
-    const next = markUnitFallenAfterDfaMiss(original, 'target', Facing.South);
+    const next = applyRunnerUnitFall(
+      original,
+      { events: [], gameId: original.gameId },
+      dfaMissFall({
+        unit: original.units.target,
+        piloting: 5,
+        d6Roller: () => 4,
+      }),
+    );
     expect(next.units.target).toMatchObject({
       prone: true,
       hullDown: false,

@@ -119,7 +119,9 @@ describe('TMM brackets (Compute.java:3099-3146)', () => {
 
 describe('mobility budget (Entity.java:4015-4016, TurnStep.java:77-79)', () => {
   it('derives run MP as ceil(1.5 x walk): 3 -> 5, 4 -> 6, 5 -> 8, 8 -> 12', () => {
-    expect([3, 4, 5, 8].map(calculateRunMP)).toEqual([5, 6, 8, 12]);
+    expect([3, 4, 5, 8].map((walk) => calculateRunMP(walk))).toEqual([
+      5, 6, 8, 12,
+    ]);
   });
 
   it('4 hexes then 3 facing changes cost 7 MP: refused walking at 5, accepted running at 8', () => {

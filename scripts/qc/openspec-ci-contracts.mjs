@@ -166,7 +166,7 @@ export const requiredWorkflowJobContracts = [
     // Drafts hold the shards; the aggregator accepts that skip only while
     // Detect Changes reports the run's PR as a draft.
     jobIf:
-      "github.event_name != 'pull_request' || !github.event.pull_request.draft",
+      "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
     timeoutMinutes: budgets.timeouts.e2e.minutes,
     matrixShards: prShards,
     skipIf:

@@ -6,6 +6,7 @@ import {
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
   type IUnitFellPayload,
+  type IUnitGameState,
   type IUnitStoodPayload,
   type IUnitStuckPayload,
 } from '@/types/gameplay';
@@ -34,6 +35,9 @@ export function applyPSRTriggered(
           ...(payload.reasonCode !== undefined
             ? { reasonCode: payload.reasonCode }
             : {}),
+          ...(payload.fallDrop !== undefined
+            ? { fallDrop: payload.fallDrop }
+            : {}),
           ...projectPsrTriggerTarget(payload),
         },
       ],
@@ -52,12 +56,45 @@ export function applyPSRResolved(
         (psr) => psr.reason !== payload.reason,
       ),
     };
+    if (
+      payload.reasonCode === PSRTrigger.MASCFailure ||
+      payload.reasonCode === PSRTrigger.SuperchargerFailure
+    ) {
+      return applyBoosterCheck(resolved, payload);
+    }
     // A passed movement-start swamp recovery roll frees the unit (MegaMek
     // TWGameManager.doTryUnstuck); a failed one leaves it stuck.
     return payload.passed && payload.reasonCode === PSRTrigger.SwampUnstuck
       ? clearStuck(resolved)
       : resolved;
   });
+}
+
+/**
+ * A booster counts as used once its check is rolled. A Supercharger that fails
+ * is destroyed; MASC keeps working (TWGameManager.java:6568-6678).
+ */
+function applyBoosterCheck(
+  unit: IUnitGameState,
+  payload: IPSRResolvedPayload,
+): IUnitGameState {
+  const rolled = {
+    ...unit,
+    ...(payload.edgePointsRemaining !== undefined
+      ? { edgePointsRemaining: payload.edgePointsRemaining }
+      : {}),
+  };
+  if (payload.reasonCode === PSRTrigger.MASCFailure) {
+    return { ...rolled, mascUsedThisTurn: true };
+  }
+  return payload.passed || payload.edgeSuperseded
+    ? { ...rolled, superchargerUsedThisTurn: true }
+    : {
+        ...rolled,
+        superchargerUsedThisTurn: true,
+        hasSupercharger: false,
+        activeSupercharger: false,
+      };
 }
 
 export function applyUnitFell(

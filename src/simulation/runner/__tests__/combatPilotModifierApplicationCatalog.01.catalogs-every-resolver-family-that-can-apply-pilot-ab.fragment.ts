@@ -43,7 +43,6 @@ it('catalogs every resolver family that can apply pilot abilities or quirks', ()
       'critical-prevention-edge-explosion-application',
       'dermal-armor-head-hit-pilot-damage-suppression',
       'dfa-miss-bioware-pilot-damage-avoidance',
-      'eagle-eyes-active-probe-range-application',
       'eagle-eyes-minefield-detonation-application',
       'edge-application',
       'edge-head-hit-reroll-application',

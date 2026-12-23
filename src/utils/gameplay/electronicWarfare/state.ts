@@ -1,11 +1,4 @@
-import { IHexCoordinate } from '@/types/gameplay';
-
-import {
-  ECMMode,
-  IActiveProbe,
-  IECMSuite,
-  IElectronicWarfareState,
-} from './types';
+import { IActiveProbe, IECMSuite, IElectronicWarfareState } from './types';
 
 export function createEmptyEWState(): IElectronicWarfareState {
   return {
@@ -38,56 +31,5 @@ export function addActiveProbe(
   return {
     ...state,
     activeProbes: [...state.activeProbes, probe],
-  };
-}
-
-export function setECMMode(
-  state: IElectronicWarfareState,
-  entityId: string,
-  mode: ECMMode,
-): IElectronicWarfareState {
-  return {
-    ...state,
-    ecmSuites: state.ecmSuites.map((ecm) =>
-      ecm.entityId === entityId ? { ...ecm, mode } : ecm,
-    ),
-  };
-}
-
-export function updateECMPosition(
-  state: IElectronicWarfareState,
-  entityId: string,
-  newPosition: IHexCoordinate,
-): IElectronicWarfareState {
-  return {
-    ...state,
-    ecmSuites: state.ecmSuites.map((ecm) =>
-      ecm.entityId === entityId ? { ...ecm, position: newPosition } : ecm,
-    ),
-    activeProbes: state.activeProbes.map((probe) =>
-      probe.entityId === entityId ? { ...probe, position: newPosition } : probe,
-    ),
-  };
-}
-
-export function destroyEquipment(
-  state: IElectronicWarfareState,
-  entityId: string,
-  equipmentType: 'ecm' | 'probe',
-): IElectronicWarfareState {
-  if (equipmentType === 'ecm') {
-    return {
-      ...state,
-      ecmSuites: state.ecmSuites.map((ecm) =>
-        ecm.entityId === entityId ? { ...ecm, operational: false } : ecm,
-      ),
-    };
-  }
-
-  return {
-    ...state,
-    activeProbes: state.activeProbes.map((probe) =>
-      probe.entityId === entityId ? { ...probe, operational: false } : probe,
-    ),
   };
 }

@@ -60,7 +60,6 @@ import { runAttackPhase } from '../phases/weaponAttack';
 import { resolveAMSInterception } from '../phases/weaponAttackAMS';
 import {
   isSemiGuidedAmmoSelectedForWeapon,
-  resolveSandblasterAutocannonRateOfFireShotCount,
   resolveSpecialProjectileHit,
 } from '../phases/weaponAttackFiringModes';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
@@ -146,7 +145,7 @@ it('emits OutOfAmmo before declaration, heat, or damage side effects', () => {
   );
 });
 
-it('stops a selected rate-of-fire mode when ammo runs out mid-mode', () => {
+it('fires only the rounds left when the rate of fire asks for more', () => {
   const weapon = createRotaryAC2();
   const ammoBin = createAmmoBin({
     weaponType: weapon.id,
@@ -164,6 +163,8 @@ it('stops a selected rate-of-fire mode when ammo runs out mid-mode', () => {
     state,
     weaponsByUnit,
     botPlayer: new ScriptedAttackAI(weapon.id, 'rof-3'),
+    // Attack 11, cluster 8 on two shots: both land.
+    random: new SequenceRandom([6, 5, 4, 4, 3, 4, 3, 4]),
   });
 
   const playerDeclared = result.events.filter(
@@ -179,15 +180,14 @@ it('stops a selected rate-of-fire mode when ammo runs out mid-mode', () => {
   const consumed = result.events.filter(
     (event) => event.type === GameEventType.AmmoConsumed,
   );
-  const invalid = result.events.find(
-    (event) => event.type === GameEventType.AttackInvalid,
-  ) as IGameEvent & { payload: IAttackInvalidPayload };
 
-  expect(playerDeclared).toHaveLength(2);
+  expect(playerDeclared).toHaveLength(1);
   expect(playerResolved).toHaveLength(2);
   expect(playerResolved.map((event) => event.payload.damage)).toEqual([2, 2]);
   expect(consumed).toHaveLength(2);
-  expect(invalid.payload.reason).toBe('OutOfAmmo');
+  expect(
+    result.events.some((event) => event.type === GameEventType.AttackInvalid),
+  ).toBe(false);
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([
     weapon.id,
     weapon.id,

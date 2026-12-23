@@ -10,6 +10,7 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -30,7 +31,9 @@ import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/cal
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getStandingCost } from '@/utils/gameplay/movement/validation';
+import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 
 import {
   chooseAIMovement,
@@ -63,15 +66,10 @@ function canAttemptAIStandUp(
       ? { unitType: sessionUnit.unitType }
       : {}),
   };
-  const heatAdjustedCapability =
-    unit.hasTSM === true && unit.heat > 0
-      ? getHeatAdjustedMovementCapability(capability, unit.heat, true)
-      : capability;
-
   return canAttemptRunnerStandUp({
     unit: standUnit,
-    capability: heatAdjustedCapability,
-    validationHeat: unit.hasTSM === true ? 0 : unit.heat,
+    capability,
+    validationHeat: unit.heat,
     optionalRules: session.config.optionalRules,
   });
 }
@@ -83,14 +81,12 @@ function inPlaceStandUpPlan(
   readonly movementType: MovementType;
   readonly standingCost: number;
 } {
+  const runtimeCapability =
+    resolveRuntimeMovementCapability(unit, capability) ?? capability;
   const effectiveCapability =
     unit.heat > 0
-      ? getHeatAdjustedMovementCapability(
-          capability,
-          unit.heat,
-          unit.hasTSM === true,
-        )
-      : capability;
+      ? getHeatAdjustedMovementCapability(runtimeCapability, unit.heat)
+      : runtimeCapability;
   const standingCost = getStandingCost(effectiveCapability, 'normal');
   // MegaMek 48fcb2f64 `MoveStep.java:2680-2685`: 1-MP Mek uses MOVE_RUN for
   // GET_UP; Walk-1/Run-2 paying 2 MP exceeds Walk MP and also uses Run.
@@ -127,6 +123,38 @@ function executeProneAIMovement(
   const diceRoller = diceRollerForResolvers(d6Roller);
   const reserveOptions = declaredAIMovementReserveOptions(unit);
 
+  /** Record a stand-up attempt that enters no hex, and end the unit's move. */
+  const commitStandUpInPlace = (
+    attempted: IGameSession,
+    movementType: MovementType,
+    mpUsed: number,
+    standUpSucceeded: boolean,
+  ): IGameSession =>
+    lockMovement(
+      declareMovement(
+        attempted,
+        unitId,
+        unit.position,
+        unit.position,
+        unit.facing,
+        movementType,
+        mpUsed,
+        standUpHeat(
+          standUpSucceeded ? movementType : MovementType.Walk,
+          capability,
+        ),
+        [unit.position],
+        {
+          standUpAttempt: true,
+          standUpSucceeded,
+          standUpMode: 'normal',
+          hexesMoved: 0,
+          ...reserveOptions,
+        },
+      ),
+      unitId,
+    );
+
   if (moveEvent) {
     if (moveEvent.payload.movementType === MovementType.Stationary) {
       return lockMovement(session, unitId);
@@ -143,34 +171,34 @@ function executeProneAIMovement(
     if (!validation.valid) {
       return lockMovement(session, unitId);
     }
+    const boosted = rollAIBoosterChecks(input, {
+      movementType: moveEvent.payload.movementType,
+      mpUsed: validation.mpCost,
+    });
+    if (boosted.retry) return boosted.retry();
+    session = boosted.session;
 
     const beforeStandEventCount = session.events.length;
-    session = attemptStandUp(session, unitId, diceRoller, 'normal', capability);
+    session = attemptStandUp(
+      session,
+      unitId,
+      diceRoller,
+      'normal',
+      capability,
+      grid,
+      (attempted) =>
+        commitStandUpInPlace(
+          attempted,
+          moveEvent.payload.movementType,
+          getStandingCost(capability, 'normal'),
+          false,
+        ),
+    );
     const standUpSucceeded = session.events
       .slice(beforeStandEventCount)
       .some((event) => event.type === GameEventType.UnitStood);
 
-    if (!standUpSucceeded) {
-      session = declareMovement(
-        session,
-        unitId,
-        unit.position,
-        unit.position,
-        unit.facing,
-        moveEvent.payload.movementType,
-        getStandingCost(capability, 'normal'),
-        standUpHeat(MovementType.Walk, capability),
-        [unit.position],
-        {
-          standUpAttempt: true,
-          standUpSucceeded: false,
-          standUpMode: 'normal',
-          hexesMoved: 0,
-          ...reserveOptions,
-        },
-      );
-      return lockMovement(session, unitId);
-    }
+    if (!standUpSucceeded) return session;
 
     const eventPath = declaredAIMovementPath(
       { ...input, moveEvent },
@@ -208,33 +236,60 @@ function executeProneAIMovement(
   // (MegaMek 48fcb2f64 `MoveStep.java:2680-2685,3104-3114`).
   const { movementType, standingCost } = inPlaceStandUpPlan(unit, capability);
   const beforeStandEventCount = session.events.length;
-  session = attemptStandUp(session, unitId, diceRoller, 'normal', capability);
+  session = attemptStandUp(
+    session,
+    unitId,
+    diceRoller,
+    'normal',
+    capability,
+    grid,
+    (attempted) =>
+      commitStandUpInPlace(attempted, movementType, standingCost, false),
+  );
   const standUpSucceeded = session.events
     .slice(beforeStandEventCount)
     .some((event) => event.type === GameEventType.UnitStood);
 
-  session = declareMovement(
-    session,
-    unitId,
-    unit.position,
-    unit.position,
-    unit.facing,
-    movementType,
-    standingCost,
-    standUpHeat(
-      standUpSucceeded ? movementType : MovementType.Walk,
-      capability,
-    ),
-    [unit.position],
+  return standUpSucceeded
+    ? commitStandUpInPlace(session, movementType, standingCost, true)
+    : session;
+}
+
+/**
+ * Roll the booster checks of an accepted AI move. After a failure the unit has
+ * not moved; `retry` is its next attempt, with whatever MP it has left.
+ */
+function rollAIBoosterChecks(
+  input: IExecuteAuthoritativeAIMovementInput,
+  move: { readonly movementType: MovementType; readonly mpUsed: number },
+): { readonly session: IGameSession; readonly retry?: () => IGameSession } {
+  const { unit, unitId } = input;
+  const { session, mayMove } = appendMovementBoosterChecks(
+    input.session,
     {
-      standUpAttempt: true,
-      standUpSucceeded,
-      standUpMode: 'normal',
-      hexesMoved: 0,
-      ...reserveOptions,
+      unit,
+      capability: input.capability,
+      ...move,
+      heatPenalty: getHeatMovementPenalty(unit.heat),
+      optionalRules: input.session.config.optionalRules,
     },
+    () => input.d6Roller,
   );
-  return lockMovement(session, unitId);
+  if (mayMove) return { session };
+  const next = session.currentState.units[unitId];
+  const raw = input.movementByUnit?.get(unitId) ?? input.capability;
+  return {
+    session,
+    retry: () =>
+      next.destroyed
+        ? session
+        : executeAuthoritativeAIMovement({
+            ...input,
+            session,
+            unit: next,
+            capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
+          }),
+  };
 }
 
 export interface IExecuteAuthoritativeAIMovementInput extends IAIMovementTurn {
@@ -300,6 +355,12 @@ export function executeAuthoritativeAIMovement(
     if (!validation.valid) {
       return lockMovement(session, unitId);
     }
+    const boosted = rollAIBoosterChecks(input, {
+      movementType: moveEvent.payload.movementType,
+      mpUsed: validation.mpCost,
+    });
+    if (boosted.retry) return boosted.retry();
+    session = boosted.session;
 
     // Record the route validation charged for; jumps and turns in place
     // have none and keep the event-path builder.

@@ -98,6 +98,8 @@ describe('calculateToHit with Phase 10 modifiers', () => {
     const attacker = createTestAttackerState({
       gunnery: 4,
       targetingComputer: true,
+      // A targeting computer helps a direct-fire weapon only.
+      weaponType: 'Medium Laser',
     });
     const target = createTestTargetState();
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
@@ -192,6 +194,8 @@ describe('calculateToHit with Phase 10 modifiers', () => {
       pilotWounds: 1,
       sensorHits: 1,
       targetingComputer: true,
+      // A targeting computer helps a direct-fire weapon only.
+      weaponType: 'Medium Laser',
       prone: true,
     });
     const target = createTestTargetState();

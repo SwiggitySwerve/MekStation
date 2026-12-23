@@ -188,6 +188,7 @@ export function StructureTab({
     tonnage,
     engineRating,
     cockpitType,
+    armorType,
     jumpMP,
     jumpJetType,
     enhancement,
@@ -435,6 +436,7 @@ export function StructureTab({
             readOnly={readOnly}
             walkMP={walkMP}
             runMP={runMP}
+            armorType={armorType}
             walkMPRange={walkMPRange}
             maxJumpMP={maxJumpMP}
             maxRunMP={maxRunMP}

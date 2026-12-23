@@ -3,6 +3,7 @@
  * checks and movement modifiers used at lock. No dice, events or mutations.
  * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   PSRTrigger,
   type MovementType,
@@ -23,6 +24,10 @@ import {
   type IMovementCheckForecast,
 } from '../gameSessionMovementTerrain';
 import { applyMovementDeclared } from '../gameState/actionLocking';
+import {
+  movementBoosterChecks,
+  movementBoosterPsr,
+} from '../movementBoosterCheck';
 import {
   movementAttemptsStandUp,
   projectRosterStandUpPsr,
@@ -136,6 +141,24 @@ export function forecastAcceptedMove({
     mover,
     capability,
   });
+  const boosterChecks = movementBoosterChecks({
+    unit,
+    capability,
+    movementType,
+    mpUsed: validated.mpCost,
+    heatPenalty: getHeatMovementPenalty(unit.heat),
+    optionalRules: session.config.optionalRules,
+  }).map((check) => {
+    const psr = movementBoosterPsr(unit, check, session.config.optionalRules);
+    return {
+      reason: psr.reason,
+      reasonCode: psr.reasonCode,
+      hex: unit.position,
+      step: 0,
+      additionalModifier: 0,
+      targetNumber: check.targetNumber - check.rollModifier,
+    };
+  });
   return {
     heatGenerated: declared.heatGenerated,
     attackerToHitModifier: calculateAttackerMovementModifier(
@@ -143,18 +166,21 @@ export function forecastAcceptedMove({
       target,
     ).value,
     evasion: calculateTMM(movementType, target.hexesMoved, target).value,
-    checks: stand?.required
-      ? [
-          {
-            reason: stand.reason,
-            reasonCode: PSRTrigger.StandingUp,
-            hex: unit.position,
-            step: 0,
-            additionalModifier: stand.modifier,
-            targetNumber: stand.targetNumber,
-          },
-          ...checks,
-        ]
-      : checks,
+    checks: [
+      ...boosterChecks,
+      ...(stand?.required
+        ? [
+            {
+              reason: stand.reason,
+              reasonCode: PSRTrigger.StandingUp,
+              hex: unit.position,
+              step: 0,
+              additionalModifier: stand.modifier,
+              targetNumber: stand.targetNumber,
+            },
+          ]
+        : []),
+      ...checks,
+    ],
   };
 }

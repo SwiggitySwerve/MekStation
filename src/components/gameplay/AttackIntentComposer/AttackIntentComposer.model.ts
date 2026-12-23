@@ -403,7 +403,7 @@ export interface ITwistOption {
 /**
  * The three twist states (D7). Facing values come from the canonical
  * `getTwistedFacing` so the composed intent matches what `torsoTwist`
- * will declare at Fire exactly.
+ * will declare at Fire exactly; left is the unit's own left.
  */
 export function buildTwistOptions(
   baseFacing: Facing,

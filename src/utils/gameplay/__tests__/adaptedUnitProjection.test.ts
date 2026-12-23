@@ -33,7 +33,8 @@ describe('toMovementCapability', () => {
   it('copies every movement fact the unit carries', () => {
     const facts = {
       walkMP: 3,
-      runMP: 5,
+      runMP: 4,
+      hardenedLegArmor: true,
       jumpMP: 3,
       movementMode: 'tracked',
       movementHeatProfile: 'none',

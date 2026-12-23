@@ -103,18 +103,14 @@ const STATE_VARIANTS: readonly Variant[] = [
         ...input,
         combatState: {
           ...state,
-          electronicWarfare: {
-            ecmSuites: [
-              {
-                type: 'guardian',
-                mode: 'ecm',
-                operational: true,
-                entityId: enemy.unitId,
-                teamId: String(enemy.side),
-                position: enemy.position,
-              },
-            ],
-            activeProbes: [],
+          units: {
+            ...state.units,
+            [enemy.unitId]: {
+              ...state.units[enemy.unitId],
+              ecmSuites: [
+                { type: 'guardian' as const, sourceEquipmentId: 'synthetic' },
+              ],
+            },
           },
         },
       };
@@ -130,12 +126,14 @@ const CLASSES: Record<
   // The curated ECM scenario: an ECM-protected target nullifies TAG.
   ecmProtected: (input) =>
     Object.values(input.combatState?.units ?? {}).some(
-      (unit) => (unit as { ecmProtected?: boolean }).ecmProtected === true,
+      (unit) => unit.ecmSuites?.[0]?.sourceEquipmentId === 'curated',
     ),
   // Synthetic suite: drives the electronic-warfare branch of the to-hit
   // projection (getECMProtectedFlag), including the TAG refusal detail.
   ecmSuite: (input) =>
-    Boolean(input.combatState?.electronicWarfare?.ecmSuites.length),
+    Object.values(input.combatState?.units ?? {}).some(
+      (unit) => unit.ecmSuites?.[0]?.sourceEquipmentId === 'synthetic',
+    ),
   hullDown: (input) =>
     Object.values(input.combatState?.units ?? {}).some((unit) => unit.hullDown),
   evade: (input) =>

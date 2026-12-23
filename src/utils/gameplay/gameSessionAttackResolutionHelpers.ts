@@ -1,4 +1,5 @@
 import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   CombatLocation,
@@ -42,8 +43,8 @@ export function firingArcToString(
   }
 }
 
-export function emitCriticalEvents(
-  session: IGameSession,
+export function emitCriticalEvents<Log extends ICombatLog>(
+  session: Log,
   events: readonly CriticalHitEvent[],
   turn: number,
   unitId: string,
@@ -52,7 +53,7 @@ export function emitCriticalEvents(
     readonly sourceUnitId?: string;
     readonly emitCriticalHitPrelude?: boolean;
   },
-): IGameSession {
+): Log {
   let currentSession = session;
   const phase = options?.phase ?? GamePhase.WeaponAttack;
 
@@ -146,7 +147,9 @@ export function emitCriticalEvents(
       // (piloting-skill-rolls delta — PSRTriggered Carries Base Skill):
       // pass the unit's base piloting skill so consumers can render the
       // full PSR target-number arithmetic.
-      const psrUnit = currentSession.units.find((u) => u.id === payload.unitId);
+      const psrUnit = currentSession.units?.find(
+        (u) => u.id === payload.unitId,
+      );
       currentSession = appendEvent(
         currentSession,
         createPSRTriggeredEvent(
@@ -226,15 +229,15 @@ export function buildUnitDestroyedEventOnce(
     : createUnitDestroyedEvent(input);
 }
 
-export function appendUnitDestroyedEvent(
-  session: IGameSession,
+export function appendUnitDestroyedEvent<Log extends ICombatLog>(
+  session: Log,
   input: {
     readonly turn: number;
     readonly phase: GamePhase;
     readonly unitId: string;
     readonly cause: IUnitDestroyedPayload['cause'];
   },
-): IGameSession {
+): Log {
   const event = buildUnitDestroyedEventOnce(session.events, {
     gameId: session.id,
     sequence: session.events.length,
@@ -269,6 +272,7 @@ export function buildDamageStateFromUnit(
     },
     structure: structureRecord,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
+    armorTypeByLocation: unit.armorTypeByLocation,
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,

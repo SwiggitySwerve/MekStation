@@ -58,6 +58,7 @@ import {
   buildDefaultCriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IWeapon } from '../../ai/types';
@@ -89,37 +90,29 @@ import { buildPrimedRunnerScenario } from './criticalHitEvents.test-helpers';
 
 it('replay deactivates same-unit ECM suites from represented ECM equipment critical events', () => {
   const scenario = buildPrimedRunnerScenario();
-  const target = scenario.state.units['opponent-1'];
   const state: IGameState = {
     ...scenario.state,
-    electronicWarfare: {
-      ecmSuites: [
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'opponent-1:1-isguardianecm:0',
-          teamId: GameSide.Opponent,
-          position: target.position,
-        },
-        {
-          type: 'angel',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'opponent-1:2-isangelecm:0',
-          teamId: GameSide.Opponent,
-          position: target.position,
-        },
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'player-1:1-isguardianecm:0',
-          teamId: GameSide.Player,
-          position: scenario.state.units['player-1'].position,
-        },
-      ],
-      activeProbes: [],
+    units: {
+      ...scenario.state.units,
+      'opponent-1': {
+        ...scenario.state.units['opponent-1'],
+        ecmSuites: [
+          {
+            type: 'guardian' as const,
+            sourceEquipmentId: 'ISGuardianECMSuite',
+          },
+          { type: 'angel' as const, sourceEquipmentId: 'ISAngelECMSuite' },
+        ],
+      },
+      'player-1': {
+        ...scenario.state.units['player-1'],
+        ecmSuites: [
+          {
+            type: 'guardian' as const,
+            sourceEquipmentId: 'ISGuardianECMSuite',
+          },
+        ],
+      },
     },
   };
   const criticalEvents: CriticalHitEvent[] = [
@@ -153,20 +146,11 @@ it('replay deactivates same-unit ECM suites from represented ECM equipment criti
   expect(replayed.units['opponent-1'].destroyedEquipment).toContain(
     'Guardian ECM Suite',
   );
-  expect(replayed.electronicWarfare?.ecmSuites).toEqual([
-    expect.objectContaining({
-      entityId: 'opponent-1:1-isguardianecm:0',
-      operational: false,
-    }),
-    expect.objectContaining({
-      entityId: 'opponent-1:2-isangelecm:0',
-      operational: true,
-    }),
-    expect.objectContaining({
-      entityId: 'player-1:1-isguardianecm:0',
-      operational: true,
-    }),
-  ]);
+  expect(
+    electronicWarfareFromUnits(replayed.units)
+      .ecmSuites.map((suite) => suite.entityId)
+      .sort(),
+  ).toEqual(['opponent-1:ISAngelECMSuite:1', 'player-1:ISGuardianECMSuite:0']);
 });
 
 it('replay removes own operational ECM state required by BattleMech stealth armor', () => {
@@ -179,28 +163,22 @@ it('replay removes own operational ECM state required by BattleMech stealth armo
       'opponent-1': {
         ...target,
         hasStealthArmor: true,
+        ecmSuites: [
+          {
+            type: 'guardian' as const,
+            sourceEquipmentId: 'ISGuardianECMSuite',
+          },
+        ],
       },
-    },
-    electronicWarfare: {
-      ecmSuites: [
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'opponent-1:1-isguardianecm:0',
-          teamId: GameSide.Opponent,
-          position: target.position,
-        },
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'player-1:1-isguardianecm:0',
-          teamId: GameSide.Player,
-          position: scenario.state.units['player-1'].position,
-        },
-      ],
-      activeProbes: [],
+      'player-1': {
+        ...scenario.state.units['player-1'],
+        ecmSuites: [
+          {
+            type: 'guardian' as const,
+            sourceEquipmentId: 'ISGuardianECMSuite',
+          },
+        ],
+      },
     },
   };
   const criticalEvents: CriticalHitEvent[] = [
@@ -218,19 +196,19 @@ it('replay removes own operational ECM state required by BattleMech stealth armo
     },
   ];
   const ownOperationalEcmSuiteIds = (gameState: IGameState) =>
-    gameState.electronicWarfare?.ecmSuites
-      .filter(
+    electronicWarfareFromUnits(gameState.units)
+      .ecmSuites.filter(
         (suite) =>
           suite.teamId === GameSide.Opponent &&
           suite.mode === 'ecm' &&
           suite.operational &&
           suite.entityId.startsWith('opponent-1:'),
       )
-      .map((suite) => suite.entityId) ?? [];
+      .map((suite) => suite.entityId);
   const events: IGameEvent[] = [];
 
   expect(ownOperationalEcmSuiteIds(state)).toEqual([
-    'opponent-1:1-isguardianecm:0',
+    'opponent-1:ISGuardianECMSuite:0',
   ]);
 
   emitCritEvents({
@@ -247,14 +225,9 @@ it('replay removes own operational ECM state required by BattleMech stealth armo
 
   expect(replayed.units['opponent-1'].hasStealthArmor).toBe(true);
   expect(ownOperationalEcmSuiteIds(replayed)).toEqual([]);
-  expect(replayed.electronicWarfare?.ecmSuites).toEqual([
-    expect.objectContaining({
-      entityId: 'opponent-1:1-isguardianecm:0',
-      operational: false,
-    }),
-    expect.objectContaining({
-      entityId: 'player-1:1-isguardianecm:0',
-      operational: true,
-    }),
-  ]);
+  expect(
+    electronicWarfareFromUnits(replayed.units).ecmSuites.map(
+      (suite) => suite.entityId,
+    ),
+  ).toEqual(['player-1:ISGuardianECMSuite:0']);
 });

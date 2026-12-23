@@ -81,7 +81,7 @@ describe('torsoTwist', () => {
     expect(event?.payload as IFacingChangedPayload).toMatchObject({
       unitId: 'player-1',
       secondaryFacing: Facing.Northeast,
-      torsoTwist: 'left',
+      twist: 'right',
     });
     expect(next.currentState.units['player-1']).toMatchObject({
       facing: Facing.North,

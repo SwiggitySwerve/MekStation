@@ -179,13 +179,45 @@ describe('rollInitiative', () => {
     expect(rolled.currentState.initiativeWinner).toBe(GameSide.Opponent);
   });
 
-  it('should handle tie (player wins ties)', () => {
-    Math.random = () => 0.5; // Same roll for both
+  // MegaMek rerolls tied sides until one is ahead (TurnOrdered.java:512-547).
+  it.each([
+    ['one tie', [3, 4, 4, 3, 1, 2, 5, 5], 3, 10, GameSide.Opponent],
+    ['two ties', [1, 1, 1, 1, 6, 6, 6, 6, 4, 4, 2, 2], 8, 4, GameSide.Player],
+  ])(
+    'rerolls %s and records the deciding roll',
+    (_name, dice, playerRoll, opponentRoll, winner) => {
+      const pool = [...dice];
+      const rolled = rollInitiative(createActiveSession(), undefined, () => {
+        const die = pool.shift();
+        if (die === undefined) throw new Error('rolled too many dice');
+        return die;
+      });
+      const event = rolled.events.find(
+        (entry) => entry.type === GameEventType.InitiativeRolled,
+      )!;
 
-    const session = createActiveSession();
-    const rolled = rollInitiative(session);
+      expect(event.payload).toMatchObject({ playerRoll, opponentRoll, winner });
+      expect(rolled.currentState.initiativeWinner).toBe(winner);
+      expect(pool).toEqual([]);
+    },
+  );
 
-    expect(rolled.currentState.initiativeWinner).toBe(GameSide.Player);
+  it('compares totals, so a modifier can cause or break a tie', () => {
+    let session = createGameSession(createTestConfig(), [
+      createTestUnit({
+        id: 'player-1',
+        side: GameSide.Player,
+        initiativeHQBonus: 2,
+      }),
+      createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
+    ]);
+    session = startGame(session, GameSide.Player);
+    // 4 + 2 ties 6; the reroll of 5 + 2 against 8 goes to the opponent.
+    const dice = [2, 2, 3, 3, 2, 3, 4, 4];
+    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);
+
+    expect(rolled.currentState.initiativeWinner).toBe(GameSide.Opponent);
+    expect(dice).toEqual([]);
   });
 
   it('should allow winner to choose who moves first', () => {

@@ -7,11 +7,18 @@ export {
 export { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
 export {
   applyPilotDamage,
+  consciousnessTargetForHits,
   resolvePilotConsciousnessCheck,
   resolvePilotWakeUpCheck,
 } from './pilot';
 export { checkUnitDestruction } from './destruction';
 export { resolveDamage, resolveInternalDamage } from './resolve';
+export {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+  phaseDamageField,
+  phaseDamageOf,
+} from './specialArmor';
 export { applyDamageWithTerrainEffects } from './terrain';
 export {
   createDamageState,

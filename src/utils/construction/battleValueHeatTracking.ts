@@ -3,7 +3,7 @@ import type {
   OffensiveBVResult,
 } from './battleValueOffensiveTypes';
 
-import { EngineType } from '../../types/construction/EngineType';
+import { isXXLEngineType } from '../../types/construction/EngineType';
 import { calculateAmmoBVPools } from './battleValueAmmo';
 import { calculateOffensiveSpeedFactor } from './battleValueMovement';
 import { applyTargetingComputerBV } from './battleValueWeapons';
@@ -53,7 +53,7 @@ function heatSorter(
 }
 
 function usesXXLHeatProfile(config: OffensiveBVConfig): boolean {
-  return config.isXXLEngine || config.engineType === EngineType.XXL;
+  return config.isXXLEngine || isXXLEngineType(config.engineType);
 }
 
 function calculateRunningHeat(config: OffensiveBVConfig): number {

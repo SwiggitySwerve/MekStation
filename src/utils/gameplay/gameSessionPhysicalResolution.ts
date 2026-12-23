@@ -18,12 +18,15 @@ import {
 import { hasUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalAttackDamageEvents } from './gameSessionPhysicalDamageEvents';
-import { appendDfaMissFallDamage } from './gameSessionPhysicalDfaMiss';
 import {
   computeResolvedPhysicalDisplacementOutcome,
   dfaMissDropsAttacker,
   friendlyUnitIdsForDisplacement,
 } from './gameSessionPhysicalDisplacement';
+import {
+  appendDfaMissFallDamage,
+  appendShovedUnitFalls,
+} from './gameSessionPhysicalFalls';
 import { buildPhysicalAttackInput } from './gameSessionPhysicalInput';
 import { appendPhysicalAttackPsrEvents } from './gameSessionPhysicalPsrEvents';
 import {
@@ -187,15 +190,20 @@ export function resolvePhysicalAttackDeclaration(options: {
     dfaMissFallApplies,
   });
 
+  currentSession = appendShovedUnitFalls(currentSession, {
+    attackerId: payload.attackerId,
+    displacements,
+    d6Roller,
+    grid,
+  });
+
   if (dfaMissFallApplies) {
     currentSession = appendDfaMissFallDamage(currentSession, {
-      turn,
       attackerId: payload.attackerId,
       attackerTonnage: context.attackerTonnage,
       attackerPilotingSkill: context.pilotingSkill,
-      attackerPilotAbilities: context.pilotAbilities ?? attackerState.abilities,
-      attackerFacing: attackerState.facing,
       d6Roller,
+      grid,
     });
   }
 

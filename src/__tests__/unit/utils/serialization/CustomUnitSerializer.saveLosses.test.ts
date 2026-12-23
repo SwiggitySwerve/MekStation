@@ -198,7 +198,6 @@ it.each([
   { engineRating: 300 },
   { engineRating: 0 },
   { gyroType: GyroType.COMPACT },
-  { cockpitType: CockpitType.TORSO_MOUNTED },
 ])('does not inherit old engine cells after configuration edit %j', (patch) => {
   const original = load(LOCUST);
   const edited = save({ ...original, ...patch });
@@ -214,6 +213,20 @@ it.each([
   expect(Object.values(document.criticalSlots).flat()).not.toContain(
     'Fusion Engine',
   );
+});
+
+// Torso-mounted Life Support takes side slot 1, so the four Clan XXL slots
+// (MegaMek 48fcb2f64 Engine.java:668-683) reach the printed Endo Steel in slot 5.
+it('refuses a torso-mounted cockpit that pushes a Clan XXL engine onto a source marker', () => {
+  const patch = { cockpitType: CockpitType.TORSO_MOUNTED };
+  expect(() => save({ ...load(LOCUST), ...patch })).toThrow(
+    'The layout edit conflicts with read-only Clan Endo Steel at Left Torso [4]. Your draft remains open.',
+  );
+  expect(
+    Object.values(
+      save({ ...legacyLayout(LOCUST), ...patch }).criticalSlots,
+    ).flat(),
+  ).not.toContain('Fusion Engine');
 });
 
 it('retains the changed engine rating and the original markers on a cold reopen', () => {

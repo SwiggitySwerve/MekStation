@@ -187,13 +187,13 @@ describe('Fix 0.4: Consciousness check uses >= comparison', () => {
       right_torso: 5,
     });
 
-    // With 1 wound, target = 3 + 1 = 4
+    // The first hit needs 3 or more
     // We need deterministic test — just verify the >= semantics in the code
     // The fix changed `>` to `>=` in damage.ts:461
     // We can verify by checking with a mock scenario
     const { result } = applyPilotDamage(state, 1, 'head_hit');
     expect(result.consciousnessCheckRequired).toBe(true);
-    expect(result.consciousnessTarget).toBe(4); // 3 + 1 wound
+    expect(result.consciousnessTarget).toBe(3);
     // If roll === target, pilot should stay conscious (>= means pass)
     if (
       result.consciousnessRoll &&

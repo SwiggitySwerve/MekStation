@@ -142,23 +142,24 @@ export function calculateSensorGhostsModifier(
 }
 
 /**
- * Multi-Trac: eliminates front-arc secondary target penalty.
- * Returns a modifier to negate the secondary target penalty if in front arc.
+ * Multi-Trac: cancels the secondary target penalty (+1 in the front arc, +2
+ * beside) unless the target is in the rear arc. MegaMek 48fcb2f64
+ * Compute.java:2648-2658.
  */
 export function calculateMultiTracModifier(
   attackerQuirks: readonly string[],
   isSecondaryTarget: boolean,
   inFrontArc: boolean,
+  inRearArc: boolean = false,
 ): import('@/types/gameplay').IToHitModifierDetail | null {
   if (!hasQuirk(attackerQuirks, UNIT_QUIRK_IDS.MULTI_TRAC)) return null;
-  if (!isSecondaryTarget) return null;
-  if (!inFrontArc) return null;
+  if (!isSecondaryTarget || inRearArc) return null;
 
   return {
     name: 'Multi-Trac',
-    value: -1,
+    value: inFrontArc ? -1 : -2,
     source: 'quirk',
-    description: 'Multi-Trac: eliminates front-arc secondary penalty',
+    description: 'Multi-Trac: no secondary target penalty outside the rear arc',
   };
 }
 

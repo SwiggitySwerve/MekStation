@@ -18,16 +18,14 @@ export {
 } from './ammoTracking/state';
 export {
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
 } from './ammoTracking/explosions';
 export {
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
+  resolveExplosionDamage,
+  startingArmorForCaseII,
 } from './ammoTracking/caseProtection';
 export {
   BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE,
@@ -40,5 +38,4 @@ export type {
   IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,
-  IGaussExplosionResult,
 } from './ammoTracking/types';

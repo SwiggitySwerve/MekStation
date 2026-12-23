@@ -65,18 +65,17 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
     const state: IGameState = {
       ...baseState,
-      electronicWarfare: {
-        ecmSuites: [
-          {
-            type: 'guardian',
-            mode: 'ecm',
-            operational: true,
-            entityId: 'opponent-ecm-suite',
-            teamId: GameSide.Opponent,
-            position: baseState.units['opponent-1'].position,
-          },
-        ],
-        activeProbes: [],
+      units: {
+        ...baseState.units,
+        'opponent-1': {
+          ...baseState.units['opponent-1'],
+          ecmSuites: [
+            {
+              type: 'guardian' as const,
+              sourceEquipmentId: 'ISGuardianECMSuite',
+            },
+          ],
+        },
       },
     };
 
@@ -94,18 +93,17 @@ describe('runAttackPhase to-hit modifier integration', () => {
     const baseState = createWeaponAttackState();
     const state: IGameState = {
       ...baseState,
-      electronicWarfare: {
-        ecmSuites: [
-          {
-            type: 'guardian',
-            mode: 'ecm',
-            operational: true,
-            entityId: 'opponent-ecm-suite',
-            teamId: GameSide.Opponent,
-            position: baseState.units['opponent-1'].position,
-          },
-        ],
-        activeProbes: [],
+      units: {
+        ...baseState.units,
+        'opponent-1': {
+          ...baseState.units['opponent-1'],
+          ecmSuites: [
+            {
+              type: 'guardian' as const,
+              sourceEquipmentId: 'ISGuardianECMSuite',
+            },
+          ],
+        },
       },
     };
 

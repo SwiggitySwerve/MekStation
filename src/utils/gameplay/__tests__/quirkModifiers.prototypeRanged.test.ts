@@ -169,17 +169,26 @@ describe('native Prototype BattleMech ranged critical determination', () => {
     },
   );
 
-  it('keeps armored TAC forced-single handling unchanged', () => {
-    for (const quirks of [[], ['prototype']]) {
+  // MegaMek TWDamageManager.java:282, TWGameManager.java:23290-23420.
+  it.each([
+    [7, [], 0],
+    [8, [], 1],
+    [10, [], 2],
+    [12, [], 3],
+    [5, ['prototype'], 0],
+    [6, ['prototype'], 1],
+  ])(
+    'a through-armor hit rolls %i with quirks %j for %i criticals',
+    (roll, quirks, count) => {
       const session = prototypeSession(quirks, { armor: 20 });
-      expect(
-        criticalEvents(sessionPrototypeHit(session, 2, false, true).events),
-      ).toHaveLength(1);
-      expect(
-        criticalEvents(runnerPrototypeHit(session, 2, false, true).events),
-      ).toHaveLength(1);
-    }
-  });
+      for (const { events } of [
+        sessionPrototypeHit(session, roll, false, true),
+        runnerPrototypeHit(session, roll, false, true),
+      ]) {
+        expect(criticalEvents(events)).toHaveLength(count);
+      }
+    },
+  );
 
   it.each([2, 5, 6, 7, 8, 9, 10, 11, 12])(
     'preserves outputs without Prototype at %i, including an attacker-only quirk',

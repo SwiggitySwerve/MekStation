@@ -1,7 +1,14 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-import { equipmentSignalsFromFullUnit } from './UnitHydrationEquipment';
+import { hasClanChassis } from '@/utils/construction/validate-bv-chassis';
+import { isClanCaseSourceId } from '@/utils/construction/vehicle/equipmentMounts';
+
+import {
+  criticalSlotsFromFullUnit,
+  equipmentSignalsFromFullUnit,
+} from './UnitHydrationEquipment';
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 import {
   normalizeEquipmentSignalKey,
@@ -33,6 +40,22 @@ function classifyCASEProtection(id: string): UnitCaseProtectionLevel | null {
   return null;
 }
 
+/**
+ * A Clan chassis, and any 'Mech that mounts Clan CASE, has CASE in every
+ * location that holds something explosive (MegaMek 48fcb2f64 Mek.addClanCase,
+ * Mek.java:3391-3422). CASE is only asked for where something explodes, so
+ * every location is listed. The catalog does not keep the locations two units
+ * opt out of (MtfFile.java:314-324).
+ */
+function hasClanCASE(fullUnit: IFullUnit): boolean {
+  return (
+    hasClanChassis(fullUnit as unknown as ISerializedUnit, fullUnit.id) ||
+    equipmentSignalsFromFullUnit(fullUnit).some(({ id }) =>
+      isClanCaseSourceId(id),
+    )
+  );
+}
+
 export function hydrateCASEProtectionFromFullUnit(
   fullUnit: IFullUnit,
 ): IUnitGameState['caseProtection'] | undefined {
@@ -51,6 +74,14 @@ export function hydrateCASEProtectionFromFullUnit(
     const current = protectionByLocation[runnerLocation];
     if (current === 'case_ii') continue;
     protectionByLocation[runnerLocation] = protection;
+  }
+
+  if (hasClanCASE(fullUnit)) {
+    for (const location of Object.keys(criticalSlotsFromFullUnit(fullUnit))) {
+      const runnerLocation =
+        runnerCriticalLocationFromCatalogLocation(location);
+      if (runnerLocation) protectionByLocation[runnerLocation] ??= 'case';
+    }
   }
 
   return Object.keys(protectionByLocation).length > 0

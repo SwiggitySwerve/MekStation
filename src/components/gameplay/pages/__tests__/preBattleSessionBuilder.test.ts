@@ -5,6 +5,7 @@ import type { IPilot } from '@/types/pilot';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, LockState, MovementType } from '@/types/gameplay';
@@ -113,6 +114,16 @@ function makePilot(id: string, overrides: Partial<IPilot> = {}): IPilot {
   };
 }
 
+/** The units as the battle records them, with their construction. */
+const recordedUnits = (
+  prepared: Awaited<ReturnType<typeof buildPreparedBattleData>>,
+) =>
+  gameUnitsWithAdaptedCombatSeeds(
+    prepared.gameUnits,
+    prepared.playerAdapted,
+    prepared.opponentAdapted,
+  );
+
 describe('buildPreparedBattleData', () => {
   beforeEach(() => {
     adaptUnitMock.mockReset();
@@ -200,8 +211,9 @@ describe('buildPreparedBattleData', () => {
       opponentForce: makeForce('nightstar-nsr-9j', 'pilot-b'),
       pilots: [makePilot('pilot-a'), makePilot('pilot-b')],
     });
+    const recorded = recordedUnits(prepared);
 
-    expect(prepared.gameUnits).toEqual([
+    expect(recorded).toEqual([
       expect.objectContaining({
         id: 'player-1-atlas-as7-d',
         heatSinks: 20,
@@ -221,7 +233,7 @@ describe('buildPreparedBattleData', () => {
         victoryConditions: ['elimination'],
         optionalRules: [],
       },
-      prepared.gameUnits,
+      recorded,
     );
 
     expect(session.currentState.units['player-1-atlas-as7-d']).toMatchObject({
@@ -261,8 +273,9 @@ describe('buildPreparedBattleData', () => {
       opponentForce: makeForce('nightstar-nsr-9j', 'pilot-b'),
       pilots: [makePilot('pilot-a'), makePilot('pilot-b')],
     });
+    const recorded = recordedUnits(prepared);
 
-    expect(prepared.gameUnits[0]).toMatchObject({ initiativeEquipment });
+    expect(recorded[0]).toMatchObject({ initiativeEquipment });
 
     const session = createGameSession(
       {
@@ -271,7 +284,7 @@ describe('buildPreparedBattleData', () => {
         victoryConditions: ['elimination'],
         optionalRules: [],
       },
-      prepared.gameUnits,
+      recorded,
     );
 
     expect(
@@ -317,8 +330,9 @@ describe('buildPreparedBattleData', () => {
         makePilot('pilot-c'),
       ],
     });
+    const recorded = recordedUnits(prepared);
 
-    expect(prepared.gameUnits[0]).toMatchObject({
+    expect(recorded[0]).toMatchObject({
       id: 'player-1-c3-master',
       c3Equipment: [
         {
@@ -327,7 +341,7 @@ describe('buildPreparedBattleData', () => {
         },
       ],
     });
-    expect(prepared.gameUnits[1]).toMatchObject({
+    expect(recorded[1]).toMatchObject({
       id: 'player-2-c3-slave',
       c3Equipment: [
         {
@@ -344,7 +358,7 @@ describe('buildPreparedBattleData', () => {
         victoryConditions: ['elimination'],
         optionalRules: [],
       },
-      prepared.gameUnits,
+      recorded,
     );
 
     expect(session.currentState.c3Network?.networks).toEqual([

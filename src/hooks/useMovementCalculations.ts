@@ -43,6 +43,8 @@ export interface MovementCalculationsInput {
   engineRating: number;
   /** Cockpit type; primitive cockpits rescale the rating */
   cockpitType?: string;
+  /** Armor type; hardened armor slows the run */
+  armorType?: string;
   /** Current jump MP */
   jumpMP: number;
   /** Jump jet type */
@@ -101,8 +103,14 @@ export interface MovementCalculationsResult {
 export function useMovementCalculations(
   input: MovementCalculationsInput,
 ): MovementCalculationsResult {
-  const { tonnage, engineRating, cockpitType, jumpJetType, enhancement } =
-    input;
+  const {
+    tonnage,
+    engineRating,
+    cockpitType,
+    armorType,
+    jumpJetType,
+    enhancement,
+  } = input;
 
   // Derive Walk MP from engine rating
   const walkMP = useMemo(
@@ -111,7 +119,10 @@ export function useMovementCalculations(
   );
 
   // Calculate Run MP
-  const runMP = useMemo(() => calculateRunMP(walkMP), [walkMP]);
+  const runMP = useMemo(
+    () => calculateRunMP(walkMP, armorType),
+    [walkMP, armorType],
+  );
 
   // Get valid Walk MP range
   const walkMPRange = useMemo(

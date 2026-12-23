@@ -916,7 +916,7 @@ describe('AI movement hull-down exit and prone stand-up', () => {
         prone: false,
       });
 
-      // Fail PSR (roll 2 < TN 5): stays prone at origin with facing unchanged, no UnitStood.
+      // Fail PSR (roll 2 < TN 5): falls again at the origin onto its front, no UnitStood.
       const failDice = countingD6Roller(1);
       const failed = runRoute(
         session,
@@ -925,20 +925,19 @@ describe('AI movement hull-down exit and prone stand-up', () => {
         new RealMoveBot('unit-player', 13),
         failDice.roller,
       );
-      expect(failDice.calls()).toBe(2);
       const failEvents = turnEventsForUnit(failed, turn);
+      const failTypes = failEvents.map((e) => e.type);
       expect(
-        failEvents
-          .map((e) => e.type)
-          .filter(
-            (t) =>
-              t !== GameEventType.FacingChanged && t !== GameEventType.UnitFell,
-          ),
+        failTypes.slice(failTypes.indexOf(GameEventType.PSRTriggered)),
       ).toEqual([
         GameEventType.PSRTriggered,
         GameEventType.PSRResolved,
         GameEventType.MovementDeclared,
         GameEventType.MovementLocked,
+        GameEventType.UnitFell,
+        GameEventType.DamageApplied,
+        GameEventType.DamageApplied,
+        GameEventType.PilotHit,
       ]);
       expect(failEvents.some((e) => e.type === GameEventType.UnitStood)).toBe(
         false,
@@ -1012,7 +1011,7 @@ describe('AI movement hull-down exit and prone stand-up', () => {
       ]);
       expect(walk2Pass.currentState.units['unit-player'].prone).toBe(false);
 
-      // Walk 2/2 fail -> stays prone in place.
+      // Walk 2/2 fail -> falls again in place.
       const walk2FailDice = countingD6Roller(1);
       const walk2Fail = runRoute(
         session,
@@ -1021,7 +1020,6 @@ describe('AI movement hull-down exit and prone stand-up', () => {
         new RealMoveBot('unit-player', 13),
         walk2FailDice.roller,
       );
-      expect(walk2FailDice.calls()).toBe(2);
       expect(
         turnEventsForUnit(walk2Fail, turn).some(
           (e) => e.type === GameEventType.UnitStood,
@@ -1036,7 +1034,10 @@ describe('AI movement hull-down exit and prone stand-up', () => {
           standUpSucceeded: false,
         }),
       ]);
-      expect(walk2Fail.currentState.units['unit-player'].prone).toBe(true);
+      expect(walk2Fail.currentState.units['unit-player']).toMatchObject({
+        prone: true,
+        pilotWounds: 1,
+      });
 
       // 1-MP Mek (Walk 1 / Run 1): GET_UP costs 1 MP and uses Run (MoveStep.java:2680-2685).
       const oneMpDice = countingD6Roller(6);

@@ -43,7 +43,7 @@ export const ARTIFICIAL_PAIN_SHUNT_AMMO_EXPLOSION_SOURCE_REFS = [
   canonicalSpaSourceRef(
     'mekstation-deviation',
     'MekStation resolveBattleMechAmmoExplosionPilotDamage returns zero for artificial_pain_shunt before applying Pain Resistance, Iron Man, or CASE relief.',
-    'src/utils/gameplay/ammoTracking/pilotDamage.ts#L29-L35',
+    'src/utils/gameplay/ammoTracking/pilotDamage.ts#L32-L57',
     'MekStation working-tree',
   ),
   canonicalSpaSourceRef(
@@ -63,12 +63,6 @@ export const ARTIFICIAL_PAIN_SHUNT_AMMO_EXPLOSION_SOURCE_REFS = [
 export const CANONICAL_EAGLE_EYES_SOURCE_REFS = [
   canonicalSpaSourceRef(
     'megamek-source',
-    'MegaMek Entity.getBAPRange adds a +1 active-probe range bonus when the pilot has MISC_EAGLE_EYES.',
-    `https://github.com/MegaMek/megamek/blob/${MEGAMEK_CANONICAL_SPA_SOURCE_VERSION}/megamek/src/megamek/common/units/Entity.java#L6033-L6056`,
-    MEGAMEK_CANONICAL_SPA_SOURCE_VERSION,
-  ),
-  canonicalSpaSourceRef(
-    'megamek-source',
     'MegaMek TWGameManager adds +2 to minefield detonation target numbers when an entity has MISC_EAGLE_EYES.',
     `https://github.com/MegaMek/megamek/blob/${MEGAMEK_CANONICAL_SPA_SOURCE_VERSION}/megamek/src/megamek/server/totalWarfare/TWGameManager.java#L7498-L7506`,
     MEGAMEK_CANONICAL_SPA_SOURCE_VERSION,
@@ -77,30 +71,6 @@ export const CANONICAL_EAGLE_EYES_SOURCE_REFS = [
     'mekstation-deviation',
     'MekStation canonical miscellaneous SPA catalog defines eagle_eyes as a sensors and minefield-detection row.',
     'src/lib/spa/catalog/miscAndInfantrySPAs.ts#L10-L16',
-    'MekStation working-tree',
-  ),
-  canonicalSpaSourceRef(
-    'mekstation-deviation',
-    'MekStation represented active-probe ECM counter range accepts eagleEyesRangeBonus and adds one hex without changing base probe ranges.',
-    'src/utils/gameplay/electronicWarfare/probes.ts#L20-L37',
-    'MekStation working-tree',
-  ),
-  canonicalSpaSourceRef(
-    'mekstation-deviation',
-    'MekStation buildElectronicWarfareState, called by createInitialState, seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
-    'src/simulation/runner/SimulationRunnerState.ts#L100-L114',
-    'MekStation working-tree',
-  ),
-  canonicalSpaSourceRef(
-    'mekstation-deviation',
-    'MekStation electronic warfare coverage proves Eagle Eyes extends represented active-probe Guardian ECM countering by one hex.',
-    'src/utils/gameplay/__tests__/electronicWarfare.test.ts#L493-L547',
-    'MekStation working-tree',
-  ),
-  canonicalSpaSourceRef(
-    'mekstation-deviation',
-    'MekStation GameCreated coverage proves hydrated eagle_eyes ability state is projected onto active probes as eagleEyesRangeBonus.',
-    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L283-L321',
     'MekStation working-tree',
   ),
   canonicalSpaSourceRef(

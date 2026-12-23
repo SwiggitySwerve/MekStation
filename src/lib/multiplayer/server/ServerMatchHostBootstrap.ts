@@ -10,15 +10,13 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
 import type { IJournalAuthorityPrivacyGateWiring } from './journalAuthorityAdmission';
 
 import { CryptoDiceRoller, type IServerDiceRoller } from './CryptoDiceRoller';
-import {
-  parseBootstrapEnvironmentalConditions,
-  seedHostGameUnitsFromAdapted,
-} from './matchHostBootstrapSeeds';
+import { parseBootstrapEnvironmentalConditions } from './matchHostBootstrapSeeds';
 import { RollCapture, SeededDiceRoller } from './RollCapture';
 
 export interface IMatchHostBootstrap {
@@ -73,7 +71,7 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
     bootstrap.environmentalConditions,
   );
-  const seededGameUnits = seedHostGameUnitsFromAdapted(
+  const seededGameUnits = gameUnitsWithAdaptedCombatSeeds(
     bootstrap.gameUnits,
     bootstrap.playerUnits,
     bootstrap.opponentUnits,

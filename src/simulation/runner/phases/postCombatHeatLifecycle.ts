@@ -173,6 +173,7 @@ export function applyHeatAmmoExplosions(options: {
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly targetNumberModifier: number;
   readonly maxTechHeatScale?: boolean;
+  readonly manifestsByUnit?: CriticalSlotManifestsByUnit;
 }): { readonly state: IGameState; readonly unit: IUnitGameState } {
   const {
     currentState,
@@ -199,6 +200,7 @@ export function applyHeatAmmoExplosions(options: {
     unitWeapons: weaponsByUnit?.get(unitId),
     targetNumberModifier,
     maxTechHeatScale,
+    manifestsByUnit: options.manifestsByUnit,
   });
   return { state, unit: state.units[unitId] };
 }

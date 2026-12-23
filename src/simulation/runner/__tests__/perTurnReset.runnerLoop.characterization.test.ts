@@ -128,6 +128,7 @@ describe('runner turn loop vs reducer: DIVERGENCE D5 (turn-1 reset)', () => {
       id: 'u1',
       hasMASC: true,
       activeMASC: true,
+      mascUsedThisTurn: true,
       mascTurnsUsed: 2,
       empShutdownTurns: 2,
       pendingPSRs: [

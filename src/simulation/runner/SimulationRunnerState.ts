@@ -4,9 +4,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
-import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
-import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   CombatLocation,
   type CombatLocationValues,
@@ -25,7 +23,6 @@ import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
-import { hasSPA } from '@/utils/gameplay/spaModifiers';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
@@ -33,29 +30,18 @@ import type { ISimulationConfig } from '../core/types';
 
 import { simulationDeployment } from '../deployment';
 import {
-  nativeRunnerConstruction,
+  runnerConstruction,
   runnerUnitId,
-  runnerPilotRef,
   type IRunnerHydratedUnitData,
 } from './SimulationRunner.nativeUnits';
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from './SimulationRunnerConstants';
 import { createMinimalUnitState } from './SimulationRunnerSupport';
-import {
-  createHydratedUnitState,
-  hydrateC3EquipmentFromFullUnit,
-  hydrateActiveProbesFromFullUnit,
-  hydrateEdgePointsFromFullUnit,
-  hydrateECMSuitesFromFullUnit,
-  hydrateHeatSinksFromFullUnit,
-  hydratePilotAbilitiesFromFullUnit,
-  hydrateTargetingComputerEquipmentFromFullUnit,
-  weaponLocationByIdFromWeapons,
-} from './UnitHydration';
+import {} from './UnitHydration';
 
 /**
  * Hydration map keyed by runner unit id (`player-1`, `opponent-2`, …).
  * Per `add-combat-fidelity-suite` Phase 1: when present, `createInitialState`
- * routes per-slot construction through `createHydratedUnitState` so units
+ * routes per-slot construction through `runnerConstruction` so units
  * carry real catalog armor + structure (and pilot skills); when absent,
  * the legacy synthetic `createMinimalUnitState` path is used.
  */
@@ -66,60 +52,6 @@ export function buildObjectivesForConfig(
 ): ReturnType<typeof simulationDeployment>['objectives'] {
   return simulationDeployment(config, synthesizeGameUnits(config, undefined))
     .objectives;
-}
-
-function buildElectronicWarfareState(
-  units: Readonly<Record<string, IUnitGameState>>,
-  hydration: UnitHydrationMap | undefined,
-): IElectronicWarfareState | undefined {
-  if (!hydration) return undefined;
-
-  const ecmSuites: IElectronicWarfareState['ecmSuites'] = Object.entries(
-    units,
-  ).flatMap(([unitId, unit]) => {
-    const hydrated = hydration.get(unitId);
-    if (!hydrated) return [];
-
-    return hydrateECMSuitesFromFullUnit(hydrated.fullUnit).map(
-      (suite, index) => ({
-        type: suite.type,
-        mode: suite.mode ?? 'ecm',
-        operational: true,
-        entityId: `${unitId}:${suite.sourceEquipmentId}:${index}`,
-        teamId: unit.side,
-        position: { ...unit.position },
-      }),
-    );
-  });
-  const activeProbes: IElectronicWarfareState['activeProbes'] = Object.entries(
-    units,
-  ).flatMap(([unitId, unit]) => {
-    const hydrated = hydration.get(unitId);
-    if (!hydrated) return [];
-
-    const fullUnitAbilities =
-      hydratePilotAbilitiesFromFullUnit(hydrated.fullUnit) ?? [];
-    const eagleEyesRangeBonus = hasSPA(
-      [...(unit.abilities ?? []), ...fullUnitAbilities],
-      'eagle_eyes',
-    );
-
-    return hydrateActiveProbesFromFullUnit(hydrated.fullUnit).map((probe) => ({
-      type: probe.type,
-      operational: true,
-      entityId: unitId,
-      teamId: unit.side,
-      position: { ...unit.position },
-      ...(eagleEyesRangeBonus ? { eagleEyesRangeBonus: true } : {}),
-    }));
-  });
-
-  return ecmSuites.length > 0 || activeProbes.length > 0
-    ? {
-        ecmSuites,
-        activeProbes,
-      }
-    : undefined;
 }
 
 export function createInitialState(
@@ -134,11 +66,10 @@ export function createInitialState(
     const hydrated = hydration?.get(id);
     const data = hydrated && { ...hydrated, runnerUnitId: id, side, position };
     const unit = data
-      ? (nativeRunnerConstruction(data)?.state ?? createHydratedUnitState(data))
+      ? runnerConstruction(data).state
       : createMinimalUnitState(id, side, position);
     units[id] = { ...unit, facing, secondaryFacing: facing };
   });
-  const electronicWarfare = buildElectronicWarfareState(units, hydration);
   const c3Network = buildConservativeC3NetworkStateFromUnits(units);
 
   return {
@@ -150,7 +81,6 @@ export function createInitialState(
     units,
     turnEvents: [],
     ...(Object.keys(objectives).length > 0 ? { objectives } : {}),
-    ...(electronicWarfare ? { electronicWarfare } : {}),
     ...(c3Network ? { c3Network } : {}),
   };
 }
@@ -161,8 +91,7 @@ export function createInitialState(
  * from the runner's allocation walk so `SimulationRunner.run()` can emit
  * `GameCreated` as `events[0]`. This same roster drives live placement.
  *
- * Hydrated path: pulls `name`, `unitRef`, `pilotRef`, `gunnery`, `piloting`
- * from `IHydratedUnitData` (chassis + model joined for the display name).
+ * Hydrated path: the recorded unit `runnerConstruction` builds.
  *
  * Synthetic path (no hydration map): name = id, unitRef / pilotRef
  * synthetic placeholders, skills fall back to `DEFAULT_GUNNERY` /
@@ -185,58 +114,9 @@ export function synthesizeGameUnits(
       const id = runnerUnitId(side, i);
       const hydrated = hydration?.get(id);
       if (hydrated !== undefined) {
-        const native = nativeRunnerConstruction({
-          ...hydrated,
-          runnerUnitId: id,
-          side,
-        });
-        if (native) {
-          result.push(native.unit);
-          continue;
-        }
-        // Hydrated path: real catalog data on the unit.
-        const fullUnit = hydrated.fullUnit as {
-          chassis?: string;
-          model?: string;
-          unitRef?: string;
-        };
-        const chassis = fullUnit.chassis ?? id;
-        const model = fullUnit.model ?? '';
-        const name = model.length > 0 ? `${chassis} ${model}` : chassis;
-        const heatSinks = hydrateHeatSinksFromFullUnit(hydrated.fullUnit);
-        const abilities = hydratePilotAbilitiesFromFullUnit(hydrated.fullUnit);
-        const edgePointsRemaining = hydrateEdgePointsFromFullUnit(
-          hydrated.fullUnit,
+        result.push(
+          runnerConstruction({ ...hydrated, runnerUnitId: id, side }).unit,
         );
-        const c3Equipment = hydrateC3EquipmentFromFullUnit(hydrated.fullUnit);
-        const targetingComputerEquipment =
-          hydrateTargetingComputerEquipmentFromFullUnit(hydrated.fullUnit);
-        const chassisIdentity = mekChassisIdentityFromUnitData(
-          hydrated.fullUnit as Record<string, unknown>,
-        );
-        const isQuad = chassisIdentity === 'quad';
-        const isTripod = chassisIdentity === 'tripod';
-        result.push({
-          ...hydrated.sourceUnit,
-          id,
-          name: hydrated.sourceUnit?.name ?? name,
-          side,
-          ...(isQuad && hydrated.sourceUnit?.isQuad === undefined
-            ? { isQuad: true }
-            : {}),
-          ...(isTripod ? { isTripod: true } : {}),
-          unitRef: hydrated.sourceUnit?.unitRef ?? fullUnit.unitRef ?? id,
-          pilotRef: hydrated.sourceUnit?.pilotRef ?? runnerPilotRef(id),
-          gunnery: hydrated.gunnery ?? DEFAULT_GUNNERY,
-          piloting: hydrated.piloting ?? DEFAULT_PILOTING,
-          heatSinks: heatSinks.count,
-          heatSinkType: heatSinks.kind,
-          ...(abilities !== undefined ? { abilities } : {}),
-          ...(edgePointsRemaining !== undefined ? { edgePointsRemaining } : {}),
-          ...(c3Equipment.length > 0 ? { c3Equipment } : {}),
-          ...(targetingComputerEquipment ? { targetingComputerEquipment } : {}),
-          weaponLocationById: weaponLocationByIdFromWeapons(hydrated.aiWeapons),
-        });
       } else {
         // Synthetic minimal-unit fallback path: no catalog data
         // available. Use the slot id as both the display name and the
@@ -336,6 +216,7 @@ export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
     rearArmor,
     structure: unit.structure as CombatLocationValues,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
+    armorTypeByLocation: unit.armorTypeByLocation,
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,

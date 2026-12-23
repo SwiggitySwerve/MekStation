@@ -29,6 +29,7 @@ import {
   appendAttackerSpotting,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
+  appendMeleeArmActuatorModifiers,
   appendMeleeSpecialist,
   appendTMM,
   appendTargetEvasion,
@@ -297,6 +298,7 @@ export function calculateMeleeWeaponToHit(
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
+  appendMeleeArmActuatorModifiers(modifiers, input);
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 

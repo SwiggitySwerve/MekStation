@@ -24,21 +24,23 @@ import { standUpCapabilityFromUnitData } from '@/engine/adapters/CompendiumAdapt
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { applyMASCFailureCriticalDamage } from '@/simulation/runner/phases/movementEnhancementFailureDamage';
 import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
 import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
+import { applyRunnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
-import { createHydratedUnitState } from '@/simulation/runner/UnitHydrationState';
 import {
   Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
+  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { resolveFall } from '@/utils/gameplay/fallMechanics';
 import {
   createDamageAppliedEvent,
   createPSRTriggeredEvent,
@@ -48,13 +50,13 @@ import {
   createGameSession,
 } from '@/utils/gameplay/gameSessionCore';
 import { appendPhysicalAttackDamageEvents } from '@/utils/gameplay/gameSessionPhysicalDamageEvents';
-import { appendDfaMissFallDamage } from '@/utils/gameplay/gameSessionPhysicalDfaMiss';
+import { appendDfaMissFallDamage } from '@/utils/gameplay/gameSessionPhysicalFalls';
 import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { rollStuckRecoveryPSR } from '@/utils/gameplay/movement/stuckRecovery';
-import { resolveDfaMissFallDamage } from '@/utils/gameplay/physicalAttacks';
+import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import {
   createDamagePSR,
   resolveAllPSRs,
@@ -86,13 +88,12 @@ function cyclingD6(values: readonly number[]): () => number {
 }
 
 function runnerTripod(id = 'tripod'): IUnitGameState {
-  return createHydratedUnitState({
+  return runnerConstruction({
     runnerUnitId: id,
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: loadCatalogUnit('battle-tripod-r-h3l-2x'),
-    aiWeapons: [],
-  });
+  }).state;
 }
 
 function runnerState(units: Record<string, IUnitGameState>): IGameState {
@@ -155,18 +156,15 @@ function tripodSession(attackerCatalogId = 'ares-ars-v1-zeus') {
 
 describe('S1: tripod DFA self-damage reaches the center leg', () => {
   it('missed-DFA fall clusters use the tripod leg split (rear 5 -> leg slot, d6 3 -> center_leg)', () => {
-    const fall = resolveDfaMissFallDamage(
-      60,
-      Facing.North,
-      cyclingD6([2, 3, 3]),
-      {
-        isTripod: true,
-      },
-    );
+    const drop = { height: 2, fallRoll: 4 };
+    const fall = resolveFall(60, Facing.North, cyclingD6([2, 3, 3]), {
+      ...drop,
+      isTripod: true,
+    });
     expect(fall.clusters.length).toBeGreaterThan(0);
     expect(fall.clusters.every((c) => c.location === 'center_leg')).toBe(true);
 
-    const biped = resolveDfaMissFallDamage(60, Facing.North, cyclingD6([2, 3]));
+    const biped = resolveFall(60, Facing.North, cyclingD6([2, 3]), drop);
     expect(biped.clusters.every((c) => c.location === 'right_leg')).toBe(true);
   });
 
@@ -174,11 +172,9 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
     const session = tripodSession();
     expect(session.currentState.units.attacker.isTripod).toBe(true);
     const next = appendDfaMissFallDamage(session, {
-      turn: 1,
       attackerId: 'attacker',
       attackerTonnage: 135,
       attackerPilotingSkill: 4,
-      attackerFacing: Facing.North,
       d6Roller: cyclingD6([2, 3, 3]),
     });
     const locations = damagedLocations(next.events, 'attacker');
@@ -355,18 +351,30 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     const manifest = hydrateCriticalSlotManifestFromFullUnit(fullUnit);
     if (!manifest) throw new Error('battle tripod has no critical manifest');
     expect(manifest.center_leg?.length).toBeGreaterThan(0);
-    const result = applyMASCFailureCriticalDamage({
-      unit: runnerTripod(),
-      unitId: 'tripod',
-      manifest,
-      componentDamage: DEFAULT_COMPONENT_DAMAGE,
-      slotRoller: cyclingD6([1, 1]),
-    });
-    expect(result.manifest.center_leg.some((slot) => slot.destroyed)).toBe(
-      true,
+    const slots = new Map([['tripod', manifest]]);
+    const unit = { ...runnerTripod(), hasMASC: true, activeMASC: true };
+    applyRunnerCombatLog(
+      runnerState({ tripod: unit }),
+      { events: [], gameId: 'tripod-round1', manifestsByUnit: slots },
+      'tripod',
+      (log) =>
+        appendMovementBoosterChecks(
+          log,
+          {
+            unit,
+            capability: { walkMP: 3, runMP: 6, unboostedRunMP: 5, jumpMP: 0 },
+            movementType: MovementType.Run,
+            mpUsed: 6,
+            heatPenalty: 0,
+          },
+          () => cyclingD6([1, 1]),
+        ).session.events,
     );
-    expect(result.manifest.left_leg.some((slot) => slot.destroyed)).toBe(true);
-    expect(result.manifest.right_leg.some((slot) => slot.destroyed)).toBe(true);
+    for (const leg of ['left_leg', 'right_leg', 'center_leg']) {
+      expect(slots.get('tripod')?.[leg].some((slot) => slot.destroyed)).toBe(
+        true,
+      );
+    }
   });
 
   it('a minefield damages all three tripod legs and queues the leg-damage PSR from the center leg', () => {
@@ -382,6 +390,7 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
       gameId: 'tripod-round1',
       unitId: 'tripod',
       damagePerLeg: 4,
+      d6Roller: () => 6,
       phase: GamePhase.Movement,
     });
     expect(damagedLocations(events, 'tripod')).toEqual([
@@ -480,13 +489,12 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
 
     const runner = applyDfaAttackerLegDamage({
       state: runnerState({
-        attacker: createHydratedUnitState({
+        attacker: runnerConstruction({
           runnerUnitId: 'attacker',
           side: GameSide.Player,
           position: { q: 0, r: 0 },
           fullUnit: loadCatalogUnit('ares-ars-v1-zeus'),
-          aiWeapons: [],
-        }),
+        }).state,
       }),
       events: [],
       gameId: 'tripod-round2',
@@ -582,12 +590,10 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     const batch = (unit: IUnitGameState) =>
       resolveRunnerPSRs({
         unit,
-        unitId: 'tripod',
         pendingPSRs: [psr],
         componentDamage: DEFAULT_COMPONENT_DAMAGE,
         pilotingSkill: 5,
         d6Roller: scriptedD6([6, 6]),
-        turn: 1,
       }).results[0].targetNumber;
     expect(batch(runnerTripod())).toBe(4);
     expect(

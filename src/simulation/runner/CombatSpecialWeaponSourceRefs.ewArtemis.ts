@@ -140,8 +140,8 @@ export const MEKSTATION_ARTEMIS_STEALTH_LIFECYCLE_SOURCE_REFS = [
     'src/simulation/runner/UnitHydration.ts#L458-L480',
   ),
   ewArtemisMekStationRef(
-    'MekStation buildElectronicWarfareState, called by createInitialState, preserves hydrated ECM modes as operational electronic-warfare suites.',
-    'src/simulation/runner/SimulationRunnerState.ts#L75-L93',
+    'MekStation electronicWarfareFromUnits keeps each recorded ECM mode on the suite it places at the carrier.',
+    'src/utils/gameplay/electronicWarfare/fromUnits.ts#L27-L68',
   ),
   ewArtemisMekStationRef(
     'MekStation runner tests prove active attacker stealth suppresses Artemis cluster bonuses only when stealth armor has operational own ECM.',

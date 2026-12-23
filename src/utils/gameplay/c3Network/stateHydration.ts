@@ -4,8 +4,8 @@ import type { CriticalSlotManifest } from '../criticalHitResolution/types';
 import type { IC3NetworkUnit, IC3NetworkState } from './types';
 
 import {
-  createEmptyEWState,
   resolveC3ECMDisruption,
+  electronicWarfareFromUnits,
 } from '../electronicWarfare';
 import { hasUsableC3EquipmentForRole } from './equipment';
 import {
@@ -87,7 +87,7 @@ export function hydrateC3NetworkStateFromGameState(
   );
   const disruptions = resolveC3ECMDisruption(
     members,
-    state.electronicWarfare ?? createEmptyEWState(),
+    electronicWarfareFromUnits(state.units),
   );
 
   const hydratedState = members.reduce((hydrated, member) => {

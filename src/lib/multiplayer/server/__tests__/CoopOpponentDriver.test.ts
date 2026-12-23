@@ -1362,13 +1362,32 @@ describe.each([
       // moves first); 8-9 are the opponent's stand-up dice (target number 5).
       const OPENING = [1, 2, 3, 4, 5, 6, 6, 4];
       const STANDS = [...OPENING, 2, 5, 3, 1];
-      const FALLS = [...OPENING, 1, 2, 3, 1];
+      // A failed roll is a fall. Each d6 of the fall is the first of a pair:
+      // the 1 lands the unit on its front, each two 4s hit the left torso, and
+      // the last two keep the pilot unhurt.
+      const FALLS = [
+        ...OPENING,
+        1,
+        2,
+        1,
+        3,
+        ...Array.from({ length: 6 }, () => [4, 3]).flat(),
+      ];
       const STOOD = [
         GameEventType.PSRTriggered,
         GameEventType.PSRResolved,
         GameEventType.UnitStood,
         GameEventType.MovementDeclared,
         GameEventType.MovementLocked,
+      ];
+      const FELL = [
+        GameEventType.PSRTriggered,
+        GameEventType.PSRResolved,
+        GameEventType.MovementDeclared,
+        GameEventType.MovementLocked,
+        GameEventType.UnitFell,
+        GameEventType.DamageApplied,
+        GameEventType.DamageApplied,
       ];
 
       async function guestMove() {
@@ -1534,17 +1553,17 @@ describe.each([
             await proneOpponent(faces);
           await turnTwo();
           const { receipt, events, rolls } = await opponentBatch();
-          const dice = faces.slice(8, 10);
+          const dice = passed ? faces.slice(8, 10) : faces.slice(8);
           expect(receipt.actorId).toBe('server:coop-opponent');
           expect(rolls).toEqual(dice);
-          expect(source).toHaveBeenCalledTimes(10);
+          expect(source).toHaveBeenCalledTimes(8 + dice.length);
           const digestDice = publicDigestDice(receipt.commandId, 2);
-          expect(rolls).not.toEqual(digestDice);
+          expect(dice.slice(0, 2)).not.toEqual(digestDice);
           // Anyone could compute these from the public command id; they would
           // stand, so the prone case is decided by the private dice alone.
           expect(digestDice[0] + digestDice[1]).toBeGreaterThanOrEqual(5);
           expect(events.map((event) => event.type)).toEqual(
-            passed ? STOOD : STOOD.filter((t) => t !== GameEventType.UnitStood),
+            passed ? STOOD : FELL,
           );
           expect(events.every((event) => event.actorId === 'opponent')).toBe(
             true,

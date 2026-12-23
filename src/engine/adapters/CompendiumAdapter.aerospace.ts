@@ -8,7 +8,10 @@ import type { IAerospaceArcArmor } from '@/utils/gameplay/aerospace/state';
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { mapHeatSinkType } from '@/services/conversion/ValueMappings';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
-import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from '@/simulation/runner/UnitHydrationAmmo';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { UnitContract } from '@/types/contracts/generated/unit.zod';
 import { GameSide, LockState, MovementType, Facing } from '@/types/gameplay';
@@ -124,7 +127,10 @@ export function tryAdaptAerospaceUnit(
     ...definition,
     unitType,
   });
-  const ammoState = hydrateAmmoStateFromFullUnit(fullUnit) ?? {};
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...oneShotAmmoState(weapons),
+  };
   const side = options.side ?? GameSide.Player;
   return {
     id: fullUnit.id,
@@ -148,7 +154,7 @@ export function tryAdaptAerospaceUnit(
     destroyedEquipment: [],
     ammo: ammoFromWeapons(weapons, ammoState),
     ammoState,
-    ammoConstruction: ammoConstructionFromState(ammoState),
+    ammoConstruction: ammoConstructionFromState(ammoState, weapons),
     pilotWounds: 0,
     pilotConscious: true,
     destroyed: false,

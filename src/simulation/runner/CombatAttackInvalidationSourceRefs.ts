@@ -188,7 +188,7 @@ export const MEKSTATION_ATTACK_INVALID_HEAT_SUPPRESSION_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation markWeaponFiredForHeat is the runner weapon-fire heat-accounting boundary because heat phase later derives weapon heat from weaponsFiredThisTurn.',
     'src/simulation/runner/phases/weaponAttackFiringModes.ts',
-    'L117-L143',
+    'L128-L146',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -201,7 +201,7 @@ export const MEKSTATION_ATTACK_INVALID_AMMO_SUPPRESSION_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation consumeWeaponAmmo mutates ammoState and emits AmmoConsumed, so invalid attacks must not reach this helper.',
     'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts',
-    'L105-L157',
+    'L107-L162',
   ),
   mekstationDeviationRef(
     'MekStation resolveWeaponHit emits AttackResolved and then consumes ammo only for valid hit-resolution paths.',
@@ -224,7 +224,7 @@ export const MEKSTATION_ATTACK_INVALID_DAMAGE_SUPPRESSION_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation emitDamageChainEvents is the runner DamageApplied and transfer side-effect boundary, so invalid attacks must not reach it.',
     'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts',
-    'L177-L298',
+    'L194-L316',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -237,6 +237,6 @@ export const MEKSTATION_ATTACK_INVALID_FIRED_WEAPON_SUPPRESSION_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation markWeaponFiredForHeat appends the weapon id to weaponsFiredThisTurn, so invalid attacks must exit before this helper.',
     'src/simulation/runner/phases/weaponAttackFiringModes.ts',
-    'L117-L143',
+    'L128-L146',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];

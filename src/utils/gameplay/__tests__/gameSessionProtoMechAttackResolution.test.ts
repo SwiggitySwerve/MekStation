@@ -376,7 +376,8 @@ describe('emitProtoMechAttackHit — hit table', () => {
       target: protoUnitState(),
       location: [3, 4],
       damage: 20,
-      d6: [3, 3],
+      // One consciousness roll for each of the three pilot hits.
+      d6: [4, 4, 4, 4, 4, 4],
     });
     expect(
       ofType<IDamageAppliedPayload>(result.events, GameEventType.DamageApplied),
@@ -667,7 +668,7 @@ describe('emitProtoMechAttackHit — live state and other locations', () => {
       target: protoUnitState(),
       location: [3, 4],
       damage: 11,
-      d6: [6, 6],
+      d6: [6, 6, 6, 6, 6, 6],
     });
     const [pilot] = ofType<IPilotHitPayload>(
       result.events,
@@ -733,12 +734,12 @@ describe('emitProtoMechAttackHit — criticals carried across hits by history', 
     expect(first.state.pilotWounds).toBe(1);
     // Hit 2: 4 damage takes torso structure 4 -> 0. Pilot damage is
     // POSSIBLE_PILOT_DAMAGE[TORSO] 3 less the 1 already taken
-    // (`TWDamageManager.java:619-627`), consciousness 4+4.
+    // (`TWDamageManager.java:619-627`), consciousness 4+4 for each.
     const second = run({
       target: first.state,
       location: [3, 4],
       damage: 4,
-      d6: [4, 4],
+      d6: [4, 4, 4, 4],
       history: first.events,
     });
     expect(
