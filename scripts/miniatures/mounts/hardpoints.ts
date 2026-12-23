@@ -105,7 +105,8 @@ export interface IBodyCutConfig {
    * three may then follow in any order. Without that start, some orders leave
    * the hull open once the walls move to |x| 5, as a rebuilt model could need:
    * on the left the upper wall box and then the rear low box, on the right the
-   * sloped box ahead of both. */
+   * sloped box ahead of both. A shell removal may find nothing on the bare
+   * body: the Wasp's take the chest guns that a mount adds. */
   readonly sectionCuts: readonly ISectionCut[];
 }
 

@@ -1,16 +1,15 @@
 /**
- * Read a damaged Catapult C1 the way a player sees it after an arm or a side
- * torso is gone: open edges, loose pieces, hull left standing beyond the side
- * wall, and every piece that had to leave or to stay whole. Also measure the
- * room its side-torso cuts have beside the hips.
+ * Read a damaged body the way a player sees it after an arm or a side torso is
+ * gone: open edges, loose pieces, hull left standing beyond the side wall, and
+ * every piece that had to leave or to stay whole. Each body lists its own
+ * pieces and walls. For the Catapult C1, also measure the room its side-torso
+ * cuts have beside the hips.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   HardpointAnchorKind,
   type IChassisHardpointTable,
@@ -21,7 +20,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
-import { HIP_LOSSES } from '../gallery/hipTops';
+import { HIP_LOSSES, onWaist } from '../gallery/hipTops';
 import { clipToHalfPlane } from '../gallery/launcherClearance';
 import { newlyLoose } from '../gallery/loosePieces';
 import { type ISectionLoss, loseSections } from '../gallery/sectionLoss';
@@ -45,7 +44,11 @@ const WALL = 4.8;
  * start at |x| 7.28, and no torso shell lies wholly beyond the wall. */
 const ARM_LINE = 6;
 
-interface IPiece {
+type Side = (typeof BODY_SIDES)[number]['name'];
+/** |x| of the side-torso wall on each side. */
+export type IWalls = Readonly<Record<Side, number>>;
+
+export interface IPiece {
   readonly label: string;
   /** The section whose loss takes this piece away. Without one it stays. */
   readonly section?: S;
@@ -56,14 +59,29 @@ interface IPiece {
   readonly crosses?: boolean;
 }
 
-export interface IIntactC1 {
+/** A piece that stands on a leg beside the walls. */
+export interface ITop extends IPiece {
+  readonly volume: number;
+}
+
+/** An intact body, read once, and what its losses may do to it. */
+export interface IIntactBody {
   readonly body: Mesh;
+  readonly newlyLoose: ReturnType<typeof newlyLoose>;
+  readonly walls: IWalls;
+  /** Every upper piece. */
+  readonly pieces: readonly IPiece[];
+  /** The pieces that may stand beyond a lost side's wall, as hips do. */
+  readonly tops: readonly ITop[];
+  /** The upper points left after the loss of the head alone. */
+  readonly headless: ReadonlySet<string>;
+}
+
+export interface IIntactC1 extends IIntactBody {
   /** The upper group, read once. */
   readonly mesh: IStripMesh;
-  readonly newlyLoose: ReturnType<typeof newlyLoose>;
   readonly antenna: readonly IPiece[];
-  /** The hip tops out on the thighs, and their shells. */
-  readonly tops: readonly IPiece[];
+  /** The shells of the hip tops out on the thighs. */
   readonly topShells: readonly Shell[];
   /** The centre shells standing on the waist. */
   readonly pelvis: readonly IPiece[];
@@ -72,8 +90,6 @@ export interface IIntactC1 {
   /** Every upper shell in none of the lists above: the hull, the torso shells
    * and what stands inside the walls. */
   readonly others: readonly IPiece[];
-  /** The upper points left after the loss of the head alone. */
-  readonly headless: ReadonlySet<string>;
 }
 
 const within = (a: Shell, b: Shell, slack: number): boolean =>
@@ -103,6 +119,20 @@ function weaponShells(
   });
 }
 
+/** The volume inside some closed shells of a mesh. */
+export function volumeOf(
+  { positions, indices }: IStripMesh,
+  triangles: readonly number[],
+): number {
+  const corner = (i: number) =>
+    new Vector3().fromArray(positions, 3 * indices[i]);
+  return triangles.reduce(
+    (sum, t) =>
+      sum + corner(3 * t).dot(corner(3 * t + 1).cross(corner(3 * t + 2))) / 6,
+    0,
+  );
+}
+
 type State = 'whole' | 'sliced' | 'gone';
 
 const stateIn = (
@@ -114,8 +144,13 @@ const stateIn = (
 };
 
 const xOf = (point: string): number => Number(point.split(',')[0]);
-const crossesWall = (points: ReadonlySet<string>): boolean =>
-  [...points].some((p) => Math.abs(xOf(p)) > WALL);
+export const crossesWall = (
+  points: ReadonlySet<string>,
+  walls: IWalls,
+): boolean =>
+  [...points].some((p) =>
+    BODY_SIDES.some(({ name, sign }) => sign * xOf(p) > walls[name]),
+  );
 
 export function readIntactC1(
   body: Mesh,
@@ -129,13 +164,14 @@ export function readIntactC1(
     points: vertices(mesh, shell.triangles),
   });
   const x = (s: Shell) => `x ${s.lo[0].toFixed(2)}..${s.hi[0].toFixed(2)}`;
-  const waist = groupBounds(body, G.Lower).hi[2];
+  const standing = onWaist(body, mesh);
+  const waist = standing[0].lo[2];
   const topIds = new Set(printedHipTops(body).map((t) => t.id));
   const topShells = mesh.shells.filter((s) => topIds.has(s.id));
   const antenna = mesh.shells.filter(
     (s) => s.hi[2] > 45 && s.hi[0] < -1 && s.lo[0] > -7,
   );
-  const pelvis = mesh.shells.filter((s) => s.lo[2] === waist && !sideOf(s));
+  const pelvis = standing.filter((s) => !sideOf(s));
   const arms = BODY_SIDES.flatMap(({ name, sign, arm }) =>
     mesh.shells
       .filter(
@@ -159,19 +195,17 @@ export function readIntactC1(
     table.sectionCuts!,
     table.configuration,
   ).after;
-  return {
-    body,
-    mesh,
-    newlyLoose: newlyLoose(body),
+  const walls: IWalls = { left: WALL, right: WALL };
+  const lists = {
     antenna: antenna.map((s) => piece('antenna', s, S.LEFT_TORSO)),
-    topShells,
-    tops: topShells.map((s) =>
-      piece(
+    tops: topShells.map((s) => ({
+      ...piece(
         `hip top ${x(s)}`,
         s,
         BODY_SIDES.find((side) => side.sign === sideOf(s))?.thigh,
       ),
-    ),
+      volume: volumeOf(mesh, s.triangles),
+    })),
     pelvis: pelvis.map((s) => piece(`pelvis ${x(s)}`, s)),
     arms: arms.map(({ name, arm, shell }) =>
       piece(`${name} arm shell ${x(shell)}`, shell, arm),
@@ -181,8 +215,17 @@ export function readIntactC1(
       .filter((s) => !named.has(s.id))
       .map((s) => {
         const other = piece(`shell ${x(s)}`, s);
-        return { ...other, crosses: crossesWall(other.points) };
+        return { ...other, crosses: crossesWall(other.points, walls) };
       }),
+  };
+  return {
+    ...lists,
+    body,
+    mesh,
+    newlyLoose: newlyLoose(body),
+    walls,
+    topShells,
+    pieces: Object.values(lists).flat(),
     headless: vertices(stripMesh(headless, G.Upper)),
   };
 }
@@ -214,27 +257,13 @@ export function pieceCounts(intact: IIntactC1): {
   };
 }
 
-/** Upper triangles that reach past the wall on one side and are no part of a
- * hip top that stays. */
-function beyondWall(
-  mesh: IStripMesh,
-  sign: number,
-  stays: ReadonlySet<string>,
-): number {
-  const { positions: p, indices } = mesh;
-  let count = 0;
-  for (let t = 0; t < indices.length; t += 3) {
-    const corners = [0, 1, 2].map((j) => 3 * indices[t + j]);
-    if (corners.every((i) => sign * p[i] <= WALL + 1e-3)) continue;
-    if (!corners.every((i) => stays.has(pointKey(p[i], p[i + 1], p[i + 2]))))
-      count += 1;
-  }
-  return count;
-}
+/** The most a hip top's volume may change when it stays. A cut may split its
+ * faces where they cross the wall, which only rounds the new corners. */
+const VOLUME_SLACK = 1e-6;
 
 /** Everything wrong with the intact body after this loss. */
 export function torsoLossFaults(
-  intact: IIntactC1,
+  intact: IIntactBody,
   { after, omitted }: Pick<ISectionLoss, 'after' | 'omitted'>,
 ): string[] {
   const faults: string[] = [];
@@ -256,34 +285,44 @@ export function torsoLossFaults(
   const lost = (piece: IPiece) =>
     piece.section !== undefined && omitted.includes(piece.section);
   const headGone = omitted.includes(S.HEAD);
-  const walls = BODY_SIDES.filter(({ torso }) => omitted.includes(torso));
+  const gone = BODY_SIDES.filter(({ torso }) => omitted.includes(torso));
   // The corners a shell across the walls still owes after this loss.
   const owed = (point: string) =>
     (!headGone || intact.headless.has(point)) &&
-    walls.every(({ sign }) => sign * xOf(point) < WALL);
+    gone.every(({ name, sign }) => sign * xOf(point) < intact.walls[name]);
   const bad = new Set<string>();
-  for (const pieces of [
-    intact.antenna,
-    intact.tops,
-    intact.pelvis,
-    intact.arms,
-    intact.weapons,
-    intact.others,
-  ])
-    for (const piece of pieces) {
-      const points = [...piece.points];
-      const found = stateIn(left, piece.crosses ? points.filter(owed) : points);
-      // A lost piece leaves whole: no stub stays behind.
-      if (found !== (lost(piece) ? 'gone' : 'whole'))
-        bad.add(`${piece.label}: ${found}`);
-    }
+  for (const piece of intact.pieces) {
+    const points = [...piece.points];
+    const found = stateIn(left, piece.crosses ? points.filter(owed) : points);
+    // A lost piece leaves whole: no stub stays behind.
+    if (found !== (lost(piece) ? 'gone' : 'whole'))
+      bad.add(`${piece.label}: ${found}`);
+  }
 
-  const stays = new Set(
-    intact.tops.filter((t) => !lost(t)).flatMap((t) => [...t.points]),
-  );
-  for (const { name, sign, torso } of BODY_SIDES) {
-    if (!omitted.includes(torso)) continue;
-    const past = beyondWall(damaged, sign, stays);
+  // The hip tops that stay may stand beyond a wall, and nothing else may. A
+  // notch in the middle of a face leaves every corner, and the walls it adds can
+  // make up for the surface it takes, so compare the volumes.
+  const rest = new Set(damaged.shells);
+  for (const top of intact.tops.filter((t) => !lost(t))) {
+    const shells = [...rest].filter((s) =>
+      [...vertices(damaged, s.triangles)].some((v) => top.points.has(v)),
+    );
+    shells.forEach((s) => rest.delete(s));
+    const change =
+      volumeOf(
+        damaged,
+        shells.flatMap((s) => s.triangles),
+      ) - top.volume;
+    if (Math.abs(change) > VOLUME_SLACK)
+      faults.push(`${top.label}: volume changed by ${change.toPrecision(3)}`);
+  }
+  const { positions: p, indices } = damaged;
+  const others = [...rest].flatMap((s) => s.triangles);
+  for (const { name, sign } of gone) {
+    const limit = intact.walls[name] + 1e-3;
+    const past = others.filter((t) =>
+      [0, 1, 2].some((j) => sign * p[3 * indices[3 * t + j]] > limit),
+    ).length;
     if (past) faults.push(`${name}: ${past} triangles beyond the wall`);
   }
   return [...faults, ...bad];
