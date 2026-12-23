@@ -389,6 +389,41 @@ describe('one small print', () => {
   );
 });
 
+describe('the quick check and the proof', () => {
+  // The gallery once fitted the board seats against a studio table which
+  // already held the points, so its proof refused what the search had passed.
+  itWithModels.each(['bruin-standard', 'excalibur-standard'])(
+    'judge the same seats on %s',
+    async (id) => {
+      const mech = await prepareMech(id);
+      const { points, tables } = searchPoints(mech, 120);
+      expect(points.length).toBeGreaterThan(0);
+      const out = mkdtempSync(join(tmpdir(), 'gun-points-test-'));
+      try {
+        writeFileSync(
+          join(out, id + '.json'),
+          JSON.stringify({
+            body: id,
+            surfaceHash: mech.surfaceHash,
+            seats: points,
+          }),
+        );
+        const proved = await prepareMech(id, out);
+        for (const level of [MountLevel.Studio, MountLevel.Board])
+          expect(customMountSeats(proved.tables[level])).toEqual(
+            customMountSeats(tables[level]),
+          );
+        expect(without(proved.live.faults, mech.live.faults, String)).toEqual(
+          [],
+        );
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    },
+    240_000,
+  );
+});
+
 describe('a seat which would be moved off its support', () => {
   itWithModels(
     'is seen by the support measure, the seat checks and the proof',

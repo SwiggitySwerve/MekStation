@@ -131,6 +131,9 @@ interface IMeasureInput extends IStockLoadouts {
 interface IMeasuredLevel {
   readonly grip?: IHeldAssembly;
   readonly surfaces: readonly IMiniatureSurface[];
+  /** The seats as fitted, before any connection point. The other level is
+   * fitted against these: a point never changes how the body is fitted. */
+  readonly ownSeats: readonly ISeatHardpoint[];
   readonly record: IStockToolEvidence & {
     readonly input: IGalleryJob['asset'][MountLevel];
     readonly surfaceHash: string;
@@ -616,10 +619,10 @@ export async function measureLevel(
   const points = readPointsFile(asset.id, input.pointsDirectory);
   if (points)
     checkPointsSurface(points, asset.id, { [level]: surfaceDigest(handed) });
-  const table = withCoverPlates(
-    points ? mergePoints(finalized, points, level) : finalized,
-    handed,
-  );
+  const own = withCoverPlates(finalized, handed);
+  const table = points
+    ? withCoverPlates(mergePoints(finalized, points, level), handed)
+    : own;
   // Added points and plates are hardware the checks above did not see, so the
   // stock variants are checked again. The probe and custom guns are not.
   if (table !== finalized) {
@@ -704,6 +707,7 @@ export async function measureLevel(
   const frame = sheet && frameGalleryViews(sheet);
   return {
     surfaces: handed,
+    ownSeats: own.hardpoints,
     record: {
       input: asset[level],
       surfaceHash: surfaceDigest(handed),

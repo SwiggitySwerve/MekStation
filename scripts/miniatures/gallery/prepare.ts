@@ -173,7 +173,7 @@ async function fitPrint(
       input,
       MountLevel.Board,
       arm?.board ?? choice.board,
-      high.record.table.hardpoints,
+      high.ownSeats,
     ),
   );
   onMeasured?.({
