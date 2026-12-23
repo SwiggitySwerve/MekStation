@@ -1,5 +1,12 @@
 {
   "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,
+  "packages/engine/src/engine/__tests__/catalogPilotToHit.scenario.test.ts": 3430,
+  "packages/engine/src/engine/__tests__/catalogPilotPsrAbilities.scenario.test.ts": 1650,
+  "packages/engine/src/engine/__tests__/catalogPilotMovement.scenario.test.ts": 1740,
+  "packages/engine/src/engine/__tests__/catalogPilotPsrWeather.scenario.test.ts": 1300,
+  "packages/engine/src/engine/__tests__/catalogPilotPsrImplants.scenario.test.ts": 1120,
+  "packages/engine/src/engine/__tests__/catalogPilotDice.scenario.test.ts": 1080,
+  "packages/engine/src/engine/__tests__/catalogPilotClusters.scenario.test.ts": 1120,
   "packages/engine/src/utils/gameplay/__tests__/materialLoss.test.ts": 2800,
   "scripts/__tests__/build-validation-gates.test.ts": 1400,
   "scripts/__tests__/campaign-authority-cutover.test.ts": 610,
