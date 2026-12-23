@@ -30,6 +30,21 @@ export function packageMetricValues(metrics) {
     }),
   );
 }
+/**
+ * A timeout is a safety stop, not a target. The unit shards usually skip tests
+ * whose saved result still holds, so their median says nothing about a run that
+ * finds none (new Jest config, the daily run); that run must still finish.
+ */
+const MINIMUM_TIMEOUT_MINUTES = Object.freeze({ 'unit-test-shards': 20 });
+
+/** The one allowed `timeout-minutes` of a job with this measured median. */
+export function timeoutMinutes(id, medianSeconds) {
+  return Math.max(
+    MINIMUM_TIMEOUT_MINUTES[id] ?? 1,
+    Math.ceil((2 * medianSeconds) / 60),
+  );
+}
+
 export const REPORTING_UNITS = Object.freeze({
   jobMinutes: 'minutes',
   criticalPathMs: 'ms',
@@ -170,12 +185,10 @@ export function validateBudgets(config) {
       median(timeout.samples.map((sample) => sample.seconds))
     )
       throw new Error(`${id}: declared median differs from measured samples`);
-    if (
-      timeout.minutes !==
-      Math.max(1, Math.ceil((2 * timeout.medianSeconds) / 60))
-    )
+    const minutes = timeoutMinutes(id, timeout.medianSeconds);
+    if (timeout.minutes !== minutes)
       throw new Error(
-        `${id}: timeout must be ceil(2 * recorded median / 60), minimum 1 minute`,
+        `${id}: timeout must be ${minutes}, from ceil(2 * recorded median / 60) and the job's minimum`,
       );
   }
   return config;

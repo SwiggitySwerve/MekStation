@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { STATIC_CHECKS } from '../ci/static-checks.mjs';
 import {
   COLOCATED_LEDGER_FILENAME,
   LEGACY_LEDGER_FILE,
@@ -12,9 +13,9 @@ import {
 } from './openspec-active-change-ledger.mjs';
 import {
   requiredAggregatorNeeds,
-  requiredOpenSpecStaticChecks,
   requiredPackageScripts,
   requiredProtectedContexts,
+  requiredStaticChecks,
   requiredWorkflowJobContracts,
   requiredWorkflowTokens,
 } from './openspec-ci-contracts.mjs';
@@ -22,7 +23,7 @@ import { findDuplicateDeltaHeaders } from './openspec-delta-headers.mjs';
 import {
   parseWorkflowJobs,
   validateJobTokens,
-  validateOpenSpecStaticChecks,
+  validateStaticChecks,
 } from './openspec-workflow-contracts.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -143,9 +144,10 @@ function main() {
   const packageJson = readJson(packageJsonPath);
   const errors = [];
   const workflowJobs = parseWorkflowJobs(workflow, errors);
-  validateOpenSpecStaticChecks(
+  validateStaticChecks(
     workflowJobs,
-    requiredOpenSpecStaticChecks,
+    STATIC_CHECKS,
+    requiredStaticChecks,
     errors,
   );
 

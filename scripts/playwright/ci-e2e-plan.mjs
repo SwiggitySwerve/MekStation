@@ -1,7 +1,8 @@
 // Owns the PR and Nightly browser-test inventories, retry policies and duration
 // allocation. A timing miss changes a weight only: selection always comes from
 // live tests. A suite may set `split: 'test'` (allocate per test instead of per
-// file) and `fileWeights: true` (weigh by timing.fileMilliseconds).
+// file) and `fileWeights: true` (weigh by timing.fileMilliseconds). A suite
+// with `beside: <suite>` runs at the same time as that suite, on its own server.
 import crypto from 'node:crypto';
 
 import { median } from '../lib/statistics.mjs';
@@ -59,7 +60,17 @@ export function suitesForDataSpecs(dataSpecs = []) {
   return files.length
     ? [
         ...CI_SUITES,
-        { name: 'data', workers: 1, options: [], fileWeights: true, files },
+        {
+          name: 'data',
+          workers: 1,
+          options: [],
+          fileWeights: true,
+          // Whole files, except one whose independent tests take longer than
+          // everything else a shard runs.
+          splitFiles: ['customizer.spec.ts'],
+          beside: 'gates',
+          files,
+        },
       ]
     : CI_SUITES;
 }
@@ -145,15 +156,15 @@ export function parseNightlyInvocation(argv) {
 }
 
 /**
- * PR mode: one suite's exact argv with `--shard=<i>/<n>`, n from 2 to 6. The
+ * PR mode: one suite's exact argv with `--shard=<i>/<n>`, n from 2 to 8. The
  * shard count is always explicit, so a workflow typo cannot change it.
  */
 export function parseInvocation(argv, dataSpecs = []) {
   const shard = argv.find((arg) => arg.startsWith('--shard='));
-  const match = /^--shard=([1-6])\/([2-6])$/.exec(shard ?? '');
+  const match = /^--shard=([1-8])\/([2-8])$/.exec(shard ?? '');
   if (!match || Number(match[1]) > Number(match[2]))
     throw new Error(
-      'Expected --shard=<i>/<n> with 1 <= i <= n and 2 <= n <= 6',
+      'Expected --shard=<i>/<n> with 1 <= i <= n and 2 <= n <= 8',
     );
   const suite = argv.includes('--data-specs')
     ? suitesForDataSpecs(dataSpecs).find(({ name }) => name === 'data')
@@ -272,6 +283,21 @@ export function recordDurations(reports, sourceRunIds, suites = CI_SUITES) {
   };
 }
 
+/**
+ * How long a shard's suites take: they run one after another, except that a
+ * suite `beside` another one shares its time.
+ */
+function shardMilliseconds(milliseconds, suites) {
+  return suites
+    .filter(({ beside }) => !beside)
+    .reduce((total, { name }) => {
+      const beside = suites
+        .filter((suite) => suite.beside === name)
+        .map((suite) => milliseconds[suite.name] ?? 0);
+      return total + Math.max(milliseconds[name] ?? 0, ...beside);
+    }, 0);
+}
+
 export function planShards(tests, timing, shardCount = 2, dataSpecs = []) {
   return planSuiteShards(
     tests,
@@ -311,7 +337,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     // Keep file-level suites (data, nightly) intact; gates and library-smoke
     // split at test boundaries so their independent cases balance evenly across
     // all shards.
-    const groupKey = suite.split === 'test' ? test.key : test.file;
+    const splitsTests =
+      suite.split === 'test' || suite.splitFiles?.includes(test.file);
+    const groupKey = splitsTests ? test.key : test.file;
     const group = groups.get(groupKey) ?? {
       key: groupKey,
       suite: suite.name,
@@ -350,9 +378,21 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   for (const group of [...groups.values()].sort(
     (a, b) => b.milliseconds - a.milliseconds || compare(a.key, b.key),
   )) {
-    const shard = [...shards].sort(
-      (a, b) => a.milliseconds - b.milliseconds || a.shard - b.shard,
-    )[0];
+    // The shard that would end first with this group on it, then the one with
+    // the least work (a lane beside a longer one is free time).
+    const [{ shard }] = shards
+      .map((candidate) => {
+        const work = Object.fromEntries(
+          candidate.tasks.map((task) => [task.suite, task.milliseconds]),
+        );
+        const load = Object.values(work).reduce((sum, ms) => sum + ms, 0);
+        work[group.suite] = (work[group.suite] ?? 0) + group.milliseconds;
+        return { shard: candidate, end: shardMilliseconds(work, suites), load };
+      })
+      .sort(
+        (a, b) =>
+          a.end - b.end || a.load - b.load || a.shard.shard - b.shard.shard,
+      );
     let task = shard.tasks.find(({ suite }) => suite === group.suite);
     if (!task) {
       task = { suite: group.suite, milliseconds: 0, tests: [] };
@@ -360,7 +400,12 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     }
     task.tests.push(...group.tests);
     task.milliseconds += group.milliseconds;
-    shard.milliseconds += group.milliseconds;
+    shard.milliseconds = shardMilliseconds(
+      Object.fromEntries(
+        shard.tasks.map((entry) => [entry.suite, entry.milliseconds]),
+      ),
+      suites,
+    );
   }
   for (const shard of shards) {
     shard.tasks.sort((a, b) => compare(a.suite, b.suite));

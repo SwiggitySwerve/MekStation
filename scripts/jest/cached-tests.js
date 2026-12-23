@@ -51,11 +51,11 @@
  * resolution candidate (.js and .ts) of an import joins the closure. Reads that
  * the scan cannot see (a path built from a variable in a closure that also names
  * a directory) are the one residual gap; --verify-hits and the always-uncached
- * main/nightly runs are the backstops for it.
+ * daily run are the backstops for it.
  *
  * MODES. `use` (PR default) skips hits. `record` runs every file and still
- * records passes; it is forced on main pushes, scheduled runs and --coverage,
- * so main/nightly are always uncached and keep the cache seeded. `off` (any
+ * records passes; it is forced on scheduled runs and --coverage, so the daily run
+ * is always uncached and keeps the cache seeded. A push to main skips hits too. `off` (any
  * pass-through option that can change a result or pull in extra files, such as
  * --testTimeout or --setupFilesAfterEnv) runs everything and neither reads nor
  * writes the cache. Passes are recorded only from a jest run that exited 0.
@@ -1263,8 +1263,6 @@ function resolveMode({ uncached, passthrough, env }) {
   if (passthrough.some(isUnsupportedJestOption)) return 'off';
   if (uncached) return 'record';
   if (env.GITHUB_EVENT_NAME === 'schedule') return 'record';
-  if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main')
-    return 'record';
   if (
     passthrough.some((arg) => arg === '--coverage' || arg === '--coverage=true')
   )

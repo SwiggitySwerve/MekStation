@@ -92,7 +92,7 @@ test('all Linux browser legs use supported Ubuntu 24.04', () => {
       }
     }
   }
-  assert.equal(linux, 17);
+  assert.equal(linux, 19);
   assert.equal(windows, 1);
 });
 

@@ -4,14 +4,13 @@ on:
   pull_request:
     branches:
       - main
-    # Drafts run the cheap checks only (Detect Changes, Static Checks, the
-    # unit shards, Lint and Test); E2E, Simulation/Linux Pack, Web Build and
-    # win/mac Build Test skip on the `ready` gate below, so a draft takes 7
-    # runners where a full run takes 14 (17 with Web Build and win/mac Build
-    # Test, 18 when the mac leg is retried). Lint and Test always fails on a
-    # draft, so a partial run never counts as the required check. Marking the
-    # PR ready runs the full set on the same head, and so does every later
-    # push. That ready run is no repeat: the draft never ran those jobs.
+    # Drafts run the cheap checks only (Detect Changes, Static Checks and the
+    # unit shards); E2E, Simulation/Linux Pack, Web Build and win/mac Build
+    # Test wait until the PR is ready. A draft's last job is named "Draft
+    # checks (...)", never "Lint and Test", so the required check stays
+    # "Expected" and a partial run can never count as it. Marking the PR ready
+    # runs the full set on the same head, and so does every later push. That
+    # ready run is no repeat: the draft never ran those jobs.
     types: [opened, synchronize, reopened, ready_for_review]
   # Pushes to main, the nightly schedule and manual runs check everything,
   # including the checks pull requests path-gate or leave to main
@@ -26,15 +25,16 @@ on:
 
 # A new push to the same PR, or marking it ready, supersedes the in-flight
 # run (a ready run replaces the draft run of the same head); without this,
-# superseded runs burn to completion. Main pushes, nightly and manual runs
-# share one group that never cancels the running run: a newer one replaces
-# only a run still pending, and the tip it checks contains every replaced
-# commit (nightly is the backstop). Per-commit main runs queued five deep
-# at ~5 merges an hour (2026-11-04) and starved pull requests of the 20
-# shared runners. A failing coalesced run: re-run PR Checks on the
-# intermediate SHAs (`gh workflow run pr-checks.yml --ref <sha>`).
+# superseded runs burn to completion. Main pushes share one group that never
+# cancels the running run: a newer push replaces only a run still pending, and
+# the tip it checks contains every replaced commit. Per-commit main runs
+# queued five deep at ~5 merges an hour (2026-11-04) and starved pull requests
+# of the 20 shared runners. A failing coalesced run: re-run PR Checks on the
+# intermediate SHAs (`gh workflow run pr-checks.yml --ref <sha>`). The daily
+# run and manual runs have their own groups, so a push can never replace the
+# one run a day that reuses no saved result.
 concurrency:
-  group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -43,28 +43,25 @@ env:
 
 jobs:
   # ---------------------------------------------------------------
-  # detect-changes gates the expensive jobs (scripts/ci/ci-changes.mjs).
-  # Docs/openspec-only PRs no-op the build, browser, and code-only check
-  # jobs; lint, format, unit shards (some read openspec/docs files), and
-  # desktop lanes always run. `desktop` limits the win/mac packaging legs
-  # (native better-sqlite3 rebuild, the slowest PR jobs) to changes in
-  # desktop packaging inputs; Linux packs on every code change.
+  # detect-changes gates the jobs that a PR may not need at all
+  # (scripts/ci/ci-changes.mjs). Static Checks, the unit shards and E2E always
+  # start at once and run the same script themselves (about 2 s) to gate their
+  # steps: waiting for this job put about 30 s on every PR's longest path.
+  # Docs/openspec-only PRs no-op the build, browser, and code-only checks;
+  # lint, format, unit shards (some read openspec/docs files), and desktop
+  # tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
+  # that change desktop packaging inputs, and is 'false' outside pull
+  # requests: Desktop Packs (desktop-packs.yml) packs win/mac there, outside
+  # this workflow's concurrency group. Linux packs on every code change.
   # `packaging` is narrower: the full Linux installer (tar.gz, artifact name,
   # byte census) is built on a pull request only when it is on, and always on
-  # main pushes, nightly and manual runs. Every code change still builds the
+  # main pushes, daily and manual runs. Every code change still builds the
   # unpacked Linux app (`electron-builder --linux dir`).
-  # `pr-desktop` is `desktop` on pull requests and 'false' otherwise: main
-  # pushes, nightly and manual runs pack win/mac in Desktop Packs
-  # (desktop-packs.yml), outside this workflow's concurrency group.
-  # `ready` is 'false' only on a draft pull request's run; E2E, Simulation
-  # and Linux Pack, Web Build and Build Test wait for it, so drafts take few
-  # of the 20 hosted runners, and Lint and Test fails while it is 'false'.
-  # `equipment`, `combat`, `corpus`, `miniatures` and `storybook`
-  # run their check only when a changed file is in the check's import closure
-  # or is a data file it reads. `compilers` (the tsrs/TS7 comparison) is on
-  # only for package.json, package-lock.json, tsconfig*.json and its own script.
+  # `ready` is 'false' only on a draft pull request's run. `compilers` (the
+  # tsrs/TS7 comparison) is on only for package.json, package-lock.json,
+  # tsconfig*.json and its own script.
   # Detection fails open, and every gate is on outside pull requests, so main
-  # and the nightly schedule run every check.
+  # and the daily run every check.
   # ---------------------------------------------------------------
   detect-changes:
     name: Detect Changes
@@ -72,17 +69,9 @@ jobs:
     timeout-minutes: 1
     outputs:
       code: ${{ steps.filter.outputs.code }}
-      combat: ${{ steps.filter.outputs.combat }}
-      desktop: ${{ steps.filter.outputs.desktop }}
       pr-desktop: ${{ github.event_name == 'pull_request' && steps.filter.outputs.desktop || 'false' }}
       ready: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-      e2e: ${{ steps.filter.outputs.e2e }}
-      data-specs: ${{ steps.filter.outputs.data-specs }}
-      equipment: ${{ steps.filter.outputs.equipment }}
-      miniatures: ${{ steps.filter.outputs.miniatures }}
       packaging: ${{ steps.filter.outputs.packaging }}
-      corpus: ${{ steps.filter.outputs.corpus }}
-      storybook: ${{ steps.filter.outputs.storybook }}
       compilers: ${{ steps.filter.outputs.compilers }}
     steps:
       - name: Checkout code
@@ -102,22 +91,15 @@ jobs:
         id: filter
         run: node scripts/ci/ci-changes.mjs
 
-      - name: Test change detection and the Lint and Test guard
-        run: node --test scripts/ci/ci-changes.test.mjs scripts/ci/lint-and-test-guard.test.mjs
-
   # ---------------------------------------------------------------
-  # static-checks runs the short checks that used to take a runner
-  # each (lint, format, determinism, typecheck, desktop
-  # typecheck and tests, a11y, BV parity, Storybook) on one
-  # runner, so a PR run needs far fewer of the 20 concurrent jobs the
-  # repository gets. Every check step runs even when an earlier one
-  # fails (`!cancelled()`), so one run reports every failure. Gated
-  # steps keep their old change-detection gates. It always runs: lint,
-  # format and typecheck cover docs/openspec-only PRs too.
+  # static-checks runs every short check on one runner, four at a time.
+  # scripts/ci/static-checks.mjs holds the list (names, commands, gates) and is
+  # what `npm run check:static` runs locally. Every check runs even when
+  # another fails; each failure is named in an annotation and the job summary,
+  # with its log at the end of the step.
   # ---------------------------------------------------------------
   static-checks:
     name: Static Checks
-    needs: detect-changes
     runs-on: ubuntu-latest
     timeout-minutes: 13
     # Read-only token, not persisted.
@@ -141,8 +123,12 @@ jobs:
           build-caches: 'false'
           fetch-assets: 'true'
 
+      - name: Detect changes
+        id: changes
+        run: node scripts/ci/ci-changes.mjs --no-annotations
+
       - name: Restore Storybook cache
-        if: ${{ !cancelled() && needs.detect-changes.outputs.storybook == 'true' }}
+        if: steps.changes.outputs.storybook == 'true'
         uses: actions/cache/restore@v5
         with:
           path: node_modules/.cache/storybook
@@ -150,58 +136,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-
 
-      # Parallelize independent read-only checks into 3 background lanes on the
-      # 4-vCPU runner while the foreground steps run on the remaining core.
-      # Each check still reports as its own step, with its own output and exit
-      # code (scripts/ci/background-step.mjs). `corpus-validation` starts right
-      # after `budget-check.mjs` so its `validation-output/` write cannot race
-      # with the repository file index.
-      - name: Start parallel background checks
-        if: ${{ !cancelled() }}
-        env:
-          CODE: ${{ needs.detect-changes.outputs.code }}
-          EQUIPMENT: ${{ needs.detect-changes.outputs.equipment }}
-          STORYBOOK: ${{ needs.detect-changes.outputs.storybook }}
-        run: |
-          lane2=""
-          if [ "$CODE" = true ] && [ "$EQUIPMENT" = true ]; then
-            node scripts/ci/background-step.mjs start equipment-catalog -- node --test scripts/equipment-catalog/*.test.mjs
-            lane2="equipment-catalog"
-          fi
-          if [ "$CODE" = true ]; then
-            if [ -n "$lane2" ]; then
-              node scripts/ci/background-step.mjs start a11y-tests --after "$lane2" -- npx jest --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"
-            else
-              node scripts/ci/background-step.mjs start a11y-tests -- npx jest --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"
-            fi
-            lane2="a11y-tests"
-          fi
-          if [ -n "$lane2" ]; then
-            node scripts/ci/background-step.mjs start desktop-tests --after "$lane2" -- npm --prefix desktop test -- --runInBand
-          else
-            node scripts/ci/background-step.mjs start desktop-tests -- npm --prefix desktop test -- --runInBand
-          fi
+      - name: Install pinned OpenSpec CLI
+        uses: ./.github/actions/setup-openspec-cli
 
-          lane3=""
-          if [ "$STORYBOOK" = true ]; then
-            node scripts/ci/background-step.mjs start storybook -- npm run storybook:build
-            lane3="storybook"
-          fi
-          if [ -n "$lane3" ]; then
-            node scripts/ci/background-step.mjs start bv-provenance --after "$lane3" -- npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
-          else
-            node scripts/ci/background-step.mjs start bv-provenance -- npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
-          fi
-
-      - name: Enforce deterministic CI budgets and their red paths
-        if: ${{ !cancelled() }}
+      - name: Run static checks
         env:
+          CI_GATES: ${{ toJSON(steps.changes.outputs) }}
           PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BUDGET_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          node --test scripts/ci/*.test.mjs
-          node scripts/ci/budget-check.mjs --report "$RUNNER_TEMP/budget-output/repository.json"
+        run: node scripts/ci/static-checks.mjs
 
       - name: Upload deterministic budget census
         if: ${{ always() }}
@@ -212,165 +156,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Start corpus schema validation in the background
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        run: |
-          # Drift in any of weapon / ammunition / electronics /
-          # misc_equipment / physical_weapon / unit fails the build.
-          node scripts/ci/background-step.mjs start corpus-validation -- npm run units:validate
-
-      - name: Lint
-        if: ${{ !cancelled() }}
-        run: npm run lint
-
-      - name: Format Check
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: node scripts/ci/pr-format-check.mjs
-
-      - name: Format Check (full)
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        run: npm run format:check
-
-      - name: Check jest-dom skip list safety
-        if: ${{ !cancelled() }}
-        run: node scripts/jest/jest-dom-usage.js --check
-
-      # Delta specs change in docs/openspec-only PRs too: no code path gate.
-      - name: Install pinned OpenSpec CLI
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/setup-openspec-cli
-
-      # npm offline: any registry fetch fails instead of resolving live.
-      - name: Validate OpenSpec specs (strict)
-        if: ${{ !cancelled() }}
-        env:
-          npm_config_offline: 'true'
-        run: npm run openspec:validate
-
-      - name: Validate OpenSpec delta headers and regression tests
-        if: ${{ !cancelled() }}
-        env:
-          npm_config_offline: 'true'
-        run: |
-          node --test scripts/qc/openspec-delta-headers.test.mjs
-          npm run qc:openspec-ci:validate
-
-      # Per add-combat-fidelity-suite (Phase 0, Requirement: Audit of
-      # Unseeded Dice in Combat Pipeline), `Math.random()` is forbidden
-      # inside `src/utils/gameplay/` and `src/simulation/` outside the
-      # `defaultD6Roller` definition site (`src/utils/gameplay/diceTypes.ts`).
-      # Allowlist (legitimate non-dice entropy paths):
-      #   - src/utils/gameplay/diceTypes.ts        — defaultD6Roller (the seam)
-      #   - src/utils/gameplay/aerospace/criticalHits.ts — unused dead path
-      #   - src/utils/gameplay/terrainGenerator.ts — seed fallback for procgen
-      #   - src/simulation/QuickResolveService.ts  — crypto.getRandomValues fallback
-      # Failures print the offending file and line.
-      - name: Audit Math.random() in combat pipeline
-        if: ${{ !cancelled() }}
-        run: node scripts/qc/audit-combat-determinism.mjs
-
-      - name: Check and test agent architecture invariants
-        if: ${{ !cancelled() }}
-        run: |
-          npm run qc:agent-invariants
-          npm run test:agent-invariants
-
-      # Imports between engine, play, server and web. The exception list is
-      # compared with main's, so this needs the full history checked out above.
-      - name: Check and test package boundaries
-        if: ${{ !cancelled() }}
-        run: |
-          npm run qc:boundaries
-          npm run test:boundaries
-
-      - name: Generate Next.js route types
-        if: ${{ !cancelled() }}
-        run: npx next typegen
-
-      - name: Type Check
-        if: ${{ !cancelled() }}
-        run: npm run typecheck
-
-      - name: Desktop Type Check
-        if: ${{ !cancelled() }}
-        working-directory: desktop
-        run: npm run type-check
-
-      - name: Validate BV Parity
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        run: npm run validate:bv
-
-      # Schema Bridge (folded in, CI-SPEED round 2): the schema contract on
-      # code changes. Generated Zod must match the canonical JSON Schema, and
-      # the whole corpus must pass the JSON Schemas (`units:validate`). The
-      # converter, source and round-trip contract suites (scripts/unit-*,
-      # src/types/contracts) run in the unit shards; the equipment catalog
-      # guard runs when a changed file is in its inputs (`equipment`).
-      - name: Verify generated Zod matches JSON Schema
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        run: npm run schema:gen-check
-
-      - name: Test schema generator fail-closed definitions and clause refine
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        run: node --test scripts/__tests__/schema-local-definitions.test.mjs scripts/__tests__/refine-conditional-clauses.test.mjs scripts/__tests__/route-safe-parse-issues.test.mjs
-
-      # The checks started in the background report here, each as its own
-      # step with its own output and exit code.
-      - name: Test BV converted-input provenance gate
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait bv-provenance
-
-      - name: Desktop Tests
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait desktop-tests
-
-      # Gates accessibility regressions for in-scope components. Runs the
-      # dedicated `a11y` Jest project — see jest.config.js for the
-      # `**/*.a11y.test.(ts|tsx)` glob and jest.setup.a11y.ts for
-      # `expect(...).toHaveNoViolations()` matchers.
-      - name: A11y Tests
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait a11y-tests
-
-      # The equipment catalog resolution guard adds about 1-4 minutes.
-      - name: Test equipment catalog generator and resolution guards
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.equipment == 'true' }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait equipment-catalog
-
-      - name: Validate full corpus (all 6 shapes, strict)
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait corpus-validation
-
       - name: Upload schema-bridge report
-        if: ${{ always() && needs.detect-changes.outputs.code == 'true' }}
+        if: ${{ always() && steps.changes.outputs.code == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: schema-bridge-report
           path: validation-output/schema-bridge-report.json
           retention-days: 7
 
-      - name: Build Storybook
-        if: ${{ !cancelled() && needs.detect-changes.outputs.storybook == 'true' }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait storybook
-
       - name: Save Storybook cache
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.detect-changes.outputs.storybook == 'true' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.changes.outputs.storybook == 'true' }}
         uses: actions/cache/save@v5
         with:
           path: node_modules/.cache/storybook
           key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
 
   # ---------------------------------------------------------------
-  # simulation-checks runs the simulation wall-clock, coverage and
-  # statistical-proof lanes one after another on one runner (never
-  # alongside other work, so the perf budgets measure an idle runner),
-  # then builds the production app and packs the Linux Electron app from
+  # simulation-checks runs the simulation wall-clock and statistical-proof
+  # lanes one after another on one runner (never alongside other work, so the
+  # perf budgets measure an idle runner), then builds the production app, with
+  # the untimed coverage lane beside it, and packs the Linux Electron app from
   # that build (folded in from Build and Linux Pack, CI-SPEED round 2; it
   # runs after the budgets, so they still measure an idle runner). The
   # win/mac legs pack the `web-build` job's build instead. Code-only; the
@@ -458,29 +263,6 @@ jobs:
           SIMULATION_PERF_ASSERTIONS: 'true'
           SIMULATION_COUNT: '10'
 
-      - name: Generate combat/simulation coverage summary
-        if: ${{ !cancelled() }}
-        run: >-
-          npx jest --selectProjects unit --ci --coverage
-          --coverageDirectory=coverage/combat-simulation
-          --coverageReporters=json-summary
-          --coverageReporters=text-summary
-          --runInBand
-          --runTestsByPath
-          src/simulation/__tests__/knownLimitations.test.ts
-          src/simulation/__tests__/simulation.test.ts
-          src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
-          --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
-          --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
-          --coverageThreshold='{}'
-        env:
-          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
-          SIMULATION_COUNT: '5'
-
-      - name: Enforce combat/simulation coverage floors
-        if: ${{ !cancelled() }}
-        run: node scripts/qc/validate-combat-simulation-coverage.mjs --summary=coverage/combat-simulation/coverage-summary.json
-
       # simulation-system "Statistical Validation": the 100-game proof runs on
       # every main push and nightly (and on demand), not on pull requests.
       - name: Run 100-game statistical combat proofs
@@ -495,6 +277,29 @@ jobs:
           SIMULATION_PROFILE_RUNNER_BUDGET_MS: '4000'
           SIMULATION_PROFILE_TIME_BUDGET_MS: '60000'
 
+      # Beside the build, after every timed lane: this one worker measures
+      # coverage, not time (JEST_EXCLUDE_PERF_SENSITIVE). The floors step
+      # below prints its log and fails when it failed.
+      - name: Generate combat/simulation coverage summary
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/ci/background-step.mjs start combat-coverage --
+          "npx jest --selectProjects unit --ci --coverage
+          --coverageDirectory=coverage/combat-simulation
+          --coverageReporters=json-summary
+          --coverageReporters=text-summary
+          --runInBand
+          --runTestsByPath
+          src/simulation/__tests__/knownLimitations.test.ts
+          src/simulation/__tests__/simulation.test.ts
+          src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
+          --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
+          --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
+          --coverageThreshold='{}'"
+        env:
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          SIMULATION_COUNT: '5'
+
       - name: Validate assets
         if: ${{ !cancelled() }}
         run: npm run validate:assets:strict
@@ -502,6 +307,13 @@ jobs:
       - name: Build Next.js application
         if: ${{ !cancelled() }}
         run: npm run build
+
+      - name: Enforce combat/simulation coverage floors
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          node scripts/ci/background-step.mjs wait combat-coverage
+          node scripts/qc/validate-combat-simulation-coverage.mjs --summary=coverage/combat-simulation/coverage-summary.json
 
       - name: Build Electron TypeScript
         if: ${{ !cancelled() }}
@@ -523,7 +335,7 @@ jobs:
 
       # The rebuild script keeps its own content-keyed cache in
       # desktop/.electron-native-cache (Electron and Node versions, runner
-      # image, kernel, glibc, compiler flags, better-sqlite3 sources) and
+      # image, glibc, compiler flags, better-sqlite3 sources) and
       # probes a restored binding under Electron before using it. This outer
       # key only decides when the directory is refreshed; the script rejects
       # a stale entry itself. A runner-image roll changes the key, so the hit
@@ -706,39 +518,40 @@ jobs:
         timeout-minutes: 10
         run: node scripts/qc/tsrs-side-check.mjs
 
-  # Four shards. jest.config.js uses every vCPU in CI (Lane B), and
+  # Eight shards. jest.config.js uses every vCPU in CI (Lane B), and
   # JEST_SPLIT_CORPUS moves the whole-catalog suites to the `corpus` project
-  # (config/jest/corpus-suites.js). Folded in (CI-SPEED round 2), so a PR
-  # needs fewer runners:
+  # (config/jest/corpus-suites.js). Some shards carry one more suite:
   #   - shards 1 and 2 each run half of the corpus project after the unit
   #     shard, when a changed file is in its import closure or is
-  #     catalog/converter data (always on main and nightly);
+  #     catalog/converter data (always on main and daily);
   #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
-  #   - shard 4 fetches the miniature model pack and runs the pr part of the
+  #   - shard 8 fetches the miniature model pack and runs the pr part of the
   #     model tests when the miniatures gate is on.
   # The shard planner gives each shard less Jest work for that extra work
-  # (SHARD_PRELOAD_MS['unit/4'] in config/jest/shard-planner.js).
+  # (SHARD_PRELOAD_MS['unit/8'] in config/jest/shard-planner.js).
   # The Jest transform cache is restored from main's newest snapshot: its
   # entries are keyed by file content and transformer config, so a stale
   # entry can never stand in for changed source. The Actions key names only
   # what changes a transform (the lockfile's swc and jest.config.js) plus the
-  # UTC day: main pushes and the nightly run save one snapshot per shard per
+  # UTC day: main pushes and the daily run save one snapshot per shard per
   # day, not one per commit (per-commit keys were 3 GB of the 10 GB cache).
   unit-test-shards:
-    name: Unit Tests (${{ matrix.shard }}/4)
-    needs: detect-changes
+    name: Unit Tests (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    # Pull requests reuse cached passes. Every other event runs every file
-    # uncached (see the shard step), so it gets the longer limit.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 20 }}
+    # A safety stop, not a target: a run that finds no saved result (new Jest
+    # config, the daily run) must be able to finish.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          # HEAD^1 is the base that change detection compares with.
+          fetch-depth: 2
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
@@ -747,6 +560,10 @@ jobs:
           build-caches: 'false'
           # The Validate Combat Suite (shard 3) reads the record-sheet assets.
           fetch-assets: ${{ matrix.shard == 3 && 'true' || 'false' }}
+
+      - name: Detect changes
+        id: changes
+        run: node scripts/ci/ci-changes.mjs --no-annotations
 
       - name: Pick the Jest transform cache day
         id: jest-transform-day
@@ -769,9 +586,9 @@ jobs:
       # Lane B's per-file result cache (scripts/jest/cached-tests.js): on a
       # pull request a test file whose inputs (import closure, snapshot, data
       # it reads, env, config) match an earlier pass is skipped, and 3
-      # sampled skips are re-run to prove the cache honest. Main pushes,
-      # nightly and manual runs run every file uncached and record passes.
-      # Any doubt runs the file.
+      # sampled skips are re-run to prove the cache honest. Any doubt runs the
+      # file. Main pushes do the same; the daily run and manual runs execute
+      # every file and record the passes.
       # Main's newest seed, then (on a PR) the PR's own earlier passes on
       # top. Entries are files named by their key, so the two merge. The
       # `main`/`pr` prefixes keep a PR's own entry from shadowing a newer
@@ -796,8 +613,8 @@ jobs:
       - name: Run unit test shard
         run: >-
           node scripts/jest/cached-tests.js --project unit
-          --shard ${{ matrix.shard }}/4 --verify-hits 3
-          ${{ github.event_name != 'pull_request' && '--uncached' || '' }}
+          --shard ${{ matrix.shard }}/8 --verify-hits 3
+          ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
           --report jest-results-unit-${{ matrix.shard }}.json
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
@@ -827,7 +644,7 @@ jobs:
       # former corpus-tests shards, but the new path changes the cache
       # version, so the first main run after this change seeds it again.
       - name: Restore corpus Jest result seed from main
-        if: ${{ !cancelled() && matrix.shard <= 2 && needs.detect-changes.outputs.corpus == 'true' }}
+        if: ${{ !cancelled() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache-corpus
@@ -836,7 +653,7 @@ jobs:
             ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-main-
 
       - name: Restore this PR's corpus Jest results
-        if: ${{ !cancelled() && matrix.shard <= 2 && needs.detect-changes.outputs.corpus == 'true' && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' && github.event_name == 'pull_request' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache-corpus
@@ -845,19 +662,19 @@ jobs:
             ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-pr-
 
       - name: Run corpus test shard
-        if: ${{ !cancelled() && matrix.shard <= 2 && needs.detect-changes.outputs.corpus == 'true' }}
+        if: ${{ !cancelled() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' }}
         run: >-
           node scripts/jest/cached-tests.js --project corpus
           --shard ${{ matrix.shard }}/2 --verify-hits 1
           --cache-dir .jest-result-cache-corpus
-          ${{ github.event_name != 'pull_request' && '--uncached' || '' }}
+          ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
           --report jest-results-corpus-${{ matrix.shard }}.json
           -- --ci
         env:
           JEST_SPLIT_CORPUS: 'true'
 
       - name: Save corpus Jest result cache
-        if: ${{ always() && matrix.shard <= 2 && needs.detect-changes.outputs.corpus == 'true' }}
+        if: ${{ always() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' }}
         uses: actions/cache/save@v5
         with:
           path: .jest-result-cache-corpus
@@ -866,14 +683,14 @@ jobs:
       # Shard 3: combat catalog/test/spec consistency
       # (scripts/validate-combat-suite.mjs) when combat inputs changed.
       - name: Install pinned OpenSpec CLI
-        if: ${{ !cancelled() && matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.changes.outputs.combat == 'true' }}
         uses: ./.github/actions/setup-openspec-cli
 
       - name: Validate Combat Suite
-        if: ${{ !cancelled() && matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.changes.outputs.combat == 'true' }}
         run: npm run validate:combat
 
-      # Shard 4: the Jest files that read miniature model bytes. Git holds
+      # Shard 8: the Jest files that read miniature model bytes. Git holds
       # only the two pack manifests, so the unit step above runs without the
       # model files and skips those tests. Here the pack is downloaded from
       # the release pinned in config/miniature-packs.json (every file checked
@@ -884,11 +701,11 @@ jobs:
       # Validation runs them (gallery-model-tests). No Actions cache: the pack
       # is 1.7 GB and the cache holds 10 GB for the whole repository.
       - name: Fetch the miniature model pack
-        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 8 && steps.changes.outputs.miniatures == 'true' }}
         run: npm run miniatures:fetch
 
       - name: Miniature model tests
-        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 8 && steps.changes.outputs.miniatures == 'true' }}
         run: >-
           node scripts/ci/miniature-model-tests.mjs --part pr
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
@@ -908,67 +725,59 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------
-  # e2e runs every per-PR Playwright gate in 6 shards. Each shard
+  # e2e runs every per-PR Playwright gate in 8 shards. Each shard
   # fetches and strictly validates the record-sheet assets in its own
   # checkout (a missing template fails here instead of degrading to the
-  # CDN fallback) and builds the E2E-mode production app itself: a
-  # separate build job plus an artifact hop took one more runner than a
-  # second build costs (CI-SPEED slice 5, 12-job budget).
+  # CDN fallback) and builds the E2E-mode production app itself: a shard
+  # is ready to test when its own build ends, and one shared build plus an
+  # artifact hop is no faster and takes one more runner.
   # NEXT_PUBLIC_E2E_* are inlined at build time, and a non-E2E production
   # build swaps the tactical-map E2E harness for an empty stub
-  # (next.config.ts), so it needs a separate build from the Linux pack job
-  # (simulation-checks after CI-SPEED lever 3).
+  # (next.config.ts), so it needs a separate build from the Linux pack job.
   #   - gate specs (the seam trust anchors, design R4, and the
   #     customizer regressions) run with --retries=0, so a flaky
   #     anchor can never retry to green, and with
   #     --trace=retain-on-failure, because the config's
   #     `trace: 'on-first-retry'` records nothing at zero retries. They
-  #     run on one worker with per-test sharding across all 6 shards to
-  #     avoid CPU/server contention timeouts under --retries=0 (observed on
-  #     main runs 47783922390 and 47785466093) while eliminating file-level
-  #     gate shard skew.
+  #     run on one worker against their own server: two workers on one
+  #     server timed out under --retries=0 (main runs 47783922390 and
+  #     47785466093).
+  #   - the data suite runs only what change detection selected: specs that
+  #     name a changed unit file, plus the PR-tier flows of
+  #     config/playwright/shared-flows.json whose paths the PR changed. It has
+  #     one worker and runs beside the gates, on a second server with its own
+  #     port and database.
   #   - smoke specs keep the config's CI retries. The customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
   #     and the tactical-map visual smoke run as one Playwright invocation on
-  #     all 4 vCPUs of the runner and split at test boundaries across all 6
-  #     shards.
-  #   - the data suite runs only what Detect Changes selected: specs that
-  #     name a changed unit file, plus the PR-tier flows of
-  #     config/playwright/shared-flows.json whose paths the PR changed. One
-  #     worker, whole files, weighted by ci-durations.json fileMilliseconds.
-  # run-ci-e2e allocates the live census across all 6 shards by effective
+  #     all 4 vCPUs of the runner, after the other two.
+  # run-ci-e2e allocates the live census across all shards by effective
   # worker-adjusted durations (config/playwright/ci-durations.json), across
   # suite boundaries. A timing miss changes only a weight. Native --test-list
   # selection and executed reports must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level
   # PLAYWRIGHT_* report env vars; its listing timings upload in e2e-timings.
-  # Step gating keeps docs- and openspec-only PRs green. The job-level
-  # `ready` gate holds every shard until a draft is marked ready.
+  # Step gating keeps docs- and openspec-only PRs green. A draft holds every
+  # shard at the job-level `if`, the same condition as detect-changes' `ready`.
   # ---------------------------------------------------------------
   e2e:
-    name: E2E (${{ matrix.shard }}/6)
-    needs: detect-changes
-    if: needs.detect-changes.outputs.ready == 'true'
-    env:
-      CI_E2E_DATA_SPECS: ${{ needs.detect-changes.outputs.data-specs || '[]' }}
+    name: E2E (${{ matrix.shard }}/8)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
     steps:
-      - name: Skip (no code or e2e changes)
-        if: needs.detect-changes.outputs.code != 'true' && needs.detect-changes.outputs.e2e != 'true'
-        run: echo "No code or e2e changes — skipping E2E."
-
       - name: Checkout code
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
         uses: actions/checkout@v6
+        with:
+          # HEAD^1 is the base that change detection compares with.
+          fetch-depth: 2
 
       - name: Setup Node + caches + install deps
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
         id: setup
         uses: ./.github/actions/setup-node-and-install
         with:
@@ -979,12 +788,16 @@ jobs:
           verify-native-modules: 'true'
           fetch-assets: 'true'
 
-      - name: Test E2E shard planning and coverage guards
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
-        run: node --test scripts/playwright/*.test.mjs
+      - name: Detect changes
+        id: changes
+        run: node scripts/ci/ci-changes.mjs --no-annotations
+
+      - name: Skip (no code or e2e changes)
+        if: steps.changes.outputs.code != 'true' && steps.changes.outputs.e2e != 'true'
+        run: echo "No code or e2e changes — skipping E2E."
 
       - name: Validate record-sheet assets
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'
         run: npm run validate:assets:strict
 
       # The build runs in the background while the Playwright browser and its
@@ -992,20 +805,20 @@ jobs:
       # production build" prints its log and fails with its exit code. Every
       # descriptor is redirected so the step ends at once.
       - name: Build production app
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'
         env:
           NEXT_PUBLIC_E2E_MODE: 'true'
           NEXT_PUBLIC_E2E_TEST: 'true'
         run: (set +e; npm run build; echo "$?" > "$RUNNER_TEMP/e2e-build.code"; mv "$RUNNER_TEMP/e2e-build.code" "$RUNNER_TEMP/e2e-build.exit") > "$RUNNER_TEMP/e2e-build.log" 2>&1 < /dev/null &
 
       - name: Resolve Playwright version for browser cache key
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'
         id: playwright-version
         shell: bash
         run: echo "version=$(node -e "console.log(require('@playwright/test/package.json').version)")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright chromium browser
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'
         id: playwright-cache
         uses: actions/cache@v5
         with:
@@ -1013,60 +826,71 @@ jobs:
           key: ${{ steps.setup.outputs.cache-platform }}-playwright-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright chromium browser
-        if: (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true') && steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Install Playwright system dependencies (browser cached)
-        if: (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') && steps.playwright-cache.outputs.cache-hit == 'true'
+        if: (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true') && steps.playwright-cache.outputs.cache-hit == 'true'
         uses: ./.github/actions/playwright-system-deps
 
       - name: Wait for production build
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'
         timeout-minutes: 10
         run: for _ in $(seq 540); do [ -f "$RUNNER_TEMP/e2e-build.exit" ] && break; sleep 1; done; cat "$RUNNER_TEMP/e2e-build.log"; if [ ! -f "$RUNNER_TEMP/e2e-build.exit" ]; then echo "::error::production build did not finish within 9 minutes"; pkill -f 'next build' || true; exit 1; fi; exit "$(cat "$RUNNER_TEMP/e2e-build.exit")"
 
-      - name: Run seam anchor, customizer and GM ledger regression gates
-        if: needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true'
+      # Beside the gates below; "Run data- and flow-keyed regression specs"
+      # reports it. Its own port and per-run database keep the two apart.
+      - name: Start data- and flow-keyed regression specs
+        if: ${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}
         env:
+          CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
+          MEKSTATION_E2E_PORT: '3700'
+          MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
+          HOSTNAME: '127.0.0.1'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
+        run: node scripts/ci/background-step.mjs start data-specs -- node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data
+
+      - name: Run seam anchor, customizer and GM ledger regression gates
+        if: steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'
+        env:
+          CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
           HOSTNAME: '127.0.0.1'
           # The library-smoke step writes its own report folder.
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-gates
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/6 --output=test-results/gates
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/gates
+
+      - name: Run data- and flow-keyed regression specs
+        if: ${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}
+        timeout-minutes: 11
+        run: node scripts/ci/background-step.mjs wait data-specs
 
       # Each library test saves under a unique per-worker/UUID chassis/model
       # and cleans up its own savedId, so all 4 workers run hermetically. The
       # tactical-map smoke shares the run: one server boot and census, and its
       # short tests fill the workers the long library flows leave idle.
       - name: Run customizer library and tactical-map visual smoke
-        if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}
+        if: ${{ !cancelled() && (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true') }}
         env:
+          CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
           MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
           HOSTNAME: '127.0.0.1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library-smoke
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library-smoke.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/6 --output=test-results/library-smoke
-
-      - name: Run data- and flow-keyed regression specs
-        if: ${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}
-        env:
-          MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
-          HOSTNAME: '127.0.0.1'
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
-        run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/6 --output=test-results/data
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/8 --output=test-results/library-smoke
 
       # Each test that passed only on retry becomes a warning annotation at
       # its spec line and a row in the job summary; Playwright's github
       # reporter shows it only as a failure annotation on a green job. A
       # report this shard did not write is skipped. Never fails the job.
       - name: Report E2E retry-passes
-        if: ${{ !cancelled() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true') }}
+        if: ${{ !cancelled() && (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true') }}
         run: node scripts/playwright/report-retry-passes.mjs e2e-timings/gates.json e2e-timings/library-smoke.json e2e-timings/data.json
 
       - name: Upload E2E durations and test census
-        if: always() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true')
+        if: always() && (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: e2e-timings-${{ matrix.shard }}
@@ -1075,7 +899,7 @@ jobs:
           retention-days: 3
 
       - name: Upload library-open screenshots
-        if: always() && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true')
+        if: always() && (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: library-open-screenshots-${{ matrix.shard }}
@@ -1086,7 +910,7 @@ jobs:
       # failure() is false once the job is cancelled (for example at its timeout), so a run cut off
       # after a failed step would otherwise upload no trace or screenshot (main-push 44249913235).
       - name: Upload Playwright report
-        if: (failure() || cancelled()) && (needs.detect-changes.outputs.code == 'true' || needs.detect-changes.outputs.e2e == 'true')
+        if: (failure() || cancelled()) && (steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: e2e-report-${{ matrix.shard }}
@@ -1098,7 +922,12 @@ jobs:
             test-results
           retention-days: 7
 
-  # Aggregator that preserves the "Lint and Test" required-check name.
+  # Aggregator that preserves the "Lint and Test" required-check name. On a
+  # draft it reports under another name, so the required check stays
+  # "Expected": waiting, not red, and never passed by a partial run. Both
+  # names come from the event, and a re-run keeps its event, so a draft's run
+  # can never turn into the required check later. budget-aggregate.mjs also
+  # fails a draft run that carries the required name.
   # Runs UNCONDITIONALLY (if: always()): GitHub counts a needs-skipped
   # required check as passing, so without it a failed fan-out job would
   # skip this aggregator and the PR would show green (the
@@ -1106,11 +935,10 @@ jobs:
   # its result is 'success'. It may be 'skipped' only when its job-level
   # `if:` is a conjunction of detect-changes gates, listed below, and one
   # of them was 'false' for this run (a draft's `ready`, or a path gate);
-  # any other skip, a failure or a cancellation fails this check. A draft
-  # fails it last, once everything the draft did run has passed. Add every
+  # any other skip, a failure or a cancellation fails this check. Add every
   # new job to `needs`, and a job-level-gated job to GATES too.
   lint-and-test:
-    name: Lint and Test
+    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks (mark ready to run the rest)' || 'Lint and Test' }}
     if: always()
     needs:
       [
@@ -1137,8 +965,10 @@ jobs:
             scripts/ci/budget-aggregate.mjs
             config/ci/budgets.json
           sparse-checkout-cone-mode: false
-      - name: Assert every fan-out check succeeded or was gated off, and no draft
+      - name: Assert every fan-out check succeeded or was gated off
         env:
+          # This job's own name, exactly as above.
+          CHECK_NAME: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks (mark ready to run the rest)' || 'Lint and Test' }}
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.

@@ -42,20 +42,19 @@ function loadDurations(
  * (committed ms), so the Jest share of the busiest job is smaller. Keyed
  * `<project>/<shardCount>`; a project and count with no entry get an even plan.
  *
- * `unit/4` follows the pr-checks.yml job layout: shards 1 and 2 also run a corpus
- * shard (46 s and 60 s), shard 3 the Validate Combat Suite (75 s), measured on main
- * pushes 44380502881 to 44389999021 (2026-11-18) and weighed at 4,157 committed ms
- * per second. Shard 4 runs the miniature pack fetch and the model
- * tests, and ran the roadmap tooling tests (removed 2026-12-22) when measured: 362, 300, 239, 285 and 233 s together, median 285 s, on PR runs
- * 51051958824, 51078614140, 51085403974 and main runs 51028797668, 51099997776
- * (2026-12-22). Those runs' planned unit weight per measured unit second was 2,900
- * on main, which runs every file, and 4,700 on PRs, which skip cached passes.
- * 950,000 (285 s at 3,330) keeps each predicted cached PR job under 670 s; more
- * would lengthen shards 1 and 2, already main's slowest in 51099997776.
+ * `unit/8` follows the pr-checks.yml job layout. On main run 51260205785 and PR run
+ * 51262466655 (2026-12-23) the corpus halves on shards 1 and 2 took 31 to 47 s, the
+ * Validate Combat Suite on shard 3 took 75 to 79 s, and the pack fetch and miniature
+ * model tests on shard 8 took 157 to 223 s. One hosted second is about 3,200 committed
+ * ms when every file runs, and about twice that on a run that skips cached passes,
+ * so the extra suites weigh a little more than their uncached share. 850,000 leaves
+ * shard 8 almost no unit files: the model tests alone fill it.
  * Each preload is weighed whether or not its gate is on. Re-measure these when
  * the job layout or the model tests change.
  */
-const SHARD_PRELOAD_MS = { 'unit/4': [191000, 249000, 312000, 950000] };
+const SHARD_PRELOAD_MS = {
+  'unit/8': [200000, 200000, 330000, 0, 0, 0, 0, 850000],
+};
 
 /**
  * The preload for a shard plan over tests of the given projects (their display
@@ -97,7 +96,7 @@ const PAPER_SUITES = new Map([
 ]);
 
 function fixedShardsFor(displayNames, shardCount) {
-  return projectKey(displayNames, shardCount) === 'unit/4'
+  return projectKey(displayNames, shardCount) === 'unit/8'
     ? PAPER_SUITES
     : undefined;
 }

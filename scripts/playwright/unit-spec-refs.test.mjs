@@ -192,36 +192,50 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   const { jobs } = parse(
     fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
   );
-  assert.equal(
-    jobs['detect-changes'].outputs['data-specs'],
-    '${{ steps.filter.outputs.data-specs }}',
-  );
-  assert.equal(jobs['detect-changes'].steps[0].with['fetch-depth'], 2);
-  assert.equal(
-    jobs.e2e.env.CI_E2E_DATA_SPECS,
-    "${{ needs.detect-changes.outputs.data-specs || '[]' }}",
-  );
+  // The shard detects the changes itself; the base it compares with is HEAD^1.
+  assert.equal(jobs.e2e.steps[0].with['fetch-depth'], 2);
+  const at = (name) => jobs.e2e.steps.findIndex((step) => step.name === name);
+  const detect = jobs.e2e.steps[at('Detect changes')];
+  assert.equal(detect.id, 'changes');
+  assert.equal(detect.run, 'node scripts/ci/ci-changes.mjs --no-annotations');
   assert.deepEqual(jobs.e2e.strategy, {
     'fail-fast': false,
-    matrix: { shard: [1, 2, 3, 4, 5, 6] },
+    matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] },
   });
   assert.equal(jobs.e2e['timeout-minutes'], 15);
-  const data = jobs.e2e.steps.find(
-    ({ name }) => name === 'Run data- and flow-keyed regression specs',
+  // The data specs run beside the gates: started before them on their own port,
+  // reported after them, both under the condition that some were selected.
+  const [start, gates, report] = [
+    'Start data- and flow-keyed regression specs',
+    'Run seam anchor, customizer and GM ledger regression gates',
+    'Run data- and flow-keyed regression specs',
+  ].map(at);
+  assert.ok(start > at('Wait for production build'));
+  assert.ok(start < gates && gates < report);
+  for (const index of [start, report]) {
+    const step = jobs.e2e.steps[index];
+    assert.equal(
+      step.if,
+      "${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}",
+    );
+    assert.equal(step['continue-on-error'], undefined);
+  }
+  assert.equal(
+    jobs.e2e.steps[start].run,
+    'node scripts/ci/background-step.mjs start data-specs -- node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data',
   );
   assert.equal(
-    data.if,
-    "${{ !cancelled() && needs.detect-changes.outputs.data-specs != '' && needs.detect-changes.outputs.data-specs != '[]' }}",
+    jobs.e2e.steps[report].run,
+    'node scripts/ci/background-step.mjs wait data-specs',
   );
   assert.equal(
-    data.run,
-    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/6 --output=test-results/data',
-  );
-  assert.equal(
-    data.env.MEKSTATION_E2E_SERVER_COMMAND,
+    jobs.e2e.steps[start].env.MEKSTATION_E2E_SERVER_COMMAND,
     'node .next/standalone/server.js',
   );
-  assert.equal(data['continue-on-error'], undefined);
+  const ports = [start, gates].map(
+    (index) => jobs.e2e.steps[index].env.MEKSTATION_E2E_PORT,
+  );
+  assert.notEqual(ports[0], ports[1], 'two servers need two ports');
   assert.ok(jobs['lint-and-test'].needs.includes('e2e'));
   // Every runner step plans the same shard count the matrix runs; a step planning
   // more shards than the matrix has would leave its last shards' tests unrun.
@@ -229,23 +243,26 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   const runners = jobs.e2e.steps.filter(({ run }) =>
     run?.includes('scripts/playwright/run-ci-e2e.mjs test'),
   );
+  // Every runner plans with the same specs, or the shards would disagree.
+  for (const { env } of runners)
+    assert.equal(
+      env.CI_E2E_DATA_SPECS,
+      "${{ steps.changes.outputs.data-specs || '[]' }}",
+    );
   const specs = ['e2e/battle-view-3d.spec.ts'];
   const suites = suitesForDataSpecs(specs);
   for (const shard of shards) {
     const names = runners.map(({ run }) => {
       const argv = run
         .replace('${{ matrix.shard }}', String(shard))
-        .split(' ')
-        .slice(2);
+        .split('scripts/playwright/run-ci-e2e.mjs ')[1]
+        .split(' ');
       const parsed = parseInvocation(argv, specs);
       assert.equal(parsed.shardIndex, shard);
       assert.equal(parsed.shardCount, shards.length);
       return parsed.suite.name;
     });
-    assert.deepEqual(
-      names,
-      suites.map(({ name }) => name),
-    );
+    assert.deepEqual(names.sort(), suites.map(({ name }) => name).sort());
   }
 });
 

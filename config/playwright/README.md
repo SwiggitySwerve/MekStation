@@ -14,19 +14,21 @@ refreshed). A `test.fail()` test's first-attempt expected failure
 is recorded like a pass. Missing specs, duplicates, collection errors or
 invalid weights fail.
 
-The planner assigns the longest groups first to the lightest of the PR
-shards (`--shard=<i>/<n>`, n from 2 to 6), across suite boundaries.
-PR Checks uses six shards on ready PRs, pushes to main, scheduled runs and
+The planner assigns the longest groups first to the PR shard that would end
+first (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
+PR Checks uses eight shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
 split by test, with one worker for gates and four for library-smoke. Data
-and shared-flow specs stay together by file on one worker.
+and shared-flow specs stay together by file on one worker, except a file listed
+in the suite's `splitFiles`. They run beside the gates on their own server, so
+the planner counts only the longer of the two.
 
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
 against the same plan. The original gate retries remain zero with retained
 failure traces; the library-smoke suite (the customizer library and the
 tactical-map smoke in one 4-worker run) retains its configured retries. The
-gate suite runs before it.
+gate and data suites run before it.
 
 CI uploads each shard's plan and JSON reports for three days. Refresh weights
 from downloaded reports, then review and format the generated JSON:
@@ -149,8 +151,8 @@ explicit tooling invocations and are outside default nightly/PR selection.
 
 `scripts/playwright/shared-flows.mjs` owns the guard and the selection. The
 guard's tests live in `ci-e2e-plan.test.mjs` and the selection's in
-`shared-flows.test.mjs`; the "Test E2E shard planning and coverage guards" CI
-step runs both. The guard also proves the selector's matcher
+`shared-flows.test.mjs`; the "E2E shard planning and coverage guards" static
+check runs both. The guard also proves the selector's matcher
 (`path.posix.matchesGlob`, as Detect Changes has no node_modules) matches the
 same tracked files as picomatch for every glob. The guard reads tracked paths and discovers spec
 files directly, including untracked specs, without a browser or census:

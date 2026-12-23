@@ -391,7 +391,7 @@ test('the workflow command cannot drop a spec, shard, retry contract or worker l
   }
 });
 
-test('PR invocations name their shard count explicitly, from 2 to 6', () => {
+test('PR invocations name their shard count explicitly, from 2 to 8', () => {
   const gates = CI_SUITES.find(({ name }) => name === 'gates');
   const args = (shard) => [
     'test',
@@ -406,13 +406,13 @@ test('PR invocations name their shard count explicitly, from 2 to 6', () => {
   assert.equal(parsed.suite.name, 'gates');
   assert.equal(parsed.shardIndex, 3);
   assert.equal(parsed.shardCount, 4);
-  assert.equal(parseInvocation(args('--shard=6/6')).shardCount, 6);
+  assert.equal(parseInvocation(args('--shard=8/8')).shardCount, 8);
   for (const bad of [
     '--shard=1',
     '--shard=5/4',
     '--shard=0/4',
     '--shard=1/1',
-    '--shard=1/7',
+    '--shard=1/9',
     '--shard=01/4',
     '--shard=1/4x',
   ])
@@ -455,7 +455,7 @@ test('committed ci-durations.json preserves file-level data weights', () => {
   );
 });
 
-for (const count of [4, 6])
+for (const count of [4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),
@@ -502,6 +502,7 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   );
   assert.equal(data.fileWeights, true);
   assert.equal(data.split ?? 'file', 'file');
+  assert.equal(data.beside, 'gates');
 
   // Behaviour, not just the fields: two equally heavy gates, library, or smoke
   // tests land on different shards, and a data file weighs its measured file duration.
@@ -522,6 +523,32 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
     .flatMap(({ tasks }) => tasks)
     .find(({ suite }) => suite === 'data');
   assert.equal(dataTask.milliseconds, 60_000);
+});
+
+test('data specs share the time of the gates beside them, and only the split file leaves its file whole', () => {
+  const files = ['customizer.spec.ts', 'zz-data.spec.ts'];
+  const tests = [...census(), ...rows(files, 8)];
+  const timing = seed(tests);
+  for (const row of tests) timing.milliseconds[row.key] = 1000;
+  timing.fileMilliseconds = {
+    'customizer.spec.ts': 8000,
+    'zz-data.spec.ts': 8000,
+  };
+  const specs = files.map((file) => `e2e/${file}`);
+  const plan = planShards(tests, timing, 4, specs);
+  assertShardsCoverCensus(shardTestLists(plan), tests);
+  const shardsOf = (file) =>
+    shardTestLists(plan).filter((list) => list.some((t) => t.file === file));
+  assert.equal(shardsOf('zz-data.spec.ts').length, 1);
+  assert.ok(shardsOf('customizer.spec.ts').length > 1);
+  for (const { milliseconds, tasks } of plan.shards) {
+    const of = (suite) =>
+      tasks.find((task) => task.suite === suite)?.milliseconds ?? 0;
+    assert.equal(
+      milliseconds,
+      Math.max(of('gates'), of('data')) + of('library-smoke'),
+    );
+  }
 });
 
 // #3448: unit-spec-refs named a spec of 84 toHaveScreenshot tests for a
@@ -644,7 +671,7 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   // Every test here is weighed, so each plan's unknownKeys is [].
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    '653468a7dc80b4523e025c20d7926cf4610dd44a923132a8ceb3c4221bb0f5f5',
+    'de5b58731574cd70a49c7557922fcf78d57cbe7b23f491226af015a5a2cd7e40',
   );
 });
 
