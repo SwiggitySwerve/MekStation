@@ -1,3 +1,5 @@
+/** @spec openspec/specs/game-session-management/spec.md */
+
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,
@@ -16,7 +18,6 @@ import {
   snapshotRefError,
 } from '@/types/contracts/CustomCombatSnapshot';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
-/** @spec openspec/specs/game-session-management/spec.md */
 import { logger } from '@/utils/logger';
 
 import type {
