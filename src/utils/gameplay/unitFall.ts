@@ -314,7 +314,7 @@ function appendFallCluster(
 
   const [firstHit] = damageResult.result.locationDamages;
   const throughArmorLocation =
-    cluster.throughArmor && !armorNegatedHit(firstHit)
+    cluster.throughArmor && firstHit && !armorNegatedHit(firstHit)
       ? checkTACTrigger(
           2,
           firingArcToString(fallDirectionToArc(fall.fallDirection)),

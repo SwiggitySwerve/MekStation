@@ -219,7 +219,13 @@ export function emitDamageCriticalEvents(input: {
   }
 
   const [firstHit] = input.damageResult.result.locationDamages;
-  if (input.hitLocationRollTotal === 2 && !armorNegatedHit(firstHit)) {
+  // A hit without damage lists no location and scores no critical
+  // (TWDamageManager.java:796).
+  if (
+    input.hitLocationRollTotal === 2 &&
+    firstHit &&
+    !armorNegatedHit(firstHit)
+  ) {
     const tacLocation = checkTACTrigger(2, input.arcString);
     if (tacLocation) {
       const edgeOptions = input.buildTargetCriticalEdgeOptions();

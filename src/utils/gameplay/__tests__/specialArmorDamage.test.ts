@@ -362,6 +362,18 @@ describe.each(WEAPON_SITES)('through-armor hits: %s', (_name, hit) => {
     expect(criticals(outcome)).toBe(count);
   });
 
+  it('a hit that does no damage, such as a NARC pod, scores no critical', () => {
+    const outcome = hit(
+      { type: 'STANDARD', armor: 20, damage: 0 },
+      throughArmor,
+    );
+
+    expect(outcome.events.map((event) => event.type)).toContain(
+      GameEventType.AttackResolved,
+    );
+    expect(criticals(outcome)).toBe(0);
+  });
+
   it('Ferro-Lamellor armor that stops the whole hit stops the critical', () => {
     expect(
       criticals(

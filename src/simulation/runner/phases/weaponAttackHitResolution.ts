@@ -241,7 +241,9 @@ export function resolveWeaponHit(options: {
 
   const tacLocation = checkTACTrigger(hitLocationResult.roll.total, firingArc);
   const [firstHit] = damageResult.result.locationDamages;
-  if (tacLocation && !armorNegatedHit(firstHit)) {
+  // A hit without damage lists no location and scores no critical
+  // (TWDamageManager.java:796).
+  if (tacLocation && firstHit && !armorNegatedHit(firstHit)) {
     const tacResult = processTAC(
       targetId,
       tacLocation,

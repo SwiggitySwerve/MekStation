@@ -58,6 +58,7 @@ export function resolveVehicleCriticalIfTriggered(
   const [hit] = input.damageResult.locationDamages;
   const trigger =
     (input.hitLocation.isTAC &&
+      hit &&
       !armorNegatedHit({ ...hit, transferredDamage: 0 })) ||
     input.damageResult.locationDamages.some(
       (damage) => damage.structureExposed,
