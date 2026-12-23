@@ -10,6 +10,9 @@ import { fitVariantShield, shieldPrint } from '../gallery/variantShield';
 import { readHeldPrint } from './galleryHeldTool.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 50;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -46,16 +49,21 @@ itWithModels(
     const guard = roster.loadout.find((m) => m.equipmentId === 'mediumshield')!;
     for (const hand of [S.LEFT_HAND, S.RIGHT_HAND]) {
       expect(
-        fitVariantShield({
-          ...input,
-          geometry: {
-            ...geometry,
-            sections: geometry.sections.filter((s) => s !== hand),
+        fitVariantShield(
+          {
+            ...input,
+            geometry: {
+              ...geometry,
+              sections: geometry.sections.filter((s) => s !== hand),
+            },
           },
-        }),
+          TONNAGE,
+        ),
       ).toBeUndefined();
     }
-    expect(fitVariantShield({ ...input, board: input.studio })).toBeUndefined();
+    expect(
+      fitVariantShield({ ...input, board: input.studio }, TONNAGE),
+    ).toBeUndefined();
     for (const loadout of [
       [...roster.loadout, hatchet],
       roster.loadout.filter((m) => m !== guard),
@@ -70,7 +78,7 @@ itWithModels(
       ),
     ])
       expect(
-        fitVariantShield({ ...input, roster: { ...roster, loadout } }),
+        fitVariantShield({ ...input, roster: { ...roster, loadout } }, TONNAGE),
       ).toBeUndefined();
   },
   60_000,

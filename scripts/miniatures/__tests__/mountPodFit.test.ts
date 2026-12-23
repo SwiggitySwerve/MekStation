@@ -26,6 +26,10 @@ import {
   readSeatSections,
 } from '../mounts/hardpoints';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 const recipes = readBodyRecipes();
 const catapult = recipes.find((r) => r.body.id === 'catapult-cplt-c1')!;
 const pod = PREPARED_HARDPOINTS.table(catapult.body.id)!;
@@ -76,7 +80,13 @@ function weapon(location: L, name: string, index = 0) {
 }
 
 describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
-  const input = { assetId: 'custom', level, bodySurfaces: [], table: pod };
+  const input = {
+    tonnage: TONNAGE,
+    assetId: 'custom',
+    level,
+    bodySurfaces: [],
+    table: pod,
+  };
 
   it.each([
     ['paired lasers', ['laser.s2', 'laser.s2']],
@@ -93,6 +103,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
         { ...seat, anchor: seat.anchor },
         styles,
         level,
+        SIZING,
       );
       expect(weapons).toHaveLength(styles.length);
       for (const gun of weapons) {
@@ -194,7 +205,7 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
       const hp = { ...seat, anchor: seat.anchor };
       const local = invertFrame(hp.anchor.rest);
       const { front } = hp.podFace!;
-      const gun = seatHardware(hp, [lrm20], level).weapons[0];
+      const gun = seatHardware(hp, [lrm20], level, SIZING).weapons[0];
       const rim = gun.flatMap(({ positions: v }) =>
         Array.from({ length: v.length / 3 }, (_, i) =>
           applyFrame(local, [v[3 * i], v[3 * i + 1], v[3 * i + 2]]),
@@ -213,8 +224,8 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
         }
       }
       const mixed = [lrm20, 'missile.srm.s1.r6'] as const;
-      expect(seatHardware(hp, mixed, level)).toEqual(
-        seatHardware({ ...hp, weaponLayouts: undefined }, mixed, level),
+      expect(seatHardware(hp, mixed, level, SIZING)).toEqual(
+        seatHardware({ ...hp, weaponLayouts: undefined }, mixed, level, SIZING),
       );
     }
   });

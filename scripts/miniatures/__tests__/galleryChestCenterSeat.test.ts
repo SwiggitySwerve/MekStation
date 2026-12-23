@@ -24,6 +24,10 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -75,6 +79,7 @@ itWithModels(
       ).toBeCloseTo(y, 4);
       for (const id of ids.slice(1)) {
         const input = {
+          tonnage: TONNAGE,
           table,
           level,
           bodySurfaces: body,
@@ -88,6 +93,7 @@ itWithModels(
           seat,
           pair.map((p) => p.style),
           level,
+          SIZING,
         );
         const plate = meshTree(supports);
         const { lo, hi } = groupBounds(supports, G.Upper);

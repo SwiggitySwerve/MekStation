@@ -22,6 +22,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 25;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -96,7 +100,9 @@ itWithModels(
         'missile.mrm.s3.r40',
         'missile.lrm.s3.r20',
       ] as const) {
-        const gun = meshTree(seatHardware(arm, [style], level).weapons[0]);
+        const gun = meshTree(
+          seatHardware(arm, [style], level, SIZING).weapons[0],
+        );
         expect(crosses(gun, fragmentTree(mesh, rail))).toBe(true);
         expect(crosses(gun, fragmentTree(mesh, hand))).toBe(false);
       }
@@ -108,6 +114,7 @@ itWithModels(
       ]) {
         const omittedSections = sectionSubtree(section, geometry.configuration);
         const { placements } = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: asset.id,
           table,
           bodySurfaces: surfaces,

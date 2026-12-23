@@ -23,6 +23,9 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 85;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -56,6 +59,7 @@ itWithModels(
       } = record.levels[level];
       expect([...sectionIssues, ...customIssues, ...probeIssues]).toEqual([]);
       const request = {
+        tonnage: TONNAGE,
         table,
         loadout: customLoadout,
         assetId: id,

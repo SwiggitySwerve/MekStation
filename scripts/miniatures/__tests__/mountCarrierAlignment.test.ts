@@ -38,6 +38,10 @@ import {
   readSeatSections,
 } from '../mounts/hardpoints';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 20;
+const SIZING = { tonnage: TONNAGE };
+
 const recipes = readBodyRecipes();
 const tables = buildPreparedHardpointTables(recipes, readSeatSections());
 const cuts = readBodyCuts();
@@ -70,6 +74,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         );
         expect(upper.plugWidth).toBeDefined();
         const fitted = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: base,
           level,
           table,
@@ -86,8 +91,8 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           [lower.id, style],
           [upper.id, style],
         ]);
-        const pair = seatHardware(upper, [style, style], level);
-        const single = seatHardware(lower, [style], level);
+        const pair = seatHardware(upper, [style, style], level, SIZING);
+        const single = seatHardware(lower, [style], level, SIZING);
         const adjacent = meshTree(single.weapons[0]);
         const bridge = meshTree(pair.supports);
         expect(crosses(bridge, adjacent)).toBe(false);
@@ -95,6 +100,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           { ...upper, plugWidth: undefined },
           [style, style],
           level,
+          SIZING,
         );
         for (const [i, gun] of pair.weapons.entries()) {
           const tree = meshTree(gun);
@@ -114,7 +120,12 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
   it('keeps the shared support within a plug that is narrower than the usual bridge', () => {
     const snap = fixture('catapult-cplt-c1', 'left-torso-laser');
     const constrained = { ...snap, plugWidth: 2.25 };
-    const pair = seatHardware(constrained, ['laser.s2', 'laser.s2'], level);
+    const pair = seatHardware(
+      constrained,
+      ['laser.s2', 'laser.s2'],
+      level,
+      SIZING,
+    );
     const local = transformByFrame(
       [...pair.supports, ...pair.weapons.flat()],
       invertFrame(snap.anchor.rest),
@@ -143,6 +154,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           b = fixture(base, side + '-torso-lower-laser');
         const build = (names: string[]) =>
           assembleCustomMount({
+            tonnage: TONNAGE,
             assetId: base,
             level,
             bodySurfaces: [],
@@ -160,7 +172,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         const actual = groupBounds(pair.surfaces, a.group);
         const source = [a, b].map((s, i) =>
           groupBounds(
-            seatHardware(s, [i ? second : first], level).weapons[0],
+            seatHardware(s, [i ? second : first], level, SIZING).weapons[0],
             s.group,
           ),
         );
@@ -176,7 +188,9 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         expect(lower - actual.lo[2]).toBeGreaterThan(half * 0.9);
         const laser = build(['Medium Laser']);
         expect(surfaceDigest(laser.surfaces)).toBe(
-          surfaceDigest(seatHardware(a, ['laser.s2'], level).weapons[0]),
+          surfaceDigest(
+            seatHardware(a, ['laser.s2'], level, SIZING).weapons[0],
+          ),
         );
       }
     },
@@ -200,7 +214,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
       // The committed table players load. A table built here would follow
       // any edit of the clearance entry that the expectation also follows.
       const seat = fixture(base, id, PREPARED_HARDPOINTS.table(base)!);
-      const actual = seatHardware(seat, styles, level);
+      const actual = seatHardware(seat, styles, level, SIZING);
       expect(actual.weapons).toHaveLength(styles.length);
       const { rest } = seat.anchor;
       for (const [i, p] of layout.entries()) {
@@ -240,8 +254,8 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
   it('places a mixed Panther launcher and laser in their own halves regardless of incoming order', () => {
     const seat = fixture(panther, 'centre-face');
     const styles: ModuleStyle[] = ['pulse.s2', 'streak.srm.s1.r4'];
-    const a = seatHardware(seat, styles, level);
-    const b = seatHardware(seat, styles.slice().reverse(), level);
+    const a = seatHardware(seat, styles, level, SIZING);
+    const b = seatHardware(seat, styles.slice().reverse(), level, SIZING);
     expect(a.weapons.map(surfaceDigest)).toEqual(
       b.weapons.map(surfaceDigest).reverse(),
     );
@@ -295,6 +309,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
       seat,
       ['streak.srm.s1.r4', 'streak.srm.s1.r4'],
       level,
+      SIZING,
     );
     expect(weapons).toHaveLength(2);
     expect(crosses(meshTree(weapons[0]), meshTree(weapons[1]))).toBe(false);
@@ -323,7 +338,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         if (layout.slots.length !== 2) continue;
         const seat = fixture(wasp, hp.id);
         const styles = layout.slots.map((s) => s.style);
-        const { supports, weapons } = seatHardware(seat, styles, level);
+        const { supports, weapons } = seatHardware(seat, styles, level, SIZING);
         const pair = weapons.map((w) => meshTree(w));
         const key = hp.id + ' ' + styles.join('+');
         if (crosses(pair[0], pair[1])) problems.push(key + ' collided');
@@ -356,7 +371,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     const seat = fixture(wasp, 'right-elbow');
     const styles = ['laser.er.s2', 'ppc.s2'] as const;
     const lookup = (s: ISeatHardpoint) =>
-      seatHardware(s, styles, level).weapons.map(surfaceDigest);
+      seatHardware(s, styles, level, SIZING).weapons.map(surfaceDigest);
     expect(lookup(seat)).toEqual(lookup({ ...seat, weaponLayouts: undefined }));
   });
 });

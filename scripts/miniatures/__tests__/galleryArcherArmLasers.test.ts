@@ -23,6 +23,9 @@ import { stripMesh } from '../gallery/stripMesh';
 import { ARCHER, archerId } from './archerBody.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -190,6 +193,10 @@ itWithModels(
     expect(narrowed.body.variantIds).toHaveLength(6);
     const { record } = await prepareBody(narrowed, recipes, directory, false);
     expect(record.approved).toBe(false);
+    console.log(
+      'PROBE ' +
+        JSON.stringify(record.variants.map(({ weapons: _, ...v }) => v)),
+    );
     expect(record.variants.filter((v) => v.clear)).toHaveLength(6);
     expect(record.checks).toMatchObject({
       removals: false,
@@ -208,6 +215,7 @@ itWithModels(
         record.levels[level].surfaceHash,
       );
       const request = {
+        tonnage: TONNAGE,
         assetId: model,
         level,
         table,

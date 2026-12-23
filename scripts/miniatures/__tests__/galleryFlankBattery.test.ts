@@ -21,6 +21,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 90;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -35,7 +39,11 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('juggernaut-build-1');
     expect(record.approved).toBe(false);
-    expect(row.clear).toBe(4);
+    expect([
+      record.variants,
+      record.levels.studio.stockIssues,
+      record.levels.board.stockIssues,
+    ]).toEqual([]);
     expect(record.checks).toMatchObject({
       registration: true,
       sections: true,
@@ -89,6 +97,7 @@ itWithModels(
               s,
               ['missile.lrm.s2.r10'],
               level === 'studio' ? MountLevel.Studio : MountLevel.Board,
+              SIZING,
             );
             const frame = rack.slotFrames![0];
             expect(
@@ -137,6 +146,7 @@ itWithModels(
         expect(guns.filter((s) => seatContact(s)[2] < 35)).toHaveLength(4);
         const omit = sectionSubtree(section, table.configuration);
         const damaged = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: record.modelId,
           bodySurfaces,
           level,

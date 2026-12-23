@@ -18,6 +18,10 @@ import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
 import { createClearanceCheck } from '../gallery/verifyClearance';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -41,7 +45,7 @@ const bore: IMeasuredMouth = {
 };
 
 function sample(mouth: IMeasuredMouth) {
-  const check = createClearanceCheck([], MountLevel.Board, () => ({
+  const check = createClearanceCheck([], MountLevel.Board, SIZING, () => ({
     supports: [],
     weapons: [[]],
     mouths: [mouth],

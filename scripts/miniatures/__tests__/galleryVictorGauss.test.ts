@@ -28,6 +28,9 @@ import { galleryEyes, stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { countOpenSeams } from '../gallery/verifySeams';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -77,6 +80,7 @@ itWithModels(
           ?.surfaces ?? strip.surfaces;
       const run = (suffix: string, loss?: S) =>
         assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: id,
           table,
           bodySurfaces,
@@ -251,6 +255,7 @@ itWithModels(
       expect(backing[0]).not.toBe(backing[1]);
       const run = (omittedSections: readonly S[]) =>
         assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: id,
           table,
           bodySurfaces,

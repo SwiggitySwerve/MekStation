@@ -13,7 +13,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons/styles';
 import type { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
@@ -58,6 +58,13 @@ import {
   type IMountRecipe,
   type ISeat,
 } from './contract';
+import {
+  checkPointsSurface,
+  mergePoints,
+  movedSeats,
+  POINTS_DIR,
+  readPointsFile,
+} from './points';
 import { reviewedWeaponLayouts } from './weaponFrames';
 
 export const SEAT_SECTIONS_FILE = join(__dirname, 'seatSections.json');
@@ -83,6 +90,9 @@ export interface ICustomSeatDef {
 export interface IBodyCutConfig {
   readonly seatRoles?: Readonly<Record<string, SeatRole>>;
   readonly collarFronts?: Readonly<Record<string, number>>;
+  /** Body units from a seat to the muzzle of the artist's print, where no
+   * barrel was cut out to measure it. */
+  readonly muzzles?: Readonly<Record<string, number>>;
   /** Usable height measured on the bare housing for one replacement rack. */
   readonly podHeights?: readonly {
     readonly seats: readonly string[];
@@ -105,6 +115,22 @@ export interface IBodyCutConfig {
 export type BodyCutsMap = Readonly<Record<string, IBodyCutConfig>>;
 
 const VALID_SECTIONS: ReadonlySet<string> = new Set(Object.values(SectionId));
+
+export type ReleasedSurfaces = Readonly<
+  Record<
+    string,
+    {
+      readonly prepared: Readonly<Record<string, string>>;
+      readonly surface: Readonly<Record<string, string>>;
+    }
+  >
+>;
+
+export function readReleasedSurfaces(
+  file = join(__dirname, 'releasedSurfaces.json'),
+): ReleasedSurfaces {
+  return JSON.parse(readFileSync(file, 'utf8')) as ReleasedSurfaces;
+}
 
 export function readSeatSections(file = SEAT_SECTIONS_FILE): SeatSectionMap {
   return JSON.parse(readFileSync(file, 'utf8')) as SeatSectionMap;
@@ -236,6 +262,8 @@ export function buildPreparedHardpointTables(
   recipes: readonly IMountRecipe[],
   seatSections: SeatSectionMap,
   bodyCuts: BodyCutsMap = readBodyCuts(),
+  pointsDirectory = POINTS_DIR,
+  releasedSurfaces = readReleasedSurfaces(),
 ): IChassisHardpointTable[] {
   const recipeById = new Map(recipes.map((r) => [r.body.id, r]));
   for (const bodyId of Object.keys(seatSections)) {
@@ -267,6 +295,12 @@ export function buildPreparedHardpointTables(
       )
         throw Error(
           `bodyCuts.json collarFronts names unknown seat "${seatId}" on body "${bodyId}"`,
+        );
+    }
+    for (const seatId of Object.keys(cfg.muzzles ?? {})) {
+      if (!knownSeats.has(seatId))
+        throw Error(
+          `bodyCuts.json muzzles names unknown seat "${seatId}" on body "${bodyId}"`,
         );
     }
     for (const seatId of Object.keys(cfg.seatRoles ?? {})) {
@@ -452,19 +486,37 @@ export function buildPreparedHardpointTables(
       joints: [],
       hardpoints: hardpoints.map((seat) => {
         const collarFront = cutConfig?.collarFronts?.[seat.id];
-        return collarFront === undefined ? seat : { ...seat, collarFront };
+        const muzzle = cutConfig?.muzzles?.[seat.id];
+        return {
+          ...seat,
+          ...(collarFront === undefined ? {} : { collarFront }),
+          ...(muzzle === undefined ? {} : { muzzle }),
+        };
       }),
       ...(cutConfig?.sectionCuts.length
         ? { sectionCuts: cutConfig.sectionCuts }
         : {}),
     };
-    const errors = hardpointTableErrors(table);
+    const file = readPointsFile(bodyId, pointsDirectory);
+    let merged = table;
+    if (file) {
+      // The bare surfaces are not in the repository. Their digests are
+      // recorded per prepared body in `releasedSurfaces.json`.
+      const known = releasedSurfaces[bodyId];
+      if (!known || !isDeepStrictEqual(known.prepared, recipe.body.prepared))
+        throw Error(
+          `Stale points file for ${bodyId}: releasedSurfaces.json does not name this body`,
+        );
+      checkPointsSurface(file, bodyId, known.surface);
+      merged = mergePoints(table, file);
+    }
+    const errors = hardpointTableErrors(merged);
     if (errors.length)
       throw Error(
         `Generated hardpoint table for "${bodyId}" is invalid:\n` +
           errors.join('\n'),
       );
-    tables.push(table);
+    tables.push(merged);
   }
   return tables;
 }
@@ -500,6 +552,8 @@ function main() {
     },
   });
   const result = checkPreparedHardpoints();
+  for (const moved of result.tables.flatMap(movedSeats))
+    process.stdout.write(moved + '\n');
   if (values.check) {
     if (!result.upToDate)
       throw Error(

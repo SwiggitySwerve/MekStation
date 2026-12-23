@@ -25,6 +25,10 @@ import { prepareBody } from '../gallery/prepare';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 85;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -77,8 +81,9 @@ it('requires a real bend between distinct rows and rejects flat expansion on a r
 it('follows the two casing planes for an empty cover and replacement rack and flags a changed slope', () => {
   const expected = (z: number) => 1 - 0.8 * Math.max(-0.5, z);
   for (const level of [MountLevel.Studio, MountLevel.Board]) {
-    const empty = seatHardware(seat, [], level).supports;
-    const rack = seatHardware(seat, ['missile.srm.s1.r2'], level).weapons[0];
+    const empty = seatHardware(seat, [], level, SIZING).supports;
+    const rack = seatHardware(seat, ['missile.srm.s1.r2'], level, SIZING)
+      .weapons[0];
     for (const surfaces of [empty, rack]) {
       const lip: number[] = [];
       for (const { positions: p } of surfaces)
@@ -180,7 +185,7 @@ itWithModels(
         expect(rimClearance(plate.outline, x, z)).toBeGreaterThan(radius);
         expect(Math.abs(z - plate.ramp!.bend)).toBeGreaterThan(radius);
       }
-      const rack = seatHardware(socket, ['missile.lrm.s2.r15'], level)
+      const rack = seatHardware(socket, ['missile.lrm.s2.r15'], level, SIZING)
         .weapons[0];
       const lip: number[][] = [];
       for (const { positions: p } of rack)

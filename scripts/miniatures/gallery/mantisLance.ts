@@ -295,6 +295,7 @@ function fitLevel(
   carrier: ICarrier,
   roster: IGalleryRoster,
   directory: string,
+  tonnage: number,
 ) {
   const { asset } = print;
   const { table, surfaceHash: carrierHash } = carrier;
@@ -339,9 +340,14 @@ function fitLevel(
   const assembly = heldAssembly(held, table, bare);
   if (
     assembly.continuousGap !== gap ||
-    createGalleryVerifier(bare, table, level, undefined, assembly).checkLoadout(
-      roster.loadout,
-    ).length
+    createGalleryVerifier(
+      bare,
+      table,
+      level,
+      tonnage,
+      undefined,
+      assembly,
+    ).checkLoadout(roster.loadout).length
   )
     return;
   const off = assembleCustomMount({
@@ -350,6 +356,7 @@ function fitLevel(
     table,
     level,
     loadout: roster.loadout,
+    tonnage,
   }).surfaces;
   const proof = {
     source,
@@ -419,6 +426,7 @@ export function fitMantisLance(
     levels.studio,
     roster,
     directory,
+    body.tonnage,
   );
   const board =
     studio &&
@@ -430,6 +438,7 @@ export function fitMantisLance(
       levels.board,
       roster,
       directory,
+      body.tonnage,
     );
   if (
     !studio ||

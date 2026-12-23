@@ -29,6 +29,10 @@ import { shellTree } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -62,6 +66,9 @@ itWithModels(
       sections: true,
       custom: true,
     });
+    process.stderr.write(
+      'DBG ' + JSON.stringify([row.clear, row.issues, row]) + '\n',
+    );
     expect(row.clear).toBe(9);
     const p = await print();
     for (const lv of [MountLevel.Studio, MountLevel.Board]) {
@@ -160,7 +167,7 @@ itWithModels(
         'rotary.s1.r5',
         'flamer.s1',
       ] as const) {
-        const gear = seatHardware(gauss, [style], lv);
+        const gear = seatHardware(gauss, [style], lv, SIZING);
         const gun = meshTree([...gear.supports, ...gear.weapons.flat()]);
         expect(crosses(gun, union)).toBe(true);
         expect(crosses(gun, sword)).toBe(false);
@@ -250,7 +257,7 @@ itWithModels(
         if (section === S.LEFT_HAND) {
           // The lip below the new contact belongs to the forearm housing.
           expect(left).toBeCloseTo(-31.9665, 2);
-          const gear = seatHardware(laser, ['pulse.s1'], lv);
+          const gear = seatHardware(laser, ['pulse.s1'], lv, SIZING);
           expect(
             crosses(
               meshTree([...gear.supports, ...gear.weapons.flat()]),

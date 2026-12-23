@@ -40,6 +40,10 @@ import {
   vertices,
 } from './catapult.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -102,7 +106,7 @@ it('correlates tiny flange differences and rejects a genuinely rotated board soc
 it('keeps aperture evidence only at the exact seat, single style and detail level', () => {
   const level = MountLevel.Studio,
     style = 'ppc.s2';
-  const surfaces = seatHardware(seat, [style], level).weapons[0];
+  const surfaces = seatHardware(seat, [style], level, SIZING).weapons[0];
   const library = candidateLibrary(
     { bodyId: id, level },
     [],
@@ -118,7 +122,7 @@ it('keeps aperture evidence only at the exact seat, single style and detail leve
     mouths,
   } as const;
   const resolve = stockPieceHardware(library, new Map([[seat, piece]]));
-  const original = resolve(seat, [style], level);
+  const original = resolve(seat, [style], level, SIZING);
   expect(original.mouths).toBe(mouths);
   expect(original.weapons[0][0]).toBe(library.pieces.get('test')![0]);
   const moved: ISeatHardpoint = {
@@ -140,7 +144,7 @@ it('keeps aperture evidence only at the exact seat, single style and detail leve
     const fallback = resolve(at, styles, lod);
     expect(fallback.mouths).toBeUndefined();
     expect(surfaceDigest(fallback.weapons.flat())).toBe(
-      surfaceDigest(seatHardware(at, styles, lod).weapons.flat()),
+      surfaceDigest(seatHardware(at, styles, lod, SIZING).weapons.flat()),
     );
   }
   expect(() =>

@@ -38,6 +38,9 @@ import { continuousToolClearance } from '../gallery/toolClearance';
 import { createGalleryVerifier } from '../gallery/verify';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -152,6 +155,7 @@ itWithModels(
       );
       expect(paired.some((r) => r.location === L.RIGHT_ARM)).toBe(false);
       const input = {
+        tonnage: TONNAGE,
         bodySurfaces: strip.surfaces,
         assetId: print.asset.id,
         level,
@@ -160,7 +164,12 @@ itWithModels(
       const stock = assembleCustomMount({ ...input, loadout: roster.loadout });
       const empty = assembleCustomMount({ ...input, loadout: [] });
       const custom = assembleCustomMount({ ...input, loadout: customLoadout });
-      const clearance = createGalleryVerifier(strip.surfaces, table, level);
+      const clearance = createGalleryVerifier(
+        strip.surfaces,
+        table,
+        level,
+        TONNAGE,
+      );
       expect(clearance.checkLoadout(roster.loadout)).toEqual([]);
       expect(clearance.checkLoadout(customLoadout)).toEqual([]);
       expect(sword(empty.surfaces)).toHaveLength(0);
@@ -215,7 +224,6 @@ itWithModels(
           expect(clusterScale(seat, housings)).toBe(1);
           // The staggered casting envelopes overlap on the left, but the
           // actual flamer nozzles clear the armor and each other at full size.
-          expect(seat.barrelFit!.housingScale).toBeUndefined();
           if (side === L.LEFT_TORSO) {
             expect(clusterScale(seat, housings, table.hardpoints)).toBeCloseTo(
               0.813,

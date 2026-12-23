@@ -32,6 +32,9 @@ import { frontFace, removalShortfall } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 25;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -232,6 +235,7 @@ itWithModels(
         );
         const hit = frontFace(stripMesh(surfaces, G.Upper), undefined, x, z, 1);
         const { placements } = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: asset.id,
           bodySurfaces: strip.surfaces,
           table,

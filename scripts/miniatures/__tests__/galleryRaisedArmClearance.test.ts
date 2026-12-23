@@ -32,6 +32,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 20;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -200,10 +204,10 @@ itWithModels(
         'missile.lrm.s2.r10',
         'ppc.s2',
       ] as const) {
-        const mesh = seatHardware(seat, [style], level);
+        const mesh = seatHardware(seat, [style], level, SIZING);
         expect(mesh.slotFrames).toBeUndefined();
         expect(surfaceDigest(mesh.weapons[0])).toBe(
-          surfaceDigest(seatHardware(flat, [style], level).weapons[0]),
+          surfaceDigest(seatHardware(flat, [style], level, SIZING).weapons[0]),
         );
       }
       // Interior points on the top-center LRM-20 rim and the upper-left
@@ -238,7 +242,7 @@ itWithModels(
         ['missile.mrm.s3.r30', [-1.796, 5.1, 1.588]],
       ] as const) {
         expect(reachesArm(anchor, witness)).toBe(true);
-        const hardware = seatHardware(seat, [style], level);
+        const hardware = seatHardware(seat, [style], level, SIZING);
         const frame = hardware.slotFrames?.[0] ?? anchor;
         if (reachesArm(frame, witness)) blocked.push(level + '/' + style);
         expect(frame.scale).toBe(anchor.scale);

@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import {
   existsSync,
   mkdtempSync,
@@ -11,10 +8,15 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/**
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { inspectPrint } from '../gallery/inputs';
@@ -266,55 +268,27 @@ describe('offline candidate preparation', () => {
         for (const variant of result.variants)
           expect(variant[level]).toEqual([]);
         const seats: ISeatHardpoint[] = table.hardpoints;
-        const raised = seats.filter((s) => s.barrelFit?.rim);
-        const narrowed = seats.filter((s) => s.barrelFit?.housingStyles);
-        const flags = result.alignment.filter(
-          (m: { level: string; issue?: string }) =>
-            m.level === level && m.issue?.includes('Housing narrowed'),
-        );
         if (id === 'silver-fox-svr-5x') {
-          // The stock laser stays recessed. The narrower replacement bell
-          // reaches one socket diameter without a separate rim extension.
-          expect(raised).toEqual([]);
-          expect(narrowed).toEqual([]);
-          expect(flags).toEqual([]);
+          // The stock laser stays recessed. A replacement bell takes the
+          // table thickness and the artist's muzzle.
           const arm = seats.find((s) => s.id === 'ra-front')!;
           const fit = arm.barrelFit!;
           expect(fit.estimated).toBeUndefined();
-          expect(fit.housingScale).toBeUndefined();
           expect(fit.front).toBeCloseTo(2.40219, 4);
           const flamer = report.rows[0].customAlignment!.find(
             (m) => m.level === level && m.seat === arm.id,
           )!;
           expect(flamer.style).toBe('Flamer');
           expect(flamer.depth).toBeCloseTo(
-            (Math.min(fit.width, fit.height) - HEEL_INSET) *
-              arm.anchor.rest.scale,
+            (fit.front - HEEL_INSET) * arm.anchor.rest.scale,
             4,
           );
           expect(flamer.width).toBeCloseTo(
-            level === 'studio' ? 1.19329 : 1.12161,
+            gunExtents('flamer.s1', level as MountLevel, {
+              tonnage: result.tonnage,
+            }).width,
             4,
           );
-          continue;
-        }
-        expect(raised).toEqual([]);
-        const tundra = id === 'tundra-wolf-2';
-        expect(narrowed.map((s) => [s.id, s.barrelFit?.housingStyles])).toEqual(
-          level === 'studio'
-            ? []
-            : tundra
-              ? [
-                  ['lt-front', ['pulse.s3']],
-                  ['ra-front-4', ['laser.er.s1', 'laser.er.s2']],
-                ]
-              : [['la-front', ['ppc.emp.s3']]],
-        );
-        // The Hauptmann depicts an X-pulse. Only an alternate needs the fit.
-        expect(flags).toHaveLength(tundra && level === 'board' ? 2 : 0);
-        for (const s of narrowed) {
-          expect(s.barrelFit?.housingScale).toBeGreaterThanOrEqual(0.8);
-          expect(s.barrelFit?.housingScale).toBeLessThan(1);
         }
       }
     },
@@ -353,8 +327,6 @@ describe('offline candidate preparation', () => {
           expect(
             (barrelFit.front - HEEL_INSET) * anchor.rest.scale,
           ).toBeCloseTo(1.16, 1);
-          expect(barrelFit.housingScale).toBeGreaterThanOrEqual(0.75);
-          expect(barrelFit.housingScale).toBeLessThan(1);
         }
       }
     },

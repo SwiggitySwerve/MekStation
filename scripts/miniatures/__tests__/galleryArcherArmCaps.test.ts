@@ -44,6 +44,9 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+
 type Mesh = readonly IMiniatureSurface[];
 const arms = [
   [L.LEFT_ARM, 'la-front'],
@@ -267,9 +270,10 @@ for (const level of LEVELS) {
             table,
             bodySurfaces: strip.surfaces,
             loadout: rosters.get(id)!.loadout,
+            tonnage: TONNAGE,
           },
-          (seat, styles, l) => {
-            const fitted = hardware(seat, styles, l);
+          (seat, styles, l, sizing) => {
+            const fitted = hardware(seat, styles, l, sizing);
             guns.set(seat.id, fitted.weapons.flat());
             return fitted;
           },

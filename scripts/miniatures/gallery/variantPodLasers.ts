@@ -182,12 +182,12 @@ function hardwareFor(
       anchor: { ...laser.anchor, rest: slot.frame },
     });
   }
-  return (seat, styles, l) => {
+  return (seat, styles, l, sizing) => {
     const optic = replacements.get(seat);
     if (!optic || l !== level || styles.length !== 1 || styles[0] !== style)
-      return seatHardware(seat, styles, l);
-    const { supports } = seatHardware(seat, [], level);
-    const { weapons } = seatHardware(optic, styles, level);
+      return seatHardware(seat, styles, l, sizing);
+    const { supports } = seatHardware(seat, [], level, sizing);
+    const { weapons } = seatHardware(optic, styles, level, sizing);
     return { supports, weapons, slotFrames: [optic.anchor.rest] };
   };
 }
@@ -230,6 +230,7 @@ export function fitVariantPodLasers(
       bodySurfaces,
       table,
       level,
+      body.tonnage,
       hardware,
     );
     if (
@@ -238,7 +239,14 @@ export function fitVariantPodLasers(
     )
       return;
     const { surfaces } = assembleCustomMount(
-      { assetId: donor, bodySurfaces, table, level, loadout },
+      {
+        assetId: donor,
+        bodySurfaces,
+        table,
+        level,
+        loadout,
+        tonnage: body.tonnage,
+      },
       hardware,
     );
     return {

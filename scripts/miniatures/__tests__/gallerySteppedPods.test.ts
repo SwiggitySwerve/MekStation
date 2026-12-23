@@ -23,6 +23,10 @@ import type { IRemoval } from '../gallery/types';
 import { pairedBoardSocket } from '../gallery/pods';
 import { detailComparison } from '../gallery/registration';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 const flat = {
   outline: [
     [-5, -3],
@@ -190,7 +194,7 @@ it('accepts only finite positive measured extensions bound to a matching launche
 it.each([MountLevel.Board, MountLevel.Studio])(
   'extends only the matching stock tubes from the fixed plate at %s',
   (level) => {
-    const rack = seatHardware(seat, [style], level).weapons[0];
+    const rack = seatHardware(seat, [style], level, SIZING).weapons[0];
     const sleeve = rack.find((s) => s.material === M.Weapon)!;
     const byTube = steps.wells.map((w) => {
       const ys = [];
@@ -217,8 +221,8 @@ it.each([MountLevel.Board, MountLevel.Studio])(
       ['laser.s2'],
     ];
     for (const alternative of replacements)
-      expect(seatHardware(seat, alternative, level)).toEqual(
-        seatHardware(plain, alternative, level),
+      expect(seatHardware(seat, alternative, level, SIZING)).toEqual(
+        seatHardware(plain, alternative, level, SIZING),
       );
   },
 );

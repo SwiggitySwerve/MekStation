@@ -17,6 +17,10 @@ import { pairedRemovals } from '../gallery/registration';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 95;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -41,6 +45,19 @@ itWithModels(
   async () => {
     const { studio, board } = await print();
     const { record, row } = await measurement();
+    process.stdout.write(
+      'DBG ' +
+        JSON.stringify({
+          row,
+          variants: record.variants.filter((v) => !v.clear),
+          levels: Object.values(record.levels).map((l: any) => [
+            l.registrationIssues,
+            l.customIssues,
+            l.stockIssues,
+          ]),
+        }) +
+        '\n',
+    ); //DBG
     expect(row.clear).toBe(4);
     expect(record.checks).toMatchObject({
       registration: true,
@@ -66,7 +83,7 @@ itWithModels(
       expect(fit.height * scale).toBeCloseTo(reduced ? 1.489 : 1.477, 2);
       const {
         weapons: [gun],
-      } = seatHardware(seat, [placement.style], level);
+      } = seatHardware(seat, [placement.style], level, SIZING);
       expect(crosses(meshTree(gun), meshTree(detail.strip.surfaces))).toBe(
         true,
       );

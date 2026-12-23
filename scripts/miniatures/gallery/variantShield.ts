@@ -139,7 +139,10 @@ interface IShieldFit {
   readonly board: Level;
 }
 
-export function fitVariantShield(input: IHeldToolInput):
+export function fitVariantShield(
+  input: IHeldToolInput,
+  tonnage: number,
+):
   | {
       readonly roster: IGalleryRoster;
       readonly status: ReturnType<typeof rosterStatus>;
@@ -204,10 +207,19 @@ export function fitVariantShield(input: IHeldToolInput):
     weapons,
     axe.key,
     guard.key,
+    tonnage,
   );
   const board =
     studio &&
-    shieldLevel(input, MountLevel.Board, low, weapons, axe.key, guard.key);
+    shieldLevel(
+      input,
+      MountLevel.Board,
+      low,
+      weapons,
+      axe.key,
+      guard.key,
+      tonnage,
+    );
   if (
     !studio ||
     !board ||

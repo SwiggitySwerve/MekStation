@@ -1,14 +1,17 @@
 /**
- * Fit a disclosed seat's hardware in local coordinates before applying the
- * artist's rest frame. This path does not change approved stock assemblies.
+ * Build a disclosed seat's hardware. Plates and supports are fitted in seat
+ * coordinates; every gun is drawn at its table size in body units. This path
+ * does not change approved stock assemblies.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import type { IFrame } from '../miniatureHierarchy/frames';
+import type { FrameVec3, IFrame } from '../miniatureHierarchy/frames';
+import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { IWeaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import type { Sculpt } from '../miniatureWorkshop/sculpture/sculpt';
 import type { IMiniatureSurface } from './format';
 import type { ModuleStyle } from './weapons';
+import type { IGunSizing } from './weaponSize';
 
 import { applyFrame, composeFrames } from '../miniatureHierarchy/frames';
 import { HEEL_INSET, needsEmptyCover } from '../miniatureHierarchy/hardpoints';
@@ -17,15 +20,13 @@ import {
   weaponLayout,
 } from '../miniatureHierarchy/weaponLayouts';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
-import { type IHardwareSeat } from './customMountSeats';
-import { sculptFittedBarrel } from './fitBarrel';
+import { coverPlateSurface } from './coverPlate';
 import {
   joinedPlate,
   cover,
   saddle,
   launcher,
   launcherSleeves,
-  twinHousing,
 } from './seatParts';
 import { groupBounds } from './surfaces';
 import {
@@ -34,12 +35,11 @@ import {
   surfaces,
   transformByFrame,
 } from './weaponGeometry';
-import { parseStyle, sculptModule } from './weapons';
-import { launcherGrid } from './weapons/launcherGrid';
+import { sculptModule } from './weapons';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { face } from './weapons/racks';
-import { roundArmRack } from './weapons/roundArmRack';
+import { artistReach, gunFactors } from './weaponSize';
 export { customMountSeats } from './customMountSeats';
 
 /** Keep each weapon separate from its support until the final material
@@ -48,18 +48,37 @@ interface ISeatHardware {
   readonly supports: IMiniatureSurface[];
   readonly weapons: IMiniatureSurface[][];
   /** Authored child poses, in weapon order, when a bracket changes the
-   * local roll or scale used to sample the muzzle. */
+   * local roll or position used to sample the muzzle. */
   readonly slotFrames?: readonly IFrame[];
 }
 
 export function seatHardware(
-  seat: IHardwareSeat,
+  seat: ISeatHardpoint,
   styles: readonly ModuleStyle[],
   level: MountLevel,
+  sizing: IGunSizing,
+): ISeatHardware {
+  const built = arrangeSeat(seat, styles, level, sizing);
+  const plate =
+    styles.length === 1 && coverPlateSurface(seat, styles[0], sizing);
+  return plate ? { ...built, supports: [...built.supports, plate] } : built;
+}
+
+function arrangeSeat(
+  seat: ISeatHardpoint,
+  styles: readonly ModuleStyle[],
+  level: MountLevel,
+  sizing: IGunSizing,
 ): ISeatHardware {
   const layout = weaponLayout(seat.weaponLayouts, styles);
+  // The artist's muzzle plane, in body coordinates, for a gun alone here.
+  const reach = styles.length === 1 ? artistReach(seat, styles[0]) : undefined;
+  const muzzle =
+    reach === undefined
+      ? undefined
+      : applyFrame({ ...seat.anchor.rest, scale: 1 }, [0, reach, 0]);
   let offset: IFrame;
-  if (layout && seat.barrelFit) {
+  if (layout && seat.barrelFit && styles.length === 1) {
     // A measured wrist translates the existing single replacement.
     offset = layout.slots[0].frame;
   } else if (
@@ -70,17 +89,22 @@ export function seatHardware(
     // A box launcher lies flush on the sloped armor. Rotate about the
     // contact, not the buried heel. Guns and shared plates stay level.
     offset = launcherPivot(seat.launcherGrade, HEEL_INSET);
-  } else return buildSeat(seat, styles, level, layout);
+  } else return buildSeat(seat, styles, level, sizing, muzzle, layout);
 
   const rest = composeFrames(seat.anchor.rest, offset);
   const moved = { ...seat, anchor: { ...seat.anchor, rest } };
-  return { ...buildSeat(moved, styles, level), slotFrames: [rest] };
+  return {
+    ...buildSeat(moved, styles, level, sizing, muzzle),
+    slotFrames: [rest],
+  };
 }
 
 function buildSeat(
-  seat: IHardwareSeat,
+  seat: ISeatHardpoint,
   styles: readonly ModuleStyle[],
   level: MountLevel,
+  sizing: IGunSizing,
+  muzzle?: FrameVec3,
   layout?: IWeaponLayout,
 ): ISeatHardware {
   const { rest } = seat.anchor;
@@ -92,6 +116,51 @@ function buildSeat(
   const support = (draw: (f: Sculpt) => void, frame: IFrame) => {
     supports.push(...transformByFrame(build(draw), frame));
   };
+  /** The module at its table size, in body units. `front` is the distance
+   * to the artist's muzzle where the gun keeps that length. */
+  const gun = (
+    style: ModuleStyle,
+    recessedNozzle?: boolean,
+    front?: number,
+  ) => {
+    const { across, along } = gunFactors(style, sizing);
+    const draw = (long: number) =>
+      build((f) =>
+        sculptModule(
+          f.map('size', ([x, y, z]) => [x * across, y * long, z * across]),
+          style,
+          recessedNozzle ? { recessedNozzle } : undefined,
+        ),
+      );
+    const mesh = draw(along);
+    if (front === undefined || front <= 0) return mesh;
+    return draw((along * front) / groupBounds(mesh, seat.group).hi[1]);
+  };
+  /** How far the artist's muzzle is in front of a point of a frame. */
+  const front = (frame: IFrame, at: FrameVec3 = [0, 0, 0]) => {
+    if (!muzzle) return;
+    const from = applyFrame(frame, at);
+    return muzzle.reduce(
+      (sum, v, i) => sum + (v - from[i]) * frame.forward[i],
+      0,
+    );
+  };
+  /** Stand a gun at a seat position; its size ignores the seat's scale. */
+  const place = (
+    mesh: IMiniatureSurface[],
+    frame: IFrame,
+    at: FrameVec3 = [0, 0, 0],
+  ) =>
+    transformByFrame(mesh, {
+      ...frame,
+      origin: applyFrame(frame, at),
+      scale: 1,
+    });
+  /** Table tube opening in the units of a face drawn at this scale. */
+  const mouth = (style: ModuleStyle, scale: number) =>
+    isLauncherStyle(style)
+      ? (gunFactors(style, sizing).mouth ?? 0) / scale || undefined
+      : undefined;
   if (!styles.length) {
     if (emptyCover && needsEmptyCover(seat)) {
       const spec = podFace
@@ -129,46 +198,38 @@ function buildSeat(
           ),
         rest,
       );
-    const twin = twinHousing(layout, build, seat);
     const slotFrames: IFrame[] = [];
     for (const { frame, style, plate } of layout.slots) {
-      const mesh =
-        twin ??
-        build((f) => {
-          if (plate)
-            face(
-              f,
-              launcherOpenings(style),
-              plate.columns,
-              plate.width,
-              plate.height,
-              plate.front,
-              false,
-            );
-          else sculptModule(f, style);
-        });
       const placed = composeFrames(rest, frame);
-      weapons.push(transformByFrame(mesh, placed));
+      // A reviewed bay plate stays; only its tubes take the table size.
+      weapons.push(
+        plate
+          ? transformByFrame(
+              build((f) =>
+                face(
+                  f,
+                  launcherOpenings(style),
+                  plate.columns,
+                  plate.width,
+                  plate.height,
+                  plate.front,
+                  false,
+                  0,
+                  undefined,
+                  mouth(style, placed.scale),
+                ),
+              ),
+              placed,
+            )
+          : place(gun(style, false, front(placed)), placed),
+      );
       slotFrames.push(placed);
     }
     return { supports, weapons, slotFrames };
   }
 
-  // The printed barrel gives both its shaft dimensions and muzzle plane.
-  // Shape in sculpture space so surface normals follow the fitted shaft.
-  const barrel = seat.barrelFit;
-  if (barrel && styles.length === 1 && !isLauncherStyle(styles[0])) {
-    const style = styles[0];
-    const original = build((f) => sculptModule(f, style));
-    const fitted = build((f) =>
-      sculptFittedBarrel(f, style, barrel, original, seat.group),
-    );
-    weapons.push(transformByFrame(fitted, rest));
-    return { supports, weapons };
-  }
-
-  if (podFace?.profile && emptyCover && seat.plugWidth === undefined) {
-    const insert = pairedPodRows(seat, styles);
+  if (podFace?.profile && emptyCover) {
+    const insert = pairedPodRows(seat, styles, mouth(styles[0], rest.scale));
     if (insert) {
       const { front, profile } = podFace;
       const spec = {
@@ -185,202 +246,65 @@ function buildSeat(
     }
   }
 
-  // A shared plug has room for one full-size module. Align smaller copies
-  // along local right (local up on a side saddle), preserving the bore axis.
-  const axis = seat.saddle ? 2 : 0;
-  const modules = styles.map((style) => {
-    if (
-      podFace &&
-      isLauncherStyle(style) &&
-      (!podFace.profile || styles.length === 1)
-    )
-      return { style, podFace };
-    const mesh = build((f) => sculptModule(f, style));
-    const { lo, hi } = groupBounds(mesh, seat.group);
-    // Include asymmetric housings and sights on either side of the bore.
-    const span = (index: 0 | 2) => 2 * Math.max(-lo[index], hi[index]);
-    return {
-      mesh,
-      span: span(axis),
-      height: span(2),
-      reach: hi[1],
-      style,
-      lo,
-      hi,
-    };
-  });
-  // Two guns sharing one printed collar must leave the adjacent bore clear.
-  // Bound the plate and its occupants together in the measured local frame.
-  const shared = !podFace && !cradle && styles.length > 1;
-  const collar = shared ? barrel : undefined;
-  const room =
-    podFace?.width ??
-    Math.min(
-      collar?.width ?? Infinity,
-      Math.max(...modules.map((m) => m.span ?? 0)),
+  // Full-size guns never share a point by being narrowed or lined up.
+  if (styles.length > 1)
+    throw Error('One gun per connection point: ' + seat.id);
+  const [style] = styles;
+
+  // The printed bay stays as body armour; its tubes take the table size.
+  if (podFace && isLauncherStyle(style)) {
+    weapons.push(
+      transformByFrame(
+        build((f) =>
+          launcher(
+            joinedPlate(f, seat),
+            style,
+            seat,
+            podFace,
+            mouth(style, rest.scale),
+          ),
+        ),
+        rest,
+      ),
     );
-  const width = room / styles.length;
-  const gap = styles.length === 1 ? 0 : Math.min(0.22, width * 0.1);
-  // Size and space the entire group in the original plug frame first.
-  // Scaling only its cross-section keeps the breeches and mouths at their
-  // fitted depths, including on shared plugs with a fixed gap between guns.
-  const radial =
-    seat.plugWidth !== undefined && room > seat.plugWidth
-      ? seat.plugWidth / room
-      : 1;
-  // A pair of narrower breeches can miss the original contact patch on
-  // curved armor. Bridge the plugs with a single plate at the collar.
-  const front = seat.collarFront ?? 0.2;
-  // Several dissimilar weapons share a single shaped backing. Subdividing
-  // the irregular contour into identical smaller silhouettes leaves gaps.
-  const backed = podFace?.profile && emptyCover && !modules[0].podFace;
+    return { supports, weapons };
+  }
+
+  // A printed barrel is replaced by the same module at the same size. Its
+  // collar stays: a narrower gun sits inside it and a wider one covers it.
+  const recessed = !!seat.barrelFit && !isLauncherStyle(style);
+  let mesh = gun(style, recessed);
+  const backed = podFace?.profile && emptyCover;
   if (backed)
     support(
       (f) =>
         cover(joinedPlate(f, seat), emptyCover, podFace.front, podFace.profile),
       rest,
     );
-  const plate = shared
-    ? {
-        width: Math.min(
-          seat.plugWidth ?? collar?.width ?? Infinity,
-          Math.max(2.8, room),
-        ),
-        height: Math.min(collar?.height ?? Infinity, 2),
-        depth: 1.35,
-        material: M.Frame,
-      }
-    : undefined;
-  if (plate) support((f) => cover(f, plate, front), rest);
-  const fits = modules.map((module) =>
-    module.podFace
-      ? 1
-      : Math.min(
-          1,
-          (width - gap) / module.span,
-          (podFace?.height ?? collar?.height ?? Infinity) / module.height,
-        ),
-  );
-  const sharedHeel = (backed ? podFace.front : front) - 0.12;
-  const first = modules[0];
-  if (!first.podFace && seat.plugWidth === undefined) {
-    const grid = launcherGrid(
-      seat,
-      styles,
-      { width: first.span, height: first.height },
-      fits[0],
-      plate,
-    );
-    if (grid) {
-      // Enlarge only across the plate. The old row fit still sets the
-      // muzzle plane and heel contact along the forward axis.
-      const { roll, factor, slots } = grid;
-      const mesh = build((f) =>
-        sculptModule(
-          f.map('grid', ([x, y, z]) =>
-            roll
-              ? [z * factor, y * fits[0], -x * factor]
-              : [x * factor, y * fits[0], z * factor],
-          ),
-          first.style,
-        ),
-      );
-      for (const [x, z] of slots) {
-        const origin = applyFrame(rest, [x, sharedHeel, z]);
-        weapons.push(transformByFrame(mesh, { ...rest, origin }));
-      }
-      return { supports, weapons };
-    }
-  }
-  // Keep the original muzzle plane when two energy guns share a long
-  // printed barrel. Extend both by the same factor so the longer
-  // one reaches the measured plane and a shorter companion stays shorter.
-  let axial = 1;
-  if (
-    collar &&
-    styles.length === 2 &&
-    !seat.weaponLayouts &&
-    seat.plugWidth === undefined &&
-    !collar.estimated &&
-    !collar.sleeveWells &&
-    !collar.rim &&
-    collar.housingScale === undefined &&
-    collar.front - HEEL_INSET > 2 * Math.max(collar.width, collar.height) &&
-    styles.every((style) =>
-      ['laser', 'pulse', 'ppc'].includes(parseStyle(style).family),
-    )
+  // Seat a breech just inside a plate. A short gun behind a collar needs
+  // only enough forward travel to expose the muzzle past the lip.
+  let y = 0;
+  if (backed) y = podFace.front - 0.12;
+  else if (
+    seat.collarFront !== undefined &&
+    (!seat.barrelFit || isLauncherStyle(style))
   ) {
-    const longest = Math.max(
-      ...modules.map((module, i) => (module.reach ?? 0) * fits[i]),
+    const reach = groupBounds(mesh, seat.group).hi[1] / rest.scale;
+    y = Math.max(0, seat.collarFront + 0.65 - reach);
+  }
+  if (podFace && emptyCover && !backed)
+    // The rear of a gun plug is forward of the recessed pod wall.
+    support(
+      (f) =>
+        cover(
+          f,
+          { ...emptyCover, width: podFace.width, height: podFace.height },
+          podFace.front,
+        ),
+      { ...rest, origin: applyFrame(rest, [0, y, 0]) },
     );
-    axial = Math.max(1, (collar.front - sharedHeel) / longest);
-  }
-  const pair =
-    collar?.socketRadius && seat.plugWidth === undefined
-      ? roundArmRack(seat, modules, fits, width, gap)
-      : undefined;
-  for (const [i, module] of modules.entries()) {
-    const shift = pair && i !== pair.rack ? (i ? pair.shift : -pair.shift) : 0;
-    const offset = (i - (styles.length - 1) / 2) * width * radial + shift;
-    // Seat paired breeches just inside the plate. A short single weapon
-    // needs only enough forward travel to expose the muzzle past the lip.
-    const y =
-      backed || shared
-        ? sharedHeel
-        : seat.collarFront !== undefined && module.reach !== undefined
-          ? Math.max(0, front + 0.65 - module.reach)
-          : 0;
-    const frame = {
-      ...rest,
-      origin: applyFrame(rest, axis === 0 ? [offset, y, 0] : [0, y, offset]),
-    };
-    if (module.podFace) {
-      const plate = { ...module.podFace, width };
-      weapons.push(
-        transformByFrame(
-          build((f) =>
-            launcher(joinedPlate(f, seat), module.style, seat, plate),
-          ),
-          frame,
-        ),
-      );
-      continue;
-    }
-    if (podFace && emptyCover && !backed) {
-      // The rear of a gun plug is forward of the recessed pod wall.
-      support(
-        (f) =>
-          cover(
-            f,
-            { ...emptyCover, width, height: podFace.height },
-            podFace.front,
-          ),
-        frame,
-      );
-    }
-    const fit = fits[i];
-    const transverse = pair?.rack === i ? pair.gain : radial;
-    let mesh = module.mesh;
-    if (axial > 1) {
-      // Use the same taper as a single long gun while preserving this
-      // module's exact cross-section before applying its transverse fit.
-      const size = {
-        width: module.hi[0] - module.lo[0],
-        height: module.hi[2] - module.lo[2],
-        front: module.reach * axial,
-      };
-      mesh = build((f) =>
-        sculptFittedBarrel(f, module.style, size, module.mesh, seat.group),
-      );
-    } else if (transverse !== 1) {
-      mesh = build((f) =>
-        sculptModule(
-          f.map('plug', ([x, y, z]) => [x * transverse, y, z * transverse]),
-          module.style,
-        ),
-      );
-    }
-    weapons.push(transformByFrame(mesh, { ...frame, scale: rest.scale * fit }));
-  }
+  const reach = front(rest, [0, y, 0]);
+  if (reach !== undefined) mesh = gun(style, recessed, reach);
+  weapons.push(place(mesh, rest, [0, y, 0]));
   return { supports, weapons };
 }

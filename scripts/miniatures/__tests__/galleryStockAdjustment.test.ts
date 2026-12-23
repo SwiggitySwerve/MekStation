@@ -18,6 +18,9 @@ import {
   verifiedStockAdjustment,
 } from '../gallery/stockAdjustment';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -117,6 +120,7 @@ for (const [reference, targets] of [
           const bodySurfaces = print[level].strip.surfaces;
           expect(surfaceDigest(bodySurfaces)).toBe(data.surfaceHash);
           const input = {
+            tonnage: TONNAGE,
             assetId: record.modelId,
             bodySurfaces,
             table: data.table,

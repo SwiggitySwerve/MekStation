@@ -101,11 +101,12 @@ function fitLevel(
   seats: Blocks['seats'],
   level: MountLevel,
   { loadout }: IGalleryRoster,
+  tonnage: number,
 ) {
   const { body, sleeves } = block;
   const table = fittedTable(carrier, seats);
   if (hardpointTableErrors(table).length) return;
-  const verify = createGalleryVerifier(body, table, level);
+  const verify = createGalleryVerifier(body, table, level, tonnage);
   if (
     verify.checkLoadout(loadout).length ||
     verify.checkLoadout([]).length ||
@@ -118,10 +119,17 @@ function fitLevel(
     bodySurfaces: body,
     table,
     loadout,
+    tonnage,
   };
   const { placements, surfaces } = assembleCustomMount(input);
   const alignment = swapAlignment(
-    { level, seats, placements, loadout: [] },
+    {
+      level,
+      sizing: { tonnage, chassisId: table.chassisId },
+      seats,
+      placements,
+      loadout: [],
+    },
     [],
   );
   if (alignment.length !== seats.length || alignment.some((row) => row.issue))
@@ -191,9 +199,18 @@ export function fitVariantArmLaunchers(
     high.seats,
     MountLevel.Studio,
     roster,
+    body.tonnage,
   );
   const board =
-    studio && fitLevel(levels.board, low, high.seats, MountLevel.Board, roster);
+    studio &&
+    fitLevel(
+      levels.board,
+      low,
+      high.seats,
+      MountLevel.Board,
+      roster,
+      body.tonnage,
+    );
   if (studio && board) return { studio, board };
 }
 
@@ -259,7 +276,13 @@ export function verifiedArmLaunchers(
     )
       return false;
     const expected = swapAlignment(
-      { level, seats: fit.seats, placements: fit.placements, loadout: [] },
+      {
+        level,
+        sizing: { tonnage: body.tonnage, chassisId: table.chassisId },
+        seats: fit.seats,
+        placements: fit.placements,
+        loadout: [],
+      },
       [],
     );
     if (!isDeepStrictEqual(fit.alignment, expected)) return false;

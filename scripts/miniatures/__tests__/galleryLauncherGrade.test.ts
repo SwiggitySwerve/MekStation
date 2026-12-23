@@ -23,6 +23,10 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { detailComparison } from '../gallery/registration';
 import { seatContact } from '../gallery/seats';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 const rest = {
   origin: [11, -6, 23],
   forward: [0.6, 0.8, 0],
@@ -108,7 +112,7 @@ it.each(LEVELS)(
       scale: rest.scale,
     } as const;
     for (const style of ['missile.lrm.s2.r10', 'missile.srm.s1.r2'] as const) {
-      const launcher = seatHardware(sloped, [style], level);
+      const launcher = seatHardware(sloped, [style], level, SIZING);
       const frame = launcher.slotFrames![0];
       expect(frame).toBeDefined();
       expect(frameErrors(frame)).toEqual([]);
@@ -123,21 +127,24 @@ it.each(LEVELS)(
       // The frame used for the clearance rays must describe the exact mesh.
       const posed = { ...seat, anchor: { ...seat.anchor, rest: frame } };
       expect(surfaceDigest(launcher.weapons[0])).toBe(
-        surfaceDigest(seatHardware(posed, [style], level).weapons[0]),
+        surfaceDigest(seatHardware(posed, [style], level, SIZING).weapons[0]),
       );
     }
-    for (const styles of [
-      [],
-      ['machine-gun.s1'],
-      ['laser.s2'],
-      ['missile.lrm.s2.r10', 'machine-gun.s1'],
-      ['missile.lrm.s2.r10', 'missile.lrm.s2.r10'],
-    ] as const) {
+    for (const styles of [[], ['machine-gun.s1'], ['laser.s2']] as const) {
       const digest = (s: ISeatHardpoint) => {
-        const { supports, weapons } = seatHardware(s, styles, level);
+        const { supports, weapons } = seatHardware(s, styles, level, SIZING);
         return surfaceDigest([...supports, ...weapons.flat()]);
       };
       expect(digest(sloped)).toBe(digest(seat));
     }
+    // Two full-size guns never share a point, sloped or not.
+    for (const styles of [
+      ['missile.lrm.s2.r10', 'machine-gun.s1'],
+      ['missile.lrm.s2.r10', 'missile.lrm.s2.r10'],
+    ] as const)
+      for (const at of [sloped, seat])
+        expect(() => seatHardware(at, styles, level, SIZING)).toThrow(
+          'One gun per connection point: shoulder',
+        );
   },
 );

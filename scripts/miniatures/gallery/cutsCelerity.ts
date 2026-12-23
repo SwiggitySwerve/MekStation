@@ -9,6 +9,7 @@ import { Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
@@ -70,6 +71,7 @@ function flankSeat(
   { mesh, plate }: ICelerityShoulder,
   seats: Seats,
   level: MountLevel,
+  sizing: IGunSizing,
 ) {
   const left = seats.find((s) => s.id === 'lt-front');
   if (!left || left.section !== S.LEFT_TORSO || left.group !== G.Lower) return;
@@ -102,7 +104,7 @@ function flankSeat(
     mesh,
     mesh.shells.filter((s) => s !== plate),
   );
-  const { inspect } = createClearanceCheck(body, level);
+  const { inspect } = createClearanceCheck(body, level, sizing);
   const styles = MODULE_STYLES.filter(isLauncherStyle);
   for (const seat of [left, ...choices.map((p) => makeSeat(p, left.id))]) {
     const fits = styles.every((style) => {
@@ -128,6 +130,7 @@ export function fitCelerityCuts(
   cuts: Cuts,
   geometry: IGalleryGeometry,
   level: MountLevel,
+  sizing: IGunSizing,
 ):
   | { readonly cuts: Cuts; place(seats: Seats, warnings: string[]): Seats }
   | undefined {
@@ -231,7 +234,15 @@ export function fitCelerityCuts(
   return {
     cuts: revised,
     place(seats, warnings) {
-      const fit = flankSeat(body, geometry, revised, shoulder, seats, level);
+      const fit = flankSeat(
+        body,
+        geometry,
+        revised,
+        shoulder,
+        seats,
+        level,
+        sizing,
+      );
       if (!fit) {
         warnings.push('shoulder-clearance:lt-front');
         return seats;

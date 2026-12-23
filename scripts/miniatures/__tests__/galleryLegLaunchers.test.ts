@@ -15,6 +15,9 @@ import { collarMatches } from '../gallery/registration';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -157,6 +160,7 @@ for (const { id, model, locations, openings, load } of cases) {
           return seat;
         });
         const base = {
+          tonnage: TONNAGE,
           assetId: asset.id,
           bodySurfaces: strip.surfaces,
           level,

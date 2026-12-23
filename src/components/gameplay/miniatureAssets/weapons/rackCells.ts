@@ -25,6 +25,10 @@ const END_INSET = 0.317;
 export const CELL_END_DEPTH = (1 - END_INSET) * CELL_DEPTH;
 export const CELL_END_RADIUS = 0.9;
 
+/** A tube's clear width over the distance to the next tube center, twice the
+ * widest radius `cellBoreRadius` keeps. */
+export const MIN_PITCH = 0.96;
+
 /** Preserve a printed opening where it fits, with a thin steel lip. */
 export function cellBoreRadius(step: number, measured?: number): number {
   return measured === undefined

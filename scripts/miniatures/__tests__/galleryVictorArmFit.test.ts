@@ -26,6 +26,9 @@ import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
 import { readHeldPrint } from './galleryHeldTool.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -257,6 +260,23 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.approved).toBe(false);
     expect(record.modelId).toBe(id);
+    process.stdout.write(
+      'DBG ' +
+        JSON.stringify({
+          row,
+          checks: record.checks,
+          variants: record.variants,
+          levels: Object.fromEntries(
+            Object.entries(record.levels).map(([k, v]) => [
+              k,
+              Object.fromEntries(
+                Object.entries(v).filter(([n]) => /issue|warning/i.test(n)),
+              ),
+            ]),
+          ),
+        }) +
+        '\n',
+    );
     expect(record.checks).toMatchObject({
       registration: true,
       paired: 4,
@@ -292,6 +312,7 @@ itWithModels(
       ] as const) {
         const run = (section?: S) =>
           assembleCustomMount({
+            tonnage: TONNAGE,
             assetId: id,
             level,
             table,

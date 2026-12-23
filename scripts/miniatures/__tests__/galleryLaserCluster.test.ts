@@ -22,6 +22,10 @@ import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { createClearanceCheck } from '../gallery/verifyClearance';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -202,14 +206,12 @@ itWithModels(
       expect(stockIssues).toEqual([[], [], []]);
       const wrist = record.table.hardpoints.find((s) => s.id === 'ra-front')!;
       expect(wrist.barrelFit?.front).toBeCloseTo(0.76889, 3);
-      expect(wrist.barrelFit?.rim).toBeUndefined();
-      expect(wrist.barrelFit?.housingStyles).toBeUndefined();
-      expect(wrist.barrelFit?.housingScale).toBeUndefined();
+      expect(wrist.barrelFit).not.toHaveProperty('rim');
       expect(wrist.barrelFit?.estimated).toBeUndefined();
       expect(
         customPlacements.filter((p) => p.hardpointId === wrist.id),
       ).toMatchObject([{ style: 'flamer.s1' }]);
-      const { inspect } = createClearanceCheck(surfaces, level);
+      const { inspect } = createClearanceCheck(surfaces, level, SIZING);
       const styles = ['flamer.s1'] as const;
       const flamer = inspect({ seat: wrist, styles });
       expect(flamer.supported).toBe(true);

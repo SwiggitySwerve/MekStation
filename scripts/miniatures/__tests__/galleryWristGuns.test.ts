@@ -28,6 +28,10 @@ import { clearWrist } from '../gallery/wristClearance';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -85,7 +89,7 @@ itWithModels(
         'ppc.snub.s2',
       ] as const;
       for (const style of styles) {
-        const [weapon] = seatHardware(seat, [style], level).weapons;
+        const [weapon] = seatHardware(seat, [style], level, SIZING).weapons;
         const gun = meshTree(weapon);
         expect(crosses(carrier, gun)).toBe(true);
         expect(crosses(hand, gun)).toBe(false);
@@ -123,7 +127,7 @@ itWithModels(
         ...base,
         barrelFit: { ...seat.barrelFit!, estimated: true },
       } as const;
-      const checker = createClearanceCheck(body, level);
+      const checker = createClearanceCheck(body, level, SIZING);
       const pairs = [
         ['flamer.s1', 'flamer.s1'],
         ['flamer.s1', 'laser.s2'],
@@ -137,8 +141,9 @@ itWithModels(
           styles.length > 1 ? shared : base,
           styles,
           level,
+          SIZING,
         );
-        const after = seatHardware(seat, styles, level);
+        const after = seatHardware(seat, styles, level, SIZING);
         const original = [...before.supports, ...before.weapons.flat()];
         const current = [...after.supports, ...after.weapons.flat()];
         const gun = meshTree(current);
@@ -246,6 +251,7 @@ itWithModels(
           removedTriangles: group.reduce((n, s) => n + s.triangles.length, 0),
         });
         const result = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: id,
           level,
           table,

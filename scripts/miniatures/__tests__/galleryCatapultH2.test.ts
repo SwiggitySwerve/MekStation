@@ -43,6 +43,10 @@ import {
   vertices,
 } from './catapult.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -109,7 +113,7 @@ itWithModels(
         L.RIGHT_TORSO,
       ]);
       for (const { seat, style } of banks) {
-        const mouths = hardware(seat, [style], level).mouths!;
+        const mouths = hardware(seat, [style], level, SIZING).mouths!;
         expect(mouths).toHaveLength(20);
         expect(new Set(mouths.map((m) => m.origin.join(','))).size).toBe(20);
         expect(
@@ -155,6 +159,7 @@ itWithModels(
       const rocket = banks.find((p) => p.seat.location === L.LEFT_ARM)!;
       const withoutPpc = assembleCustomMount(
         {
+          tonnage: TONNAGE,
           assetId: id,
           level,
           table,
@@ -168,6 +173,7 @@ itWithModels(
       );
       const swap = assembleCustomMount(
         {
+          tonnage: TONNAGE,
           assetId: id,
           level,
           table,

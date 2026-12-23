@@ -4,6 +4,7 @@ import { BoxGeometry, LatheGeometry, Vector2 } from 'three';
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -21,6 +22,10 @@ import { galleryBounds, stripMesh } from '../gallery/stripMesh';
 import { shellTree } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -117,16 +122,18 @@ itWithModels(
       expect(seat.barrelFit).toBeDefined();
       expect(seat.barrelFit!.estimated).toBeUndefined();
       const stock = r.stockPlacements.find((v) => v.hardpointId === seat.id)!;
-      const [gun] = seatHardware(seat, [stock.style], level).weapons;
+      const [gun] = seatHardware(seat, [stock.style], level, SIZING).weapons;
       const { extent, orientation } = projectStockSeat(seat, gun);
       if (!extent) throw Error('No measurable right-arm gun on ' + level);
       expect(orientation).toEqual({ yaw: 0, pitch: 0, roll: 0 });
-      expect(extent.width).toBeCloseTo(shared.width, 4);
-      expect(extent.height).toBeCloseTo(shared.height, 4);
+      // The thickness is the table's, the length stays the artist's.
+      const table = gunExtents(stock.style, level, SIZING);
+      expect(extent.width).toBeCloseTo(table.width, 4);
+      expect(extent.height).toBeCloseTo(table.height, 4);
       expect(extent.depth).toBeCloseTo(shared.reach, 4);
       // Exposed sections measure just under 2 units plus the small top ridge.
-      expect(extent.width).toBeCloseTo(1.96, 2);
-      expect(extent.height).toBeCloseTo(2.15, 2);
+      expect(shared.width).toBeCloseTo(1.96, 2);
+      expect(shared.height).toBeCloseTo(2.15, 2);
       const contact = seatContact(seat);
       expect(Math.abs(contact[1] + extent.depth - hi[1])).toBeLessThan(0.03);
       expect(Math.abs(contact[1] - c.center[1])).toBeLessThan(0.03);

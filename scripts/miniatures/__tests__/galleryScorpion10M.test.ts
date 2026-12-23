@@ -32,6 +32,10 @@ import { createGalleryVerifier } from '../gallery/verify';
 import { crosses, meshTree } from '../mounts/checks';
 import { exactStockFit } from '../reviewStock';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
 }));
@@ -82,6 +86,14 @@ describeWithModels('Scorpion SCP-10M own print', () => {
       const { table, stock, empty, body, pieces, stockIssues, sectionIssues } =
         fit.levels[level];
       expect(hardpointTableErrors(table)).toEqual([]);
+      process.stdout.write(
+        'DBG ' +
+          level +
+          JSON.stringify(
+            pieces.map((p) => [p.key, bounds(p.surfaces), bounds(body)]),
+          ) +
+          '\n',
+      );
       expect(stockIssues).toEqual([]);
       expect(sectionIssues).toEqual([]);
       expect(
@@ -197,11 +209,22 @@ describeWithModels('Scorpion SCP-10M own print', () => {
         },
       ];
       expect(
-        createGalleryVerifier(body, table, level, hardware).checkLoadout(
-          loadout,
-        ),
+        createGalleryVerifier(
+          body,
+          table,
+          level,
+          TONNAGE,
+          hardware,
+        ).checkLoadout(loadout),
       ).toEqual([]);
-      const input = { assetId: ID, level, bodySurfaces: body, table, loadout };
+      const input = {
+        tonnage: TONNAGE,
+        assetId: ID,
+        level,
+        bodySurfaces: body,
+        table,
+        loadout,
+      };
       const swap = assembleCustomMount(input, hardware);
       expect(
         swap.placements.map((p) => [p.instanceId, p.hardpointId, p.style]),
@@ -214,6 +237,7 @@ describeWithModels('Scorpion SCP-10M own print', () => {
         table.hardpoints.find((h) => h.id === 'lt-roof')!,
         ['missile.lrm.s2.r15'],
         level,
+        SIZING,
       );
       const mesh = [...generated.supports, ...generated.weapons.flat()];
       expect(surfaceDigest(mesh)).not.toBe(

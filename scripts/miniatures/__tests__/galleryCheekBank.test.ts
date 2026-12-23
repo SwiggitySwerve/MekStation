@@ -34,6 +34,10 @@ import { galleryEyes, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 100;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -252,11 +256,12 @@ itWithModels(
       }
       // The 20-tube stock plate already cleared the casting.
       for (const styles of [[], ['missile.lrm.s3.r20']] as const)
-        expect(seatHardware(rack, styles, level)).toEqual(
-          seatHardware(blank, styles, level),
+        expect(seatHardware(rack, styles, level, SIZING)).toEqual(
+          seatHardware(blank, styles, level, SIZING),
         );
       const { omittedSections } = fit.damage;
       const base = {
+        tonnage: TONNAGE,
         level,
         assetId: asset.id,
         table: fit.table,

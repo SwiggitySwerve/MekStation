@@ -20,6 +20,10 @@ import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -99,7 +103,9 @@ itWithModels(
           (p) => p.hardpointId === bank.id,
         )!.style;
         expect(style).toBe('missile.lrm.s2.r10');
-        const rack = meshTree(seatHardware(bank, [style], level).weapons[0]);
+        const rack = meshTree(
+          seatHardware(bank, [style], level, SIZING).weapons[0],
+        );
         const fullArm = effectiveSection(undefined, arm)!;
         const opposite = side === S.LEFT_TORSO ? S.RIGHT_TORSO : S.LEFT_TORSO;
         expect(crosses(rack, intact)).toBe(true);
@@ -145,6 +151,7 @@ itWithModels(
         for (const section of [limb, fullArm, side]) {
           const omittedSections = sectionSubtree(section, C.BIPED);
           const damaged = assembleCustomMount({
+            tonnage: TONNAGE,
             assetId: record.modelId,
             level,
             table,

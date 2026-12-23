@@ -27,6 +27,9 @@ import { galleryEyes, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -109,7 +112,13 @@ itWithModels(
         root.center[2] + root.height / 2,
       );
 
-      const base = { assetId: asset.id, level, table, bodySurfaces: surfaces };
+      const base = {
+        tonnage: TONNAGE,
+        assetId: asset.id,
+        level,
+        table,
+        bodySurfaces: surfaces,
+      };
       const swap = assembleCustomMount({
         ...base,
         loadout: record.customLoadout,

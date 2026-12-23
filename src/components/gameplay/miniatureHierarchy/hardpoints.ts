@@ -63,6 +63,7 @@ export {
   cutCapDepth,
   type IBarrelFit,
   type ISeatSaddle,
+  type ICoverPlate,
   type ISeatAnchor,
   type IProceduralAnchor,
   type HardpointAnchor,

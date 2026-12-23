@@ -15,6 +15,10 @@ import { recoverStockPieces } from '../gallery/stockPieces';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 40;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -75,6 +79,7 @@ for (const [id, model, styles] of [
         const stock = recoverStockPieces(input)!;
         expect(stock.pieces).toEqual(r.stockPieces);
         const request = {
+          tonnage: TONNAGE,
           assetId: model,
           table,
           level,
@@ -100,7 +105,8 @@ for (const [id, model, styles] of [
         const empty = stripMesh(body, G.Upper);
         for (const p of stock.pieces) {
           const seat = table.hardpoints.find((s) => s.id === p.hardpointId)!;
-          const part = stock.hardware(seat, [p.style], level).weapons[0];
+          const part = stock.hardware(seat, [p.style], level, SIZING)
+            .weapons[0];
           expect(surfaceDigest(part)).toBe(p.surfaceHash);
           const print = stripMesh(part, G.Upper);
           const hag = p.style === 'gauss.hyper.s2.r20';

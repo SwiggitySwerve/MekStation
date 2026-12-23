@@ -31,6 +31,10 @@ import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { forearmPodTable } from '../gallery/variantForearmPods';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -125,6 +129,7 @@ for (const level of LEVELS) {
         expect(pods.map((s) => s.location)).toEqual(launchers.map(([l]) => l));
         const loadout = rosters.get(stockId)!.loadout;
         const input = {
+          tonnage: TONNAGE,
           assetId: record.modelId,
           level,
           bodySurfaces: print[level].strip.surfaces,
@@ -164,7 +169,7 @@ for (const level of LEVELS) {
             ]),
           );
           expect(here).toHaveLength(2);
-          const mesh = seatHardware(pod, [rack], level).weapons[0];
+          const mesh = seatHardware(pod, [rack], level, SIZING).weapons[0];
           const frame = { ...wrist.anchor.rest, scale: 1 };
           const { lo, hi } = groupBounds(
             transformByFrame(mesh, invertFrame(frame)),

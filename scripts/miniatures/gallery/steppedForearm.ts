@@ -5,13 +5,11 @@
  */
 import { Vector3 } from 'three';
 
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import type { GalleryTable, Loadout } from './refine';
 import type { rosterStatus } from './rosters';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
@@ -21,13 +19,10 @@ import {
   type IArmStrips,
 } from './armBatteryProof';
 import { measureArmSleeve } from './armSleeves';
-import { matchesBarrel } from './barrels';
-import { housingLip, refineGunClearance } from './clearanceFit';
 import { removalShortfall } from './stripCandidates';
 import { galleryBounds, stripMesh, StripEdits } from './stripMesh';
 import { span } from './stripShellGeometry';
 import { ShellContacts } from './stripSupports';
-import { createGalleryVerifier } from './verify';
 
 function expose(strip: IStripResult, location: L) {
   const { surfaces, removals, warnings } = strip;
@@ -130,59 +125,4 @@ export function pairedSteppedForearm(
   const high = expose(base.high, location);
   const low = high && expose(base.low, location);
   if (high && low) return confirmedArmStrips(high, low, left ? [2, 0] : [0, 2]);
-}
-
-/** Simplification can close one side of a recessed optic. Test the real
- * board housing before fitting the studio replacements. Only carry across
- * styles which need an extension after attempting a narrower housing. The
- * studio rim must be independently complete and supplies its own depth.
- * Keep the original bore, contact and exposure in the measured fit. */
-export function fitSteppedRims(
-  table: GalleryTable,
-  paired: readonly IRemoval[],
-  rows: readonly Loadout[],
-  surfaces: IStripResult['surfaces'],
-  level: MountLevel,
-  board?: IStripResult['surfaces'],
-): GalleryTable {
-  if (level !== MountLevel.Studio || !board) return table;
-  const lenses = paired.filter((r) => r.steppedLens && r.axis);
-  if (lenses.length !== 2) return table;
-  const verifier = createGalleryVerifier(board, table, MountLevel.Board);
-  const issues = rows.map((row) => verifier.checkLoadout(row));
-  if (!issues.some((row) => row.some((error) => error.startsWith('blocked:'))))
-    return table;
-  const test = refineGunClearance(
-    {
-      table,
-      issues,
-      sectionIssues: verifier.checkSections(),
-      moved: [],
-    },
-    rows,
-    verifier,
-    board,
-    MountLevel.Board,
-  );
-  const hardpoints = table.hardpoints.map((seat) => {
-    if (
-      !seat.barrelFit ||
-      !lenses.some(
-        (r) => r.location === seat.location && matchesBarrel(seat, r.axis!),
-      )
-    )
-      return seat;
-    const rim = test.table.hardpoints.find((s) => s.id === seat.id)?.barrelFit
-      ?.rim;
-    const lip = rim && housingLip(surfaces, seat);
-    if (!rim || !lip) return seat;
-    return {
-      ...seat,
-      barrelFit: {
-        ...seat.barrelFit,
-        rim: { front: lip.front, styles: rim.styles },
-      },
-    };
-  });
-  return { ...table, hardpoints };
 }

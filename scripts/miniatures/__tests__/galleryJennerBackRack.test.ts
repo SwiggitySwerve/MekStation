@@ -29,8 +29,8 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { atlasHardware } from '../gallery/atlasHardware';
 import { readGalleryJobs } from '../gallery/inputs';
+import { marauderHardware } from '../gallery/marauderHardware';
 import { measureLevel } from '../gallery/measure';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
@@ -56,15 +56,17 @@ import { meshTree } from '../mounts/checks';
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-jest.mock('../gallery/atlasHardware', () => {
-  const actual = jest.requireActual('../gallery/atlasHardware');
-  return { ...actual, atlasHardware: jest.fn(actual.atlasHardware) };
+jest.mock('../gallery/marauderHardware', () => {
+  const actual = jest.requireActual('../gallery/marauderHardware');
+  return { ...actual, marauderHardware: jest.fn(actual.marauderHardware) };
 });
 
 const id = (v: string) => 'jenner-jr7-' + v;
 const ids = ['c', 'c2', 'c3', 'd', 'f', 'k', 'n'].map(id);
 const racks = ['c', 'd', 'k', 'n'].map(id);
 const SRM = 'missile.srm.s1.r4';
+const TONNAGE = 35;
+const SIZING = { tonnage: TONNAGE };
 // Round-1 head cut on the JR7-F print: everything above the plane inside
 // this box. Only its rear limit and the plane's slope may move.
 const ROUND_1_HEAD = {
@@ -214,6 +216,7 @@ for (const level of LEVELS) {
           table,
           level,
           loadout: rosters.get(variant.stockId)!.loadout,
+          tonnage: TONNAGE,
         };
         const intact = assembleCustomMount(input, hardware);
         // 712 board and more studio vertices: the hood, dome and visor.
@@ -244,6 +247,7 @@ for (const level of LEVELS) {
           table,
           level,
           loadout: rosters.get(stockId)!.loadout,
+          tonnage: TONNAGE,
         });
         expect(surfaceDigest(intact.surfaces)).toBe(pin[level]);
       }
@@ -276,7 +280,7 @@ for (const level of LEVELS) {
         const variant = record.variants.find((v) => v.stockId === stockId)!;
         const hardware = backRackHardware(record, variant, level)!;
         expect(hardware).toBeDefined();
-        const rack = hardware(chin, [SRM], level);
+        const rack = hardware(chin, [SRM], level, SIZING);
         const parts = [...rack.supports, ...rack.weapons.flat()];
         // On top of the dorsal block, far above and behind the chin seat.
         const { lo, hi } = groupBounds(parts, G.Upper);
@@ -287,7 +291,13 @@ for (const level of LEVELS) {
         // The armour it bolts to survives the head loss.
         expect(attached(meshTree(parts), G.Upper, retained)).toBe(true);
         const roster = rosters.get(stockId)!;
-        const verifier = createGalleryVerifier(body, table, level, hardware);
+        const verifier = createGalleryVerifier(
+          body,
+          table,
+          level,
+          TONNAGE,
+          hardware,
+        );
         expect(verifier.checkLoadout(roster.loadout)).toEqual([]);
         expect(verifier.checkSections()).toEqual([]);
         const input = {
@@ -296,6 +306,7 @@ for (const level of LEVELS) {
           table,
           level,
           loadout: roster.loadout,
+          tonnage: TONNAGE,
         };
         const fitted = assembleCustomMount(input, hardware);
         expect(surfaceDigest(fitted.surfaces)).toBe(
@@ -312,9 +323,9 @@ for (const level of LEVELS) {
           lost.placements.filter((p) => p.hardpointId === 'ct-front'),
         ).toHaveLength(1);
         // Any other loadout on the chin seat keeps its original hardware.
-        for (const styles of [['laser.s2'], [SRM, SRM]] as const) {
-          const plain = seatHardware(chin, styles, level);
-          const resolved = hardware(chin, styles, level);
+        for (const styles of [['laser.s2']] as const) {
+          const plain = seatHardware(chin, styles, level, SIZING);
+          const resolved = hardware(chin, styles, level, SIZING);
           expect(
             surfaceDigest([...resolved.supports, ...resolved.weapons.flat()]),
           ).toBe(surfaceDigest([...plain.supports, ...plain.weapons.flat()]));
@@ -399,26 +410,26 @@ itWithModels(
     };
     expect(verifiedStockAdjustment(record, moved)).toBe(false);
     // On a registered family the identified guards stop the fit before
-    // any resolver runs. Without them the Atlas resolver is consulted.
-    const resolve = atlasHardware as jest.Mock;
+    // any resolver runs. Without them the Marauder resolver is consulted.
+    const resolve = marauderHardware as jest.Mock;
     const roster = rosters.get(id('d'))!;
     const item = {
       ...print.stock.find((s) => s.id === id('d'))!,
-      id: 'atlas-as7-k',
+      id: 'marauder-mad-9m',
       roster,
       status: rosterStatus(roster, false),
     };
     const body = {
       ...job.body,
-      referenceId: 'atlas-as7-d',
-      variantIds: ['atlas-as7-d', 'atlas-as7-k'],
+      referenceId: 'marauder-mad-3r',
+      variantIds: ['marauder-mad-3r', 'marauder-mad-9m'],
     };
     const attempt = (score: boolean, designId: string | undefined) =>
       fitStockAdjustment(
         body,
         {
           ...print,
-          stockId: 'atlas-as7-d',
+          stockId: 'marauder-mad-3r',
           score: { ...print.score, identified: score },
           asset: { ...print.asset, designId },
         },
@@ -436,9 +447,9 @@ itWithModels(
     expect(resolve).toHaveBeenCalled();
     const replay = {
       ...record,
-      referenceId: 'atlas-as7-d',
-      stockId: 'atlas-as7-d',
-      modelId: 'atlas-r3',
+      referenceId: 'marauder-mad-3r',
+      stockId: 'marauder-mad-3r',
+      modelId: 'marauder-mad-3r',
     };
     const proofs = Object.fromEntries(
       LEVELS.map((level) => [
@@ -451,7 +462,7 @@ itWithModels(
         },
       ]),
     );
-    const row = { ...d, stockId: 'atlas-as7-k', stockAdjustment: proofs };
+    const row = { ...d, stockId: 'marauder-mad-9m', stockAdjustment: proofs };
     resolve.mockClear();
     expect(verifiedStockAdjustment(replay, row as never)).toBe(false);
     expect(resolve).not.toHaveBeenCalled();

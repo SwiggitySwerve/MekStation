@@ -34,6 +34,10 @@ import { HEEL_INSET } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -79,7 +83,7 @@ function fittedRack(
     emptyCover: { width: podFace.width, height: podFace.height, depth: 1 },
   };
   const style = weaponModuleStyle({ name: 'SRM 4', equipmentId: 'srm-4' })!;
-  return seatHardware(seat, [style], level).weapons;
+  return seatHardware(seat, [style], level, SIZING).weapons;
 }
 
 it.each(LEVELS)(

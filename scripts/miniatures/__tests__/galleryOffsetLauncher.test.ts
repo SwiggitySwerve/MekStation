@@ -26,6 +26,9 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -81,7 +84,13 @@ for (const level of ['board', 'studio'] as const) {
       });
       const { table } = record.levels[level];
       const bodySurfaces = print[level].strip.surfaces;
-      const input = { level, assetId: record.modelId, bodySurfaces, table };
+      const input = {
+        tonnage: TONNAGE,
+        level,
+        assetId: record.modelId,
+        bodySurfaces,
+        table,
+      };
       const counts: number[] = [];
       for (const {
         roster: { loadout },

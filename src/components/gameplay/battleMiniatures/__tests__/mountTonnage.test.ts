@@ -400,6 +400,7 @@ it.each(['wasp-wsp-1l', 'panther-alley-cat-1', 'catapult-cplt-c1'])(
       level: 'board',
       bodySurfaces,
       table,
+      tonnage: 65,
       loadout: [
         {
           instanceId: '0',

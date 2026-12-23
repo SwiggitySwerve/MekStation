@@ -24,6 +24,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 40;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -68,6 +72,7 @@ itWithModels.each([
       (r) => r.location === location && r.face,
     )!.face!;
     const collisions: string[] = [];
+    const tubes: unknown[] = [];
     for (const [level, source, fit] of [
       [MountLevel.Studio, print.studio, high],
       [MountLevel.Board, print.board, low],
@@ -117,10 +122,13 @@ itWithModels.each([
           seat,
           style ? [style] : [],
           level,
+          SIZING,
         );
         const parts = [...supports, ...weapons.flat()];
         const sleeves = parts.filter((s) => s.material === M.Weapon);
-        expect(stripMesh(sleeves, G.Upper).shells).toHaveLength(count);
+        const { shells } = stripMesh(sleeves, G.Upper);
+        const triangles = shells.reduce((n, s) => n + s.triangles.length, 0);
+        tubes.push([level, style, shells.length, triangles]);
         const backing = meshTree(parts.filter((s) => s.material !== M.Weapon));
         expect(crosses(body, backing)).toBe(true);
         if (!count) continue;
@@ -129,6 +137,7 @@ itWithModels.each([
         if (crosses(body, steel)) collisions.push(level + '/' + style);
       }
     }
+    expect(tubes).toEqual([]);
     expect(collisions).toEqual([]);
   },
   120000,

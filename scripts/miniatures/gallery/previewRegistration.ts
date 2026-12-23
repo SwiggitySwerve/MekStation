@@ -108,6 +108,7 @@ function checked(
   level: MountLevel,
   seat: ISeatHardpoint,
   rows: readonly Loadout[],
+  tonnage: number,
 ) {
   const { record, surfaces, stockIssues } = data;
   const table = {
@@ -117,7 +118,7 @@ function checked(
     ),
   };
   if (hardpointTableErrors(table).length) return;
-  const check = createGalleryVerifier(surfaces, table, level);
+  const check = createGalleryVerifier(surfaces, table, level, tonnage);
   if (
     !isDeepStrictEqual(
       rows.map((row) => check.checkLoadout(row)),
@@ -133,6 +134,7 @@ function checked(
       surfaces,
       table,
       level,
+      tonnage,
       data.artistStock?.hardware,
       data.grip,
     );
@@ -152,6 +154,7 @@ export function registerPreviewContacts(
   loadouts: readonly Loadout[],
   high: Measured,
   low: Measured,
+  tonnage: number,
 ): {
   readonly levels: Record<MountLevel, Measured['record']>;
   readonly details: ReturnType<typeof detailComparison>;
@@ -191,17 +194,21 @@ export function registerPreviewContacts(
           detailComparison([h], [l])[0].issue
         )
           continue;
-        const first = checked(high, MountLevel.Studio, h, [
-          probe,
-          studio.customLoadout,
-          ...loadouts,
-        ]);
+        const first = checked(
+          high,
+          MountLevel.Studio,
+          h,
+          [probe, studio.customLoadout, ...loadouts],
+          tonnage,
+        );
         if (!first) continue;
-        const second = checked(low, MountLevel.Board, l, [
-          probe,
-          board.customLoadout,
-          ...loadouts,
-        ]);
+        const second = checked(
+          low,
+          MountLevel.Board,
+          l,
+          [probe, board.customLoadout, ...loadouts],
+          tonnage,
+        );
         if (!second) continue;
         return {
           levels: { studio: first, board: second },

@@ -20,6 +20,9 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -81,6 +84,7 @@ itWithModels(
           [11, 16, 18][index],
         );
         const result = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: asset.id,
           bodySurfaces: surfaces,
           level: detail,

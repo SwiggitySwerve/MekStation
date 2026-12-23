@@ -21,6 +21,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -94,7 +98,7 @@ itWithModels.each([
           1,
         ).depth;
       const armor = depth(surfaces);
-      const gun = depth(seatHardware(seat, [style], level).weapons[0]);
+      const gun = depth(seatHardware(seat, [style], level, SIZING).weapons[0]);
       const lip =
         pod.front + podOffset(profile.ramp, cells[index].z + dz / frame.scale);
       expect(Number.isFinite(armor)).toBe(true);

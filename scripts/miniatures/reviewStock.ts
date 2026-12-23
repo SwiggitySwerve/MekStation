@@ -48,6 +48,7 @@ import { detailComparison } from './gallery/registration';
 import { prepareScorpion10M, SCORPION_10M } from './gallery/scorpion10M';
 import { createGalleryVerifier } from './gallery/verify';
 import { renderGalleryViews } from './gallery/views';
+import { checkedGalleryUnit } from './mounts/hardpoints';
 
 const recipes = new Map<string, typeof prepareCatapultK2>([
   [CATAPULT_H2, prepareCatapultH2],
@@ -137,8 +138,15 @@ async function compare(fit: ICatapultCandidate, level: MountLevel) {
     bodySurfaces: body,
     table,
     loadout,
+    tonnage: checkedGalleryUnit(fit.stockId, configuration).tonnage,
   };
-  const verifier = createGalleryVerifier(body, table, level, hardware);
+  const verifier = createGalleryVerifier(
+    body,
+    table,
+    level,
+    input.tonnage,
+    hardware,
+  );
   issues.push(...verifier.checkLoadout(loadout));
   const swap = assembleCustomMount(input, hardware);
   const omittedSections = omittedSectionsForLocations(

@@ -26,6 +26,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 90;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -131,7 +135,14 @@ itWithModels(
           ],
         };
         const { loadout } = await readGalleryRoster(id, record.configuration);
-        const input = { assetId: carrier, table, loadout, level, bodySurfaces };
+        const input = {
+          tonnage: TONNAGE,
+          assetId: carrier,
+          table,
+          loadout,
+          level,
+          bodySurfaces,
+        };
         const assembled = assembleCustomMount(input);
         expect(assembled.placements).toEqual(proof.placements);
         expect(surfaceDigest(assembled.surfaces)).toBe(proof.stockHash);
@@ -159,6 +170,7 @@ itWithModels(
               seat,
               [placements[0].style],
               level,
+              SIZING,
             ).weapons;
             const { extent, orientation } = projectStockSeat(seat, mount);
             expect(

@@ -22,6 +22,10 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 40;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -178,7 +182,7 @@ itWithModels(
       const contact = seatContact(left);
       const { rest } = left.anchor;
       const { positions } = stripMesh(
-        seatHardware(left, ['laser.s2'], lv).weapons[0],
+        seatHardware(left, ['laser.s2'], lv, SIZING).weapons[0],
         G.Upper,
       );
       const insets: number[] = [];

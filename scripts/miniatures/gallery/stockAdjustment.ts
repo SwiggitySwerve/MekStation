@@ -28,11 +28,9 @@ import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 import type { IArtistStock } from './stockPieces';
 
-import { ATLAS_STOCK_IDS, atlasHardware } from './atlasHardware';
 import { MARAUDER_STOCK_IDS, marauderHardware } from './marauderHardware';
 import { rosterStatus, toolCount } from './rosters';
 import { changesCarrier } from './stockHash';
-import { ARCHER_STOCK_IDS, archerHardware } from './variantArcher';
 import { createGalleryVerifier } from './verify';
 import { WARHAMMER_STOCK_IDS, warhammerHardware } from './warhammerHardware';
 
@@ -43,6 +41,7 @@ export interface IStockAdjustmentInput {
   readonly modelId: string;
   readonly donorId: string;
   readonly stockId: string;
+  readonly tonnage: number;
   readonly level: MountLevel;
   readonly table: GalleryTable;
   readonly weapons: Stock['status']['weapons'];
@@ -65,6 +64,7 @@ interface IVariant {
   readonly stockAdjustment?: Proof;
 }
 interface ICandidate {
+  readonly tonnage: number;
   readonly referenceId: string;
   readonly modelId: string;
   readonly stockId: string;
@@ -73,12 +73,6 @@ interface ICandidate {
 }
 
 const families = [
-  {
-    reference: 'archer-arc-2r',
-    ids: ARCHER_STOCK_IDS,
-    resolve: archerHardware,
-  },
-  { reference: 'atlas-as7-d', ids: ATLAS_STOCK_IDS, resolve: atlasHardware },
   {
     reference: 'marauder-mad-3r',
     ids: MARAUDER_STOCK_IDS,
@@ -118,6 +112,7 @@ function fingerprint(
   { carrierHash, stockHash, hardpointIds }: Omit<IFit, 'hardwareHash'>,
 ): string | undefined {
   const { table, level, weapons, stockId } = input;
+  const sizing = { tonnage: input.tonnage, chassisId: table.chassisId };
   if (
     !Array.isArray(hardpointIds) ||
     hardpointIds.length !== weapons.length ||
@@ -143,12 +138,12 @@ function fingerprint(
       .filter((_, i) => hardpointIds[i] === seat.id)
       .map((w) => w.style);
     if (!styles.length && !needsEmptyCover(seat)) continue;
-    const fitted = hardware(seat, styles, level);
+    const fitted = hardware(seat, styles, level, sizing);
     if (fitted.weapons.length !== styles.length) return;
     const parts = [...fitted.supports, ...fitted.weapons.flat()];
     const digest = surfaceDigest(parts);
     if (!changed) {
-      const normal = seatHardware(seat, styles, level);
+      const normal = seatHardware(seat, styles, level, sizing);
       changed =
         digest !==
         surfaceDigest([...normal.supports, ...normal.weapons.flat()]);
@@ -198,6 +193,7 @@ export function fitStockAdjustment(
     return;
   const { referenceId } = body,
     modelId = print.asset.id;
+  const { tonnage } = body;
   function measure(
     level: MountLevel,
     bodySurfaces: readonly IMiniatureSurface[],
@@ -208,6 +204,7 @@ export function fitStockAdjustment(
       modelId,
       donorId: print.stockId,
       stockId,
+      tonnage,
       level,
       table,
       levels,
@@ -220,6 +217,7 @@ export function fitStockAdjustment(
       bodySurfaces,
       table,
       level,
+      tonnage,
       hardware,
     );
     if (
@@ -227,7 +225,14 @@ export function fitStockAdjustment(
       verifier.checkSections().length
     )
       return;
-    const pose = { assetId: modelId, bodySurfaces, table, level, loadout };
+    const pose = {
+      assetId: modelId,
+      bodySurfaces,
+      table,
+      level,
+      loadout,
+      tonnage,
+    };
     const normal = assembleCustomMount(pose);
     const actual = assembleCustomMount(pose, hardware);
     const stockHash = surfaceDigest(actual.surfaces);
@@ -266,6 +271,7 @@ function replay(record: ICandidate, variant: IVariant, level: MountLevel) {
     modelId,
     donorId,
     stockId,
+    tonnage: record.tonnage,
     level,
     levels,
     table: levels[level].table,

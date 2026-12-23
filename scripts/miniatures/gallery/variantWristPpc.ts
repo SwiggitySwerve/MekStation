@@ -162,6 +162,7 @@ function seated(
   row: ICarrier,
   seat: ISeatHardpoint,
   level: MountLevel,
+  tonnage: number,
 ) {
   const hand = row.table.sectionCuts?.find((c) => c.section === S.LEFT_HAND);
   if (!hand?.bounds || hand.plane.normal[1] !== 1) return false;
@@ -194,7 +195,12 @@ function seated(
     if (palm) fingers.push(i / 3);
     if (cap !== undefined) caps[cap].triangles.push(i / 3);
   }
-  const gun = meshTree(seatHardware(seat, [style], level).weapons[0]);
+  const gun = meshTree(
+    seatHardware(seat, [style], level, {
+      tonnage,
+      chassisId: row.table.chassisId,
+    }).weapons[0],
+  );
   return (
     fingers.length > 0 &&
     !crosses(gun, fragmentTree(mesh, [{ triangles: fingers }])) &&
@@ -231,11 +237,16 @@ export function fitVariantWristPpc(
     if (
       row.surfaceHash !== surfaceDigest(bodySurfaces) ||
       hardpointTableErrors(table).length ||
-      !seated(bodySurfaces, row, seat, level)
+      !seated(bodySurfaces, row, seat, level, body.tonnage)
     )
       return;
     const { loadout } = item.roster;
-    const verifier = createGalleryVerifier(bodySurfaces, table, level);
+    const verifier = createGalleryVerifier(
+      bodySurfaces,
+      table,
+      level,
+      body.tonnage,
+    );
     if (
       verifier.checkLoadout(loadout).length ||
       verifier.checkSections().length
@@ -247,6 +258,7 @@ export function fitVariantWristPpc(
       table,
       level,
       loadout,
+      tonnage: body.tonnage,
     });
     return {
       seat,

@@ -21,6 +21,10 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 90;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -179,8 +183,12 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
           expect(
             recoverShoulderShroud(wrong, seat, source, view.original)?.openings,
           ).toBeUndefined();
-          const originalGun = artistStock!.hardware(seat, [weapon.style], level)
-            .weapons[0];
+          const originalGun = artistStock!.hardware(
+            seat,
+            [weapon.style],
+            level,
+            SIZING,
+          ).weapons[0];
           const components = stripMesh(originalGun, G.Upper).shells;
           expect(components).toHaveLength(4);
           expect(
@@ -194,11 +202,12 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
           );
           expect(
             surfaceDigest(
-              artistStock!.hardware(seat, ['machine-gun.s1'], level).weapons[0],
+              artistStock!.hardware(seat, ['machine-gun.s1'], level, SIZING)
+                .weapons[0],
             ),
           ).toBe(
             surfaceDigest(
-              seatHardware(seat, ['machine-gun.s1'], level).weapons[0],
+              seatHardware(seat, ['machine-gun.s1'], level, SIZING).weapons[0],
             ),
           );
           const aerial = table.hardpoints.find((s) => s.location === L.HEAD)!;
@@ -264,6 +273,7 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
         const opposite = night ? L.LEFT_TORSO : L.RIGHT_TORSO;
         const assembled = (loss: L) =>
           assembleCustomMount({
+            tonnage: TONNAGE,
             table,
             level,
             assetId: asset.id,

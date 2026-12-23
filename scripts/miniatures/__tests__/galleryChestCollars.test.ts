@@ -23,6 +23,10 @@ import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -105,7 +109,9 @@ itWithModels(
             contact[1],
             4,
           );
-        const tree = meshTree(seatHardware(s, ['laser.s2'], level).weapons[0]);
+        const tree = meshTree(
+          seatHardware(s, ['laser.s2'], level, SIZING).weapons[0],
+        );
         expect(crosses(tree, intact)).toBe(true);
         return { s, tree };
       });
@@ -121,6 +127,7 @@ itWithModels(
           expect(crosses(tree, remaining)).toBe(s.section !== side);
         for (const { loadout } of rosters.values()) {
           const input = {
+            tonnage: TONNAGE,
             table,
             level,
             assetId: record.modelId,

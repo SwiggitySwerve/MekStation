@@ -1,0 +1,433 @@
+{
+  "about": "Made by scripts/miniatures/weaponSizes.ts. A size is the module at scale 1 times a factor made from these numbers.",
+  "step": 1.15,
+  "gun": 0.7,
+  "length": 0.7,
+  "tube": {
+    "lrm": 0.56,
+    "srm": 0.73
+  },
+  "classes": ["light", "medium", "heavy", "assault", "above"],
+  "useStyle": {
+    "isrischyperlaser-registry": "laser.s3",
+    "light-blazer-registry": "laser.s3"
+  },
+  "styles": {
+    "laser.s1": {
+      "kind": "gun"
+    },
+    "laser.s2": {
+      "kind": "gun"
+    },
+    "laser.s3": {
+      "kind": "gun"
+    },
+    "laser.er.s1": {
+      "kind": "gun"
+    },
+    "laser.er.s2": {
+      "kind": "gun"
+    },
+    "laser.er.s3": {
+      "kind": "gun"
+    },
+    "ppc.s2": {
+      "kind": "gun"
+    },
+    "ppc.er.s2": {
+      "kind": "gun"
+    },
+    "ppc.snub.s2": {
+      "kind": "gun"
+    },
+    "ppc.light.s1": {
+      "kind": "gun"
+    },
+    "ppc.heavy.s3": {
+      "kind": "gun"
+    },
+    "machine-gun.s1": {
+      "kind": "gun"
+    },
+    "missile.lrm.s1.r5": {
+      "kind": "tube-lrm",
+      "mouth": 0.955
+    },
+    "missile.lrm.s2.r10": {
+      "kind": "tube-lrm",
+      "mouth": 0.716
+    },
+    "missile.lrm.s2.r15": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "missile.lrm.s3.r20": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "missile.srm.s1.r2": {
+      "kind": "tube-srm",
+      "mouth": 1.126
+    },
+    "missile.srm.s1.r4": {
+      "kind": "tube-srm",
+      "mouth": 0.949
+    },
+    "missile.srm.s1.r6": {
+      "kind": "tube-srm",
+      "mouth": 0.949
+    },
+    "pulse.s1": {
+      "kind": "gun",
+      "factor": 0.9738318034710695
+    },
+    "pulse.s2": {
+      "kind": "gun",
+      "factor": 0.9862654813418653
+    },
+    "pulse.s3": {
+      "kind": "gun"
+    },
+    "pulse.x-pulse.s2": {
+      "kind": "gun",
+      "factor": 0.9862654813418653
+    },
+    "gauss.s2": {
+      "kind": "gun"
+    },
+    "gauss.ap.s1": {
+      "kind": "gun"
+    },
+    "gauss.light.s1": {
+      "kind": "gun"
+    },
+    "gauss.heavy.s3": {
+      "kind": "gun"
+    },
+    "autocannon.s1.r2": {
+      "kind": "gun"
+    },
+    "autocannon.s1.r5": {
+      "kind": "gun"
+    },
+    "autocannon.s2.r10": {
+      "kind": "gun"
+    },
+    "autocannon.s3.r20": {
+      "kind": "gun"
+    },
+    "autocannon.lb-x.s2.r10": {
+      "kind": "gun"
+    },
+    "rotary.s1.r2": {
+      "kind": "gun"
+    },
+    "rotary.s1.r5": {
+      "kind": "gun"
+    },
+    "flamer.s1": {
+      "kind": "gun"
+    },
+    "streak.srm.s1.r2": {
+      "kind": "tube-srm",
+      "mouth": 1.126
+    },
+    "streak.srm.s1.r4": {
+      "kind": "tube-srm",
+      "mouth": 0.949
+    },
+    "streak.srm.s1.r6": {
+      "kind": "tube-srm",
+      "mouth": 0.949
+    },
+    "rocket.s2.r10": {
+      "kind": "tube-lrm",
+      "mouth": 0.552
+    },
+    "rocket.s2.r15": {
+      "kind": "tube-lrm",
+      "mouth": 0.557
+    },
+    "rocket.s3.r20": {
+      "kind": "tube-lrm",
+      "mouth": 0.559
+    },
+    "artillery.arrow-iv.s3": {
+      "kind": "gun"
+    },
+    "missile.mml.s1.r3": {
+      "kind": "tube-lrm",
+      "mouth": 0.955
+    },
+    "missile.mml.s1.r5": {
+      "kind": "tube-lrm",
+      "mouth": 0.949
+    },
+    "missile.mrm.s2.r10": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "missile.thunderbolt.s1.r5": {
+      "kind": "gun"
+    },
+    "machine-gun.ams.s1": {
+      "kind": "gun"
+    },
+    "machine-gun.light.s1": {
+      "kind": "gun"
+    },
+    "machine-gun.heavy.s1": {
+      "kind": "gun"
+    },
+    "machine-gun.array.s2": {
+      "kind": "array",
+      "factor": 0.42761627906976746
+    },
+    "autocannon.ultra.s1.r5": {
+      "kind": "gun"
+    },
+    "autocannon.ultra.s2.r10": {
+      "kind": "gun"
+    },
+    "ppc.plasma.s2": {
+      "kind": "gun"
+    },
+    "pulse.er.s2": {
+      "kind": "gun",
+      "factor": 0.9862654813418653
+    },
+    "laser.heavy.s2": {
+      "kind": "gun"
+    },
+    "laser.improved-heavy.s2": {
+      "kind": "gun"
+    },
+    "missile.mml.s2.r7": {
+      "kind": "tube-lrm",
+      "mouth": 0.716
+    },
+    "missile.mml.s2.r9": {
+      "kind": "tube-lrm",
+      "mouth": 0.777,
+      "box": 1.0042585349074582
+    },
+    "missile.mrm.s3.r20": {
+      "kind": "tube-lrm",
+      "mouth": 0.612
+    },
+    "missile.mrm.s3.r30": {
+      "kind": "tube-lrm",
+      "mouth": 0.537
+    },
+    "missile.mrm.s3.r40": {
+      "kind": "tube-lrm",
+      "mouth": 0.407
+    },
+    "missile.thunderbolt.s2.r10": {
+      "kind": "gun"
+    },
+    "missile.thunderbolt.s2.r15": {
+      "kind": "gun"
+    },
+    "missile.thunderbolt.s3.r20": {
+      "kind": "gun"
+    },
+    "autocannon.lb-x.s1.r2": {
+      "kind": "gun"
+    },
+    "autocannon.lb-x.s1.r5": {
+      "kind": "gun"
+    },
+    "autocannon.lb-x.s3.r20": {
+      "kind": "gun"
+    },
+    "autocannon.ultra.s1.r2": {
+      "kind": "gun"
+    },
+    "autocannon.ultra.s3.r20": {
+      "kind": "gun"
+    },
+    "ppc.plasma.s3": {
+      "kind": "gun"
+    },
+    "ppc.emp.s3": {
+      "kind": "gun"
+    },
+    "laser.heavy.s1": {
+      "kind": "gun"
+    },
+    "laser.heavy.s3": {
+      "kind": "gun"
+    },
+    "laser.improved-heavy.s1": {
+      "kind": "gun"
+    },
+    "laser.improved-heavy.s3": {
+      "kind": "gun"
+    },
+    "pulse.x-pulse.s1": {
+      "kind": "gun",
+      "factor": 0.9738318034710695
+    },
+    "pulse.x-pulse.s3": {
+      "kind": "gun"
+    },
+    "pulse.er.s1": {
+      "kind": "gun",
+      "factor": 0.9738318034710695
+    },
+    "pulse.er.s3": {
+      "kind": "gun"
+    },
+    "missile.narc.s1": {
+      "kind": "gun"
+    },
+    "missile.atm.s1.r3": {
+      "kind": "tube-srm",
+      "mouth": 0.785
+    },
+    "missile.atm.s1.r6": {
+      "kind": "tube-srm",
+      "mouth": 0.785
+    },
+    "missile.atm.s2.r9": {
+      "kind": "tube-srm",
+      "mouth": 0.777
+    },
+    "missile.atm.s2.r12": {
+      "kind": "tube-srm",
+      "mouth": 0.612
+    },
+    "missile.torpedo.s1.r4": {
+      "kind": "tube-srm",
+      "mouth": 0.949
+    },
+    "missile.torpedo.s1.r5": {
+      "kind": "tube-lrm",
+      "mouth": 0.837
+    },
+    "missile.torpedo.s1.r6": {
+      "kind": "tube-srm",
+      "mouth": 0.837
+    },
+    "missile.torpedo.s2.r10": {
+      "kind": "tube-lrm",
+      "mouth": 0.628
+    },
+    "missile.torpedo.s2.r15": {
+      "kind": "tube-lrm",
+      "mouth": 0.502
+    },
+    "missile.extended.s2.r10": {
+      "kind": "tube-lrm",
+      "mouth": 0.716
+    },
+    "missile.extended.s2.r15": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "missile.extended.s3.r20": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "streak.lrm.s1.r5": {
+      "kind": "tube-lrm",
+      "mouth": 0.955
+    },
+    "streak.lrm.s2.r10": {
+      "kind": "tube-lrm",
+      "mouth": 0.716
+    },
+    "streak.lrm.s2.r15": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "streak.lrm.s3.r20": {
+      "kind": "tube-lrm",
+      "mouth": 0.573
+    },
+    "laser.blazer.s3": {
+      "kind": "gun"
+    },
+    "laser.re-engineered.s1": {
+      "kind": "gun"
+    },
+    "laser.re-engineered.s2": {
+      "kind": "gun"
+    },
+    "laser.re-engineered.s3": {
+      "kind": "gun"
+    },
+    "laser.vsp.s1": {
+      "kind": "gun",
+      "factor": 0.9738318034710695
+    },
+    "laser.vsp.s2": {
+      "kind": "gun",
+      "factor": 0.9862654813418653
+    },
+    "laser.vsp.s3": {
+      "kind": "gun"
+    },
+    "laser.ams.s1": {
+      "kind": "gun"
+    },
+    "laser.bombast.s2": {
+      "kind": "gun",
+      "factor": 1.0584090309352818
+    },
+    "gauss.magshot.s1": {
+      "kind": "gun"
+    },
+    "gauss.hyper.s2.r20": {
+      "kind": "gun"
+    },
+    "gauss.hyper.s3.r30": {
+      "kind": "gun"
+    },
+    "gauss.silver-bullet.s2": {
+      "kind": "gun"
+    },
+    "gauss.improved-heavy.s3": {
+      "kind": "gun"
+    },
+    "flamer.er.s1": {
+      "kind": "gun"
+    },
+    "flamer.fluid.s1": {
+      "kind": "gun"
+    },
+    "flamer.heavy.s2": {
+      "kind": "gun"
+    },
+    "autocannon.light.s1.r5": {
+      "kind": "gun"
+    },
+    "autocannon.light.s1.r2": {
+      "kind": "gun"
+    },
+    "autocannon.hyper-velocity.s2.r10": {
+      "kind": "gun",
+      "factor": 1.0415417826911908
+    },
+    "autocannon.proto.s1.r4": {
+      "kind": "gun"
+    },
+    "autocannon.s3": {
+      "kind": "gun"
+    },
+    "artillery.s3": {
+      "kind": "gun"
+    },
+    "artillery.s2": {
+      "kind": "gun"
+    },
+    "artillery.mortar.s2.r4": {
+      "kind": "gun"
+    },
+    "rocket.grenade.s1": {
+      "kind": "gun"
+    }
+  },
+  "mechLength": {}
+}

@@ -29,11 +29,6 @@ export interface IGalleryGeometry {
 }
 
 export interface IRemoval {
-  /** Available height over the lens axis on a reduced roof sleeve. */
-  readonly boardRoof?: {
-    readonly clearance: number;
-    readonly style: ModuleStyle;
-  };
   /** Widest replacement scale the measured spacing of adjacent plugs allows. */
   readonly maxPlugScale?: number;
   /** Observed transverse floor radius shared by a paired stepped launcher. */
@@ -42,11 +37,6 @@ export interface IRemoval {
   readonly roofRowLift?: number;
   /** Number of armor edges split to restore traced launcher clearance. */
   readonly restoredEdges?: number;
-  /** Replacement optics lying behind a measured raised armor lip. */
-  readonly opticRim?: {
-    readonly extension: number;
-    readonly styles: readonly ModuleStyle[];
-  };
   /** Board simplification collapsed the receiver opening around the wrist lens. */
   readonly wristRepair?: {
     readonly removedTriangles: number;

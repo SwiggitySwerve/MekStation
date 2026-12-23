@@ -17,6 +17,8 @@ import { spaceLauncherPair } from '../spaceLauncherPair';
 import { groupBounds } from '../surfaces';
 import { LEVELS } from '../weaponGeometry';
 
+const SIZING = { tonnage: 65 };
+
 const style = 'missile.mml.s2.r9' as const;
 function bore(id: string, z: number, scale = 1): ISeatHardpoint {
   return {
@@ -45,7 +47,7 @@ function assignments(seats: readonly ISeatHardpoint[], count = 2) {
 }
 const choose = (seats: readonly ISeatHardpoint[]) => {
   const requests = assignments(seats);
-  return spaceLauncherPair(requests[1], requests);
+  return spaceLauncherPair(requests[1], requests, SIZING);
 };
 
 describe('spacing a pair of launchers on existing measured bores', () => {
@@ -54,13 +56,16 @@ describe('spacing a pair of launchers on existing measured bores', () => {
     const rows = assignments(seats);
     for (const level of LEVELS) {
       const bounds = seats.map((s) =>
-        groupBounds(seatHardware(s, [style], level).weapons[0], G.Upper),
+        groupBounds(
+          seatHardware(s, [style], level, SIZING).weapons[0],
+          G.Upper,
+        ),
       );
       expect(bounds[0].hi[2]).toBeGreaterThan(bounds[1].lo[2]);
       expect(bounds[0].hi[2]).toBeLessThan(bounds[2].lo[2]);
     }
-    expect(spaceLauncherPair(rows[0], rows)).toBe(first);
-    expect(spaceLauncherPair(rows[1], rows)).toBe(outer);
+    expect(spaceLauncherPair(rows[0], rows, SIZING)).toBe(first);
+    expect(spaceLauncherPair(rows[1], rows, SIZING)).toBe(outer);
     expect(rows.map((r) => r.seat)).toEqual([first, adjacent]);
   });
   it('maximizes clear spacing in the actual rotated seat frame, keeping table order on ties', () => {
@@ -86,7 +91,7 @@ describe('spacing a pair of launchers on existing measured bores', () => {
   });
   it('rejects a spare when its board outline clears but studio details would cross', () => {
     const separation = LEVELS.map((level) => {
-      const mesh = seatHardware(first, [style], level).weapons[0];
+      const mesh = seatHardware(first, [style], level, SIZING).weapons[0];
       const { lo, hi } = groupBounds(mesh, first.group);
       return hi[0] - lo[0];
     });
@@ -110,9 +115,10 @@ describe('spacing a pair of launchers on existing measured bores', () => {
     expect(choose([first, outer, bore('far', 8)])).toBe(outer);
     expect(choose([first, adjacent, bore('crowded', 1)])).toBe(adjacent);
     const full = assignments([first, adjacent, outer], 3);
-    for (const row of full) expect(spaceLauncherPair(row, full)).toBe(row.seat);
+    for (const row of full)
+      expect(spaceLauncherPair(row, full, SIZING)).toBe(row.seat);
     const shared = [full[0], { ...full[1], seat: first }];
-    expect(spaceLauncherPair(shared[1], shared)).toBe(first);
+    expect(spaceLauncherPair(shared[1], shared, SIZING)).toBe(first);
   });
   it('rejects a separated rack if its bore points through the first launcher', () => {
     const spare = (x: number): ISeatHardpoint => ({
@@ -135,13 +141,17 @@ describe('spacing a pair of launchers on existing measured bores', () => {
     const rows = assignments([first, adjacent, outer]);
     for (const other of ['laser.s2', 'missile.mml.s2.r7'] as const) {
       expect(
-        spaceLauncherPair(rows[1], [{ ...rows[0], style: other }, rows[1]]),
+        spaceLauncherPair(
+          rows[1],
+          [{ ...rows[0], style: other }, rows[1]],
+          SIZING,
+        ),
       ).toBe(adjacent);
     }
     const lasers = rows.map((r) => ({ ...r, style: 'laser.s2' as const }));
-    expect(spaceLauncherPair(lasers[1], lasers)).toBe(adjacent);
+    expect(spaceLauncherPair(lasers[1], lasers, SIZING)).toBe(adjacent);
     rows[1].ranked[2].priority = 4;
-    expect(spaceLauncherPair(rows[1], rows)).toBe(adjacent);
+    expect(spaceLauncherPair(rows[1], rows, SIZING)).toBe(adjacent);
   });
   it('never trades a measured bore for another limb, motion group, facing, unproven estimate or known placement', () => {
     const changes: Partial<ISeatHardpoint>[] = [

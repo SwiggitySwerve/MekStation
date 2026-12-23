@@ -31,6 +31,10 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { recoverStockPieces } from '../gallery/stockPieces';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 45;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -131,6 +135,7 @@ itWithModels(
       } = record.levels[level];
       const body = strip.surfaces;
       const input = {
+        tonnage: TONNAGE,
         table,
         original,
         paired,
@@ -180,6 +185,7 @@ itWithModels(
         }),
       ).toBeUndefined();
       const request = {
+        tonnage: TONNAGE,
         assetId: id,
         table,
         level,
@@ -211,14 +217,20 @@ itWithModels(
         const seat = table.hardpoints.find((s) => s.id === piece.hardpointId)!;
         const r = paired.find((p) => p.twin && p.location === seat.location)!;
         const axis = new Vector3(...r.twin!.frame.forward);
-        const tubes = stock.hardware(seat, [style], level).weapons[0];
+        const tubes = stock.hardware(seat, [style], level, SIZING).weapons[0];
         expect(surfaceDigest(tubes)).toBe(piece.surfaceHash);
         expect(stripMesh(tubes, G.Upper).shells).toHaveLength(2);
         expect(
-          surfaceDigest(stock.hardware(seat, [style], other).weapons[0]),
-        ).toBe(surfaceDigest(seatHardware(seat, [style], other).weapons[0]));
+          surfaceDigest(
+            stock.hardware(seat, [style], other, SIZING).weapons[0],
+          ),
+        ).toBe(
+          surfaceDigest(seatHardware(seat, [style], other, SIZING).weapons[0]),
+        );
         expect(
-          surfaceDigest(stock.hardware({ ...seat }, [style], level).weapons[0]),
+          surfaceDigest(
+            stock.hardware({ ...seat }, [style], level, SIZING).weapons[0],
+          ),
         ).not.toBe(piece.surfaceHash);
         const omittedSections = sectionSubtree(
           piece.section,
@@ -317,7 +329,7 @@ for (const ref of [
         expect(probeIssues).toEqual([]);
         const local = (style: 'flamer.s1' | 'laser.s2') =>
           transformByFrame(
-            seatHardware(seat, [style], level).weapons[0],
+            seatHardware(seat, [style], level, SIZING).weapons[0],
             invertFrame(seat.anchor.rest),
           );
         const nozzle = local('flamer.s1');

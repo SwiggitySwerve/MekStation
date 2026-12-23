@@ -7,21 +7,23 @@ import { Box3, Vector3 } from 'three';
 
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import {
+  sculpt,
+  surfaces,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { sculptModule } from '@/components/gameplay/miniatureAssets/weapons';
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import {
   applyFrame,
-  IDENTITY_FRAME,
   type IFrame,
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   HardpointFacing,
   HEEL_INSET,
   SectionCutMode as Mode,
-  type ISeatHardpoint,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -127,14 +129,13 @@ function inset(mesh: IStripMesh, rail: Shell, ball: Shell, sign: number) {
   };
 }
 
-/** Single launcher modules use the rest scale directly. Bound their full
- * transverse silhouette by the same circle as the smaller laser insert. */
-function launcherRadius(seat: ISeatHardpoint, level: MountLevel) {
-  const local = { ...seat, anchor: { ...seat.anchor, rest: IDENTITY_FRAME } };
+/** The seat keeps the launcher modules' own radius as its bound, the same
+ * circle as the smaller laser insert. Guns are drawn at table size. */
+function launcherRadius(level: MountLevel) {
   let radius = 0;
   for (const style of MODULE_STYLES.filter(isLauncherStyle)) {
-    for (const { positions: p } of seatHardware(local, [style], level)
-      .weapons[0])
+    const mesh = surfaces(sculpt(level, (f) => sculptModule(f, style)));
+    for (const { positions: p } of mesh)
       for (let i = 0; i < p.length; i += 3)
         radius = Math.max(radius, Math.hypot(p[i], p[i + 2]));
   }
@@ -266,10 +267,7 @@ export function fitArmRail(
           return seat;
         const scale =
           primary?.anchor.rest.scale ??
-          Math.min(
-            seat.anchor.rest.scale,
-            lens.radius / launcherRadius(seat, level),
-          );
+          Math.min(seat.anchor.rest.scale, lens.radius / launcherRadius(level));
         const frame: IFrame = {
           origin: lens.origin,
           forward: primary?.anchor.rest.forward ?? lens.forward,

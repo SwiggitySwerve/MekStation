@@ -34,6 +34,10 @@ import {
 } from '../gallery/variantPodLasers';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -71,7 +75,14 @@ for (const level of LEVELS) {
       const variant = record.variants.find((v) => v.stockId === target)!;
       const { table } = record.levels[level],
         bodySurfaces = print[level].strip.surfaces;
-      const input = { level, bodySurfaces, table, loadout, assetId: donor };
+      const input = {
+        tonnage: TONNAGE,
+        level,
+        bodySurfaces,
+        table,
+        loadout,
+        assetId: donor,
+      };
       const current = assembleCustomMount(input);
       const hardware = podLaserHardware(record, variant, level)!;
       const proposed = assembleCustomMount(input, hardware);
@@ -100,10 +111,10 @@ for (const level of LEVELS) {
           weapons: [inner],
           supports,
           slotFrames,
-        } = hardware(pod, ['laser.er.s2'], level);
+        } = hardware(pod, ['laser.er.s2'], level, SIZING);
         const {
           weapons: [other],
-        } = seatHardware(outer, ['laser.er.s2'], level);
+        } = seatHardware(outer, ['laser.er.s2'], level, SIZING);
         const [slot] = slotFrames!;
         expect(slot.forward).toEqual(outer.anchor.rest.forward);
         expect(slot.up).toEqual(outer.anchor.rest.up);
@@ -141,7 +152,7 @@ for (const level of LEVELS) {
         expect(first.hi[1]).toBeCloseTo(0.528, 2);
         expect(first.hi[0] - first.lo[0]).toBeCloseTo(1.072, 2);
         expect(surfaceDigest(supports)).toBe(
-          surfaceDigest(seatHardware(pod, [], level).supports),
+          surfaceDigest(seatHardware(pod, [], level, SIZING).supports),
         );
         expect(crosses(meshTree(inner), meshTree(supports))).toBe(true);
         expect(crosses(meshTree(supports), hull)).toBe(true);
@@ -150,9 +161,13 @@ for (const level of LEVELS) {
         expect(crosses(meshTree(inner), hull)).toBe(false);
         for (const otherStyle of ['laser.s2', 'missile.srm.s1.r2'] as const) {
           expect(
-            surfaceDigest(hardware(pod, [otherStyle], level).weapons[0]),
+            surfaceDigest(
+              hardware(pod, [otherStyle], level, SIZING).weapons[0],
+            ),
           ).toBe(
-            surfaceDigest(seatHardware(pod, [otherStyle], level).weapons[0]),
+            surfaceDigest(
+              seatHardware(pod, [otherStyle], level, SIZING).weapons[0],
+            ),
           );
         }
       }

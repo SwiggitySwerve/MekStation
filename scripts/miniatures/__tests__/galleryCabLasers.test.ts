@@ -21,6 +21,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 40;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -58,7 +62,7 @@ itWithModels.each([
       const plain = { ...seat, weaponLayouts: undefined };
       const styles = record.stockPlacements.map((p) => p.style);
       expect(styles).toEqual(['laser.er.s2', 'laser.er.s2', 'laser.er.s2']);
-      const hardware = seatHardware(seat, styles, level);
+      const hardware = seatHardware(seat, styles, level, SIZING);
       expect(hardware.slotFrames).toHaveLength(3);
       expect(record.issues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);
@@ -72,7 +76,7 @@ itWithModels.each([
       expect(Math.max(...attached.map((p) => p.y))).toBeLessThan(
         panel.box.max.y - bevel,
       );
-      const old = seatHardware(plain, styles, level);
+      const old = seatHardware(plain, styles, level, SIZING);
       const width = (mesh: typeof hardware.supports) => {
         const { lo, hi } = groupBounds(mesh, seat.group);
         return hi[0] - lo[0];
@@ -94,20 +98,25 @@ itWithModels.each([
       if (reference) {
         const prior = reference.find((s) => s.id === seat.id)!;
         expect(hardware.slotFrames!.map((f) => f.origin[0])).toEqual(
-          seatHardware(prior, styles, MountLevel.Studio).slotFrames!.map(
-            (f) => f.origin[0],
-          ),
+          seatHardware(
+            prior,
+            styles,
+            MountLevel.Studio,
+            SIZING,
+          ).slotFrames!.map((f) => f.origin[0]),
         );
       }
       reference = table.hardpoints;
-      const bare = (s: typeof seat) => seatHardware(s, ['ppc.s2'], level);
+      const bare = (s: typeof seat) =>
+        seatHardware(s, ['ppc.s2'], level, SIZING);
       expect(surfaceDigest(bare(seat).weapons[0])).toBe(
         surfaceDigest(bare(plain).weapons[0]),
       );
       expect(
-        seatHardware(seat, styles.slice(1), level).slotFrames,
+        seatHardware(seat, styles.slice(1), level, SIZING).slotFrames,
       ).toBeUndefined();
       const base = {
+        tonnage: TONNAGE,
         table,
         level,
         loadout,

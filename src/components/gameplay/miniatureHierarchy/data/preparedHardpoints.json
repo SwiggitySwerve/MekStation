@@ -149,7 +149,8 @@
               }
             ]
           }
-        ]
+        ],
+        "muzzle": 21.452
       },
       {
         "id": "right-forearm-turned",
@@ -183,7 +184,8 @@
           "forearm-bed-laser-turned",
           "forearm-bed-laser-er-turned"
         ],
-        "role": "alternate"
+        "role": "alternate",
+        "muzzle": 21.452
       },
       {
         "id": "centre-face",

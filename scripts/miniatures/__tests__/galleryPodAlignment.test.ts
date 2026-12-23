@@ -30,6 +30,9 @@ import { fitPodFaces, pairedBoardSocket } from '../gallery/pods';
 import { checkRegistration, detailComparison } from '../gallery/registration';
 import { fitGallerySeats, HEEL_INSET } from '../gallery/seats';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+
 const geometry: IGalleryGeometry = {
   configuration: C.BIPED,
   sections: sectionTreeForConfiguration(C.BIPED).map((n) => n.id),
@@ -280,6 +283,7 @@ describe('registration of shaped hardpoint inserts', () => {
   });
   it('will not certify a generic launcher or a moved well pattern in place of the measured insert', () => {
     const input = {
+      tonnage: TONNAGE,
       assetId: 'fixture',
       level: MountLevel.Board,
       table: {

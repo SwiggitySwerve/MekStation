@@ -18,6 +18,10 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 30;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -84,7 +88,7 @@ itWithModels(
         const tip = applyFrame(s.anchor.rest, [0, s.barrelFit!.front, 0]);
         tip.forEach((v, i) => expect(v).toBeCloseTo(end[i] * scale, 2));
       }
-      const flamer = seatHardware(lower, ['flamer.s1'], level);
+      const flamer = seatHardware(lower, ['flamer.s1'], level, SIZING);
       const bounds = groupBounds(flamer.weapons[0], G.Upper);
       expect(bounds.lo[2]).toBeGreaterThan(34.1);
       expect(bounds.hi[1]).toBeCloseTo(26.53 * scale, 2);

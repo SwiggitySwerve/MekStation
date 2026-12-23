@@ -17,11 +17,11 @@ import type { IGalleryGeometry, IRemoval } from './types';
 
 import { fitBarrels, matchesBarrel } from './barrels';
 import { seatBeltGuns } from './beltSeats';
-import { clusterScale } from './clearanceFit';
 import { addRackNeighbors } from './deepRacks';
 import { seatDiagonalBank } from './diagonalBank';
 import { seatTorsoArray } from './diamondSeats';
 import { seatFlankBattery } from './flankBattery';
+import { clusterScale } from './gunCluster';
 import { seatQuadArrays } from './quadArrays';
 import { crownMounts } from './quadCrownFit';
 import { seatScene, type ISeatScene } from './seatProjection';

@@ -36,6 +36,7 @@ import { shieldWeapons } from './shieldWeapons';
 import { candidateLibrary, type IArtistStock } from './stockPieces';
 import { galleryBounds, StripEdits, stripMesh } from './stripMesh';
 import { shellWitness, span } from './stripShellGeometry';
+import { tableSized } from './tableSized';
 import { continuousToolClearance } from './toolClearance';
 import { createGalleryVerifier } from './verify';
 import { indices } from './verifyClearance';
@@ -126,6 +127,7 @@ export function shieldLevel(
   weapons: Weapons,
   axeId: string,
   shieldId: string,
+  tonnage: number,
 ):
   | {
       readonly hatchet: IHeldTool;
@@ -174,12 +176,16 @@ export function shieldLevel(
   if (hardpointTableErrors(table).length) return;
   const tools = [hatchet, shield].map((t) => heldAssembly(t, table, body));
   if (tools.some((t) => !(t.continuousGap > 0))) return;
-  const entries = guns.map((g, i) => ({
+  const sizing = { tonnage, chassisId: modelId };
+  const sized = guns.map((g, i) =>
+    tableSized(g, g.seat, weapons[i].style, level, sizing),
+  );
+  const entries = guns.map((_, i) => ({
     key: weapons[i].instanceId,
-    surfaces: g.surfaces,
+    surfaces: sized[i].surfaces,
   }));
   const library = candidateLibrary({ bodyId: modelId, level }, body, entries);
-  const resolve: IArtistStock['hardware'] = (seat, styles, at) => {
+  const resolve: IArtistStock['hardware'] = (seat, styles, at, sizing) => {
     const i = guns.findIndex((g) => g.seat === seat);
     if (
       i < 0 ||
@@ -187,11 +193,18 @@ export function shieldLevel(
       styles.length !== 1 ||
       styles[0] !== weapons[i].style
     )
-      return seatHardware(seat, styles, at);
+      return seatHardware(seat, styles, at, sizing);
     const mesh = library.pieces.get(entries[i].key)!;
-    return { supports: [], weapons: [[...mesh]], mouths: guns[i].mouths };
+    return { supports: [], weapons: [[...mesh]], mouths: sized[i].mouths };
   };
-  const verify = createGalleryVerifier(body, table, level, resolve, tools);
+  const verify = createGalleryVerifier(
+    body,
+    table,
+    level,
+    tonnage,
+    resolve,
+    tools,
+  );
   const { loadout } = roster;
   if (
     verify.checkLoadout(loadout).length ||
@@ -199,7 +212,14 @@ export function shieldLevel(
     verify.checkSections().length
   )
     return;
-  const base = { assetId: modelId, bodySurfaces: body, table, level, loadout };
+  const base = {
+    assetId: modelId,
+    bodySurfaces: body,
+    table,
+    level,
+    loadout,
+    tonnage,
+  };
   const empty = assembleCustomMount({ ...base, loadout: [] }, resolve);
   if (empty.placements.length || indices(empty.surfaces) !== indices(body))
     return;

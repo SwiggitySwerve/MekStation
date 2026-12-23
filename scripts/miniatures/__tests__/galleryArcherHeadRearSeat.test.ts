@@ -43,6 +43,10 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+const SIZING = { tonnage: TONNAGE, chassisId: 'archer-primitive' };
+
 type Mesh = readonly IMiniatureSurface[];
 
 const variants = [
@@ -280,15 +284,16 @@ async function fit(
       bodySurfaces: body,
       loadout,
       omittedSections,
+      tonnage: TONNAGE,
     },
     (seat, styles, l) => {
-      const hardware = seatHardware(seat, styles, l);
+      const hardware = seatHardware(seat, styles, l, SIZING);
       if (seat.id === 'hd-rear') gun = hardware.weapons.flat();
       return hardware;
     },
   );
   const rear = result.placements.filter((p) => p.hardpointId === 'hd-rear');
-  return { rear, gun };
+  return { rear, gun, placed: result.placements };
 }
 
 async function loadoutOf(id: string) {
@@ -379,7 +384,9 @@ for (const level of LEVELS) {
         expect(blocked(body, rays)).toBe(false);
         expect(
           mentions(
-            createGalleryVerifier(body, table, level).checkLoadout(loadout),
+            createGalleryVerifier(body, table, level, TONNAGE).checkLoadout(
+              loadout,
+            ),
             'hd-rear',
           ),
         ).toBe(false);
@@ -439,7 +446,7 @@ for (const level of LEVELS) {
     'stops when the wanted rear Archer head seat cannot be placed on ' + level,
     async () => {
       const { body, table } = await source(level);
-      const verifier = createGalleryVerifier(body, table, level);
+      const verifier = createGalleryVerifier(body, table, level, TONNAGE);
       const rows = [exerciseLoadout(C.BIPED, [L.HEAD])];
       const issues = rows.map((row) => verifier.checkLoadout(row));
       for (const id of ['hd-rear', 'hd-front']) {
@@ -488,7 +495,7 @@ for (const level of LEVELS) {
     'leaves the fit alone without a rear Archer head weapon on ' + level,
     async () => {
       const { body, table } = await source(level);
-      const verifier = createGalleryVerifier(body, table, level);
+      const verifier = createGalleryVerifier(body, table, level, TONNAGE);
       const rows = [exerciseLoadout(C.BIPED), await loadoutOf(archerId('2r'))];
       const without = {
         ...table,
@@ -507,7 +514,8 @@ for (const level of LEVELS) {
   );
 
   itWithModels(
-    'keeps two rear Archer head guns clear together on ' + level,
+    'draws one of two rear Archer head guns and leaves the other off on ' +
+      level,
     async () => {
       const { body, table } = await source(level);
       const loadout = variants.map(
@@ -519,17 +527,15 @@ for (const level of LEVELS) {
           instanceId: 'pair-' + i,
         }),
       );
+      // One gun per connection point: the second gun of a custom build is
+      // named as missing, never narrowed to share the seat.
       const { rear } = await fit(level, loadout);
-      expect(rear.map((p) => p.instanceId).sort()).toEqual([
-        'pair-0',
-        'pair-1',
-      ]);
+      expect(rear.map((p) => p.instanceId)).toEqual(['pair-0']);
       expect(
-        mentions(
-          createGalleryVerifier(body, table, level).checkLoadout(loadout),
-          'hd-rear',
+        createGalleryVerifier(body, table, level, TONNAGE).checkLoadout(
+          loadout,
         ),
-      ).toBe(false);
+      ).toContain('missing:pair-1');
     },
     600000,
   );

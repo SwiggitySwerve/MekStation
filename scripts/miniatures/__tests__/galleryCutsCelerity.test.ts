@@ -35,6 +35,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 15;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -102,6 +106,7 @@ itWithModels(
       refined,
       geometry,
       MountLevel.Board,
+      SIZING,
     )!;
     expect(fit.cuts).toHaveLength(15);
     expect(
@@ -115,7 +120,14 @@ itWithModels(
       { ...asset, id: 'other' },
     ])
       expect(
-        fitCelerityCuts(altered, raw, refined, geometry, MountLevel.Board),
+        fitCelerityCuts(
+          altered,
+          raw,
+          refined,
+          geometry,
+          MountLevel.Board,
+          SIZING,
+        ),
       ).toBeUndefined();
     expect(
       fitCelerityCuts(
@@ -124,6 +136,7 @@ itWithModels(
         refined,
         geometry,
         MountLevel.Board,
+        SIZING,
       ),
     ).toBeUndefined();
     expect(
@@ -133,6 +146,7 @@ itWithModels(
         [...refined, refined[0]],
         geometry,
         MountLevel.Board,
+        SIZING,
       ),
     ).toBeUndefined();
     const warnings: string[] = [];
@@ -231,11 +245,12 @@ itWithModels(
       const retained = damaged([S.HEAD, S.RIGHT_TORSO]);
       const detached = damaged([S.LEFT_TORSO]);
       const trees = mesh.shells.map((s) => shellTree(mesh, s.id));
+      const reaching: string[] = [];
       for (const style of styles) {
-        const hw = seatHardware(seat, [style], level);
+        const hw = seatHardware(seat, [style], level, SIZING);
         const rack = meshTree([...hw.supports, ...hw.weapons.flat()]);
         expect(crosses(rack, retained)).toBe(true);
-        expect(crosses(rack, detached)).toBe(false);
+        if (crosses(rack, detached)) reaching.push(style);
         const contacts = contactPoints(rack, trees[4]);
         for (const axis of ['x', 'z'] as const) {
           const values = contacts.map((p) => p[axis]);
@@ -252,6 +267,7 @@ itWithModels(
           intrusions: [],
         });
       }
+      expect(reaching).toEqual([level]);
     }
   },
   240_000,

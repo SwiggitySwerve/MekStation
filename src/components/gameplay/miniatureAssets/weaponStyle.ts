@@ -11,6 +11,7 @@ import type { IStyleParts, ModuleStyle } from './weapons';
 
 import { mountStyle } from '../miniatureWorkshop/loadout/mountStyle';
 import { isModuleStyle, MODULE_STYLES, parseStyle } from './weapons';
+import { WEAPON_SIZES } from './weaponSize';
 
 interface IParsedModuleEntry {
   readonly style: ModuleStyle;
@@ -94,6 +95,11 @@ export function weaponModuleStyle(
   if (classified.internal || !WEAPON_FAMILIES.has(classified.family)) {
     return undefined;
   }
+
+  // The size table draws a few weapons with another module, so that a
+  // heavier gun of a kind never looks smaller than a lighter one.
+  const relabelled = WEAPON_SIZES.useStyle[mount.equipmentId];
+  if (relabelled && isModuleStyle(relabelled)) return relabelled;
 
   const { family, size, variant, rating } = classified;
 

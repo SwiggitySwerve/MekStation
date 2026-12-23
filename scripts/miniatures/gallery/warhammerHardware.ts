@@ -8,17 +8,13 @@ import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   MountLevel,
   sculpt,
   surfaces,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import {
-  parseStyle,
-  sculptModule,
-} from '@/components/gameplay/miniatureAssets/weapons';
+import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import {
   BodyRegion,
   FACE_RIM,
@@ -29,9 +25,14 @@ import {
   cellBoreRadius,
   cellCavity,
   face,
+  MIN_PITCH,
   rackShape,
   rackSleeves,
 } from '@/components/gameplay/miniatureAssets/weapons/racks';
+import {
+  gunFactors,
+  type IGunSizing,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   frameErrors,
@@ -56,8 +57,7 @@ import { matchesStockWeapons } from './stockWeapons';
 const donor = 'warhammer-whm-6r',
   model = 'warhammer-primitive';
 const mml = 'missile.mml.s1.r5',
-  streak = 'streak.srm.s1.r2',
-  gauss = 'gauss.light.s1';
+  streak = 'streak.srm.s1.r2';
 const rack = rackShape(parseStyle(streak)),
   wells = rackSleeves(rack);
 const shortPair = ['ppc.snub.s2', 'ppc.light.s1'] as const;
@@ -78,7 +78,6 @@ const torsos: Readonly<
     ['pulse.s2', 'laser.s1', streak],
     ['pulse.s2', 'laser.s1', streak],
   ],
-  'warhammer-whm-8m': [['laser.er.s2'], [gauss, 'laser.er.s2']],
 };
 export const WARHAMMER_STOCK_IDS: readonly string[] = Object.keys(torsos);
 
@@ -129,41 +128,12 @@ function mouth(
   };
 }
 
-/** The carrier limits the Gauss breech. Scale the native coil length by
- * the tighter transverse dimension instead of ending at the laser lens. */
-function lightGauss(seat: ISeatHardpoint, level: MountLevel) {
-  const fit = seat.barrelFit;
-  if (
-    !fit?.estimated ||
-    fit.rim ||
-    fit.sleeveWells ||
-    fit.socketRadius ||
-    fit.housingScale ||
-    fit.housingStyles ||
-    seat.podFace ||
-    seat.emptyCover
-  )
-    return;
-  const original = surfaces(
-    sculpt(level, (f) => sculptModule(f, gauss)),
-    seat.group,
-  );
-  const { lo, hi } = groupBounds(original, seat.group);
-  const front =
-    hi[1] * Math.min(fit.width / (hi[0] - lo[0]), fit.height / (hi[2] - lo[2]));
-  if (!(front > fit.front && fit.front > HEEL_INSET)) return;
-  return seatHardware(
-    { ...seat, barrelFit: { ...fit, front } },
-    [gauss],
-    level,
-  );
-}
-
 /** Roll the paired lower box about its actual armor contact. Expanding the
  * outboard 7CS rack horizontally would hit the inboard one. */
 function lowerRack(
   seat: ISeatHardpoint,
   level: MountLevel,
+  sizing: IGunSizing,
   scale: number,
   roll: boolean,
 ): Hardware {
@@ -180,19 +150,30 @@ function lowerRack(
     { ...seat, anchor: { ...seat.anchor, rest: frame } },
     [streak],
     level,
+    sizing,
   );
+  // The rack is drawn at its table size in body units, whatever the frame.
+  const { across, along } = gunFactors(streak, sizing);
+  const drawn = { ...frame, scale: 1 };
   const mouths = wells.map(({ x, z, radius }) =>
-    mouth(frame, x, rack.end, z, cellBoreRadius(2 * radius)),
+    mouth(
+      drawn,
+      x * across,
+      rack.end * along,
+      z * across,
+      cellBoreRadius(2 * radius) * across,
+    ),
   );
   return { ...mounted, slotFrames: [frame], mouths };
 }
 
 /** The MML fits a centered short row turned along the tall side. A twin
- * Streak keeps its two vertical centers and the entire rectangular frame.
- * Only the two return walls and their floors shrink to the lower rack size. */
+ * Streak keeps the entire rectangular frame. The bay stays; its tubes take
+ * the table size, and spread past it if they must. */
 function shoulder(
   seat: ISeatHardpoint,
   level: MountLevel,
+  sizing: IGunSizing,
   lower?: ISeatHardpoint,
 ): Hardware | undefined {
   const pod = seat.podFace,
@@ -235,32 +216,29 @@ function shoulder(
   });
   if (!grid.fits || grid.columns.count !== cols || grid.rows.count !== 2)
     return;
-  const size = lower
-    ? (2 * wells[0].radius * lower.anchor.rest.scale) / frame.scale
-    : pitch;
+  const size = gunFactors(lower ? streak : mml, sizing).mouth! / frame.scale;
+  const step = Math.max(pitch, size / MIN_PITCH);
+  // Each return is as deep as its tube is wide, not as wide as the bay's cell.
   const deepest = cellCavity(level === MountLevel.Studio).at(-1)!.depth * size;
-  if (!(size > 0 && size <= pitch && deepest < cutCapDepth(front, back.depth)))
-    return;
-  const parts = sculpt(level, (f) => {
-    const ratio = size / pitch;
-    const panel = lower
-      ? f.map('streak', (p) => {
-          const [x, y, z] = p,
-            center = z < 0 ? -pitch / 2 : pitch / 2;
-          if (Math.hypot(x, z - center) > cellBoreRadius(pitch) + 1e-8)
-            return p;
-          return [
-            x * ratio,
-            front + (y - front) * ratio,
-            center + (z - center) * ratio,
-          ];
-        })
-      : f;
-    face(panel, grid.openings, cols, across, down, front, false, back.depth);
-  });
+  if (!(deepest < cutCapDepth(front, back.depth))) return;
+  const parts = sculpt(level, (f) =>
+    face(
+      f,
+      grid.openings,
+      cols,
+      across,
+      down,
+      front,
+      false,
+      back.depth,
+      deepest,
+      size,
+    ),
+  );
   const mesh = transformByFrame(surfaces(parts, seat.group), frame);
+  const spread = step / pitch;
   const mouths = grid.centres.map((c) =>
-    mouth(frame, c.across, front, -c.down, cellBoreRadius(size)),
+    mouth(frame, c.across * spread, front, -c.down * spread, size / 2),
   );
   return { supports: [], weapons: [mesh], slotFrames: [frame], mouths };
 }
@@ -295,50 +273,38 @@ export function warhammerHardware(
     return;
 
   const fitted = new Map<ISeatHardpoint, Hardware>();
-  const style =
-    stockId === 'warhammer-whm-8m'
-      ? gauss
-      : stockId === 'warhammer-whm-11t'
-        ? mml
-        : streak;
-  if (style === gauss) {
-    const chest = torsoSeat(table, 'rt-front-5'),
-      gun = chest && lightGauss(chest, level);
-    if (!chest || !gun) return;
-    fitted.set(chest, gun);
-  } else {
-    const top = torsoSeat(table, 'rt-front');
-    if (!top) return;
-    let lower: ISeatHardpoint | undefined;
-    if (style === streak) {
-      lower = torsoSeat(
-        table,
-        stockId === 'warhammer-whm-7s' ? 'lt-front-2' : 'rt-front-3',
-      );
-      if (!lower || lower.podFace || lower.barrelFit || lower.emptyCover)
+  const style = stockId === 'warhammer-whm-11t' ? mml : streak;
+  const sizing = { tonnage: input.tonnage, chassisId: table.chassisId };
+  const top = torsoSeat(table, 'rt-front');
+  if (!top) return;
+  let lower: ISeatHardpoint | undefined;
+  if (style === streak) {
+    lower = torsoSeat(
+      table,
+      stockId === 'warhammer-whm-7s' ? 'lt-front-2' : 'rt-front-3',
+    );
+    if (!lower || lower.podFace || lower.barrelFit || lower.emptyCover) return;
+    const { scale } = lower.anchor.rest;
+    fitted.set(lower, lowerRack(lower, level, sizing, scale, false));
+    if (stockId === 'warhammer-whm-7cs') {
+      const outer = torsoSeat(table, 'rt-front-4');
+      if (
+        !outer ||
+        outer.barrelFit ||
+        outer.podFace ||
+        outer.emptyCover ||
+        outer.anchor.rest.scale >= scale ||
+        outer.anchor.rest.origin[0] <= lower.anchor.rest.origin[0]
+      )
         return;
-      const { scale } = lower.anchor.rest;
-      fitted.set(lower, lowerRack(lower, level, scale, false));
-      if (stockId === 'warhammer-whm-7cs') {
-        const outer = torsoSeat(table, 'rt-front-4');
-        if (
-          !outer ||
-          outer.barrelFit ||
-          outer.podFace ||
-          outer.emptyCover ||
-          outer.anchor.rest.scale >= scale ||
-          outer.anchor.rest.origin[0] <= lower.anchor.rest.origin[0]
-        )
-          return;
-        fitted.set(outer, lowerRack(outer, level, scale, true));
-      }
+      fitted.set(outer, lowerRack(outer, level, sizing, scale, true));
     }
-    const panel = shoulder(top, level, lower);
-    if (!panel) return;
-    fitted.set(top, panel);
   }
-  return (seat, styles, detail) =>
+  const panel = shoulder(top, level, sizing, lower);
+  if (!panel) return;
+  fitted.set(top, panel);
+  return (seat, styles, detail, sizing) =>
     (detail === level && styles.length === 1 && styles[0] === style
       ? fitted.get(seat)
-      : undefined) ?? seatHardware(seat, styles, detail);
+      : undefined) ?? seatHardware(seat, styles, detail, sizing);
 }

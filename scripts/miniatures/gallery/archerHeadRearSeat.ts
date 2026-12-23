@@ -1,14 +1,17 @@
 /**
  * The Archer's cockpit is sunk into the front of its torso, so a rear head gun
  * has no head surface behind it. Lay it on the center spine instead, at the
- * first spot behind the front head seat that every check accepts. A pair of
- * guns decides it: their shared plate needs the crown of the deck under it.
+ * first spot behind the front head seat that every check accepts.
  * The seat stays owned by the head, so it leaves with the head, and with the
  * center torso above it.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
+import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISeatFit, Loadout } from './refine';
@@ -18,24 +21,41 @@ import type { ISeatSample } from './seatProjection';
 import { mentions, movableSeats, noNewIssues, trySeat } from './refine';
 import { galleryFacings, seatContact } from './seats';
 
-/** Half width and depth below the bore of a small laser module, in seat
- * units, and how far the breech is let into the armor, in model units. */
-const HALF_WIDTH = 1.47;
-const BELOW_BORE = 1.085;
+/** How far the breech is let into the armor, in model units. */
 const SINK = 0.15;
 const STEP = 0.5;
 
-/** Two rear head guns share the plug on a small cockpit. The all-location
- * probe carries only one, so ask for the pair here. */
-const PAIR: Loadout = ['ER Small Laser', 'Small Pulse Laser'].map(
-  (name, i) => ({
-    location: L.HEAD,
-    isRearMounted: true,
-    name,
-    equipmentId: name,
-    instanceId: 'archer-head-rear-' + i,
-  }),
-);
+/** The primitive Archer is the 70 t body; its tonnage sets the gun's size. */
+const SIZING = { tonnage: 70, chassisId: 'archer-primitive' };
+/** The guns the ARC-6S and ARC-7S carry aft. One gun per connection point, so
+ * the seat is measured for one of them. */
+const STOCK_REAR: readonly ModuleStyle[] = ['laser.er.s1', 'pulse.s1'];
+
+/** The box of either table-size gun about an aft-facing seat origin, at both
+ * detail levels, in model units. */
+function rearGunBox(seat: ISeatHardpoint, scale: number) {
+  const probe: ISeatHardpoint = {
+    ...seat,
+    anchor: {
+      ...seat.anchor,
+      rest: { origin: [0, 0, 0], forward: [0, -1, 0], up: [0, 0, 1], scale },
+    },
+  };
+  const boxes = LEVELS.flatMap((level) =>
+    STOCK_REAR.map((style) =>
+      groupBounds(
+        seatHardware(probe, [style], level, SIZING).weapons[0],
+        seat.group,
+      ),
+    ),
+  );
+  return {
+    halfWidth: Math.max(...boxes.map(({ lo, hi }) => Math.max(-lo[0], hi[0]))),
+    fore: Math.max(...boxes.map(({ hi }) => hi[1])),
+    aft: Math.min(...boxes.map(({ lo }) => lo[1])),
+    bottom: Math.min(...boxes.map(({ lo }) => lo[2])),
+  };
+}
 
 export function fitArcherHeadRearSeat(
   fit: ISeatFit,
@@ -53,6 +73,7 @@ export function fitArcherHeadRearSeat(
   const front = table.hardpoints.find((s) => s.id === 'hd-front');
   if (!seat || !front) throw Error('Archer rear head seat: seats missing');
   const { scale } = front.anchor.rest;
+  const gun = rearGunBox(seat, scale);
   // Look straight down on both owners of the spine, on this level's own mesh.
   const top = [L.HEAD, L.CENTER_TORSO].flatMap((location) =>
     samples(
@@ -72,13 +93,13 @@ export function fitArcherHeadRearSeat(
   for (let y = start; y > 0; y -= STEP) {
     const under = top.filter(
       (p) =>
-        Math.abs(p.at[0]) <= HALF_WIDTH * scale &&
-        p.at[1] <= y &&
-        p.at[1] >= y - 2 * scale,
+        Math.abs(p.at[0]) <= gun.halfWidth &&
+        p.at[1] <= y + gun.fore &&
+        p.at[1] >= y + gun.aft,
     );
     if (!under.length) continue;
     const deck = Math.max(...under.map((p) => p.at[2]));
-    const z = Number((deck + BELOW_BORE * scale - SINK).toFixed(3));
+    const z = Number((deck - gun.bottom - SINK).toFixed(3));
     const replacement: ISeatHardpoint = {
       ...seat,
       anchor: {
@@ -90,7 +111,6 @@ export function fitArcherHeadRearSeat(
     if (
       !trial ||
       trial.issues.some((row) => mentions(row, seat.id)) ||
-      verifier.checkLoadout(PAIR, trial.table).length ||
       !noNewIssues(before, verifier.checkSections(trial.table))
     )
       continue;

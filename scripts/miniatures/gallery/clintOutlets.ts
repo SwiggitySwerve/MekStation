@@ -7,6 +7,7 @@
 import { Box3, Vector3 } from 'three';
 
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -424,6 +425,7 @@ interface IChestPlate {
   readonly geometry: IGalleryGeometry;
   readonly cuts: readonly ISectionCut[];
   readonly level: MountLevel;
+  readonly sizing: IGunSizing;
 }
 
 /** The outer bevel can leave two corners of the laser heel in the air.
@@ -431,7 +433,7 @@ interface IChestPlate {
 function seatOnPlate(
   seat: ISeatHardpoint,
   width: number,
-  { surfaces, geometry, cuts, level }: IChestPlate,
+  { surfaces, geometry, cuts, level, sizing }: IChestPlate,
 ) {
   const { forward, up, scale } = seat.anchor.rest;
   if (forward[1] !== 1 || up[2] !== 1) return seat;
@@ -441,7 +443,7 @@ function seatOnPlate(
   const hit = frontFace(mesh, undefined, x, z, 1);
   if (hit.shell === undefined || Math.abs(hit.depth - y) > 1e-4) return seat;
   const heelSupported = (s: ISeatHardpoint) => {
-    const gun = seatHardware(s, ['laser.s2'], level).weapons[0];
+    const gun = seatHardware(s, ['laser.s2'], level, sizing).weapons[0];
     const { positions: p } = stripMesh(gun, G.Upper);
     let points = 0;
     for (let i = 0; i < p.length; i += 3) {

@@ -3,15 +3,28 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '../../miniatureHierarchy/hardpoints';
+import type { IPodProfile } from '../../miniatureHierarchy/podProfile';
 import type { ModuleStyle } from './styles';
 
 import { isBareShoulder } from '../../miniatureHierarchy/hardpoints';
 import { podBounds, podPanels } from '../../miniatureHierarchy/podProfile';
-import { flatBacking } from './launcherGrid';
 import { isLauncherStyle, launcherOpenings, prescribedPodGrid } from './layout';
 import { launcherRegion, podCellGeometry } from './podCellGeometry';
 
 type Row = NonNullable<ReturnType<typeof podCellGeometry>>;
+
+/** Four corners prove containment only on a convex backing. Leave every
+ * shaped, recessed or angled fitting to the original seat geometry. */
+function flatBacking(profile: IPodProfile): boolean {
+  if (Object.keys(profile).some((key) => key !== 'outline' && key !== 'wells'))
+    return false;
+  const { outline } = profile;
+  return outline.every(([x, z], i) => {
+    const [u, v] = outline[(i + 1) % outline.length];
+    const [p, q] = outline[(i + 2) % outline.length];
+    return (u - x) * (q - z) >= (v - z) * (p - x);
+  });
+}
 
 interface IPairedPodRows {
   readonly recess: number;
@@ -21,6 +34,7 @@ interface IPairedPodRows {
 export function pairedPodRows(
   seat: ISeatHardpoint,
   styles: readonly ModuleStyle[],
+  tube?: number,
 ): IPairedPodRows | undefined {
   const [style, other] = styles;
   if (styles.length !== 2 || style !== other || !isLauncherStyle(style)) return;
@@ -67,6 +81,7 @@ export function pairedPodRows(
       cover.depth,
       style,
       region,
+      tube,
     );
     // An irregular contour can force a clipped pattern. Only a complete,
     // straight line satisfies the prescribed layout.

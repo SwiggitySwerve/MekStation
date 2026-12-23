@@ -1,12 +1,12 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { fittedBarrelSize } from '@/components/gameplay/miniatureAssets/fitBarrel';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -21,8 +21,6 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { pairedSteppedForearm } from '../gallery/steppedForearm';
 import { stripGalleryWeapons } from '../gallery/strip';
-import { frontFace } from '../gallery/stripCandidates';
-import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -106,6 +104,23 @@ itWithModels(
       directory,
     } = readGalleryJobs([id]);
     const { record, row } = await prepareBody(job, recipes, directory, false);
+    for (const l of LEVELS) {
+      const r = record.levels[l];
+      process.stderr.write(
+        'DBG ' +
+          l +
+          ' ' +
+          JSON.stringify([
+            row,
+            r.customIssues,
+            r.probeIssues,
+            r.registrationIssues,
+            r.sectionIssues,
+            r.issues,
+          ]) +
+          '\n',
+      );
+    }
     expect(row.clear).toBe(1);
     expect(record.checks).toMatchObject({
       geometry: false,
@@ -128,33 +143,20 @@ itWithModels(
           4,
         );
         expect(fit.width * seat.anchor.rest.scale).toBeCloseTo(1.74017, 4);
-        expect(fittedBarrelSize(fit, 'laser.s3').front).toBe(fit.front);
       }
-      expect(upper.barrelFit?.rim).toBeUndefined();
-      const { width, height, rim } = lower.barrelFit!;
-      expect(rim?.styles).toEqual(['laser.s2']);
-      if (!rim) throw Error('Missing lower laser rim');
-      const exposure = (rim.front - HEEL_INSET) * lower.anchor.rest.scale;
-      expect(exposure).toBeCloseTo(level === 'studio' ? 0.68675 : 0.66404, 4);
-      // The pilot jet extends beyond the main bell. Probe the center and
-      // both lips separately so a buried nozzle cannot pass on tip length.
+      // A replacement takes the table thickness and the artist's muzzle.
+      const sizing = { tonnage: record.tonnage };
       const nozzle = transformByFrame(
-        seatHardware(lower, ['flamer.s1'], level).weapons[0],
-        invertFrame(lower.anchor.rest),
+        seatHardware(lower, ['flamer.s1'], level, sizing).weapons[0],
+        invertFrame({ ...lower.anchor.rest, scale: 1 }),
       );
-      const diameter = Math.min(width, height);
       const { lo, hi } = groupBounds(nozzle, G.Upper);
-      expect(lo[1]).toBeCloseTo(0, 4);
-      expect(hi[1]).toBeCloseTo(diameter, 4);
-      const mesh = stripMesh(nozzle, G.Upper);
-      const front = (x: number) => frontFace(mesh, undefined, x, 0, 1).depth;
-      const center = front(0);
-      expect(center).toBeGreaterThan(rim.front);
-      for (const sign of [-1, 1]) {
-        const lip = front(sign * diameter * 0.16);
-        expect(lip).toBeGreaterThan(center);
-        expect(lip).toBeLessThan(hi[1]);
-      }
+      const table = gunExtents('flamer.s1', level, sizing);
+      expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+      expect(hi[1]).toBeCloseTo(
+        lower.barrelFit!.front * lower.anchor.rest.scale,
+        4,
+      );
       expect(r.customIssues).toEqual([]);
       expect(r.probeIssues).toEqual([]);
       expect(r.registrationIssues).toEqual([]);

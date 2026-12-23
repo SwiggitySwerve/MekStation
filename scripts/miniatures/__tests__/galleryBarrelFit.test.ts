@@ -5,6 +5,7 @@ import {
   LEVELS,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -77,67 +78,37 @@ const placement = {
   instanceId: 'test',
 } as const;
 
+const SIZING = { tonnage: 55 };
+
 describe('artist barrel fit', () => {
-  describe('open nozzles across simplified meshes', () => {
-    function nozzle(
-      fit: IBarrelFit,
-      style: 'flamer.s1' | 'flamer.er.s1' | 'flamer.heavy.s2',
-    ) {
-      return LEVELS.map((level) => {
-        const [gun] = seatHardware(
-          { ...seat, barrelFit: fit },
-          [style],
-          level,
-        ).weapons;
-        const { lo, hi } = groupBounds(
-          transformByFrame(gun, invertFrame(rest)),
-          seat.group,
-        );
-        return [hi[0] - lo[0], hi[1], hi[2] - lo[2]];
-      });
-    }
-    it.each(['flamer.s1', 'flamer.er.s1', 'flamer.heavy.s2'] as const)(
-      'keeps %s proportional when only the board tessellation fits the opening',
-      (style) => {
-        // Measured right arm contacts on the Scarecrow and Marauder,
-        // Hermes II's chest and the larger Scarecrow head aperture.
-        for (const [width, height, front] of [
-          [2.765, 2.765, 0.843],
-          [2.765, 2.765, 1.94],
-          [2.8, 2.76, 4.54],
-          [4.01, 3.94, 4.5],
-        ]) {
-          const pair = nozzle({ width, height, front }, style);
-          for (const [x, y, z] of pair) {
-            expect(x).toBeLessThanOrEqual(width + 1e-5);
-            expect(z).toBeLessThanOrEqual(height + 1e-5);
-            expect(y).toBeCloseTo(Math.max(front, Math.min(width, height)), 4);
-            expect(x).toBeGreaterThan(Math.min(width, height) / 3);
-            expect(x).toBeLessThan(y);
-          }
-          for (const [i, v] of pair[0].entries())
-            expect(Math.abs(pair[1][i] - v)).toBeLessThan(0.1 * v);
+  it.each(['flamer.s1', 'flamer.er.s1', 'flamer.heavy.s2'] as const)(
+    'draws %s at the table thickness with the muzzle of a measured barrel',
+    (style) => {
+      // Contacts which used to shape the bell to the printed opening.
+      for (const [width, height, front] of [
+        [2.765, 2.765, 0.843],
+        [2.765, 2.765, 1.94],
+        [2.8, 2.76, 4.54],
+        [4.01, 3.94, 4.5],
+      ])
+        for (const level of LEVELS) {
+          const [gun] = seatHardware(
+            { ...seat, barrelFit: { width, height, front } },
+            [style],
+            level,
+            SIZING,
+          ).weapons;
+          const { lo, hi } = groupBounds(
+            transformByFrame(gun, invertFrame({ ...rest, scale: 1 })),
+            seat.group,
+          );
+          const table = gunExtents(style, level, SIZING);
+          expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+          expect(hi[2] - lo[2]).toBeCloseTo(table.height, 4);
+          expect(hi[1]).toBeCloseTo(front * rest.scale, 4);
         }
-      },
-    );
-    it('applies an explicit style reduction to the housing without moving the flamer tip', () => {
-      const fit = { width: 5, height: 5, front: 5.3 };
-      const adjusted = {
-        ...fit,
-        housingScale: 0.8,
-        housingStyles: ['flamer.s1'] as const,
-      };
-      const reduced = nozzle(adjusted, 'flamer.s1');
-      for (const [i, [x, y, z]] of nozzle(fit, 'flamer.s1').entries()) {
-        expect(reduced[i][0]).toBeCloseTo(x * 0.8, 5);
-        expect(reduced[i][2]).toBeCloseTo(z * 0.8, 5);
-        expect(reduced[i][1]).toBeCloseTo(y, 5);
-      }
-      expect(nozzle(adjusted, 'flamer.er.s1')).toEqual(
-        nozzle(fit, 'flamer.er.s1'),
-      );
-    });
-  });
+    },
+  );
   describe('cross-level registration of fitted guns', () => {
     const basic = { width: 2, height: 2, front: 1 };
     const gun = (barrelFit: IBarrelFit, scale = 1) => ({
@@ -176,145 +147,8 @@ describe('artist barrel fit', () => {
         expect(issues).toHaveLength(adjustment === multi ? 0 : 1);
       }
     });
-
-    it('checks the fitted housing in model units without losing the original envelope', () => {
-      const narrow = gun({ ...basic, housingScale: 0.75 });
-      expect(compare(narrow, gun(basic))).toMatchObject(mismatch);
-      expect(compare(gun(basic), narrow)).toMatchObject(mismatch);
-      // A wider print and a narrower replacement can cancel one another.
-      const wider = gun({
-        ...basic,
-        width: 8 / 3,
-        height: 8 / 3,
-        housingScale: 0.75,
-      });
-      expect(compare(wider, gun(basic))).toMatchObject(mismatch);
-      // The smaller local housing is within tolerance once the seat scale is applied.
-      expect(
-        compare(gun({ ...basic, housingScale: 0.75 }, 1.1), gun(basic)).issue,
-      ).toBeUndefined();
-      expect(
-        compare(gun({ ...basic, housingScale: 0.8 }), gun(basic)).issue,
-      ).toBeUndefined();
-    });
-
-    it('compares the exposed reach of each style even when both rims are equally deep', () => {
-      const rim = { front: 1.2, styles: ['laser.s1', 'pulse.s1'] } as const;
-      const both = gun({ ...basic, rim });
-      const one = gun({ ...basic, rim: { ...rim, styles: ['laser.s1'] } });
-      // The total length differs by only 20%, but the part past the armor by over 35%.
-      expect(compare(both, one)).toMatchObject(mismatch);
-      expect(compare(one, both)).toMatchObject(mismatch);
-      expect(compare(both, gun(basic))).toMatchObject(mismatch);
-      const reordered = gun({
-        ...basic,
-        rim: { ...rim, styles: ['pulse.s1', 'laser.s1'] },
-      });
-      expect(compare(both, reordered).issue).toBeUndefined();
-    });
-
-    it('checks which styles use the narrow housing even when both scales match', () => {
-      const narrow = { ...basic, housingScale: 0.75 };
-      const one = gun({ ...narrow, housingStyles: ['pulse.s3'] });
-      const other = gun({ ...narrow, housingStyles: ['laser.er.s2'] });
-      expect(compare(one, other)).toMatchObject(mismatch);
-      expect(compare(other, one)).toMatchObject(mismatch);
-      expect(compare(one, gun(narrow))).toMatchObject(mismatch);
-      expect(compare(one, one).issue).toBeUndefined();
-    });
-
-    it('does not clear non-finite effective dimensions', () => {
-      expect(
-        compare(gun(basic), gun({ ...basic, housingScale: NaN })),
-      ).toMatchObject(mismatch);
-    });
   });
 
-  it.each(LEVELS)(
-    'keeps raw measurements and selectively exposes only the blocked barrel style on %s',
-    (level) => {
-      const [base] = fitBarrels([root], [seat]);
-      const fit = base.barrelFit!;
-      const rim = { front: fit.front + 0.25, styles: [placement.style] };
-      const raised = { ...base, barrelFit: { ...fit, rim } };
-      const narrow = { ...base, barrelFit: { ...fit, housingScale: 0.8 } };
-      const selected = {
-        ...base,
-        barrelFit: { ...narrow.barrelFit, housingStyles: rim.styles },
-      };
-      for (const s of [raised, narrow, selected]) {
-        expect(checkRegistration([root], [s], [placement])).toEqual([]);
-        expect(s.anchor).toBe(base.anchor);
-        expect(s.barrelFit).toMatchObject(fit);
-        for (const style of [placement.style, 'laser.s2'] as const) {
-          const {
-            weapons: [mesh],
-          } = seatHardware(s, [style], level);
-          const { lo, hi } = groupBounds(
-            transformByFrame(mesh, invertFrame(bore)),
-            s.group,
-          );
-          expect(hi[1]).toBeCloseTo(
-            reach +
-              (s === raised && style === placement.style
-                ? 0.25 * rest.scale
-                : 0),
-            4,
-          );
-          const scale =
-            s === narrow || (s === selected && style === placement.style)
-              ? 0.8
-              : 1;
-          expect(hi[0] - lo[0]).toBeCloseTo(axis.width * scale, 4);
-          expect(hi[2] - lo[2]).toBeCloseTo(axis.height * scale, 4);
-          expect(lo[1]).toBeLessThan(0);
-        }
-      }
-    },
-  );
-  it('rejects invalid crowding and rim adjustments or an unmeasured axis', () => {
-    const valid = { width: 2, height: 2, front: 1 };
-    const lip = { front: 1.2, styles: ['laser.s1'] };
-    const errors = (fields: object) => {
-      const issues: string[] = [];
-      validateSeatGeometry(
-        { ...seat, barrelFit: { ...valid, ...fields } },
-        'test',
-        issues,
-      );
-      return issues.join(' ');
-    };
-    expect(errors({ rim: lip })).toBe('');
-    expect(errors({ housingScale: 0.8 })).toBe('');
-    const scoped = { housingScale: 0.8, housingStyles: ['laser.s1'] };
-    expect(errors(scoped)).toBe('');
-    for (const fields of [
-      { rim: null },
-      { rim: { ...lip, front: 1 } },
-      { rim: { ...lip, front: 2 } },
-      { rim: { ...lip, front: NaN } },
-      { rim: { ...lip, styles: [] } },
-      { rim: { ...lip, styles: ['laser.s1', 'laser.s1'] } },
-      { rim: { ...lip, styles: ['stick'] } },
-      { rim: { ...lip, styles: ['missile.lrm.s1.r5'] } },
-      { housingScale: 0 },
-      { housingScale: 0.4 },
-      { housingScale: 1.1 },
-      { housingScale: NaN },
-      { rim: lip, estimated: true },
-      { housingScale: 0.9, estimated: true },
-      { housingStyles: scoped.housingStyles },
-      { ...scoped, estimated: true },
-      { ...scoped, housingStyles: null },
-      { ...scoped, housingStyles: 'laser.s1' },
-      { ...scoped, housingStyles: new Array(1) },
-      { ...scoped, housingStyles: [] },
-      { ...scoped, housingStyles: ['laser.s1', 'laser.s1'] },
-      { ...scoped, housingStyles: ['stick'] },
-      { ...scoped, housingStyles: ['missile.lrm.s1.r5'] },
-    ])
-      expect(errors(fields)).toContain('barrelFit');
-  });
   it('keeps the measured depth of a short paired plug without claiming a bore from its bounding box', () => {
     const high = { ...root, axis: undefined, reach: 0.67 };
     const low = { ...high, reach: 0.7 };
@@ -376,15 +210,17 @@ describe('artist barrel fit', () => {
       expect(fit.barrelFit).toBeDefined();
       const {
         weapons: [mesh],
-      } = seatHardware(fit, [placement.style], level);
+      } = seatHardware(fit, [placement.style], level, SIZING);
       const { lo, hi } = groupBounds(
         transformByFrame(mesh, invertFrame(bore)),
         fit.group,
       );
       expect(hi[1]).toBeCloseTo(reach, 4);
       expect(lo[1]).toBeLessThan(0);
-      expect(hi[0] - lo[0]).toBeCloseTo(axis.width, 4);
-      expect(hi[2] - lo[2]).toBeCloseTo(axis.height, 4);
+      // The measured bore gives the muzzle; the table gives the thickness.
+      const table = gunExtents(placement.style, level, SIZING);
+      expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+      expect(hi[2] - lo[2]).toBeCloseTo(table.height, 4);
       expect(checkRegistration([root], [fit], [placement])).toEqual([]);
       // An anchored gun can pass every center ray while pointing too low.
       expect(

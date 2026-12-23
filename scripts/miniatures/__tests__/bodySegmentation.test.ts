@@ -53,6 +53,10 @@ import {
   type IMountManifestAsset,
 } from './preparedBody.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
 }));
@@ -159,6 +163,7 @@ describeWithModels(
             // Isolate this seat's triangles so neither the hull nor a second
             // weapon can falsely count as contact with the moving support.
             const result = assembleCustomMount({
+              tonnage: TONNAGE,
               assetId: id,
               level,
               bodySurfaces: [],
@@ -185,7 +190,7 @@ describeWithModels(
       },
     );
 
-    it('keeps each weapon on a shared seat attached to its moving body and clear of its neighbor', () => {
+    it('keeps each seat weapon attached to its moving body and gives no seat a second gun', () => {
       const failures: string[] = [];
       let checked = 0;
       for (const [id, levels] of bareByBody) {
@@ -204,18 +209,23 @@ describeWithModels(
             )
               continue;
             const hull = trees.get(seat.group)!;
+            const owned = { ...seat, anchor: seat.anchor };
+            // Full-size guns never share a point.
+            expect(() =>
+              seatHardware(owned, ['laser.s2', 'laser.s2'], level, SIZING),
+            ).toThrow('One gun per connection point: ' + seat.id);
             const { supports, weapons } = seatHardware(
-              { ...seat, anchor: seat.anchor },
-              ['laser.s2', 'laser.s2'],
+              owned,
+              ['laser.s2'],
               level,
+              SIZING,
             );
             const where = [id, level, seat.id].join(' ');
             const braces = supports.map((s) => meshTree([s]));
             if (braces.some((b) => !crosses(hull, b)))
               failures.push(where + ' support');
-            expect(weapons).toHaveLength(2);
+            expect(weapons).toHaveLength(1);
             const guns = weapons.map(meshTree);
-            if (crosses(guns[0], guns[1])) failures.push(where + ' overlap');
             for (const [i, gun] of guns.entries()) {
               if (!crosses(hull, gun) && !braces.some((b) => crosses(b, gun))) {
                 failures.push(where + ' gun ' + i);

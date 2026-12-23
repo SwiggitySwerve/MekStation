@@ -125,6 +125,7 @@ function fitRail(
   roster: IGalleryRoster,
   carrier: ICarrier,
   surfaces: readonly IMiniatureSurface[],
+  tonnage: number,
   reference?: ISeatHardpoint,
 ) {
   if (
@@ -182,6 +183,7 @@ function fitRail(
     body,
     table,
     level,
+    tonnage,
     undefined,
     assembly,
   );
@@ -202,6 +204,7 @@ function fitRail(
     assetId,
     level,
     loadout,
+    tonnage,
   }).surfaces;
   return {
     source: sourceProof(transfer),
@@ -230,6 +233,7 @@ export function fitVariantRail(
   carriers: Readonly<Record<MountLevel, ICarrier>>,
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
+  tonnage: number,
 ):
   | { readonly roster: IGalleryRoster; readonly rail: IVariantRail }
   | undefined {
@@ -242,6 +246,7 @@ export function fitVariantRail(
     roster,
     carriers.studio,
     high,
+    tonnage,
   );
   const board =
     studio &&
@@ -251,6 +256,7 @@ export function fitVariantRail(
       roster,
       carriers.board,
       low,
+      tonnage,
       studio.armSeat,
     );
   if (!studio || !board) return;

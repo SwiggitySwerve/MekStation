@@ -22,6 +22,10 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { refineSeats, exerciseLoadout } from '../gallery/refine';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 const moved = (x: number): ISeatHardpoint => ({
   id: 'la-front',
   section: SectionId.LEFT_FOREARM,
@@ -62,8 +66,9 @@ describe('automatic placement retries', () => {
         seat(0),
         ['autocannon.lb-x.s2.r10', 'laser.s2'],
         level,
+        SIZING,
       );
-      const neighbor = seatHardware(seat(-2.2), ['laser.s2'], level);
+      const neighbor = seatHardware(seat(-2.2), ['laser.s2'], level, SIZING);
       const shell = meshTree(neighbor.weapons[0]);
       const plate = meshTree(pair.supports);
       expect(crosses(plate, shell)).toBe(false);
@@ -85,6 +90,7 @@ describe('automatic placement retries', () => {
         moved(0),
         ['autocannon.lb-x.s2.r10', 'laser.s2'],
         level,
+        SIZING,
       );
       const wide = groupBounds(ordinary.supports, MechPartGroup.Upper);
       expect(wide.hi[0] - wide.lo[0]).toBeGreaterThan(2.8);

@@ -45,6 +45,9 @@ import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { createGalleryVerifier } from '../gallery/verify';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -308,13 +311,19 @@ itWithModels(
       expect(faces.map((f) => Math.sign(box(f).lo[0]))).toEqual([-1, 1]);
       const { stock } = (await load()).print;
       expect(stock.map((row) => row.id)).toEqual(variants);
-      const verifier = createGalleryVerifier(surfaces, record.table, name);
+      const verifier = createGalleryVerifier(
+        surfaces,
+        record.table,
+        name,
+        TONNAGE,
+      );
       for (const loadout of [
         record.customLoadout,
         ...stock.map((row) => row.roster.loadout),
       ])
         expect(verifier.checkLoadout(loadout)).toEqual([]);
       const rear = assembleCustomMount({
+        tonnage: TONNAGE,
         assetId: id,
         level: name,
         bodySurfaces: surfaces,

@@ -23,6 +23,10 @@ import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -80,17 +84,20 @@ itWithModels(
       expect(
         record.stockPieces?.some((p) => p.instanceId === gun.instanceId),
       ).toBe(true);
-      const restored = artistStock!.hardware(seat, [gun.style], level)
+      const restored = artistStock!.hardware(seat, [gun.style], level, SIZING)
         .weapons[0];
       const cannon = stripMesh(restored, G.Upper);
       expect(cannon.shells).toHaveLength(5);
       expect(inserts.every((s) => witnessedShell(cannon, s))).toBe(true);
       expect(
         surfaceDigest(
-          artistStock!.hardware(seat, ['machine-gun.s1'], level).weapons[0],
+          artistStock!.hardware(seat, ['machine-gun.s1'], level, SIZING)
+            .weapons[0],
         ),
       ).toBe(
-        surfaceDigest(seatHardware(seat, ['machine-gun.s1'], level).weapons[0]),
+        surfaceDigest(
+          seatHardware(seat, ['machine-gun.s1'], level, SIZING).weapons[0],
+        ),
       );
       const rest = seat.anchor.rest;
       const shifted = {

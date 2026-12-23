@@ -33,6 +33,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -120,6 +124,7 @@ itWithModels(
           seat,
           ['autocannon.lb-x.s1.r5'],
           level,
+          SIZING,
         ).weapons;
         expect(crosses(meshTree(gun), meshTree(surfaces))).toBe(true);
         expect(
@@ -213,6 +218,7 @@ itWithModels(
       ]);
       const body = bareBody(print, level);
       const input = {
+        tonnage: TONNAGE,
         asset: print.asset,
         stockId: id,
         table,
@@ -228,6 +234,7 @@ itWithModels(
       const stock = recoverStockPieces(input)!;
       expect(stock.pieces).toEqual(stockPieces);
       const request = {
+        tonnage: TONNAGE,
         assetId: id,
         bodySurfaces: body,
         table,
@@ -273,16 +280,20 @@ itWithModels(
         const edits = new StripEdits(source);
         expect(edits.remove(real.triangles)).toBe(true);
         expect(surfaceDigest(edits.removed(original))).toBe(piece.surfaceHash);
-        const recovered = stock.hardware(seat, [piece.style], level);
+        const recovered = stock.hardware(seat, [piece.style], level, SIZING);
         expect(recovered.weapons).toHaveLength(1);
         expect(recovered.supports).toEqual([]);
         expect(surfaceDigest(recovered.weapons[0])).toBe(piece.surfaceHash);
         const other =
           level === MountLevel.Board ? MountLevel.Studio : MountLevel.Board;
         expect(
-          surfaceDigest(stock.hardware(seat, [piece.style], other).weapons[0]),
+          surfaceDigest(
+            stock.hardware(seat, [piece.style], other, SIZING).weapons[0],
+          ),
         ).toBe(
-          surfaceDigest(seatHardware(seat, [piece.style], other).weapons[0]),
+          surfaceDigest(
+            seatHardware(seat, [piece.style], other, SIZING).weapons[0],
+          ),
         );
         const loss = assembleCustomMount(
           {

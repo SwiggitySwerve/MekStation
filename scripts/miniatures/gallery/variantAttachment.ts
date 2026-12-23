@@ -18,7 +18,6 @@ import { fitVariantForearmPods } from './variantForearmPods';
 import { fitVariantPodLasers } from './variantPodLasers';
 import { fitVariantRail } from './variantRail';
 import { fitVariantShield } from './variantShield';
-import { fitVariantSleeveLasers } from './variantSleeveLasers';
 import { fitVariantSpikes } from './variantSpikes';
 import { fitVariantSword } from './variantSword';
 import { fitVariantWristPpc } from './variantWristPpc';
@@ -50,7 +49,6 @@ interface IVariantAttachment extends Pick<Stock, 'roster' | 'status'> {
     readonly backRack?: ReturnType<typeof fitVariantBackRack>;
     readonly forearmPods?: ReturnType<typeof fitVariantForearmPods>;
     readonly podLasers?: ReturnType<typeof fitVariantPodLasers>;
-    readonly sleeveLasers?: ReturnType<typeof fitVariantSleeveLasers>;
     readonly stockAdjustment?: ReturnType<typeof fitStockAdjustment>;
     readonly wristPpc?: ReturnType<typeof fitVariantWristPpc>;
   };
@@ -85,6 +83,7 @@ export function fitVariantAttachment({
       levels,
       high,
       low,
+      body.tonnage,
     );
     if (bracket) return wrist(bracket, { rail: bracket.rail });
   }
@@ -113,7 +112,7 @@ export function fitVariantAttachment({
       evidence: { spikes: spikes.proof },
     };
   if (shieldSource) {
-    const shield = fitVariantShield(shieldSource);
+    const shield = fitVariantShield(shieldSource, body.tonnage);
     if (shield)
       return {
         roster: shield.roster,
@@ -135,15 +134,6 @@ export function fitVariantAttachment({
   if (armLaunchers) return { roster, status, evidence: { armLaunchers } };
   const podLasers = fitVariantPodLasers(body, choice, item, levels, high, low);
   if (podLasers) return { roster, status, evidence: { podLasers } };
-  const sleeveLasers = fitVariantSleeveLasers(
-    body,
-    choice,
-    item,
-    levels,
-    high,
-    low,
-  );
-  if (sleeveLasers) return { roster, status, evidence: { sleeveLasers } };
   const backRack = fitVariantBackRack(
     body,
     choice,

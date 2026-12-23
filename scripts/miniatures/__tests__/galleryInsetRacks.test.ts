@@ -30,6 +30,10 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -178,7 +182,12 @@ for (const [id, location, section, count] of [
             origin: applyFrame(frame, [0, pod.front, 0]),
           });
           const armor = transformByFrame(print[name].strip.surfaces, local);
-          const replacement = seatHardware(seat, ['missile.lrm.s3.r20'], name);
+          const replacement = seatHardware(
+            seat,
+            ['missile.lrm.s3.r20'],
+            name,
+            SIZING,
+          );
           const tubes = transformByFrame(replacement.weapons[0], local);
           const backing = frontFace(
             stripMesh(armor, G.Upper),
@@ -226,8 +235,12 @@ for (const [id, location, section, count] of [
           };
           const stock = ['missile.mml.s2.r7'] as const;
           expect(
-            surfaceDigest(seatHardware(seat, stock, name).weapons[0]),
-          ).toBe(surfaceDigest(seatHardware(original, stock, name).weapons[0]));
+            surfaceDigest(seatHardware(seat, stock, name, SIZING).weapons[0]),
+          ).toBe(
+            surfaceDigest(
+              seatHardware(original, stock, name, SIZING).weapons[0],
+            ),
+          );
         } else {
           expect(pod.profile!.shieldClearance).toBeUndefined();
           expect(seat.anchor.rest.forward[2]).toBeCloseTo(0.51449, 4);

@@ -17,6 +17,9 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats, seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 90;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -128,7 +131,13 @@ itWithModels(
       expect(surfaceDigest(bodySurfaces)).toBe(
         record.levels[level].surfaceHash,
       );
-      const source = { assetId: print.asset.id, level, bodySurfaces, table };
+      const source = {
+        tonnage: TONNAGE,
+        assetId: print.asset.id,
+        level,
+        bodySurfaces,
+        table,
+      };
       const empty = assembleCustomMount({ ...source, loadout: [] });
       expect(empty.placements).toEqual([]);
       expect(empty.surfaces === bodySurfaces).toBe(true);

@@ -1,5 +1,5 @@
 /**
- * Plates, saddles, launchers and shared casings sculpted in seat
+ * Plates, saddles and launchers sculpted in seat
  * coordinates.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
@@ -10,21 +10,13 @@ import type {
   ISeatHardpoint,
   ISeatSaddle,
 } from '../miniatureHierarchy/hardpoints';
-import type { IWeaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import type { Sculpt } from '../miniatureWorkshop/sculpture/sculpt';
-import type { IMiniatureSurface } from './format';
 import type { ModuleStyle } from './weapons';
 
-import {
-  applyFrame,
-  invertFrame,
-  rotation,
-} from '../miniatureHierarchy/frames';
+import { applyFrame, rotation } from '../miniatureHierarchy/frames';
 import { cutCapDepth } from '../miniatureHierarchy/hardpoints';
 import { podOffset, podPanels } from '../miniatureHierarchy/podProfile';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
-import { groupBounds } from './surfaces';
-import { sculptModule } from './weapons';
 import { podFaceGrid } from './weapons/layout';
 import { launcherRegion, podCellGeometry } from './weapons/podCellGeometry';
 import { cells, face } from './weapons/racks';
@@ -105,11 +97,18 @@ export function launcher(
   style: ModuleStyle,
   seat: ISeatHardpoint,
   pod: IPodFace,
+  mouthSize?: number,
 ): void {
   const region = launcherRegion(seat.location);
   const { width, height, front } = pod;
   if (pod.profile && seat.emptyCover) {
-    const geometry = podCellGeometry(pod, seat.emptyCover.depth, style, region);
+    const geometry = podCellGeometry(
+      pod,
+      seat.emptyCover.depth,
+      style,
+      region,
+      mouthSize,
+    );
     if (!geometry)
       throw Error('No clear launcher layout for ' + seat.id + ' ' + style);
     const { plate, mouth, recess } = geometry;
@@ -149,6 +148,7 @@ export function launcher(
     room === undefined
       ? undefined
       : room - Math.min(room / 2, 0.001 / seat.anchor.rest.scale),
+    mouthSize === undefined ? undefined : mouthSize / scale,
   );
 }
 
@@ -191,53 +191,4 @@ export function launcherSleeves(
       ],
     });
   }
-}
-
-/** Reviewed twins can share a solid housing on the print. Keep both bore
- * centers and the full muzzle depth in the separate custom pieces. Only
- * squeeze the outer edges of the casing where the two envelopes overlap. */
-export function twinHousing(
-  layout: IWeaponLayout,
-  build: (draw: (f: Sculpt) => void) => IMiniatureSurface[],
-  seat: ISeatHardpoint,
-): IMiniatureSurface[] | undefined {
-  const [a, b] = layout.slots;
-  if (
-    layout.slots.length !== 2 ||
-    a.plate ||
-    b.plate ||
-    a.style !== b.style ||
-    a.frame.scale !== b.frame.scale ||
-    a.frame.up.some((v, i) => v !== b.frame.up[i])
-  )
-    return;
-  const delta = applyFrame(invertFrame(a.frame), b.frame.origin);
-  const axis = Math.abs(delta[0]) > Math.abs(delta[2]) ? 0 : 2;
-  const spacing = Math.abs(delta[axis]);
-  if (
-    spacing <= 0 ||
-    Math.abs(delta[2 - axis]) > 1e-6 ||
-    Math.abs(delta[1]) > 1e-6
-  )
-    return;
-  const original = build((f) => sculptModule(f, a.style));
-  const { lo, hi } = groupBounds(original, seat.group);
-  const span = hi[axis] - lo[axis];
-  if (span < spacing) return original;
-  const ratio = (0.99 * spacing) / span;
-  return build((f) =>
-    sculptModule(
-      f.map('twin', (p) => {
-        const v = p[axis],
-          edge = v < 0 ? -lo[axis] : hi[axis];
-        const start = (edge * ratio) / 2;
-        if (Math.abs(v) <= start) return p;
-        const fitted =
-          Math.sign(v) *
-          (start + ((Math.abs(v) - start) * start) / (edge - start));
-        return axis === 0 ? [fitted, p[1], p[2]] : [p[0], p[1], fitted];
-      }),
-      a.style,
-    ),
-  );
 }

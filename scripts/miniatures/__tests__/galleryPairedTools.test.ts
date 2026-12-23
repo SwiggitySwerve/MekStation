@@ -26,6 +26,10 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 30;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -373,7 +377,7 @@ itWithModels(
       const a = heldAssembly(print.heldTool!, table, surfaces);
       const b = heldAssembly(print.secondTool!, table, surfaces);
       const full = b.attach(a.attach(surfaces));
-      const clearance = createClearanceCheck(surfaces, level);
+      const clearance = createClearanceCheck(surfaces, level, SIZING);
       expect(clearance.check([], full, [a, b])).toEqual([]);
       expect(clearance.check([], a.attach(surfaces), [a, b])).toContain(
         'placement:mesh-count',

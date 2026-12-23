@@ -16,9 +16,7 @@ import type { IReviewRow } from './review';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { stockAlignment, swapAlignment } from './alignment';
 import { pairedArmCradle } from './armCradle';
-import { pairedArmLens } from './armLensRim';
 import { pairedAssassinPods } from './assassinPods';
-import { pairedCenterLens } from './centerLens';
 import { pairedCheekBank } from './cheekBank';
 import { measureLevel } from './measure';
 import { pairedArmOptics } from './pairedArmOptics';
@@ -132,13 +130,9 @@ async function fitPrint(
     views,
     optic,
     armOptic: urbanmechUpperLens(asset.id, arm?.optic),
-    centerLens: pairedCenterLens(choice) ?? pairedArmLens(choice),
     bank: pairedCheekBank(choice),
     retainedRack: pairedRetainedRack(choice),
     assassinPods: pairedAssassinPods(choice),
-    steppedBoard: choice.studio.paired.some((r) => r.steppedLens)
-      ? choice.board.strip.surfaces
-      : undefined,
   };
   const high = await withContext(asset.id + ' studio', () =>
     measureLevel(input, MountLevel.Studio, arm?.studio ?? choice.studio),
@@ -156,6 +150,7 @@ async function fitPrint(
     loadouts,
     high,
     low,
+    body.tonnage,
   );
   const variants = stock.map((item, i) => {
     const { id } = item;
@@ -206,6 +201,10 @@ async function fitPrint(
   const alignment = LEVELS.flatMap((level) =>
     stockAlignment({
       level,
+      sizing: {
+        tonnage: body.tonnage,
+        chassisId: levels[level].table.chassisId,
+      },
       seats: levels[level].table.hardpoints,
       placements: levels[level].stockPlacements,
       artistStock: (level === MountLevel.Studio ? high : low).artistStock,
@@ -223,6 +222,7 @@ async function fitPrint(
     return swapAlignment(
       {
         level,
+        sizing: { tonnage: body.tonnage, chassisId: table.chassisId },
         seats: table.hardpoints,
         placements: measured.customPlacements,
         loadout: customLoadout,

@@ -32,6 +32,10 @@ import {
 } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 100;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -142,6 +146,7 @@ itWithModels(
             seat,
             style ? [style] : [],
             level,
+            SIZING,
           );
           const parts = [...supports, ...weapons.flat()];
           const sleeves = stripMesh(

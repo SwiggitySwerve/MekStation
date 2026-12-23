@@ -18,6 +18,9 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { splitArmCandidate } from '../gallery/splitArm';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 85;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -136,6 +139,7 @@ itWithModels(
     for (const loss of [L.LEFT_TORSO, L.RIGHT_TORSO, L.LEFT_ARM, L.RIGHT_ARM]) {
       const omittedSections = omittedSectionsForLocations([loss], C.BIPED);
       const damaged = assembleCustomMount({
+        tonnage: TONNAGE,
         bodySurfaces: board.strip.surfaces,
         level: MountLevel.Board,
         table: record.table,

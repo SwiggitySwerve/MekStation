@@ -26,6 +26,10 @@ import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { wristPpcTable } from '../gallery/variantWristPpc';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -92,7 +96,7 @@ for (const level of LEVELS) {
       expect(seat.section).toBe(S.LEFT_FOREARM);
       expect(seat.anchor.rest.forward).toEqual(base.forward);
       expect(seat.anchor.rest.up).toEqual(base.up);
-      const gun = seatHardware(seat, ['ppc.er.s2'], level).weapons[0];
+      const gun = seatHardware(seat, ['ppc.er.s2'], level, SIZING).weapons[0];
       const { lo, hi } = groupBounds(
         transformByFrame(gun, inverse),
         seat.group,
@@ -107,6 +111,7 @@ for (const level of LEVELS) {
       expect(lo[2]).toBeLessThan(0);
       expect(hi[2]).toBeGreaterThan(2.1);
       const input = {
+        tonnage: TONNAGE,
         assetId: record.modelId,
         level,
         bodySurfaces: print[level].strip.surfaces,

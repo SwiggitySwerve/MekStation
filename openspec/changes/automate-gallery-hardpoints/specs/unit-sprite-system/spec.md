@@ -70,7 +70,7 @@ The command SHALL exercise the real custom assembler with canonical stock loadou
 #### Scenario: Angled launcher or gun
 
 - **WHEN** the print provides a measurable launcher face or gun bore on both detail levels
-- **THEN** the replacement SHALL use the measured local orientation, contact and depth and the report SHALL expose yaw, pitch, roll and the fitted dimensions
+- **THEN** the replacement SHALL use the measured local orientation and contact at the one size of its weapon and the mech's weight class, keeping the measured muzzle plane only for a gun alone on a seat whose barrel was measured, and the report SHALL expose yaw, pitch, roll and the fitted dimensions
 - **AND** estimated axes, unmatched sockets and changes to a depicted weapon's housing or reach SHALL be flagged for visual review
 
 #### Scenario: Fast comparison of a stock fit
@@ -82,15 +82,15 @@ The command SHALL exercise the real custom assembler with canonical stock loadou
 #### Scenario: Reviewed child poses and adjacent sockets
 
 - **WHEN** a custom loadout matches one unambiguous reviewed bracket layout
-- **THEN** the generator SHALL preserve its child positions, local directions and scale relative to the primary socket
-- **AND** wide replacements fitted to adjacent parallel plugs SHALL respect their transverse spacing without shortening their reach or moving the plugs
+- **THEN** the generator SHALL preserve its child positions and local directions relative to the primary socket
+- **AND** replacements on adjacent plugs SHALL keep their one size and the plugs SHALL NOT move; a contact between them SHALL be reported, not removed by narrowing a gun
 - **AND** the generator SHALL preserve prior hardpoint data and stock approvals
 
 #### Scenario: Launcher plate and drilled direction differ
 
 - **WHEN** the available meshes establish that a sloping plate has forward-facing bores
 - **THEN** the fit SHALL preserve the housing orientation and use the measured firing direction through the recess
-- **AND** a replacement SHALL respect the usable area beneath tabs and shields, preserve its opening count and retain any prescribed grid for the location
+- **AND** a replacement SHALL preserve its opening count and any prescribed grid for the location at the one tube size, spreading past a printed bay that is too small for it
 
 #### Scenario: Detachable wrist tools and alternate supports
 

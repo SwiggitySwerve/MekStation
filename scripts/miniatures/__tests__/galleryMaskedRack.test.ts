@@ -38,6 +38,10 @@ import { wellGraph } from '../gallery/stripWells';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -54,7 +58,7 @@ function shoulderRows(
 ) {
   const original = invertFrame(lip.frame);
   const mouths = (style: ModuleStyle) => {
-    const [parts] = seatHardware(seat, [style], level).weapons;
+    const [parts] = seatHardware(seat, [style], level, SIZING).weapons;
     const mesh = stripMesh(
       parts.filter((p) => p.material === M.Weapon),
       G.Upper,
@@ -111,7 +115,7 @@ function shoulderRows(
   // The shield's highest point is 0.11967 model units behind the
   // replacement lip. The dark ends must clear it even on the larger grid.
   for (const style of ['missile.mrm.s3.r30', 'missile.mrm.s3.r40'] as const) {
-    const [parts] = seatHardware(seat, [style], level).weapons;
+    const [parts] = seatHardware(seat, [style], level, SIZING).weapons;
     const frame = stripMesh(
       parts.filter((p) => p.material === M.Frame),
       G.Upper,

@@ -1,0 +1,194 @@
+/**
+ * Connection points measured per body, one committed file per mech in
+ * `points/<body>.json`: extra seats, and corrected positions of ordinary
+ * seats. A file applies only to the body surfaces it was measured on.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+
+import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type {
+  IChassisHardpointTable,
+  IHardpoint,
+  ISeatAnchor,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
+export const POINTS_DIR = join(__dirname, 'points');
+
+/** Seat fields measured at one place. A moved seat keeps one only if the
+ * points file carries it for the new place. */
+const MEASURED = [
+  'barrelFit',
+  'podFace',
+  'saddle',
+  'coverPlate',
+  'muzzle',
+  'collarFront',
+] as const;
+/** What an extra seat is made of; anything else was never measured. */
+const EXTRA_KEYS = [
+  'id',
+  'section',
+  'location',
+  'facing',
+  'group',
+  'anchor',
+  'extraPoint',
+  'existing',
+  'origins',
+] as const;
+const NEAR = 0.02;
+
+type Origins = NonNullable<ISeatAnchor['origins']>;
+
+export interface ISeatPoint extends Omit<IHardpoint, 'moved' | 'anchor'> {
+  readonly anchor: ISeatAnchor;
+  /** True on a seat the body already has. */
+  readonly existing?: boolean;
+  readonly origins?: Origins;
+  readonly moved?: { readonly from: readonly number[]; readonly why: string };
+}
+
+export interface IPointsFile {
+  readonly body: string;
+  readonly surfaceHash: Readonly<Partial<Record<MountLevel, string>>>;
+  readonly seats: readonly ISeatPoint[];
+}
+
+export function readPointsFile(
+  body: string,
+  directory = POINTS_DIR,
+): IPointsFile | undefined {
+  const file = join(directory, body + '.json');
+  if (!existsSync(file)) return;
+  return JSON.parse(readFileSync(file, 'utf8')) as IPointsFile;
+}
+
+const near = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= NEAR);
+
+/** Throws when the file was measured on other surfaces than these. */
+export function checkPointsSurface(
+  file: IPointsFile,
+  body: string,
+  hashes: Readonly<Partial<Record<MountLevel, string>>>,
+): void {
+  if (file.body !== body)
+    throw Error(`Points file of ${file.body} used on ${body}`);
+  for (const [level, hash] of Object.entries(hashes))
+    if (file.surfaceHash?.[level as MountLevel] !== hash)
+      throw Error(
+        `Stale points file for ${body}: the ${level} surface is ${hash}`,
+      );
+}
+
+function moveSeat(
+  seat: IHardpoint,
+  point: ISeatPoint,
+  level: MountLevel | undefined,
+  where: string,
+): IHardpoint {
+  if (seat.anchor.kind !== 'seat') throw Error(where + 'has no seat anchor');
+  for (const [key, value] of Object.entries(point)) {
+    if (['anchor', 'existing', 'origins', 'moved'].includes(key)) continue;
+    if (point.moved && (MEASURED as readonly string[]).includes(key)) continue;
+    if (!isDeepStrictEqual(value, seat[key as keyof IHardpoint]))
+      throw Error(where + key + ' differs from the seat of the body');
+  }
+  const { rest } = seat.anchor;
+  const next = point.anchor.rest;
+  const origin = (level && point.origins?.[level]) || next.origin;
+  const turned = !near(next.forward, rest.forward) || !near(next.up, rest.up);
+  if (!point.moved) {
+    if (turned || !near(origin, rest.origin))
+      throw Error(where + 'is in another place without "moved"');
+    return seat;
+  }
+  // `from` names the studio seat; the board seat lies a little elsewhere.
+  if (level !== 'board' && !near(point.moved.from, rest.origin))
+    throw Error(
+      `${where}moved from ${point.moved.from.join(', ')}, but the seat is at ${rest.origin.join(', ')}`,
+    );
+  const kept = Object.fromEntries(
+    MEASURED.filter((key) => point[key] !== undefined).map((key) => [
+      key,
+      point[key],
+    ]),
+  );
+  const stays = Object.fromEntries(
+    Object.entries(seat).filter(
+      ([key]) => !(MEASURED as readonly string[]).includes(key),
+    ),
+  ) as unknown as IHardpoint;
+  return {
+    ...stays,
+    ...kept,
+    anchor: {
+      ...seat.anchor,
+      // Guns ignore the seat scale; covers and layouts keep their size.
+      rest: {
+        origin,
+        forward: next.forward,
+        up: next.up,
+        scale: rest.scale,
+      },
+      ...(!level && point.origins ? { origins: point.origins } : {}),
+    },
+    moved: { from: rest.origin, why: point.moved.why, was: seat },
+  };
+}
+
+/** The table with the file's extra seats and corrected positions. `level` is
+ * set where each detail level has its own table. */
+export function mergePoints<T extends IChassisHardpointTable>(
+  table: T,
+  file: IPointsFile,
+  level?: MountLevel,
+): T {
+  const seats = new Map(table.hardpoints.map((seat) => [seat.id, seat]));
+  const seen = new Set<string>();
+  for (const point of file.seats) {
+    const where = `${file.body} seat ${point.id}: `;
+    if (seen.has(point.id)) throw Error(where + 'named twice');
+    seen.add(point.id);
+    const seat = seats.get(point.id);
+    if (!point.extraPoint) {
+      if (!seat) throw Error(where + 'the body has no such seat');
+      seats.set(point.id, moveSeat(seat, point, level, where));
+      continue;
+    }
+    if (seat) throw Error(where + 'an extra point needs a new id');
+    const unknown = Object.keys(point).filter(
+      (key) => !(EXTRA_KEYS as readonly string[]).includes(key),
+    );
+    if (unknown.length)
+      throw Error(where + 'an extra point must not carry ' + unknown.join());
+    if (point.anchor.rest.scale !== 1)
+      throw Error(where + 'an extra point has scale 1');
+    const origin = level && point.origins?.[level];
+    const { existing: _, origins, ...extra } = point;
+    seats.set(point.id, {
+      ...(extra as IHardpoint),
+      anchor: {
+        ...point.anchor,
+        rest: { ...point.anchor.rest, ...(origin ? { origin } : {}) },
+        ...(!level && origins ? { origins } : {}),
+      },
+    });
+  }
+  return { ...table, hardpoints: [...seats.values()] };
+}
+
+/** Seats a table holds somewhere else than the body was fitted. */
+export function movedSeats(table: IChassisHardpointTable): string[] {
+  const at = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(', ');
+  return table.hardpoints.flatMap((seat) =>
+    seat.moved && seat.anchor.kind === 'seat'
+      ? [
+          `${table.chassisId} ${seat.id}: moved from ${at(seat.moved.from)} to ${at(seat.anchor.rest.origin)}`,
+        ]
+      : [],
+  );
+}

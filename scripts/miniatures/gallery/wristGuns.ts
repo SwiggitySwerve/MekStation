@@ -4,19 +4,10 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
-import { isBellNozzle } from '@/components/gameplay/miniatureAssets/fitBarrel';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import {
-  MODULE_STYLES,
-  type ModuleStyle,
-} from '@/components/gameplay/miniatureAssets/weapons/styles';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
-import { MIN_HOUSING_SCALE } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
-import {
-  HardpointFacing,
-  type ISeatHardpoint,
-} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
@@ -26,7 +17,6 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { fitBlankShoulders } from './blankShoulders';
 import type { fitShoulderBrackets } from './shoulderBrackets';
 
-import { crosses, meshTree } from '../mounts/checks';
 import { armNeighbors, supportedShoulder } from './armLinks';
 import { matchesBarrel } from './barrels';
 import { armShellCut } from './clawArms';
@@ -96,49 +86,10 @@ function traceArm(mesh: IStripMesh, surfaces: Input['surfaces'], sign: number) {
   return { fist, reach, whole, housing, core };
 }
 
-/** Narrow only those bells which actually cross a digit or the palm.
- * Keep the measured axis, heel, tip and original stock profile. */
-function fitNozzles(
-  seat: ISeatHardpoint,
-  level: MountLevel,
-  stock: ModuleStyle,
-  hand: ReturnType<typeof fragmentTree>,
-  support: ReturnType<typeof fragmentTree>,
-) {
-  const fit = seat.barrelFit;
-  if (!fit || fit.housingScale || fit.rim || seat.weaponLayouts) return seat;
-  const gun = (s: ISeatHardpoint, style: ModuleStyle) =>
-    meshTree(seatHardware(s, [style], level).weapons[0]);
-  const housingStyles = MODULE_STYLES.filter(
-    (style) =>
-      style !== stock && isBellNozzle(style) && crosses(hand, gun(seat, style)),
-  );
-  if (!housingStyles.length) return seat;
-  // Try the least reduction first and check the actual projected mesh
-  // at every step. A floating nozzle is never a valid clearance fix.
-  for (
-    let housingScale = 1 - 1 / 32;
-    housingScale >= MIN_HOUSING_SCALE;
-    housingScale -= 1 / 32
-  ) {
-    const candidate = {
-      ...seat,
-      barrelFit: { ...fit, housingScale, housingStyles },
-    };
-    if (
-      housingStyles.every((style) => {
-        const mesh = gun(candidate, style);
-        return !crosses(hand, mesh) && crosses(support, mesh);
-      })
-    )
-      return candidate;
-  }
-  return seat;
-}
-
 export function fitWristGuns(
   { surfaces, geometry, cuts, paired, stock }: Input,
   level: MountLevel,
+  sizing: IGunSizing,
   warnings: string[],
 ): ReturnType<typeof fitBlankShoulders> {
   const { configuration, sections } = geometry;
@@ -209,6 +160,7 @@ export function fitWristGuns(
     mesh,
     surfaces,
     level,
+    sizing,
     hand: palm,
     support,
     plate: plate.id,
@@ -223,7 +175,7 @@ export function fitWristGuns(
         seat.facing === HardpointFacing.FRONT &&
         seat.section === forearm &&
         matchesBarrel(seat, axis)
-          ? clearWrist(fitNozzles(seat, level, style, palm, support), wrist)
+          ? clearWrist(seat, wrist)
           : seat,
       ),
   };

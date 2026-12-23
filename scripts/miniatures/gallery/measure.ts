@@ -10,6 +10,7 @@ import {
   assembleCustomMount,
   type ICustomWeaponPlacement,
 } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { withCoverPlates } from '@/components/gameplay/miniatureAssets/coverPlate';
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -34,6 +35,11 @@ import type { IGalleryJob } from './inputs';
 import type { IArtistStock } from './stockPieces';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
+import {
+  checkPointsSurface,
+  mergePoints,
+  readPointsFile,
+} from '../mounts/points';
 import { fitArcherHeadRearSeat } from './archerHeadRearSeat';
 import { fitArcherSecondarySeat } from './archerSecondarySeats';
 import { fitArmPlug } from './armPlug';
@@ -44,12 +50,10 @@ import { fitBaySideRails } from './baySideRails';
 import { fitBladeArm } from './bladeArm';
 import { fitBlankShoulders } from './blankShoulders';
 import { fitCabLasers } from './cabLasers';
-import { fitCenterLensRim, type ICenterLens } from './centerLens';
 import { fitCheekBank, type ICheekBank } from './cheekBank';
 import { fitChestCollars, type IChestCollars } from './chestCollars';
 import { fitChestDoors } from './chestDoors';
 import { fitClawArms } from './clawArms';
-import { refineGunClearance } from './clearanceFit';
 import { fitClintLaser } from './clintOutlets';
 import { registerTorsoCollars } from './collarBounds';
 import { galleryCutPlan } from './cuts';
@@ -97,7 +101,6 @@ import { fitShinPlates } from './shinPlates';
 import { fitShoulderBrackets } from './shoulderBrackets';
 import { refineSocketContacts } from './socketContacts';
 import { addSocketSeats } from './sockets';
-import { fitSteppedRims } from './steppedForearm';
 import { fitToolSaddles } from './toolSaddles';
 import { fitTreadSeats } from './treadSeats';
 import { fitTripodSeats } from './tripodSeats';
@@ -114,8 +117,6 @@ interface IMeasureInput extends IStockLoadouts {
   readonly assassinPods?: readonly IAssassinPod[];
   readonly armOptic?: IArmOptic;
   readonly bank?: ICheekBank;
-  readonly centerLens?: ICenterLens;
-  readonly steppedBoard?: readonly IMiniatureSurface[];
 }
 
 interface IMeasuredLevel {
@@ -186,6 +187,7 @@ export async function measureLevel(
 ): Promise<IMeasuredLevel> {
   const { body, asset, geometry, stockId, loadouts } = input;
   const { configuration, sections, rigid, rearLocations } = geometry;
+  const sizing = { tonnage: body.tonnage, chassisId: asset.id };
   if (
     original.some((s) => s.group === G.Upper) === rigid ||
     !original.some((s) => s.group === G.Lower)
@@ -234,7 +236,7 @@ export async function measureLevel(
   const limbs = clearArmShards(surfaces, hips, configuration, paired);
   const quad = registerQuadRackDamage(surfaces, limbs, paired, configuration);
   const celerity = !paired.length
-    ? fitCelerityCuts(asset, surfaces, quad, geometry, level)
+    ? fitCelerityCuts(asset, surfaces, quad, geometry, level, sizing)
     : undefined;
   const racks = registerRaisedRacks(
     surfaces,
@@ -272,6 +274,7 @@ export async function measureLevel(
     fitWristGuns(
       { surfaces, geometry, cuts: handCuts, paired, stock, reference },
       level,
+      sizing,
       fittingWarnings,
     ) ??
     fitArmRail(
@@ -359,6 +362,7 @@ export async function measureLevel(
     geometry,
     cuts,
     level,
+    sizing,
   });
   const brackets = {
     surfaces,
@@ -404,7 +408,7 @@ export async function measureLevel(
     {
       ...mounts,
       cuts: sectionCuts,
-      seats: fitCabLasers({ ...mounts, seats: banks }, level),
+      seats: fitCabLasers({ ...mounts, seats: banks }, level, sizing),
     },
     loadouts,
   );
@@ -446,34 +450,25 @@ export async function measureLevel(
         : m,
     );
   const rows = [probe, custom, ...loadouts];
-  const stepped = fitSteppedRims(
-    trial,
-    paired,
-    rows,
-    surfaces,
-    level,
-    input.steppedBoard,
-  );
-  const positionedTable = fitCenterLensRim(
-    stepped,
-    input.centerLens,
-    surfaces,
-    level,
-    reference,
-  );
   const fitBores = (s: ISeatHardpoint) => fitBoreLimits(s, surfaces, level);
   const initial = {
-    ...positionedTable,
+    ...trial,
     hardpoints: fitRaisedArmClearance(
-      positionedTable,
+      trial,
       surfaces,
       level,
+      sizing,
       fittingWarnings,
       loadouts,
       reference,
     ).map(fitBores),
   };
-  const verifier = createGalleryVerifier(surfaces, initial, level);
+  const verifier = createGalleryVerifier(
+    surfaces,
+    initial,
+    level,
+    body.tonnage,
+  );
   const alternatives = (placed: readonly ISeatHardpoint[], id: string) =>
     alternativeGallerySeats(
       surfaces,
@@ -487,7 +482,12 @@ export async function measureLevel(
     );
   const fit = refineSeats(initial, rows, verifier.checkLoadout, alternatives);
   let scene: ISeatScene | undefined;
-  const source = { assetId: asset.id, level, bodySurfaces: surfaces };
+  const source = {
+    assetId: asset.id,
+    level,
+    bodySurfaces: surfaces,
+    tonnage: body.tonnage,
+  };
   const stockOn = (table: GalleryTable) =>
     assembleCustomMount({ ...source, table, loadout: stock });
   const contacts = {
@@ -522,19 +522,12 @@ export async function measureLevel(
       ),
     { ...contacts, samples },
   );
-  const cleared = refineGunClearance(
-    supported,
-    rows,
-    verifier,
-    surfaces,
-    level,
-  );
   const {
     table: seated,
     moved,
     issues: [probeIssues, customIssues, ...stockIssues],
     sectionIssues: fittedIssues,
-  } = refineSocketContacts(cleared, rows, verifier, {
+  } = refineSocketContacts(supported, rows, verifier, {
     ...contacts,
     samples: (seat) => samples(seat, true),
     alternatives,
@@ -545,13 +538,40 @@ export async function measureLevel(
       );
     },
   });
-  const { table, sectionIssues, adjustedCuts } = finalizeLimbCuts(
+  const {
+    table: finalized,
+    sectionIssues,
+    adjustedCuts,
+  } = finalizeLimbCuts(
     seated,
     surfaces,
     fittedIssues,
     fittedSections,
     verifier.checkSections,
   );
+  // Only now close the Orion's flank windows, so that no seat or socket is
+  // fitted against a face the artist did not sculpt. The stock, custom and
+  // damaged assemblies, the sheet and the recorded hash use the closed body.
+  // The probe, custom, stock and section checks above ran on the open one;
+  // galleryOrionFlankFaces.test.ts repeats them all on the closed
+  // body. Every other model gets back the array it gave.
+  const closed = closeOrionFlanks(
+    asset.id,
+    surfaces,
+    finalized.sectionCuts ?? [],
+  );
+  // The mech's measured connection points, then the cut faces its guns cover.
+  const points = readPointsFile(asset.id);
+  if (points)
+    checkPointsSurface(points, asset.id, { [level]: surfaceDigest(closed) });
+  const table = withCoverPlates(
+    points ? mergePoints(finalized, points, level) : finalized,
+    closed,
+  );
+  if (points) {
+    const merged = createGalleryVerifier(surfaces, table, level, body.tonnage);
+    loadouts.forEach((row, i) => (stockIssues[i] = merged.checkLoadout(row)));
+  }
   const issues = hardpointTableErrors(table);
   for (const mount of probe) {
     const facing = mount.isRearMounted
@@ -564,13 +584,6 @@ export async function measureLevel(
     )
       issues.push('seat-missing:' + mount.instanceId);
   }
-  // Only now close the Orion's flank windows, so that no seat or socket is
-  // fitted against a face the artist did not sculpt. The stock, custom and
-  // damaged assemblies, the sheet and the recorded hash use the closed body.
-  // The probe, custom, stock and section checks above ran on the open one;
-  // galleryOrionFlankFaces.test.ts repeats them all on the closed
-  // body. Every other model gets back the array it gave.
-  const closed = closeOrionFlanks(asset.id, surfaces, table.sectionCuts ?? []);
   const base = { ...source, bodySurfaces: closed, table };
   const { stockFit, artistStock, grip, evidence } = measureStock(input, {
     level,

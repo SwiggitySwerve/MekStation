@@ -14,7 +14,7 @@ import type { ModuleStyle } from './styles';
 import { HEEL_INSET, type IPodFace } from '../../miniatureHierarchy/hardpoints';
 import { BodyRegion } from './layout';
 import { profileLayout } from './podProfile';
-import { CELL_DEPTH, cellBoreRadius } from './racks';
+import { CELL_DEPTH, cellBoreRadius, MIN_PITCH } from './rackCells';
 
 type Layout = ReturnType<typeof profileLayout>;
 
@@ -27,6 +27,29 @@ interface IPodCellGeometry {
   readonly recess: number;
   /** Clear width of the first tube, as `cells` draws it. */
   readonly mouth: number;
+}
+
+/** Tubes of the table size on the reviewed tube centers. Centers closer than
+ * the table allows spread about their middle, past the bay if need be. */
+function tubeGrid(cells: Layout['cells'], tube: number) {
+  let pitch = Infinity;
+  for (const [i, a] of cells.entries())
+    for (const b of cells.slice(i + 1))
+      pitch = Math.min(pitch, Math.hypot(a.x - b.x, a.z - b.z));
+  const spread = Math.max(1, tube / MIN_PITCH / pitch);
+  const middle = (axis: 'x' | 'z') =>
+    cells.reduce((sum, cell) => sum + cell[axis], 0) / cells.length;
+  const [x, z] = [middle('x'), middle('z')];
+  return {
+    grid: cells.map((cell) => ({
+      ...cell,
+      x: x + (cell.x - x) * spread,
+      z: z + (cell.z - z) * spread,
+    })),
+    radius: tube / 2,
+    // The default steel lip of a tube this wide, inside the tube spacing.
+    diameter: Math.min(tube / 0.788, pitch * spread),
+  };
 }
 
 export function launcherRegion(location: MechLocation): BodyRegion {
@@ -42,18 +65,24 @@ export function podCellGeometry(
   coverDepth: number,
   style: ModuleStyle,
   region: BodyRegion,
+  tube?: number,
 ): IPodCellGeometry | undefined {
   if (!pod.profile) return;
-  const { plate, cells: grid } = profileLayout(pod.profile, style, region);
-  if (!grid.length) return;
-  const measured =
-    plate.wells?.length === grid.length ? plate.wells : undefined;
+  const { plate, cells: fitted } = profileLayout(pod.profile, style, region);
+  if (!fitted.length) return;
+  const table = tube === undefined ? undefined : tubeGrid(fitted, tube);
+  const grid = table?.grid ?? fitted;
+  const measured = table
+    ? grid.map((well) => ({ ...well, radius: table.radius }))
+    : plate.wells?.length === grid.length
+      ? plate.wells
+      : undefined;
   const flat = !plate.ramp && !grid.some((well) => well.extension);
-  const span = grid[0].radius * 2;
+  const span = table?.diameter ?? grid[0].radius * 2;
   const depthLimit = Math.min(span, coverDepth * 1.9);
   // A shallow, flat insert may still span full-size printed bores. Shorten
   // its sleeves along the axis while preserving the lip and support plane.
-  const diameter = measured && flat ? span : depthLimit;
+  const diameter = table?.diameter ?? (measured && flat ? span : depthLimit);
   const recessRatio = 0.4;
   const nominal = depthLimit * recessRatio;
   const sleeveDepth = diameter * recessRatio;

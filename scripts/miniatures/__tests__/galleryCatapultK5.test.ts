@@ -29,6 +29,10 @@ import {
   vertices,
 } from './catapult.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -101,7 +105,7 @@ describeWithModels('K5 artist carrier', () => {
         expect(fit.height).toBeCloseTo(9.6, 1);
         expect(fit.front - HEEL_INSET).toBeCloseTo(0.7, 2);
         expect(seat.anchor.rest.forward[2]).toBeCloseTo(0.00066, 4);
-        const { mouths } = hardware(seat, [style], level);
+        const { mouths } = hardware(seat, [style], level, SIZING);
         expect(mouths).toHaveLength(30);
         const local = invertFrame(seat.anchor.rest);
         const cells = mouths!.map((m) => {
@@ -130,7 +134,14 @@ describeWithModels('K5 artist carrier', () => {
         instanceId: 'lrm-' + location,
         isRearMounted: false,
       }));
-      const input = { table, level, bodySurfaces: body, assetId: id, loadout };
+      const input = {
+        tonnage: TONNAGE,
+        table,
+        level,
+        bodySurfaces: body,
+        assetId: id,
+        loadout,
+      };
       const swapped = assembleCustomMount(input, hardware);
       expect(swapped.placements.map((p) => p.style)).toEqual([
         'missile.lrm.s3.r20',
@@ -138,7 +149,12 @@ describeWithModels('K5 artist carrier', () => {
       ]);
       for (const { seat, style } of pieces) {
         if (style !== 'missile.mrm.s3.r30') continue;
-        const { weapons } = hardware(seat, ['missile.lrm.s3.r20'], level);
+        const { weapons } = hardware(
+          seat,
+          ['missile.lrm.s3.r20'],
+          level,
+          SIZING,
+        );
         const mesh = stripMesh(weapons.flat(), G.Upper);
         const faces = mesh.shells.flatMap((s) =>
           barrelFaces(mesh, { kind: 'shell', shell: s.id }, 1),

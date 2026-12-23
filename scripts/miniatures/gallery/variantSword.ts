@@ -112,6 +112,7 @@ function fitLevel(
   instanceId: string,
   roster: IGalleryRoster,
   directory: string,
+  tonnage: number,
 ) {
   const { donor, pose, carrier: asset } = pair;
   if (
@@ -150,7 +151,14 @@ function fitLevel(
   if (hardpointTableErrors(table).length) return;
   const assembly = heldAssembly(held, table, body);
   if (!(assembly.continuousGap > 0)) return;
-  const check = createGalleryVerifier(body, table, level, undefined, assembly);
+  const check = createGalleryVerifier(
+    body,
+    table,
+    level,
+    tonnage,
+    undefined,
+    assembly,
+  );
   if (
     check.checkLoadout(fitted.loadout).length ||
     check.checkLoadout([]).length ||
@@ -163,6 +171,7 @@ function fitLevel(
     table,
     level,
     loadout: fitted.loadout,
+    tonnage,
   });
   const proof = {
     source: {
@@ -243,6 +252,7 @@ export function fitVariantSword(
       swords[0].instanceId,
       roster,
       directory,
+      body.tonnage,
     );
   const studio = run(MountLevel.Studio, high),
     board = studio && run(MountLevel.Board, low);

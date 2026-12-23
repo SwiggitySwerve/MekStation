@@ -27,6 +27,9 @@ import {
   galleryPrintFixture,
 } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -111,6 +114,7 @@ itWithModels(
         openings: 1,
       });
       const current = {
+        tonnage: TONNAGE,
         assetId: asset.id,
         level,
         bodySurfaces: surfaces,
@@ -249,7 +253,13 @@ itWithModels(
     const before = seatContact(shin(studio.record)),
       anchor = seatContact(shin(board.record));
     expect(distance(before, anchor)).toBeGreaterThan(1);
-    const result = registerPreviewContacts(geometry, loadouts, studio, board);
+    const result = registerPreviewContacts(
+      geometry,
+      loadouts,
+      studio,
+      board,
+      TONNAGE,
+    );
     expect(result.details.filter((d) => d.issue)).toEqual([]);
     expect(shin(result.levels.board)).toEqual(shin(board.record));
     const p = seatContact(shin(result.levels.studio));
@@ -301,7 +311,13 @@ itWithModels(
         grip: { ...grip, attach: omit },
       },
     ]) {
-      const result = registerPreviewContacts(geometry, loadouts, unsafe, board);
+      const result = registerPreviewContacts(
+        geometry,
+        loadouts,
+        unsafe,
+        board,
+        TONNAGE,
+      );
       expect(result.levels.studio).toBe(unsafe.record);
       expect(result.levels.board).toBe(board.record);
       expect(result.details.find((d) => d.id === 'll-front')?.issue).toBe(

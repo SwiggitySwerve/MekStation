@@ -17,6 +17,10 @@ import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 60;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -50,7 +54,13 @@ itWithModels(
       const { table, customLoadout, stockPlacements } = record.levels[level];
       const bodySurfaces = pick[level].strip.surfaces;
       const hull = meshTree(bodySurfaces);
-      const base = { table, bodySurfaces, assetId: record.modelId, level };
+      const base = {
+        tonnage: TONNAGE,
+        table,
+        bodySurfaces,
+        assetId: record.modelId,
+        level,
+      };
       expect(stockPlacements.map((p) => p.hardpointId)).toEqual([
         'lt-front',
         'lt-front-2',
@@ -97,7 +107,7 @@ itWithModels(
           const request = alt.placements.find(
             (p) => p.hardpointId === seat.id,
           )!;
-          const mounted = seatHardware(seat, [request.style], level);
+          const mounted = seatHardware(seat, [request.style], level, SIZING);
           const rail = meshTree(mounted.supports),
             rack = meshTree(mounted.weapons[0]);
           expect(crosses(rail, hull)).toBe(true);
@@ -107,7 +117,7 @@ itWithModels(
           expect(rack.box.max.x - rack.box.min.x).toBeGreaterThan(width * 0.75);
           expect(rack.box.max.x - rack.box.min.x).toBeLessThan(width);
           if (request.hardpointId === custom.hardpointId) {
-            const gun = seatHardware(seat, [custom.style], level);
+            const gun = seatHardware(seat, [custom.style], level, SIZING);
             const mesh = meshTree(gun.weapons[0]);
             expect(crosses(mesh, meshTree(gun.supports))).toBe(true);
             expect(crosses(mesh, hull)).toBe(false);

@@ -4,6 +4,7 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import {
@@ -145,6 +146,7 @@ function clearArmRacks(
   seat: ISeatHardpoint,
   body: readonly IMiniatureSurface[],
   level: MountLevel,
+  sizing: IGunSizing,
   warnings: string[],
   loadouts: readonly Loadout[],
   reference?: readonly ISeatHardpoint[],
@@ -177,7 +179,7 @@ function clearArmRacks(
     sectionSubtree(seat.section, table.configuration),
     table.sectionCuts,
   ).surfaces;
-  const verifier = createClearanceCheck(body, level);
+  const verifier = createClearanceCheck(body, level, sizing);
   const layouts: IWeaponLayout[] = [];
   const original = seat.anchor.rest;
   const prior = reference?.find((s) => s.id === seat.id)?.weaponLayouts;
@@ -194,7 +196,7 @@ function clearArmRacks(
       supportedDrop(
         seat,
         style,
-        { mesh, plate, level },
+        { mesh, plate, level, sizing },
         verifier,
         (rest) => blocked(body, rest, true) === false,
         target,
@@ -209,6 +211,7 @@ export function fitRaisedArmClearance(
   table: GalleryTable,
   body: readonly IMiniatureSurface[],
   level: MountLevel,
+  sizing: IGunSizing,
   warnings: string[],
   loadouts: readonly Loadout[] = [],
   reference?: readonly ISeatHardpoint[],
@@ -220,6 +223,7 @@ export function fitRaisedArmClearance(
         seat,
         body,
         level,
+        sizing,
         warnings,
         loadouts,
         reference,
@@ -233,7 +237,7 @@ export function fitRaisedArmClearance(
       table.sectionCuts,
     ).surfaces;
     const support = meshTree(without);
-    const verifier = createClearanceCheck(body, level);
+    const verifier = createClearanceCheck(body, level, sizing);
     const layouts: IWeaponLayout[] = [];
     const rest = seat.anchor.rest;
     for (const style of MODULE_STYLES.filter(isLauncherStyle)) {

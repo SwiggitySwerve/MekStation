@@ -165,17 +165,18 @@ export function marauderHardware(
     { ...left, anchor: { ...left.anchor, rest: frame } },
     [rack],
     level,
+    { tonnage: input.tonnage, chassisId: table.chassisId },
   );
   const { lo, hi } = groupBounds(fitted.weapons[0], left.group);
   if (!inBounds(...lo, pair.bounds) || !inBounds(...hi, pair.bounds)) return;
-  return (seat, styles, detail) => {
+  return (seat, styles, detail, sizing) => {
     if (
       seat !== left ||
       detail !== level ||
       styles.length !== 1 ||
       styles[0] !== rack
     )
-      return seatHardware(seat, styles, detail);
+      return seatHardware(seat, styles, detail, sizing);
     return { ...fitted, slotFrames: [frame] };
   };
 }

@@ -7,6 +7,7 @@ import { Ray, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
@@ -171,11 +172,13 @@ function checkSeat(
   hull: Tree,
   other: Tree,
   resolveHardware: IArtistStock['hardware'],
+  sizing: IGunSizing,
 ): ICheckedSeat {
   const { supports, weapons, slotFrames, mouths } = resolveHardware(
     seat,
     styles,
     level,
+    sizing,
   );
   const issues: string[] = [];
   const braces: IPart[] = supports.map((s, i) => ({
@@ -240,6 +243,7 @@ function reaches(gear: ICheckedSeat, tree: Tree) {
 export type InspectSeat = (input: IHardware) => ICheckedSeat;
 export interface IClearanceCheck {
   readonly resolveHardware: IArtistStock['hardware'];
+  readonly sizing: IGunSizing;
   inspect: InspectSeat;
   check(
     hardware: readonly IHardware[],
@@ -251,6 +255,7 @@ export interface IClearanceCheck {
 export function createClearanceCheck(
   body: readonly IMiniatureSurface[],
   level: MountLevel,
+  sizing: IGunSizing,
   resolveHardware: IArtistStock['hardware'] = seatHardware,
 ): IClearanceCheck {
   const upper = body.filter((s) => s.group === G.Upper);
@@ -279,6 +284,7 @@ export function createClearanceCheck(
       high ? top : bottom,
       high ? bottom : top,
       resolveHardware,
+      sizing,
     );
     fits.set(key, result);
     return result;
@@ -356,5 +362,5 @@ export function createClearanceCheck(
     }
     return issues;
   }
-  return { check, inspect, resolveHardware };
+  return { check, inspect, resolveHardware, sizing };
 }

@@ -23,6 +23,10 @@ import { recoverStockPieces } from '../gallery/stockPieces';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { createClearanceCheck } from '../gallery/verifyClearance';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 50;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -70,6 +74,7 @@ itWithModels(
       const seat = table.hardpoints.find((s) => s.id === 'ct-front')!;
       const body = strip.surfaces;
       const input = {
+        tonnage: TONNAGE,
         asset: choice.asset,
         level,
         table,
@@ -96,7 +101,7 @@ itWithModels(
       const edits = new StripEdits(mesh);
       expect(edits.remove(roof.flatMap((s) => s.triangles))).toBe(true);
       expect(surfaceDigest(edits.removed(original))).toBe(piece.surfaceHash);
-      const hardware = stock.hardware(seat, [style], level);
+      const hardware = stock.hardware(seat, [style], level, SIZING);
       expect(surfaceDigest(hardware.weapons[0])).toBe(piece.surfaceHash);
       expect(hardware.mouths).toHaveLength(2);
       const local = invertFrame(root.axis!.frame);
@@ -111,11 +116,13 @@ itWithModels(
       const inspection = createClearanceCheck(
         body,
         level,
+        SIZING,
         stock.hardware,
       ).inspect({ seat, styles: [style] });
       expect(inspection.issues).toEqual([]);
       expect(inspection.parts[0].rays).toHaveLength(10);
       const source = {
+        tonnage: TONNAGE,
         assetId: choice.asset.id,
         level,
         bodySurfaces: body,
@@ -137,11 +144,11 @@ itWithModels(
           stock.hardware,
         ).placements,
       ).toEqual([]);
-      expect(stock.hardware(seat, ['laser.s2'], level)).toEqual(
-        seatHardware(seat, ['laser.s2'], level),
+      expect(stock.hardware(seat, ['laser.s2'], level, SIZING)).toEqual(
+        seatHardware(seat, ['laser.s2'], level, SIZING),
       );
       expect(
-        stock.hardware({ ...seat }, [style], level).mouths,
+        stock.hardware({ ...seat }, [style], level, SIZING).mouths,
       ).toBeUndefined();
       expect(
         recoverStockPieces({ ...input, stockId: other.stockId }),
