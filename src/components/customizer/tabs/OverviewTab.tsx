@@ -18,6 +18,7 @@ import { MECH_DESIGN_YEAR } from '@/unit-editor/unitTemplates';
 
 import type { OverviewBuildSummaryData } from './overview/useOverviewBuildSummary';
 
+import { DesignQuirksCard } from '../quirks/DesignQuirksCard';
 import { WithMechBuild } from '../shared/MechBuildContext';
 import { customizerStyles as cs } from '../styles';
 import { BuildSummaryCard } from './overview/BuildSummaryCard';
@@ -97,6 +98,8 @@ function OverviewContent({
         </div>
 
         <CrewCard readOnly={readOnly} className="min-w-0 @4xl:col-span-2" />
+
+        <DesignQuirksCard className="min-w-0 @4xl:col-span-2" />
 
         {readOnly && (
           <div className={`${cs.panel.notice} @4xl:col-span-2`}>
