@@ -249,11 +249,11 @@
   },
   "catapult-cplt-k3": {
     "byCut": [
-      414, 2886, 2966, 2296, 2403, 1113, 1246, 104, 232, 3990, 3866, 3540, 2342,
+      317, 2886, 2966, 2296, 2403, 1113, 1246, 104, 232, 3990, 3866, 3540, 2342,
       316, 933
     ],
     "byState": {
-      "head": 414,
+      "head": 317,
       "left-torso": 2886,
       "right-torso": 2966,
       "left-upper-arm": 2296,
@@ -276,16 +276,16 @@
       "right_leg": 3899,
       "left_arm+right_arm": 4822,
       "left_torso+right_torso": 5853,
-      "head+left_torso": 3300
+      "head+left_torso": 3203
     }
   },
   "atlas-r3": {
     "byCut": [
-      1192, 2836, 2810, 1665, 1677, 1140, 872, 484, 485, 3546, 3594, 2236, 2259,
+      816, 2836, 2810, 1665, 1677, 1140, 872, 484, 485, 3546, 3594, 2236, 2259,
       1298, 1340
     ],
     "byState": {
-      "head": 1192,
+      "head": 816,
       "left-torso": 2836,
       "right-torso": 2810,
       "left-upper-arm": 1665,
@@ -308,7 +308,7 @@
       "right_leg": 3594,
       "left_arm+right_arm": 3361,
       "left_torso+right_torso": 5646,
-      "head+left_torso": 4028
+      "head+left_torso": 3652
     }
   }
 }
