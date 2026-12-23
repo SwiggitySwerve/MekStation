@@ -3,6 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import type { IThresholds } from '@/pages-modules/simulation-viewer/AnalysisBugs';
 
 import { TabNavigation } from '@/components/simulation-viewer/TabNavigation';
+import { AnalysisBugs } from '@/pages-modules/simulation-viewer/AnalysisBugs';
+import { CampaignDashboard } from '@/pages-modules/simulation-viewer/CampaignDashboard';
+import { EncounterHistory } from '@/pages-modules/simulation-viewer/EncounterHistory';
 import {
   MOCK_ANOMALIES,
   MOCK_BATTLES,
@@ -10,10 +13,7 @@ import {
   MOCK_METRICS,
   MOCK_THRESHOLDS,
   MOCK_VIOLATIONS,
-} from '@/pages-modules/e2e/simulation-viewer.mock-data';
-import { AnalysisBugs } from '@/pages-modules/simulation-viewer/AnalysisBugs';
-import { CampaignDashboard } from '@/pages-modules/simulation-viewer/CampaignDashboard';
-import { EncounterHistory } from '@/pages-modules/simulation-viewer/EncounterHistory';
+} from '@/pages-modules/test-pages/simulation-viewer.mock-data';
 
 const isTestEnv =
   process.env.NODE_ENV === 'development' ||

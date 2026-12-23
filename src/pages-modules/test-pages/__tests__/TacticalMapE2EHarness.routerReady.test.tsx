@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 
 import { ELEVATION_BADGE_MIN_ZOOM } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.state';
 import { buildMapViewBox } from '@/components/gameplay/HexMapDisplay/useMapInteraction.camera';
-import TacticalMapE2EHarness from '@/pages-modules/e2e/TacticalMapE2EHarness';
+import TacticalMapE2EHarness from '@/pages-modules/test-pages/TacticalMapE2EHarness';
 import { tacticalMapLargeTopdownLegibilityRadius } from '@/testing/tactical-map.large-topdown-legibility-scenario';
 
 // The router a statically optimised page sees: an empty query until the URL

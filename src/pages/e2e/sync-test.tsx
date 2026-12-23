@@ -20,11 +20,11 @@ import {
   RoomControlsSection,
   SyncedItemsSection,
   type TestItem,
-} from '@/pages-modules/e2e/SyncTestPage.components';
+} from '@/pages-modules/test-pages/SyncTestPage.components';
 import {
   createSyncTestProviders,
   readSyncedTestItems,
-} from '@/pages-modules/e2e/syncTestPage.helpers';
+} from '@/pages-modules/test-pages/syncTestPage.helpers';
 
 const isTestEnv =
   process.env.NODE_ENV === 'development' ||

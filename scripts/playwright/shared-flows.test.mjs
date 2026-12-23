@@ -337,8 +337,8 @@ test('the tactical map harness frame and scenario switch select only the journey
   // tactical-command-journey loads the default /e2e/tactical-map scenario for
   // its Tabletop picks; the fixed smoke covers the harness's other scenarios.
   for (const file of [
-    'src/pages-modules/e2e/TacticalMapE2EHarness.tsx',
-    'src/pages-modules/e2e/tactical-map.e2e-harness-config.ts',
+    'src/pages-modules/test-pages/TacticalMapE2EHarness.tsx',
+    'src/pages-modules/test-pages/tactical-map.e2e-harness-config.ts',
     'packages/engine/src/testing/tactical-map.tabletop-urban-scenario.ts',
   ]) {
     assert.deepEqual(
@@ -352,8 +352,8 @@ test('the tactical map harness frame and scenario switch select only the journey
     );
   }
   for (const file of [
-    'src/pages-modules/e2e/__tests__/TacticalMapE2EHarness.layout.test.tsx',
-    'src/pages-modules/e2e/__tests__/tactical-map.tabletop-urban-scenario.test.ts',
+    'src/pages-modules/test-pages/__tests__/TacticalMapE2EHarness.layout.test.tsx',
+    'src/pages-modules/test-pages/__tests__/tactical-map.tabletop-urban-scenario.test.ts',
     'packages/engine/src/testing/__tests__/tactical-map.combat-scenarios.07-arcs.cases.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]).flows, [], file);

@@ -413,8 +413,8 @@
       "id": "tactical-map-harness",
       "owner": "C4",
       "paths": [
-        "src/pages-modules/e2e/TacticalMapE2EHarness.tsx",
-        "src/pages-modules/e2e/tactical-map.e2e-harness-config.ts",
+        "src/pages-modules/test-pages/TacticalMapE2EHarness.tsx",
+        "src/pages-modules/test-pages/tactical-map.e2e-harness-config.ts",
         "packages/engine/src/testing/tactical-map.tabletop-urban-scenario.ts"
       ],
       "specs": ["e2e/tactical-command-journey.spec.ts"],

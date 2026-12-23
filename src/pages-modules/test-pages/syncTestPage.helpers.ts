@@ -1,4 +1,4 @@
-import type { TestItem } from '@/pages-modules/e2e/SyncTestPage.components';
+import type { TestItem } from '@/pages-modules/test-pages/SyncTestPage.components';
 
 import {
   cancelMockReconnect,
