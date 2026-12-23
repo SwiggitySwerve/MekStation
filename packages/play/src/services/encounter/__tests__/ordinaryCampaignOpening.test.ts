@@ -5,6 +5,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { commitHouseRules } from '@/lib/campaign/authority/campaignRulesCommand';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
@@ -23,6 +25,7 @@ import {
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { installCatalogJsonReader } from '@/services/units/CanonicalUnitService';
 import { EncounterStatus } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import {
@@ -43,6 +46,12 @@ import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { buildGameConfigFromEncounter } from '../encounterToGameSession';
 
 withSoloDatabase();
+// A launch reads its units, so it needs the real catalog, as on the live server.
+beforeAll(() =>
+  installCatalogJsonReader(async (sitePath) =>
+    JSON.parse(await readFile(join(process.cwd(), 'public', sitePath), 'utf8')),
+  ),
+);
 
 const campaignId = 'ordinary-campaign';
 function record() {
