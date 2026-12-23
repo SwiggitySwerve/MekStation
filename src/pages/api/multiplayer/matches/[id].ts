@@ -4,6 +4,8 @@
  * `GET /api/multiplayer/matches/:id` — full metadata for the host and
  * seated human players only (the stored roster for pre-seat matches).
  * Discovery and joining use the public lobby/invite summaries instead.
+ * The host of a finished co-op mission also gets its outcome, which the
+ * campaign records (`coopMissionOutcomes.ts`).
  *
  * `DELETE /api/multiplayer/matches/:id` — host-only close. Wave 2
  * verifies the Ed25519 bearer token, then asserts the verified
@@ -17,8 +19,11 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
 import {
   noPerViewerRevealProjection,
   FOG_REFUSAL,
@@ -40,6 +45,7 @@ import { rejectMissingQueryString } from '@/pages-modules/api/routeHelpers';
 
 interface IGetMatchResponse {
   meta: IMatchMeta;
+  outcome?: ICombatOutcome;
 }
 
 interface IDeleteMatchResponse {
@@ -106,7 +112,11 @@ export default async function handler(
         res.status(403).json({ error: FOG_REFUSAL });
         return;
       }
-      res.status(200).json({ meta });
+      const outcome =
+        meta.hostPlayerId === auth.playerId
+          ? await readCoopMissionOutcome(store, meta)
+          : undefined;
+      res.status(200).json({ meta, ...(outcome ? { outcome } : {}) });
       return;
     } catch (e) {
       if (e instanceof MatchNotFoundError) {

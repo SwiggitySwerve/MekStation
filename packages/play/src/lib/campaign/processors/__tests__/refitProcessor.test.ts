@@ -6,12 +6,14 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder } from '@/types/campaign/Refit';
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { Money } from '@/types/campaign/Money';
 import { RefitClass } from '@/types/campaign/Refit';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -194,5 +196,77 @@ describe('refitProcessor', () => {
     const b = result.campaign.refitOrders?.find((o) => o.id === 'b');
     expect(b?.status).toBe('proposed');
     expect(b?.hoursCompleted).toBe(0);
+  });
+
+  it('cancels the open repair of a part the new design no longer has', () => {
+    const order = makeOrder({ estimatedHours: 8 });
+    const design = order.targetDesign!;
+    const component = (name: string) => ({
+      location: 'left_arm',
+      slot: 5,
+      componentType: 'weapon' as const,
+      name,
+      destroyedAt: 'match-1',
+    });
+    const ticket = (name: string, unitId = 'unit-1'): IRepairTicket => ({
+      ticketId: `${unitId}-${name}`,
+      unitId,
+      kind: 'component',
+      location: 'left_arm',
+      componentName: name,
+      expectedHours: 4,
+      partsRequired: [],
+      source: 'combat',
+      matchId: 'match-1',
+      createdAt: TEST_DATE.toISOString(),
+      status: 'parts-needed',
+    });
+    const result = refitProcessor.process(
+      {
+        ...makeCampaign([
+          {
+            ...order,
+            targetDesign: {
+              ...design,
+              parts: [
+                {
+                  location: 'left_arm',
+                  slotIndex: 6,
+                  componentType: 'weapon',
+                  componentName: 'Small Laser',
+                },
+              ],
+            },
+          },
+        ]),
+        unitCombatStates: {
+          'unit-1': {
+            ...createInitialCombatState({
+              unitId: 'unit-1',
+              armorPerLocation: {},
+              structurePerLocation: {},
+            }),
+            destroyedComponents: [
+              component('Medium Laser'),
+              component('Small Laser'),
+            ],
+          },
+        },
+        repairQueue: [
+          ticket('Medium Laser'),
+          ticket('Small Laser'),
+          ticket('Medium Laser', 'unit-2'),
+        ],
+      },
+      TEST_DATE,
+    );
+    expect(
+      result.campaign.unitCombatStates['unit-1'].destroyedComponents,
+    ).toEqual([component('Small Laser')]);
+    expect(result.campaign.repairQueue?.map(({ status }) => status)).toEqual([
+      'cancelled',
+      'parts-needed',
+      'parts-needed',
+    ]);
   });
 });
