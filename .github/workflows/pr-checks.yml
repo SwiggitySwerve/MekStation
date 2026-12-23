@@ -610,6 +610,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-pr-
 
+      # During the engine rework (config/jest/deferred-tests.js). Main pushes
+      # and the daily run skip this step, so they run every group.
+      - name: Leave slow unrelated test groups to main
+        if: ${{ github.event_name == 'pull_request' }}
+        run: node config/jest/deferred-tests.js >> "$GITHUB_ENV"
+
       - name: Run unit test shard
         run: >-
           node scripts/jest/cached-tests.js --project unit
