@@ -19,10 +19,7 @@ import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,
 } from '@/utils/gameplay/gameEvents';
-import {
-  declarePhysicalAttack,
-  lockAttack,
-} from '@/utils/gameplay/gameSession';
+import { lockAttack } from '@/utils/gameplay/gameSession';
 import {
   getActivePhaseUnitId,
   isActivationComplete,
@@ -34,18 +31,14 @@ import {
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
-import {
-  physicalAttackLimit,
-  isEarlyPhysical,
-  movementAttack,
-} from '@/utils/gameplay/physicalTiming';
+import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
+import { declareAIPhysicalAttack } from './aiPhysicalAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
-import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 
 export interface IInteractiveSessionAIContext {
   readonly side: GameSide;
@@ -185,17 +178,24 @@ type AttackChoiceContext = Pick<
   | 'grid'
 >;
 
-/** An AI proposal only. The caller still owns validation and commitment. */
+/**
+ * An AI proposal only. The caller still owns validation and commitment. A
+ * battle that cannot take a torso twist with the attack passes `canTwist`.
+ */
 export function chooseInteractiveWeaponAttack(
   context: AttackChoiceContext,
   unit: IUnitGameState,
+  { canTwist = true }: { readonly canTwist?: boolean } = {},
 ): IAttackEvent | null {
   const session = context.getSession();
-  const aiUnit = toAIUnitState(
-    unit,
-    context.weaponsByUnit.get(unit.id) ?? [],
-    context.gunneryByUnit.get(unit.id) ?? 4,
-  );
+  const aiUnit = {
+    ...toAIUnitState(
+      unit,
+      context.weaponsByUnit.get(unit.id) ?? [],
+      context.gunneryByUnit.get(unit.id) ?? 4,
+    ),
+    ...(canTwist ? {} : { torsoTwistRange: undefined }),
+  };
   const enemies = buildEnemyAIUnits(context, context.side);
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
@@ -280,46 +280,36 @@ function runInteractiveSessionPhysicalAI(
     }
     if (!canActInPhysicalAttack(session, unitId)) continue;
 
-    const weapons = context.weaponsByUnit.get(unitId) ?? [];
-    const gunnery = context.gunneryByUnit.get(unitId) ?? 4;
-    const aiUnit = toAIUnitState(unit, weapons, gunnery);
     const enemies = buildEnemyAIUnits(context, context.side);
-    let declarationCount = physicalAttackDeclarationsForTurn(
+    let declared = physicalAttackDeclarationsForTurn(
       session.events,
       session.currentState.turn,
       unitId,
-    ).length;
+    );
     const attackLimit = physicalAttackLimit(session.currentState, unit);
-    while (declarationCount < attackLimit) {
-      const physEvt = context.botPlayer.playPhysicalAttackPhase(
-        aiUnit,
+    while (declared.length < attackLimit) {
+      const next = declareAIPhysicalAttack({
+        ...context,
+        session,
+        unit,
         enemies,
+        // A second attack is always the other of a kick and a punch.
+        ...(declared.length > 0
+          ? {
+              attackTypes: [
+                declared.at(-1)?.attackType === 'punch' ? 'kick' : 'punch',
+              ],
+            }
+          : {}),
+      });
+      const { length } = declared;
+      declared = physicalAttackDeclarationsForTurn(
+        next.events,
+        session.currentState.turn,
+        unitId,
       );
-      if (!physEvt) break;
-      const targetUnit = session.currentState.units[physEvt.payload.targetId];
-      setSession(
-        declarePhysicalAttack(
-          session,
-          physEvt.payload.attackerId,
-          physEvt.payload.targetId,
-          declarationCount === 0
-            ? ((isEarlyPhysical(session.currentState)
-                ? movementAttack(unit)
-                : null) ?? physEvt.payload.attackType)
-            : physEvt.payload.attackType === 'punch'
-              ? 'kick'
-              : 'punch',
-          buildEnginePhysicalContext({
-            unit,
-            grid: context.grid,
-            target: targetUnit,
-            weapons,
-            attackerTonnage: context.tonnageByUnit.get(unitId),
-            pilotingSkill: context.pilotingByUnit.get(unitId),
-          }),
-        ),
-      );
-      declarationCount += 1;
+      if (next !== session) setSession(next);
+      if (declared.length === length) break;
     }
     setSession(lockPhysicalAttack(session, unitId));
   }

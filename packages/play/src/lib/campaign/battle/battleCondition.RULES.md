@@ -24,4 +24,4 @@ An opening without `campaignCondition` keeps its meaning: the unit started whole
 
 A finished battle waits in a queue until its review, the day advance or the next launch applies it. An encounter launch and its forecast [apply the queue](../../../../../../src/stores/campaign/settleQueuedBattles.ts) first; otherwise the unit would start from before that battle. The campaign host's browser [records a finished co-op mission](../../../../../../src/stores/campaign/coopMissionOutcomes.ts), because only that browser holds and saves the campaign.
 
-Fast-forward applies results at the day advance. A unit it sends into two battles on one day starts the second in the condition of that morning; both losses still reach the record.
+Fast-forward applies results at the day advance, except before a team's second battle on the same day: it applies the queue first, so that battle starts from the condition the first one left. A unit or pilot the [launch check](../readiness/selectUnitReadiness.ts) blocks stays home and the rest go. If nobody can deploy, the battle is not fought, the contract stays open and the day report says so.

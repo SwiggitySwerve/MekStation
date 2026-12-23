@@ -252,19 +252,18 @@ describe('useCampaignStore', () => {
       expect(store.getState().getMissionsStore()).not.toBeNull();
     });
 
-    it('should set current date to now', () => {
-      const before = new Date();
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      const after = new Date();
+    it("should set current date to the player's calendar date", () => {
+      const dateOf = (now: Date): number =>
+        Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+
+      const before = dateOf(new Date());
+      store.getState().createCampaign('Test', 'mercenary');
+      const after = dateOf(new Date());
 
       const campaign = store.getState().getCampaign();
       expect(campaign?.currentDate).toBeInstanceOf(Date);
-      expect(campaign?.currentDate.getTime()).toBeGreaterThanOrEqual(
-        before.getTime(),
-      );
-      expect(campaign?.currentDate.getTime()).toBeLessThanOrEqual(
-        after.getTime(),
-      );
+      // Two dates only if midnight passed while the test ran.
+      expect([before, after]).toContain(campaign?.currentDate.getTime());
     });
 
     it('should initialize empty finances', () => {

@@ -11,6 +11,8 @@
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { BASE_HEAT_SINKS, HEAT_THRESHOLDS } from '@/constants/heat';
+
 import type { IAIUnitState, IBotBehavior, RetreatEdge } from './types';
 
 /**
@@ -106,26 +108,25 @@ export function scoreRetreatMove(opts: {
 }
 
 /**
- * Per task 6.1: when retreating, reduce the effective heat threshold
- * so the bot stops less often to fire. Standing heat the sinks cannot carry
- * (engine damage, stealth armor) lowers it too. Floors at 0.
+ * The most heat the unit may reach before its sinks work this turn: what they
+ * remove plus the heat the behavior accepts afterwards. That remainder stays
+ * below the first shutdown check, whatever the behavior asks for, and is 2
+ * lower while retreating. Floors at 0.
  */
-export function effectiveSafeHeatThreshold(
+export function heatBudgetBeforeSinks(
   unit: IAIUnitState,
   behavior: IBotBehavior,
 ): number {
-  // safeHeatThreshold was added in #315 (improve-bot-basic-combat-competence).
-  // Optional read keeps this PR independent of the merge order — defaults
-  // to 13 (the canonical +1 to-hit threshold) when missing.
-  const baseline = Math.max(
-    0,
-    ((behavior as { safeHeatThreshold?: number }).safeHeatThreshold ?? 13) +
-      Math.min(0, unit.heatDissipation ?? 0),
+  const accepted = Math.min(
+    behavior.safeHeatThreshold,
+    HEAT_THRESHOLDS.SHUTDOWN_CHECK - 1,
   );
-  if (unit.isRetreating) {
-    return Math.max(0, baseline - 2);
-  }
-  return baseline;
+  return Math.max(
+    0,
+    accepted -
+      (unit.isRetreating ? 2 : 0) +
+      (unit.heatDissipation ?? BASE_HEAT_SINKS),
+  );
 }
 
 /**

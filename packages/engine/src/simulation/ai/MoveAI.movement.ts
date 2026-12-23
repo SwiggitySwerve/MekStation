@@ -5,6 +5,7 @@ import type {
   IUnitPosition,
 } from '@/types/gameplay';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { Facing, MovementType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
@@ -39,7 +40,8 @@ import {
   resolveObjectiveParameters,
   resolveTierParameters,
 } from './AITierRegistry';
-import { damageShareByArc, type IScoreMoveContext } from './MoveAI.scoring';
+import { RangeEstimates } from './MoveAI.range';
+import { type IScoreMoveContext, weaponBearingShares } from './MoveAI.scoring';
 
 export interface IAIMoveTurnOptions extends IGroundTurnOptions {
   /**
@@ -58,11 +60,12 @@ export function getValidMoveCandidates(
   capability: IMovementCapability,
   movementContext?: IMovementCostContext,
   turnOptions?: IAIMoveTurnOptions,
+  currentHeat = 0,
 ): readonly IMove[] {
   const maxMP = getEnvironmentalMaxMP(
     capability,
     movementType,
-    0,
+    getHeatMovementPenalty(currentHeat),
     movementContext?.environmentalConditions,
   );
   const isGroundMove =
@@ -244,11 +247,12 @@ export function enrichScoreContext(
   const tierObjective = resolveObjectiveParameters(tierParams);
   const tierAdvanced = resolveAdvancedParameters(tierParams);
 
-  const shares = damageShareByArc(ctx.attacker);
+  const shares = weaponBearingShares(ctx.attacker);
   if (!tierMovement.pathfinderEnabled) {
     return {
       ...ctx,
-      damageShareByArc: shares,
+      bearingShares: shares,
+      rangeEstimates: new RangeEstimates(ctx.attacker),
       tierMovement,
       tierCoordination,
       tierObjective,
@@ -267,7 +271,8 @@ export function enrichScoreContext(
 
   return {
     ...ctx,
-    damageShareByArc: shares,
+    bearingShares: shares,
+    rangeEstimates: new RangeEstimates(ctx.attacker),
     tierMovement,
     tierCoordination,
     tierObjective,

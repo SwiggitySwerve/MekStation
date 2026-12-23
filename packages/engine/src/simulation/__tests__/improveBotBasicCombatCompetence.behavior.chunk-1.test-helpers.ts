@@ -136,7 +136,7 @@ describe('Task 1.3 — BotPlayer honors overridden safeHeatThreshold', () => {
       position: { q: 0, r: 0 },
       facing: Facing.South, // Target south → front arc.
       weapons: [ppc, ml],
-      heat: 0,
+      heat: 5,
     });
     const target = makeUnit({
       unitId: 't',
@@ -146,7 +146,7 @@ describe('Task 1.3 — BotPlayer honors overridden safeHeatThreshold', () => {
 
     const event = bot.playAttackPhase(attacker, [attacker, target]);
     expect(event).not.toBeNull();
-    // Threshold 5 is below the combined 13 heat of PPC+ML. The bot must
+    // 5 + 13 heat less ten sinks leaves 8, above the threshold. The bot must
     // drop the lowest damage-per-heat weapon (PPC, 1.0 < ML 1.67) and fire
     // just the ML.
     expect(event!.payload.weapons).toEqual(['ml']);

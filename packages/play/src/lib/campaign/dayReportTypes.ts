@@ -106,5 +106,7 @@ export interface DayReport {
   readonly expiredContracts: readonly ExpiredContractEvent[];
   readonly costs: DailyCostBreakdown;
   readonly turnoverDepartures: readonly TurnoverDepartureEvent[];
+  /** One sentence for each battle that found nobody able to deploy. */
+  readonly battlesNotFought?: readonly string[];
   readonly campaign: ICampaign;
 }

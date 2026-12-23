@@ -141,7 +141,11 @@ describe('Task 5.3 — heat culling removes tail of sorted list', () => {
 describe('Task 6.5 — scoreMove behavior', () => {
   it('awards +1000 when an enemy has LoS to the destination', () => {
     const grid = makeGrid(5);
-    const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
+    const attacker = makeUnit({
+      unitId: 'a',
+      position: { q: 0, r: 0 },
+      unitType: 'Vehicle',
+    });
     const enemy = makeUnit({
       unitId: 'e',
       position: { q: 0, r: 3 },
@@ -161,7 +165,8 @@ describe('Task 6.5 — scoreMove behavior', () => {
       grid,
     });
 
-    // score = +1000 (LoS) - 100*2 (distance to enemy is 2) - 1 (heat) = 799
+    // Without weapons or a kick to give, distance costs 100 per hex:
+    // +1000 (LoS) - 100*2 - 1 (heat) = 799
     expect(score).toBe(799);
   });
 
