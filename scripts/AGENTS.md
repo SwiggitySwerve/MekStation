@@ -7,6 +7,5 @@
 - `maintenance/scan-maintenance.mjs`: update maintenance baselines only with audit evidence.
 - `mm-data/check-assets.mjs` runs in `postinstall` and must remain fast and non-blocking when optional assets are absent; `npm run validate:assets:strict` is the failing gate. Run `npm run fetch:assets` only with explicit intent (prefer `npm run fetch:assets:local` when local archives satisfy it).
 - `megameklab-conversion/`: writes validate against `public/data/equipment/_schema/` by default; do not disable validation casually. Never hand-edit `src/types/contracts/generated/*.zod.ts` — use `npm run schema:gen` and `npm run schema:gen-check`.
-- `monitor-file-sizes.sh` still searches a removed `mekstation-app/` tree; do not use it as modularity evidence.
 - Preserve manifests, baselines, and report schemas; do not commit fresh run output or regenerate reports merely to make a validator green.
 - Prefer focused validators (`npm run qc:validate`, `scripts/qc/* --validate`, `npm run maintain:scan:gate`) before `npm run verify:qc` or `npm run verify:full`.
