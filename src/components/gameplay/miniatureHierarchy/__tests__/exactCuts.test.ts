@@ -228,6 +228,50 @@ it('caps a rim that two pieces share in the plane of the cut', () => {
   expect([removedTriangles, capTriangles]).toEqual([10, 2]);
 });
 
+describe('the memory of a cut', () => {
+  const real = { Float32Array, Uint32Array, Int32Array };
+  let made: number[] = [];
+  const counted = <T extends (typeof real)[keyof typeof real]>(kind: T) =>
+    new Proxy(kind, {
+      construct(target, args, newTarget) {
+        const list = Reflect.construct(target, args, newTarget);
+        made.push(list.length);
+        return list;
+      },
+    });
+  afterEach(() => {
+    Object.assign(globalThis, real);
+  });
+
+  // Larger than any body above, so that nothing kept from those can serve.
+  const row = surface(
+    G.Upper,
+    M.Armor,
+    Array.from({ length: 400 }, (_, i): Block => [0, 2 * i, 0, 1, 1, 1]),
+  );
+  // Only the walls of a box need the texts of points.
+  const walls = { lo: [-2, -2, 0.3], hi: [2, 900, 0.7] } as const;
+
+  it.each<[string, ISectionCut]>([
+    ['one plane', cut({})],
+    ['the walls of a box', cut({ bounds: walls, clipBounds: true })],
+  ])('is let go after a cut along %s', (_, own) => {
+    Object.assign(globalThis, {
+      Float32Array: counted(Float32Array),
+      Uint32Array: counted(Uint32Array),
+      Int32Array: counted(Int32Array),
+    });
+    const [first, second] = [0, 1].map(() => {
+      made = [];
+      segmentBodySurfaces([row], [section], [own]);
+      return made;
+    });
+    // What the first cut had kept, the second would not make again.
+    expect(second).toEqual(first);
+    expect(Math.max(...first)).toBeGreaterThan(row.positions.length);
+  });
+});
+
 it('joins and centres awkward surfaces', () => {
   const body = awkwardSurfaces();
   expect([

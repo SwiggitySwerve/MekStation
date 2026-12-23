@@ -114,6 +114,22 @@ it.each([G.Upper, G.Lower])('welds the %s body as its text says', (group) => {
   expect(enumerateShells(expected.positions, expected.indices)).toEqual(shells);
 });
 
+// Two triangles that hang together through one corner only. Every pair of
+// places counts, because the sides are joined one after the other.
+it.each(
+  [0, 1, 2].flatMap((first) => [0, 1, 2].map((second) => [first, second])),
+)(
+  'keeps triangles together that share corner %d of one and %d of the other',
+  (first, second) => {
+    const indices = Uint32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    indices[3 + second] = first;
+    const positions = Float32Array.from({ length: 27 }, (_, i) => i * i);
+    const shells = enumerateShells(positions, indices);
+    expect(shells.map(({ triangles }) => triangles)).toEqual([[0, 1], [2]]);
+    expect(shells).toEqual(shellsByGrowth(positions, indices));
+  },
+);
+
 it('takes whole shells off as it did before', () => {
   const body = awkwardSurfaces();
   const mesh = stripMesh(body, G.Upper);
