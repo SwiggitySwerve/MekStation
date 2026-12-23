@@ -9,7 +9,7 @@ import { useState, useCallback } from 'react';
 import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
 import { Card, Button, Select } from '@/components/ui';
-import { Faction } from '@/constants/scenario/rats';
+import { Faction, FACTION_OPTIONS } from '@/constants/scenario/rats';
 import { scenarioGenerator } from '@/services/generators';
 import {
   BiomeType,
@@ -22,7 +22,6 @@ import { Era } from '@/types/temporal/Era';
 import {
   GeneratorConfig,
   SCENARIO_TYPE_OPTIONS,
-  FACTION_OPTIONS,
   ERA_OPTIONS,
   BIOME_OPTIONS,
   DIFFICULTY_OPTIONS,
@@ -145,7 +144,7 @@ export function ScenarioGenerator({
           {/* Enemy Faction */}
           <Select
             label="Enemy Faction"
-            options={FACTION_OPTIONS}
+            options={[...FACTION_OPTIONS]}
             value={config.faction}
             onChange={(e) => updateConfig('faction', e.target.value as Faction)}
             data-testid="faction-select"
