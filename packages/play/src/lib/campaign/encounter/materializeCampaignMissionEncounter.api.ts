@@ -86,6 +86,22 @@ export async function validateExistingEncounter(
   return validation;
 }
 
+/** Whether this encounter's battle is already one of the contract's. */
+export async function encounterWasFought(
+  encounterId: string,
+  foughtIds: readonly string[],
+  fetchImpl: FetchImpl,
+): Promise<boolean> {
+  if (foughtIds.length === 0) return false;
+  const { encounter } = await readApiJson<{
+    readonly encounter?: Pick<IEncounter, 'gameSessionId'>;
+  }>(
+    await fetchImpl(encounterPath(encounterId)),
+    'Failed to read existing encounter',
+  );
+  return foughtIds.includes(encounter?.gameSessionId ?? '');
+}
+
 /**
  * Whether the encounter's player force still names each roster unit's design.
  * A refit after the encounter was made leaves the old design in its force,

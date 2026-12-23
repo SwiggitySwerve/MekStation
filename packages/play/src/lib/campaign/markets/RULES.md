@@ -55,7 +55,16 @@ below are relative to `MekHQ/src/mekhq/`):
 - `gui/dialog/DataLoadingDialog.java:454-455` refreshes personnel applicants
   at campaign start; `campaign/ForceHumanResources.java:1044-1048` bypasses
   the normal date restriction. `campaign/campaignOptions/CampaignOption.java:995-996`
-  defaults the personnel market to disabled, as MekStation still does.
+  defaults the personnel market to disabled. MekStation differs on purpose:
+  `applyPreset` opens it for every new campaign except Solo, which has no hiring
+  screen. A save without the setting still reads as disabled.
+
+## Recruits
+
+`hiredRecruit.ts` owns the roster entry of a recruit, for a local hire and for
+the server's. The entry keeps the offer's name and skills as its statblock until
+the pilot records are updated; a battle then reads the record. A mission sends
+nobody out while that update fails.
 
 ## Co-op authority (K14b)
 
@@ -72,5 +81,4 @@ live campaign. Declined, ended, consumed and unaffordable offers are refused.
 - A guest's Hire and Accept are disabled: guests do not receive the market.
 - Co-op Decline is disabled: there is no host-authoritative decline command.
 - An enabled co-op host market exists before the first save. First-open
-  recovery remains local-only. A stock co-op campaign on the Standard preset
-  has no personnel market by design; co-op hiring needs a market-enabled preset.
+  recovery remains local-only.

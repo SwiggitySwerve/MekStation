@@ -53,6 +53,7 @@ export type CampaignPageId =
   | 'contract-market'
   | 'acquisitions'
   | 'prestige-morale'
+  | 'options'
   | 'gm-ledger';
 
 interface CampaignNavigationProps {
@@ -165,6 +166,11 @@ export function CampaignNavigation({
       id: 'prestige-morale',
       label: 'Prestige & Morale',
       href: `/gameplay/campaigns/${campaignId}/prestige-morale`,
+    },
+    {
+      id: 'options',
+      label: 'Options',
+      href: `/gameplay/campaigns/${campaignId}/options`,
     },
     ...(canUseGmLedger
       ? [

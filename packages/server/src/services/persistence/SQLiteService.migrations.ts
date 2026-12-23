@@ -27,6 +27,7 @@ import { EVENT_HISTORY_BRANCH_INTEGRITY_MIGRATION } from './SQLiteService.histor
 import { LOCAL_SEAT_CREDENTIALS_MIGRATION } from './SQLiteService.localSeatCredentials.migration';
 import { MATCH_AUTHORITY_BASELINE_MIGRATION } from './SQLiteService.matchAuthorityBaseline.migration';
 import { CAMPAIGN_PARTICIPANT_CURSORS_MIGRATION } from './SQLiteService.participantCursors.migration';
+import { PILOT_CAMPAIGN_XP_MIGRATION } from './SQLiteService.pilotCampaignXp.migration';
 import { PRIVATE_ACCESS_WRITE_MIGRATION } from './SQLiteService.privateAccessWrite.migration';
 import { PRIVATE_RECORD_REJECTION_ONCE_MIGRATION } from './SQLiteService.privateRecordRejectionOnce.migration';
 import { PRIVATE_RECORDS_MIGRATION } from './SQLiteService.privateRecords.migration';
@@ -444,4 +445,5 @@ export const MIGRATIONS: readonly IMigration[] = [
     },
   },
   CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION,
+  PILOT_CAMPAIGN_XP_MIGRATION,
 ];

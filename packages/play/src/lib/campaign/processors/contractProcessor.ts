@@ -1,11 +1,13 @@
 /**
  * Contract Processor — daily contract lifecycle management.
  *
- * Two responsibilities:
+ * Three responsibilities:
  *   1. Expire contracts whose `endDate` has passed (legacy behaviour
  *      from Phase 2; preserved via `processContracts`).
  *   2. Pay readable, unposted entries in the legacy fulfillment queue.
  *      Current battle outcomes already post their payments at apply time.
+ *   3. Pay the installments of staged contracts and settle them at their end
+ *      date (`advanceContract`).
  *
  * The processor reads two campaign-extension fields:
  *   - `pendingFulfilledContractIds`: legacy queue, possibly with repeats.
@@ -20,11 +22,13 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
+import { advanceContract } from '../contracts/advanceContract';
 import { processContracts } from '../dayAdvancement';
 import {
   IDayProcessor,
@@ -40,6 +44,7 @@ import { applyContractClosure } from './contractClosure';
 // =============================================================================
 
 interface IFulfillmentExtensions {
+  readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
   readonly pendingFulfilledContractIds?: readonly string[];
   readonly processedFulfilledContractIds?: readonly string[];
 }
@@ -107,6 +112,24 @@ export const contractProcessor: IDayProcessor = {
       // successful closure consumes it, so inert contracts stay pending.
       alreadyClosed.add(contractId);
       closedThisRun.push(contractId);
+    }
+
+    // -----------------------------------------------------------------
+    // Step 3 — staged contracts: installments, then settlement.
+    // -----------------------------------------------------------------
+    const queued = extended.pendingBattleOutcomes ?? [];
+    for (const [id, mission] of Array.from(workingMissions)) {
+      if (!isContract(mission) || isContractInert(mission)) continue;
+      const day = advanceContract(
+        mission,
+        campaign.currentDate,
+        transactions,
+        queued.filter((one) => one.contractId === id).map((one) => one.matchId),
+      );
+      workingMissions.set(id, day.contract);
+      for (const payment of day.payments) balance = balance.add(payment.amount);
+      transactions = [...transactions, ...day.payments];
+      events.push(...day.events);
     }
 
     // -----------------------------------------------------------------

@@ -34,9 +34,9 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useAcquisitionSystem: {
     key: 'useAcquisitionSystem',
     group: OptionGroupId.General,
-    label: 'Use Acquisition System',
+    label: 'Search For Ordered Parts',
     description:
-      'Roll for availability before an ordered part ships. When off, orders ship on the next day without a roll',
+      'Finding an ordered part takes a roll. Off means it ships the next day.',
     type: 'boolean',
     defaultValue: defaults.useAcquisitionSystem,
   },
@@ -51,8 +51,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   acquisitionTransitUnit: {
     key: 'acquisitionTransitUnit',
     group: OptionGroupId.General,
-    label: 'Acquisition Transit Unit',
-    description: 'Time unit for acquisition transit',
+    label: 'Delivery Time',
+    description: 'What delivery times are counted in.',
     type: 'enum',
     enumValues: ['day', 'week', 'month'],
     defaultValue: defaults.acquisitionTransitUnit,
@@ -124,8 +124,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   enableDayReportNotifications: {
     key: 'enableDayReportNotifications',
     group: OptionGroupId.General,
-    label: 'Enable Day Report Notifications',
-    description: 'Whether to show day report notifications after advancing',
+    label: 'Day Report',
+    description: 'Show a report after each day.',
     type: 'boolean',
     defaultValue: defaults.enableDayReportNotifications,
   },

@@ -138,7 +138,7 @@ export interface IMission {
  * };
  */
 export interface IContract extends IMission {
-  /** Absent/1 is legacy. Production writer remains 1 until the enabling slice. */
+  /** Absent/1 is legacy: the first decided battle ends the contract. */
   readonly lifecycleRulesVersion?: number;
   readonly lifecycle?: IContractLifecycleState;
 
@@ -197,6 +197,15 @@ export interface IContract extends IMission {
 // =============================================================================
 // Helper Functions
 // =============================================================================
+
+/** The battles a running contract already counts, by match id. */
+export function contractBattleIds(
+  mission: IMission | undefined,
+): readonly string[] {
+  return mission && isContract(mission)
+    ? (mission.lifecycle?.results.map(({ matchId }) => matchId) ?? [])
+    : [];
+}
 
 /**
  * Checks if all scenarios in a mission are complete.

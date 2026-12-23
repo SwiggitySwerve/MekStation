@@ -27,6 +27,10 @@ interface AcquisitionsPanelProps {
   /** Parts open repair tickets wait for that nobody has ordered. */
   readonly repairNeeds?: readonly IPartNeed[];
   readonly currentDate: Date;
+  /** C-bills an order costs, by part id or name. */
+  readonly priceOf: (part: string, quantity: number) => number;
+  /** C-bills the campaign can spend. */
+  readonly funds: number;
   readonly onAddRequest: (values: AcquisitionFormValues) => void;
   readonly onRemoveRequest: (requestId: string) => void;
   readonly onAdvanceDay: () => void;
@@ -57,6 +61,27 @@ function statusTone(status: IAcquisitionRequest['status']): string {
   return statusToneByStatus[status] ?? statusToneByStatus.pending;
 }
 
+/** The price of an order, and whether the campaign can pay it. */
+function OrderPrice({
+  price,
+  funds,
+  testId,
+}: {
+  readonly price: number;
+  readonly funds: number;
+  readonly testId: string;
+}): React.ReactElement {
+  return (
+    <p
+      className={`text-sm ${price > funds ? 'text-red-400' : 'text-text-theme-secondary'}`}
+      data-testid={testId}
+    >
+      {price === 0 ? 'No charge' : `${price.toLocaleString('en-US')} C-bills`}
+      {price > funds ? ' (not enough funds)' : ''}
+    </p>
+  );
+}
+
 function AcquisitionRequestRow({
   onRemove,
   request,
@@ -84,6 +109,9 @@ function AcquisitionRequestRow({
           <p className="text-text-theme-secondary mt-1 text-sm">
             Qty {request.quantity} - Availability {request.availability} -
             Attempts {request.attempts}
+            {request.price
+              ? ` - Paid ${request.price.toLocaleString('en-US')} C-bills`
+              : ''}
           </p>
           <p className="text-text-theme-secondary mt-1 text-xs">
             Ordered {formatDate(request.orderedDate)} - Delivery{' '}
@@ -97,7 +125,7 @@ function AcquisitionRequestRow({
           onClick={() => onRemove(request.id)}
           data-testid={`acquisition-remove-${request.id}`}
         >
-          Remove
+          {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
         </Button>
       </div>
     </Card>
@@ -135,11 +163,13 @@ function InventoryRow({
 export function AcquisitionsPanel({
   actionError,
   currentDate,
+  funds,
   isAdvancing = false,
   onAddRequest,
   onAdvanceDay,
   onRemoveRequest,
   partsInventory,
+  priceOf,
   repairNeeds = [],
   shoppingList,
 }: AcquisitionsPanelProps): React.ReactElement {
@@ -149,6 +179,12 @@ export function AcquisitionsPanel({
     AvailabilityRating.D,
   );
   const [isConsumable, setIsConsumable] = useState(false);
+
+  const units = Number(quantity);
+  const formPrice =
+    partName.trim() && Number.isInteger(units) && units > 0
+      ? priceOf(partName, units)
+      : null;
 
   const pending = shoppingList.items.filter(
     (item) => item.status === 'pending',
@@ -248,12 +284,28 @@ export function AcquisitionsPanel({
             <Button
               type="submit"
               variant="primary"
+              disabled={formPrice !== null && formPrice > funds}
               data-testid="acquisition-add-request"
             >
-              Add
+              Order
             </Button>
           </div>
         </form>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p
+            className="text-text-theme-secondary text-sm"
+            data-testid="acquisition-funds"
+          >
+            Funds: {funds.toLocaleString('en-US')} C-bills
+          </p>
+          {formPrice !== null ? (
+            <OrderPrice
+              price={formPrice}
+              funds={funds}
+              testId="acquisition-price"
+            />
+          ) : null}
+        </div>
         {actionError ? (
           <p
             className="mt-3 text-sm text-red-400"
@@ -269,30 +321,41 @@ export function AcquisitionsPanel({
           <h2 className="text-text-theme-primary text-lg font-semibold">
             Parts Needed for Repairs
           </h2>
-          {repairNeeds.map((need) => (
-            <Card
-              key={need.partId}
-              className="p-3"
-              data-testid={`acquisition-need-${need.partId}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-text-theme-primary min-w-0 truncate text-sm font-semibold">
-                  {need.partName}{' '}
-                  <span className="font-mono">x{need.quantity}</span>
-                </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`Order ${need.partName}`}
-                  onClick={() => onAddRequest({ ...need, availability })}
-                  data-testid={`acquisition-order-${need.partId}`}
-                >
-                  Order
-                </Button>
-              </div>
-            </Card>
-          ))}
+          {repairNeeds.map((need) => {
+            const price = priceOf(need.partId, need.quantity);
+            return (
+              <Card
+                key={need.partId}
+                className="p-3"
+                data-testid={`acquisition-need-${need.partId}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-text-theme-primary truncate text-sm font-semibold">
+                      {need.partName}{' '}
+                      <span className="font-mono">x{need.quantity}</span>
+                    </p>
+                    <OrderPrice
+                      price={price}
+                      funds={funds}
+                      testId={`acquisition-need-price-${need.partId}`}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Order ${need.partName}`}
+                    disabled={price > funds}
+                    onClick={() => onAddRequest({ ...need, availability })}
+                    data-testid={`acquisition-order-${need.partId}`}
+                  >
+                    Order
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </section>
       ) : null}
 

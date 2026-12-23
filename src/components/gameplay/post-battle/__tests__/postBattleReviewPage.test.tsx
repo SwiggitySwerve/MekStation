@@ -280,6 +280,8 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
       'GET /api/pilots',
       'GET /api/pilots',
       `PUT /api/pilots/${PILOT}`,
+      // What the battle earned goes to the pilot's record.
+      'POST /api/pilots/campaign-roster',
     ]);
   });
 });

@@ -87,7 +87,7 @@ export function isTechSkill(skillType: ISkillType): boolean {
  * calculateTraitMultiplier(entry, pilot, 'gunnery'); // 1.0
  */
 export function calculateTraitMultiplier(
-  entry: ICampaignRosterEntry,
+  entry: Pick<ICampaignRosterEntry, 'traits'>,
   _pilot: IPilot | null,
   skillId: string,
 ): number {
@@ -136,8 +136,8 @@ export function calculateTraitMultiplier(
 function getSkillImprovementCost(
   skillId: string,
   currentLevel: number,
-  _entry: ICampaignRosterEntry,
-  _options: ICampaignOptions,
+  _entry: Pick<ICampaignRosterEntry, 'traits'>,
+  _options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
 ): number {
   const skillType = SKILL_CATALOG[skillId];
   if (!skillType) {
@@ -187,9 +187,9 @@ function getSkillImprovementCost(
 export function getSkillImprovementCostWithTraits(
   skillId: string,
   currentLevel: number,
-  entry: ICampaignRosterEntry,
+  entry: Pick<ICampaignRosterEntry, 'traits'>,
   pilot: IPilot | null,
-  options: ICampaignOptions,
+  options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
 ): number {
   // Get base cost from skill catalog
   const baseCost = getSkillImprovementCost(

@@ -29,6 +29,7 @@ import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { createDurableCampaignLaunchView } from './campaignProgressionReaders.durable';
 import {
   admitCoopMission,
+  coopBattlesFought,
   CoopMissionRefusal,
   coopUnitIdentity,
   requireCoopMissionMember,
@@ -266,6 +267,7 @@ async function runCoopMissionCreate(
     mission.campaignId,
     mission.sessionId,
     mission.missionId,
+    coopBattlesFought(mission),
   );
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
