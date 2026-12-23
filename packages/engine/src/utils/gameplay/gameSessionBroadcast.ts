@@ -1,7 +1,7 @@
 import {
   declarationActorId,
   isMatchWireSealedDeclaration,
-} from '@/lib/gameplay/sealedChoices';
+} from '@/lib/battle-session/sealedChoices';
 import {
   GameEventType,
   LockState,

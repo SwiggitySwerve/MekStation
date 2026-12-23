@@ -25,7 +25,6 @@ import {
 } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnsupportedUnitConfigurationError } from '@/services/units/unitLoaderService/movementConfiguration';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
@@ -46,6 +45,7 @@ import {
   serializeAerospaceArmorIdentity,
 } from '@/types/unit/AerospaceSerialization';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fixedWingSupportWeight';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';

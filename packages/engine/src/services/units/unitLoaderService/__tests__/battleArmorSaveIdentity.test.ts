@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { pickPersistedBattleArmorState } from '@/stores/unitDraftPersistence';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { battleArmorEditorSchema } from '@/types/unit/SmallUnitSerialization';
+import { pickPersistedBattleArmorState } from '@/unit-editor/unitDraftPersistence';
 import {
   getEditorSaveEra,
   serializeCustomSmallUnitState,

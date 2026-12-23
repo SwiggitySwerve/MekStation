@@ -1,4 +1,3 @@
-import { createEmptySelectionMemory } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -11,6 +10,7 @@ import {
   createDefaultComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { createEmptySelectionMemory } from '@/unit-editor/unitState';
 import {
   getValidatedSelectionUpdates,
   getValidEngineTypes,

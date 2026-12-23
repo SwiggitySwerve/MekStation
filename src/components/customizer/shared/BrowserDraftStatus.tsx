@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-import type { SaveState } from '@/stores/unitSaveState';
+import type { SaveState } from '@/unit-editor/unitSaveState';
 
 import { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
 import {

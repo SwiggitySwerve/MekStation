@@ -17,7 +17,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
-} from '@/pages-modules/api/legacySoloWorkspaceGuard';
+} from '@/api-routes/legacySoloWorkspaceGuard';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 import { IPilotAbilityDesignation } from '@/types/pilot';

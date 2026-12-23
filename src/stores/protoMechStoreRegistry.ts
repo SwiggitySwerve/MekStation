@@ -7,13 +7,13 @@
 
 import { StoreApi } from 'zustand';
 
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   ProtoMechStore,
   ProtoMechState,
   createDefaultProtoMechState,
   CreateProtoMechOptions,
-} from '@/stores/protoMechState';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+} from '@/unit-editor/protoMechState';
 import {
   getProtoWeightClass,
   readSavedProtoChassis,

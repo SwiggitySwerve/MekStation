@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -11,6 +10,7 @@ import {
   InfantryArmorKit,
   type IInfantry,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';

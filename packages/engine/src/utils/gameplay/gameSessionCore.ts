@@ -1,6 +1,6 @@
 ﻿import { v4 as uuidv4 } from 'uuid';
 
-import { stampReplayBvTotal } from '@/replay-library/eventMetadata';
+import { stampReplayBvTotal } from '@/lib/replay-library/eventMetadata';
 import {
   GameEventType,
   GamePhase,

@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/matchHeadRoute';
+export { default } from '@/api-routes/matchHeadRoute';

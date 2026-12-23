@@ -3,11 +3,11 @@ import { renderHook } from '@testing-library/react';
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
 import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
 import { calculateTotalArmorPoints } from '@/services/construction/CalculationService.calculations';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { calcTotalStructure } from '@/utils/construction/validate-bv-unit-derived';
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({

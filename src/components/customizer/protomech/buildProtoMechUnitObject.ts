@@ -8,8 +8,8 @@
  */
 
 import type { IProtoMechRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { ProtoMechState } from '@/stores/protoMechState';
-import type { IProtoMechArmorAllocation } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
+import type { IProtoMechArmorAllocation } from '@/unit-editor/protoMechState';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

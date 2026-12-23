@@ -7,11 +7,11 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 const showToastMock = jest.fn();
 

@@ -29,10 +29,10 @@ import { createConventionalFighterHandler } from '@/services/units/handlers/Conv
 import { createDropShipHandler } from '@/services/units/handlers/DropShipUnitHandler';
 import { createSmallCraftHandler } from '@/services/units/handlers/SmallCraftUnitHandler';
 import { createWarShipHandler } from '@/services/units/handlers/WarShipUnitHandler';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { TechBase } from '@/types/enums/TechBase';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBV';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 

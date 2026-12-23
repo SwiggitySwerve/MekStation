@@ -3,7 +3,7 @@
  * Track and manage unit positions on the hex grid.
  */
 
-import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { IHexCoordinate, IUnitPosition, Facing } from '@/types/gameplay';
 
 // =============================================================================

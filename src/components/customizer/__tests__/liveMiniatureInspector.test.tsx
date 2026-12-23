@@ -9,12 +9,12 @@ import type { IMiniatureLoadout } from '@/components/gameplay/miniatureWorkshop/
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { ToastProvider } from '@/components/shared/Toast';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import { UnitEditorWithRouting } from '../UnitEditorWithRouting';
 

@@ -44,13 +44,13 @@ import type {
 import type { IGameSession } from '@/types/gameplay';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { runFastForwardBattle } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';

@@ -11,19 +11,19 @@ import { StoreApi } from 'zustand';
 
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-  type IVehicleArmorAllocation,
-  type VehicleStore,
-  type CreateVehicleOptions,
-} from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+  type IVehicleArmorAllocation,
+  type VehicleStore,
+  type CreateVehicleOptions,
+} from '@/unit-editor/vehicleState';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 import { createVehicleStore } from '../useVehicleStore';

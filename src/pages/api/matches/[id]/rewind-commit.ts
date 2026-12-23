@@ -35,6 +35,18 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IRewindRebuildRequest } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
+import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
+import {
+  buildGmCombatRewindCommitDeps,
+  isRewindCommitBody,
+  readEffectiveRevision,
+  REWIND_COMMIT_REASON,
+} from '@/api-routes/rewindCommitDeps';
+import {
+  initializeApiDatabase,
+  rejectMissingQueryString,
+  sendCaughtApiError,
+} from '@/api-routes/routeHelpers';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
@@ -53,18 +65,6 @@ import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatR
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
-import { HostAsGmMembershipSource } from '@/pages-modules/api/hostAsGmMembershipSource';
-import {
-  buildGmCombatRewindCommitDeps,
-  isRewindCommitBody,
-  readEffectiveRevision,
-  REWIND_COMMIT_REASON,
-} from '@/pages-modules/api/rewindCommitDeps';
-import {
-  initializeApiDatabase,
-  rejectMissingQueryString,
-  sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 

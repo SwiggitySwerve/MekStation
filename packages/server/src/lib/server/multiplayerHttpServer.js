@@ -22,11 +22,9 @@
  */
 
 const { createServer, get: httpGet } = require('node:http');
-const { parse } = require('node:url');
+const { parse: parseQuery } = require('node:querystring');
 
-const {
-  assertPortNotReserved,
-} = require('../../../../play/src/lib/server/reservedPorts.js');
+const { assertPortNotReserved } = require('./reservedPorts.js');
 const {
   WS_PROTOCOL_VERSION,
   readCredentialProtocol,
@@ -163,6 +161,27 @@ const WS_UPGRADE_PATH = '/api/multiplayer/socket';
 // (S5-03).
 const WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const E2E_READY_PATH = '/__playwright_e2e_ready__';
+
+/**
+ * The path and query of a request target, as sent and not normalized. A proxy
+ * may send a whole address instead of a path.
+ */
+function parseRequestUrl(target = '/') {
+  let path = target;
+  if (/^https?:\/\//i.test(target)) {
+    const { pathname, search } = new URL(target);
+    path = pathname + search;
+  }
+  const [withoutHash] = path.split('#', 1);
+  const queryStart = withoutHash.indexOf('?');
+  const pathEnd = queryStart < 0 ? withoutHash.length : queryStart;
+  const search = withoutHash.slice(pathEnd);
+  return {
+    pathname: withoutHash.slice(0, pathEnd) || '/',
+    search,
+    query: parseQuery(search.slice(1)),
+  };
+}
 
 function isE2EReadyRequest(parsedUrl) {
   if (parsedUrl.pathname !== E2E_READY_PATH) return false;
@@ -342,7 +361,7 @@ async function startMultiplayerHttpServer({
 
   const server = createServer(async (req, res) => {
     try {
-      const parsedUrl = parse(req.url ?? '/', true);
+      const parsedUrl = parseRequestUrl(req.url);
       if (sameHostRefusal(req, false)) {
         res.statusCode = 403;
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -398,7 +417,7 @@ async function startMultiplayerHttpServer({
   wss.on('connection', (ws, req) => {
     const verifiedPlayerId = req._mpVerifiedPlayerId;
     const diceSeed = req._mpDiceSeed;
-    const url = parse(req.url ?? '/', true);
+    const url = parseRequestUrl(req.url);
     const matchId = firstQueryValue(url.query.matchId);
     const channel = firstQueryValue(url.query.channel);
     const isCampaignSync = channel === 'campaign';
@@ -585,7 +604,7 @@ async function startMultiplayerHttpServer({
         rejectUpgrade(socket, '403 Forbidden');
         return;
       }
-      const parsedUrl = parse(req.url ?? '/', true);
+      const parsedUrl = parseRequestUrl(req.url);
       if (parsedUrl.pathname !== WS_UPGRADE_PATH) {
         if (!handleUpgrade(req, socket, head, parsedUrl)) socket.destroy();
         return;
@@ -663,5 +682,6 @@ async function startMultiplayerHttpServer({
 }
 
 // Not `module.exports`: the prebuilt bundles refuse `module` as a value.
+exports.parseRequestUrl = parseRequestUrl;
 exports.resolveListener = resolveListener;
 exports.startMultiplayerHttpServer = startMultiplayerHttpServer;

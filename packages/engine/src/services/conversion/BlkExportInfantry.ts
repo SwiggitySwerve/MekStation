@@ -9,8 +9,8 @@
  * - `EntityMovementMode.java:256-305` (`Leg` for foot, concrete hull modes, `Beast:...`)
  */
 
-import type { InfantryState } from '@/stores/infantryState';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import {
   ALL_PROSTHETIC_SLOTS,

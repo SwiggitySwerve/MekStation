@@ -1,6 +1,6 @@
 import type React from 'react';
 
-import type { IGameOutcome } from '@/services/game-resolution';
+import type { IGameOutcome } from '@/lib/battle-session';
 import type {
   IQuickGameInstance,
   IQuickGameUnit,

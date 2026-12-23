@@ -20,12 +20,12 @@ import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehi
 import { VehicleUnitHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { VTOLUnitHandler } from '@/services/units/handlers/VTOLUnitHandler';
 import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
 import {

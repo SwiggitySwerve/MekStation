@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { IReplayManifestEntry } from '@/replay-library/types';
+import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import { Badge, Button, Card } from '@/components/ui';
 import { ReplaySource } from '@/types/gameplay';

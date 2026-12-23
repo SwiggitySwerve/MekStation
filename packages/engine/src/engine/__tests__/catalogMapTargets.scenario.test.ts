@@ -1,7 +1,7 @@
 /** What the map marks and promises in a battle between catalog units. */
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { weaponRangeProfile } from '@/utils/gameplay/range';

@@ -8,7 +8,6 @@
  * - FixedWingSupport.java:135-138: FixedWingSupport SI = safe thrust
  */
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -21,6 +20,7 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import {
   mapAerospaceDefinitionToState,

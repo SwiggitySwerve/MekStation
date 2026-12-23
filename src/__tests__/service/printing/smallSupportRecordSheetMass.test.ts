@@ -17,8 +17,6 @@ import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerosp
 import { renderAerospaceSVG } from '@/services/printing/svgRecordSheetRenderer/aerospaceRenderer';
 import { bindVehicle } from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
 import { renderVehicleSVG } from '@/services/printing/svgRecordSheetRenderer/vehicleRenderer';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   AerospaceRecordSheetDataSchema,
@@ -26,6 +24,8 @@ import {
 } from '@/types/printing/RecordSheetSchemas';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 const service = getRecordSheetService();
 

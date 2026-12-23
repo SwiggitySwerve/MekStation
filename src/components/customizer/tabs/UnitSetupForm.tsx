@@ -1,10 +1,5 @@
 import React, { useRef, useState } from 'react';
 
-import {
-  DEFAULT_UNIT_TEMPLATE,
-  MECH_DESIGN_YEAR,
-  type IMechTemplate,
-} from '@/stores/unitTemplates';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -12,6 +7,11 @@ import {
   PLATOON_DEFAULTS,
 } from '@/types/unit/InfantryInterfaces';
 import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+import {
+  DEFAULT_UNIT_TEMPLATE,
+  MECH_DESIGN_YEAR,
+  type IMechTemplate,
+} from '@/unit-editor/unitTemplates';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 

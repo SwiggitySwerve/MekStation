@@ -10,8 +10,8 @@
  * - `MiscType.java:2716-2734` (`F_ARMOR_KIT` trooper mounts)
  */
 
-import type { InfantryState } from '@/stores/infantryState';
 import type { IUnitContract } from '@/types/contracts';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {

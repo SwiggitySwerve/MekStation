@@ -5,7 +5,7 @@
  */
 import type { IGameUnit, IMechToken, IUnitGameState } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
   Facing,

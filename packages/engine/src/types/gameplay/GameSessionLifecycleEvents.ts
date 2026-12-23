@@ -21,7 +21,7 @@ import type { IHexTerrain } from './TerrainTypes';
  * encounter-row mutations (rename, force re-assignment, deletion) do
  * NOT alter historical replay rows.
  *
- * Read by `packages/server/src/replay-library/backfill-scan.ts` when rebuilding the
+ * Read by `packages/server/src/lib/replay-library/backfill-scan.ts` when rebuilding the
  * manifest from disk so an Encounter row can render its encounter
  * name + template + force summaries without resolving any external
  * references ("the manifest entry is a

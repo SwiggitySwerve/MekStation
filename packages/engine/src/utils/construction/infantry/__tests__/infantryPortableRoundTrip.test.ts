@@ -1,11 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
@@ -15,6 +10,11 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   computeInfantryCarryingWeightFromContract,

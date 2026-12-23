@@ -2,7 +2,7 @@
  * Keep diagnostic details in the logger. The same drawing failure should
  * have the same remedy in Preview, Print and Download.
  */
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import { RecordSheetArmorValueError } from '@/services/printing/recordsheet/armorValueGuard';
 import { UnsupportedUnitTypeError } from '@/types/printing';
 

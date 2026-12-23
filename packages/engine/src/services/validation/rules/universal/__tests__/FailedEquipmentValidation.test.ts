@@ -17,7 +17,6 @@ import {
   UNIVERSAL_VALIDATION_RULES,
 } from '@/services/validation/rules/universal/UniversalValidationRules';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
@@ -27,6 +26,7 @@ import {
   UnitCategory,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 function createBaseUnit(

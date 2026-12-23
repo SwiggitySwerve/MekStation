@@ -33,7 +33,7 @@ import {
   wizardPilotName,
   wizardPilotOptions,
 } from '@/lib/campaign/wizard/wizardEnrollment';
-import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
+import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createCampaign } from '@/types/campaign/Campaign';

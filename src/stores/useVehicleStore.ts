@@ -9,29 +9,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import {
-  addGeneratedMountedEquipment,
-  clearMountedEquipment,
-  linkMountedAmmo,
-  removeMountedEquipment,
-  updateMountedEquipment,
-} from '@/stores/equipmentStoreActions';
-import {
-  pickPersistedVehicleState,
-  withUnitLibraryReceipt,
-} from '@/stores/unitDraftPersistence';
-import {
-  createUnitIdentityActions,
-  modificationPatch,
-} from '@/stores/unitStoreIdentityActions';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
-import {
-  VehicleState,
-  VehicleStore,
-  CreateVehicleOptions,
-  createDefaultVehicleState,
-  createVehicleMountedEquipment,
-} from '@/stores/vehicleState';
 import {
   editSupportArmorType,
   editSupportBarMaterialRating,
@@ -39,13 +17,35 @@ import {
 } from '@/types/construction/supportArmorEdit';
 import { IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  addGeneratedMountedEquipment,
+  clearMountedEquipment,
+  linkMountedAmmo,
+  removeMountedEquipment,
+  updateMountedEquipment,
+} from '@/unit-editor/equipmentStoreActions';
+import {
+  pickPersistedVehicleState,
+  withUnitLibraryReceipt,
+} from '@/unit-editor/unitDraftPersistence';
+import {
+  createUnitIdentityActions,
+  modificationPatch,
+} from '@/unit-editor/unitStoreIdentityActions';
+import {
+  VehicleState,
+  VehicleStore,
+  CreateVehicleOptions,
+  createDefaultVehicleState,
+  createVehicleMountedEquipment,
+} from '@/unit-editor/vehicleState';
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
 // Re-export types for convenience
-export type { VehicleStore } from '@/stores/vehicleState';
+export type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import {
   autoAllocateArmorLogic,
@@ -62,11 +62,11 @@ import {
   setTonnageLogic,
   setTurretTypeLogic,
   updateEquipmentLocationLogic,
-} from '@/stores/useVehicleStore.actions';
+} from '@/unit-editor/vehicleActions';
 import {
   withCrewDerivedOnSet,
   withDerivedVehicleCrew,
-} from '@/stores/vehicleCrewDerivation';
+} from '@/unit-editor/vehicleCrewDerivation';
 
 // =============================================================================
 // Store Factory

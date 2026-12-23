@@ -23,6 +23,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IVaultIdentity } from '@/types/vault';
 
+import { consumeE2ETokenTtlOverride } from '@/api-routes/e2eTokenTtlRoute';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   API_KDF_RATE_LIMIT,
@@ -35,8 +37,6 @@ import {
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
-import { consumeE2ETokenTtlOverride } from '@/pages-modules/api/e2eTokenTtlRoute';
-import { rejectUnexpectedMethod } from '@/pages-modules/api/routeHelpers';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
   fromBase64,

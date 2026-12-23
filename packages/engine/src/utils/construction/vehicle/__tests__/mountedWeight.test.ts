@@ -2,13 +2,13 @@
 import type { IEquipmentItem } from '@/types/equipment';
 import type { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { computeVehicleWeightBreakdown } from '../weightComposition';

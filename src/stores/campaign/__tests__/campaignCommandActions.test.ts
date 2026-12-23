@@ -16,12 +16,12 @@ import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
 } from '@/components/campaign/command/__fixtures__/commandFixtures';
-import { createLoan } from '@/lib/finances/loanService';
 import {
   selectActiveLoans,
   selectBalance,
   selectVisibleContractOffers,
-} from '@/stores/campaign/campaignCommandSelectors';
+} from '@/lib/campaign/campaignCommandSelectors';
+import { createLoan } from '@/lib/finances/loanService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import {
   createHostCoopSession,

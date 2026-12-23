@@ -1,4 +1,3 @@
-import { createCalculatedEquipment } from '@/stores/unit/unitEquipmentAddition';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
@@ -8,6 +7,7 @@ import {
   PhysicalWeaponType,
 } from '@/types/equipment/PhysicalWeaponTypes';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 
 import { getEquipmentCalculatorService } from '../EquipmentCalculatorService';
 import {

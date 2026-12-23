@@ -29,15 +29,15 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-} from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/unit-editor/vehicleState';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';

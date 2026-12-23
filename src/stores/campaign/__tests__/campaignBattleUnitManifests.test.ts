@@ -9,8 +9,8 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';

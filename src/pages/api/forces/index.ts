@@ -12,7 +12,7 @@ import {
   sendCaughtApiError,
   sendOperationFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import { IForce, ICreateForceRequest } from '@/types/force';

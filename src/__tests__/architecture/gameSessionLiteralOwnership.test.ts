@@ -118,7 +118,7 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{id:`sim-${config.seed}`,createdAt:now,updatedAt:now,config:gameConfig,units:gameUnits,events:[],currentState:gameState,}',
     ],
   },
-  'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot': {
+  'src/lib/simulation-files/SnapshotManager.ts#loadSnapshot': {
     kind: 'production-follow-up',
     reason:
       'simulation snapshot load: a hand-built state beside the saved events',
@@ -161,8 +161,8 @@ const PRODUCTION_FOLLOW_UPS = [
   'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
   'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
+  'src/lib/simulation-files/SnapshotManager.ts#loadSnapshot',
   'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
   'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
 const PRODUCTION_FOLLOW_UP_CEILING = 6;

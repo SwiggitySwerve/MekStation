@@ -1,11 +1,11 @@
-import type { AerospaceStore } from '@/stores/aerospaceState';
-import type { BattleArmorStore } from '@/stores/battleArmorState';
-import type { InfantryStore } from '@/stores/infantryState';
-import type { ProtoMechStore } from '@/stores/protoMechState';
-import type { UnitSaveEditor } from '@/stores/unitSaveStateAdapters';
-import type { UnitStore } from '@/stores/unitState';
 import type { TabInfo } from '@/stores/useTabManagerStore';
-import type { VehicleStore } from '@/stores/vehicleState';
+import type { AerospaceStore } from '@/unit-editor/aerospaceState';
+import type { BattleArmorStore } from '@/unit-editor/battleArmorState';
+import type { InfantryStore } from '@/unit-editor/infantryState';
+import type { ProtoMechStore } from '@/unit-editor/protoMechState';
+import type { UnitSaveEditor } from '@/unit-editor/unitSaveStateAdapters';
+import type { UnitStore } from '@/unit-editor/unitState';
+import type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';

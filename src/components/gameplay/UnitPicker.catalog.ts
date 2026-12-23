@@ -1,6 +1,6 @@
 /** Stock picker identity, tonnage, search and pagination.
  */
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 
 import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { formatUnitReference } from '@/types/unit/UnitIndex';

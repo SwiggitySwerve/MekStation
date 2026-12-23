@@ -9,7 +9,7 @@ import { parse } from 'yaml';
 import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} from '../../packages/play/src/lib/server/serverRuntimeBundles.js';
+} from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 
 const script = path.resolve('scripts/ci/check-server-runtime.mjs');
 const outputs = Object.values(SERVER_RUNTIME_BUNDLES).map(

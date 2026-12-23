@@ -17,7 +17,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import fixture from '@/stores/unit/__tests__/fixtures/unit-save-fingerprints-7c8579e19.json';
-import { getUnitDraftFingerprint } from '@/stores/unit/unitEditSnapshot';
 import {
   clearAllStores,
   hydrateOrCreateUnit,
@@ -27,6 +26,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getUnitDraftFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { createEnhancementEquipmentList } from '@/utils/equipment/enhancementEquipmentUtils';
 
 import locust from '../../../../../public/data/units/battlemechs/3-succession-wars/advanced/Locust LCT-1L.json';

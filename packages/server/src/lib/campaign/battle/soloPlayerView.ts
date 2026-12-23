@@ -12,8 +12,8 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import type { ISoloPlayerView } from '@/lib/campaign/battle/soloBattleContract';
 import type { IGameEvent } from '@/types/gameplay';
 
+import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
-import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
 import { GameEventType, GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 

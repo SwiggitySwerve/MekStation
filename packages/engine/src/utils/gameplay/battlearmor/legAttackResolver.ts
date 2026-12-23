@@ -29,16 +29,16 @@ import type {
   IVehicleCritRollResult,
 } from '@/types/gameplay';
 
-import {
-  calculateLegAttackDamage,
-  type IBALegAttackSquadDef,
-} from '@/lib/combat/baCombat';
 import { EngineType } from '@/types/construction/EngineType';
 import {
   type Facing,
   type FiringArc,
   type IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
+import {
+  calculateLegAttackDamage,
+  type IBALegAttackSquadDef,
+} from '@/utils/gameplay/battlearmor/baCombat';
 import { D6Roller, defaultD6Roller } from '@/utils/gameplay/diceTypes';
 
 import { calculateFiringArc } from '../firingArc';

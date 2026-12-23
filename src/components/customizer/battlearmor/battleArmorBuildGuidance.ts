@@ -4,7 +4,7 @@
  * construction validator runs; none is restated here.
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { validateArmor } from '@/utils/construction/battlearmor/armor';

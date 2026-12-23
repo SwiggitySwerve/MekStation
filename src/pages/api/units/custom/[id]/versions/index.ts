@@ -12,7 +12,7 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';

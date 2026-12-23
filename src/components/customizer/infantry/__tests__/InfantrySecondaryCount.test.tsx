@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import {
   createInfantryStore,
   InfantryStoreContext,
 } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
 import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
 import { InfantryBuildTab } from '../InfantryBuildTab';

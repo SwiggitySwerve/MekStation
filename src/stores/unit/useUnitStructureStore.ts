@@ -20,7 +20,7 @@ import type { JumpJetType } from '@/utils/construction/movementCalculations';
 import {
   modificationPatch,
   modifiedPatch,
-} from '@/stores/unitStoreIdentityActions';
+} from '@/unit-editor/unitStoreIdentityActions';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 

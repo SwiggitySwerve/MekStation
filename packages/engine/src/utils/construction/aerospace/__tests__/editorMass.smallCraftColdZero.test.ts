@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import {
   getSQLiteService,
@@ -34,11 +34,11 @@ import { isDefinitionForFamily } from '@/services/units/unitLoaderService/defini
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import {
   getSaveEra,
   serializeCustomAerospaceState,

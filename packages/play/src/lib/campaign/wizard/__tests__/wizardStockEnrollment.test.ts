@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
-import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
+import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import {
   getSQLiteService,
   resetSQLiteService,

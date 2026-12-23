@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';

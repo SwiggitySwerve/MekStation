@@ -5,8 +5,8 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';
 

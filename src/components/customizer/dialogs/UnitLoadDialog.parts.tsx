@@ -2,7 +2,7 @@ import React, { Fragment, useMemo, type RefObject } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { IUnitIndexEntry } from '@/services/common/types';
+import { IUnitIndexEntry } from '@/services/core/types';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 

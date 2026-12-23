@@ -12,7 +12,7 @@ const fetchAssignedDesign = jest.fn<
   [string, unknown]
 >();
 
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: (campaignId: string, unit: unknown) =>
     fetchAssignedDesign(campaignId, unit),
 }));

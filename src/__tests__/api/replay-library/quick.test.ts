@@ -13,7 +13,7 @@
  *      missing aiVariant / non-object body).
  *
  * The persist pipeline itself is covered by
- * `packages/server/src/replay-library/__tests__/persistQuickGame.test.ts` which
+ * `packages/server/src/lib/replay-library/__tests__/persistQuickGame.test.ts` which
  * exercises the actual filesystem write against a tmpdir cwd. This
  * suite mocks `persistQuickGame` so we test ONLY the route's
  * input-validation + dedup-guard + result-forwarding behavior.
@@ -33,7 +33,7 @@ import path from 'node:path';
 import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
-} from '@/replay-library/types';
+} from '@/lib/replay-library/types';
 import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 
 import { buildReplayLibraryPayload } from '@/components/quickgame/quickGameResults.derived';
@@ -52,25 +52,25 @@ import { enableTestMode } from '@/utils/logger';
 // Module mock — must precede the handler import.
 // =============================================================================
 
-jest.mock('@/replay-library/index-reader', () => {
+jest.mock('@/lib/replay-library/index-reader', () => {
   const actual = jest.requireActual<
-    typeof import('@/replay-library/index-reader')
-  >('@/replay-library/index-reader');
+    typeof import('@/lib/replay-library/index-reader')
+  >('@/lib/replay-library/index-reader');
   return { ...actual, readReplayIndex: jest.fn(actual.readReplayIndex) };
 });
 
-jest.mock('@/replay-library/index-writer', () => {
-  const actual = jest.requireActual('@/replay-library/index-writer');
+jest.mock('@/lib/replay-library/index-writer', () => {
+  const actual = jest.requireActual('@/lib/replay-library/index-writer');
   return {
     ...actual,
     repairQuickManifestMetadata: jest.fn(actual.repairQuickManifestMetadata),
   };
 });
 
-jest.mock('@/replay-library/persistQuickGame', () => {
+jest.mock('@/lib/replay-library/persistQuickGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/replay-library/persistQuickGame')
-  >('@/replay-library/persistQuickGame');
+    typeof import('@/lib/replay-library/persistQuickGame')
+  >('@/lib/replay-library/persistQuickGame');
   return {
     __esModule: true,
     // Re-export `buildQuickManifestEntry` from the real module — the
@@ -84,13 +84,13 @@ jest.mock('@/replay-library/persistQuickGame', () => {
   };
 });
 
+// Import AFTER the mock is registered.
+// eslint-disable-next-line import/first
+import { persistQuickGame } from '@/lib/replay-library/persistQuickGame';
 // eslint-disable-next-line import/first
 import handler, {
   config as routeConfig,
 } from '@/pages/api/replay-library/quick';
-// Import AFTER the mock is registered.
-// eslint-disable-next-line import/first
-import { persistQuickGame } from '@/replay-library/persistQuickGame';
 
 const mockedPersistQuickGame = persistQuickGame as jest.MockedFunction<
   typeof persistQuickGame
@@ -633,11 +633,11 @@ describe('POST /api/replay-library/quick', () => {
     const originalBytes = 'preserved event history';
     await fs.writeFile(replayPath, originalBytes);
     const actualReader = jest.requireActual<
-      typeof import('@/replay-library/index-reader')
-    >('@/replay-library/index-reader');
+      typeof import('@/lib/replay-library/index-reader')
+    >('@/lib/replay-library/index-reader');
     const reader = jest.requireMock<{
       readReplayIndex: jest.MockedFunction<typeof actualReader.readReplayIndex>;
-    }>('@/replay-library/index-reader').readReplayIndex;
+    }>('@/lib/replay-library/index-reader').readReplayIndex;
     let readCount = 0;
     let release: () => void = () => undefined;
     const bothRead = new Promise<void>((resolve) => {
@@ -712,7 +712,7 @@ describe('POST /api/replay-library/quick', () => {
     const replayPath = path.join(reports, 'quick', id + '.jsonl');
     await fs.writeFile(replayPath, 'preserve original history');
     jest
-      .requireMock('@/replay-library/index-writer')
+      .requireMock('@/lib/replay-library/index-writer')
       .repairQuickManifestMetadata.mockRejectedValueOnce(
         new Error('disk refused'),
       );

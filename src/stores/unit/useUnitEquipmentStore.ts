@@ -5,28 +5,28 @@
  * Handles targeting computer recalculation on weapon changes.
  */
 
-import type { UnitEquipmentActions } from '@/stores/unit/unitEquipmentTypes';
-import type { UnitState } from '@/stores/unitState';
 import type {
   ICriticalSlotPart,
   IEquipmentSlotAllocation,
 } from '@/types/equipment/MountedEquipment';
+import type { UnitEquipmentActions } from '@/unit-editor/unitEquipmentTypes';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { SlotAssignment } from '@/utils/construction/slotOperations';
 
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { IEquipmentItem } from '@/types/equipment';
+import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import {
   clearMountedEquipment,
   linkMountedAmmo,
   removeMountedEquipment,
   retainMountedEquipment,
   updateMountedEquipment,
-} from '@/stores/equipmentStoreActions';
+} from '@/unit-editor/equipmentStoreActions';
 import {
   createCalculatedEquipment,
   recalculateTargetingComputers,
-} from '@/stores/unit/unitEquipmentAddition';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { IEquipmentItem } from '@/types/equipment';
-import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
+} from '@/unit-editor/unitEquipmentAddition';
 import {
   canChangeEquipmentMount,
   hasFixedOmniMountConflict,

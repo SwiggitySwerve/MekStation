@@ -1,40 +1,40 @@
 import type { IExportableUnit, IImportSource } from '@/types/vault';
 
 import { getCustomizerDescriptor } from '@/components/customizer/shared/customizerTypeRegistry';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   clearAllAerospaceStores,
   getAerospaceStore,
 } from '@/stores/aerospaceStoreRegistry';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import {
   clearAllBattleArmorStores,
   getBattleArmorStore,
 } from '@/stores/battleArmorStoreRegistry';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import {
   clearAllInfantryStores,
   getInfantryStore,
 } from '@/stores/infantryStoreRegistry';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   clearAllProtoMechStores,
   getProtoMechStore,
 } from '@/stores/protoMechStoreRegistry';
-import { createDefaultUnitState } from '@/stores/unitState';
 import {
   clearAllStores,
   getStoreCount,
   getUnitStore,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   clearAllVehicleStores,
   getVehicleStore,
 } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { createUnitImportHandlers } from '../useMultiUnitTabsController.helpers';
 

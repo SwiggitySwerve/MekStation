@@ -10,7 +10,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';

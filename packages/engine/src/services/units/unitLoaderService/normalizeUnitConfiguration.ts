@@ -1,5 +1,4 @@
 import { findEra } from '@/services/units/EnumParserRegistry';
-import { UnitState, createEmptySelectionMemory } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   CockpitType,
@@ -28,6 +27,7 @@ import {
   normalizeMechCrewSeats,
 } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UnitState, createEmptySelectionMemory } from '@/unit-editor/unitState';
 import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 import { composeUnitName } from '@/utils/unit/composeUnitName';

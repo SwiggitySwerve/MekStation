@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { respondToStaticGetRequest as respondToEquipmentErasGet } from '@/pages-modules/api/routeHelpers';
+import { respondToStaticGetRequest as respondToEquipmentErasGet } from '@/api-routes/routeHelpers';
 import { ALL_ERAS } from '@/types/enums/Era';
 
 export default async function handler(

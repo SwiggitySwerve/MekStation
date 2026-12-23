@@ -20,7 +20,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { replayTurnCount } from '@/replay-library/eventMetadata';
+import { replayTurnCount } from '@/lib/replay-library/eventMetadata';
 import { FileHistoryStatus } from '@/services/persistence/cutover/files/fileHistoryTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {

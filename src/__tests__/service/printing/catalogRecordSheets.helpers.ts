@@ -49,16 +49,16 @@ import {
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { getTotalAerospaceArmor } from '@/stores/aerospaceState';
-import {
-  createDefaultInfantryState,
-  computeInfantryStateBV,
-} from '@/stores/infantryState';
-import { computeProtoMechBVFromState } from '@/stores/protoMechState';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
 import { configurationRegistry } from '@/types/construction/mechConfigRegistry';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { WeaponCategory } from '@/types/equipment';
+import { getTotalAerospaceArmor } from '@/unit-editor/aerospaceState';
+import {
+  createDefaultInfantryState,
+  computeInfantryStateBV,
+} from '@/unit-editor/infantryState';
+import { computeProtoMechBVFromState } from '@/unit-editor/protoMechState';
 import { calculateBattleArmorBVFromState } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';

@@ -5,7 +5,7 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 import {
   gameSessionHref,
   resolveSpectatorRouteMode,
-} from '@/lib/gameplay/tacticalNavigation';
+} from '@/lib/battle-session/tacticalNavigation';
 
 import {
   shouldBlockForSpectatorRecovery,

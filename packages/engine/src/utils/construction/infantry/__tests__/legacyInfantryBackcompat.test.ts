@@ -5,11 +5,6 @@ import {
   mapRulesLevel,
   mapTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { CURRENT_UNIT_SCHEMA_VERSION } from '@/types/contracts/generated/unit.zod';
@@ -23,6 +18,11 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   computeInfantryCarryingWeightFromContract,

@@ -67,7 +67,7 @@ export interface INetworkedHostGmControlsProps {
 
 /**
  * The longest private reason the rewind-commit route accepts:
- * `isRewindCommitBody` (packages/server/src/pages-modules/api/rewindCommitDeps.ts)
+ * `isRewindCommitBody` (packages/server/src/api-routes/rewindCommitDeps.ts)
  * refuses a reason whose trimmed length exceeds 2000 UTF-16 code units,
  * the same unit `maxLength` counts. Trimming only shortens, so any value
  * this bound lets the GM type passes that check's upper bound.

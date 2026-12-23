@@ -8,12 +8,15 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { parseUnit } from '../unitContractAdapter';
