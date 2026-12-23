@@ -1,6 +1,6 @@
-# Smoke matrix configs — Phase 1 of the Waves 1-5 playtest
+# Smoke matrix configs
 
-These are the swarm configs. Each config exercises one representative cell in the axes the runner actually supports:
+Each config exercises one representative cell in the axes the runner actually supports:
 
 | Axis       | Values                                                              |
 | ---------- | ------------------------------------------------------------------- |
