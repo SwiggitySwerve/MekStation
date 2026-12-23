@@ -8,7 +8,8 @@
  * - calculateFoodAndHousing: Calculate food/housing costs per roster entry (2 tiers: officer, enlisted)
  *
  * Tax formula:
- *   taxes = profits × (taxRate / 100) if profits > 0 and useTaxes=true, else 0
+ *   taxes = (profits + taxes paid) × (taxRate / 100) - taxes paid,
+ *   never below 0, and 0 when useTaxes=false
  *
  * Overhead formula:
  *   overhead = totalSalary × (overheadPercent / 100)
@@ -33,6 +34,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { calculateTotalMonthlySalary } from './salaryService';
@@ -96,13 +98,13 @@ function isAlive(entry: ICampaignRosterEntry): boolean {
 // =============================================================================
 
 /**
- * Calculates the monthly tax on campaign profits.
+ * Calculates the tax still due on the campaign's profits.
  *
- * Returns Money.ZERO if:
- * - campaign.options.useTaxes is false
- * - profits are negative or zero
+ * The rate applies to all profit made since the start, before tax. Taxes
+ * already in the ledger count as paid, so each profit is taxed once, a loss
+ * offsets later profit, and an earlier overpayment lowers later tax.
  *
- * Otherwise returns: profits × (taxRate / 100)
+ * Returns Money.ZERO when taxes are disabled or nothing is due.
  *
  * @param campaign - The campaign to calculate taxes for
  * @returns Tax amount as Money
@@ -123,16 +125,15 @@ export function calculateTaxes(campaign: ICampaign): Money {
     return Money.ZERO;
   }
 
-  // Calculate profits
-  const profits = calculateProfits(campaign);
+  const paid = campaign.finances.transactions
+    .filter((tx) => tx.type === TransactionType.Tax)
+    .reduce((sum, tx) => sum.add(tx.amount), Money.ZERO);
+  const due = calculateProfits(campaign)
+    .add(paid)
+    .multiply(campaign.options.taxRate / 100)
+    .subtract(paid);
 
-  // Return zero if profits are not positive
-  if (!profits.isPositive()) {
-    return Money.ZERO;
-  }
-
-  // Apply tax rate
-  return profits.multiply(campaign.options.taxRate / 100);
+  return due.isPositive() ? due : Money.ZERO;
 }
 
 /**
