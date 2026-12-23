@@ -502,19 +502,19 @@ type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
 
 /** The variants of one gallery record, without their loadouts. */
 export const recordRows = (record: GalleryRecord): RosterlessRow[] =>
-  record.variants.map(({ stockId, studio, board, clear }) => ({
+  record.variants.map(({ stockId, studio, board, unresolved, warnings }) => ({
     variant: `${record.modelId} ${stockId}`,
     stockId,
     table: record.levels.studio.table,
     boardTable: record.levels.board.table,
     tonnage: record.tonnage,
     issues: [...studio, ...board],
-    clear,
+    shown: { unresolved, warnings },
   }));
 
 type RosterlessRow = Omit<IStockRow, 'loadout' | 'withheld'> & {
-  /** Whether the gallery found every weapon of the variant in its place. */
-  readonly clear?: boolean;
+  /** What the gallery could not draw, after it fitted tools of the print. */
+  readonly shown?: Pick<IGalleryRoster, 'unresolved' | 'warnings'>;
 };
 
 /** Adds each variant's guns, as its unit data states them. */
@@ -526,7 +526,7 @@ export async function withRosters(
     import('./mounts/checks'),
   ]);
   const stock: IStockRow[] = [];
-  for (const { clear, ...row } of rows) {
+  for (const { shown, ...row } of rows) {
     const roster = await readGalleryRoster(
       row.stockId,
       row.table.configuration,
@@ -534,10 +534,7 @@ export async function withRosters(
     stock.push({
       ...row,
       loadout: roster.loadout,
-      // A clear variant shows its tools and odd weapons as fitted pieces.
-      withheld: clear
-        ? []
-        : withheldMounts(roster, await stockMounts(row.stockId)),
+      withheld: withheldMounts(shown ?? roster, await stockMounts(row.stockId)),
     });
   }
   return stock;
