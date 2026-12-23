@@ -27,6 +27,7 @@ import type { IAIUnitState, IMove } from './types';
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
 import { weaponCanCoverArc } from './AttackAIWeaponSelection';
+import { RangeEstimates } from './MoveAI.range';
 
 export interface IScoreMoveContext {
   readonly attacker: IAIUnitState;
@@ -34,6 +35,7 @@ export interface IScoreMoveContext {
   readonly grid: IHexGrid;
   readonly highestThreatTarget?: IAIUnitState;
   readonly damageShareByArc?: Readonly<Record<FiringArc, number>>;
+  readonly rangeEstimates?: RangeEstimates;
   readonly capability?: IMovementCapability;
   readonly tierMovement?: IAITierMovementParameters;
   readonly pathByDestination?: ReadonlyMap<string, IAIPath>;
@@ -132,16 +134,13 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
   );
   if (anyEnemyHasLOS) score += 1000;
 
-  if (livingEnemies.length > 0) {
-    let nearestDistance = Infinity;
-    for (const enemy of livingEnemies) {
-      const d = hexDistance(move.destination, enemy.position);
-      if (d < nearestDistance) nearestDistance = d;
-    }
-    score -= 100 * nearestDistance;
-  } else {
-    score -= 100 * hexDistance(move.destination, MAP_CENTER);
-  }
+  score +=
+    livingEnemies.length > 0
+      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker)).score(
+          move.destination,
+          livingEnemies,
+        )
+      : -100 * hexDistance(move.destination, MAP_CENTER);
 
   score -= move.heatGenerated;
   score += terrainAwareScore(move, ctx);

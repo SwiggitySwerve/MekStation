@@ -178,7 +178,10 @@ describe.each(Object.entries(PATHS))('computer movement in %s', (_, play) => {
   });
 
   it('turns its back when its only gun is mounted there', () => {
-    const rearGun = makeMediumLaser('laser', { mountingArc: FiringArc.Rear });
+    const rearGun = makeMediumLaser('laser', {
+      damage: 20,
+      mountingArc: FiringArc.Rear,
+    });
     for (const seed of SEEDS) {
       const start = battle({ q: 0, r: 1 });
       const { arc } = outcome(play(start, profiles(seed, rearGun)));

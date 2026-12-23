@@ -39,6 +39,7 @@ import {
   resolveObjectiveParameters,
   resolveTierParameters,
 } from './AITierRegistry';
+import { RangeEstimates } from './MoveAI.range';
 import { damageShareByArc, type IScoreMoveContext } from './MoveAI.scoring';
 
 export interface IAIMoveTurnOptions extends IGroundTurnOptions {
@@ -249,6 +250,7 @@ export function enrichScoreContext(
     return {
       ...ctx,
       damageShareByArc: shares,
+      rangeEstimates: new RangeEstimates(ctx.attacker),
       tierMovement,
       tierCoordination,
       tierObjective,
@@ -268,6 +270,7 @@ export function enrichScoreContext(
   return {
     ...ctx,
     damageShareByArc: shares,
+    rangeEstimates: new RangeEstimates(ctx.attacker),
     tierMovement,
     tierCoordination,
     tierObjective,
