@@ -9,6 +9,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { locateAll } from '../../../../../../scripts/lib/package-roots.cjs';
+
 const HISTORY_DIR = 'src/lib/multiplayer/server/history';
 const PRIVACY_CONTRACT = 'IPrivateRecordRepository';
 
@@ -29,7 +31,8 @@ function runtimeSourceFiles(): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), HISTORY_DIR));
+  for (const dir of locateAll(process.cwd(), HISTORY_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 

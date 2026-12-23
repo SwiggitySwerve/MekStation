@@ -9,6 +9,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import {
+  locate,
+  locateAll,
+} from '../../../../../scripts/lib/package-roots.cjs';
+
 const REPLICA_DIR = 'src/lib/campaign/replica';
 
 /**
@@ -29,7 +34,8 @@ function runtimeSourceFiles(): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), REPLICA_DIR));
+  for (const dir of locateAll(process.cwd(), REPLICA_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 
@@ -83,7 +89,11 @@ describe('campaign replica import boundary', () => {
 
   it('pins campaign-replica as the only journal stream type written', () => {
     const store = fs.readFileSync(
-      path.join(process.cwd(), REPLICA_DIR, 'SQLiteCampaignReplicaStore.ts'),
+      path.join(
+        process.cwd(),
+        locate(process.cwd(), REPLICA_DIR),
+        'SQLiteCampaignReplicaStore.ts',
+      ),
       'utf8',
     );
     expect(store.includes('CAMPAIGN_REPLICA_STREAM_TYPE')).toBe(true);

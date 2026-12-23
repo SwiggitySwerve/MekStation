@@ -13,6 +13,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { locate } from '../../../scripts/lib/package-roots.cjs';
+
 /**
  * Recursively collect all .ts source files under a directory, excluding
  * __tests__ subdirectories so test files themselves are not scanned.
@@ -46,7 +48,10 @@ const WORKER_THREADS_PATTERNS = [
 
 describe('D10 sequential-execution guard: no worker_threads', () => {
   // Directories to scan — only the simulation runner and batch runner paths.
-  const runnerDir = path.resolve(process.cwd(), 'src/simulation/runner');
+  const runnerDir = path.resolve(
+    process.cwd(),
+    locate(process.cwd(), 'src/simulation/runner'),
+  );
 
   it('simulation runner source files do not import worker_threads', () => {
     const files = collectSourceFiles(runnerDir);

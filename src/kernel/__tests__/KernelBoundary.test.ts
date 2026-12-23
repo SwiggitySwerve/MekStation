@@ -9,7 +9,6 @@ import {
 } from '../extractionLadder';
 
 const KERNEL_ROOT = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(KERNEL_ROOT, '../..');
 
 const FORBIDDEN_IMPORTS = [
   '@/types/campaign',
@@ -97,7 +96,6 @@ describe('kernel packaging and boundary', () => {
     expect(
       recommendedKernelPackagingRung(KERNEL_SCORECARD_AT_INTRODUCTION),
     ).toBe('internal-module');
-    expect(fs.existsSync(path.join(REPO_ROOT, 'packages'))).toBe(false);
   });
 
   it('keeps runtime files free of BattleTech and app-layer imports', () => {

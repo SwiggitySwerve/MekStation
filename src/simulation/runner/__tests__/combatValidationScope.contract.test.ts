@@ -12,6 +12,7 @@ import {
 
 import type { ICombatFeatureSupportEntry } from '../CombatFeatureSupport';
 
+import { locate } from '../../../../scripts/lib/package-roots.cjs';
 import {
   BATTLEMECH_COMBAT_VALIDATION_INVARIANT,
   BATTLEMECH_VALIDATION_SCOPE_SUPPORT,
@@ -77,10 +78,7 @@ function runnerCombatCatalogContractSources(): readonly {
 }[] {
   const testDirectory = join(
     process.cwd(),
-    'src',
-    'simulation',
-    'runner',
-    '__tests__',
+    locate(process.cwd(), 'src/simulation/runner/__tests__'),
   );
   return readdirSync(testDirectory)
     .filter((file) =>

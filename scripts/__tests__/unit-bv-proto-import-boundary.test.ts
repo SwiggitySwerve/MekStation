@@ -2,12 +2,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 
+import { aliasPaths } from '../lib/package-roots.cjs';
+
 const root = path.resolve(__dirname, '..', '..');
 const compilerOptions: ts.CompilerOptions = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   allowJs: true,
   resolveJsonModule: true,
-  paths: { '@/*': [path.join(root, 'src', '*')] },
+  paths: { '@/*': aliasPaths('@/*').map((file) => path.join(root, file)) },
 };
 
 /** Follow local imports and re-exports, including aliases and dynamic imports. */

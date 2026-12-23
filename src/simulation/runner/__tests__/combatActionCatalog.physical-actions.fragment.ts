@@ -1,3 +1,4 @@
+import { srcPath } from '../../../../scripts/lib/package-roots.cjs';
 import {
   buildPhysicalAttackCommands,
   SUPPORTED_PHYSICAL_ATTACK_TYPES,
@@ -197,7 +198,7 @@ it('partitions every source-checked MegaMek physical action class into BattleMec
             `${sourceRefId}: expected MekStation working-tree version`,
           );
         }
-        if (!sourceRef.url.startsWith('src/')) {
+        if (!srcPath(sourceRef.url).startsWith('src/')) {
           failures.push(`${sourceRefId}: expected local src/ URL`);
         }
       } else {

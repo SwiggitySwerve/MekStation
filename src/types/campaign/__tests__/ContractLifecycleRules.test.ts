@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'fs';
 import { join, relative } from 'path';
 import ts from 'typescript';
 
+import { locateAll } from '../../../../scripts/lib/package-roots.cjs';
 import {
   CONTRACT_LIFECYCLE_RULES,
   CURRENT_LIFECYCLE_RULES_WRITER,
@@ -31,7 +32,7 @@ describe('contract lifecycle version owner', () => {
   });
 
   it('forbids numeric lifecycle cutoffs outside the owner', () => {
-    const root = join(process.cwd(), 'src');
+    const root = process.cwd();
     const violations: string[] = [];
     function scan(dir: string): void {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -78,7 +79,7 @@ describe('contract lifecycle version owner', () => {
         visit(file);
       }
     }
-    scan(root);
+    for (const dir of locateAll(root, 'src')) scan(join(root, dir));
     expect(violations).toEqual([]);
   });
 });

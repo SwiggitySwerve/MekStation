@@ -16,6 +16,7 @@ import type {
   PinnedScopeSplitAmmoGapClass,
 } from './battlemechCombatCatalog.test-helpers';
 
+import { locate } from '../../../../scripts/lib/package-roots.cjs';
 import {
   ACTION_ELIGIBILITY_COMBAT_SUPPORT,
   AMMUNITION_CATALOG_FILES,
@@ -196,11 +197,10 @@ it('prevents known-limitation filtering from gating the catalog validation lane'
   const source = readFileSync(
     join(
       process.cwd(),
-      'src',
-      'simulation',
-      'runner',
-      '__tests__',
-      'battlemechCombatCatalog.contract.test.ts',
+      locate(
+        process.cwd(),
+        'src/simulation/runner/__tests__/battlemechCombatCatalog.contract.test.ts',
+      ),
     ),
     'utf8',
   );

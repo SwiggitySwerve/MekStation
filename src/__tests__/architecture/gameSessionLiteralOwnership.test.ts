@@ -13,27 +13,34 @@
  * Also proves the test-only fault seam (eventLogFault.test-helpers.ts) is
  * imported by no non-test file.
  *
- * Reads src/ only.
+ * Reads the source roots only.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
-const SRC = path.resolve(__dirname, '../..');
-const ROOT = path.dirname(SRC);
+import {
+  locate,
+  locateAll,
+  srcPath,
+} from '../../../scripts/lib/package-roots.cjs';
+
+const ROOT = process.cwd();
 const TEST_FILE =
   /(?:^|\/)(?:__tests__|__mocks__)\/|\.(?:test|spec|test-helpers)\.[cm]?[jt]sx?$/;
 const SESSION_TYPES = 'src/types/gameplay/GameSessionStateTypes.ts';
 const LOG_KEYS = new Set(['events', 'currentState']);
 const FAULT_SEAM = 'eventLogFault.test-helpers';
 
-/** `<repo-relative file>#<enclosing function>` */
-const OWNER = new Set([
-  'src/utils/gameplay/gameSessionCore.ts#createGameSession',
-  'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
-  'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
-  'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
-]);
+/** `<file>#<enclosing function>`, the file by its `src/` path in any root. */
+const OWNER = new Set(
+  [
+    'src/utils/gameplay/gameSessionCore.ts#createGameSession',
+    'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
+    'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
+    'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
+  ].map(srcPath),
+);
 
 /**
  * Builders outside the owner, by kind (Root, §197 follow-up):
@@ -203,7 +210,7 @@ function staleEntriesOf(hits: SessionLiteralHits): string[] {
 }
 
 function repoPath(file: string): string {
-  return path.relative(ROOT, file).split(path.sep).join('/');
+  return srcPath(path.relative(ROOT, file).split(path.sep).join('/'));
 }
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -246,9 +253,9 @@ interface IScan {
 
 /** Literals typed as (or assignable to) IGameSession that set the log. */
 function scanSessionLiterals(): IScan {
-  const nonTestFiles = sourceFiles(SRC).filter(
-    (file) => !TEST_FILE.test(repoPath(file)),
-  );
+  const nonTestFiles = locateAll(ROOT, 'src')
+    .flatMap((dir) => sourceFiles(path.join(ROOT, dir)))
+    .filter((file) => !TEST_FILE.test(repoPath(file)));
   const candidates = nonTestFiles.filter((file) => {
     const text = readFileSync(file, 'utf8');
     if (!/\b(?:events|currentState)\b/.test(text)) return false;
@@ -272,7 +279,7 @@ function scanSessionLiterals(): IScan {
     ts.sys,
     ROOT,
   );
-  const sessionTypesFile = path.join(ROOT, SESSION_TYPES);
+  const sessionTypesFile = path.join(ROOT, locate(ROOT, SESSION_TYPES));
   const program = ts.createProgram({
     rootNames: [...candidates, sessionTypesFile],
     options: { ...options, noEmit: true, incremental: false },

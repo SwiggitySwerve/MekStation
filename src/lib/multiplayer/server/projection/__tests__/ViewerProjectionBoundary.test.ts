@@ -11,6 +11,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import {
+  locate,
+  locateAll,
+} from '../../../../../../scripts/lib/package-roots.cjs';
+
 const PROJECTION_DIR = 'src/lib/multiplayer/server/projection';
 
 /**
@@ -29,7 +34,8 @@ function runtimeSourceFiles(): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), PROJECTION_DIR));
+  for (const dir of locateAll(process.cwd(), PROJECTION_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 
@@ -38,7 +44,7 @@ function runtimeSourceFiles(): readonly string[] {
  * must not be part of this export surface.
  */
 function publicContractFiles(): readonly string[] {
-  const root = path.join(process.cwd(), PROJECTION_DIR);
+  const root = path.join(process.cwd(), locate(process.cwd(), PROJECTION_DIR));
   return [
     path.join(root, 'ViewerProjectionTypes.ts'),
     path.join(root, 'index.ts'),

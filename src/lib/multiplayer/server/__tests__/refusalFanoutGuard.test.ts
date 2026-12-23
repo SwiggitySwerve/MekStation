@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
+import { locateAll } from '../../../../../scripts/lib/package-roots.cjs';
+
 const ERROR_FACTORY = /^(?:intentRefusalMessage|errorMessage|errorFrame)$/;
 const FANOUT = /broadcast|fanout/i;
 
@@ -223,7 +225,10 @@ describe('multiplayer server refusal fan-out guard', () => {
   });
 
   it('contains zero Error broadcasts or fan-outs in non-test server source', () => {
-    const files = serverFiles(path.resolve(__dirname, '..'));
+    const files = locateAll(
+      process.cwd(),
+      'src/lib/multiplayer/server',
+    ).flatMap((dir) => serverFiles(path.join(process.cwd(), dir)));
     expect(files.length).toBeGreaterThan(0);
     expect(
       files.some((file) => path.basename(file) === 'ServerMatchHostIntent.ts'),
