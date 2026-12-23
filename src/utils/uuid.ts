@@ -20,18 +20,3 @@ export function generateUUID(): string {
 export function isValidUUID(id: string): boolean {
   return uuidValidate(id);
 }
-
-/**
- * Generate a unit ID with UUID format
- * Prefixes with 'unit-' for clarity in logs/debugging
- */
-export function generateUnitId(): string {
-  return uuidv4();
-}
-
-/**
- * Check if a unit ID is in valid UUID format
- */
-export function isValidUnitId(id: string): boolean {
-  return uuidValidate(id);
-}

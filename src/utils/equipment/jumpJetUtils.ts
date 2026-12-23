@@ -15,7 +15,7 @@ import {
 } from '@/types/equipment/MiscEquipmentTypes';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
 import { JUMP_JET_EQUIPMENT_IDS } from './equipmentConstants';
@@ -136,7 +136,7 @@ export function createJumpJetEquipmentList(
   for (let i = 0; i < jumpMP; i++) {
     result.push(
       createConfigurationMountedEquipment({
-        instanceId: generateUnitId(),
+        instanceId: generateUUID(),
         equipmentId: jetEquip.id,
         name: jetEquip.name,
         category: EquipmentCategory.MOVEMENT,

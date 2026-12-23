@@ -22,7 +22,7 @@ import {
   IMiscEquipment,
 } from '@/types/equipment/MiscEquipmentTypes';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
 import { ENHANCEMENT_EQUIPMENT_IDS } from './equipmentConstants';
@@ -254,7 +254,7 @@ export function createEnhancementEquipmentList(
     for (let i = 0; i < slots; i++) {
       result.push(
         createConfigurationMountedEquipment({
-          instanceId: generateUnitId(),
+          instanceId: generateUUID(),
           equipmentId: equip.id,
           name: equip.name,
           category,
@@ -271,7 +271,7 @@ export function createEnhancementEquipmentList(
   // MASC and Supercharger are single items
   return [
     createConfigurationMountedEquipment({
-      instanceId: generateUnitId(),
+      instanceId: generateUUID(),
       equipmentId: equip.id,
       name: equip.name,
       category,
