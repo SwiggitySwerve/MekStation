@@ -114,8 +114,7 @@ export function fitWristGuns(
     mounts[0].isRearMounted !== false
   )
     return;
-  const style = weaponModuleStyle(mounts[0]);
-  if (!style) return;
+  if (!weaponModuleStyle(mounts[0])) return;
   const mesh = stripMesh(surfaces, G.Upper);
   const check = createSectionGeometryCheck(surfaces);
   const result = cuts.slice();
@@ -164,7 +163,6 @@ export function fitWristGuns(
     hand: palm,
     support,
     plate: plate.id,
-    stock: style,
     warnings,
   };
   return {

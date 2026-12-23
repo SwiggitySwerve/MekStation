@@ -149,7 +149,7 @@ A weapon SHALL have one size per weight class of the mech, taken from one table 
 
 ### Requirement: Artist's length on a measured barrel
 
-A gun alone on an ordinary seat whose printed barrel was measured (a `barrelFit` that is not estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. This holds for the artist's own cut-out gun as for a module. Every other gun, and every gun on an extra point, SHALL have the table's length. An estimated barrel gives no length, a launcher takes no length from a barrel, and a flush lens stays flush.
+A gun alone on an ordinary seat whose printed barrel was measured (a `barrelFit` that is not estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. Every other gun, and every gun on an extra point, SHALL have the table's length. An estimated barrel gives no length unless it is a flush lens: a face that stands out less than half the smaller of its width and height SHALL keep that front. A launcher takes no length from a barrel, and a face of several ports gives none.
 
 #### Scenario: A measured barrel
 
@@ -248,6 +248,31 @@ A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the
 - **THEN** the gaps it finds are exactly those in `scripts/miniatures/mounts/missingStockGuns.json`, by body, variant, gun, location and kind: `missing` (no connection point), `shared` (a point that holds a reviewed pair) or `withheld` (no module to draw it)
 - **AND** a prepared gallery body is held to the same list, which there also names guns that cannot stand at full size yet: `collision` (two guns touch), `blocked` (something stands in front of the muzzle) or `twist` (the gun hits the mech when the waist turns); a variant with no listed gap but `shared` is clear
 - **AND** a new gap fails, and so does a listed gap that is no longer there
+
+### Requirement: A gap stays with its own gun
+
+A gun of a prepared gallery body without a good place SHALL change nothing else on that body. It MUST NOT move another seat off its printed collar, take a fitting such as a sword, shield, rail or launcher pod from its variant, or decide between prints ahead of a body fault. Both detail levels SHALL hold the same seats.
+
+#### Scenario: A fitting beside a gap
+
+- **WHEN** a variant has a gun without a place and a sword the print can supply
+- **THEN** the sword is fitted and the gap stays listed
+- **AND** a fitting is refused for an issue the plain build does not have, and for any issue against a gun, tool or seat of its own
+
+#### Scenario: A stock gun does not fit at its printed place
+
+- **WHEN** a table-size gun collides on a seat that a printed gun was paired with
+- **THEN** the seat stays on its printed collar at both detail levels and the collision is listed
+
+#### Scenario: Two prints fit a mech
+
+- **WHEN** one print fails its section or registration check and another passes both
+- **THEN** the second is used, however many of its guns lack a place
+
+#### Scenario: A gun runs through a printed tool or hand
+
+- **WHEN** a gun crosses a blade, drill or hand that is part of its own print and named in `scripts/miniatures/gallery/printedParts.ts`
+- **THEN** it is a collision and is listed
 
 ### Requirement: Table tubes in printed launcher bays
 

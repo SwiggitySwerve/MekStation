@@ -28,6 +28,7 @@ import type { GalleryTable } from './refine';
 import type { IGalleryPrint } from './selection';
 import type { IArtistStock } from './stockPieces';
 
+import { fittingGate, keepsOnlyGaps, placedGuns } from './fittingIssues';
 import { MARAUDER_STOCK_IDS, marauderHardware } from './marauderHardware';
 import { rosterStatus, toolCount } from './rosters';
 import { changesCarrier } from './stockHash';
@@ -53,13 +54,16 @@ interface IFit {
   readonly carrierHash: string;
   readonly stockHash: string;
   readonly hardwareHash: string;
-  /** Parallel to the external weapons in canonical roster order. */
+  /** Parallel to the external weapons which have a place, in canonical roster
+   * order. */
   readonly hardpointIds: readonly string[];
 }
 type Proof = Readonly<Record<MountLevel, IFit>>;
 interface IVariant {
   readonly stockId: string;
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly weapons: Stock['status']['weapons'];
   readonly stockAdjustment?: Proof;
 }
@@ -105,24 +109,27 @@ function resolver(input: IStockAdjustmentInput): Hardware | undefined {
 }
 
 /** The runtime owns allocation. Replay its recorded seat IDs against the
- * same carrier and bind each gun and cover to the resulting stock mesh. */
+ * same carrier and bind each gun and cover to the resulting stock mesh. The
+ * fit's own parts are the seats whose hardware differs from the ordinary one
+ * and the guns on them. */
 function fingerprint(
   input: IStockAdjustmentInput,
   hardware: Hardware,
   { carrierHash, stockHash, hardpointIds }: Omit<IFit, 'hardwareHash'>,
-): string | undefined {
+  placed: Stock['status']['weapons'],
+): { readonly hardwareHash: string; readonly own: string[] } | undefined {
   const { table, level, weapons, stockId } = input;
   const sizing = { tonnage: input.tonnage, chassisId: table.chassisId };
   if (
     !Array.isArray(hardpointIds) ||
-    hardpointIds.length !== weapons.length ||
+    hardpointIds.length !== placed.length ||
     !changesCarrier(stockHash, carrierHash)
   )
     return;
   const seats = customMountSeats(table);
   const byId = new Map(seats.map((s) => [s.id, s]));
   if (byId.size !== seats.length) return;
-  for (const [i, weapon] of weapons.entries()) {
+  for (const [i, weapon] of placed.entries()) {
     const seat = byId.get(hardpointIds[i]);
     if (
       !seat ||
@@ -132,32 +139,30 @@ function fingerprint(
       return;
   }
   const meshes = [];
-  let changed = false;
+  const own: string[] = [];
   for (const seat of seats) {
-    const styles = weapons
-      .filter((_, i) => hardpointIds[i] === seat.id)
-      .map((w) => w.style);
+    const guns = placed.filter((_, i) => hardpointIds[i] === seat.id);
+    const styles = guns.map((w) => w.style);
     if (!styles.length && !needsEmptyCover(seat)) continue;
     const fitted = hardware(seat, styles, level, sizing);
     if (fitted.weapons.length !== styles.length) return;
     const parts = [...fitted.supports, ...fitted.weapons.flat()];
     const digest = surfaceDigest(parts);
-    if (!changed) {
-      const normal = seatHardware(seat, styles, level, sizing);
-      changed =
-        digest !==
-        surfaceDigest([...normal.supports, ...normal.weapons.flat()]);
-    }
+    const normal = seatHardware(seat, styles, level, sizing);
+    if (
+      digest !== surfaceDigest([...normal.supports, ...normal.weapons.flat()])
+    )
+      own.push(seat.id, ...guns.map((w) => w.instanceId));
     meshes.push([seat.id, digest]);
   }
-  if (!changed) return;
+  if (!own.length) return;
   const roster = weapons.map((w) => [
     w.instanceId,
     w.location,
     w.isRearMounted,
     w.style,
   ]);
-  return createHash('sha256')
+  const hardwareHash = createHash('sha256')
     .update(
       JSON.stringify([
         level,
@@ -170,6 +175,7 @@ function fingerprint(
       ]),
     )
     .digest('hex');
+  return { hardwareHash, own };
 }
 
 export function fitStockAdjustment(
@@ -179,6 +185,7 @@ export function fitStockAdjustment(
   levels: Carriers,
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
+  gate = fittingGate(),
 ): Proof | undefined {
   const { id: stockId, roster, status } = item;
   if (
@@ -220,11 +227,9 @@ export function fitStockAdjustment(
       tonnage,
       hardware,
     );
-    if (
-      verifier.checkLoadout(loadout).length ||
-      verifier.checkSections().length
-    )
-      return;
+    const issues = verifier.checkLoadout(loadout);
+    if (verifier.checkSections().length) return;
+    const placed = placedGuns(status.weapons, issues);
     const pose = {
       assetId: modelId,
       bodySurfaces,
@@ -239,15 +244,14 @@ export function fitStockAdjustment(
     if (
       stockHash === surfaceDigest(normal.surfaces) ||
       !isDeepStrictEqual(actual.placements, normal.placements) ||
-      actual.placements.some(
-        (p, i) => p.instanceId !== status.weapons[i]?.instanceId,
-      )
+      actual.placements.some((p, i) => p.instanceId !== placed[i]?.instanceId)
     )
       return;
     const hardpointIds = actual.placements.map((p) => p.hardpointId);
     const fit = { carrierHash, stockHash, hardpointIds };
-    const hardwareHash = fingerprint(input, hardware, fit);
-    if (hardwareHash) return { ...fit, hardwareHash };
+    const bound = fingerprint(input, hardware, fit, placed);
+    if (bound && gate.allows(level, issues, bound.own))
+      return { ...fit, hardwareHash: bound.hardwareHash };
   }
   const studio = measure(MountLevel.Studio, high);
   const board = studio && measure(MountLevel.Board, low);
@@ -260,7 +264,6 @@ function replay(record: ICandidate, variant: IVariant, level: MountLevel) {
   const { stockId, weapons } = variant;
   if (
     !fit ||
-    !variant.clear ||
     record.selection.identified !== false ||
     stockId === donorId ||
     fit.carrierHash !== levels[level].surfaceHash
@@ -278,10 +281,12 @@ function replay(record: ICandidate, variant: IVariant, level: MountLevel) {
     weapons,
   };
   const hardware = resolver(input);
+  if (!hardware || typeof fit.hardwareHash !== 'string') return;
+  const placed = placedGuns(weapons, variant[level]);
+  const bound = fingerprint(input, hardware, fit, placed);
   if (
-    hardware &&
-    typeof fit.hardwareHash === 'string' &&
-    fingerprint(input, hardware, fit) === fit.hardwareHash
+    bound?.hardwareHash === fit.hardwareHash &&
+    keepsOnlyGaps(variant, bound.own)
   )
     return hardware;
 }

@@ -31,5 +31,6 @@
 - [x] 4.7 Name every stock gun without a point, fail on an unlisted or closed gap and on any wrong size. Done: `scripts/miniatures/__tests__/weaponSizeCheck.test.ts` "fails on a gun which is missing and not listed", `scripts/miniatures/__tests__/weaponSizeCheck.test.ts` "never accepts a wrong size".
 - [ ] 4.8 Measure connection points for the 19 stock guns of the released bodies that have none, and take each out of `scripts/miniatures/mounts/missingStockGuns.json`. The hatchet of `panther-pnt-9rh` needs a module.
 - [ ] 4.9 Commit the measured points files under `scripts/miniatures/mounts/points/`. Done for the three released bodies (Panther, Wasp, Catapult C1); each gallery body gets its file with its own unit.
-- [ ] 4.10 Run the weapon size check in CI.
+- [x] 4.10 Run the weapon size check in CI. Done with the unit tests: `scripts/miniatures/__tests__/missingStockGuns.test.ts` "finds exactly the listed gaps on the released bodies".
 - [ ] 4.11 Before a mount pack with bare bodies is installed, decide what a stock unit shows after a section loss and re-make its mounts at table sizes.
+- [ ] 4.12 Give each gallery body on the list its spots with its own unit, until its entries are gone. A mech with an entry cannot enter a mount pack: `scripts/miniatures/__tests__/mountBuildParts.test.ts`.

@@ -1,0 +1,91 @@
+/**
+ * The one rule for a variant fitting beside a gun without a good place. A
+ * fitting answers only for what it changes: it is refused for an issue which
+ * the plain build of the variant does not have, and for any against a gun,
+ * tool or seat of its own.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+
+/** The gaps a gun can have: no place, into another gun, a covered muzzle, or
+ * into the mech when the waist turns. */
+export const isGunGap = (issue: string): boolean =>
+  /^(?:missing|collision|blocked|twist):/.test(issue);
+
+/** Whether the issue names one of these guns, tools or seats. */
+function names(issue: string, parts: readonly string[]): boolean {
+  return issue
+    .slice(issue.indexOf(':') + 1)
+    .split('/')
+    .some((at) =>
+      parts.some(
+        (p) => at === p || at.startsWith(p + '[') || at.startsWith(p + '@'),
+      ),
+    );
+}
+
+const gapsOnly = (issues: readonly string[], own: readonly string[]) =>
+  issues.every((issue) => isGunGap(issue) && !names(issue, own));
+
+/** What a print with other guns carries on to a fitting which takes its whole
+ * body: the gaps of those guns, never a twist or a fault of the body. */
+export const donorGaps = (issues: readonly string[]): string[] =>
+  issues.filter((issue) => isGunGap(issue) && !issue.startsWith('twist:'));
+
+export interface IFittingGate {
+  /** The fitted build's issues, or the plain ones where none were judged. */
+  readonly fitted: Readonly<Record<MountLevel, readonly string[]>>;
+  /** Judge one level of a fitted build and keep its issues if it passes. */
+  allows(
+    level: MountLevel,
+    issues: readonly string[],
+    own: readonly string[],
+    plain?: readonly string[],
+  ): boolean;
+}
+
+/** One gate serves one attempt. Without a plain build any issue refuses. */
+export function fittingGate(
+  studio: readonly string[] = [],
+  board: readonly string[] = [],
+): IFittingGate {
+  const fitted = { studio, board };
+  return {
+    fitted,
+    allows(
+      level,
+      issues,
+      own,
+      plain = level === MountLevel.Studio ? studio : board,
+    ) {
+      if (
+        issues.some((issue) => !plain.includes(issue)) ||
+        !gapsOnly(issues, own)
+      )
+        return false;
+      fitted[level] = issues;
+      return true;
+    },
+  };
+}
+
+/** The same rule for a written record, which keeps the fitted issues only. */
+export function keepsOnlyGaps(
+  variant: {
+    readonly clear: boolean;
+    readonly studio: readonly string[];
+    readonly board: readonly string[];
+  },
+  own: readonly string[] = [],
+): boolean {
+  const issues = [...variant.studio, ...variant.board];
+  return variant.clear === !issues.length && gapsOnly(issues, own);
+}
+
+/** The guns of a build which have a place; the build reports the others. */
+export function placedGuns<T extends { readonly instanceId: string }>(
+  weapons: readonly T[],
+  issues: readonly string[],
+): T[] {
+  return weapons.filter((w) => !issues.includes('missing:' + w.instanceId));
+}

@@ -32,7 +32,8 @@ const SIZING = { tonnage: 70, chassisId: 'archer-primitive' };
 const STOCK_REAR: readonly ModuleStyle[] = ['laser.er.s1', 'pulse.s1'];
 
 /** The box of either table-size gun about an aft-facing seat origin, at both
- * detail levels, in model units. */
+ * detail levels, in model units. The bottom is that of the shallower gun, so
+ * that each of them reaches into the deck. */
 function rearGunBox(seat: ISeatHardpoint, scale: number) {
   const probe: ISeatHardpoint = {
     ...seat,
@@ -53,7 +54,7 @@ function rearGunBox(seat: ISeatHardpoint, scale: number) {
     halfWidth: Math.max(...boxes.map(({ lo, hi }) => Math.max(-lo[0], hi[0]))),
     fore: Math.max(...boxes.map(({ hi }) => hi[1])),
     aft: Math.min(...boxes.map(({ lo }) => lo[1])),
-    bottom: Math.min(...boxes.map(({ lo }) => lo[2])),
+    bottom: Math.max(...boxes.map(({ lo }) => lo[2])),
   };
 }
 

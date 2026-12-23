@@ -323,11 +323,14 @@ function inspect({
         const own = index === undefined ? ids : ids.slice(+index, +index + 1);
         return {
           gun: own.map(name).join(' + ') || seatId,
-          location: drawn.get(seatId)?.[0].location ?? seatId,
+          // A tool or a printed part has no location of its own.
+          location: drawn.get(seatId)?.[0].location,
         };
       });
       const gun = parts.map((p) => p.gun).join(' + ');
-      const places = Array.from(new Set(parts.map((p) => p.location)));
+      const places = Array.from(
+        new Set(parts.flatMap((p) => p.location ?? [])),
+      );
       fault(
         at.map((part) => part.replace(/@.*/, '')).join('/'),
         kind,

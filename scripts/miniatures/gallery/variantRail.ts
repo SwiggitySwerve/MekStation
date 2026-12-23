@@ -34,6 +34,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { IGalleryRoster } from './rosters';
 import type { IGalleryGeometry } from './types';
 
+import { fittingGate, type IFittingGate } from './fittingIssues';
 import { heldAssembly } from './heldAssembly';
 import { heldToolPlan } from './heldTool';
 import { galleryDir, readGalleryLevel } from './inputs';
@@ -126,6 +127,7 @@ function fitRail(
   carrier: ICarrier,
   surfaces: readonly IMiniatureSurface[],
   tonnage: number,
+  gate: IFittingGate,
   reference?: ISeatHardpoint,
 ) {
   if (
@@ -188,7 +190,11 @@ function fitRail(
     assembly,
   );
   const { loadout } = roster;
-  if (verifier.checkLoadout(loadout).length || verifier.checkSections().length)
+  const own = [held.instanceId, ...(armSeat ? [armSeat.id] : [])];
+  if (
+    !gate.allows(level, verifier.checkLoadout(loadout), own) ||
+    verifier.checkSections().length
+  )
     return;
   if (
     added.length &&
@@ -234,6 +240,7 @@ export function fitVariantRail(
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
   tonnage: number,
+  gate = fittingGate(),
 ):
   | { readonly roster: IGalleryRoster; readonly rail: IVariantRail }
   | undefined {
@@ -247,6 +254,7 @@ export function fitVariantRail(
     carriers.studio,
     high,
     tonnage,
+    gate,
   );
   const board =
     studio &&
@@ -257,6 +265,7 @@ export function fitVariantRail(
       carriers.board,
       low,
       tonnage,
+      gate,
       studio.armSeat,
     );
   if (!studio || !board) return;

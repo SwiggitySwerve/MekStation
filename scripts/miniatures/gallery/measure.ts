@@ -78,14 +78,21 @@ import { closeOrionFlanks } from './orionFlankFaces';
 import { placeArmOptic, type IArmOptic } from './pairedArmOptics';
 import { registerPodShoulders } from './podBounds';
 import { fitPodFaces, podContactAlternatives } from './pods';
+import { isPreviewPose } from './previewRegistration';
 import { placeHullBarrel } from './quadHullBarrel';
 import { registerQuadRackDamage } from './quadRackDamage';
-import { fitRaisedArmClearance } from './raisedArmClearance';
+import { addRaisedArmGaps, fitRaisedArmClearance } from './raisedArmClearance';
 import { registerRaisedRacks } from './raisedRacks';
 import { fitBoreLimits } from './recessClearance';
-import { exerciseLoadout, refineSeats, type GalleryTable } from './refine';
+import {
+  atStudioSeats,
+  exerciseLoadout,
+  refineSeats,
+  seatPlaces,
+  type GalleryTable,
+} from './refine';
 import { refineSupport } from './refineSupport';
-import { checkRegistration } from './registration';
+import { checkRegistration, collarMatches } from './registration';
 import { repairArm } from './repairArm';
 import { repairChinLimbs } from './repairChinLimbs';
 import { repairFragments, type IFragmentRepair } from './repairFragments';
@@ -337,6 +344,7 @@ export async function measureLevel(
       reference,
     },
     loadouts,
+    sizing,
   );
   const sockets = addSocketSeats(
     mounting,
@@ -452,7 +460,17 @@ export async function measureLevel(
     );
   const rows = [probe, custom, ...loadouts];
   const fitBores = (s: ISeatHardpoint) => fitBoreLimits(s, surfaces, level);
-  const initial = {
+  const source = {
+    assetId: asset.id,
+    level,
+    bodySurfaces: surfaces,
+    tonnage: body.tonnage,
+  };
+  const stockOn = (table: GalleryTable) =>
+    assembleCustomMount({ ...source, table, loadout: stock });
+  const pairs = (table: GalleryTable) =>
+    collarMatches(paired, table.hardpoints, stockOn(table).placements);
+  const projected = {
     ...trial,
     hardpoints: fitRaisedArmClearance(
       trial,
@@ -462,6 +480,20 @@ export async function measureLevel(
       fittingWarnings,
       loadouts,
       reference,
+    ),
+  };
+  // The board takes the studio's free seats where its own mesh led elsewhere.
+  // A seat on a printed collar stays, and the preview pose has its own search.
+  const printed = reference && pairs(projected);
+  const initial = {
+    ...trial,
+    hardpoints: (reference && printed
+      ? atStudioSeats(
+          projected.hardpoints,
+          reference,
+          (seat) => printed.has(seat) || isPreviewPose(seat),
+        )
+      : projected.hardpoints
     ).map(fitBores),
   };
   const verifier = createGalleryVerifier(
@@ -470,27 +502,23 @@ export async function measureLevel(
     level,
     body.tonnage,
   );
+  const places = seatPlaces(initial, pairs, reference);
   const alternatives = (placed: readonly ISeatHardpoint[], id: string) =>
-    alternativeGallerySeats(
-      surfaces,
-      geometry,
-      sectionCuts,
-      removals,
-      placed,
+    places(
       id,
-      undefined,
-      reference,
+      alternativeGallerySeats(
+        surfaces,
+        geometry,
+        sectionCuts,
+        removals,
+        placed,
+        id,
+        undefined,
+        reference,
+      ),
     );
   const fit = refineSeats(initial, rows, verifier.checkLoadout, alternatives);
   let scene: ISeatScene | undefined;
-  const source = {
-    assetId: asset.id,
-    level,
-    bodySurfaces: surfaces,
-    tonnage: body.tonnage,
-  };
-  const stockOn = (table: GalleryTable) =>
-    assembleCustomMount({ ...source, table, loadout: stock });
   const contacts = {
     paired,
     reference,
@@ -513,13 +541,16 @@ export async function measureLevel(
     rows,
     verifier,
     (placed, id, omitted) =>
-      alternativeGallerySeats(
-        segmentBodySurfaces(surfaces, omitted, sectionCuts).surfaces,
-        geometry,
-        sectionCuts,
-        removals,
-        placed,
+      places(
         id,
+        alternativeGallerySeats(
+          segmentBodySurfaces(surfaces, omitted, sectionCuts).surfaces,
+          geometry,
+          sectionCuts,
+          removals,
+          placed,
+          id,
+        ),
       ),
     { ...contacts, samples },
   );
@@ -607,6 +638,12 @@ export async function measureLevel(
     observedTool,
     stockIssues,
   });
+  addRaisedArmGaps(
+    fittingWarnings,
+    loadouts,
+    (loadout) => assembleCustomMount({ ...base, loadout }).placements,
+    stockIssues,
+  );
   const registrationIssues = checkRegistration(
     paired,
     table.hardpoints,

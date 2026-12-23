@@ -39,6 +39,7 @@ import type { fitShoulderBrackets } from './shoulderBrackets';
 
 import { barrelFaces, boreProbe, roundRing, type Face } from './barrelAxis';
 import { selectsExactly } from './cutsShell';
+import { shellsWithin } from './printedParts';
 import { envelope, supportedHand } from './repairArm';
 import { seatContact } from './seats';
 import { stripMesh, type IStripMesh } from './stripMesh';
@@ -185,9 +186,7 @@ export function fitArmRail(
     return;
   const mesh = stripMesh(surfaces, G.Upper);
   const b = shoulder.bounds;
-  const limb = mesh.shells.filter((s) =>
-    s.lo.every((v, i) => v >= b.lo[i] && s.hi[i] <= b.hi[i]),
-  );
+  const limb = shellsWithin(mesh, b);
   if (!selectsExactly(surfaces, mesh, shoulder, limb)) return;
   const below = (s: Shell, cut: ISectionCut) =>
     (s.lo[2] + s.hi[2]) / 2 < cut.plane.point[2];

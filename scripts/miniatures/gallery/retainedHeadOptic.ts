@@ -330,13 +330,16 @@ export function fitHeadOptic(
     const scale = seat.anchor.rest.scale;
     const origin = applyFrame(frame, [0, -HEEL_INSET * scale - recess, 0]);
     const rest = { ...frame, origin, scale };
+    const front = HEEL_INSET + (recess + lens.reach / 2) / scale;
     return {
       ...seat,
       anchor: { ...seat.anchor, rest },
+      // The print's own lens ends here, so its gun does too.
+      muzzle: front * scale,
       barrelFit: {
         width: width / scale,
         height: height / scale,
-        front: HEEL_INSET + (recess + lens.reach / 2) / scale,
+        front,
         estimated: true,
       },
     };

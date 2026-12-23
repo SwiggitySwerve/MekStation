@@ -6,10 +6,14 @@
  */
 import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';
 
-import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { ModuleStyle } from './weapons';
 
 import { boardScaleFactor } from '../battleMiniatures/boardScale';
+import {
+  HEEL_INSET,
+  type IBarrelFit,
+  type ISeatHardpoint,
+} from '../miniatureHierarchy/hardpoints';
 import { G } from '../miniatureWorkshop/sculpture/sculpt';
 import { groupBounds } from './surfaces';
 import { LEVELS, sculpt, surfaces, type MountLevel } from './weaponGeometry';
@@ -162,9 +166,22 @@ export function gunBox(style: ModuleStyle, sizing: IGunSizing): IGunBox {
   };
 }
 
+/** The face stands out less than half its smaller side. */
+function isShallow(fit: IBarrelFit): boolean {
+  return fit.front - HEEL_INSET < Math.min(fit.width, fit.height) / 2;
+}
+
+/** A shallow face of several ports comes off a backing. Its depth is not the
+ * length of a gun. */
+export function isPortFace(fit: IBarrelFit): boolean {
+  return fit.sleeveWells !== undefined && isShallow(fit);
+}
+
 /** Body units from the seat origin to the artist's muzzle. A gun alone on a
  * seat whose printed barrel was measured keeps it, longer or shorter than
- * the table. An estimated barrel, an extra point and a launcher give none. */
+ * the table. An estimated barrel gives none unless it is a flush lens, which
+ * is shallow and keeps its front. A face of ports, an extra point and a
+ * launcher give none. */
 export function artistReach(
   seat: ISeatHardpoint,
   style: ModuleStyle,
@@ -172,6 +189,6 @@ export function artistReach(
   if (seat.extraPoint || isLauncherStyle(style)) return;
   if (seat.muzzle !== undefined) return seat.muzzle;
   const fit = seat.barrelFit;
-  if (!fit || fit.estimated) return;
+  if (!fit || isPortFace(fit) || (fit.estimated && !isShallow(fit))) return;
   return fit.front * seat.anchor.rest.scale;
 }

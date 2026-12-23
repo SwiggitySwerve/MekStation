@@ -80,6 +80,7 @@ interface IPiece {
   readonly style: ModuleStyle;
   readonly seat: ISeatHardpoint;
   readonly surfaces: Surfaces;
+  readonly standing?: true;
 }
 
 /** Keep the part of a removed selection on the far side of the plane. */
@@ -326,6 +327,7 @@ function stripLevel(
       style: styles.rack,
       seat: rackSeat(rack.piece, rack.deck, pitch, styles.rack),
       surfaces: rack.piece,
+      standing: true,
     },
     {
       key: keys.ppc,

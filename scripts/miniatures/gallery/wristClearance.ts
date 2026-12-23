@@ -1,6 +1,6 @@
 /**
- * Place an intact replacement below an overhanging palm. A clear muzzle
- * alone cannot rule out a collision with the side of a launcher box.
+ * Place an intact gun, stock or replacement, below an overhanging palm.
+ * A clear muzzle alone cannot rule out a collision with the side of a box.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -38,7 +38,6 @@ interface IWrist {
   readonly hand: ReturnType<typeof meshTree>;
   readonly support: ReturnType<typeof meshTree>;
   readonly plate: number;
-  readonly stock: ModuleStyle;
   readonly warnings: string[];
 }
 
@@ -82,7 +81,7 @@ export function clearWrist(
   wrist: IWrist,
 ): ISeatHardpoint {
   const { mesh, surfaces, level, sizing, hand, support, plate } = wrist;
-  const { stock, warnings } = wrist;
+  const { warnings } = wrist;
   const fit = seat.barrelFit;
   if (
     !fit ||
@@ -109,7 +108,7 @@ export function clearWrist(
       seatHardware(seat, [style], level, sizing).weapons[0],
     );
     if (!crosses(hand, original) && crosses(support, original)) continue;
-    const layout = style === stock ? undefined : replacement(style);
+    const layout = replacement(style);
     if (layout) layouts.push(layout);
     else warnings.push('wrist-clearance:' + seat.id + '@' + style);
   }

@@ -60,13 +60,15 @@ export function face(
   // A table tube never shrinks: a bay too small for its tubes is overflowed.
   const pitch = (mouth ?? 0) / MIN_PITCH;
   const rows = Math.ceil(n / cols);
-  // One tube wider than its bay takes the frame out, or bars would cross it.
-  if (n === 1) {
-    w = Math.max(w, pitch + 2 * perimeter);
-    h = Math.max(h, pitch + 2 * perimeter);
+  const across = cols * pitch + (split ? 0.23 : 0),
+    up = rows * pitch;
+  // The frame stands outside the tubes, or its bars would cross them.
+  if (mouth !== undefined) {
+    w = Math.max(w, across + 2 * perimeter);
+    h = Math.max(h, up + 2 * perimeter);
   }
-  const width = Math.max(w - 2 * perimeter, cols * pitch + (split ? 0.23 : 0)),
-    height = Math.max(h - 2 * perimeter, rows * pitch);
+  const width = Math.max(w - 2 * perimeter, across),
+    height = Math.max(h - 2 * perimeter, up);
   const r = Math.min(width / cols, height / rows);
   const shoulder = front - r * 0.456;
   plate(

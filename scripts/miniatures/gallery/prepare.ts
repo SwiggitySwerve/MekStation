@@ -18,6 +18,7 @@ import { stockAlignment, swapAlignment } from './alignment';
 import { pairedArmCradle } from './armCradle';
 import { pairedAssassinPods } from './assassinPods';
 import { pairedCheekBank } from './cheekBank';
+import { isGunGap } from './fittingIssues';
 import { measureLevel } from './measure';
 import { pairedArmOptics } from './pairedArmOptics';
 import { registerPreviewContacts } from './previewRegistration';
@@ -67,6 +68,19 @@ function withOutcomes(
   return { record: { ...record, considered }, row, images };
 }
 
+/** A print which fails sections or registration never wins over one which
+ * passes both. Past that, each previously clear check and stock variant stays
+ * clear: a later print must resolve a failure, never merely exchange it for
+ * another. */
+function improves(next: readonly string[], previous: readonly string[]) {
+  const unsound = (blocked: readonly string[]) =>
+    blocked.includes('sections') || blocked.includes('registration');
+  if (unsound(next) !== unsound(previous)) return !unsound(next);
+  return (
+    next.length < previous.length && next.every((b) => previous.includes(b))
+  );
+}
+
 export async function prepareBody(
   job: IGalleryJob,
   recipes: readonly IRecipe[],
@@ -88,15 +102,7 @@ export async function prepareBody(
     const attempt = await fitPrint(body, choice, views, directory);
     const { fit } = attempt;
     outcomes.set(choice.asset.id, fit);
-    // Preserve each previously clear check and stock variant. A later
-    // print must resolve a failure, never merely exchange it for another.
-    const previous = chosen?.fit.blocked;
-    if (
-      !previous ||
-      (fit.blocked.length < previous.length &&
-        fit.blocked.every((b) => previous.includes(b)))
-    )
-      chosen = attempt;
+    if (!chosen || improves(fit.blocked, chosen.fit.blocked)) chosen = attempt;
     if (!fit.blocked.length) break;
   }
   if (!chosen) throw Error('Missing gallery default ' + referenceId);
@@ -168,6 +174,7 @@ async function fitPrint(
       board,
     });
     const { roster, status } = attachment ?? item;
+    const fitted = attachment ?? { studio, board };
     const { weapons, disagreement } = status;
     const warnings = [...roster.warnings];
     if (disagreement) warnings.push('roster-disagreement:' + id);
@@ -179,9 +186,9 @@ async function fitPrint(
       ...(roster.heldTool ? { heldTool: roster.heldTool } : {}),
       ...(roster.secondTool ? { secondTool: roster.secondTool } : {}),
       ...attachment?.evidence,
-      studio,
-      board,
-      clear: placementClear(status, studio, board),
+      studio: [...fitted.studio],
+      board: [...fitted.board],
+      clear: placementClear(status, fitted.studio, fitted.board),
     };
   });
   const review: string[] = [];
@@ -312,12 +319,18 @@ async function fitPrint(
     views,
   };
   // Unsupported or unresolved equipment stays red in the report. Another
-  // mesh cannot repair a roster, so only retry resolvable stock failures.
+  // mesh cannot repair a roster, so only retry resolvable stock failures. A
+  // gun without a full-size spot is listed and never exchanges a sound body.
   const blocked: string[] = [];
   for (const key of ['sections', 'custom', 'registration'] as const)
     if (!checks[key]) blocked.push(key);
   for (const [i, v] of variants.entries())
-    if (!v.clear && !stock[i].status.issues) blocked.push('stock:' + v.stockId);
+    if (
+      !v.clear &&
+      !stock[i].status.issues &&
+      ![...v.studio, ...v.board].every(isGunGap)
+    )
+      blocked.push('stock:' + v.stockId);
   const fit = {
     sections,
     custom,

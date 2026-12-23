@@ -44,6 +44,7 @@ import { trimProtrusion } from '../mounts/trim';
 import { isTrimError, TrimMode } from '../mounts/trimTypes';
 import { barrelFaces, section } from './barrelAxis';
 import { clawWrists } from './clawArms';
+import { fittingGate, type IFittingGate } from './fittingIssues';
 import { heldAssembly } from './heldAssembly';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { distinctSurfaceHashes } from './stockHash';
@@ -296,6 +297,7 @@ function fitLevel(
   roster: IGalleryRoster,
   directory: string,
   tonnage: number,
+  gate: IFittingGate,
 ) {
   const { asset } = print;
   const { table, surfaceHash: carrierHash } = carrier;
@@ -338,16 +340,19 @@ function fitLevel(
     inputHash: asset[level].sha256,
   };
   const assembly = heldAssembly(held, table, bare);
+  const verifier = createGalleryVerifier(
+    bare,
+    table,
+    level,
+    tonnage,
+    undefined,
+    assembly,
+  );
   if (
     assembly.continuousGap !== gap ||
-    createGalleryVerifier(
-      bare,
-      table,
-      level,
-      tonnage,
-      undefined,
-      assembly,
-    ).checkLoadout(roster.loadout).length
+    !gate.allows(level, verifier.checkLoadout(roster.loadout), [
+      source.instanceId,
+    ])
   )
     return;
   const off = assembleCustomMount({
@@ -384,6 +389,7 @@ export function fitMantisLance(
   high: Mesh,
   low: Mesh,
   directory: string,
+  gate = fittingGate(),
 ):
   | { readonly roster: IGalleryRoster; readonly proof: IMantisLance }
   | undefined {
@@ -427,6 +433,7 @@ export function fitMantisLance(
     roster,
     directory,
     body.tonnage,
+    gate,
   );
   const board =
     studio &&
@@ -439,6 +446,7 @@ export function fitMantisLance(
       roster,
       directory,
       body.tonnage,
+      gate,
     );
   if (
     !studio ||

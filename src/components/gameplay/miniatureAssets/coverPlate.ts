@@ -204,6 +204,13 @@ export function withCoverPlates<T extends IChassisHardpointTable>(
   return changed ? { ...table, hardpoints } : table;
 }
 
+const drawnPlates = new WeakSet<IMiniatureSurface>();
+
+/** Whether a surface of a seat's hardware is its cover plate. The plate is
+ * the body's cut face, not a part of any gun. */
+export const isCoverPlate = (surface: IMiniatureSurface): boolean =>
+  drawnPlates.has(surface);
+
 /** The plate of a seat for the gun drawn there, in body coordinates. */
 export function coverPlateSurface(
   seat: ISeatHardpoint,
@@ -274,8 +281,10 @@ export function coverPlateSurface(
     indices: Uint32Array.from({ length: positions.length / 3 }, (_, i) => i),
   };
   const frame = { ...seat.anchor.rest, scale: 1 };
-  return transformByFrame([mesh], {
+  const [drawnPlate] = transformByFrame([mesh], {
     ...frame,
     origin: frame.origin as FrameVec3,
-  })[0];
+  });
+  drawnPlates.add(drawnPlate);
+  return drawnPlate;
 }
