@@ -8,10 +8,7 @@ import { hasINarcPodType } from './weaponAttackDesignatorMarkers';
 
 export { hasPlaytest3C3SpotterLineOfSightRule } from '@/utils/gameplay/c3Network/spotterRule';
 
-export {
-  isAttackerStealthArmorActive,
-  isFlightPathAffectedByINarcECM,
-} from '@/utils/gameplay/missileGuidance';
+export { isFlightPathAffectedByINarcECM } from '@/utils/gameplay/missileGuidance';
 
 export function iNarcHomingToHitModifier(options: {
   attackerTeamId?: string;

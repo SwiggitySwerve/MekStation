@@ -1,10 +1,12 @@
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
+import { BASE_HEAT_SINKS } from '@/constants/heat';
 import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -121,6 +123,26 @@ function applyUnitWeaponLocationsToWeapons(
 }
 
 /**
+ * Engine damage and stealth armor use up heat sinks every turn, so only what is
+ * left cools the weapons the computer player fires. Below zero the unit heats
+ * up even when it holds its fire.
+ */
+function standingHeatForAI(
+  unit: IUnitGameState,
+): Pick<IAIUnitState, 'heatDissipation'> {
+  const standing = standingHeat(unit);
+  if (standing === 0) return {};
+  return {
+    heatDissipation:
+      workingHeatSinkCapacity(
+        unit.heatSinks ?? BASE_HEAT_SINKS,
+        unit.heatSinkType,
+        unit.componentDamage?.heatSinksDestroyed,
+      ) - standing,
+  };
+}
+
+/**
  * Project the represented state for bot decisions. Callers choose their own
  * skill and legacy ammunition defaults. Never invent equipment here.
  * See MegaMek 48fcb2f64 Mek.java:2499-2504,2533-2535,2657-2667
@@ -153,6 +175,7 @@ export function projectAIUnit(
       : {}),
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
     heat: unit.heat,
+    ...standingHeatForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(
       unit,
       applyDestroyedArtemisFcsToWeapons(

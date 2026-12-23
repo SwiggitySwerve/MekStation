@@ -1,36 +1,17 @@
 import type { IGameState, IINarcPodState } from '@/types/gameplay';
 
 import {
-  ECM_RADIUS,
   getECMProtectedFlag,
   electronicWarfareFromUnits,
+  isStealthArmorActive,
   resolveECMStatus,
 } from './electronicWarfare';
-import { hexDistance } from './hexMath';
 import { hasLowProfile } from './quirkModifiers';
 import { getClusterHitterBonus } from './spaModifiers';
 import {
   calculateClusterModifiers,
   type IWeaponEquipmentFlags,
 } from './specialWeaponMechanics';
-
-export function isAttackerStealthArmorActive(
-  attacker: IGameState['units'][string],
-  state: IGameState,
-): boolean {
-  if (attacker.hasStealthArmor !== true || attacker.shutdown === true) {
-    return false;
-  }
-
-  return electronicWarfareFromUnits(state.units).ecmSuites.some(
-    (suite) =>
-      suite.teamId === attacker.side &&
-      suite.mode === 'ecm' &&
-      suite.operational &&
-      suite.entityId.startsWith(`${attacker.id}:`) &&
-      hexDistance(attacker.position, suite.position) <= ECM_RADIUS,
-  );
-}
 
 export function isFlightPathAffectedByINarcECM(
   attacker: IGameState['units'][string] | undefined,
@@ -108,7 +89,7 @@ export function missileShotContext(
       targetEcmProtected ||
       attackerEcmAffected ||
       isFlightPathAffectedByINarcECM(attacker),
-    attackerStealthActive: isAttackerStealthArmorActive(attacker, state),
+    attackerStealthActive: isStealthArmorActive(attacker),
     targetLowProfile: hasLowProfile(target.unitQuirks ?? []),
     attackRoll,
     toHitNumber,

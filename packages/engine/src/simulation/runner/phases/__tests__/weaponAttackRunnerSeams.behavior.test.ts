@@ -871,7 +871,6 @@ describe('Seam 5: weaponAttackC3 obsolete scalar helper stays removed with compa
     expect(typeof weaponAttackC3.hydrateC3StateForAttack).toBe('function');
     expect(typeof weaponAttackC3.iNarcHomingToHitModifier).toBe('function');
     expect(typeof weaponAttackC3.iNarcHaywireToHitModifier).toBe('function');
-    expect(typeof weaponAttackC3.isAttackerStealthArmorActive).toBe('function');
     expect(typeof weaponAttackC3.isFlightPathAffectedByINarcECM).toBe(
       'function',
     );
