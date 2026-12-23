@@ -883,7 +883,16 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await expect(page.getByTestId('salvage-panel')).toBeVisible({
           timeout: 20_000,
         });
+        // Leaving the page inside the auto-save delay would drop the edit.
+        const partSaved = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PUT' &&
+            response.url().endsWith(`/api/campaigns/${seeded.campaignId}`) &&
+            response.ok(),
+          { timeout: 30_000 },
+        );
         await page.getByTestId('salvage-accept-salvage-medium-laser').click();
+        await partSaved;
         await expect(page.getByTestId('salvage-value-total')).toContainText(
           '250,000 C-Bills',
         );
