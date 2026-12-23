@@ -73,6 +73,7 @@ import {
   type AdaptableEquipmentItem,
   extractWeapons,
 } from './CompendiumAdapter.weapons';
+import { mekWeaponTechnology } from './CompendiumAdapter.weaponTechnology';
 
 export {
   canonicalizeWeaponId,
@@ -183,14 +184,22 @@ export function adaptUnitFromData(
     vehicle?.equipment ??
     (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??
     [];
-  const mounted = extractWeapons(
-    rawEquipment,
-    fullUnit.id,
-    vehicle ? { ...unitData, ...vehicle } : unitData,
-  );
+  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
   const weapons = chassisIdentity
-    ? mountMekWeapons(mounted, criticalSlotsFromFullUnit(fullUnit))
-    : mounted;
+    ? mountMekWeapons(
+        extractWeapons(
+          rawEquipment,
+          fullUnit.id,
+          unitData,
+          mekWeaponTechnology(unitData.techBase, criticalSlots),
+        ),
+        criticalSlots,
+      )
+    : extractWeapons(
+        rawEquipment,
+        fullUnit.id,
+        vehicle ? { ...unitData, ...vehicle } : unitData,
+      );
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const c3Equipment = hydrateC3EquipmentFromFullUnit(fullUnit);
   const movement = {

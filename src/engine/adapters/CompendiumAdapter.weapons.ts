@@ -21,6 +21,8 @@ import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDama
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
+import type { IWeaponData } from '../types';
+
 import {
   normalizedKey,
   recordField,
@@ -60,6 +62,10 @@ export function extractWeapons(
   equipment: readonly AdaptableEquipmentItem[],
   unitId: string,
   unitData: Record<string, unknown>,
+  technologyOf: (
+    data: IWeaponData,
+    location: string | undefined,
+  ) => IWeaponData = (data) => data,
 ): readonly IWeapon[] {
   const weapons: IWeapon[] = [];
   const idCounts = new Map<string, number>();
@@ -79,8 +85,8 @@ export function extractWeapons(
     if (isNonWeaponMount(sourceWeaponId)) continue;
 
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
-    const data = getWeaponData(sourceWeaponId);
-    if (!data) {
+    const catalogData = getWeaponData(sourceWeaponId);
+    if (!catalogData) {
       logger.warn(
         `[CompendiumAdapter] Weapon id "${sourceWeaponId}" on unit "${unitId}" ` +
           `(canonical: "${canonicalId}") has no official weapon catalog entry - ` +
@@ -92,11 +98,18 @@ export function extractWeapons(
     const count = (idCounts.get(canonicalId) ?? 0) + 1;
     idCounts.set(canonicalId, count);
 
+    const location = stringField(
+      item,
+      'location',
+      'mountLocation',
+      'locationKey',
+    );
+    const data = technologyOf(catalogData, location);
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
       ammoWeaponType: data.id,
-      location: stringField(item, 'location', 'mountLocation', 'locationKey'),
+      location,
       ...weaponMountArcsFromEquipment(item, unitData),
     });
   }
