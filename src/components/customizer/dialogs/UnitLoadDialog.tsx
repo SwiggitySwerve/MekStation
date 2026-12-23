@@ -13,6 +13,7 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useDeferredValue,
   useId,
   useRef,
 } from 'react';
@@ -63,27 +64,29 @@ export interface UnitLoadDialogProps {
   onCancel: () => void;
 }
 
-function getUnitsForSource(
-  canonicalUnits: IUnitIndexEntry[],
-  customUnits: ICustomUnitIndexEntry[],
-  sourceFilter: UnitSource,
-) {
-  const units: UnitWithSource[] = [];
+/** One collator for the whole sort; it orders exactly as `localeCompare`. */
+const NAME_ORDER = new Intl.Collator();
 
-  if (sourceFilter !== 'custom') {
-    units.push(
-      ...canonicalUnits.map((unit) => ({
-        ...unit,
-        source: 'canonical' as const,
-      })),
-    );
-  }
+/** Custom designs first, then by name ignoring leading punctuation. */
+function sortedLibraryUnits(
+  canonicalUnits: readonly IUnitIndexEntry[],
+  customUnits: readonly ICustomUnitIndexEntry[],
+): UnitWithSource[] {
+  const inNameOrder = (units: UnitWithSource[]): UnitWithSource[] =>
+    units
+      .map((unit) => ({
+        unit,
+        key: `${unit.chassis} ${unit.variant}`.replace(/^[\p{P}\p{Z}\s]+/u, ''),
+      }))
+      .sort((a, b) => NAME_ORDER.compare(a.key, b.key))
+      .map(({ unit }) => unit);
 
-  if (sourceFilter !== 'canonical') {
-    units.push(...customUnits.map(mapCustomUnitIndexEntry));
-  }
-
-  return units;
+  return [
+    ...inNameOrder(customUnits.map(mapCustomUnitIndexEntry)),
+    ...inNameOrder(
+      canonicalUnits.map((unit) => ({ ...unit, source: 'canonical' as const })),
+    ),
+  ];
 }
 
 function matchesSearch(unit: UnitWithSource, searchQuery: string) {
@@ -116,16 +119,6 @@ function matchesFilters(
   }
 
   return true;
-}
-
-function sortUnitsBySourceAndName(a: UnitWithSource, b: UnitWithSource) {
-  if (a.source !== b.source) {
-    return a.source === 'custom' ? -1 : 1;
-  }
-
-  const nameKey = (unit: UnitWithSource) =>
-    `${unit.chassis} ${unit.variant}`.replace(/^[\p{P}\p{Z}\s]+/u, '');
-  return nameKey(a).localeCompare(nameKey(b));
 }
 
 // =============================================================================
@@ -196,30 +189,27 @@ export function UnitLoadDialog({
     };
   }, [isOpen, retryCount]);
 
-  // Combine and filter units
-  const filteredUnits = useMemo(() => {
-    const allUnits = getUnitsForSource(
-      canonicalUnits,
-      customUnits,
-      sourceFilter,
-    );
-    return allUnits
-      .filter((unit) =>
-        matchesFilters(unit, {
-          searchQuery,
-          techBaseFilter,
-          weightClassFilter,
-        }),
-      )
-      .sort(sortUnitsBySourceAndName);
-  }, [
-    canonicalUnits,
-    customUnits,
-    searchQuery,
-    techBaseFilter,
-    weightClassFilter,
-    sourceFilter,
-  ]);
+  const libraryUnits = useMemo(
+    () => sortedLibraryUnits(canonicalUnits, customUnits),
+    [canonicalUnits, customUnits],
+  );
+
+  // The search box repaints first; the long list follows, and a newer
+  // keystroke replaces a list update that has not finished.
+  const listQuery = useDeferredValue(searchQuery);
+  const filteredUnits = useMemo(
+    () =>
+      libraryUnits.filter(
+        (unit) =>
+          (sourceFilter === 'all' || unit.source === sourceFilter) &&
+          matchesFilters(unit, {
+            searchQuery: listQuery,
+            techBaseFilter,
+            weightClassFilter,
+          }),
+      ),
+    [libraryUnits, listQuery, techBaseFilter, weightClassFilter, sourceFilter],
+  );
 
   useEffect(() => {
     if (

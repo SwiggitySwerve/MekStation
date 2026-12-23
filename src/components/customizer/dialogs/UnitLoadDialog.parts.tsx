@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useCallback, useLayoutEffect, useRef } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -109,6 +109,21 @@ function UnitTable({
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }) {
+  // Rows get handlers that never change, so choosing a unit re-renders only
+  // the rows whose selection changed.
+  const handlers = useRef({ handleDoubleClick, setSelectedUnit });
+  useLayoutEffect(() => {
+    handlers.current = { handleDoubleClick, setSelectedUnit };
+  });
+  const openRow = useCallback(
+    (unit: UnitWithSource) => handlers.current.handleDoubleClick(unit),
+    [],
+  );
+  const selectRow = useCallback(
+    (unit: UnitWithSource) => handlers.current.setSelectedUnit(unit),
+    [],
+  );
+
   return (
     <table
       role="table"
@@ -141,9 +156,9 @@ function UnitTable({
         {filteredUnits.map((unit) => (
           <UnitTableRow
             key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
-            onDoubleClick={handleDoubleClick}
-            selectedUnit={selectedUnit}
-            setSelectedUnit={setSelectedUnit}
+            isSelected={isSameLibraryUnit(unit, selectedUnit)}
+            onDoubleClick={openRow}
+            setSelectedUnit={selectRow}
             unit={unit}
           />
         ))}
@@ -160,19 +175,17 @@ function UnitTable({
 const SELECTED_ROW_BAR =
   'max-sm:shadow-[inset_3px_0_0_var(--accent-primary)] sm:[&>td:first-child]:shadow-[inset_3px_0_0_var(--accent-primary)]';
 
-function UnitTableRow({
+const UnitTableRow = memo(function UnitTableRow({
+  isSelected,
   onDoubleClick,
-  selectedUnit,
   setSelectedUnit,
   unit,
 }: {
+  isSelected: boolean;
   onDoubleClick: (unit: UnitWithSource) => void;
-  selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
   unit: UnitWithSource;
 }) {
-  const isSelected = isSameLibraryUnit(unit, selectedUnit);
-
   return (
     <tr
       role="row"
@@ -238,7 +251,7 @@ function UnitTableRow({
       </td>
     </tr>
   );
-}
+});
 
 function UnitVariantLabel({ unit }: { unit: UnitWithSource }) {
   return (
