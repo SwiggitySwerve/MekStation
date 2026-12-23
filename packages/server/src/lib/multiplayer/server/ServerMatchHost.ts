@@ -45,7 +45,13 @@ export type { WebSocket as WsWebSocket } from 'ws';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
+import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { IPublishNetworkedCommandResultInput } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
+import type { IReconnectRequestEnvelope } from '@/lib/p2p/gameSessionEnvelope';
+import type {
+  IReconnectChannel,
+  ReconnectResponseChannel,
+} from '@/lib/p2p/reconnectResponse';
 import type {
   IGameEvent,
   IGameSession,
@@ -136,10 +142,6 @@ import {
 } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import {
-  type IGameSessionChannel,
-  type IReconnectRequestEnvelope,
-} from '@/lib/p2p/gameSessionChannel';
-import {
   matchLogStorage,
   type MatchLogStorage,
 } from '@/lib/p2p/matchLogStorage';
@@ -163,7 +165,6 @@ import {
 } from './audit/CommandRejectionAudit';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
-import { type IServerDiceRoller } from './CryptoDiceRoller';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import {
@@ -1335,12 +1336,7 @@ export class ServerMatchHost {
   /** Answer a P2P reconnect request (delegates to replay module). */
   handleReconnectRequest = async (
     request: IReconnectRequestEnvelope,
-    channel: Pick<
-      IGameSessionChannel,
-      | 'broadcastRejection'
-      | 'broadcastReconnectReject'
-      | 'broadcastReplayStream'
-    >,
+    channel: ReconnectResponseChannel,
     metadataReader: ReconnectMetadataReader = matchLogStorage,
   ): Promise<void> => {
     await handleReconnectRequest(
@@ -1356,13 +1352,7 @@ export class ServerMatchHost {
    * unsubscribe function (delegates to replay module).
    */
   bindReconnectChannel = (
-    channel: Pick<
-      IGameSessionChannel,
-      | 'broadcastRejection'
-      | 'broadcastReconnectReject'
-      | 'broadcastReplayStream'
-      | 'onReconnectRequest'
-    >,
+    channel: IReconnectChannel,
     metadataReader: ReconnectMetadataReader = matchLogStorage,
   ): (() => void) => {
     return bindReconnectChannel(

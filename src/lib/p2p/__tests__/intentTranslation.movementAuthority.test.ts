@@ -14,9 +14,10 @@
  * - `megamek/src/megamek/common/Entity.java:9083-9089`
  */
 
+import { describe, expect, it, jest } from '@jest/globals';
+
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
-import { describe, expect, it, jest } from '@jest/globals';
 import { IDBFactory } from 'fake-indexeddb';
 import { deserialize, serialize } from 'node:v8';
 import * as Y from 'yjs';
@@ -27,6 +28,8 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
+import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
+import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   Facing,
@@ -71,7 +74,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   applyReplayStreamEvents,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
 import {
@@ -83,7 +85,6 @@ import {
   type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '../intentTranslation';
-import { MatchLogStorage, matchLogStorage } from '../matchLogStorage';
 import { applyMirrorEvent, createMirrorSession } from '../mirrorSession';
 import { p2pCommandAvailability } from '../p2pCommandGate';
 import { linkPeers } from './linkedDocs.test-helpers';

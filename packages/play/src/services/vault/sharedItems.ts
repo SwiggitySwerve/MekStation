@@ -21,5 +21,3 @@ export interface SharedItemsResponse {
   sharedWithMe: ISharedItem[];
   mySharedItems: ISharedItem[];
 }
-
-export type ViewMode = 'received' | 'shared';
