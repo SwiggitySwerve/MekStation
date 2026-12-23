@@ -199,6 +199,8 @@ const SOURCE = {
   pendingAction: 'battle',
   damageThisPhase: 'battle',
   cowlDamage: 'battle',
+  variableRangeMode: 'battle',
+  pendingVariableRangeMode: 'battle',
   componentDamage: 'battle',
   prone: 'battle',
   isStuck: 'battle',

@@ -1,6 +1,6 @@
 /**
- * The orders that change how a unit stands: an ECM suite's mode, shutting down
- * or starting up, and dodging. MegaMek 48fcb2f64a1b.
+ * The orders that change how a unit stands: an ECM suite's mode, the range its
+ * Variable Range Targeting is set to, shutting down or starting up, and dodging. MegaMek 48fcb2f64a1b.
  */
 import {
   GameEventType,
@@ -29,6 +29,8 @@ import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { infantryKind } from './infantry/identity';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { isEarlyPhysical } from './physicalTiming';
+import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
+import { type VariableRangeMode } from './quirkModifiers/types';
 import { calculateDodgeManeuverModifier } from './spaModifiers/abilityModifiers';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
 
@@ -43,6 +45,22 @@ const ECM_MODE_NAMES: Readonly<Record<ECMMode, string>> = {
   eccm: 'ECCM',
   off: 'Off',
 };
+
+const RANGE_NAMES: Readonly<Record<VariableRangeMode, string>> = {
+  long: 'Long',
+  short: 'Short',
+};
+
+const RANGE_ORDER_MODES = {
+  'target-long': 'long',
+  'target-short': 'short',
+} as const satisfies Partial<Record<UnitOrder, VariableRangeMode>>;
+
+function isRangeOrder(
+  order: UnitOrder,
+): order is keyof typeof RANGE_ORDER_MODES {
+  return order in RANGE_ORDER_MODES;
+}
 
 function isECMOrder(order: UnitOrder): order is keyof typeof ECM_ORDER_MODES {
   return order in ECM_ORDER_MODES;
@@ -92,6 +110,15 @@ export function mayGiveUnitOrder(
     return false;
   }
   if (isECMOrder(order)) return mayOrderECMMode(unit, ECM_ORDER_MODES[order]);
+  if (isRangeOrder(order))
+    return (
+      hasQuirk(
+        unit.unitQuirks ?? [],
+        UNIT_QUIRK_IDS.VARIABLE_RANGE_TARGETING,
+      ) &&
+      RANGE_ORDER_MODES[order] !==
+        (unit.pendingVariableRangeMode ?? unit.variableRangeMode ?? 'long')
+    );
   switch (order) {
     case 'shut-down':
       return (
@@ -138,7 +165,8 @@ export function availableUnitOrders(
 
 /**
  * The session with the order recorded, or unchanged if it may not be given.
- * Every order but an ECM mode also ends the unit's activation.
+ * An order that takes effect next turn leaves the unit free to act; the others
+ * also end the unit's activation.
  */
 export function giveUnitOrder(
   session: IGameSession,
@@ -147,9 +175,10 @@ export function giveUnitOrder(
 ): IGameSession {
   if (!mayGiveUnitOrder(session, unitId, order)) return session;
   const { turn, phase } = session.currentState;
-  const acted = isECMOrder(order)
-    ? session
-    : passPhaseActivation(session, unitId);
+  const acted =
+    isECMOrder(order) || isRangeOrder(order)
+      ? session
+      : passPhaseActivation(session, unitId);
   return appendEvent(acted, {
     ...createEventBase(
       session.id,
@@ -163,7 +192,7 @@ export function giveUnitOrder(
   });
 }
 
-/** What the unit's ECM suite and dodge read as, for a unit's details. */
+/** What the unit's ECM suite, range targeting and dodge read as, for a unit's details. */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
   const lines: string[] = [];
@@ -172,6 +201,15 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
     lines.push(
       `ECM Suite: ${ECM_MODE_NAMES[ecmSuiteMode(unit, suite)]}` +
         (pending ? `, ${ECM_MODE_NAMES[pending]} from next turn` : ''),
+    );
+  }
+  if (
+    hasQuirk(unit.unitQuirks ?? [], UNIT_QUIRK_IDS.VARIABLE_RANGE_TARGETING)
+  ) {
+    const pending = unit.pendingVariableRangeMode;
+    lines.push(
+      `Variable Range Targeting: ${RANGE_NAMES[unit.variableRangeMode ?? 'long']}` +
+        (pending ? `, ${RANGE_NAMES[pending]} from next turn` : ''),
     );
   }
   if (unit.isDodging) lines.push('Dodging');
@@ -188,6 +226,14 @@ export function unitAfterOrder(
     const mode = ECM_ORDER_MODES[order];
     const present = suite && ecmSuiteMode(unit, suite);
     return { ...unit, pendingECMMode: mode === present ? undefined : mode };
+  }
+  if (isRangeOrder(order)) {
+    const mode = RANGE_ORDER_MODES[order];
+    return {
+      ...unit,
+      pendingVariableRangeMode:
+        mode === (unit.variableRangeMode ?? 'long') ? undefined : mode,
+    };
   }
   switch (order) {
     case 'shut-down':

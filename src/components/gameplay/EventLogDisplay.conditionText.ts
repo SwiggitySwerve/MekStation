@@ -144,6 +144,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   ecm: 'ECM suite on ECM from next turn',
   eccm: 'ECM suite on ECCM from next turn',
   'ecm-off': 'ECM suite off from next turn',
+  'target-long': 'Targeting set to long range from next turn',
+  'target-short': 'Targeting set to short range from next turn',
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',

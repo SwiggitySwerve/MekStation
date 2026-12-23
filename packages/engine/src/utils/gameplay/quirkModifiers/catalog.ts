@@ -19,6 +19,8 @@ export const UNIT_QUIRK_IDS = {
   POOR_TARGETING_MEDIUM: 'poor_targeting_medium',
   POOR_TARGETING_LONG: 'poor_targeting_long',
 
+  VARIABLE_RANGE_TARGETING: 'variable_range_targeting',
+
   // Defensive quirks
   DISTRACTING: 'distracting',
   LOW_PROFILE: 'low_profile',
@@ -32,6 +34,9 @@ export const UNIT_QUIRK_IDS = {
   HARD_TO_PILOT: 'hard_to_pilot',
   UNBALANCED: 'unbalanced',
   CRAMPED_COCKPIT: 'cramped_cockpit',
+  ATMOSPHERIC_FLYER: 'atmo_flyer',
+  ATMOSPHERIC_INSTABILITY: 'atmo_instability',
+  NO_EJECTION: 'no_eject',
 
   // Physical quirks
   BATTLE_FISTS_LA: 'battle_fists_la',
@@ -89,7 +94,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   isPositive: boolean,
   category?: IQuirkCatalogEntry['category'],
 ])[] = [
-  ['atmo_flyer', 'Atmospheric Flyer', true],
   ['compact_mech', "Compact 'Mech", true],
   ['directional_torso_mount', 'Directional Torso Mount', true],
   ['directional_torso_mount_360', 'Directional Torso Mount (360)', true],
@@ -111,12 +115,10 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['trailer_hitch', 'Trailer Hitch', true],
   ['ubiquitous_is', 'Ubiquitous (Inner Sphere)', true, 'campaign'],
   ['ubiquitous_clan', 'Ubiquitous (Clans)', true, 'campaign'],
-  ['variable_range_targeting', 'Variable Range Targeting', true],
   ['vestigial_hands_la', 'Vestigial Hands (LA)', true],
   ['vestigial_hands_ra', 'Vestigial Hands (RA)', true],
   ['vtol_rotor_coaxial', 'Coaxial VTOL Rotor', true],
   ['vtol_rotor_dual', 'Dual VTOL Rotor', true],
-  ['atmo_instability', 'Atmospheric Flight Instability', false],
   ['bad_rep_is', 'Bad Reputation (Inner Sphere)', false, 'campaign'],
   ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
   ['difficult_eject', 'Difficult Ejection', false],
@@ -127,7 +129,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['gas_hog', 'Gas Hog', false],
   ['illegal_design', 'Illegal Design', false],
   ['large_dropper', 'Large Dropper', false],
-  ['no_eject', 'No Ejection System', false],
   ['non_standard', 'Non-Standard Parts', false, 'campaign'],
   ['obsolete', 'Obsolete', false, 'campaign'],
   ['oversized', 'Oversized', false],
@@ -281,6 +282,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     combatEffect: '+1 to-hit at long range',
     isPositive: false,
   },
+  [UNIT_QUIRK_IDS.VARIABLE_RANGE_TARGETING]: {
+    id: UNIT_QUIRK_IDS.VARIABLE_RANGE_TARGETING,
+    name: 'Variable Range Targeting',
+    category: 'targeting',
+    pipelines: ['to-hit'],
+    combatEffect:
+      '-1 to-hit at long range and +1 at short range, or the reverse when ordered',
+    isPositive: true,
+  },
 
   // Defensive quirks
   [UNIT_QUIRK_IDS.DISTRACTING]: {
@@ -334,6 +344,30 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'piloting',
     pipelines: ['psr'],
     combatEffect: '+1 to piloting checks for terrain',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.ATMOSPHERIC_FLYER]: {
+    id: UNIT_QUIRK_IDS.ATMOSPHERIC_FLYER,
+    name: 'Atmospheric Flyer',
+    category: 'piloting',
+    pipelines: ['psr'],
+    combatEffect: '-1 to control rolls of an aircraft',
+    isPositive: true,
+  },
+  [UNIT_QUIRK_IDS.ATMOSPHERIC_INSTABILITY]: {
+    id: UNIT_QUIRK_IDS.ATMOSPHERIC_INSTABILITY,
+    name: 'Atmospheric Flight Instability',
+    category: 'piloting',
+    pipelines: ['psr'],
+    combatEffect: '+1 to control rolls of an aircraft',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.NO_EJECTION]: {
+    id: UNIT_QUIRK_IDS.NO_EJECTION,
+    name: 'No Ejection System',
+    category: 'combat',
+    pipelines: ['ejection'],
+    combatEffect: 'The pilot cannot eject',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.CRAMPED_COCKPIT]: {

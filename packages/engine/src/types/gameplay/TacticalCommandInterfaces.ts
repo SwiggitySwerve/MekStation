@@ -154,7 +154,9 @@ export interface ITacticalCommandContext {
   readonly activeUnitStealthArmorOrder?: 'on' | 'off';
   /** The capacitor and Blue Shield orders the active unit may give. */
   readonly activeUnitEquipmentOrders?: readonly IEquipmentOrder[];
-  /** The ECM, shutdown, startup and dodge orders the active unit may give. */
+  /** The active unit's pilot has no way to eject. */
+  readonly activeUnitCannotEject?: boolean;
+  /** The orders for its own systems that the active unit may give. */
   readonly activeUnitOrders?: readonly UnitOrder[];
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;

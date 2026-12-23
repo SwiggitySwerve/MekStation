@@ -2,6 +2,8 @@
  * Combat state, context, cluster, and battle-armor event types.
  */
 
+import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
+
 import type {
   IDiceRoll,
   IToHitModifierDetail,
@@ -185,6 +187,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly designatedRangeBracket?: RangeBracket;
   readonly designatedEnvironment?: string;
   readonly unitQuirks?: readonly string[];
+  /** The ordered Variable Range Targeting setting; absent means long. */
+  readonly variableRangeMode?: VariableRangeMode;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /**
    * Vehicle-only context fields. Populated when the attacker is a ground or

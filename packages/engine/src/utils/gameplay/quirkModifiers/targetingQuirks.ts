@@ -5,6 +5,8 @@
 import { RangeBracket } from '@/types/gameplay';
 import { IToHitModifierDetail } from '@/types/gameplay';
 
+import type { VariableRangeMode } from './types';
+
 import { UNIT_QUIRK_IDS, hasQuirk } from './catalog';
 
 /**
@@ -86,6 +88,32 @@ export function calculateTargetingQuirkModifier(
     value: modifier,
     source: 'quirk',
     description: `${modifier < 0 ? 'Improved' : 'Poor'} Targeting (${rangeBracket}): ${sign}${modifier}`,
+  };
+}
+
+/**
+ * Variable Range Targeting: 1 better at the range it is set to and 1 worse at
+ * the other end; long until ordered otherwise (MegaMek 48fcb2f64
+ * VariableRangeTargetingMode.java, Entity.java:12792).
+ */
+export function calculateVariableRangeModifier(
+  unitQuirks: readonly string[],
+  rangeBracket: RangeBracket,
+  mode: VariableRangeMode = 'long',
+): IToHitModifierDetail | null {
+  if (
+    !hasQuirk(unitQuirks, UNIT_QUIRK_IDS.VARIABLE_RANGE_TARGETING) ||
+    (rangeBracket !== RangeBracket.Short && rangeBracket !== RangeBracket.Long)
+  )
+    return null;
+  const value =
+    (rangeBracket === RangeBracket.Long) === (mode === 'long') ? -1 : 1;
+  const name = `Variable Range Targeting (${mode === 'long' ? 'Long' : 'Short'})`;
+  return {
+    name,
+    value,
+    source: 'quirk',
+    description: `${name} at ${rangeBracket} range: ${value > 0 ? '+' : ''}${value}`,
   };
 }
 

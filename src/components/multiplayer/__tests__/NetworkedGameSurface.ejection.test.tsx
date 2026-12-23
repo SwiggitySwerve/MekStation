@@ -81,6 +81,25 @@ function ejectedSession(
 }
 
 describe('networked ejection eligibility', () => {
+  it.each([
+    [['no_eject'], 0],
+    [[], 1],
+  ])('offers Eject only to a pilot who can: %j', (unitQuirks, buttons) => {
+    const session = ejectedSession(GamePhase.Movement, { unitQuirks });
+    render(
+      <NetworkedActionBar
+        session={session}
+        ownership={deriveTurnOwnership(session, GameSide.Player)}
+        selectedUnitId="p2"
+        selectedHex={null}
+        targetUnitId={null}
+        paused={false}
+        onSendIntent={jest.fn()}
+      />,
+    );
+    expect(screen.queryAllByTestId('eject-button')).toHaveLength(buttons);
+  });
+
   it('gives ownership to the eligible opponent when the surviving teammate is shut down', () => {
     const session = ejectedSession(GamePhase.PhysicalAttack, {
       shutdown: true,

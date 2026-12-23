@@ -72,6 +72,12 @@ export function resetPerTurnUnitFields(
     ...(unit.pendingECMMode !== undefined
       ? { ecmMode: unit.pendingECMMode, pendingECMMode: undefined }
       : {}),
+    ...(unit.pendingVariableRangeMode !== undefined
+      ? {
+          variableRangeMode: unit.pendingVariableRangeMode,
+          pendingVariableRangeMode: undefined,
+        }
+      : {}),
     ...nextTurnSwitchedGear(unit),
     ...(explicit ? { isLoadingOrUnloadingCargo: false } : {}),
     tagDesignated: false,

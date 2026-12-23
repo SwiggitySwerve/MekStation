@@ -17,6 +17,7 @@ import type {
 } from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
+import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
@@ -550,6 +551,10 @@ export interface IUnitGameState {
   readonly ecmMode?: ECMMode;
   /** The ordered ECM mode, until the next turn starts. */
   readonly pendingECMMode?: ECMMode;
+  /** What Variable Range Targeting is set to; absent means long. */
+  readonly variableRangeMode?: VariableRangeMode;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingVariableRangeMode?: VariableRangeMode;
   /** Shut down by order: it starts up only by order. */
   readonly manualShutdown?: boolean;
   /**
