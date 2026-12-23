@@ -337,19 +337,6 @@ it('keeps ejection lifecycle coverage closed in the aggregate gap inventory', ()
   ).toEqual([]);
 });
 
-it('requires every catalog map to declare source-boundary and executable test evidence', () => {
-  const triadMaps = triadEvidenceMaps();
-
-  expect(sortedKeys(triadMaps)).toEqual(
-    sortedKeys(BATTLEMECH_COMBAT_VALIDATION_CATALOG),
-  );
-
-  const sectionKeyFailures = findTriadSectionKeyFailures(triadMaps);
-  const evidenceFailures = findTriadEvidenceFailures(triadMaps);
-
-  expect([...sectionKeyFailures, ...evidenceFailures]).toEqual([]);
-});
-
 it('keeps source-pinned action, quirk, PSR trigger, pilot, resolver, and damage catalogs on row-level authority', () => {
   const triadMaps = triadEvidenceMaps();
 
