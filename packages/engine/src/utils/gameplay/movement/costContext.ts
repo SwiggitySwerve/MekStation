@@ -71,7 +71,7 @@ export function pilotMovementFacts(unit: {
   };
 }
 
-export type MovementStepContextDefaults = Pick<
+type MovementStepContextDefaults = Pick<
   IMovementCostContext,
   | 'animalMimicGait'
   | 'environmentalConditions'

@@ -48,7 +48,7 @@ export interface IInteractiveMatchLog {
   ): Promise<void>;
 }
 
-export interface IInteractiveSessionHost {
+interface IInteractiveSessionHost {
   readonly matchLog: IInteractiveMatchLog;
   readonly showError: (message: string) => void;
 }

@@ -54,7 +54,6 @@ export {
 } from './environmentFactories';
 
 export {
-  MASC_SUPERCHARGER_FAILURE_TARGET_NUMBERS,
   createRunningDamagedHipPSR,
   createRunningDamagedGyroPSR,
   createControlledSideslipPSR,

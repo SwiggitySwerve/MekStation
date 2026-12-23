@@ -23,8 +23,7 @@ import {
   lineOfSightOptionsFromOptionalRules,
 } from '@/utils/gameplay/lineOfSight';
 
-export type IComputeIndirectFireContextInput =
-  IResolveRepresentedIndirectFireInput;
+type IComputeIndirectFireContextInput = IResolveRepresentedIndirectFireInput;
 
 type ComputeIndirectFireContextArgs =
   | [input: IComputeIndirectFireContextInput]

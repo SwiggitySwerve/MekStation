@@ -174,7 +174,10 @@ function sameSchema(db: IDBDatabase, captured: ICapturedDatabase): boolean {
   );
 }
 
-function createSchema(db: IDBDatabase, captured: ICapturedDatabase): void {
+export function createSchema(
+  db: IDBDatabase,
+  captured: ICapturedDatabase,
+): void {
   for (const store of captured.stores) {
     const objectStore = db.createObjectStore(store.name, {
       keyPath:

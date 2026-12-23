@@ -20,7 +20,7 @@ const STANDARD_WOODS_FOLIAGE_ELEVATION = 2;
 const STANDARD_SMOKE_HEIGHT = 2;
 const SUPERHEAVY_VTOL_MAX_STANDARD_TONS = 30;
 
-export type TargetTerrainUnitContext = AirborneGameUnitInput &
+type TargetTerrainUnitContext = AirborneGameUnitInput &
   Partial<
     Pick<
       IUnitGameState,
@@ -190,7 +190,7 @@ function targetEntityHeight(target: TargetTerrainUnitContext): number {
  * - `isAboveSmoke`: `relHeight() + 1 > 2` (airborne aero uses effective elevation
  *   well above 2 per `Aero.java:2504`).
  */
-export function isTargetAboveWoods(
+function isTargetAboveWoods(
   target: TargetTerrainUnitContext | undefined,
 ): boolean {
   if (!target) return false;
@@ -200,7 +200,7 @@ export function isTargetAboveWoods(
   return relHeight + 1 > STANDARD_WOODS_FOLIAGE_ELEVATION;
 }
 
-export function isTargetAboveSmoke(
+function isTargetAboveSmoke(
   target: TargetTerrainUnitContext | undefined,
 ): boolean {
   if (!target) return false;

@@ -44,7 +44,7 @@ export interface IMovementDecomposition {
   readonly netDisplacement: number;
 }
 
-export interface IDecomposeMovementInput {
+interface IDecomposeMovementInput {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly fromFacing: Facing;
@@ -188,7 +188,7 @@ export function lateralShiftMpSurcharge(
   return resolveSingleForwardLateralShiftSurcharge(input);
 }
 
-export function canDecomposeLateralStep(
+function canDecomposeLateralStep(
   input: Omit<IDecomposeMovementInput, 'mpUsed' | 'grid' | 'startedProne'>,
 ): boolean {
   return lateralShiftMpSurcharge(input) !== null;

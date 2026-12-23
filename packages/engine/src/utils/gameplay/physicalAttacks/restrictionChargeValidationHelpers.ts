@@ -38,7 +38,7 @@ export function normalizedOptionalRuleKey(rule: string): string {
 }
 
 /** No-Hover-Charge optional rule present. */
-export function hasNoHoverChargeOptionalRule(
+function hasNoHoverChargeOptionalRule(
   optionalRules: readonly string[] | undefined,
 ): boolean {
   return (optionalRules ?? []).some((rule) =>
@@ -50,9 +50,7 @@ export function hasNoHoverChargeOptionalRule(
  * Movement-mode / LAM conversion cases that forbid charging.
  * WiGE/AirMech and hover/No-Hover-Charge are the catalog anchors.
  */
-export function chargeBlockedByMovementMode(
-  input: IPhysicalAttackInput,
-): boolean {
+function chargeBlockedByMovementMode(input: IPhysicalAttackInput): boolean {
   const conversionMode = normalizedLamConversionMode(
     input.attackerConversionMode,
   );

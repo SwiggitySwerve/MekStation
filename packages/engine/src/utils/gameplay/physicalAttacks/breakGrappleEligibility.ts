@@ -8,7 +8,7 @@ export type BreakGrappleAttackInvalidReason =
 
 export type BreakGrappleUnitKind = 'mek' | 'protoMek' | 'other';
 
-export type BreakGrappleAttackModifierReason =
+type BreakGrappleAttackModifierReason =
   | 'LeftShoulderActuatorDestroyed'
   | 'LeftUpperArmActuatorDestroyed'
   | 'LeftLowerArmActuatorDestroyed'
@@ -20,7 +20,7 @@ export type BreakGrappleAttackModifierReason =
   | 'ArmAES'
   | 'WeightClassDifference';
 
-export interface IBreakGrappleAttackEligibilityInput {
+interface IBreakGrappleAttackEligibilityInput {
   readonly tacOpsGrapplingEnabled?: boolean;
   readonly attackerIsMek?: boolean;
   readonly attackerIsProtoMek?: boolean;
@@ -30,20 +30,20 @@ export interface IBreakGrappleAttackEligibilityInput {
   readonly grappledTargetMatches?: boolean;
 }
 
-export interface IBreakGrappleAttackEligibilityResult {
+interface IBreakGrappleAttackEligibilityResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly reasonCode?: BreakGrappleAttackInvalidReason;
 }
 
-export interface IBreakGrappleWeightClassModifierInput {
+interface IBreakGrappleWeightClassModifierInput {
   readonly attackerUnitKind?: BreakGrappleUnitKind;
   readonly targetUnitKind?: BreakGrappleUnitKind;
   readonly attackerWeightClass?: number;
   readonly targetWeightClass?: number;
 }
 
-export interface IBreakGrappleAttackModifierInput extends IBreakGrappleWeightClassModifierInput {
+interface IBreakGrappleAttackModifierInput extends IBreakGrappleWeightClassModifierInput {
   readonly originalGrappleAttacker?: boolean;
   readonly attackerIsMek?: boolean;
   readonly leftShoulderWorking?: boolean;
@@ -57,13 +57,13 @@ export interface IBreakGrappleAttackModifierInput extends IBreakGrappleWeightCla
   readonly bothArmAesFunctional?: boolean;
 }
 
-export interface IBreakGrappleAttackModifier {
+interface IBreakGrappleAttackModifier {
   readonly value: number;
   readonly reasonCode: BreakGrappleAttackModifierReason;
   readonly description: string;
 }
 
-export interface IBreakGrappleAttackToHitModifierResult {
+interface IBreakGrappleAttackToHitModifierResult {
   readonly automaticSuccess: boolean;
   readonly automaticSuccessReason?: string;
   readonly automaticSuccessReasonCode?: 'OriginalGrappleAttacker';

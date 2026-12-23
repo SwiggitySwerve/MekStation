@@ -13,9 +13,6 @@
  * common call sites.
  */
 
-import type { IAdaptedUnit } from '@/engine/types';
-import type { IWeapon } from '@/simulation/ai/types';
-
 import { GameSide } from '@/types/gameplay';
 
 // =============================================================================
@@ -98,7 +95,7 @@ export interface IForceSummaryInput {
  * pilot holds the SPA (unit IDs, not pilot IDs, so the panel can map
  * back to the displayed unit chip).
  */
-export interface IForceSummarySpaEntry {
+interface IForceSummarySpaEntry {
   readonly spaId: string;
   readonly name: string;
   readonly unitIds: readonly string[];
@@ -273,103 +270,3 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
 // =============================================================================
 // Adapter — Engine Adapted Units
 // =============================================================================
-
-/**
- * Per-unit context the adapter needs to enrich an `IAdaptedUnit` with
- * pre-battle data the engine doesn't carry (BV, tonnage, heat sink
- * count + type, pilot SPAs).
- *
- * The pre-battle page already loads `IAdaptedUnit[]` via
- * `buildPreparedBattleData`, but that path strips down to engine-only
- * data. The caller passes parallel context so the adapter stays pure.
- */
-export interface IAdaptedUnitContext {
-  readonly unitId: string;
-  readonly battleValue: number;
-  readonly tonnage: number;
-  readonly heatSinks: number;
-  readonly heatSinkType: HeatSinkKind;
-  readonly gunnery: number | null;
-  readonly piloting: number | null;
-  readonly spas: readonly IForcePilotSpa[];
-}
-
-/**
- * Convert an `IAdaptedUnit` plus parallel context into the normalized
- * input shape. Returns null when the context is missing — caller can
- * skip / mark invalid.
- */
-export function toForceSummaryUnit(
-  adapted: IAdaptedUnit,
-  context: IAdaptedUnitContext,
-): IForceSummaryUnitInput {
-  return {
-    unitId: context.unitId,
-    designation: adapted.id,
-    battleValue: context.battleValue,
-    tonnage: context.tonnage,
-    heatSinks: context.heatSinks,
-    heatSinkType: context.heatSinkType,
-    gunnery: context.gunnery,
-    piloting: context.piloting,
-    weapons: adapted.weapons.map((w: IWeapon) => ({ damage: w.damage })),
-    spas: context.spas,
-  };
-}
-
-/**
- * High-level helper: build a force summary directly from a list of
- * `IAdaptedUnit` + a context lookup. Convenience for the pre-battle
- * page integration.
- */
-export function deriveForceSummaryFromAdaptedUnits(
-  side: GameSide,
-  adaptedUnits: readonly IAdaptedUnit[],
-  contextByUnitId: ReadonlyMap<string, IAdaptedUnitContext>,
-): IForceSummary {
-  const units: IForceSummaryUnitInput[] = [];
-  let missingContext = false;
-
-  for (const adapted of adaptedUnits) {
-    const ctx = contextByUnitId.get(adapted.id);
-    if (!ctx) {
-      missingContext = true;
-      units.push({
-        unitId: adapted.id,
-        designation: adapted.id,
-        battleValue: 0,
-        tonnage: 0,
-        heatSinks: 0,
-        heatSinkType: 'single',
-        gunnery: null,
-        piloting: null,
-        weapons: [],
-        spas: [],
-        invalid: true,
-      });
-      continue;
-    }
-    units.push(toForceSummaryUnit(adapted, ctx));
-  }
-
-  const summary = deriveForceSummary({ side, units });
-
-  // Surface a higher-level warning if any unit lacked context — the
-  // unit-level "skipped" warning is already in the summary, but this
-  // hint is friendlier when the panel renders it inline.
-  if (
-    missingContext &&
-    !summary.warnings.includes('Force contains unknown units')
-  ) {
-    // Re-freeze after spreading the base summary so the returned value
-    // stays immutable (Force Config Stability).
-    return Object.freeze({
-      ...summary,
-      warnings: Object.freeze([
-        ...summary.warnings,
-        'Force contains unknown units',
-      ]) as readonly string[],
-    });
-  }
-  return summary;
-}

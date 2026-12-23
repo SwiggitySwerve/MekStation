@@ -35,7 +35,7 @@ type MoraleShiftedEventArgs = [
   cause: string,
 ];
 
-export interface ICreateMoraleShiftedEventInput {
+interface ICreateMoraleShiftedEventInput {
   readonly gameId: string;
   readonly sequence: number;
   readonly turn: number;
@@ -52,7 +52,7 @@ type WithdrawalDeclaredEventArgs = [
   declaredBy: 'player' | 'forced',
 ];
 
-export interface ICreateWithdrawalDeclaredEventInput extends IGameplayEventContext {
+interface ICreateWithdrawalDeclaredEventInput extends IGameplayEventContext {
   readonly edge: 'north' | 'south' | 'east' | 'west';
   readonly declaredBy: 'player' | 'forced';
 }

@@ -17,12 +17,12 @@ import {
 } from './modifierResolution';
 import { IPSRResult, IPSRBatchResult, PSRTrigger } from './types';
 
-export interface IPSRResolveInput extends IPSRModifierCalculationInput {
+interface IPSRResolveInput extends IPSRModifierCalculationInput {
   readonly pilotingSkill: number;
   readonly diceRoller?: D6Roller;
 }
 
-export interface IPSRBatchResolveInput extends IPSRResolutionOptions {
+interface IPSRBatchResolveInput extends IPSRResolutionOptions {
   readonly pilotingSkill: number;
   readonly pendingPSRs: readonly IPendingPSR[];
   readonly componentDamage: IComponentDamageState;

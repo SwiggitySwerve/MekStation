@@ -17,7 +17,7 @@ type PsrTriggeredCriticalEvent = Extract<
 >;
 type PilotHitCriticalEvent = Extract<CriticalHitEvent, { type: 'pilot_hit' }>;
 
-export interface IEmitCritEventsOptions {
+interface IEmitCritEventsOptions {
   events: IGameEvent[];
   gameId: string;
   turn: number;

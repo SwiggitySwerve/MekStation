@@ -56,6 +56,7 @@ import {
   firedWeaponIdsFromMountedArm,
   firedWeaponIdsFromMountedLeg,
 } from '@/utils/gameplay/gameSessionPhysicalHelpers';
+import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IMatchHostBootstrap } from '../ServerMatchHostBootstrap';
@@ -213,6 +214,26 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     resetCanonicalUnitService();
     resetNodeCanonicalUnitService();
     jest.restoreAllMocks();
+  });
+
+  it('plays a match with quirks unless its host turned them off', async () => {
+    const quirks = async (optionalRules: readonly string[]) => {
+      const meta = makeMatchMeta({
+        config: { mapRadius: 6, turnLimit: 10, optionalRules },
+        unitBootstrap: [
+          { unitId: 'p', unitRef: 'emperor-emp-5a', side: 'player' },
+          { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
+        ],
+      });
+      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+        diceSeed: 101,
+      });
+      return buildHostSession(bootstrap).session.getSession().currentState.units
+        .p.unitQuirks;
+    };
+
+    expect(await quirks([])).toEqual(['command_mech']);
+    expect(await quirks([QUIRKS_OFF])).toEqual([]);
   });
 
   it('preserves represented unitType, family init, weapons, and canonical weaponLocationById across BattleMech, Tripod, Vehicle, VTOL, Support Vehicle, and Aerospace families', async () => {

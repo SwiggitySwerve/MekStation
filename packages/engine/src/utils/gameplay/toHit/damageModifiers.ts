@@ -224,7 +224,7 @@ export function calculateIndirectFireModifier(
   };
 }
 
-export interface ICalledShotModifierInput {
+interface ICalledShotModifierInput {
   readonly calledShot: boolean;
   readonly teammateCalledShot?: boolean;
   readonly abilities?: readonly string[];

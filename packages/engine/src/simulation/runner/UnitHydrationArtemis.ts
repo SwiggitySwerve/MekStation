@@ -26,7 +26,7 @@ const GUIDANCE_FLAG = {
 const ARTEMIS_V_SLOTS = 2;
 
 /** A fire control system and the launcher it guides. */
-export interface IArtemisLink {
+interface IArtemisLink {
   readonly kind: ArtemisFcsKind;
   readonly weapon: IWeapon;
   /** The critical slots the system fills, when they are known. */

@@ -50,7 +50,7 @@ export function getHeatStartupShutdownAction(
  * - `roll`: 2d6 against `getShutdownTN`; failure shuts down and queues the
  *   reactor-shutdown PSR (HeatResolver.java:717-751).
  */
-export type HeatShutdownCheck = 'automatic' | 'crew-inactive' | 'roll';
+type HeatShutdownCheck = 'automatic' | 'crew-inactive' | 'roll';
 
 export function getHeatShutdownCheck(
   unit: Pick<IUnitGameState, 'pilotConscious'>,

@@ -3,8 +3,6 @@
  * Shared types and interfaces for SPA system.
  */
 
-import { RangeBracket } from '@/types/gameplay';
-
 // =============================================================================
 // Edge Trigger System Types
 // =============================================================================
@@ -41,7 +39,7 @@ export interface IEdgeState {
 /**
  * Record of a single Edge usage.
  */
-export interface IEdgeUsage {
+interface IEdgeUsage {
   /** Which trigger was used */
   readonly trigger: EdgeTriggerType;
   /** Turn when Edge was used */
@@ -55,36 +53,6 @@ export interface IEdgeUsage {
 // =============================================================================
 // SPA Combat Effect Context
 // =============================================================================
-
-/**
- * Context for SPA modifier calculation — extends attacker/target with SPA-specific data.
- */
-export interface ISPAContext {
-  /** Pilot's SPA identifiers (e.g., ['weapon-specialist', 'sniper']) */
-  readonly abilities: readonly string[];
-  /** Weapon type being fired (for Weapon Specialist) */
-  readonly weaponType?: string;
-  /** Weapon category: 'energy' | 'ballistic' | 'missile' (for Gunnery Specialist) */
-  readonly weaponCategory?: string;
-  /** Designated weapon type for Weapon Specialist */
-  readonly designatedWeaponType?: string;
-  /** Designated weapon category for Gunnery Specialist */
-  readonly designatedWeaponCategory?: string;
-  /** Designated target ID for Blood Stalker */
-  readonly designatedTargetId?: string;
-  /** Actual target being fired at */
-  readonly targetId?: string;
-  /** Designated range bracket for Range Master */
-  readonly designatedRangeBracket?: RangeBracket;
-  /** Designated environment for Environmental Specialist */
-  readonly designatedEnvironment?: string;
-  /** Current range bracket of the attack */
-  readonly rangeBracket?: RangeBracket;
-  /** Whether pilot declared a dodge action this turn */
-  readonly isDodging?: boolean;
-  /** Edge state for this pilot */
-  readonly edgeState?: IEdgeState;
-}
 
 // =============================================================================
 // SPA Catalog Types

@@ -46,7 +46,7 @@ export type IAttackPreResolution =
   | { readonly kind: 'direct' }
   | { readonly kind: 'indirect'; readonly resolution: IIndirectFireResolution };
 
-export interface IPrepareAttackContextInput {
+interface IPrepareAttackContextInput {
   readonly attackerId: string;
   readonly attackingUnitIds?: ReadonlySet<string>;
   readonly losContext?: import('@/utils/gameplay/lineOfSight.occupied').IOccupiedLineOfSightContext;

@@ -265,7 +265,7 @@ export function calculateSensoryImplantModifier(
   };
 }
 
-export interface INeuralInterfacePilotingModifier {
+interface INeuralInterfacePilotingModifier {
   readonly name: 'Prototype DNI' | 'VDNI';
   readonly value: number;
 }
@@ -358,7 +358,7 @@ export function getMeleeMasterDamageBonus(
   return 0;
 }
 
-export interface IHeavyLifterGroundObjectCapacityInput {
+interface IHeavyLifterGroundObjectCapacityInput {
   readonly unitTonnage: number;
   readonly abilities?: readonly string[];
   readonly leftHandAvailable?: boolean;
@@ -366,11 +366,11 @@ export interface IHeavyLifterGroundObjectCapacityInput {
   readonly tsmPickupModifier?: number;
 }
 
-export interface IHeavyLifterGroundObjectCapacityCheckInput extends IHeavyLifterGroundObjectCapacityInput {
+interface IHeavyLifterGroundObjectCapacityCheckInput extends IHeavyLifterGroundObjectCapacityInput {
   readonly objectTonnage: number;
 }
 
-export interface IHeavyLifterGroundObjectCapacityCheckResult {
+interface IHeavyLifterGroundObjectCapacityCheckResult {
   readonly allowed: boolean;
   readonly objectTonnage: number;
   readonly capacityTonnage: number;

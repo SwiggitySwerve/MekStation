@@ -31,10 +31,7 @@ export {
   assertMovementStepConservation,
   decomposeMovementSteps,
 } from './eventPathDecomposition';
-export type {
-  IDecomposeMovementInput,
-  IMovementDecomposition,
-} from './eventPathDecomposition';
+export type { IMovementDecomposition } from './eventPathDecomposition';
 
 export function movementAnimationModeForType(
   movementType: MovementType,

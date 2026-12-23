@@ -17,7 +17,7 @@ import {
 import { isPavementSurfaceFeature } from './terrainRules';
 
 /** The facts the running-and-turning skid reads for one movement step. */
-export interface ISkidStepContext {
+interface ISkidStepContext {
   readonly grid: IHexGrid;
   readonly movementType: MovementType;
   readonly step: TerrainBearingMovementStep;

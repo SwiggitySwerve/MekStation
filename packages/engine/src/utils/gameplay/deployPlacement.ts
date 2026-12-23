@@ -20,7 +20,7 @@ export const PLAYER_DEPLOY_ROW = 5;
 export const OPPONENT_DEPLOY_ROW = -5;
 
 /** A unit's deploy hex and facing at GameCreated. */
-export interface IDeployPlacement {
+interface IDeployPlacement {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
 }
@@ -30,7 +30,7 @@ export interface IDeployPlacement {
  * its seven-hex footprint, another live ground unit its own hex, and any
  * other unit (airborne, carried, off the field) shares no ground hex.
  */
-export type DeployOccupancy = 'footprint' | 'ground' | 'clear';
+type DeployOccupancy = 'footprint' | 'ground' | 'clear';
 
 /** Every projection selects deployment semantics from the same verified producer. */
 export function readBattleDeployment(input: IGameCreatedPayload): {

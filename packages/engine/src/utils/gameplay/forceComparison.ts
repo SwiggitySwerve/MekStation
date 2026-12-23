@@ -18,7 +18,7 @@ import type { IForceSummary } from './forceSummary';
 export type DeltaSeverity = 'low' | 'moderate' | 'high';
 
 /** Single delta entry — signed value plus computed severity. */
-export interface IForceDelta {
+interface IForceDelta {
   readonly value: number;
   readonly severity: DeltaSeverity;
 }
@@ -41,7 +41,7 @@ export type ForceComparisonMetric =
  * and BV ratio. `deltas` is keyed by `ForceComparisonMetric` so the
  * panel can render rows in a stable order.
  */
-export interface IForceComparison {
+interface IForceComparison {
   readonly player: IForceSummary;
   readonly opponent: IForceSummary;
   readonly deltas: Readonly<Record<ForceComparisonMetric, IForceDelta>>;

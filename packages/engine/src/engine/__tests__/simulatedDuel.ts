@@ -1,15 +1,14 @@
+import type { UnitHydrationMap } from '@/simulation/runner/SimulationRunnerState';
+
 import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
 import { GameSide, type IGameEvent } from '@/types/gameplay';
 
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
 
-/** A simulated battle of a catalog unit against another of its kind. */
-export function simulatedDuel(
-  seed: number,
-  file: string,
-): readonly IGameEvent[] {
+/** A catalog unit and another of its kind, as the simulator receives them. */
+export function duelHydration(file: string): UnitHydrationMap {
   const { units } = catalogBattle(file, 4, file).session.getSession();
-  const hydration = new Map(
+  return new Map(
     [GameSide.Player, GameSide.Opponent].map((side, index) => {
       const runnerUnitId = `${side}-1`;
       return [
@@ -26,13 +25,20 @@ export function simulatedDuel(
       ];
     }),
   );
+}
+
+/** A simulated battle of a catalog unit against another of its kind. */
+export function simulatedDuel(
+  seed: number,
+  file: string,
+): readonly IGameEvent[] {
   return new SimulationRunner(
     seed,
     undefined,
     undefined,
     undefined,
     undefined,
-    hydration,
+    duelHydration(file),
   ).run({
     seed,
     mapRadius: 5,

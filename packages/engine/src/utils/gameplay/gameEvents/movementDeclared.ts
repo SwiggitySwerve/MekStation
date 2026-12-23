@@ -50,7 +50,7 @@ export interface IMovementDeclaredEventOptions {
   readonly hexesMoved?: number;
 }
 
-export interface ICreateMovementDeclaredEventInput extends MovementEventContext {
+interface ICreateMovementDeclaredEventInput extends MovementEventContext {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly facing: Facing;
@@ -196,7 +196,7 @@ type GoProneMovementDeclaredLegacyArgs = [
   mpCost?: number,
 ];
 
-export interface ICreateGoProneMovementDeclaredEventInput extends MovementEventContext {
+interface ICreateGoProneMovementDeclaredEventInput extends MovementEventContext {
   readonly at: IHexCoordinate;
   readonly facing: Facing;
   readonly mpCost?: number;

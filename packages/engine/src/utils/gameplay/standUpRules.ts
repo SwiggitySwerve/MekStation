@@ -16,6 +16,7 @@ import {
   createStandingUpPSR,
 } from './pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
+import { hasNoArms } from './quirkModifiers';
 
 const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
   engineHits: 0,
@@ -42,7 +43,7 @@ export interface IStandUpRuleOptions {
   readonly optionalRules?: readonly string[];
 }
 
-export interface IStandUpPsrProjection {
+interface IStandUpPsrProjection {
   readonly reason: string;
   readonly required: boolean;
   readonly targetNumber?: number;
@@ -194,7 +195,7 @@ function normalizedOptionalRuleKey(rule: string): string {
   return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-export function shouldApplyCarefulStandModifier(
+function shouldApplyCarefulStandModifier(
   movementCapability: IMovementCapability | undefined,
   standUpMode: StandUpMode,
 ): boolean {
@@ -254,9 +255,9 @@ function representedStandUpCapabilityModifiers(
   unitState: IUnitGameState,
   movementCapability?: IMovementCapability,
 ): readonly IStandUpPsrModifier[] {
-  if (movementCapability?.standUpCapability?.noMinimalArmsQuirk === true) {
-    return [{ name: 'No/minimal arms', value: 2 }];
-  }
+  // The quirk's own +2 is in the piloting modifiers and replaces these,
+  // MegaMek 48fcb2f64 MekWithArms.java:420-427.
+  if (hasNoArms(unitState.unitQuirks ?? [])) return [];
   return tacOpsAttemptingStandArmModifiers(unitState, movementCapability);
 }
 

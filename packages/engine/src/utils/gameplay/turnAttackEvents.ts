@@ -9,10 +9,7 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 
-export type DeclaredWeaponResolutionStatus =
-  | 'pending'
-  | 'resolved'
-  | 'rejected';
+type DeclaredWeaponResolutionStatus = 'pending' | 'resolved' | 'rejected';
 
 export interface IDeclaredWeaponLifecycleSlot {
   readonly slotIndex: number;

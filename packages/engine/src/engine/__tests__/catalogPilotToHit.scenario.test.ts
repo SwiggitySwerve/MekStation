@@ -20,12 +20,14 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { plain } from './catalogQuirks.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const CATAPULT = 'battlemechs/1-age-of-war/standard/Catapult CPLT-C1';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
 const MAD_CAT = 'battlemechs/3-succession-wars/advanced/Mad Cat Prime';
-const BLACK_HAWK = 'battlemechs/3-succession-wars/advanced/Black Hawk Prime';
+/** Without its quirks: a Combat Computer would sink the heat asked about. */
+const BLACK_HAWK = plain('Black Hawk Prime');
 const FIGHTER = 'aerospace/Sparrowhawk SPR-H5';
 
 interface IShot {

@@ -10,6 +10,7 @@ import {
 } from '@/types/gameplay';
 import { resolvePilotConsciousnessCheck } from '@/utils/gameplay/damage';
 import { D6Roller } from '@/utils/gameplay/hitLocation';
+import { lifeSupportHeat } from '@/utils/gameplay/quirkModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import { LETHAL_PILOT_WOUNDS } from '../SimulationRunnerConstants';
@@ -43,7 +44,10 @@ export function applyRunnerHeatPilotDamage(
     unit,
     unitId,
   } = options;
-  const defaultPilotHeatDamage = getPilotHeatDamage(heat, lifeSupportHits);
+  const defaultPilotHeatDamage = getPilotHeatDamage(
+    lifeSupportHeat(unit, heat),
+    lifeSupportHits,
+  );
   let pilotHeatDamage = defaultPilotHeatDamage;
   if (
     pilotHeatDamage <= 0 &&

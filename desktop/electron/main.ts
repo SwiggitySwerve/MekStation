@@ -50,6 +50,7 @@ import {
   IUpdateAvailableInfo,
 } from './main.config';
 import { exportData } from './main.export';
+import { DataImport, resumeImport, serverVersionRefusal } from './main.import';
 import { setupIpcHandlers } from './main.ipc';
 import { registerAppEvents } from './main.lifecycle';
 import { serverDatabases } from './main.server';
@@ -61,7 +62,7 @@ import {
   isAutoUpdateSupported,
   RELEASES_PAGE_URL,
 } from './main.updater';
-import { createMainWindow } from './main.window';
+import { createMainWindow, PACKAGED_APP_ORIGIN } from './main.window';
 import { MenuManager } from './MenuManager';
 
 /**
@@ -101,6 +102,15 @@ class MekStationApp {
 
     // Wait for app to be ready
     await app.whenReady();
+
+    // Before anything opens the data: a confirmed import moves its files.
+    if (
+      app.hasSingleInstanceLock() &&
+      !(await resumeImport(this.userDataPath))
+    ) {
+      app.quit();
+      return;
+    }
 
     // Initialize services
     await this.initializeServices();
@@ -407,6 +417,18 @@ class MekStationApp {
           settings: this.settingsService?.getAll() ?? null,
           userDataPath: this.userDataPath,
         }),
+      dataImport: new DataImport({
+        appVersion: app.getVersion(),
+        applySettings: async (settings) => {
+          await this.settingsService?.setMultiple(settings);
+        },
+        databases: () => serverDatabases(this.userDataPath),
+        getMainWindow: () => this.mainWindow,
+        getSettings: () => this.settingsService?.getAll() ?? null,
+        userDataPath: this.userDataPath,
+        versionRefusal: (versions) =>
+          serverVersionRefusal(PACKAGED_APP_ORIGIN, versions),
+      }),
       getMainWindow: () => this.mainWindow,
       getMenuManager: () => this.menuManager,
       getRecentFilesService: () => this.recentFilesService,

@@ -95,7 +95,6 @@ function createTestOptions(): ICampaignOptions {
     pilotDeathChance: 0.1,
     autoEject: true,
     trackAmmunition: true,
-    useQuirks: false,
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,
     enforceFormationRules: false,
