@@ -7,15 +7,16 @@
  * kept local because that module imports this one's facade.
  */
 
+import { TORPEDO_FAMILY } from '../underwaterAttacks';
 import { weaponTypeText } from '../weaponTypeText';
 
 const ROCKETS = String.raw`(?<![a-z])rl|rocket[\s-]*launcher`;
 const MISSILE_FAMILY = new RegExp(
-  String.raw`lrm|srm|mml|mrm|atm|(?:${ROCKETS})[\s-]?\d`,
+  String.raw`lrm|srm|mml|mrm|atm|(?:${TORPEDO_FAMILY}|${ROCKETS})[\s-]?\d`,
   'i',
 );
 const MISSILE_RACK = new RegExp(
-  String.raw`(?:lrm|srm|mrm|atm|mml|${ROCKETS})[\s-]?(\d+)`,
+  String.raw`(?:lrm|srm|mrm|atm|mml|${TORPEDO_FAMILY}|${ROCKETS})[\s-]?(\d+)`,
   'i',
 );
 const HAG_RACK = /(?<![a-z])hag[\s/-]?(20|30|40)(?!\d)/i;
@@ -34,7 +35,7 @@ function rackIn(
   return size > 0 ? size : undefined;
 }
 
-/** True for LRM/SRM/MRM/ATM/MML/rocket mounts. */
+/** True for LRM/SRM/MRM/ATM/MML/rocket and torpedo mounts. */
 export function isMissileClusterWeapon(
   weaponId: string,
   weaponName: string,

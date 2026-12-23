@@ -23,6 +23,7 @@ import { type DiceRoller } from '../diceTypes';
 import { isLowProfileGlancingRoll } from '../quirkModifiers/targetingQuirks';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { isSameWeaponType } from '../spaModifiers/weaponSpecialists';
+import { TORPEDO_FAMILY } from '../underwaterAttacks';
 // =============================================================================
 // Weapon Type Detection
 // =============================================================================
@@ -34,6 +35,8 @@ import {
   WeaponFireMode,
 } from './types';
 
+const TORPEDO_LAUNCHER = new RegExp(String.raw`${TORPEDO_FAMILY}[\s-]?\d`, 'i');
+
 export function isMissileWeapon(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   return (
@@ -41,7 +44,8 @@ export function isMissileWeapon(weaponId: string): boolean {
     id.includes('srm') ||
     id.includes('mml') ||
     id.includes('mrm') ||
-    id.includes('atm')
+    id.includes('atm') ||
+    TORPEDO_LAUNCHER.test(id)
   );
 }
 
@@ -59,7 +63,10 @@ export function isArtemisCompatibleMissileWeapon(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   if (id.includes('streak')) return false;
   // `torpedo` is the ammunition type of an LRT or SRT mount (LRTWeapon.java).
-  return ['lrm', 'srm', 'mml', 'torpedo'].some((kind) => id.includes(kind));
+  return (
+    ['lrm', 'srm', 'mml', 'torpedo'].some((kind) => id.includes(kind)) ||
+    TORPEDO_LAUNCHER.test(id)
+  );
 }
 
 export function isNarcCompatibleMissileWeapon(weaponId: string): boolean {
@@ -69,7 +76,8 @@ export function isNarcCompatibleMissileWeapon(weaponId: string): boolean {
     id.includes('lrm') ||
     id.includes('srm') ||
     id.includes('mml') ||
-    id.includes('nlrm')
+    id.includes('nlrm') ||
+    TORPEDO_LAUNCHER.test(id)
   );
 }
 

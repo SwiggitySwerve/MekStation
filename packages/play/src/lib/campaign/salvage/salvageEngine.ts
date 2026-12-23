@@ -172,8 +172,8 @@ function partValueGuess(name: string): number {
   if (lower.includes('ac/10')) return 200_000;
   if (lower.includes('ac/5')) return 125_000;
   if (lower.includes('ac/2')) return 75_000;
-  if (lower.includes('lrm')) return 100_000;
-  if (lower.includes('srm')) return 50_000;
+  if (lower.includes('lrm') || lower.includes('lrt')) return 100_000;
+  if (lower.includes('srm') || lower.includes('srt')) return 50_000;
   if (lower.includes('medium laser')) return 40_000;
   if (lower.includes('small laser')) return 11_250;
   if (lower.includes('machine gun')) return 5_000;

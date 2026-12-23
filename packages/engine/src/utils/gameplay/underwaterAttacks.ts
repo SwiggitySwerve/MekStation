@@ -28,6 +28,21 @@ export interface IRepresentedWaterAttackInvalidState {
   readonly details: string;
 }
 
+/**
+ * A torpedo launcher and its size in a weapon name or id, as a pattern source:
+ * `LRT 15`, `CLSRT6`, `lrtorpedo-10`. Readers of the missile families add it
+ * to theirs.
+ */
+export const TORPEDO_FAMILY = String.raw`[ls]r(?:t|[\s-]*torpedo)`;
+
+/**
+ * The name a torpedo launcher carries, from the name of the missile record it
+ * takes its numbers from: `LRM 15 (Clan)` is `LRT 15 (Clan)`.
+ */
+export function torpedoWeaponName(recordName: string): string {
+  return recordName.replace(/\b([LS])RM\b/, '$1RT');
+}
+
 /** A torpedo mount as the unit lists it, `lrt-15` or `CLSRT6`, or the id of
  * that mount in a battle, `<unit>-lrt-15-1`. */
 const TORPEDO_MOUNT = /(?:^|[-_ ]|cl|is)([ls]r)(?:t|torpedo)-?(\d+)(?:-\d+)?$/i;
