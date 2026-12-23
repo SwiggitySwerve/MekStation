@@ -288,7 +288,8 @@ describe('outcomes across failed campaign commits', () => {
     expectPending([first, late]);
     holdPut = false;
     await expect(store.getState().travelToSystem(target)).resolves.toBe(true);
-    expect(pendingIds()).toEqual([first.matchId, late.matchId].sort());
+    // The first travel day applies the queued battles, as any day does.
+    expectAppliedOnce([first, late]);
     expect(store.getState().campaign?.currentSystemId).toBe(target);
     expect(putCount).toBe(2);
     await store.getState().advanceDay();
@@ -325,7 +326,7 @@ describe('outcomes across failed campaign commits', () => {
       expectPending([first]);
       if (target) {
         expect(store.getState().travelToSystem(target)).toBe(true);
-        expect(pendingIds()).toEqual([first.matchId]);
+        expectAppliedOnce([first]);
       }
       expect(store.getState().advanceDay()).not.toBeNull();
       expectAppliedOnce([first]);
