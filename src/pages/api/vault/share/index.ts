@@ -16,6 +16,7 @@ import type {
 } from '@/types/vault';
 
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
+import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Request Body Types
@@ -226,7 +227,7 @@ async function handleGet(
       count: links.length,
     });
   } catch (error) {
-    console.error('Failed to list share links:', error);
+    logger.error('Failed to list share links:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to list share links',
@@ -266,7 +267,7 @@ async function handlePost(
       url: result.url,
     });
   } catch (error) {
-    console.error('Failed to create share link:', error);
+    logger.error('Failed to create share link:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to create share link',

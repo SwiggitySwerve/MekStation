@@ -128,7 +128,7 @@ function isBrowserCommand(command) {
 
 function isBroadJestCommand(command) {
   return (
-    /^npm\.cmd\s+test\b/i.test(command) && !command.includes('--runTestsByPath')
+    /^npm\s+test\b/i.test(command) && !command.includes('--runTestsByPath')
   );
 }
 

@@ -12,6 +12,8 @@
 
 import type { IPlayerProfile } from '@/types/multiplayer/Player';
 
+import { logger } from '@/utils/logger';
+
 import {
   PlayerNotFoundError,
   type ICreatePlayerInput,
@@ -24,8 +26,7 @@ export class InMemoryPlayerStore implements IPlayerStore {
 
   constructor(options: { quiet?: boolean } = {}) {
     if (!options.quiet) {
-      // eslint-disable-next-line no-console
-      console.warn(
+      logger.warn(
         '[InMemoryPlayerStore] dev-only store in use; configure a persistent store for production',
       );
     }

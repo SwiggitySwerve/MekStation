@@ -22,7 +22,7 @@
         "label": "Create pilot",
         "href": "/gameplay/pilots/create"
       },
-      "qcCommand": "npm.cmd run verify:qc:character-build && npm.cmd run qc:journeys -- --journey=character-build --tier=smoke --require-domain-backed",
+      "qcCommand": "npm run verify:qc:character-build && npm run qc:journeys -- --journey=character-build --tier=smoke --require-domain-backed",
       "inspectionNotes": [
         "Player-visible roster creation and export evidence",
         "GM review is limited to roster readiness and force assignment"
@@ -57,7 +57,7 @@
         "label": "Open customizer",
         "href": "/customizer"
       },
-      "qcCommand": "npm.cmd run verify:qc:mek-build && npm.cmd run qc:journeys -- --journey=mek-build --tier=smoke --require-domain-backed",
+      "qcCommand": "npm run verify:qc:mek-build && npm run qc:journeys -- --journey=mek-build --tier=smoke --require-domain-backed",
       "inspectionNotes": [
         "Player-visible BattleMech construction and export evidence",
         "GM can inspect campaign Mech Bay state before encounter launch"
@@ -98,7 +98,7 @@
         "label": "Start duel",
         "href": "/gameplay/quick"
       },
-      "qcCommand": "npm.cmd run qc:journeys -- --journey=combat-1v1 --seed=42 --player-units=1 --opponent-units=1",
+      "qcCommand": "npm run qc:journeys -- --journey=combat-1v1 --seed=42 --player-units=1 --opponent-units=1",
       "inspectionNotes": [
         "Player-visible duel setup, tactical combat, and post-battle outcome",
         "GM inspection covers invalid action reasons and intervention review"
@@ -151,7 +151,7 @@
         "label": "Build lance encounter",
         "href": "/gameplay/encounters/create"
       },
-      "qcCommand": "npm.cmd run verify:qc:combat-4v4 -- --journey=combat-4v4",
+      "qcCommand": "npm run verify:qc:combat-4v4 -- --journey=combat-4v4",
       "inspectionNotes": [
         "Player-visible lance setup, tactical combat, terminal outcome, and replay",
         "GM inspection covers intervention review and replay reference checks"
@@ -204,7 +204,7 @@
         "label": "Open contracts",
         "href": "/gameplay/campaigns"
       },
-      "qcCommand": "npm.cmd run qc:journeys -- --journey=contract-campaign --tier=smoke",
+      "qcCommand": "npm run qc:journeys -- --journey=contract-campaign --tier=smoke",
       "inspectionNotes": [
         "Player-visible contract selection, encounter, post-combat, salvage, repair, and finance state",
         "GM authority applies to approved net effects, not hidden rationale in player logs"
@@ -275,7 +275,7 @@
         "label": "Continue campaign",
         "href": "/gameplay/campaigns"
       },
-      "qcCommand": "npm.cmd run qc:journeys -- --journey=campaign-short --contracts=5",
+      "qcCommand": "npm run qc:journeys -- --journey=campaign-short --contracts=5",
       "inspectionNotes": [
         "Player-visible 3-5 contract loop with repair, salvage, personnel, and funds",
         "GM inspection focuses on accumulated state between contracts"
@@ -340,7 +340,7 @@
         "label": "Inspect campaign",
         "href": "/gameplay/campaigns"
       },
-      "qcCommand": "npm.cmd run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2",
+      "qcCommand": "npm run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2",
       "inspectionNotes": [
         "Player-visible 6-10 contract loop with long-running campaign state",
         "GM inspection focuses on time, recovery, market, and accumulated-economy drift"

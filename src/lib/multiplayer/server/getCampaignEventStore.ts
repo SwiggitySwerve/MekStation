@@ -38,6 +38,7 @@ import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEv
 import { bindJournalCapabilityPorts } from '@/lib/campaign/sync/journalCapabilityPorts';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { logger } from '@/utils/logger';
 
 /** Which log the selected store actually writes to. */
 export type CampaignEventStoreDurability = 'journal' | 'ephemeral';
@@ -90,8 +91,7 @@ export function _resetCampaignEventStoreAnnouncementForTests(): void {
 function ephemeralSelection(): ICampaignEventStoreSelection {
   if (!announcedEphemeral) {
     announcedEphemeral = true;
-    // eslint-disable-next-line no-console
-    console.warn(
+    logger.warn(
       '[CampaignEventStore] dev-only in-memory campaign log in use; campaign history will NOT survive a restart',
     );
   }

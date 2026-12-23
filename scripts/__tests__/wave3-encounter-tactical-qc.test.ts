@@ -176,7 +176,7 @@ describe('Wave 3 encounter/tactical QC validator', () => {
       ...(forceScenario!.checks ?? []),
       {
         command:
-          'npx.cmd playwright test e2e/encounter-flow.spec.ts --project=chromium',
+          'npx playwright test e2e/encounter-flow.spec.ts --project=chromium',
         evidence: ['e2e/encounter-flow.spec.ts'],
       },
     ];

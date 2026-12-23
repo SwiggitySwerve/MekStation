@@ -19,6 +19,8 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { logger } from '@/utils/logger';
+
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 /**
@@ -274,8 +276,7 @@ function traceSendAttempt(
   byteLength: number,
 ): void {
   if (process.env.MULTIPLAYER_SOCKET_TRACE !== '1') return;
-  // eslint-disable-next-line no-console
-  console.log(
+  logger.info(
     `[mp-socket:trace] send kind=${message.kind} readyState=${socket.readyState} bytes=${byteLength}`,
   );
 }
@@ -287,8 +288,7 @@ function traceSendFailure(
   stage: 'serialize' | 'send',
 ): void {
   if (process.env.MULTIPLAYER_SOCKET_TRACE !== '1') return;
-  // eslint-disable-next-line no-console
-  console.error(
+  logger.error(
     `[mp-socket:trace] send ${stage} failed kind=${message.kind} readyState=${socket.readyState}`,
     error,
   );
@@ -301,15 +301,13 @@ function traceSendResult(
 ): void {
   if (process.env.MULTIPLAYER_SOCKET_TRACE !== '1') return;
   if (error) {
-    // eslint-disable-next-line no-console
-    console.error(
+    logger.error(
       `[mp-socket:trace] send callback failed kind=${message.kind} readyState=${socket.readyState}`,
       error,
     );
     return;
   }
-  // eslint-disable-next-line no-console
-  console.log(
+  logger.info(
     `[mp-socket:trace] send flushed kind=${message.kind} readyState=${socket.readyState}`,
   );
 }

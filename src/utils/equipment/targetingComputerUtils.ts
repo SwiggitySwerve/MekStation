@@ -18,7 +18,7 @@ import {
   ElectronicsCategory,
 } from '@/types/equipment/ElectronicsTypes';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { TARGETING_COMPUTER_IDS } from './equipmentConstants';
 
@@ -159,7 +159,7 @@ export function createTargetingComputerEquipmentList(
 
   return [
     {
-      instanceId: generateUnitId(),
+      instanceId: generateUUID(),
       equipmentId: tcEquip.id,
       name: tcEquip.name,
       category: EquipmentCategory.ELECTRONICS,
