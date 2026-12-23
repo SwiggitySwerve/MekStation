@@ -3862,6 +3862,7 @@ it('keeps no-arms quirk stand-up penalties overriding TacOps arm checks', () => 
     ...session.currentState.units.m1,
     prone: true,
     destroyedLocations: ['right_arm', 'left_arm'],
+    unitQuirks: ['no_arms'],
   });
   session = withUnitState(session, 'blocker', {
     ...session.currentState.units.blocker,
@@ -3873,7 +3874,6 @@ it('keeps no-arms quirk stand-up penalties overriding TacOps arm checks', () => 
     runMP: 6,
     jumpMP: 0,
     standUpCapability: {
-      noMinimalArmsQuirk: true,
       tacOpsAttemptingStand: true,
     },
   });
@@ -3890,7 +3890,7 @@ it('keeps no-arms quirk stand-up penalties overriding TacOps arm checks', () => 
     reachable: true,
     standUpPsrTargetNumber: 7,
     standUpPsrModifier: 2,
-    standUpPsrModifierDetails: ['No/minimal arms +2'],
+    standUpPsrModifierDetails: ['Piloting quirks +2'],
   });
 
   const result = applyInteractiveSessionMovement({

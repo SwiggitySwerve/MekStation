@@ -6,6 +6,7 @@ export {
   getQuirksForPipeline,
   getQuirksByCategory,
 } from './catalog';
+export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
 export type { QuirkCategory, QuirkPipeline, IQuirkCatalogEntry } from './types';
 export {
   calculateAntiAirQuirkModifier,

@@ -13,6 +13,7 @@ import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { withPilotingWeather } from '../pilotingSkillRolls/weatherModifiers';
+import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
@@ -34,7 +35,7 @@ export function applyGameCreated(
     const condition = campaignDeployment ? unit.campaignCondition : undefined;
     units[unit.id] = applyCarriedDamage(
       createInitialUnitState(
-        unit,
+        withBattleQuirks(unit, payload.config?.optionalRules),
         position,
         facing,
         payload.config?.neuralInterfaceMode,

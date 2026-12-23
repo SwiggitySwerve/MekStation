@@ -40,7 +40,7 @@ describe('toMovementCapability', () => {
       unitHeight: 2,
       unitHeightProfile: { kind: 'quadvee', standingHeight: 2 },
       waterCapability: { fullyAmphibious: true },
-      standUpCapability: { noMinimalArmsQuirk: true },
+      standUpCapability: { standUpLegProfile: 'quad' },
     } satisfies Required<IAdaptedMovementFacts>;
     expect(toMovementCapability(facts)).toStrictEqual(facts);
   });

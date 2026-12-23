@@ -65,7 +65,7 @@ export function createInitialState(
     const hydrated = hydration?.get(id);
     const data = hydrated && { ...hydrated, runnerUnitId: id, side, position };
     const unit = data
-      ? runnerConstruction(data).state
+      ? runnerConstruction(data, config.optionalRules).state
       : createMinimalUnitState(id, side, position);
     units[id] = { ...unit, facing, secondaryFacing: facing };
   });
