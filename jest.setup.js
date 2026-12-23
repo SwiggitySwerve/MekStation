@@ -74,6 +74,23 @@ jest.mock('better-sqlite3', () => {
   });
 });
 
+// React's development build captures an Error for every element it creates (the
+// owner stacks behind captureOwnerStack), about a quarter of a board test's time.
+// React stops capturing by itself after 10,000 elements a second; report that
+// limit as reached from the start. Component stacks in warnings are unaffected.
+jest.mock('react', () => {
+  const React = jest.requireActual('react');
+  const internals =
+    React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  if (internals && 'recentlyCreatedOwnerStacks' in internals) {
+    Object.defineProperty(internals, 'recentlyCreatedOwnerStacks', {
+      get: () => Infinity,
+      set: () => {},
+    });
+  }
+  return React;
+});
+
 // Mock Next.js modules that might not be available in test environment
 jest.mock('next/router', () => ({
   useRouter() {
