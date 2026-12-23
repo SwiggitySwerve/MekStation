@@ -51,6 +51,25 @@ export interface IDatabaseConfig {
 }
 
 /**
+ * Set only by jest.setup.js (src/__tests__/helpers/migratedDatabases.ts), so a
+ * test file runs the whole ladder once and copies the result for its other
+ * empty databases. Never set in development or production builds.
+ */
+export interface IMigratedDatabases {
+  open(
+    db: Database.Database,
+    migrations: readonly IMigration[],
+  ): Database.Database | null;
+  keep(db: Database.Database, migrations: readonly IMigration[]): void;
+}
+const migratedDatabases = () =>
+  (
+    globalThis as {
+      __MEKSTATION_MIGRATED_DATABASES__?: IMigratedDatabases;
+    }
+  ).__MEKSTATION_MIGRATED_DATABASES__;
+
+/**
  * SQLite Service interface
  */
 export interface ISQLiteService {
@@ -179,6 +198,15 @@ export class SQLiteService implements ISQLiteService {
     // catalog step short; the next uncapped initialize is the same
     // runner finishing the leftover, not a hand-picked subset.
     const cap = this.config.maxMigrationVersion;
+    const images =
+      currentVersion === 0 && cap === undefined
+        ? migratedDatabases()
+        : undefined;
+    const migrated = images?.open(this.db, MIGRATIONS);
+    if (migrated) {
+      this.db = migrated;
+      return;
+    }
     for (const migration of MIGRATIONS) {
       if (migration.version <= currentVersion) {
         continue;
@@ -188,6 +216,7 @@ export class SQLiteService implements ISQLiteService {
       }
       this.runMigration(migration);
     }
+    images?.keep(this.db, MIGRATIONS);
   }
 
   /**
