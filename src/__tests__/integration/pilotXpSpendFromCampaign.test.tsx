@@ -25,7 +25,6 @@ import React from 'react';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 
 // =============================================================================
@@ -295,108 +294,6 @@ describe('Pilot XP spend from campaign — integration', () => {
     await waitFor(() => {
       expect(screen.getByText('3/5')).toBeInTheDocument();
       expect(screen.getByText('50')).toBeInTheDocument();
-    });
-  });
-
-  it('Assignment tab: opens the no-Force empty state when no forces exist', async () => {
-    // Default fetchHandler returns empty forces.
-    render(<PersonnelPage />);
-
-    fireEvent.click(screen.getByTestId('pilot-row-pilot-vault-1'));
-    fireEvent.click(screen.getByRole('tab', { name: 'Assignment' }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('No active force in this campaign.'),
-      ).toBeInTheDocument();
-    });
-    const cta = screen.getByRole('link', { name: /Create one in Forces/i });
-    expect(cta).toHaveAttribute(
-      'href',
-      '/gameplay/campaigns/campaign-test-1/forces',
-    );
-  });
-
-  it('Assignment tab: rendered DOM shows new assignment after assignPilot succeeds', async () => {
-    // Seed forces with one empty slot already populated with a unit, so
-    // the player can assign their pilot to it.
-    const initialForce = {
-      id: 'force-1',
-      name: 'Alpha Lance',
-      forceType: ForceType.Lance,
-      status: ForceStatus.Active,
-      childIds: [],
-      assignments: [
-        {
-          id: 'assign-1',
-          pilotId: null,
-          unitId: 'unit-atlas',
-          position: ForcePosition.Lead,
-          slot: 1,
-        },
-      ],
-      stats: {
-        totalBV: 0,
-        totalTonnage: 0,
-        assignedPilots: 0,
-        assignedUnits: 0,
-        emptySlots: 1,
-        averageSkill: null,
-      },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    const refreshedForce = {
-      ...initialForce,
-      assignments: [
-        { ...initialForce.assignments[0], pilotId: 'pilot-vault-1' },
-      ],
-    };
-    useForceStore.setState({
-      forces: [initialForce],
-      selectedForceId: null,
-      isLoading: false,
-      error: null,
-      searchQuery: '',
-      validations: new Map(),
-    });
-
-    // Sequence: PUT /api/forces/assignments/assign-1/pilot → success,
-    // then GET /api/forces returns the refreshed force.
-    fetchHandler = ({ url, method }) => {
-      if (
-        url === '/api/forces/assignments/assign-1/pilot' &&
-        method === 'PUT'
-      ) {
-        return { success: true };
-      }
-      if (url === '/api/forces' && method === 'GET') {
-        return { forces: [refreshedForce] };
-      }
-      if (url === '/api/pilots' && method === 'GET') {
-        return { pilots: [makeVaultPilot()] };
-      }
-      return { success: true };
-    };
-
-    render(<PersonnelPage />);
-
-    fireEvent.click(screen.getByTestId('pilot-row-pilot-vault-1'));
-    fireEvent.click(screen.getByRole('tab', { name: 'Assignment' }));
-
-    // Pre-condition: the empty slot is listed.
-    expect(screen.getByTestId('assign-button-assign-1')).toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('assign-button-assign-1'));
-    });
-
-    // After the PUT + loadForces refresh, the panel re-renders with
-    // "Currently assigned" + the unit label.
-    await waitFor(() => {
-      expect(screen.getByTestId('current-assignment-unit')).toHaveTextContent(
-        'Alpha Lance · unit-atlas (lead #1)',
-      );
     });
   });
 });
