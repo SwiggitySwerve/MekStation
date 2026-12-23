@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+/**
+ * The package boundary gate (step 4 of
+ * openspec/council-decisions/2026-12-22-repository-split.md).
+ *
+ * packages.json maps folders and files to engine, play, server and web (the
+ * longest matching path wins), says what each may import, and lists the
+ * finished packages. exceptions.json lists today's wrong-way imports as
+ * "importer -> target", without the `src/` or `packages/<name>/src/` prefix,
+ * so moving a file between roots keeps its entry.
+ *
+ * Fails on: a wrong-way import that is not excepted; an exception that
+ * `git merge-base HEAD origin/main` does not list; any exception from a
+ * finished package; a production file, or an import target, with no package;
+ * a module path that exists in two of src and packages/<name>/src. Only warns
+ * on an exception whose import is gone. Imports that leave src/ and packages/
+ * (scripts/, public/, config/) are not checked.
+ *
+ *   node scripts/qc/boundaries/check-boundaries.mjs [--write] [--root <repo>]
+ *
+ * --write rewrites exceptions.json from the current imports. It drops fixed
+ * entries and, once main has a list, cannot add one.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const MAP = 'scripts/qc/boundaries/packages.json';
+const EXCEPTIONS = 'scripts/qc/boundaries/exceptions.json';
+
+const CODE = /\.(tsx?|jsx?|mjs|cjs)$/;
+const TEST =
+  /(^|\/)(__tests__|__fixtures__|__mocks__|__snapshots__|test-utils)\/|\.(test|spec|stories)\.[a-z]+$/;
+const ROOT_PREFIX = /^(src|packages\/[^/]+\/src)\//;
+const SUFFIXES = [
+  '',
+  '.ts',
+  '.tsx',
+  '.d.ts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '/index.ts',
+  '/index.tsx',
+  '/index.js',
+  '/index.jsx',
+];
+
+/** The package of the longest mapped path that is `file` or a folder of it. */
+export function packageOf(paths, file) {
+  for (let at = file; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/'))))
+    if (Object.hasOwn(paths, at)) return paths[at];
+  return null;
+}
+
+/**
+ * The file a relative or `@/` specifier names, or null. `@/` tries each alias
+ * root in order, as the tsconfig fallback list does; a `.js` specifier also
+ * finds its TypeScript source.
+ */
+export function resolveImport(from, specifier, isFile, aliasRoots = ['src']) {
+  let bases;
+  if (specifier.startsWith('@/'))
+    bases = aliasRoots.map((root) => `${root}/${specifier.slice(2)}`);
+  else if (specifier.startsWith('.'))
+    bases = [path.posix.join(path.posix.dirname(from), specifier)];
+  else return null;
+  for (const raw of bases) {
+    const base = raw.replace(/\?.*$/, '').replace(/\/$/, '');
+    const source = /\.jsx?$/.test(base) ? base.replace(/\.jsx?$/, '') : null;
+    const found = [
+      ...SUFFIXES.map((end) => base + end),
+      ...(source ? [`${source}.ts`, `${source}.tsx`] : []),
+    ].find(isFile);
+    if (found) return found;
+  }
+  return null;
+}
+
+function walk(root, dir, out = []) {
+  const absolute = path.join(root, dir);
+  if (!fs.existsSync(absolute)) return out;
+  for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue;
+    if (entry.isDirectory()) walk(root, `${dir}/${entry.name}`, out);
+    else out.push(`${dir}/${entry.name}`);
+  }
+  return out;
+}
+
+const logical = (file) => file.replace(ROOT_PREFIX, '');
+
+/**
+ * Module paths found in two roots. `a/b.ts` and `a/b/index.tsx` are both
+ * `@/a/b`, so the first root silently wins over the other.
+ */
+function duplicates(files) {
+  const seen = new Map();
+  const found = [];
+  for (const file of files) {
+    const root = ROOT_PREFIX.exec(file)?.[1];
+    if (!root) continue;
+    const key = CODE.test(file)
+      ? logical(file)
+          .replace(/(\.d)?\.[a-z]+$/, '')
+          .replace(/\/index$/, '')
+      : logical(file);
+    const first = seen.get(key);
+    if (!first) seen.set(key, { root, file });
+    else if (first.root !== root) found.push([first.file, file, key]);
+  }
+  return found;
+}
+
+/** The exception list on main, or null before main has one. */
+function mainExceptions(root) {
+  const git = (...args) =>
+    execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  let base;
+  try {
+    base = git('merge-base', 'HEAD', 'origin/main').trim();
+  } catch {
+    throw new Error(
+      `Cannot compare ${EXCEPTIONS} with main: \`git merge-base HEAD origin/main\` failed. Run \`git fetch origin main\`.`,
+    );
+  }
+  if (!git('ls-tree', base, '--', EXCEPTIONS).trim()) return null;
+  return new Set(JSON.parse(git('show', `${base}:${EXCEPTIONS}`)));
+}
+
+function mayImportText(map, name) {
+  const others = map.mayImport[name] ?? [];
+  return others.length === 0
+    ? `${name} may import nothing outside itself`
+    : `${name} may import only itself, ${others.join(' and ')}`;
+}
+
+export async function checkBoundaries(root, { write = false } = {}) {
+  // Loaded here so that survey.mjs can import the two helpers above without
+  // this repository's TypeScript.
+  const { collectAstSignals } = await import('../agent-invariant-helpers.mjs');
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+  const map = JSON.parse(read(MAP));
+  const aliasRoots = JSON.parse(read('tsconfig.json')).compilerOptions.paths[
+    '@/*'
+  ].map((entry) => path.posix.normalize(entry.replace(/\/\*$/, '')));
+  const files = [...walk(root, 'src'), ...walk(root, 'packages')].sort();
+  const known = new Set(files);
+  const isFile = (file) => known.has(file);
+  const errors = [];
+  const warnings = [];
+
+  for (const name of new Set([...Object.values(map.paths), ...map.finished]))
+    if (!Object.hasOwn(map.mayImport, name))
+      errors.push(`${MAP}: "${name}" is not a package in "mayImport".`);
+
+  for (const [first, second, key] of duplicates(files))
+    errors.push(
+      `${second}:1: ${packageOf(map.paths, second)} and ${packageOf(map.paths, first)} both have "@/${key}" (also ${first}). ` +
+        'One silently wins over the other. Keep one file and delete the other.',
+    );
+
+  const violations = [];
+  let checked = 0;
+  for (const file of files) {
+    if (!CODE.test(file) || !ROOT_PREFIX.test(file) || TEST.test(file))
+      continue;
+    checked += 1;
+    const from = packageOf(map.paths, file);
+    if (!from)
+      errors.push(
+        `${file}:1: no package. Move it into engine, play, server or web, or map its folder in ${MAP}.`,
+      );
+    const signals = collectAstSignals(file, read(file));
+    for (const { specifier, line } of [
+      ...signals.imports,
+      ...signals.dynamicImports,
+      ...signals.typeImports,
+    ]) {
+      const target = resolveImport(file, specifier, isFile, aliasRoots);
+      if (!target) continue;
+      const to = packageOf(map.paths, target);
+      if (!to)
+        errors.push(
+          `${file}:${line}: ${from ?? 'no package'} imports ${target}, which has no package. Move it into a package, or map its folder in ${MAP}.`,
+        );
+      else if (from && from !== to && !map.mayImport[from]?.includes(to))
+        violations.push({
+          file,
+          line,
+          from,
+          to,
+          target,
+          key: `${logical(file)} -> ${logical(target)}`,
+        });
+    }
+  }
+
+  const onMain = mainExceptions(root);
+  const allowed = (key) => onMain === null || onMain.has(key);
+  if (write) {
+    const keys = violations
+      .filter(({ from, key }) => !map.finished.includes(from) && allowed(key))
+      .map(({ key }) => key);
+    fs.writeFileSync(
+      path.join(root, EXCEPTIONS),
+      `${JSON.stringify([...new Set(keys)].sort(), null, 2)}\n`,
+    );
+  }
+  const text = read(EXCEPTIONS);
+  const listed = new Set(JSON.parse(text));
+  const lineOfEntry = (key) =>
+    text.split('\n').findIndex((line) => line.includes(JSON.stringify(key))) +
+    1;
+
+  for (const { file, line, from, to, target, key } of violations) {
+    const where = `${file}:${line}: ${from} -> ${to} import of ${target}`;
+    if (map.finished.includes(from))
+      errors.push(
+        `${where}. ${from} is finished, so it has no exceptions. Remove the import.`,
+      );
+    else if (!listed.has(key) || !allowed(key))
+      errors.push(
+        `${where}. ${mayImportText(map, from)}. Move the shared code down, or pass it in; do not add an exception.`,
+      );
+  }
+
+  const current = new Set(violations.map(({ key }) => key));
+  for (const key of listed) {
+    const [importer, target] = key.split(' -> ');
+    // A file that is gone is looked up where it was, under src/.
+    const at = (name) =>
+      files.find((file) => logical(file) === name) ?? `src/${name}`;
+    const from = packageOf(map.paths, at(importer));
+    const to = packageOf(map.paths, at(target ?? ''));
+    const where = `${EXCEPTIONS}:${lineOfEntry(key)}: "${key}" (${from} -> ${to})`;
+    if (!allowed(key))
+      errors.push(
+        `${where} is a new entry. The list only shrinks: delete the entry and fix the import.`,
+      );
+    else if (map.finished.includes(from))
+      errors.push(
+        `${where}. ${from} is finished, so it has no exceptions. Delete the entry.`,
+      );
+    else if (!current.has(key))
+      warnings.push(
+        `${where} is fixed. Delete it: npm run qc:boundaries -- --write`,
+      );
+  }
+
+  return {
+    errors,
+    warnings,
+    files: checked,
+    sites: violations.length,
+    listed: listed.size,
+  };
+}
+
+async function main(argv) {
+  let root = process.cwd();
+  let write = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--write') write = true;
+    else if (argv[i] === '--root' && argv[i + 1]) root = argv[(i += 1)];
+    else throw new Error(`Unknown argument ${argv[i]}`);
+  }
+  const result = await checkBoundaries(path.resolve(root), { write });
+  for (const warning of result.warnings) console.warn(`warning: ${warning}`);
+  for (const error of result.errors) console.error(error);
+  const summary =
+    `${result.files} production files, ${result.sites} wrong-way imports, ` +
+    `${result.listed} exceptions listed`;
+  if (result.errors.length > 0) {
+    console.error(
+      `\nPackage boundaries FAILED: ${result.errors.length} problem(s); ${summary}.`,
+    );
+    process.exitCode = 1;
+  } else console.log(`Package boundaries OK: ${summary}.`);
+}
+
+// realpath on both sides: a launch through a symlinked folder must still run.
+if (
+  process.argv[1] &&
+  fs.realpathSync(process.argv[1]) ===
+    fs.realpathSync(fileURLToPath(import.meta.url))
+)
+  await main(process.argv.slice(2));

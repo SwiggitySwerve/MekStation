@@ -5,20 +5,26 @@
  *   node survey.mjs [--root <repo>] [--typescript <package dir>] [--list engine]
  *                   [--cut <importing file> ...] [--cut-to <imported file> ...]
  *
- * packages.json (beside this file) maps folders and files to packages; the
+ * scripts/qc/boundaries/packages.json maps folders and files to packages; the
  * longest matching path wins. An import is "wrong-way" when its package may
  * not depend on the target's package. "Free" files are package files whose
  * whole import chain, types included, stays inside what the package allows.
  * --cut and --cut-to show the result as if those imports were already fixed.
  *
- * This is the planning survey, not the gate. The gate it seeds belongs in
- * scripts/qc/boundaries (owner ruling of 2026-09-23).
+ * This is the planning survey, not the gate. The gate is
+ * scripts/qc/boundaries/check-boundaries.mjs, which owns the map, the package
+ * lookup and the import resolution used here.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import {
+  packageOf as lookupPackage,
+  resolveImport,
+} from '../../../scripts/qc/boundaries/check-boundaries.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const options = { list: [], cut: [], 'cut-to': [] };
@@ -39,7 +45,10 @@ const ts = createRequire(import.meta.url)(
   ),
 );
 const config = JSON.parse(
-  fs.readFileSync(path.join(here, 'packages.json'), 'utf8'),
+  fs.readFileSync(
+    path.join(here, '../../../scripts/qc/boundaries/packages.json'),
+    'utf8',
+  ),
 );
 
 const tracked = new Set(
@@ -64,38 +73,9 @@ const sources = [...tracked].filter(
 for (const file of [...options.cut, ...options['cut-to']])
   if (!sources.includes(file)) throw new Error(`Not a product file: ${file}`);
 
-const paths = new Map(Object.entries(config.paths));
-function packageOf(file) {
-  for (let at = file; at; at = at.slice(0, Math.max(0, at.lastIndexOf('/'))))
-    if (paths.has(at)) return paths.get(at);
-  return null;
-}
-
-const SUFFIXES = [
-  '',
-  '.ts',
-  '.tsx',
-  '.d.ts',
-  '.js',
-  '.jsx',
-  '.mjs',
-  '.cjs',
-  '.json',
-];
-const INDEXES = ['/index.ts', '/index.tsx', '/index.js', '/index.jsx'];
-function resolve(from, specifier) {
-  let base;
-  if (specifier.startsWith('@/')) base = `src/${specifier.slice(2)}`;
-  else if (specifier.startsWith('.'))
-    base = path.posix.join(path.posix.dirname(from), specifier);
-  else return null;
-  base = base.replace(/\?.*$/, '').replace(/\/$/, '');
-  return (
-    [...SUFFIXES, ...INDEXES]
-      .map((end) => base + end)
-      .find((f) => tracked.has(f)) ?? null
-  );
-}
+const packageOf = (file) => lookupPackage(config.paths, file);
+const resolve = (from, specifier) =>
+  resolveImport(from, specifier, (file) => tracked.has(file));
 
 /** Every import in one file as {specifier, line, type}. */
 function importsOf(file) {
