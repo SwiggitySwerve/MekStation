@@ -31,7 +31,7 @@ export const grid = createHexGrid({ radius: RADIUS });
 /** The computer's movement turn, with the mover facing away from its enemy. */
 export function battle(
   target: IHexCoordinate,
-  { fogOfWar = false, mover = { q: 0, r: 4 } } = {},
+  { fogOfWar = false, mover = { q: 0, r: 4 }, moverHeat = 1 } = {},
 ): IGameSession {
   const units = [TARGET, MOVER].map((id) => ({
     id,
@@ -57,9 +57,9 @@ export function battle(
   );
   // The first turn puts both units in place; the second is the one tested.
   session = advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
-  for (const [id, to] of [
-    [TARGET, target],
-    [MOVER, mover],
+  for (const [id, to, heat] of [
+    [TARGET, target, 1],
+    [MOVER, mover, moverHeat],
   ] as const) {
     const { position } = session.currentState.units[id];
     session = lockMovement(
@@ -71,7 +71,7 @@ export function battle(
         Facing.South,
         MovementType.Walk,
         1,
-        1,
+        heat,
       ),
       id,
     );

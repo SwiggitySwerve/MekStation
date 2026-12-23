@@ -271,6 +271,7 @@ export class BotPlayer implements IAIPlayer {
       capability,
       effectiveMovementContext,
       turnOptions,
+      unit.heat,
     );
 
     const nonStationaryMoves = moves.filter(

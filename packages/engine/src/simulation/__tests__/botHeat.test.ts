@@ -54,7 +54,8 @@ describe('heat when the computer player chooses a move', () => {
         new BotPlayer(new SeededRandom(seed)).playMovementPhase(
           toAIUnitState({ ...unit, heat, heatSinks: 10 }, [], 4),
           createHexGrid({ radius: 6 }),
-          { walkMP: 4, runMP: 6, jumpMP: 4 },
+          // At 22 heat the unit has lost four of these six walking points.
+          { walkMP: 6, runMP: 9, jumpMP: 4 },
           [],
         ),
       ).map((move) => move?.payload.movementType),

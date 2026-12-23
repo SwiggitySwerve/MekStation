@@ -5,6 +5,7 @@ import type {
   IUnitPosition,
 } from '@/types/gameplay';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { Facing, MovementType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
@@ -59,11 +60,12 @@ export function getValidMoveCandidates(
   capability: IMovementCapability,
   movementContext?: IMovementCostContext,
   turnOptions?: IAIMoveTurnOptions,
+  currentHeat = 0,
 ): readonly IMove[] {
   const maxMP = getEnvironmentalMaxMP(
     capability,
     movementType,
-    0,
+    getHeatMovementPenalty(currentHeat),
     movementContext?.environmentalConditions,
   );
   const isGroundMove =
