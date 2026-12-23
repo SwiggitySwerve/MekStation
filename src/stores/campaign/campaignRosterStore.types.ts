@@ -67,7 +67,7 @@ export interface CampaignRosterActions {
 
   /** Replace a bound roster atomically; refuse wrong campaigns or duplicate ids. */
   replaceUnitsForCampaign: (
-    campaignId: string,
+    campaignId: string | null,
     units: IRosterUnitProjection[],
   ) => boolean;
 

@@ -17,6 +17,8 @@
 
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import type { IUnitMaxState } from './UnitCombatState';
+
 // =============================================================================
 // Refit Class
 // =============================================================================
@@ -63,6 +65,24 @@ export type RefitStatus =
   | 'cancelled';
 
 // =============================================================================
+// Target Design
+// =============================================================================
+
+/** The library design a refit order was saved with, at an exact version. */
+export interface ISavedRefitDesign {
+  readonly unitRef: string;
+  readonly sourceVersion: number;
+  readonly chassis: string;
+  readonly variant: string;
+}
+
+/** The complete unit a refit produces: weapons, armor placement and all. */
+export interface IRefitTargetDesign extends ISavedRefitDesign {
+  /** Full-health points of the design, for repairs after the refit. */
+  readonly limits: IUnitMaxState;
+}
+
+// =============================================================================
 // Refit Order
 // =============================================================================
 
@@ -87,6 +107,13 @@ export interface IRefitOrder {
    * run against it directly.
    */
   readonly targetConfiguration: MechBuildConfig;
+
+  /**
+   * The design the unit becomes. Absent on orders from before designs were
+   * recorded; those cannot be finished, because the build configuration does
+   * not say where weapons and armor go.
+   */
+  readonly targetDesign?: IRefitTargetDesign;
 
   /** Classified scope of the refit. */
   readonly refitClass: RefitClass;

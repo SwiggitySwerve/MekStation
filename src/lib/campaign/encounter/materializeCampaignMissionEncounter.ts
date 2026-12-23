@@ -28,6 +28,7 @@ import type { OwnedForceMaterializationResult } from './campaignOwnedForceMateri
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
+  encounterFieldsCurrentDesigns,
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
@@ -45,7 +46,10 @@ import {
   createConfiguredEncounter,
 } from './materializeCampaignMissionEncounter.rest';
 
-type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'>;
+type CampaignMissionSource = Pick<
+  ICampaign,
+  'id' | 'name' | 'missions' | 'refitOrders'
+>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -231,6 +235,21 @@ export async function materializeCampaignMissionEncounter({
               validationWarnings: validation.warnings,
             },
           });
+          continue;
+        }
+        if (
+          rosterUnits.some((unit) =>
+            campaign.refitOrders?.some(
+              (order) =>
+                order.unitId === unit.unitId && order.status === 'completed',
+            ),
+          ) &&
+          !(await encounterFieldsCurrentDesigns(
+            scenarioId,
+            rosterUnits,
+            fetchImpl,
+          ))
+        ) {
           continue;
         }
         logger.diagnostic({
