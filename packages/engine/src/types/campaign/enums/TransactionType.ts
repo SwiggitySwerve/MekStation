@@ -56,3 +56,28 @@ export enum TransactionType {
   /** Turnover payout */
   TurnoverPayout = 'turnover_payout',
 }
+
+/**
+ * Display name for TransactionType
+ */
+export function displayTransactionType(type: TransactionType): string {
+  const displayNames: Record<TransactionType, string> = {
+    [TransactionType.Income]: 'Income',
+    [TransactionType.Expense]: 'Expense',
+    [TransactionType.Repair]: 'Repair',
+    [TransactionType.Maintenance]: 'Maintenance',
+    [TransactionType.Salvage]: 'Salvage',
+    [TransactionType.Miscellaneous]: 'Miscellaneous',
+    [TransactionType.Salary]: 'Salary',
+    [TransactionType.ContractPayment]: 'Contract Payment',
+    [TransactionType.LoanPayment]: 'Loan Payment',
+    [TransactionType.LoanDisbursement]: 'Loan Disbursement',
+    [TransactionType.Tax]: 'Tax',
+    [TransactionType.Overhead]: 'Overhead',
+    [TransactionType.FoodAndHousing]: 'Food & Housing',
+    [TransactionType.UnitPurchase]: 'Unit Purchase',
+    [TransactionType.PartPurchase]: 'Part Purchase',
+    [TransactionType.TurnoverPayout]: 'Turnover Payout',
+  };
+  return displayNames[type] ?? type;
+}

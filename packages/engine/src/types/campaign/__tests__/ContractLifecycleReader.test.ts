@@ -12,10 +12,8 @@ import {
 } from '../ContractLifecycleRules';
 
 describe('contract lifecycle reader floor (S1b)', () => {
-  it('keeps the reader below the processors that exist (answer 1)', () => {
-    // Raised to 2 only by the slice that completes S2-S4; S7 cannot raise the
-    // writer above it.
-    expect(LIFECYCLE_RULES_READER_MAX).toBe(1);
+  it('never writes rules this build cannot read', () => {
+    expect(LIFECYCLE_RULES_READER_MAX).toBe(2);
     expect(SHIPPED_LIFECYCLE_READER).toBe(1);
     expect(CURRENT_LIFECYCLE_RULES_WRITER).toBeLessThanOrEqual(
       LIFECYCLE_RULES_READER_MAX,
@@ -65,10 +63,8 @@ describe('contract lifecycle reader floor (S1b)', () => {
   });
 
   it('judges a contract inert against the reader, never the validator', () => {
-    // 2 is valid for the validator (MAX_SUPPORTED) but no processor exists yet.
-    expect(MAX_SUPPORTED_LIFECYCLE_RULES_VERSION).toBe(2);
-    expect(isContractInert({ lifecycleRulesVersion: 2 })).toBe(true);
-    expect(contractInertReason({ lifecycleRulesVersion: 2 })).toBe(
+    expect(isContractInert({ lifecycleRulesVersion: 2 })).toBe(false);
+    expect(contractInertReason({ lifecycleRulesVersion: 3 })).toBe(
       'newer-rules',
     );
     expect(isContractInert({ lifecycleRulesVersion: 3 })).toBe(true);

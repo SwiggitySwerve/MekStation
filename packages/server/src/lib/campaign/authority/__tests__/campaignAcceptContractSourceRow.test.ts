@@ -248,7 +248,11 @@ describe('accepted contract materializes into the source record', () => {
   }
 
   it('(a) writes the mission and the reduced market into the row, and advances its version', async () => {
-    const stored = offer(STORED_ID);
+    const stored = {
+      ...offer(STORED_ID),
+      startDate: NOW,
+      endDate: '3025-04-03T00:00:00.000Z',
+    };
     const remaining = offer('contract-remaining');
     seedSourceRecord({
       missions: [],
@@ -267,7 +271,20 @@ describe('accepted contract materializes into the source record', () => {
     // missions map with `status: ACTIVE` and filters the offer out of the
     // market. The source now produces exactly that, from the commit.
     expect(body.missions).toStrictEqual([
-      [STORED_ID, { ...JSON.parse(JSON.stringify(stored)), status: 'Active' }],
+      [
+        STORED_ID,
+        {
+          ...JSON.parse(JSON.stringify(stored)),
+          status: 'Active',
+          // It runs to its end date and pays monthly.
+          lifecycleRulesVersion: 2,
+          lifecycle: {
+            termDays: 90,
+            results: [],
+            installments: { paidThrough: 0, creditedCents: 0 },
+          },
+        },
+      ],
     ]);
     expect(body.contractMarket?.offers.map((one) => one.id)).toStrictEqual([
       remaining.id,
@@ -475,7 +492,7 @@ describe('accepted contract materializes into the source record', () => {
         offers: [
           {
             ...offer(STORED_ID),
-            lifecycleRulesVersion: 2,
+            lifecycleRulesVersion: 3,
             lifecycle: {
               termDays: 90,
               results: [],

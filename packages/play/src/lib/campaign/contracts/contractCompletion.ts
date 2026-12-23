@@ -1,13 +1,14 @@
-/** Pure staged completion rules. No persistence or production callers in S1.
- */
+/** Pure staged completion rules. Callers: battle results, the day step. */
 import type {
   ContractLifecyclePolicy,
   IContractLifecycleState,
+  IContractScenarioResult,
 } from '@/types/campaign/ContractLifecycleRules';
 import type { IContract } from '@/types/campaign/Mission';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import {
+  CURRENT_LIFECYCLE_RULES_WRITER,
   getContractLifecyclePolicy,
   validateContractLifecycleState,
 } from '@/types/campaign/ContractLifecycleRules';
@@ -18,6 +19,7 @@ import {
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
+import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import { missionTransitionRefusal } from '../missionStatusMachine';
 import { contractLengthToDays } from './contractLength';
@@ -91,6 +93,44 @@ function dateOf(value: string | undefined): Date {
   return date;
 }
 
+/**
+ * The rules a contract gets when it is signed. An offer without usable dates
+ * has no term to measure, so it keeps the legacy rules.
+ */
+export function newContractRules(
+  offer: Pick<IContract, 'startDate' | 'endDate'>,
+): Pick<IContract, 'lifecycleRulesVersion' | 'lifecycle'> {
+  const termDays = Math.round(
+    (Date.parse(offer.endDate ?? '') - Date.parse(offer.startDate ?? '')) /
+      86_400_000,
+  );
+  if (!(termDays > 0)) return {};
+  return {
+    lifecycleRulesVersion: CURRENT_LIFECYCLE_RULES_WRITER,
+    lifecycle: {
+      termDays,
+      results: [],
+      installments: { paidThrough: 0, creditedCents: 0 },
+    },
+  };
+}
+
+/** Adds a battle to an active contract; the same battle counts once. */
+export function recordContractResult(
+  contract: IContract,
+  result: IContractScenarioResult,
+  nowIso?: string,
+): IContract {
+  const state = stateOf(contract);
+  if (state.results.some(({ matchId }) => matchId === result.matchId))
+    return contract;
+  return {
+    ...contract,
+    updatedAt: nowIso ?? new Date().toISOString(),
+    lifecycle: { ...state, results: [...state.results, result] },
+  };
+}
+
 export function completionReadiness(
   contract: IContract,
   campaignDate: string,
@@ -110,8 +150,9 @@ export function completionReadiness(
   } as const;
 }
 
-/** At term, a negative score fails. The pin's PARTIAL/early BREACH arms are
- * unreachable without victory-point targets or a manual early-end policy. */
+/** A routed enemy is a success. Otherwise a negative score fails. The pin's
+ * PARTIAL/early BREACH arms are unreachable without victory-point targets or a
+ * manual early-end policy. */
 export function recommendedVerdict(
   contract: IContract,
   historyComplete = true,
@@ -128,7 +169,10 @@ export function recommendedVerdict(
   );
   return {
     kind: 'recommended',
-    verdict: score >= 0 ? MissionStatus.SUCCESS : MissionStatus.FAILED,
+    verdict:
+      score >= 0 || contract.moraleLevel === AtBMoraleLevel.ROUTED
+        ? MissionStatus.SUCCESS
+        : MissionStatus.FAILED,
     score,
     unscored: state.results.filter((entry) => entry.result === 'unscored')
       .length,

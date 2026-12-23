@@ -26,10 +26,13 @@ import type {
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
+import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { authoritativePersonnelOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import { hireTransactionId } from '@/lib/campaign/markets/offerLifecycle';
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
@@ -127,8 +130,41 @@ export function readCampaignSourcePersonnelMarket(
 }
 
 /**
+ * The stored roster with the recruit on it. A record without a roster gets
+ * none: the host's next whole save writes it, as before.
+ */
+function withRecruit(
+  source: ICampaignSourcePersonnelRead,
+  stored: StoredOffer,
+): Pick<SerializedCampaign['body'], 'rosterProjection'> {
+  const roster = source.storedBody.rosterProjection as
+    | SerializedCampaign['body']['rosterProjection']
+    | undefined;
+  if (!roster) return {};
+  const recruit = serializeRosterEntry(
+    recruitRosterEntry(
+      {
+        ...(stored as unknown as IPersonnelMarketOffer),
+        skills: (asRecord(stored.skills) ??
+          {}) as IPersonnelMarketOffer['skills'],
+      },
+      new Date(source.campaignDate),
+    ),
+  );
+  return {
+    rosterProjection: {
+      ...roster,
+      pilots: [
+        ...roster.pilots.filter(({ pilotId }) => pilotId !== recruit.pilotId),
+        recruit,
+      ],
+    },
+  };
+}
+
+/**
  * The `campaigns` row the source record becomes once the hire commits: the
- * offer leaves the market, the ledger gains the hire's expense under the id
+ * offer leaves the market, the recruit joins the roster, the ledger gains the hire's expense under the id
  * K14a's `isPersonnelOfferConsumed` reads, and the balance is the journal's
  * post-hire balance. Everything else rides along as stored. The fence is
  * stamped by `materializeCampaignSourceRow`, which performs the write.
@@ -151,6 +187,7 @@ function nextSourceRecordAfterHire(
     personnelMarket: source.storedOffers.filter(
       (one) => one.id !== offer.offerId,
     ),
+    ...withRecruit(source, stored),
     finances: {
       ...source.storedFinances,
       balance,

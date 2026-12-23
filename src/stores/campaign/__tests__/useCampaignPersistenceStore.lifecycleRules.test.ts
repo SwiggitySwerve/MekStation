@@ -53,8 +53,8 @@ function refusal426(): Response {
     code: 'CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED',
     reason: 'lifecycle-rules-unsupported',
     error: SENTENCE,
-    requiredLifecycleRules: 2,
-    readerLifecycleRules: 1,
+    requiredLifecycleRules: 3,
+    readerLifecycleRules: 2,
     source: 'stored',
   });
 }
@@ -110,7 +110,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
           jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
         );
       await useCampaignPersistenceStore.getState().saveCampaign();
-      expect(headerOf(fetchMock.mock.calls[0])).toBe('1');
+      expect(headerOf(fetchMock.mock.calls[0])).toBe('2');
       // The ordinary headers are still there beside it.
       expect(
         (fetchMock.mock.calls[0][1]?.headers as Record<string, string>)[
@@ -126,7 +126,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
           jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
         );
       await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
-      expect(headerOf(fetchMock.mock.calls[0])).toBe('1');
+      expect(headerOf(fetchMock.mock.calls[0])).toBe('2');
     });
 
     it('the adoption POST', async () => {
@@ -142,7 +142,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
       expect(fetchMock.mock.calls[1][0]).toBe(
         `/api/campaigns/${campaign.id}/adopt`,
       );
-      expect(headerOf(fetchMock.mock.calls[1])).toBe('1');
+      expect(headerOf(fetchMock.mock.calls[1])).toBe('2');
     });
 
     it('the keepalive flush', async () => {
@@ -155,7 +155,7 @@ describe('campaign persistence store: reader gate (S1b)', () => {
         (call) => (call[1] as RequestInit | undefined)?.keepalive === true,
       );
       expect(flush).toBeDefined();
-      expect(headerOf(flush as unknown[])).toBe('1');
+      expect(headerOf(flush as unknown[])).toBe('2');
     });
   });
 

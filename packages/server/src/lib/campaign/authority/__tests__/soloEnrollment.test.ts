@@ -184,10 +184,10 @@ describe('buildSoloEnrollment', () => {
       expect(body.name).toBe('Gray Death');
       expect(body.description).toBe('Training cadre');
       expect(body.campaignType).toBe(CampaignType.HOUSE_COMMAND);
-      const options = applyPreset(
-        CampaignPreset.STANDARD,
-        CampaignType.HOUSE_COMMAND,
-      );
+      const options = {
+        ...applyPreset(CampaignPreset.STANDARD, CampaignType.HOUSE_COMMAND),
+        personnelMarketStyle: 'disabled',
+      };
       expect(body.options).toEqual(options);
       expect(body.finances.balance).toBe(options.startingFunds);
 

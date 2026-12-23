@@ -13,6 +13,7 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
   addAcquisitionRequest,
+  orderedPartPrice,
   removeAcquisitionRequest,
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
@@ -94,6 +95,10 @@ export default function AcquisitionsPage(): React.ReactElement {
             shoppingList,
           )}
           currentDate={campaign.currentDate}
+          priceOf={(part, quantity) =>
+            orderedPartPrice(campaign.options, part, quantity)
+          }
+          funds={campaign.finances.balance.amount}
           onAddRequest={handleAddRequest}
           onRemoveRequest={handleRemoveRequest}
           onAdvanceDay={() => void handleAdvanceDay()}

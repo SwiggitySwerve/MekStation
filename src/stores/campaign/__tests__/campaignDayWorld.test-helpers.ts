@@ -50,6 +50,7 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import { resetCampaignPilotRecordsForTests } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -247,6 +248,7 @@ export function resetDayWorld(): void {
   resetSQLiteService();
   clientSafeStorage.removeItem('campaign-store');
   resetPilotRequestsForTests();
+  resetCampaignPilotRecordsForTests();
 }
 
 export type DayWorldMode = 'single' | 'coop' | 'liveHost';

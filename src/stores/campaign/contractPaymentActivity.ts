@@ -24,6 +24,23 @@ export function appendContractPaymentActivityEntries(
   const emittedContractIds = new Set<string>();
 
   for (const event of events) {
+    if (event.type === 'contract_installment' && event.data) {
+      const { contractId, contractName, number, payoutAmount } = event.data;
+      append({
+        id: `act-finances-contract-installment-${campaign.id}-${String(contractId)}-${String(number)}`,
+        category: 'finances',
+        timestamp,
+        campaignDay,
+        message: event.description,
+        payload: {
+          event: 'contract-payout',
+          amount: Number(payoutAmount),
+          currency: 'C-bills',
+          memo: String(contractName),
+        },
+      });
+      continue;
+    }
     if (event.type !== 'contract_payment' && event.type !== 'contract_closed') {
       continue;
     }

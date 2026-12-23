@@ -1,0 +1,63 @@
+/**
+ * What a campaign tells the pilot records about the people on its roster:
+ * how much experience each earned here, and who a recruit is. The body of
+ * POST /api/pilots/campaign-roster; both sides read this one shape.
+ */
+import { z } from 'zod';
+
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+
+import { MAX_SKILL_VALUE, MIN_SKILL_VALUE } from '@/constants/PilotConstants';
+
+const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const skill = z.number().int().min(MIN_SKILL_VALUE).max(MAX_SKILL_VALUE);
+
+export const campaignPilotRecordsSchema = z.object({
+  campaignId: z.string().trim().min(1),
+  pilots: z
+    .array(
+      z.object({
+        pilotId: z.string().trim().min(1),
+        /** Everything earned in this campaign, spent or not. Only grows. */
+        earned: count,
+        /** Not spent yet; what the pilot's total gains the first time. */
+        unspent: count,
+        /** A recruit's skills from the offer, for a pilot without a record. */
+        recruit: z
+          .object({
+            name: z.string().trim().min(1),
+            gunnery: skill,
+            piloting: skill,
+          })
+          .optional(),
+      }),
+    )
+    .max(1000),
+});
+
+export type CampaignPilotRecords = z.infer<typeof campaignPilotRecordsSchema>;
+
+/**
+ * The records of `roster`. An entry whose counts are not whole numbers is
+ * left out rather than guessed at, so its experience stays where it is.
+ */
+export function campaignPilotRecords(
+  campaignId: string,
+  roster: readonly ICampaignRosterEntry[],
+): CampaignPilotRecords {
+  const row = campaignPilotRecordsSchema.shape.pilots.element;
+  return {
+    campaignId,
+    pilots: roster.flatMap((entry) => {
+      const { pilotId, campaignXpEarned, xp, statblockData } = entry;
+      const recruit = row.shape.recruit.safeParse(statblockData);
+      const parsed = row.safeParse({
+        pilotId,
+        earned: campaignXpEarned,
+        unspent: xp,
+        recruit: recruit.success ? recruit.data : undefined,
+      });
+      return parsed.success ? [parsed.data] : [];
+    }),
+  };
+}

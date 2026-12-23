@@ -33,6 +33,7 @@ describe('FinancesPanel', () => {
         transactions={SAMPLE_TRANSACTIONS}
         dailyCost={SAMPLE_DAILY_COST}
         activeLoans={SAMPLE_LOANS}
+        loanRate={10}
         onTakeLoan={() => {}}
       />,
     );
@@ -48,6 +49,7 @@ describe('FinancesPanel', () => {
         transactions={SAMPLE_TRANSACTIONS}
         dailyCost={SAMPLE_DAILY_COST}
         activeLoans={[]}
+        loanRate={10}
         onTakeLoan={() => {}}
       />,
     );
@@ -63,6 +65,7 @@ describe('FinancesPanel', () => {
         transactions={[]}
         dailyCost={SAMPLE_DAILY_COST}
         activeLoans={SAMPLE_LOANS}
+        loanRate={10}
         onTakeLoan={() => {}}
       />,
     );
@@ -79,6 +82,7 @@ describe('FinancesPanel', () => {
         transactions={[]}
         dailyCost={SAMPLE_DAILY_COST}
         activeLoans={SAMPLE_LOANS}
+        loanRate={10}
         onTakeLoan={() => {}}
       />,
     );
@@ -94,6 +98,7 @@ describe('FinancesPanel', () => {
         transactions={[]}
         dailyCost={EMPTY_DAILY}
         activeLoans={[]}
+        loanRate={10}
         onTakeLoan={() => {}}
       />,
     );
@@ -109,6 +114,7 @@ describe('FinancesPanel', () => {
         transactions={[]}
         dailyCost={EMPTY_DAILY}
         activeLoans={[]}
+        loanRate={10}
         onTakeLoan={onTakeLoan}
       />,
     );
@@ -137,6 +143,7 @@ describe('FinancesPanel', () => {
         transactions={[]}
         dailyCost={EMPTY_DAILY}
         activeLoans={[]}
+        loanRate={10}
         onTakeLoan={() => {}}
       />,
     );

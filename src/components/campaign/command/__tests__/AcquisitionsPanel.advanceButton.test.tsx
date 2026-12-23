@@ -19,6 +19,8 @@ function renderPanel(isAdvancing?: boolean) {
       onAddRequest={jest.fn()}
       onRemoveRequest={jest.fn()}
       onAdvanceDay={onAdvanceDay}
+      priceOf={() => 0}
+      funds={0}
       isAdvancing={isAdvancing}
     />,
   );
