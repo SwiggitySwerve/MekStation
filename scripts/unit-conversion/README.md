@@ -55,13 +55,15 @@ A schema keyword that `schema.ts` does not know is an error. Against Python's
 
 The Python result stays, because the committed files hold it.
 
-| Fact          | Here                                             | In the app                                                                                      |
-| ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Era of a year | `eraOfYear` in `tables.ts`                       | `mapEraFromYear` in `src/services/conversion/MTFParser.mapping.ts`, `src/types/temporal/Era.ts` |
-| Unit id       | `unitId` in `tables.ts`                          | `generateUnitId` in the same file                                                               |
-| Equipment id  | `equipmentId` in `tables.ts`                     | `normalizeEquipmentId` in the same file                                                         |
-| Weapon quirks | `appendWeaponQuirk`: an invalid line is an error | `src/utils/serialization/weaponQuirkParsing.ts` drops it                                        |
-| BLK blocks    | `parseBlkTags`: text                             | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                 |
+| Fact                | Here                                             | In the app                                                                                      |
+| ------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Era of a year       | `eraOfYear` in `tables.ts`                       | `mapEraFromYear` in `src/services/conversion/MTFParser.mapping.ts`, `src/types/temporal/Era.ts` |
+| Unit id             | `unitId` in `tables.ts`                          | `generateUnitId` in the same file                                                               |
+| Equipment id        | `equipmentId` in `tables.ts`                     | `normalizeEquipmentId` in the same file                                                         |
+| Weapon quirks       | `appendWeaponQuirk`: an invalid line is an error | `src/utils/serialization/weaponQuirkParsing.ts` drops it                                        |
+| BLK blocks          | `parseBlkTags`: text                             | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                 |
+| Battle armor motion | `JUMP`, `GROUND`, `UMU`, `MOTORIZED`             | `parseBlkMovementMode` answers `INF_JUMP`, `INF_LEG`, `INF_UMU`, `INF_MOTORIZED`                |
+| BA manipulator      | The exact internal name                          | `battleArmorArmManipulators` also takes aliases and ignores case                                |
 
 ## Porting a family
 
@@ -170,18 +172,19 @@ differences today.
 
 ### Python tests
 
-| Python                                                                                                          | TypeScript                                                                                                                                             |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `test_blk_protomech.py` (8)                                                                                     | `protomech.test.ts`                                                                                                                                    |
-| `test_blk_armor_codes.py` (4)                                                                                   | `blk-fields.test.ts`; the missing-module and working-directory cases cannot occur with imports                                                         |
-| `test_blk_engine_codes.py` (8)                                                                                  | `blk-fields.test.ts`, `protomech.test.ts`, `catalog.test.ts`; Small Craft, MTF and per-family cases go with their family                               |
-| `test_mixed_tech_sides.py` (22)                                                                                 | `blk-fields.test.ts`; the MTF cases go with BattleMechs                                                                                                |
-| `test_weapon_quirk_conversion.py` (6)                                                                           | `blk-fields.test.ts`, `protomech.test.ts`, `schema.test.ts`; other families with their family                                                          |
-| `test_unit_index.py` (35)                                                                                       | `catalog.test.ts`, `schema.test.ts`; the cases about options of the dropped index command have no counterpart, and the MTF index goes with BattleMechs |
-| `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                      | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                 |
-| `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                          | `schema.test.ts`                                                                                                                                       |
-| every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                      |
-| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | with BattleMechs; they check the shared armor table against MTF spellings                                                                              |
+| Python                                                                                                                           | TypeScript                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test_blk_protomech.py` (8)                                                                                                      | `protomech.test.ts`                                                                                                                                    |
+| `test_blk_armor_codes.py` (4)                                                                                                    | `blk-fields.test.ts`; the missing-module and working-directory cases cannot occur with imports                                                         |
+| `test_blk_engine_codes.py` (8)                                                                                                   | `blk-fields.test.ts`, `protomech.test.ts`, `catalog.test.ts`; Small Craft, MTF and per-family cases go with their family                               |
+| `test_mixed_tech_sides.py` (22)                                                                                                  | `blk-fields.test.ts`; the MTF cases go with BattleMechs                                                                                                |
+| `test_weapon_quirk_conversion.py` (6)                                                                                            | `blk-fields.test.ts`, `protomech.test.ts`, `schema.test.ts`; other families with their family                                                          |
+| `test_unit_index.py` (35)                                                                                                        | `catalog.test.ts`, `schema.test.ts`; the cases about options of the dropped index command have no counterpart, and the MTF index goes with BattleMechs |
+| `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                                       | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                 |
+| `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                                           | `schema.test.ts`                                                                                                                                       |
+| `test_blk_battlearmor_fidelity.py` (14), battle armor cases of `test_blk_mixed_chassis.py` and `test_weapon_quirk_conversion.py` | `battlearmor.test.ts`; the technology strings are covered by `protomech.test.ts`, which uses the same reader                                           |
+| every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py`                  | with their family                                                                                                                                      |
+| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                                   | with BattleMechs; they check the shared armor table against MTF spellings                                                                              |
 
 ## When Python goes
 
