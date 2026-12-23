@@ -14,6 +14,7 @@ import type {
 import { declaredAttacksForTurn } from './attackLegality';
 import {
   attackerArcContextFromUnitState,
+  attackerTorsoArcTo,
   isTargetInAttackerTorsoFrontArc,
   type IAttackerArcContext,
 } from './weaponMountFiringArc';
@@ -34,9 +35,11 @@ export function secondaryTargetForPosition(
   primaryTargetId: string | null | undefined,
 ): ISecondaryTarget | undefined {
   if (!primaryTargetId || targetId === primaryTargetId) return undefined;
+  const arc = attackerTorsoArcTo(attacker, targetPosition);
   return {
     isSecondary: true,
-    inFrontArc: isTargetInAttackerTorsoFrontArc(attacker, targetPosition),
+    inFrontArc: arc === 'front',
+    ...(arc === 'rear' && { inRearArc: true }),
   };
 }
 

@@ -414,15 +414,21 @@ export function isTargetInAttackerTorsoFrontArc(
   attacker: IAttackerArcContext,
   targetPosition: IHexCoordinate,
 ): boolean {
-  return (
-    determineArc(
-      {
-        unitId: attacker.unitId ?? '_attacker',
-        coord: attacker.position,
-        facing: resolveAttackerTorsoFacing(attacker),
-        prone: attacker.prone === true,
-      },
-      targetPosition,
-    ).arc === 'front'
-  );
+  return attackerTorsoArcTo(attacker, targetPosition) === 'front';
+}
+
+/** The arc of the attacker's torso facing that a hex lies in. */
+export function attackerTorsoArcTo(
+  attacker: IAttackerArcContext,
+  targetPosition: IHexCoordinate,
+): ReturnType<typeof determineArc>['arc'] {
+  return determineArc(
+    {
+      unitId: attacker.unitId ?? '_attacker',
+      coord: attacker.position,
+      facing: resolveAttackerTorsoFacing(attacker),
+      prone: attacker.prone === true,
+    },
+    targetPosition,
+  ).arc;
 }

@@ -274,7 +274,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Multi-Trac',
     category: 'combat',
     pipelines: ['to-hit'],
-    combatEffect: 'No front-arc secondary target penalty',
+    combatEffect: 'No secondary target penalty outside the rear arc',
     isPositive: true,
   },
 

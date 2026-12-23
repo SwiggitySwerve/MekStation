@@ -68,6 +68,7 @@ export function calculateAttackerQuirkModifiers(
       attackerQuirks,
       true,
       attacker.secondaryTarget.inFrontArc,
+      attacker.secondaryTarget.inRearArc,
     );
     if (multiTracMod) modifiers.push(multiTracMod);
   }

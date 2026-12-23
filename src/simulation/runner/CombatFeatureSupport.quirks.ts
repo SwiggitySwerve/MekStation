@@ -197,7 +197,7 @@ export const QUIRK_COMBAT_SUPPORT = {
   ),
   multi_trac: integrated(
     'multi_trac',
-    'calculateMultiTracModifier plus calculateToHit suppress the source-backed secondary-target penalty for Multi-Trac front-arc attacks',
+    'calculateMultiTracModifier plus calculateToHit suppress the source-backed secondary-target penalty for Multi-Trac attacks outside the rear arc',
     MEGAMEK_MULTI_TRAC_SOURCE_REFS,
   ),
   rugged_1: outOfScope(
