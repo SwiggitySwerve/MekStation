@@ -325,6 +325,7 @@ export function createCampaignStoreActions(
   | 'advanceDay'
   | 'advanceDays'
   | 'updateCampaign'
+  | 'commitRosterChange'
   | 'commitRosterEnrollment'
   | 'appendActivityLogEntry'
   | 'previewTravelToSystem'

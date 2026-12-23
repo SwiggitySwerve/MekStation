@@ -83,8 +83,8 @@ const SECTIONS: readonly {
       { key: 'payForRepairs' },
       { key: 'payForAmmunition' },
       { key: 'acquisitionCostMultiplier', appliesWhen: paysParts },
-      { key: 'clanPriceMultiplier', appliesWhen: paysParts },
-      { key: 'mixedTechPriceMultiplier', appliesWhen: paysParts },
+      { key: 'clanPriceMultiplier' },
+      { key: 'mixedTechPriceMultiplier' },
       { key: 'repairCostMultiplier', appliesWhen: (o) => o.payForRepairs },
       { key: 'useAcquisitionSystem' },
       {
@@ -107,6 +107,20 @@ const SECTIONS: readonly {
       },
       { key: 'restockParts' },
       { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
+    ],
+  },
+  {
+    title: 'Buying And Selling Units',
+    options: [
+      {
+        key: 'unitMarketMethod',
+        choices: [
+          { value: 'atb_monthly', label: 'On' },
+          { value: 'none', label: 'Off' },
+        ],
+      },
+      { key: 'usedEquipmentMultiplier' },
+      { key: 'damagedEquipmentMultiplier' },
     ],
   },
   {

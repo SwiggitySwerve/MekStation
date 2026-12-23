@@ -198,8 +198,8 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   clanPriceMultiplier: {
     key: 'clanPriceMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Clan Part Cost Multiplier',
-    description: 'Multiplies the cost of Clan parts once more.',
+    label: 'Clan Price Multiplier',
+    description: 'Multiplies the price of Clan parts and units once more.',
     type: 'number',
     min: 0,
     max: 10,
@@ -209,9 +209,9 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   mixedTechPriceMultiplier: {
     key: 'mixedTechPriceMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Mixed Technology Cost Multiplier',
+    label: 'Mixed Technology Price Multiplier',
     description:
-      'Multiplies the cost of parts for mixed technology units once more.',
+      'Multiplies the price of mixed technology units and their parts once more.',
     type: 'number',
     min: 0,
     max: 10,
@@ -221,8 +221,9 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   usedEquipmentMultiplier: {
     key: 'usedEquipmentMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Used Equipment Multiplier',
-    description: 'Price multiplier for used equipment',
+    label: 'Used Price',
+    description:
+      'A unit of standard quality sells for this part of its new price. Better quality sells for more, worse for less.',
     type: 'number',
     min: 0,
     max: 10,
@@ -232,8 +233,9 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   damagedEquipmentMultiplier: {
     key: 'damagedEquipmentMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Damaged Equipment Multiplier',
-    description: 'Price multiplier for damaged equipment',
+    label: 'Damaged Price',
+    description:
+      'A unit that still needs repair sells for this part of its used price.',
     type: 'number',
     min: 0,
     max: 10,

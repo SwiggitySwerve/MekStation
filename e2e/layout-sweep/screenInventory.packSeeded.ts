@@ -40,6 +40,7 @@ const CAMPAIGN_SUBROUTE_LABELS: ReadonlyArray<readonly [string, string]> = [
   ['/gameplay/campaigns/[id]/repair-bay', 'campaign repair bay'],
   ['/gameplay/campaigns/[id]/salvage', 'campaign salvage'],
   ['/gameplay/campaigns/[id]/starmap', 'campaign starmap'],
+  ['/gameplay/campaigns/[id]/unit-market', 'campaign unit market'],
 ];
 
 /**

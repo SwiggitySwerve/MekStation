@@ -1,0 +1,72 @@
+/**
+ * Buy a unit on the Unit Market, find it after a reload, sell it again, and
+ * find it gone after another reload: the server has to accept both changes.
+ *
+ * @tags @campaign @economy
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+import { createTestCampaign, saveCampaignInContext } from './fixtures/campaign';
+
+/** A first of the month passes, so the market has offers. */
+async function openMarket(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    type StoreApi = { getState: () => Record<string, any> };
+    const exposed = (
+      window as unknown as {
+        __ZUSTAND_STORES__: { campaign: StoreApi | (() => StoreApi) };
+      }
+    ).__ZUSTAND_STORES__.campaign;
+    const store = 'getState' in exposed ? exposed : exposed();
+    for (let seed = 1; seed < 30; seed++) {
+      const { campaign, updateCampaign } = store.getState();
+      await updateCampaign({
+        rngSeed: seed,
+        currentDate: new Date('3025-01-01T00:00:00.000Z'),
+        options: { ...campaign.options, unitMarketMethod: 'atb_monthly' },
+      });
+      await store.getState().advanceDay();
+      if (store.getState().campaign.unitMarket?.length) return;
+    }
+    throw new Error('No month brought an offer.');
+  });
+}
+
+test('a bought unit survives a reload, and so does its sale', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto('/gameplay/campaigns');
+  const id = await createTestCampaign(page, {
+    name: 'Unit Traders',
+    cBills: 30_000_000,
+    persist: true,
+  });
+  await openMarket(page);
+  await saveCampaignInContext(page);
+
+  const market = `/gameplay/campaigns/${id}/unit-market`;
+  await page.goto(market);
+  await expect(page.getByText('No Units')).toBeVisible();
+  const offer = page.locator('[data-testid^="unit-offer-"]').first();
+  const name = await offer.getByRole('heading').innerText();
+  const testId = (await offer.getAttribute('data-testid'))!;
+  await offer.getByRole('button', { name: 'Buy' }).click();
+  const owned = page.getByTestId(
+    testId.replace('unit-offer-', 'owned-unit-bought-'),
+  );
+  await expect(owned).toContainText(name);
+  await expect(page.getByTestId(testId)).toHaveCount(0);
+
+  await page.reload();
+  await expect(owned).toContainText(name);
+  await owned.getByRole('button', { name: 'Get Price' }).click();
+  await owned.getByRole('button', { name: /^Sell For/ }).click();
+  await expect(page.getByText('No Units')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('No Units')).toBeVisible();
+  await page.goto(`/gameplay/campaigns/${id}/finances`);
+  await expect(page.getByText(`Purchased ${name}`).first()).toBeVisible();
+  await expect(page.getByText(`Sold ${name}`).first()).toBeVisible();
+});

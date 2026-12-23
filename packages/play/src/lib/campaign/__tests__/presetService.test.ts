@@ -101,12 +101,13 @@ describe('presetService', () => {
         CampaignPreset.CUSTOM,
         CampaignType.MERCENARY,
       );
-      // Hiring and maintenance checks are on in every new campaign; a save
+      // Hiring, maintenance and the unit market are on in every new campaign; a save
       // without the settings reads the defaults, which are off.
       expect(options).toEqual({
         ...createDefaultCampaignOptions(),
         personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
         checkMaintenance: true,
+        unitMarketMethod: 'atb_monthly',
       });
     });
 
