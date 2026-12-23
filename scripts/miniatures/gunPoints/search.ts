@@ -29,11 +29,18 @@ import {
   noWorse,
   type IGun,
   type ILoadoutGroup,
+  type IOutcome,
   type Tables,
 } from './judge';
 import { relieveTouching } from './relief';
 import { mirrored, type IPoorSpot, type ISpotCandidate } from './spots';
-import { createState, REFUSED, seatPoint, type IRefusedSpot } from './state';
+import {
+  BURIED,
+  createState,
+  REFUSED,
+  seatPoint,
+  type IRefusedSpot,
+} from './state';
 
 /** What was looked at for one location and facing. */
 export interface ISearchNote {
@@ -43,6 +50,8 @@ export interface ISearchNote {
   looked: number;
   tried: number;
   outOfTime: boolean;
+  /** Spots left out because a person refused them; none was tried. */
+  byPerson: number;
   /** The best looking spot which holds the gun and looks stuck on. */
   poor?: IPoorSpot;
   /** Spots refused by the armor, and spots refused by the live check. */
@@ -57,6 +66,8 @@ export interface ISearchResult {
   readonly notes: ReadonlyMap<string, ISearchNote>;
   /** Why guns which touch or are blocked stayed so, by seat. */
   readonly stuck: ReadonlyMap<string, string>;
+  /** The time of the print ran out, so more time may find more. */
+  readonly outOfTime: boolean;
 }
 
 /** Spots tried with the live check for one gun size. */
@@ -80,6 +91,7 @@ const KINDS: readonly (readonly [string, string])[] = [
   ['floating:', 'the gun floats'],
   ['twist:', 'it hits the mech when the torso turns'],
   ['cross-group:', 'it reaches into the other half of the body'],
+  [BURIED, 'another stock gun would sit in the armor there'],
 ];
 const describe = (issue: string) =>
   KINDS.find(([prefix]) => issue.startsWith(prefix))?.[1] ?? issue;
@@ -118,6 +130,7 @@ export function searchPoints(
   function pointAt(
     { aim, x, z, foot }: Pick<ISpotCandidate, 'aim' | 'x' | 'z' | 'foot'>,
     shape: IGunShape,
+    styles: readonly ModuleStyle[],
     location: MechLocation,
     facing: HardpointFacing,
     id: string,
@@ -134,7 +147,7 @@ export function searchPoints(
     const { section, group } = foot.sample;
     return {
       ...seatPoint({ id, section, location, facing, group }, aim, origins),
-      extraPoint: shape.claim,
+      extraPoint: state.claim(shape, styles),
       existing: false,
     };
   }
@@ -143,19 +156,26 @@ export function searchPoints(
   function trySpot(
     candidate: ISpotCandidate,
     shape: IGunShape,
+    styles: readonly ModuleStyle[],
     location: MechLocation,
     facing: HardpointFacing,
     demanding: readonly ILoadoutGroup[],
     note: ISearchNote,
   ): boolean {
     const id = nextId(prefixOf(location, facing));
-    const point = pointAt(candidate, shape, location, facing, id);
+    const point = pointAt(candidate, shape, styles, location, facing, id);
     if (typeof point === 'string') {
       count(note.failed, point);
       return false;
     }
     const next = [...points, point];
     const trial = judge.tables(next);
+    if (trial === REFUSED) {
+      // The other level's place is refused: nothing was tried.
+      note.tried--;
+      note.byPerson++;
+      return false;
+    }
     if (typeof trial === 'string') {
       count(note.failed, trial);
       return false;
@@ -178,6 +198,24 @@ export function searchPoints(
       const before = state.outcome(group);
       if (!noWorse(before, after)) {
         const fresh = newIssues(before, after);
+        // Another stock gun took the point: search the spot for it too.
+        const also = fresh.includes(BURIED + id)
+          ? after.placed
+              .filter((p) => p.seatId === id && !styles.includes(p.gun.style))
+              .map((p) => p.gun.style)
+          : [];
+        if (also.length) {
+          const wider = [...new Set([...styles, ...also])];
+          return trySpot(
+            candidate,
+            gunShape(wider, sizing),
+            wider,
+            location,
+            facing,
+            demanding,
+            note,
+          );
+        }
         count(
           note.failed,
           fresh.length ? describe(fresh[0]) : 'another gun loses its point',
@@ -207,16 +245,17 @@ export function searchPoints(
     ).sort((a, b) => b.length - a.length || wanting(b) - wanting(a));
   }
 
+  /** The open guns which an extra point could take. */
+  const wanting = ({ open, shared }: IOutcome) =>
+    open.filter((gun) => !shared.includes(gun));
   const openAt = (
     g: ILoadoutGroup,
     location: MechLocation,
     facing: HardpointFacing,
   ) =>
-    state
-      .outcome(g)
-      .open.filter(
-        (gun) => gun.mount.location === location && facingOf(gun) === facing,
-      );
+    wanting(state.outcome(g)).filter(
+      (gun) => gun.mount.location === location && facingOf(gun) === facing,
+    );
   const waiting = (location: MechLocation, facing: HardpointFacing) =>
     groups.filter((g) => openAt(g, location, facing).length);
   const seatsAt = (location: MechLocation, facing: HardpointFacing) =>
@@ -235,6 +274,7 @@ export function searchPoints(
     looked: 0,
     tried: 0,
     outOfTime: false,
+    byPerson: 0,
     refused: new Map(),
     failed: new Map(),
   });
@@ -244,6 +284,7 @@ export function searchPoints(
   function mirrorSpot(
     candidate: ISpotCandidate,
     shape: IGunShape,
+    styles: readonly ModuleStyle[],
     location: MechLocation,
     facing: HardpointFacing,
   ): void {
@@ -262,8 +303,8 @@ export function searchPoints(
       },
       candidate,
     );
-    if (image)
-      trySpot(image, shape, twin, facing, demanding, emptyNote(twin, facing));
+    const note = emptyNote(twin, facing);
+    if (image) trySpot(image, shape, styles, twin, facing, demanding, note);
   }
 
   function fill(location: MechLocation, facing: HardpointFacing): void {
@@ -310,15 +351,23 @@ export function searchPoints(
           const face = spots.face(MountLevel.Studio, aim)!;
           if (!state.refuses(location, face.world(x, foot.depth, z)))
             return true;
-          count(note.failed, REFUSED);
+          note.byPerson++;
           return false;
         });
         for (const candidate of allowed.slice(0, MOST_TRIES)) {
           if (state.late()) break;
           note.tried++;
-          kept = trySpot(candidate, shape, location, facing, demanding, note);
+          kept = trySpot(
+            candidate,
+            shape,
+            set,
+            location,
+            facing,
+            demanding,
+            note,
+          );
           if (kept) {
-            mirrorSpot(candidate, shape, location, facing);
+            mirrorSpot(candidate, shape, set, location, facing);
             break;
           }
         }
@@ -371,7 +420,7 @@ export function searchPoints(
   function fillOpen(only?: ReadonlySet<MechLocation>): void {
     const wanted = new Map<string, [MechLocation, HardpointFacing]>();
     for (const group of groups)
-      for (const gun of state.outcome(group).open) {
+      for (const gun of wanting(state.outcome(group))) {
         const location = gun.mount.location as MechLocation;
         if (only && !only.has(location)) continue;
         wanted.set(noteKey(location, facingOf(gun)), [location, facingOf(gun)]);
@@ -386,5 +435,11 @@ export function searchPoints(
   const settleRelief = relieveTouching(state, mech, fillOpen);
   renumber();
   settleRelief();
-  return { points, tables: state.tables(), notes, stuck };
+  return {
+    points,
+    tables: state.tables(),
+    notes,
+    stuck,
+    outOfTime: state.cut(),
+  };
 }

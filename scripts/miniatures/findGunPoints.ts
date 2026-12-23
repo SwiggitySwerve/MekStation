@@ -130,8 +130,9 @@ function keptFile(printId: string, directory: string): IPointsFile | undefined {
     : readPointsFile(printId, directory);
 }
 
-/** Time for one print: preparation, search, proof and picture. */
-export const SECONDS = 170;
+/** Time for one print: preparation, search, proof and picture. It only stops
+ * a runaway: a search which it cuts depends on the speed of the machine. */
+export const SECONDS = 600;
 /** The search always gets this long, however slow the preparation was. */
 const LEAST_SEARCH = 20;
 
@@ -183,6 +184,8 @@ export interface IReport {
   readonly keptFaults: readonly string[];
   /** Spots of this print which a person refused. */
   readonly refused: number;
+  /** The time ran out: the same commit may find more on a faster machine. */
+  readonly outOfTime: boolean;
 }
 
 /** The committed seats with the new ones, and what each variant puts there. */
@@ -252,6 +255,7 @@ export async function findPoints(
   const keep = inputs.keep ? keptFile(printId, inputs.keep) : undefined;
   const kept = keep?.seats.map((s) => s.id) ?? [];
   let keptFaults: readonly string[] = [];
+  let outOfTime = false;
   const report = (
     tonnage: number | null,
     before: number,
@@ -270,6 +274,7 @@ export async function findPoints(
       kept,
       keptFaults,
       refused: refused.length,
+      outOfTime,
     };
     writeFileSync(
       join(out, printId + '.report.json'),
@@ -327,6 +332,11 @@ export async function findPoints(
     seconds - (keep ? 3 : 2) * prepared - 10,
   );
   const search = searchPoints(mech, budget, refused, new Set(kept));
+  outOfTime = search.outOfTime;
+  if (outOfTime)
+    process.stdout.write(
+      `gun points ${printId}: the time limit ended the search, --seconds gives more\n`,
+    );
 
   let proved = mech;
   let points = search.points;

@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type {
   IChassisHardpointTable,
+  ICrowding,
   IHardpoint,
   ISeatAnchor,
   ISeatHardpoint,
@@ -61,7 +62,18 @@ const NEAR = 0.02;
 
 type Origins = NonNullable<ISeatAnchor['origins']>;
 
-export interface ISeatPoint extends Omit<IHardpoint, 'moved' | 'anchor'> {
+/** A limit as a points file writes it. The surface hash does not cover where
+ * the fitting puts the partner, so a limit of two seats says so itself. */
+export interface IPointLimit extends ICrowding {
+  /** Where the seat of `with` stood, at studio level. */
+  readonly at?: readonly number[];
+}
+
+export interface ISeatPoint extends Omit<
+  IHardpoint,
+  'moved' | 'anchor' | 'crowded'
+> {
+  readonly crowded?: readonly IPointLimit[];
   readonly anchor: ISeatAnchor;
   /** True on a seat the body already has. */
   readonly existing?: boolean;
@@ -100,6 +112,37 @@ export function checkPointsSurface(
       throw Error(
         `Stale points file for ${body}: the ${level} surface is ${hash}, so measure ${file.seats.map((s) => s.id).join(', ')} again`,
       );
+}
+
+/** Whether a seat has a flush lens which stays one with this muzzle. */
+export function isLensMuzzle(seat: IHardpoint, muzzle: number): boolean {
+  const fit = seat.barrelFit;
+  if (!fit || seat.anchor.kind !== 'seat') return false;
+  const front = muzzle / seat.anchor.rest.scale;
+  return isShallow(fit) && isShallow({ ...fit, front });
+}
+
+/** The limits of a point as a table holds them. */
+const limitsOf = (point: ISeatPoint): IHardpoint['crowded'] =>
+  point.crowded?.map(({ at: _, ...limit }) => limit);
+
+/** Throws when a limit of two seats was measured with its partner elsewhere.
+ * Only the studio level is compared, where limits are stated. */
+function checkPartners(
+  seats: ReadonlyMap<string, IHardpoint>,
+  point: ISeatPoint,
+  where: string,
+): void {
+  for (const { with: id, at } of point.crowded ?? []) {
+    if (id === undefined) continue;
+    const limit = where + `its limit with ${id} `;
+    if (!at) throw Error(limit + 'does not say where that seat stood ("at")');
+    const anchor = seats.get(id)?.anchor;
+    if (anchor?.kind !== 'seat' || !near(anchor.rest.origin, at))
+      throw Error(
+        `${limit}was measured with that seat at ${at.join(', ')}, which it has left: measure the limit again`,
+      );
+  }
 }
 
 function leavesStub({ muzzle, barrelFit }: ISeatHardpoint): boolean {
@@ -181,11 +224,20 @@ function moveSeat(
   const origin = (level && point.origins?.[level]) || next.origin;
   const turned = !near(next.forward, rest.forward) || !near(next.up, rest.up);
   if (!point.moved) {
-    const stated = Object.fromEntries(
-      STATED.flatMap((key) =>
-        point[key] === undefined ? [] : [[key, point[key]] as const],
-      ),
-    );
+    const { muzzle } = point;
+    // Elsewhere the artist's length would be lost, to its twins too.
+    if (
+      level !== 'board' &&
+      muzzle !== undefined &&
+      muzzle !== seat.muzzle &&
+      !isLensMuzzle(seat, muzzle)
+    )
+      throw Error(where + 'only a flush lens takes a new muzzle');
+    const crowded = limitsOf(point);
+    const stated = {
+      ...(muzzle === undefined ? {} : { muzzle }),
+      ...(crowded === undefined ? {} : { crowded }),
+    };
     const kept = Object.keys(stated).length ? { ...seat, ...stated } : seat;
     // The file's frame is the studio seat's and a board seat lies a little
     // elsewhere: compare only with a board origin the file gives.
@@ -203,7 +255,7 @@ function moveSeat(
     ...seat,
     ...fittedAfterMove({ ...seat, anchor: seat.anchor }, point),
     // A limit belongs to the place it was measured at.
-    crowded: point.crowded,
+    crowded: limitsOf(point),
     anchor: {
       ...seat.anchor,
       // Guns ignore the seat scale; covers and layouts keep their size.
@@ -261,6 +313,10 @@ export function mergePoints<T extends IChassisHardpointTable>(
       },
     });
   }
+  // Once every seat stands where the file puts it.
+  if (level !== 'board')
+    for (const point of file.seats)
+      checkPartners(seats, point, `${file.body} seat ${point.id}: `);
   return { ...table, hardpoints: [...seats.values()] };
 }
 

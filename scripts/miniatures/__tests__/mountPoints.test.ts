@@ -324,20 +324,34 @@ describe('a seat which keeps its place', () => {
   });
 });
 
+/** A second seat which a limit of the first one names. */
+const partner = (origin: readonly [number, number, number]) => ({
+  ...seat,
+  id: 'arm-2',
+  anchor: {
+    kind: HardpointAnchorKind.SEAT,
+    seatId: 'arm-2',
+    rest: { ...rest, origin },
+  },
+});
+
 describe('a measured limit and a measured muzzle in a points file', () => {
-  const limit = [{ with: 'other', width: 2, height: 1 }];
-  const kept = point([4, 2, 30], { crowded: limit, muzzle: 6.5 });
+  const limit = [{ with: 'arm-2', width: 2, height: 1 }];
+  const stated = [{ ...limit[0], at: [9, 2, 30] }];
+  // A face which stands out little: a flush lens.
+  const lens = { ...seat, barrelFit: { width: 9, height: 9, front: 3 } };
+  const kept = point([4, 2, 30], { crowded: stated, muzzle: 6.5 });
   const board: ISeatHardpoint = {
-    ...seat,
+    ...lens,
     anchor: { ...seat.anchor, rest: { ...rest, origin: [4, 1.9, 30.1] } },
   };
 
   it.each([MountLevel.Studio, MountLevel.Board, undefined])(
     'reach a seat which keeps its place at %s level',
     (level) => {
-      const from = level === MountLevel.Board ? board : seat;
+      const from = level === MountLevel.Board ? board : lens;
       const [got] = mergePoints(
-        { ...table, hardpoints: [from] },
+        { ...table, hardpoints: [from, partner([9, 2, 30])] },
         file(kept),
         level,
       ).hardpoints;
@@ -347,8 +361,8 @@ describe('a measured limit and a measured muzzle in a points file', () => {
 
   it('are only those of the file on a moved seat', () => {
     const old = { ...seat, crowded: [{ width: 9, height: 9 }] };
-    const before = { ...table, hardpoints: [old] };
-    const moved = point([8, 2, 30], { moved: why, crowded: limit });
+    const before = { ...table, hardpoints: [old, partner([9, 2, 30])] };
+    const moved = point([8, 2, 30], { moved: why, crowded: stated });
     const [got] = mergePoints(before, file(moved)).hardpoints;
     expect(got.crowded).toEqual(limit);
     const [bare] = mergePoints(
@@ -356,8 +370,48 @@ describe('a measured limit and a measured muzzle in a points file', () => {
       file(point([8, 2, 30], { moved: why })),
     ).hardpoints;
     expect(bare.crowded).toBeUndefined();
-    const plain = mergePoints(table, file(moved)).hardpoints[0];
+    const two = { ...table, hardpoints: [seat, partner([9, 2, 30])] };
+    const plain = mergePoints(two, file(moved)).hardpoints[0];
     expect(plain.moved?.was.crowded).toBeUndefined();
+  });
+
+  it('fails when the partner of a limit has moved away', () => {
+    const merge = (origin: readonly [number, number, number]) => () =>
+      mergePoints(
+        { ...table, hardpoints: [lens, partner(origin)] },
+        file(kept),
+      );
+    expect(merge([9, 2, 30])).not.toThrow();
+    expect(merge([9, 2, 34])).toThrow(
+      /probe seat arm: its limit with arm-2 was measured with that seat at 9, 2, 30/,
+    );
+    expect(() =>
+      mergePoints(table, file(point([4, 2, 30], { crowded: stated }))),
+    ).toThrow(/probe seat arm: its limit with arm-2/);
+    expect(() =>
+      mergePoints(
+        { ...table, hardpoints: [seat, partner([9, 2, 30])] },
+        file(point([4, 2, 30], { crowded: limit })),
+      ),
+    ).toThrow(/probe seat arm: its limit with arm-2 does not say where/);
+  });
+
+  it('takes a new muzzle on a flush lens only', () => {
+    const merge = (from: ISeatHardpoint, muzzle: number) => () =>
+      mergePoints(
+        { ...table, hardpoints: [from] },
+        file(point([4, 2, 30], { muzzle })),
+      );
+    const refused = /probe seat arm: only a flush lens takes a new muzzle/;
+    const { barrelFit: _, ...bare } = seat;
+    // A measured barrel keeps the length of the artist.
+    expect(merge(seat, 2)).toThrow(refused);
+    expect(merge(bare, 2)).toThrow(refused);
+    expect(merge(lens, 6.5)).not.toThrow();
+    // It would no longer be a lens.
+    expect(merge(lens, 20)).toThrow(refused);
+    // A recorded muzzle may be stated as it is.
+    expect(merge({ ...bare, muzzle: 5 }, 5)).not.toThrow();
   });
 
   it('are refused on an extra point', () => {

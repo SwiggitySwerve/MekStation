@@ -4,10 +4,14 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
+import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   gunExtents,
   type IGunSizing,
@@ -20,6 +24,8 @@ import {
 import type { ISeatPoint } from '../mounts/points';
 import type { IMech } from './mech';
 
+import { NICKED } from './face';
+import { gunShape, type IGunShape } from './gunShape';
 import {
   createJudge,
   loadoutGroups,
@@ -31,6 +37,8 @@ import {
 } from './judge';
 import { createSpots, type IAim, type ISpots, type IStanding } from './spots';
 
+type IExtraPoint = NonNullable<ISeatHardpoint['extraPoint']>;
+
 /** A spot which a person has turned down. */
 export interface IRefusedSpot {
   readonly origin: readonly number[];
@@ -41,6 +49,9 @@ export interface IRefusedSpot {
 /** No point goes this close to a refused one of its location. */
 export const REFUSED_WITHIN = 1.5;
 export const REFUSED = 'a person refused a spot this close';
+/** A gun on a new point which stands farther in the armor than the search
+ * allows the guns it looked for. */
+export const BURIED = 'buried:';
 
 export interface ISearchState {
   readonly judge: IJudge;
@@ -55,6 +66,8 @@ export interface ISearchState {
   readonly stuck: Map<string, string>;
   /** Seats a person kept: not moved, lengthened or given a limit. */
   readonly keptSeats: ReadonlySet<string>;
+  /** The claim of a new extra point which was searched for these styles. */
+  claim(shape: IGunShape, styles: readonly ModuleStyle[]): IExtraPoint;
   tables(): Tables;
   outcome(group: ILoadoutGroup): IOutcome;
   /** A copy of what was judged, to add a trial's results to. */
@@ -69,6 +82,8 @@ export interface ISearchState {
   /** The guns which stand on seats in these groups, at their largest. */
   standing(of: readonly ILoadoutGroup[]): IStanding[];
   late(): boolean;
+  /** Whether `late` has said so, which cut the search short. */
+  cut(): boolean;
   /** Whether a person has turned a spot there down. */
   refuses(location: string, origin: readonly number[]): boolean;
 }
@@ -123,10 +138,55 @@ export function createState(
           REFUSED_WITHIN,
     );
   const gallery = createJudge(mech);
+  const spots = createSpots(mech);
+  const sizing: IGunSizing = {
+    tonnage: mech.tonnage,
+    chassisId: mech.printId,
+  };
+  const searched = new WeakMap<IExtraPoint, ReadonlySet<ModuleStyle>>();
+  const shapes = new Map<ModuleStyle, IGunShape>();
+
+  /** The new points whose gun the search never held against the armor there,
+   * and which the armor covers by more than it allows. */
+  function buried(
+    table: Tables[MountLevel],
+    level: MountLevel,
+    placed: readonly IPlacedOn[],
+  ): string[] {
+    const seats = customMountSeats(table);
+    return placed.flatMap(({ seatId, gun }) => {
+      const seat = seats.find((s) => s.id === seatId)!;
+      const known = seat.extraPoint && searched.get(seat.extraPoint);
+      if (!known || known.has(gun.style)) return [];
+      const { forward, up, origin } = seat.anchor.rest;
+      const face = spots.face(level, { forward, up, angle: 0 });
+      if (!face) return [];
+      let shape = shapes.get(gun.style);
+      if (!shape)
+        shapes.set(gun.style, (shape = gunShape([gun.style], sizing)));
+      const [x, depth, z] = face.local(origin);
+      const { clear } = spots.bearing(level, face, seat, shape, x, depth, z);
+      return clear < 1 - NICKED ? [BURIED + seatId] : [];
+    });
+  }
+
   // Added and moved seats alike are asked about here. A seat which keeps its
   // place may be given a muzzle or a limit, wherever a spot was refused.
   const judge: IJudge = {
     ...gallery,
+    judge(tables, group) {
+      const found = gallery.judge(tables, group);
+      const issues = Object.fromEntries(
+        LEVELS.map((level) => [
+          level,
+          [
+            ...found.issues[level],
+            ...buried(tables[level], level, found.placed),
+          ],
+        ]),
+      ) as Record<MountLevel, string[]>;
+      return { ...found, issues };
+    },
     tables: (next) =>
       next.some(
         (p) =>
@@ -137,10 +197,6 @@ export function createState(
         : gallery.tables(next),
   };
   const groups = loadoutGroups(mech);
-  const sizing: IGunSizing = {
-    tonnage: mech.tonnage,
-    chassisId: mech.printId,
-  };
   const points: ISeatPoint[] = [];
   let tables: Tables = mech.tables;
   let outcomes = new Map<ILoadoutGroup, IOutcome>();
@@ -169,15 +225,22 @@ export function createState(
     return [...found.values()];
   }
 
+  let cut = false;
+
   return {
     judge,
-    spots: createSpots(mech),
+    spots,
     groups,
     sizing,
     seats: customMountSeats(mech.tables.studio),
     points,
     stuck: new Map(),
     keptSeats,
+    claim(shape, styles) {
+      const claim = { ...shape.claim };
+      searched.set(claim, new Set(styles));
+      return claim;
+    },
     tables: () => tables,
     outcome(group) {
       let found = outcomes.get(group);
@@ -195,7 +258,12 @@ export function createState(
         g.guns.some((gun) => locations.has(gun.mount.location!)),
       ),
     standing,
-    late: () => Date.now() - started > seconds * 1000,
+    late() {
+      const late = Date.now() - started > seconds * 1000;
+      cut ||= late;
+      return late;
+    },
+    cut: () => cut,
     refuses,
   };
 }

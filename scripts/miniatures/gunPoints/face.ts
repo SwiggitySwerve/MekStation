@@ -213,7 +213,7 @@ function across(
  * middle, and of the cross section with armor behind it. */
 const OWN_SHARE = 0.6;
 const COVERED_SHARE = 0.8;
-const NICKED = 0.05;
+export const NICKED = 0.05;
 
 /** What a seat rests on, as shares of the gun which stands there. */
 export interface IBearing {

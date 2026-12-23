@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   ChassisSource,
   HardpointAnchorKind,
@@ -26,11 +27,19 @@ import type { ISeatPoint } from '../mounts/points';
 
 import { findPoints, type IReviewInputs } from '../findGunPoints';
 import { chooseLimit, type ISample } from '../gunPoints/crowding';
-import { createJudge, noWorse, type IOutcome } from '../gunPoints/judge';
+import { gunShape } from '../gunPoints/gunShape';
+import {
+  createJudge,
+  loadoutGroups,
+  noWorse,
+  type IOutcome,
+} from '../gunPoints/judge';
 import { prepareMech, type IMech } from '../gunPoints/mech';
-import { clusters, spreadOf } from '../gunPoints/moves';
+import { clusters, separateTouching, spreadOf } from '../gunPoints/moves';
 import { limitsBeside } from '../gunPoints/relief';
-import { createState, REFUSED } from '../gunPoints/state';
+import { searchPoints } from '../gunPoints/search';
+import { createSpots } from '../gunPoints/spots';
+import { createState, REFUSED, type ISearchState } from '../gunPoints/state';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -129,6 +138,35 @@ describe('a group of seats which touch', () => {
   });
 });
 
+describe('a seat which a limit names', () => {
+  it('is not moved, for the limit was measured at its place', () => {
+    const at = (id: string, crowded?: ISeatHardpoint['crowded']) => ({
+      id,
+      location: MechLocation.RIGHT_TORSO,
+      anchor: { rest: { forward: [0, 1, 0], up: [0, 0, 1] } },
+      ...(crowded ? { crowded } : {}),
+    });
+    const stuck = new Map<string, string>();
+    // Seat b is kept and states a limit with a, so neither of them moves.
+    const state = {
+      stuck,
+      seats: [at('a'), at('b', [{ with: 'a', width: 1, height: 1 }])],
+      points: [],
+      keptSeats: new Set(['b']),
+      groups: [{}],
+      outcome: () => ({
+        issues: { studio: ['collision:a[0]/b[0]'], board: [] },
+      }),
+      having: () => [{}],
+      standing: () => [],
+      spots: { face: () => undefined },
+      late: () => false,
+    } as unknown as ISearchState;
+    separateTouching(state);
+    expect(stuck.get('a')).toContain('not moved');
+  });
+});
+
 describe('a gun which should leave its seat', () => {
   const seat = (id: string, x: number): ISeatHardpoint => ({
     id,
@@ -220,11 +258,16 @@ describe('a gun which should leave its seat', () => {
   });
 
   it('lets a refused spot stop a new place, not a limit of a seat there', () => {
-    const [kept] = table.hardpoints as readonly ISeatHardpoint[];
+    const [first, second] = table.hardpoints as readonly ISeatHardpoint[];
+    // Only a flush lens takes a new muzzle.
+    const kept = { ...first, barrelFit: { width: 9, height: 9, front: 1 } };
+    const lens = { ...table, hardpoints: [kept, second] };
     const { origin } = kept.anchor.rest;
-    const { judge } = createState(probe, 1, [
-      { origin, location: kept.location, why: 'test' },
-    ]);
+    const { judge } = createState(
+      { ...probe, tables: { studio: lens, board: lens } },
+      1,
+      [{ origin, location: kept.location, why: 'test' }],
+    );
     const stated = { ...kept, existing: true } as ISeatPoint;
     expect(judge.tables([{ ...stated, muzzle: 2 }])).not.toBe(REFUSED);
     expect(
@@ -257,6 +300,7 @@ describe('the quick comparison of two judged sets', () => {
       placed: [on('a', 'Laser'), ...(leaving ? [] : [other])],
       leaving: leaving ? [other] : [],
       open: [],
+      shared: [],
       issues: { studio: [pair], board: [] },
     };
   };
@@ -285,6 +329,50 @@ async function find(
     rmSync(out, { recursive: true, force: true });
   }
 }
+
+describe('a gun which takes a point searched for others', () => {
+  itWithModels(
+    'does not sit in the armor there (locust-primitive)',
+    async () => {
+      const mech = await prepareMech('locust-primitive');
+      const { tables } = searchPoints(mech, 600);
+      const spots = createSpots(mech);
+      const judge = createJudge(mech);
+      const sizing = { tonnage: mech.tonnage, chassisId: mech.printId };
+      const buried = new Set<string>();
+      let measured = 0;
+      for (const group of loadoutGroups(mech))
+        for (const { seatId, gun } of judge.arrange(tables, group).placed)
+          for (const level of LEVELS) {
+            const seat = customMountSeats(tables[level]).find(
+              (s) => s.id === seatId,
+            )!;
+            if (!seat.extraPoint) continue;
+            const { forward, up, origin } = seat.anchor.rest;
+            const face = spots.face(level, { forward, up, angle: 0 })!;
+            const [x, depth, z] = face.local(origin);
+            const shape = gunShape([gun.style], sizing);
+            const { clear } = spots.bearing(
+              level,
+              face,
+              seat,
+              shape,
+              x,
+              depth,
+              z,
+            );
+            measured++;
+            if (clear < 0.9)
+              buried.add(
+                `${seatId} ${gun.style} ${level} ${clear.toFixed(2)} clear`,
+              );
+          }
+      expect(measured).toBeGreaterThan(0);
+      expect([...buried]).toEqual([]);
+    },
+    600_000,
+  );
+});
 
 describe('two prints', () => {
   itWithModels(
@@ -358,6 +446,12 @@ describe('two prints', () => {
       // Moving seats alone leaves over 100; the print's own variant keeps its
       // three lasers in their printed sockets, so not all of them part.
       expect(collisions.length).toBeLessThan(90);
+      // The sockets are of the left torso: no other location is held by them.
+      const held = report.unsolved.filter((u) =>
+        u.reason.includes('printed socket'),
+      );
+      expect(held.length).toBeGreaterThan(0);
+      for (const { entry } of held) expect(entry).toContain('Left Torso');
       expect(seats.some((s) => s.crowded)).toBe(true);
       expect(
         seats.some((s) => s.extraPoint && s.location === 'Left Torso'),

@@ -53,9 +53,11 @@ const size = (style: ModuleStyle, sizing: IGunSizing) =>
   gunExtents(style, MountLevel.Studio, sizing);
 
 /** Biggest first, so that the bigger gun keeps its seat. Guns which still
- * tie are drawn the same, and the later one of the loadout leaves. */
+ * tie are drawn the same, and the one on the later seat id leaves, whatever
+ * the order of the table. */
 function biggestFirst(
   guns: readonly ISeatRequest[],
+  at: ReadonlyMap<ISeatRequest, ISeatHardpoint>,
   sizing: IGunSizing,
 ): ISeatRequest[] {
   const volume = ({ style }: ISeatRequest) => {
@@ -65,12 +67,14 @@ function biggestFirst(
   const weight = ({ mount }: ISeatRequest) =>
     isKnownTonnage(mount.weight) ? mount.weight : 0;
   const rear = ({ mount }: ISeatRequest) => Number(!!mount.isRearMounted);
+  const seatId = (gun: ISeatRequest) => at.get(gun)?.id ?? '';
   return [...guns].sort(
     (a, b) =>
       volume(b) - volume(a) ||
       a.style.localeCompare(b.style) ||
       weight(b) - weight(a) ||
-      rear(a) - rear(b),
+      rear(a) - rear(b) ||
+      seatId(a).localeCompare(seatId(b), 'en', { numeric: true }),
   );
 }
 
@@ -95,7 +99,7 @@ export function relieve(
     [...at.values()].filter((s) => s === seat).length;
   const stay: { seat: ISeatHardpoint; box: ICrossSection }[] = [];
   const waiting: ISeatRequest[] = [];
-  for (const gun of biggestFirst(guns, sizing)) {
+  for (const gun of biggestFirst(guns, at, sizing)) {
     const seat = at.get(gun);
     if (!seat || seat.extraPoint || count(seat) > 1) continue;
     const box = size(gun.style, sizing);

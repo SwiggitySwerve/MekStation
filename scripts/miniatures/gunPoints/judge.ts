@@ -53,6 +53,9 @@ export interface IArrangement {
   readonly open: readonly IGun[];
   /** The open guns which are drawn on a crowded seat. */
   readonly leaving: readonly IPlacedOn[];
+  /** The open guns which are second on a reviewed pair or paired bay. The app
+   * joins a pair before it takes an extra point, so no point frees them. */
+  readonly shared: readonly IGun[];
 }
 
 export interface IOutcome extends IArrangement {
@@ -151,6 +154,7 @@ export function createJudge(mech: IMech): IJudge {
     const placed: IPlacedOn[] = [];
     const open: IGun[] = [];
     const leaving: IPlacedOn[] = [];
+    const shared: IGun[] = [];
     const on = new Map(placements.map((p) => [p.instanceId, p.hardpointId]));
     for (const gun of group.guns) {
       const seatId = on.get(gun.mount.instanceId);
@@ -160,12 +164,15 @@ export function createJudge(mech: IMech): IJudge {
         open.push(gun);
         leaving.push({ seatId, gun });
       } else {
-        if (taken.has(seatId)) open.push(gun);
+        if (taken.has(seatId)) {
+          open.push(gun);
+          shared.push(gun);
+        }
         taken.add(seatId);
         placed.push({ seatId, gun });
       }
     }
-    return { placed, open, leaving };
+    return { placed, open, leaving, shared };
   }
 
   const stock = mech.rows.find((row) => row.stockId === mech.stockId);

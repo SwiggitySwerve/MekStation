@@ -121,6 +121,7 @@ function searched(note: ISearchNote): string {
     `${note.looked} spots, ${note.tried} tried with the live check. ` +
     `Refused by the armor: ${list(note.refused)}. ` +
     `Refused by the check: ${list(note.failed)}.` +
+    (note.byPerson ? ` Refused by a person: ${note.byPerson}.` : '') +
     (poor ? ` Best spot refused for its looks: ${poor}.` : '')
   );
 }
@@ -144,6 +145,10 @@ export function unsolvedGap(
   if (gap.kind === StockGapKind.Twist)
     return said(
       'not searched: a seat is moved for touching guns or a blocked muzzle only, not for the torso twist',
+    );
+  if (gap.kind === StockGapKind.Shared)
+    return said(
+      'not searched: a reviewed pair or paired bay holds these guns, and a gun joins one before it takes an extra point',
     );
   const mounts = mountsOf(proved, gap);
   if (
@@ -173,16 +178,19 @@ export function unsolvedGap(
     ([why]) => why !== Refusal.Elsewhere,
   );
   const looks = bestRefused(note);
-  // Where spots were tried and the check refused some, that says more.
-  const poor = note.tried && check ? undefined : looks;
+  // Where spots were tried and the check refused some, that says more. So do
+  // good spots which only a person's refusal left out.
+  const poor = (note.tried && check) || note.byPerson ? undefined : looks;
   const reason = note.outOfTime
     ? 'not found: the time limit ended the search'
     : poor
       ? `no good-looking spot: the best was ${poor}`
       : check
         ? `not found: most often ${check[0]} (${check[1]} of ${note.tried} spots tried)`
-        : armor
-          ? `not found: no further spot to try, most often ${armor[0]} (${armor[1]} of ${note.looked} spots)`
-          : 'not found: no spot of this location shows in any direction';
+        : note.byPerson
+          ? `not found: a person refused the good spots which were left (${note.byPerson} of them)`
+          : armor
+            ? `not found: no further spot to try, most often ${armor[0]} (${armor[1]} of ${note.looked} spots)`
+            : 'not found: no spot of this location shows in any direction';
   return said(rejected ?? reason, searched(note));
 }

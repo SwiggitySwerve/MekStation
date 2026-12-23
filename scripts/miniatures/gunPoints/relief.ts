@@ -18,17 +18,19 @@ import {
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { isShallow } from '@/components/gameplay/miniatureAssets/weaponSize';
-import {
-  HardpointAnchorKind,
-  HEEL_INSET,
-} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { HardpointAnchorKind } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import type { IMech } from './mech';
 import type { ISearchState } from './state';
 
 import { collarMatches } from '../gallery/registration';
 import { assembleCustomMount } from '../meshMemory';
-import { readPointsFile, type ISeatPoint } from '../mounts/points';
+import {
+  isLensMuzzle,
+  readPointsFile,
+  type IPointLimit,
+  type ISeatPoint,
+} from '../mounts/points';
 import { measureLimits } from './crowding';
 import { newIssues, type IOutcome, type Tables } from './judge';
 import { separateTouching } from './moves';
@@ -112,7 +114,6 @@ function liftLenses(state: ISearchState, mech: IMech): void {
     for (const group of affected) state.outcome(group);
     const before = blockedOn(state, seat.id, state.judged());
     if (!before) continue;
-    const { scale } = seat.anchor.rest;
     const base = Math.max(
       ...LEVELS.map((level) => {
         const own = customMountSeats(mech.tables[level]).find(
@@ -129,9 +130,7 @@ function liftLenses(state: ISearchState, mech: IMech): void {
       | undefined;
     for (const step of LENS_STEPS) {
       const muzzle = Math.round((base + step) * 1000) / 1000;
-      // It stays a lens: the face stands out less than half its smaller side.
-      if (muzzle / scale - HEEL_INSET >= Math.min(fit.width, fit.height) / 2)
-        break;
+      if (!isLensMuzzle(seat, muzzle)) break;
       const trial = trialOf(state, [{ ...entryOf(state, seat.id), muzzle }]);
       if (!trial) continue;
       const left = blockedOn(state, seat.id, trial.judged);
@@ -249,6 +248,22 @@ export function limitsBeside(
   return found;
 }
 
+/** Each limit of two seats with the place its partner stands at now. */
+function placedLimits(
+  state: ISearchState,
+  limits: readonly ICrowding[],
+): IPointLimit[] {
+  const seats = customMountSeats(state.tables().studio);
+  return limits.map((limit) =>
+    limit.with === undefined
+      ? limit
+      : {
+          ...limit,
+          at: seats.find((s) => s.id === limit.with)!.anchor.rest.origin,
+        },
+  );
+}
+
 /** Write the measured limits of every clashing location, where they add no
  * issue of their own. */
 function limitSeats(state: ISearchState, mech: IMech): void {
@@ -259,11 +274,13 @@ function limitSeats(state: ISearchState, mech: IMech): void {
       const kept = socketed(state, mech, state.tables());
       measured = measureLimits(state, mech, location, kept);
       note(mech, `${location}: the guns in its printed sockets stay there`);
-      for (const id of kept)
-        state.stuck.set(
-          id,
-          'the print’s own variant would leave a printed socket empty',
-        );
+      // Only the sockets of this location hold its guns where they are.
+      for (const { id, location: own } of state.seats)
+        if (own === location && kept.has(id))
+          state.stuck.set(
+            id,
+            'the print’s own variant would leave a printed socket empty',
+          );
     }
     const { untold } = measured;
     const limits = limitsBeside(measured.limits, state.keptSeats);
@@ -275,7 +292,7 @@ function limitSeats(state: ISearchState, mech: IMech): void {
     if (!limits.size) continue;
     const entries = [...limits].map(([id, crowded]) => ({
       ...entryOf(state, id),
-      crowded,
+      crowded: placedLimits(state, crowded),
     }));
     const trial = trialOf(state, entries);
     if (trial) state.accept(trial.next, trial.tables, trial.judged);

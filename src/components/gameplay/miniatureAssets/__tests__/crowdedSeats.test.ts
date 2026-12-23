@@ -185,6 +185,14 @@ describe('a crowded seat', () => {
     }
   });
 
+  it('empties the same seat whatever the order of the table', () => {
+    const loadout = [cannon('1'), cannon('2')];
+    for (const seats of orders([a, b, point])) {
+      const held = build(seats, loadout).placements.map((p) => p.hardpointId);
+      expect(held.sort()).toEqual(['a', 'a-extra-1']);
+    }
+  });
+
   const triple = [
     seat('a', 12),
     crowded('b', 14, { with: 'a', ...ANY }),

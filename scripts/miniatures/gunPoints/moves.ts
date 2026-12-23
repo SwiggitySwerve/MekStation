@@ -197,12 +197,17 @@ function separate(state: ISearchState, ids: readonly string[]): void {
   const { seats, stuck, points, judge, sizing } = state;
   const own = ids.map((id) => seats.find((s) => s.id === id)!);
   const cannot = (why: string) => ids.forEach((id) => stuck.set(id, why));
+  // Committed and kept limits were measured with their partner where it is.
+  const named = new Set(
+    seats.flatMap((s) => s.crowded?.flatMap((l) => l.with ?? []) ?? []),
+  );
   const movable = own.filter(
     (s) =>
       !s.extraPoint &&
       !s.podFace &&
       !s.moved &&
       !state.keptSeats.has(s.id) &&
+      !named.has(s.id) &&
       !points.some((p) => p.id === s.id),
   );
   // A group is only moved apart evenly when every seat of it may move.
@@ -210,7 +215,7 @@ function separate(state: ISearchState, ids: readonly string[]): void {
   if (group && movable.length < ids.length) return;
   if (!movable.length)
     return cannot(
-      'its seats are printed bays, extra points, seats already moved or seats a person kept, which are not moved',
+      'its seats are printed bays, extra points, seats already moved, seats a person kept or seats a limit names, which are not moved',
     );
   const affected = state.having(new Set(own.map((s) => s.location)));
   // A variant is helped only when its guns part at both detail levels.

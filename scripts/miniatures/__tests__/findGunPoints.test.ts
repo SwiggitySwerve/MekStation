@@ -410,6 +410,7 @@ describe('an entry without a spot', () => {
     looked: 9,
     tried: 0,
     outOfTime: false,
+    byPerson: 0,
     refused: new Map<string, number>(),
     failed: new Map<string, number>(),
     poor: {
@@ -432,6 +433,15 @@ describe('an entry without a spot', () => {
       ]),
       stuck: new Map(),
     });
+
+  it('says that a reviewed pair holds a shared gun', () => {
+    const { reason } = unsolvedGap(
+      proved,
+      { ...gap, kind: StockGapKind.Shared },
+      { notes: new Map(), stuck: new Map() },
+    );
+    expect(reason).toContain('reviewed pair');
+  });
 
   it('names the best spot which was refused for its looks', () => {
     const { reason } = said(0);
@@ -507,6 +517,60 @@ describe('what a person has decided', () => {
       );
     said.mockRestore();
   });
+});
+
+describe('spots a person refused', () => {
+  itWithModels(
+    'are counted beside the tries, never among them (dart-drt-6t)',
+    async () => {
+      const mech = await prepareMech('dart-drt-6t');
+      const [first] = customMountSeats(mech.tables.studio).filter(
+        (s) => s.location === MechLocation.CENTER_TORSO,
+      );
+      // A grid which leaves no place of the center torso unrefused.
+      const steps = Array.from({ length: 15 }, (_, i) => 1.5 * (i - 7));
+      const refused = steps.flatMap((x) =>
+        steps.flatMap((y) =>
+          steps.map((z) => ({
+            origin: first.anchor.rest.origin.map((v, i) => v + [x, y, z][i]),
+            location: first.location,
+            why: 'test',
+          })),
+        ),
+      );
+      const search = searchPoints(mech, 600, refused);
+      const said = mech.live.gaps.map((gap) => unsolvedGap(mech, gap, search));
+      expect(said.length).toBeGreaterThan(0);
+      for (const { reason, searched } of said) {
+        for (const [, failed, tried] of `${reason} ${searched}`.matchAll(
+          /(\d+) of (\d+) spots tried/g,
+        ))
+          expect(Number(failed)).toBeLessThanOrEqual(Number(tried));
+        expect(reason).toContain('a person refused');
+        expect(searched).toMatch(/Refused by a person: [1-9]/);
+      }
+    },
+    600_000,
+  );
+});
+
+describe('the time of a print', () => {
+  it('leaves a slow print time enough to finish its search', () => {
+    // At 170 s a slower machine cut a search which a faster one ended.
+    expect(
+      parseArguments(['--out', 'here', 'a']).seconds,
+    ).toBeGreaterThanOrEqual(600);
+  });
+
+  itWithModels(
+    'is said to have ended a search which it cut short',
+    async () => {
+      const mech = await prepareMech('dart-drt-6t');
+      expect(searchPoints(mech, 600).outOfTime).toBe(false);
+      expect(searchPoints(mech, 0.000001).outOfTime).toBe(true);
+    },
+    240_000,
+  );
 });
 
 describe('what the armor refuses', () => {
