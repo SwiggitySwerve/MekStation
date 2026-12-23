@@ -6,6 +6,15 @@ import {
   IHexGrid,
   type CombatLocation,
 } from '@/types/gameplay';
+import {
+  designatorMarkerPayload,
+  isINarcBeaconWeapon,
+  isINarcExplosiveAmmoWeaponType,
+  isNarcBeaconWeapon,
+  isTagDesignatorWeapon,
+  podAttachLocation,
+} from '@/utils/gameplay/designatorMarkers';
+import { applyDesignatorMarkerApplied } from '@/utils/gameplay/gameState/statusReplay';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 
@@ -15,15 +24,7 @@ import { appendAttackResolvedEvent } from './utils';
 import { applyDamageableCoverProviderHit } from './weaponAttackDamageableCover';
 import {
   emitDesignatorMarkerApplied,
-  iNarcPodTypeFromAmmoWeaponType,
   emitZeroDamageDesignatorHit,
-  isINarcBeaconWeapon,
-  isINarcExplosiveAmmoWeaponType,
-  isNarcBeaconWeapon,
-  isTagDesignatorWeapon,
-  markTargetINarcPod,
-  markTargetNarcedBy,
-  markTargetTagDesignated,
 } from './weaponAttackDesignatorMarkers';
 import {
   consumeWeaponAmmo,
@@ -200,131 +201,41 @@ function resolvePartialCoverLegHit(
   });
 }
 
+/** A TAG, Narc or iNarc hit marks its target and does no damage. */
 function resolveDesignatorMarkerHit(
   options: IResolveWeaponHitEarlyOptions,
   isINarcExplosiveAmmo: boolean,
 ): IGameState | undefined {
-  if (isINarcBeaconWeapon(options.weapon) && !isINarcExplosiveAmmo) {
-    return resolveINarcMarkerHit(options);
-  }
-  if (isNarcBeaconWeapon(options.weapon)) return resolveNarcMarkerHit(options);
-  if (isTagDesignatorWeapon(options.weapon))
-    return resolveTagMarkerHit(options);
-  return undefined;
-}
-
-function resolveINarcMarkerHit(
-  options: IResolveWeaponHitEarlyOptions,
-): IGameState {
-  const attackerTeamId = options.currentState.units[options.unitId]?.side as
-    | string
-    | undefined;
-  const podType = iNarcPodTypeFromAmmoWeaponType(options.ammoWeaponType);
-  const wasAlreadyINarced =
-    attackerTeamId !== undefined &&
-    (options.currentState.units[options.targetId].iNarcPods ?? []).some(
-      (pod) => pod.teamId === attackerTeamId && pod.podType === podType,
-    );
-  const currentState =
-    podType !== undefined
-      ? markTargetINarcPod({
-          currentState: options.currentState,
-          targetId: options.targetId,
-          attackerTeamId,
-          location: options.location,
-          podType,
-        })
-      : options.currentState;
-
-  emitMarkerHit(options, currentState);
-
-  if (
-    podType !== undefined &&
-    !wasAlreadyINarced &&
-    attackerTeamId !== undefined
-  ) {
-    emitDesignatorMarkerApplied({
-      events: options.events,
-      gameId: options.gameId,
-      turn: currentState.turn,
-      unitId: options.unitId,
-      targetId: options.targetId,
-      weaponId: options.weaponId,
-      marker: 'inarc',
-      podType,
-      persistent: true,
-      location: options.location,
-      teamId: attackerTeamId,
-    });
-  }
-
-  return consumeHitAmmo(options, currentState);
-}
-
-function resolveNarcMarkerHit(
-  options: IResolveWeaponHitEarlyOptions,
-): IGameState {
-  const attackerTeamId = options.currentState.units[options.unitId]?.side as
-    | string
-    | undefined;
-  const wasAlreadyNarced =
-    attackerTeamId !== undefined &&
-    (options.currentState.units[options.targetId].narcedBy ?? []).includes(
-      attackerTeamId,
-    );
-  const currentState = markTargetNarcedBy({
-    currentState: options.currentState,
-    targetId: options.targetId,
-    attackerTeamId,
+  const { weapon, targetId } = options;
+  const beacon =
+    (isINarcBeaconWeapon(weapon) && !isINarcExplosiveAmmo) ||
+    isNarcBeaconWeapon(weapon) ||
+    isTagDesignatorWeapon(weapon);
+  if (!beacon) return undefined;
+  const payload = designatorMarkerPayload({
+    attackerId: options.unitId,
+    targetId,
+    weapon: { id: options.weaponId, name: weapon.name },
+    ammo: options.ammoWeaponType,
+    teamId: options.currentState.units[options.unitId]?.side,
+    location: podAttachLocation(
+      options.currentState.units[targetId].destroyedLocations,
+      options.location,
+    ),
+    turn: options.currentState.turn,
   });
 
-  emitMarkerHit(options, currentState);
-
-  if (!wasAlreadyNarced && attackerTeamId !== undefined) {
-    emitDesignatorMarkerApplied({
-      events: options.events,
-      gameId: options.gameId,
-      turn: currentState.turn,
-      unitId: options.unitId,
-      targetId: options.targetId,
-      weaponId: options.weaponId,
-      marker: 'narc',
-      persistent: true,
-      location: options.location,
-      teamId: attackerTeamId,
-    });
-  }
-
-  return consumeHitAmmo(options, currentState);
-}
-
-function resolveTagMarkerHit(
-  options: IResolveWeaponHitEarlyOptions,
-): IGameState {
-  const wasAlreadyTagged =
-    options.currentState.units[options.targetId].tagDesignated === true;
-  const currentState = markTargetTagDesignated(
-    options.currentState,
-    options.targetId,
+  emitMarkerHit(options, options.currentState);
+  if (!payload) return consumeHitAmmo(options, options.currentState);
+  emitDesignatorMarkerApplied({
+    events: options.events,
+    gameId: options.gameId,
+    payload,
+  });
+  return consumeHitAmmo(
+    options,
+    applyDesignatorMarkerApplied(options.currentState, payload),
   );
-
-  emitMarkerHit(options, currentState);
-
-  if (!wasAlreadyTagged) {
-    emitDesignatorMarkerApplied({
-      events: options.events,
-      gameId: options.gameId,
-      turn: currentState.turn,
-      unitId: options.unitId,
-      targetId: options.targetId,
-      weaponId: options.weaponId,
-      marker: 'tag',
-      persistent: false,
-      location: options.location,
-    });
-  }
-
-  return consumeHitAmmo(options, currentState);
 }
 
 function emitMarkerHit(

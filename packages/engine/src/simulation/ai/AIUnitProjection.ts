@@ -7,9 +7,11 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
+import { iNarcHomingTeams } from '@/utils/gameplay/missileGuidance';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -102,6 +104,11 @@ export function projectAIUnit(
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
     ...(twistRange > 0 ? { torsoTwistRange: twistRange } : {}),
     heat: unit.heat,
+    ...(unit.iNarcPods?.length
+      ? { iNarcHomingTeams: iNarcHomingTeams(unit) }
+      : {}),
+    side: unit.side,
+    ammoState: unit.ammoState,
     heatDissipation: heatDissipationForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(
       unit,
@@ -110,6 +117,8 @@ export function projectAIUnit(
         applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
           // An anti-missile system only shoots down missiles.
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
+          // It does no damage, and the computer does not plan around a mark.
+          .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) =>
             workingMachineGunArray(weapon, locatedWeapons, unit),
           ),

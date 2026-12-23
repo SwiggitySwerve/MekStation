@@ -266,6 +266,7 @@ export function buildWeaponAttackShotContext(options: {
     targetINarcedBy: iNarcHomingTeams(options.targetNow),
     targetEcmProtected,
     weapon: options.baseWeapon,
+    ammoState: options.attackerNow.ammoState,
   });
   const iNarcHaywireModifier = iNarcHaywireToHitModifier(options.attackerNow);
   const firingArc = calculateFiringArc(

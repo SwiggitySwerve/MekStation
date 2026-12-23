@@ -148,6 +148,8 @@ export interface IINarcPodState {
   readonly podType: INarcPodType;
   /** Hit location the pod attached to, when known. */
   readonly location?: string;
+  /** The pod leaves with its location; absent on pods of older events. */
+  readonly shedsWithLocation?: boolean;
 }
 
 export type IArtemisFcsKind =
@@ -676,6 +678,18 @@ export interface IUnitGameState {
   readonly narcedBy?: readonly string[];
   /** Target has iNARC pods attached; variant effects are resolved separately. */
   readonly iNarcPods?: readonly IINarcPodState[];
+  /** Pods that hit this turn; they count from the next one. */
+  readonly pendingPods?: readonly {
+    readonly marker: 'narc' | 'inarc';
+    readonly teamId: string;
+    readonly podType?: 'homing' | 'ecm' | 'haywire' | 'nemesis';
+    readonly location?: string;
+  }[];
+  /** Where each team's Narc pods sit, for pods that leave with a location. */
+  readonly narcPods?: readonly {
+    readonly teamId: string;
+    readonly location?: string;
+  }[];
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
   /**

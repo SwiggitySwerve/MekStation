@@ -21,7 +21,7 @@ import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
-import { primaryTargetThisTurn } from './attackTargets';
+import { primaryFireTargetThisTurn } from './attackTargets';
 import { deriveCombatRangeHexes } from './combatProjection';
 import {
   combatStateForProjection,
@@ -148,7 +148,7 @@ export function projectCommittedAttack({
   return deriveCombatRangeHexes({
     attacker,
     targetUnitId: input.targetId,
-    primaryTargetId: primaryTargetThisTurn(input.session, input.attackerId),
+    primaryTargetId: primaryFireTargetThisTurn(input.session, input.attackerId),
     attackingUnitIds: attackingUnitIdsForState(
       input.session.currentState,
       input.session.events,

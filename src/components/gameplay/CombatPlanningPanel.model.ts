@@ -29,12 +29,13 @@ import {
   combatStateForProjection,
 } from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
+import { boardINarcHomingModifiers } from '@/utils/gameplay/designatorMarkers';
 import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
 } from '@/utils/gameplay/electronicWarfare';
+import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
-import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponToForecastInput } from '@/utils/gameplay/toHit/forecast';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -42,7 +43,6 @@ import {
   combineAttackModifiers,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
-import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import { viewerKnownCombatState } from './fogVisibility';
 
@@ -271,16 +271,22 @@ export function forecastOptionsForAttackPlan({
       });
       return {
         ...hydrated,
-        damageModifiers: combineAttackModifiers(
-          hydrated.damageModifiers,
-          environmental,
-        ),
+        damageModifiers: combineAttackModifiers(hydrated.damageModifiers, [
+          ...environmental,
+          ...boardINarcHomingModifiers(
+            session.currentState.units,
+            selected.state.id,
+            targetUnitId,
+            descriptor,
+          ),
+        ]),
       };
     },
     semiGuidedTagContext: (weapon) => ({
-      isSemiGuided: isSemiGuidedLRM(
-        weaponTypeText(weapon.weaponId, weapon.weaponName),
-      ),
+      isSemiGuided: loadedSemiGuided(selected.state.ammoState, {
+        id: weapon.weaponId,
+        name: weapon.weaponName,
+      }),
       targetTagDesignated: targetUnit.tagDesignated,
       targetEcmProtected,
       isIndirectFire,

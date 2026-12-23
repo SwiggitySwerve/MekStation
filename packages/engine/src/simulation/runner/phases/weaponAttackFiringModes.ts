@@ -1,9 +1,6 @@
 import type { IGameState } from '@/types/gameplay';
 
-import {
-  findAvailableAmmoBin,
-  getTotalAmmo,
-} from '@/utils/gameplay/ammoTracking';
+import { getTotalAmmo } from '@/utils/gameplay/ammoTracking';
 export { selectedAmmoWeaponType };
 import {
   hasAmmoForAttack,
@@ -12,7 +9,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
-import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
+import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
@@ -104,17 +101,11 @@ export function isSemiGuidedAmmoSelectedForWeapon(
   weapon: IWeapon,
   mode?: IWeaponFiringMode,
 ): boolean {
-  const ammoState = unit.ammoState;
-  if (!ammoState || Object.keys(ammoState).length === 0) {
-    return false;
-  }
-
-  const selectedBin = findAvailableAmmoBin(
-    ammoState,
+  return loadedSemiGuided(
+    unit.ammoState,
+    weapon,
     selectedAmmoWeaponType(weapon, mode),
-    weapon.id,
   );
-  return selectedBin !== null && isSemiGuidedLRM(selectedBin.weaponType);
 }
 
 export function isWeaponJammed(

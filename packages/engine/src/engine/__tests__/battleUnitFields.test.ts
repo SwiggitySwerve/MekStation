@@ -198,6 +198,8 @@ const SOURCE = {
   narcedBy: 'battle',
   iNarcPods: 'battle',
   tagDesignated: 'battle',
+  narcPods: 'battle',
+  pendingPods: 'battle',
   isRetreating: 'battle',
   retreatTargetEdge: 'battle',
   hasRetreated: 'battle',

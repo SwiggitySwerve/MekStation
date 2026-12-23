@@ -167,6 +167,7 @@ const amsInterceptionPublicSchema = z
     clusterRoll: finiteNumber.optional(),
     clusterModifier: finiteNumber.optional(),
     modifiedClusterRoll: finiteNumber.optional(),
+    heat: finiteNumber.optional(),
     ammoBinId: z.string().optional(),
     ammoRemaining: finiteNumber.optional(),
   })
@@ -310,6 +311,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       turn: finiteNumber,
       location: z.string().optional(),
       teamId: z.string().optional(),
+      fromNextTurn: z.boolean().optional(),
     })
     .strict(),
 } satisfies Record<CombatRangedEventType, z.ZodType>;

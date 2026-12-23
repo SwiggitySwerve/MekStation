@@ -42,6 +42,7 @@ import {
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
@@ -614,7 +615,7 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Apply the airborne restriction before testing a clear ground line. */
+/** Apply the target restrictions of TAG, then of an indirect trajectory. */
 export function indirectTrajectoryBlockedReason(
   attacker: IUnitGameState | undefined,
   target: IUnitGameState | undefined,
@@ -628,6 +629,8 @@ export function indirectTrajectoryBlockedReason(
   },
   hasDirectLos: boolean | undefined,
 ): string | undefined {
+  const tagBlocked = tagTargetBlockedReason(target, weapon);
+  if (tagBlocked) return tagBlocked;
   if (weapon.mode !== 'Indirect') return undefined;
   const airborne =
     attacker &&

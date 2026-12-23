@@ -147,6 +147,13 @@ export interface IAIUnitState {
   /** Unit ID */
   readonly unitId: string;
 
+  /** Its side, the bins it fires from, and the teams with a homing pod on it. */
+  readonly side?: import('@/types/gameplay').GameSide;
+  readonly ammoState?: Readonly<
+    Record<string, import('@/types/gameplay').IAmmoSlotState>
+  >;
+  readonly iNarcHomingTeams?: readonly string[];
+
   /** Current position */
   readonly position: IHexCoordinate;
 

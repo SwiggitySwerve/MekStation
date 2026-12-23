@@ -71,6 +71,8 @@ const PRESERVED_OVERLAY_FIELDS = [
   'narcedBy',
   'iNarcPods',
   'tagDesignated',
+  'narcPods',
+  'pendingPods',
   'isRetreating',
   'retreatTargetEdge',
   'hasRetreated',

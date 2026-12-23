@@ -30,6 +30,7 @@ import type {
 
 import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
+import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
@@ -172,6 +173,15 @@ function evaluateShot(
   ];
   const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
   if (altitude) modifiers.push(altitude);
+  const homing =
+    weapon &&
+    iNarcHomingModifier({
+      attackerTeamId: ctx.attacker.side,
+      homingTeams: ctx.target.iNarcHomingTeams ?? [],
+      weapon,
+      ammoState: ctx.attacker.ammoState,
+    });
+  if (homing) modifiers.push(homing);
   if (indirect) {
     const terrain = calculateInterveningTerrainModifier(
       indirect.spotterLos?.interveningTerrainEffects ?? [],

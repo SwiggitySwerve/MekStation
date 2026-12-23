@@ -1,6 +1,7 @@
 import { buildWeaponLookupFromCatalogFiles } from '@/simulation/runner/UnitHydrationCatalogLookup';
 import { weaponDataFromCatalog } from '@/simulation/runner/UnitHydrationWeapons';
 import {
+  ELECTRONICS_CATALOG_FILES,
   preferRegistryEquipment,
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBVCatalogData';
@@ -53,7 +54,62 @@ export function canonicalizeWeaponId(equipmentId: string): string {
   return normalized;
 }
 
+/**
+ * TAG is catalogued as electronics, with no weapon numbers. The ids and names
+ * come from those records; a TAG makes no heat and no damage, and its ranges
+ * are MegaMek 48fcb2f64a1b's (ISTAG.java, CLTAG.java, CLLightTAG.java). A C3
+ * master is a TAG as well (ISC3M.java:48, ISC3MBS.java:48 extend TAGWeapon).
+ * Only the battle's lookup knows them, so construction is unchanged.
+ */
+const TAG_CATALOG_IDS: Readonly<Record<string, string>> = {
+  tag: 'tag',
+  istag: 'tag',
+  'is-tag': 'tag',
+  'clan-tag': 'clan-tag',
+  cltag: 'clan-tag',
+  'light-tag': 'light-tag',
+  'clan-light-tag': 'clan-light-tag',
+  cllighttag: 'clan-light-tag',
+  'c3-master': 'c3-master',
+  'c3-computer-master': 'c3-master',
+  isc3masterunit: 'c3-master',
+  'c3-boosted-master': 'c3-boosted-master',
+  'c3-boosted-system-master': 'c3-boosted-master',
+  isc3masterboostedsystemunit: 'c3-boosted-master',
+};
+
+function tagWeaponData(equipmentId: string): IWeaponData | undefined {
+  const id = TAG_CATALOG_IDS[equipmentId];
+  if (id === undefined) return undefined;
+  const record = ELECTRONICS_CATALOG_FILES.flatMap(
+    (file) => file.items ?? [],
+  ).find((item) => item.id === id);
+  if (typeof record?.name !== 'string') return undefined;
+  const light = id.endsWith('light-tag');
+  return {
+    id,
+    name: record.name,
+    shortRange: light ? 3 : 5,
+    mediumRange: light ? 6 : 9,
+    longRange: light ? 9 : 15,
+    extremeRange: light ? 12 : 18,
+    damage: 0,
+    heat: 0,
+    minRange: 0,
+    ammoPerTon: -1,
+    destroyed: false,
+  };
+}
+
 export function getWeaponData(equipmentId: string): IWeaponData | undefined {
+  const tag = tagWeaponData(
+    equipmentId
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/:omni$/, ''),
+  );
+  if (tag) return tag;
   const canonicalId = canonicalizeWeaponId(equipmentId);
   const legacy =
     getOfficialWeaponData(canonicalId, fallbackWeaponLookup) ??

@@ -1,0 +1,148 @@
+/**
+ * TAG and Narc in a session's attack resolution. MegaMek fires TAG in the
+ * offboard phase, before the weapon phase (ComputeToHitIsImpossible.java:
+ * 668-675, 48fcb2f64a1b). There is no such phase here: TAG shots resolve before
+ * the other shots of the same weapon phase, so a semi-guided missile fired in
+ * it can use the mark.
+ */
+import type { IGameEvent, IGameSession } from '@/types/gameplay';
+
+import { GameEventType } from '@/types/gameplay';
+
+import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
+
+import {
+  designatorMarkerPayload,
+  isTagDesignatorWeapon,
+  podAttachLocation,
+} from './designatorMarkers';
+import {
+  electronicWarfareFromUnits,
+  getECMProtectedFlag,
+} from './electronicWarfare';
+import { createAttackResolvedEvent } from './gameEvents';
+import { createEventBase } from './gameEvents/base';
+import { resolveBattleMechHitLocation } from './gameSessionAttackResolution.hitLocation';
+import { appendEvent } from './gameSessionCore';
+import { loadedSemiGuided } from './indirectFireSemiGuided';
+import { semiGuidedTagResolutionToHit } from './toHit/semiGuidedTagModifiers';
+
+export const isTagShot = (weaponId: string, weaponName?: string): boolean =>
+  isTagDesignatorWeapon({ id: weaponId, name: weaponName });
+
+/** The number to roll: the declared one, less what a mark made since allows. */
+export function markedToHitNumber(
+  session: IGameSession,
+  attackEvent: IGameEvent,
+  weaponId: string,
+  indirect: boolean,
+): number | undefined {
+  const payload = attackEvent.payload as IResolveWeaponHitInput['payload'];
+  const weapon = payload.weaponAttacks?.find((w) => w.weaponId === weaponId);
+  const { units } = session.currentState;
+  const attacker = units[payload.attackerId];
+  const target = units[payload.targetId];
+  if (!weapon || !target?.tagDesignated) return undefined;
+  return semiGuidedTagResolutionToHit(
+    weapon.toHitNumber ?? payload.toHitNumber,
+    weapon.modifiers ?? payload.modifiers,
+    {
+      isSemiGuided: loadedSemiGuided(attacker.ammoState, {
+        id: weaponId,
+        name: weapon.weaponName,
+      }),
+      targetTagDesignated: true,
+      targetEcmProtected: getECMProtectedFlag(
+        attacker.position,
+        attacker.side,
+        payload.attackerId,
+        target.position,
+        target.side,
+        payload.targetId,
+        electronicWarfareFromUnits(units),
+      ),
+      isIndirectFire: indirect,
+    },
+  );
+}
+
+/**
+ * A TAG, Narc or iNarc hit: no damage, and the mark. TAG rolls no location
+ * (TAGHandler.java:61-92); a pod rolls one and stays there.
+ * `familyEvents` are the hit of a target with its own hit table.
+ */
+export function resolveDesignatorHit(
+  input: IResolveWeaponHitInput,
+  familyEvents: readonly IGameEvent[] | undefined,
+): IGameSession | undefined {
+  const { session, attackerId, targetId, weaponId, turn } = input;
+  const mark = designatorMarkerPayload({
+    attackerId,
+    targetId,
+    weapon: { id: weaponId, name: input.weaponName },
+    ammo: input.ammoBinIdForResolved ?? undefined,
+    teamId: session.currentState.units[attackerId]?.side,
+    turn,
+  });
+  if (!mark) return undefined;
+
+  let location: string | undefined;
+  let absorbed = false;
+  if (mark.marker !== 'tag') {
+    if (familyEvents) {
+      const hit = familyEvents.find(
+        ({ type }) => type === GameEventType.AttackResolved,
+      )?.payload as { location?: string } | undefined;
+      location = hit?.location;
+    } else {
+      const rolled = resolveBattleMechHitLocation({
+        session,
+        payload: input.payload,
+        targetId,
+        weaponData: input.weaponData,
+        firingArc: input.firingArc,
+        targetState: input.targetState,
+        turn,
+        diceRoller: input.diceRoller,
+        criticalD6Roller: input.criticalD6Roller,
+      });
+      absorbed = rolled.absorbedByPartialCover;
+      location = podAttachLocation(
+        input.targetState.destroyedLocations,
+        rolled.hitLocationResult.location,
+      );
+    }
+  }
+
+  const resolved = appendEvent(
+    session,
+    createAttackResolvedEvent(
+      session.id,
+      session.events.length,
+      turn,
+      attackerId,
+      targetId,
+      weaponId,
+      input.attackRollTotal,
+      input.weaponToHitNumber,
+      !absorbed,
+      location,
+      0,
+      input.weaponData.heat,
+      input.arcString,
+      input.ammoBinIdForResolved,
+    ),
+  );
+  if (absorbed) return resolved;
+  return appendEvent(resolved, {
+    ...createEventBase(
+      resolved.id,
+      resolved.events.length,
+      GameEventType.DesignatorMarkerApplied,
+      turn,
+      resolved.currentState.phase,
+      attackerId,
+    ),
+    payload: { ...mark, ...(location !== undefined ? { location } : {}) },
+  });
+}

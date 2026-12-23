@@ -201,6 +201,8 @@ export interface IAMSInterceptionPayload {
   readonly clusterRoll?: number;
   readonly clusterModifier?: number;
   readonly modifiedClusterRoll?: number;
+  /** Heat the defender takes for this shot; older events charged none. */
+  readonly heat?: number;
   readonly ammoBinId?: string;
   readonly ammoRemaining?: number;
 }
@@ -228,6 +230,8 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly turn: number;
   readonly location?: string;
   readonly teamId?: string;
+  /** A pod that counts from the next turn. Absent: the mark counts at once. */
+  readonly fromNextTurn?: boolean;
 }
 
 /**

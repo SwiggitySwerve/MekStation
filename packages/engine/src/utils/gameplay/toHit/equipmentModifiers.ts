@@ -3,6 +3,7 @@ import type { IAttackerState, IToHitModifierDetail } from '@/types/gameplay';
 import { isDirectFireBVWeapon } from '@/utils/construction/battleValueWeapons';
 
 import { isSilverBulletGauss } from '../clusterWeapons/missileRack';
+import { isTAG } from '../specialWeaponMechanics/defensiveSystems';
 
 /**
  * Whether a targeting computer helps a shot (MegaMek 48fcb2f64a1b
@@ -27,6 +28,8 @@ export function targetingComputerAidsShot(
   return (
     isDirectFireBVWeapon(name) &&
     !/taser|arrow iv/i.test(name) &&
+    // TAGWeapon.java sets no direct-fire flag, C3 masters included.
+    !isTAG(name) &&
     !isSilverBulletGauss('', name)
   );
 }

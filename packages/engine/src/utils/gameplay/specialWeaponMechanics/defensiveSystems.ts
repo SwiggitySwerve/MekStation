@@ -25,13 +25,14 @@ export function isAMS(weaponId: string): boolean {
   );
 }
 
+/** A TAG by name or id. A C3 master is one too: ISC3M.java:48 and
+ * ISC3MBS.java:48 extend TAGWeapon (MegaMek 48fcb2f64a1b). */
 export function isTAG(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   return (
-    id === 'tag' ||
-    id === 'clan-tag' ||
-    id === 'is-tag' ||
-    id.includes('light-tag')
+    /(?:^|[-\s])tag(?:$|[-\s])/.test(id) ||
+    id === 'c3 master computer' ||
+    id === 'c3 boosted master'
   );
 }
 

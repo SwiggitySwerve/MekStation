@@ -315,7 +315,12 @@ const ammoConstructionInitSchema = z
     isExplosive: z.boolean(),
     weaponId: z.string().optional(),
     munition: z
-      .enum(['artemis-capable', 'artemis-v-capable', 'narc-capable'])
+      .enum([
+        'artemis-capable',
+        'artemis-v-capable',
+        'narc-capable',
+        'semi-guided',
+      ])
       .optional(),
   })
   .strict();

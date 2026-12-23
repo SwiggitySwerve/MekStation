@@ -179,7 +179,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.AMSInterception]: condition<
     IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
   >(
-    'Missiles intercepted',
+    'Anti-missile system fired',
     (p) =>
       p.incomingProjectiles === undefined
         ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
@@ -190,7 +190,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     condition<IDesignatorMarkerAppliedPayload>(
       'Target marked',
       (p, name) =>
-        `Marked ${name(p.targetId)} with ${{ tag: 'TAG', narc: 'Narc', inarc: 'iNarc' }[p.marker]}`,
+        p.marker === 'tag'
+          ? `Designated ${name(p.targetId)} with TAG`
+          : `Attached ${p.marker === 'narc' ? 'a Narc' : `an iNarc ${p.podType ?? 'homing'}`} pod to ${name(p.targetId)}${p.fromNextTurn ? ', working from next turn' : ''}`,
       'attackerId',
     ),
   [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(

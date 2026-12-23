@@ -1,5 +1,6 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { attachPendingPods } from './designatorMarkers';
 import {
   clearPendingMovementCosts,
   perTurnMovementFields,
@@ -52,7 +53,7 @@ export function resetPerTurnUnitFields(
 ): IUnitGameState {
   const explicit = options.presence === 'explicit';
   return clearPendingMovementCosts({
-    ...unit,
+    ...attachPendingPods(unit),
     ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],
