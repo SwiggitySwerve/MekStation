@@ -16,10 +16,12 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import {
   buildScenario,
   makeBlockedGrid,
+  makeClearGrid,
   runPhase,
   ScriptedAttackAI,
   SequenceRandom,
 } from '@/simulation/runner/__tests__/weaponAttackIndirectFire.test-helpers';
+import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { GameEventType } from '@/types/gameplay';
 
 import {
@@ -160,5 +162,41 @@ describe.each([
     });
 
     expect(outcome(events, battle)).toEqual(longRange);
+  });
+
+  it('turns to long-range missiles in the simulator too', () => {
+    const battle = catalogBattle(withoutShortRange(unit), 8);
+    const { ammoState } =
+      battle.session.getSession().currentState.units.attacker;
+    const launcher = launcherOf(battle);
+    const scene = buildScenario({
+      includeSpotter: false,
+      attackerWeapon: launcher,
+      attackerOverrides: { gunnery: 0, ammoState: { ...ammoState } },
+    });
+    const botPlayer = new ScriptedAttackAI(launcher.id);
+    const attackEvent = botPlayer.playAttackPhase({
+      unitId: 'player-1',
+    } as IAIUnitState)!;
+    const grid = makeClearGrid();
+    const events = runPhase({
+      ...scene,
+      grid,
+      botPlayer,
+      random: new SequenceRandom([6, 6, 6, 6]),
+    });
+
+    // Ten hexes: in reach of long-range missiles only.
+    expect(outcome(events, battle)).toEqual(longRange);
+    expect(
+      legalDeclaredTargetIdsForPrimarySelection({
+        currentState: scene.state,
+        events: [],
+        unitId: 'player-1',
+        attackEvent,
+        weaponLookup: new Map([[launcher.id, launcher]]),
+        grid,
+      }),
+    ).toEqual(['opponent-1']);
   });
 });

@@ -97,6 +97,7 @@ export function runWeaponAttackMount(options: {
       options.currentState.units[options.unitId],
     ),
     fireMode,
+    options.currentState.units[options.unitId]?.ammoState,
   );
   const selectedModeId =
     options.attackEvent.payload.weaponModes?.[options.weaponId];

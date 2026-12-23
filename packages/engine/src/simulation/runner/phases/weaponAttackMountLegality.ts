@@ -403,6 +403,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
     const baseWeapon = loadedWeapon(
       hydratedWeapon ?? createMinimalWeapon(weaponId),
       fireMode,
+      attacker.ammoState,
     );
     const selectedModeId = attackEvent.payload.weaponModes?.[weaponId];
     const selectedMode = getSelectedFiringMode(baseWeapon, selectedModeId);
