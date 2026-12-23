@@ -104,8 +104,9 @@ it.each([true, false])(
     const status = screen.getByTestId('compact-status');
     expect(status).toHaveAttribute('aria-controls', 'compact-battle-panel');
     expect(status).toHaveTextContent('Cripple 50% · 15 Turns');
-    expect(status).toHaveAccessibleDescription(
-      /A side loses once 50% of its units are crippled/,
+    expect(screen.getByTestId('battle-goal')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/A side loses once 50% of its units are crippled/),
     );
     for (const id of [
       'compact-menu',

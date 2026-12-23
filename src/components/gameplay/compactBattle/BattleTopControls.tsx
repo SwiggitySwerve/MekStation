@@ -134,7 +134,7 @@ export function BattleTopControls({
         />
       </button>
       <span id={descriptionId} hidden>
-        {view.phaseAdvanceControl?.disabledReason || instruction} {goal.detail}
+        {view.phaseAdvanceControl?.disabledReason || instruction}
       </span>
       <BattleTools view={view} panel={panel} show={show} history={history} />
     </div>
