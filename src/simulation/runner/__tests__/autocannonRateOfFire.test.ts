@@ -107,3 +107,88 @@ describe('Ultra and ordinary autocannon jams (UltraWeaponHandler.java:164)', () 
     expect(fire({ weapon, mode, dice: diceFor(roll) }).jammed).toBe(jams);
   });
 });
+
+describe('Rate of fire: one attack roll, then the cluster table (UltraWeaponHandler.java:112-160)', () => {
+  // [weapon, mode, cluster roll, hits] from the 2d6 cluster hit table.
+  it.each([
+    ['uac-5', 'double', 7, 1],
+    ['uac-5', 'double', 8, 2],
+    ['uac-20', 'double', 2, 1],
+    ['rac-2', 'rof-6', 2, 2],
+    ['rac-2', 'rof-6', 7, 4],
+    ['rac-2', 'rof-6', 12, 6],
+    ['rac-5', 'rof-3', 5, 2],
+  ])(
+    '%s %s with a cluster roll of %i lands %i hits',
+    (weapon, mode, roll, hits) => {
+      const shot = fire({ weapon, mode, dice: [6, 5, ...diceFor(roll)] });
+      const damage = (weaponLookup(weapon) as ICatalogWeaponStats).damage;
+
+      expect(shot.declared).toBe(1);
+      expect(shot.resolved.map((hit) => hit.damage)).toEqual(
+        Array.from({ length: hits }, () => damage),
+      );
+      expect(shot.resolved.every((hit) => hit.hit && hit.roll === 11)).toBe(
+        true,
+      );
+    },
+  );
+
+  it('rolls a location for each hit', () => {
+    // Attack 11, cluster 8 (both shots), then locations 7 and 10.
+    const shot = fire({
+      weapon: 'uac-5',
+      mode: 'double',
+      dice: [6, 5, 4, 4, 3, 4, 5, 5],
+    });
+    expect(shot.resolved.map((hit) => hit.location)).toEqual([
+      'center_torso',
+      'left_arm',
+    ]);
+  });
+
+  it.each([
+    ['a miss', 12, [1, 1]],
+    ['a hit with one shot landing', 0, [6, 5, 1, 1]],
+  ])('spends every shot on %s', (_name, gunnery, dice) => {
+    const shot = fire({ weapon: 'uac-5', mode: 'double', gunnery, dice });
+    const heat = shot.resolved.reduce((sum, hit) => sum + (hit.heat ?? 0), 0);
+    expect(shot.resolved).toHaveLength(1);
+    expect(shot.roundsLeft).toBe(18);
+    expect(shot.shotsHeated).toBe(2);
+    expect(heat).toBe(2 * (weaponLookup('uac-5') as ICatalogWeaponStats).heat);
+  });
+
+  it('fires only the rounds it has (RACHandler.java:166-176)', () => {
+    // Two rounds left: a roll of 4 no longer jams, cluster 8 lands both.
+    const shot = fire({
+      weapon: 'rac-5',
+      mode: 'rof-6',
+      rounds: 2,
+      dice: [1, 3, 4, 4],
+    });
+    expect(shot.jammed).toBe(false);
+    expect(shot.resolved).toHaveLength(2);
+    expect(shot.roundsLeft).toBe(0);
+    expect(shot.shotsHeated).toBe(2);
+    expect(shot.invalid).toBe(0);
+  });
+
+  it('adds Sandblaster to the cluster roll', () => {
+    // Cluster roll 4 lands one shot; +4 at short range makes it 8 and lands two.
+    const fired = (attacker?: Partial<IUnitGameState>) =>
+      fire({
+        weapon: 'uac-5',
+        mode: 'double',
+        dice: [6, 5, 1, 3],
+        attacker,
+      }).resolved.length;
+    expect(fired()).toBe(1);
+    expect(
+      fired({
+        abilities: ['sandblaster'],
+        designatedWeaponType: 'Ultra AC/5',
+      }),
+    ).toBe(2);
+  });
+});

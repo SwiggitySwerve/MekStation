@@ -317,7 +317,6 @@ function runShotContext(
     gameId: 'sim-cover-r2',
     unitId: attackerId,
     weaponId: MEDIUM_LASER.id,
-    d6Roller: () => 3,
     grid,
     optionalRules: [],
     attackEvent: {

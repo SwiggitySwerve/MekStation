@@ -72,6 +72,28 @@ export function resolveClusterModeHit(options: {
   };
 }
 
+/**
+ * Shots that hit when an Ultra, Rotary or rapid-fire autocannon hits: one shot
+ * always lands, more roll on the cluster table (UltraWeaponHandler.java:92-111,
+ * MegaMek's default; its two-roll Ultra rule is an option that is off).
+ */
+export function rateOfFireHits(options: {
+  readonly weapon: IWeapon;
+  readonly shotsFired: number;
+  readonly d6Roller: () => number;
+  readonly clusterContext: IMissileClusterModifierContext;
+}): number {
+  const { clusterContext, d6Roller, shotsFired, weapon } = options;
+  if (shotsFired <= 1) return 1;
+  return lookupClusterHits(
+    d6Roller() +
+      d6Roller() +
+      sandblasterClusterModifier(weapon, clusterContext) +
+      lowProfileClusterModifier(clusterContext),
+    shotsFired,
+  );
+}
+
 function amsContextFromCluster(
   clusterContext: IMissileClusterModifierContext | undefined,
 ): IReactiveAMSRunnerOptions {

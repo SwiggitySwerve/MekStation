@@ -12,7 +12,6 @@ import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { type ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
-import { hasSPA } from '@/utils/gameplay/spaModifiers';
 import {
   getTargetCoverInfo,
   targetCoverOptionsForUnitState,
@@ -45,11 +44,9 @@ import {
 } from './weaponAttackContext';
 import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
 import {
-  expandSelectedModeIntoShots,
   getSelectedFiringMode,
   isSemiGuidedAmmoSelectedForWeapon,
   isWeaponJammed,
-  resolveSandblasterAutocannonRateOfFireShotCount,
   selectedModeToHitModifier,
 } from './weaponAttackFiringModes';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
@@ -63,7 +60,6 @@ export function buildWeaponAttackShotContext(options: {
   readonly unitId: string;
   readonly weaponId: string;
   readonly primaryTargetId?: string;
-  readonly d6Roller: () => number;
   readonly grid?: IHexGrid;
   readonly optionalRules?: readonly string[];
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
@@ -79,7 +75,6 @@ export function buildWeaponAttackShotContext(options: {
   | {
       readonly distance: number;
       readonly rangeBracket: ReturnType<typeof getRangeBracket>;
-      readonly selectedShotWeapons: readonly IWeapon[];
       readonly indirectFireResolution: ReturnType<
         typeof validateLineOfSightForAttack
       >['indirectFireResolution'];
@@ -301,15 +296,9 @@ export function buildWeaponAttackShotContext(options: {
     return undefined;
   }
 
-  const selectedShotWeapons = selectedShotWeaponsForAttack({
-    ...options,
-    distance,
-  });
-
   return {
     distance,
     rangeBracket,
-    selectedShotWeapons,
     indirectFireResolution,
     indirectFirePenalty,
     declaredAttack,
@@ -327,34 +316,6 @@ export function buildWeaponAttackShotContext(options: {
         })
       : undefined,
   };
-}
-
-function selectedShotWeaponsForAttack(options: {
-  readonly attackerNow: IGameState['units'][string];
-  readonly baseWeapon: IWeapon;
-  readonly selectedMode: ReturnType<typeof getSelectedFiringMode>;
-  readonly d6Roller: () => number;
-  readonly distance: number;
-}): readonly IWeapon[] {
-  const sandblasterRateOfFireShotCount =
-    resolveSandblasterAutocannonRateOfFireShotCount({
-      baseWeapon: options.baseWeapon,
-      selectedMode: options.selectedMode,
-      d6Roller: options.d6Roller,
-      clusterContext: {
-        sandblasterSPA: hasSPA(
-          options.attackerNow.abilities ?? [],
-          'sandblaster',
-        ),
-        designatedWeaponType: options.attackerNow.designatedWeaponType,
-        attackRange: options.distance,
-      },
-    });
-  return expandSelectedModeIntoShots(
-    options.baseWeapon,
-    options.selectedMode,
-    sandblasterRateOfFireShotCount?.shotCount,
-  );
 }
 
 function targetEcmProtectedForWeaponAttack(options: {

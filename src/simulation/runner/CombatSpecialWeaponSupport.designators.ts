@@ -27,7 +27,7 @@ import {
 export const SPECIAL_WEAPON_DESIGNATOR_COMBAT_SUPPORT = {
   'uac-rate-of-fire': integrated(
     'uac-rate-of-fire',
-    'UnitHydration.buildCatalogFiringModes exposes single/double Ultra AC modes and runAttackPhase expands selected modes into shots',
+    'UnitHydration.buildCatalogFiringModes exposes single/double Ultra AC modes and runAttackPhase makes one attack roll, then rolls the shots that hit on the cluster table',
     MEGAMEK_UAC_SOURCE_REFS,
   ),
   'uac-jam-on-natural-two': integrated(

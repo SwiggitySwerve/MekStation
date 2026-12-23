@@ -161,6 +161,18 @@ export function consumeWeaponAmmo(options: {
   return currentState;
 }
 
+/** Spend several rounds of the firing weapon, one `AmmoConsumed` per round. */
+export function consumeWeaponRounds(
+  rounds: number,
+  options: Parameters<typeof consumeWeaponAmmo>[0],
+): IGameState {
+  let { currentState } = options;
+  for (let round = 0; round < rounds; round++) {
+    currentState = consumeWeaponAmmo({ ...options, currentState });
+  }
+  return currentState;
+}
+
 /**
  * Per `combat-resolution` delta + `damage-system` delta: walk the ordered
  * `locationDamages` chain and emit `DamageApplied` → `LocationDestroyed`

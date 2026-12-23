@@ -116,6 +116,19 @@ export const expectedClusterHits: Readonly<Record<number, number>> =
   EXPECTED_CLUSTER_HITS_INTERNAL;
 
 /**
+ * Mean damage of a hit with an autocannon that fires several shots: one attack
+ * roll, then the cluster table (UltraWeaponHandler.java:92-111).
+ */
+export function rateOfFireHitDamage(
+  allShotsDamage: number,
+  shots: number,
+): number {
+  return (
+    (allShotsDamage / shots) * (EXPECTED_CLUSTER_HITS_INTERNAL[shots] ?? 1)
+  );
+}
+
+/**
  * Public read-only view of the cached cluster-hit variance table.
  * Stddev = sqrt(variance); we expose variance so callers can combine
  * it with the Bernoulli hit variance via the law of total variance
@@ -129,7 +142,7 @@ export const clusterHitsVariance: Readonly<Record<number, number>> =
  * owner (it only matches LRM/SRM/MRM/ATM/MML ids and names, Streak included) so
  * a hydrated `lrm-16-0` previews the rack the runner will actually roll.
  * `IWeapon.damage` on these weapons is the launcher total, never per missile.
- * Returns `undefined` for non-missiles (UAC/RAC/LB-X keep the legacy path).
+ * Returns `undefined` for non-missiles.
  */
 function resolveMissileRack(weapon: IWeapon): number | undefined {
   return missileRackSize(weapon.id, weapon.name);
@@ -151,7 +164,7 @@ function resolveClusterSize(weapon: IWeapon): number | null {
   // / `clan` / `is` prefixes let us catch "Streak SRM-4", "Clan LRM
   // 20", "IS-LRM-15" without listing every variant in the catalog.
   const familyPattern =
-    /(?:streak|clan|is)?[\s-]?(?:lrm|srm|mrm|atm|lb-?\d+-?x|rac|uac)[\s-]?(\d+)/i;
+    /(?:streak|clan|is)?[\s-]?(?:lrm|srm|mrm|atm|lb-?\d+-?x)[\s-]?(\d+)/i;
   const fromName = familyPattern.exec(weapon.name);
   if (fromName) {
     const size = Number.parseInt(fromName[1] ?? '', 10);
@@ -170,8 +183,8 @@ function resolveClusterSize(weapon: IWeapon): number | null {
 /**
  * Rack, damage per projectile and all-hit (Streak) total for a cluster weapon.
  * Missile launchers use the firing side's rack and the total ÷ rack share;
- * every other cluster row (UAC/RAC/LB-X) keeps the legacy name/id lookup and
- * its damage unchanged.
+ * LB-X keeps the legacy name/id lookup and its damage unchanged. Ultra and
+ * Rotary autocannons are not listed: a player fires them one shot at a time.
  */
 function clusterProfile(weapon: IWeapon): {
   rackSize: number;

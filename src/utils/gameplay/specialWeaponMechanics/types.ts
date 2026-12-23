@@ -19,48 +19,9 @@ export type WeaponFireMode =
   | 'lbx-slug' // LB-X: standard AC behavior
   | 'lbx-cluster'; // LB-X: cluster/shotgun behavior
 
-/** RAC rate of fire (1-6 shots per turn) */
-export type RACRateOfFire = 1 | 2 | 3 | 4 | 5 | 6;
-
 // =============================================================================
 // Special Weapon Result Types
 // =============================================================================
-
-/** Result of a single shot within a multi-shot weapon */
-export interface IShotResult {
-  /** Which shot number (1-based) */
-  readonly shotNumber: number;
-  /** To-hit roll for this shot */
-  readonly roll: IDiceRoll;
-  /** Did this shot hit? */
-  readonly hit: boolean;
-  /** Hit location (if hit) */
-  readonly hitLocation?: CombatLocation;
-  /** Location roll (if hit) */
-  readonly locationRoll?: IDiceRoll;
-  /** Damage dealt (if hit) */
-  readonly damage: number;
-  /** Did this shot cause a jam? (natural 2) */
-  readonly causedJam: boolean;
-}
-
-/** Result of a multi-shot weapon (UAC/RAC) */
-export interface IMultiShotResult {
-  /** Weapon that fired */
-  readonly weapon: IWeaponAttack;
-  /** Fire mode used */
-  readonly fireMode: WeaponFireMode;
-  /** Individual shot results */
-  readonly shots: readonly IShotResult[];
-  /** Total hits */
-  readonly totalHits: number;
-  /** Total damage dealt */
-  readonly totalDamage: number;
-  /** Did the weapon jam? */
-  readonly jammed: boolean;
-  /** Total heat generated */
-  readonly heatGenerated: number;
-}
 
 /** Result of an LBX cluster attack */
 export interface ILBXClusterResult {

@@ -1,6 +1,9 @@
 import type { IGameState, IToHitModifier } from '@/types/gameplay';
 
-import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import {
+  findAvailableAmmoBin,
+  getTotalAmmo,
+} from '@/utils/gameplay/ammoTracking';
 export { selectedAmmoWeaponType };
 import {
   hasAmmoForAttack,
@@ -8,21 +11,17 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
-import { lookupClusterHits } from '@/utils/gameplay/clusterWeapons';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
-import {
-  sandblasterClusterModifier,
-  type IMissileClusterModifierContext,
-} from './weaponAttackClusterModifiers';
 import {
   isClusterSlugMode,
   isStreakWeaponMount,
 } from './weaponAttackFiringModeClassifiers';
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
 export {
+  rateOfFireHits,
   resolveClusterModeHit,
   resolveSpecialProjectileHit,
 } from './weaponAttackFiringModeProjectiles';
@@ -48,27 +47,44 @@ function applySelectedFiringMode(
   };
 }
 
-export function expandSelectedModeIntoShots(
+/** The weapon as one shot of the selected mode: per-shot damage and heat. */
+export function singleShotWeapon(
   weapon: IWeapon,
   mode: IWeaponFiringMode | undefined,
-  resolvedShotCount?: number,
-): readonly IWeapon[] {
-  if (!mode || weapon.firingModes?.kind !== 'rate-of-fire') {
-    return [applySelectedFiringMode(weapon, mode)];
+): IWeapon {
+  const shot = applySelectedFiringMode(weapon, mode);
+  const shots = selectedShotCount(weapon, mode);
+  return { ...shot, damage: shot.damage / shots, heat: shot.heat / shots };
+}
+
+function selectedShotCount(
+  weapon: IWeapon,
+  mode: IWeaponFiringMode | undefined,
+): number {
+  return mode && weapon.firingModes?.kind === 'rate-of-fire'
+    ? Math.max(1, mode.shotsPerTurn)
+    : 1;
+}
+
+/**
+ * Shots this attack fires: the selected rate of fire, cut to the rounds left
+ * (UltraWeaponHandler.java:78-84, RACHandler.java:166-176). The caller has
+ * already refused a weapon with no rounds.
+ */
+export function shotsFiredThisAttack(
+  unit: IGameState['units'][string],
+  weapon: IWeapon,
+  mode: IWeaponFiringMode | undefined,
+): number {
+  const shots = selectedShotCount(weapon, mode);
+  if (shots === 1 || Object.keys(unit.ammoState ?? {}).length === 0) {
+    return shots;
   }
-
-  const shotsPerTurn = Math.max(1, mode.shotsPerTurn);
-  const expandedShotCount =
-    resolvedShotCount !== undefined
-      ? Math.max(1, resolvedShotCount)
-      : shotsPerTurn;
-  const shotWeapon: IWeapon = {
-    ...weapon,
-    damage: mode.damage / shotsPerTurn,
-    heat: mode.heat / shotsPerTurn,
-  };
-
-  return Array.from({ length: expandedShotCount }, () => shotWeapon);
+  const rounds = getTotalAmmo(
+    unit.ammoState ?? {},
+    selectedAmmoWeaponType(weapon, mode),
+  );
+  return Math.max(1, Math.min(shots, rounds));
 }
 
 export function hasAmmoForValidShot(
@@ -113,15 +129,17 @@ export function markWeaponFiredForHeat(
   currentState: IGameState,
   unitId: string,
   weaponId: string,
+  shots = 1,
 ): IGameState {
   const unit = currentState.units[unitId];
+  const fired = Array.from({ length: shots }, () => weaponId);
   return {
     ...currentState,
     units: {
       ...currentState.units,
       [unitId]: {
         ...unit,
-        weaponsFiredThisTurn: [...(unit.weaponsFiredThisTurn ?? []), weaponId],
+        weaponsFiredThisTurn: [...(unit.weaponsFiredThisTurn ?? []), ...fired],
       },
     },
   };
@@ -189,57 +207,4 @@ function isRotaryAutocannon(weapon: IWeapon): boolean {
     /(?:^|-)rac-\d+/i.test(weaponTypeFromMountId(weapon.id)) ||
     /rotary\s*AC/i.test(weapon.name)
   );
-}
-
-export interface ISandblasterRateOfFireShotCount {
-  readonly clusterRoll: number;
-  readonly clusterModifier: number;
-  readonly modifiedRoll: number;
-  readonly shotCount: number;
-}
-
-function isAutocannonRateOfFireWeapon(weapon: IWeapon): boolean {
-  const baseId = weaponTypeFromMountId(weapon.id);
-  return (
-    /(?:^|-)uac-\d+/i.test(baseId) ||
-    isRotaryAutocannon(weapon) ||
-    /(?:^|-)ac-\d+/i.test(baseId) ||
-    /ultra\s*AC/i.test(weapon.name) ||
-    /\bAC\s*\/\s*\d+\b/i.test(weapon.name) ||
-    /\bAutocannon\s*\/\s*\d+\b/i.test(weapon.name)
-  );
-}
-
-export function resolveSandblasterAutocannonRateOfFireShotCount(options: {
-  baseWeapon: IWeapon;
-  selectedMode: IWeaponFiringMode | undefined;
-  d6Roller: () => number;
-  clusterContext?: IMissileClusterModifierContext;
-}): ISandblasterRateOfFireShotCount | undefined {
-  const { baseWeapon, clusterContext, d6Roller, selectedMode } = options;
-  if (
-    baseWeapon.firingModes?.kind !== 'rate-of-fire' ||
-    selectedMode === undefined ||
-    !isAutocannonRateOfFireWeapon(baseWeapon)
-  ) {
-    return undefined;
-  }
-
-  const shotsPerTurn = Math.max(1, selectedMode.shotsPerTurn);
-  if (shotsPerTurn <= 1) return undefined;
-
-  const clusterModifier = sandblasterClusterModifier(
-    baseWeapon,
-    clusterContext,
-  );
-  if (clusterModifier <= 0) return undefined;
-
-  const clusterRoll = d6Roller() + d6Roller();
-  const modifiedRoll = clusterRoll + clusterModifier;
-  return {
-    clusterRoll,
-    clusterModifier,
-    modifiedRoll,
-    shotCount: lookupClusterHits(modifiedRoll, shotsPerTurn),
-  };
 }

@@ -7,7 +7,7 @@ import {
   markWeaponFiredForHeat,
   shouldSpendAmmoAndHeatOnMiss,
 } from './weaponAttackFiringModes';
-import { consumeWeaponAmmo } from './weaponAttackHitResolution.helpers';
+import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 
 export function resolveWeaponAttackMiss(options: {
   readonly currentState: IGameState;
@@ -18,6 +18,7 @@ export function resolveWeaponAttackMiss(options: {
   readonly weaponId: string;
   readonly weapon: IWeapon;
   readonly shotHeat: number;
+  readonly shotsFired: number;
   readonly ammoWeaponType: string;
   readonly attackRoll: number;
   readonly toHitNumber: number;
@@ -31,6 +32,7 @@ export function resolveWeaponAttackMiss(options: {
     firingArc,
     gameId,
     shotHeat,
+    shotsFired,
     targetId,
     toHitNumber,
     weapon,
@@ -40,7 +42,12 @@ export function resolveWeaponAttackMiss(options: {
 
   const spendOnMiss = shouldSpendAmmoAndHeatOnMiss(weapon);
   if (spendOnMiss) {
-    currentState = markWeaponFiredForHeat(currentState, attackerId, weapon.id);
+    currentState = markWeaponFiredForHeat(
+      currentState,
+      attackerId,
+      weapon.id,
+      shotsFired,
+    );
   }
 
   appendAttackResolvedEvent({
@@ -54,7 +61,7 @@ export function resolveWeaponAttackMiss(options: {
       roll: attackRoll,
       toHitNumber,
       hit: false,
-      heat: spendOnMiss ? shotHeat : 0,
+      heat: spendOnMiss ? shotHeat * shotsFired : 0,
       attackerArc: firingArc,
     },
     actorId: attackerId,
@@ -64,7 +71,7 @@ export function resolveWeaponAttackMiss(options: {
     return currentState;
   }
 
-  return consumeWeaponAmmo({
+  return consumeWeaponRounds(shotsFired, {
     currentState,
     events,
     gameId,

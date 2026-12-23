@@ -56,7 +56,7 @@ export const MEKSTATION_DAMAGE_RESOLUTION_SOURCE_REFS = [
 export const MEKSTATION_DAMAGE_EVENT_SOURCE_REFS = [
   damageMekStationRef(
     'MekStation emitDamageChainEvents emits DamageApplied, LocationDestroyed, cascaded arm LocationDestroyed, and TransferDamage events from damage resolver output.',
-    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L177-L298',
+    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L194-L316',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -86,7 +86,7 @@ export const MEKSTATION_DESTRUCTION_CAUSE_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation emitUnitDestroyedEvent emits canonical UnitDestroyed causes from critical or damage resolution output.',
-    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L355-L402',
+    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L421-L468',
   ),
   damageMekStationRef(
     'MekStation applyDamageResultToState preserves canonical destructionCause on IUnitGameState snapshots.',
@@ -105,7 +105,7 @@ export const MEKSTATION_PILOT_DAMAGE_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation emitHeadHitPilotEvent emits PilotHit source=head_hit unless a cockpit critical already emitted the pilot hit.',
-    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L307-L344',
+    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L325-L368',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
