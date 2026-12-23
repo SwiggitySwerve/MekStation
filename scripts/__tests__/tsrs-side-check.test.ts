@@ -14,7 +14,6 @@ const invoke = (action: string, args: unknown[] = []) => {
     import * as check from './scripts/qc/tsrs-side-check.mjs';
     import fs from 'node:fs';
     import childProcess from 'node:child_process';
-    import crypto from 'node:crypto';
     import { syncBuiltinESMExports } from 'node:module';
     let input = '';
     for await (const chunk of process.stdin) input += chunk;
@@ -30,16 +29,15 @@ const invoke = (action: string, args: unknown[] = []) => {
       if (action === 'reportError') fs.readFileSync = () => { throw new Error(args[0]); };
       else {
         fs.readFileSync = (file) => String(file).endsWith('package.json')
-          ? JSON.stringify({ version: check.TSRS_VERSION }) : Buffer.from('fixture');
+          ? JSON.stringify({ version: '7.1.0', devDependencies: { tsrs: '7.1.0' } }) : read(file);
         fs.rmSync = () => {};
-        crypto.createHash = () => ({ update: () => ({ digest: () => check.TSRS_SHA256 }) });
         childProcess.spawnSync = (_command, _args, options) => {
           timeouts.push(options.timeout);
           return { status: null, signal: 'SIGTERM', error: { code: 'ETIMEDOUT' }, stdout: '', stderr: '' };
         };
         syncBuiltinESMExports();
       }
-      const status = check.runSideCheck({ prefix: '/fixture', summary: args[1] });
+      const status = check.runSideCheck({ summary: args[1] });
       fs.readFileSync = read;
       fs.rmSync = remove;
       process.stdout.write = write;
@@ -78,9 +76,9 @@ describe('advisory tsrs side-check', () => {
       fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
     ).scripts.typecheck;
     const args = typecheck.split(' && ').map((command: string) => {
-      expect(command).toMatch(/^node node_modules\/typescript7\/bin\/tsc /);
+      expect(command).toMatch(/^node node_modules\/tsrs\/bin\/tsrs /);
       return command
-        .replace(/^node node_modules\/typescript7\/bin\/tsc /, '')
+        .replace(/^node node_modules\/tsrs\/bin\/tsrs /, '')
         .split(' ');
     });
     expect(
@@ -213,56 +211,57 @@ describe('advisory tsrs side-check', () => {
     }
   });
 
-  it('rejects an unverified executable before execution and writes the error to the summary', () => {
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-integrity-'));
+  it('refuses an installed tsrs that is not the pinned one, before running it', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-pin-'));
     try {
-      fs.mkdirSync(path.join(temp, 'node_modules/tsrs'), { recursive: true });
-      fs.mkdirSync(path.join(temp, 'node_modules/@tsrs/linux-x64-gnu'), {
-        recursive: true,
-      });
+      const install = (name: string, version: string, bin: string) => {
+        const folder = path.join(temp, 'node_modules', name);
+        fs.mkdirSync(path.join(folder, 'bin'), { recursive: true });
+        fs.writeFileSync(
+          path.join(folder, 'package.json'),
+          JSON.stringify({ version }),
+        );
+        fs.writeFileSync(
+          path.join(folder, 'bin', bin),
+          "require('fs').writeFileSync('executed', '');",
+        );
+      };
+      install('tsrs', '7.0.9', 'tsrs');
+      install('typescript7', '7.1.2', 'tsc');
       fs.writeFileSync(
-        path.join(temp, 'node_modules/tsrs/package.json'),
-        JSON.stringify({ version: '0.18.0-ts7.1.0-dev.20260929' }),
-      );
-      fs.writeFileSync(
-        path.join(temp, 'node_modules/@tsrs/linux-x64-gnu/package.json'),
-        JSON.stringify({ version: 'partial-bump' }),
-      );
-      fs.writeFileSync(
-        path.join(temp, 'node_modules/@tsrs/linux-x64-gnu/tsrs'),
-        'must never execute',
+        path.join(temp, 'package.json'),
+        JSON.stringify({ devDependencies: { tsrs: '7.1.0' } }),
       );
       const summary = path.join(temp, 'summary.md');
       const result = spawnSync(
         process.execPath,
-        ['scripts/qc/tsrs-side-check.mjs', temp],
+        [path.join(root, 'scripts/qc/tsrs-side-check.mjs')],
         {
-          cwd: root,
+          cwd: temp,
           encoding: 'utf8',
           env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
         },
       );
       expect(result.status).toBe(1);
       expect(fs.readFileSync(summary, 'utf8')).toContain(
-        'tsrs integrity mismatch',
+        'tsrs 7.0.9 is installed but package.json pins 7.1.0',
       );
-      expect(result.stdout).toContain('nativeVersion=partial-bump');
-      expect(result.stdout).not.toContain('root / TS7');
+      expect(fs.existsSync(path.join(temp, 'executed'))).toBe(false);
     } finally {
       fs.rmSync(temp, { recursive: true, force: true });
     }
   });
 
-  it('keeps the isolated, exact-pinned check advisory inside the read-only Simulation Checks and Linux Pack job', () => {
+  it('keeps the check advisory inside the read-only Simulation Checks and Linux Pack job', () => {
     const workflow = invoke('parseWorkflow', [
       fs.readFileSync(
         path.join(root, '.github/workflows/pr-checks.yml'),
         'utf8',
       ),
     ]);
-    // The side-check runs as two late steps of Simulation Checks and Linux
-    // Pack: a read-only, non-persisted token, and each step advisory with its
-    // own timeout (placement: scripts/ci/budget-workflow.test.mjs).
+    // The side-check runs as one late step of Simulation Checks and Linux
+    // Pack: a read-only, non-persisted token, advisory, with its own timeout
+    // (placement: scripts/ci/budget-workflow.test.mjs).
     const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
     expect(job.permissions).toEqual({
@@ -280,29 +279,12 @@ describe('advisory tsrs side-check', () => {
         uses: './.github/actions/setup-node-and-install',
       }),
     );
-    const script = fs.readFileSync(
-      path.join(root, 'scripts/qc/tsrs-side-check.mjs'),
-      'utf8',
-    );
-    const version = /TSRS_VERSION = '([^']+)'/.exec(script)?.[1];
-    expect(version).toBeDefined();
     const tsrsSteps = job.steps.filter(
       (step: { run?: string }) => step.run?.includes('tsrs') ?? false,
     );
     expect(tsrsSteps.map((step: { run: string }) => step.run)).toEqual([
-      'npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund',
-      'node scripts/qc/tsrs-side-check.mjs tools/tsrs',
+      'node scripts/qc/tsrs-side-check.mjs',
     ]);
-    // The lockfile, not the workflow, pins the installed tree.
-    const readJson = (file: string) =>
-      JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
-    const manifest = readJson('tools/tsrs/package.json');
-    const lock = readJson('tools/tsrs/package-lock.json');
-    expect(manifest.dependencies).toEqual({ tsrs: version });
-    expect(lock.packages['node_modules/tsrs'].version).toBe(version);
-    expect(lock.packages['node_modules/@tsrs/linux-x64-gnu'].version).toBe(
-      version,
-    );
     for (const step of tsrsSteps) {
       expect(step['continue-on-error']).toBe(true);
       expect(step['timeout-minutes']).toBeGreaterThan(0);
@@ -321,7 +303,7 @@ describe('advisory tsrs side-check', () => {
       'continue-on-error': true,
       env: { GH_TOKEN: '${{ github.token }}' },
     });
-    // Only the isolated compiler and the explicitly named read-only reporter
+    // Only the compiler comparison and the explicitly named read-only reporter
     // are advisory. Every required validation step still blocks this job.
     for (const step of job.steps) {
       if (tsrsSteps.includes(step) || step === reporter) continue;

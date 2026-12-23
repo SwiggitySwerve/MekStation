@@ -416,8 +416,8 @@ jobs:
     if: needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 14
-    # Read-only token, not persisted: the advisory tsrs step installs and
-    # runs a pinned third-party compiler.
+    # Read-only token, not persisted: this job runs pinned third-party
+    # compilers.
     permissions:
       contents: read
       actions: read
@@ -728,20 +728,15 @@ jobs:
         run: npx next typegen
 
       # tsrs side-check: advisory only. continue-on-error and the step
-      # timeouts keep it from ever failing this job, so it never blocks
+      # timeout keep it from ever failing this job, so it never blocks
       # Lint and Test. Gated off pull_request to keep PR wall time under 5 min.
-      # tools/tsrs/package-lock.json pins the whole tree (no live resolution).
-      - name: Install isolated pinned tsrs (advisory)
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        continue-on-error: true
-        timeout-minutes: 5
-        run: npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund
-
-      - name: Compare TS7 and verified tsrs diagnostics (advisory)
+      # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
+      # compiler (docs/qc/tsrs-side-check.md).
+      - name: Compare Microsoft TypeScript and tsrs diagnostics (advisory)
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/qc/tsrs-side-check.mjs tools/tsrs
+        run: node scripts/qc/tsrs-side-check.mjs
 
   # Four shards. jest.config.js uses every vCPU in CI (Lane B), and
   # JEST_SPLIT_CORPUS moves the whole-catalog suites to the `corpus` project
