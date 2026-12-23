@@ -30,7 +30,7 @@ function completeTerms(
   );
 }
 
-const weaponKeys = (terms: Record<string, unknown>): string[] =>
+const weaponKeys = (terms: object): string[] =>
   Object.keys(terms).filter((key) => key.startsWith('weapon.'));
 const near = (a: number, b: number): void =>
   expect(Math.abs(a - b)).toBeLessThanOrEqual(
@@ -38,18 +38,17 @@ const near = (a: number, b: number): void =>
   );
 
 /** Mirrors the comparator's fold: per native location, a descending list. */
-function weaponsByLocation(
-  terms: Record<string, unknown>,
-): Record<string, number[]> {
+function weaponsByLocation(terms: object): Record<string, number[]> {
   const groups: Record<string, number[]> = {};
+  const values: Record<string, unknown> = { ...terms };
   for (const key of weaponKeys(terms)) {
     const match = key.match(/^weapon\.-?\d+\.([^.]+)\./);
-    const value = terms[key];
+    const value = values[key];
     if (!match || typeof value !== 'number')
       throw new Error(`Unexpected weapon term ${key}`);
     (groups[match[1]] ??= []).push(value);
   }
-  for (const values of Object.values(groups)) values.sort((a, b) => b - a);
+  for (const group of Object.values(groups)) group.sort((a, b) => b - a);
   return groups;
 }
 
@@ -187,7 +186,7 @@ describe('capital per-mount weapon terms (MegaMek 48fcb2f64 LargeAeroBVCalculato
 
 describe('capital native ammo terms (MegaMek 48fcb2f64 assembleAmmo/processAmmo)', () => {
   const ammoTerms = (
-    terms: Record<string, unknown>,
+    terms: object,
     kind: 'cap' | 'available' | 'arc',
   ): Record<string, number> =>
     Object.fromEntries(

@@ -405,7 +405,8 @@ describe('combat VTOL: capture complete typed mass only', () => {
       expect(createHash('sha256').update(content).digest('hex')).toBe(sha256);
       const { document, handler, unit } = load(content);
       const weights = computeNativeVTOLWeight(document, unit);
-      if (!weights) throw Error('Pinned complete VTOL has no typed mass');
+      if (!weights || weights.exact === null)
+        throw Error('Pinned complete VTOL has no typed mass');
       const result = capture(content, path);
       expect(result.total).toBe(weights.exact);
       expect(result.roundedTotal).toBe(weights.verifierRounded);
