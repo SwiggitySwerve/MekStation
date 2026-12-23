@@ -7,7 +7,7 @@
  * or not a loss would cut it, and its rim must match the legs edge for edge.
  * A shell on the waist that straddles the centre is a pelvis casting and
  * stays; one that reaches more than twice as far to one side as to the other
- * could be either, and is refused. A listed body that does not fit is an
+ * could be either, and is refused. A body handed over that does not fit is an
  * error.
  *
  * A piece the torso keeps counts as hip when it lies wholly on one side of
@@ -18,6 +18,14 @@
  * their torso), or that sits wholly in front of or behind them, which is where
  * collar and chin pieces sit. Nor is a twist: a piece that starts just above
  * the waist split stays on the torso and turns with it.
+ *
+ * A hip top can stand on a casting that is one piece with the pelvis and both
+ * legs, and then a lost leg has to be cut off it. No general rule here can
+ * tell a good cut from a bad one, so such a loss is refused unless the caller
+ * gives the digest of what each leg loss leaves of the legs, which changes
+ * with the body and with its leg cuts. Every leg loss must then leave exactly
+ * that. Give a digest only after looking at the loss and testing it on the
+ * body itself.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -26,6 +34,7 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 import {
   groupBounds,
   merge,
+  surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   SectionCutMode as Mode,
@@ -41,7 +50,9 @@ import { loseSections } from './sectionLoss';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { countOpenSeams } from './verifySeams';
 
-/** Bodies that opt in. Every other body passes through untouched. */
+/** Bodies that `handOverHipTops` hands over while it places their cuts. The
+ * Dervish is not listed: its armour must first be cut free, after its cuts are
+ * final, so `dervishHipArmour` calls `handOver` itself. */
 export const HAND_OVER_BODIES: ReadonlySet<string> = new Set([
   'catapult-cplt-h2',
   'catapult-cplt-k2',
@@ -55,6 +66,10 @@ type Shell = IStripMesh['shells'][number];
 type Corners = readonly [number, number, number];
 type Numbers = (positions: Float32Array) => Int32Array;
 type Place = (body: Surfaces) => readonly ISectionCut[];
+
+/** The digest of what is left of the legs after losing the left one, the right
+ * one or both. */
+export type MeasuredLegs = Readonly<Record<'left' | 'right' | 'both', string>>;
 
 /** Losses that must stay closed once the hip tops belong to the legs. */
 export const HIP_LOSSES: readonly (readonly S[])[] = [
@@ -147,7 +162,8 @@ export function onWaist(print: Surfaces, torso: IStripMesh): Shell[] {
  * every loss the cuts are closed, nothing new hangs loose, and each hip part
  * is whole. A hip part is a leg shell that carries a top, with its complete
  * casting, or a hip piece left on the torso. Only losing its own leg may take
- * a leg shell, and only by removing whole shells, so nothing of it can stay.
+ * a leg shell, and only by removing whole shells, so nothing of it can stay,
+ * unless every leg loss leaves exactly the `measured` legs.
  * Which other castings go with a lost leg is for `keepHipDrums` to check, when
  * it places the cuts. */
 export function checkHipTops(
@@ -155,6 +171,7 @@ export function checkHipTops(
   body: Surfaces,
   cuts: readonly ISectionCut[],
   label: string,
+  measured?: MeasuredLegs,
 ): void {
   const refuse = refusal(label);
   const numbers = vertexNumbers(label);
@@ -210,6 +227,7 @@ export function checkHipTops(
   const looseAfter = newlyLoose(body);
   for (const lost of [
     ...BODY_SIDES.map((side) => [side.thigh]),
+    BODY_SIDES.map((side) => side.thigh),
     ...HIP_LOSSES,
   ]) {
     const where = lost.join('+');
@@ -224,12 +242,20 @@ export function checkHipTops(
     const damaged = new Map(
       [G.Upper, G.Lower].map((g) => [g, new Set(faceKeys(numbers, after, g))]),
     );
+    const [leg, other] = BODY_SIDES.filter((s) => lost.includes(s.thigh));
+    const expected = leg && measured?.[other ? 'both' : leg.name];
+    if (expected !== undefined) {
+      const legs = surfaceDigest(after.filter((s) => s.group === G.Lower));
+      if (legs !== expected)
+        refuse(where, `not the measured legs, but ${legs}`);
+    }
     for (const { what, side, group, own } of parts) {
       const whole = own.every((f) => damaged.get(group)!.has(f));
       const gone =
         group === G.Lower &&
-        lost.some((s) => s === side?.thigh) &&
-        !own.some((f) => unremoved.has(f));
+        (expected !== undefined ||
+          (lost.some((s) => s === side?.thigh) &&
+            !own.some((f) => unremoved.has(f))));
       if (!whole && !gone)
         refuse(side?.name ?? 'centre', `losing ${where} cuts ${what}`);
     }
@@ -299,10 +325,11 @@ export function handOver(
   planned: readonly ISectionCut[],
   label: string,
   place: Place,
+  measured?: MeasuredLegs,
 ): { readonly body: Surfaces; readonly cuts: readonly ISectionCut[] } {
   const body = moveHipTops(surfaces, planned, label);
   const cuts = place(body);
-  checkHipTops(surfaces, body, cuts, label);
+  checkHipTops(surfaces, body, cuts, label, measured);
   return { body, cuts };
 }
 
