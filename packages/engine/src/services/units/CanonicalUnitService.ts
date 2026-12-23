@@ -10,6 +10,7 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { fetchDataFile } from '@/services/core/fetchDataFile';
 import {
   indexFamilies,
   parseUnitReference,
@@ -110,21 +111,6 @@ function catalogReadError(cause: unknown): Error {
   });
 }
 
-/**
- * Fetches a catalog file, asking a second time when the browser drops the
- * request without an answer. Chromium does that to requests still waiting for
- * a connection, even to this machine, whenever any network address changes
- * (net::ERR_NETWORK_CHANGED: a VPN, Wi-Fi or container starting). An HTTP
- * error is an answer and is not asked again.
- */
-async function fetchCatalogFile(url: string): Promise<Response> {
-  try {
-    return await fetch(url);
-  } catch {
-    return fetch(url);
-  }
-}
-
 function unitLoadKey(key: string, strict = false): string {
   return `${key}|${strict ? 'strict' : 'lenient'}`;
 }
@@ -174,7 +160,7 @@ export class CanonicalUnitService implements ICanonicalUnitService {
       }
       const baseUrl = getBaseUrl();
       const url = `${baseUrl}${encodeSitePath(relativePath)}`;
-      const response = await fetchCatalogFile(url);
+      const response = await fetchDataFile(url);
       if (!response.ok) {
         if (missingAllowed && response.status === 404) return undefined;
         if (strict) throw new Error(`HTTP ${response.status}`);
