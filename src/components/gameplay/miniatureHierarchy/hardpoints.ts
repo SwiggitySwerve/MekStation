@@ -384,7 +384,7 @@ export function hardpointTableErrors(value: unknown): string[] {
       errors,
       allowedSections,
       rigid,
-      candidate,
+      value.source,
       layout,
     );
   }
