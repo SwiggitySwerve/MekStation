@@ -165,7 +165,7 @@ export {
   type IntentTranslationCommand,
   type IntentRejectionReason,
   type IntentTranslationResult,
-} from './intentTranslation';
+} from '@/lib/p2p/intentTranslation';
 
 export {
   createHostIntentRouter,
@@ -173,7 +173,7 @@ export {
   type IHostIntentBufferState,
   type IHostIntentRouter,
   type IHostIntentRouterAdapter,
-} from './hostIntentRouter';
+} from '@/lib/p2p/hostIntentRouter';
 
 export {
   MATCH_LOG_DB_NAME,
@@ -209,4 +209,4 @@ export {
   type IMatchLogPrefixEvent,
   type MatchLogPrefixStorage,
   type MatchLogPrefixVerdict,
-} from './matchLogPrefix';
+} from '@/lib/p2p/matchLogPrefix';

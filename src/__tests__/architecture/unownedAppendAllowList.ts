@@ -85,12 +85,12 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendInteractiveMovementInvalid (InteractiveSession.actions.movementPosture.ts)',
   },
-  'src/lib/p2p/__tests__/hostIntentRouter.test.ts': {
+  'packages/play/src/lib/p2p/__tests__/hostIntentRouter.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.appendEvent (hostIntentRouter.test.ts)',
   },
-  'src/lib/p2p/__tests__/intentTranslation.test.ts': {
+  'packages/play/src/lib/p2p/__tests__/intentTranslation.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: translateDeclareAttack (intentTranslationCombatTranslators.ts)',

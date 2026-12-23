@@ -7,6 +7,8 @@
 
 import * as Y from 'yjs';
 
+import { createHostIntentRouter } from '@/lib/p2p/hostIntentRouter';
+import { buildDeclareMovementIntent } from '@/lib/p2p/intentTranslation';
 import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import {
   GameEventType,
@@ -32,8 +34,6 @@ import {
   applyReplayStreamEvents,
   createGameSessionChannel,
 } from '../gameSessionChannel';
-import { createHostIntentRouter } from '../hostIntentRouter';
-import { buildDeclareMovementIntent } from '../intentTranslation';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-04-30T00:00:00.000Z';

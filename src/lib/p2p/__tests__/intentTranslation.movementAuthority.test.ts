@@ -28,6 +28,15 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
+import {
+  createHostIntentRouter,
+  type HostIntentRouterResult,
+} from '@/lib/p2p/hostIntentRouter';
+import {
+  buildDeclareMovementIntent,
+  type IIntentTranslationAuthorityContext,
+  translateIntentToEvents,
+} from '@/lib/p2p/intentTranslation';
 import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
@@ -76,15 +85,6 @@ import {
   createGameSessionChannel,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
-import {
-  createHostIntentRouter,
-  type HostIntentRouterResult,
-} from '../hostIntentRouter';
-import {
-  buildDeclareMovementIntent,
-  type IIntentTranslationAuthorityContext,
-  translateIntentToEvents,
-} from '../intentTranslation';
 import { p2pCommandAvailability } from '../p2pCommandGate';
 import { linkPeers } from './linkedDocs.test-helpers';
 

@@ -1,6 +1,6 @@
 /**
  * Focused regression tests for F2 P2P adapter integration:
- * `translateDeclareMovement` in `src/lib/p2p/intentTranslationCombatTranslators.ts`.
+ * `translateDeclareMovement` in `packages/play/src/lib/p2p/intentTranslationCombatTranslators.ts`.
  *
  * Verifies live `hasPendingStandaloneStandUp` status and `environmentalConditions`
  * reach P2P movement validation without inventing new standalone modes, event
