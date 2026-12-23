@@ -98,7 +98,8 @@ function isWeaponRearMounted(weapon: IWeapon): boolean {
 export function weaponCriticalSlotAliases(weapon: IWeapon): readonly string[] {
   const aliases = new Set<string>();
   const baseId = normalizeCriticalSlotText(runtimeWeaponCatalogId(weapon.id));
-  const name = normalizeCriticalSlotText(weapon.name);
+  // A linked machine gun array's name ends in its number of guns.
+  const name = normalizeCriticalSlotText(weapon.name.replace(/ \(\d\)$/, ''));
   // The catalog id: a battle's own weapon id carries its unit's name.
   const catalogId = normalizeCriticalSlotText(weapon.ammoWeaponType ?? '');
   for (const alias of [baseId, name, catalogId]) {

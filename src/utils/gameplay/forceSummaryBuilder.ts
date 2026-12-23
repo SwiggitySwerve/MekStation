@@ -51,6 +51,7 @@ import {
   type IForceSummaryUnitInput,
   deriveForceSummary,
 } from '@/utils/gameplay/forceSummary';
+import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 
 // =============================================================================
 // Types
@@ -183,7 +184,9 @@ function toUnitInput(
       piloting:
         pilot?.skills.piloting ??
         (assignment.pilotId ? DEFAULT_PILOTING : null),
-      weapons: adapted?.weapons.map((w) => ({ damage: w.damage })) ?? [],
+      weapons: weaponsWithArrays(adapted?.weapons ?? []).map((w) => ({
+        damage: w.damage,
+      })),
       ...(!adapted && { damageUnavailable: true }),
       spas: pilotSpas(pilot),
     };

@@ -6,6 +6,7 @@ import {
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
@@ -84,7 +85,11 @@ export function runWeaponAttackMount(options: {
     return { state: options.currentState, stopUnitAttack: false };
   }
 
-  const baseWeapon = hydratedWeapon ?? createMinimalWeapon(options.weaponId);
+  const baseWeapon = workingMachineGunArray(
+    hydratedWeapon ?? createMinimalWeapon(options.weaponId),
+    Array.from(options.weaponLookup.values()),
+    options.currentState.units[options.unitId],
+  );
   const selectedModeId =
     options.attackEvent.payload.weaponModes?.[options.weaponId];
   const selectedMode = getSelectedFiringMode(baseWeapon, selectedModeId);

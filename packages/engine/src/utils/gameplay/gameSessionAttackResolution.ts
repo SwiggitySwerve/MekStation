@@ -10,14 +10,14 @@ import { logger } from '@/utils/logger';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 
-import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
+import { consumeShotAmmo, isEnergyWeapon } from './ammoTracking';
 import { platoonAmmunition } from './ammoTracking/weapons';
 import {
   findBoundIndirectSpotter,
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
-import { missSpendsAmmoAndHeat } from './clusterWeapons';
+import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import {
@@ -163,14 +163,14 @@ function processDeclaration(
         attackerStateForAmmo.weaponLocationById?.[weaponId],
     });
     if (personal !== 'personal' && (personal || !isEnergyWeapon(weaponName))) {
-      const ammoResult = consumeAmmo(
+      const drawn = consumeShotAmmo(
         ammoState,
         attackerId,
         personal?.family ?? weaponName,
-        1,
+        roundsPerShot(weaponId, weaponName),
         weaponId,
       );
-      if (!ammoResult) {
+      if (!drawn.length) {
         const invalidSequence = currentSession.events.length;
         const { turn: invalidTurn } = currentSession.currentState;
         currentSession = appendEvent(
@@ -189,23 +189,23 @@ function processDeclaration(
         continue;
       }
       spendRound = () => {
-        const { binId, roundsConsumed, roundsRemaining, weaponType } =
-          ammoResult.event;
-        currentSession = appendEvent(
-          currentSession,
-          createAmmoConsumedEvent(
-            currentSession.id,
-            currentSession.events.length,
-            currentSession.currentState.turn,
-            GamePhase.WeaponAttack,
-            attackerId,
-            binId,
-            weaponType,
-            roundsConsumed,
-            roundsRemaining,
-          ),
-        );
-        ammoBinIdForResolved = binId;
+        for (const { event } of drawn) {
+          currentSession = appendEvent(
+            currentSession,
+            createAmmoConsumedEvent(
+              currentSession.id,
+              currentSession.events.length,
+              currentSession.currentState.turn,
+              GamePhase.WeaponAttack,
+              attackerId,
+              event.binId,
+              event.weaponType,
+              event.roundsConsumed,
+              event.roundsRemaining,
+            ),
+          );
+        }
+        ammoBinIdForResolved = drawn[0].event.binId;
       };
     }
     const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);

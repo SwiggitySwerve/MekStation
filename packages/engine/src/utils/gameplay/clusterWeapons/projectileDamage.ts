@@ -1,4 +1,5 @@
 import { weaponTypeText } from '../weaponTypeText';
+import { machineGunArraySize } from './missileRack';
 
 /**
  * Hydrated missile weapons carry the whole launcher's damage in
@@ -25,7 +26,8 @@ const PROJECTILES_PER_GROUP = 5;
  * land in fives (MissileWeaponHandler.java:303, HAGWeaponHandler.java,
  * StreakLRMHandler.java:90); SRMs, which do two points, land one by one
  * (SRMHandler.java:82, StreakHandler.java:92); an ATM salvo is split by damage
- * (ATMHandler.java:123-125).
+ * (ATMHandler.java:123-125); the guns of an array all hit one location
+ * (MGAWeaponHandler.java:178-184).
  */
 export function projectileDamageGroups(input: {
   readonly weaponId: string;
@@ -34,6 +36,9 @@ export function projectileDamageGroups(input: {
   readonly landedDamage: number;
 }): readonly number[] {
   const { landedDamage, perProjectile } = input;
+  if (machineGunArraySize(input.weaponId, input.weaponName) !== undefined) {
+    return [landedDamage];
+  }
   let groupDamage = perProjectile * PROJECTILES_PER_GROUP;
   if (/atm/i.test(weaponTypeText(input.weaponId, input.weaponName))) {
     groupDamage = ATM_GROUP_DAMAGE;

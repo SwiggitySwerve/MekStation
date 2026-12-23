@@ -30,6 +30,7 @@ import {
   type LiveWeaponLegalityUnitState,
 } from './attackLegality';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
+import { workingMachineGunArray } from './machineGunArrays';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
@@ -81,8 +82,8 @@ export function buildWeaponAttack(
   weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
   options?: IWeaponAttackIntentOptions,
 ): IWeaponAttack | null {
-  const wData = unitWeapons.find((w) => w.id === weaponId);
-  if (!wData) {
+  const mount = unitWeapons.find((w) => w.id === weaponId);
+  if (!mount) {
     logger.warn(
       `[weaponAttackBuilder] Weapon "${weaponId}" not found on unit${
         attackerId ? ` "${attackerId}"` : ''
@@ -90,19 +91,22 @@ export function buildWeaponAttack(
     );
     return null;
   }
-  const legality = getLiveWeaponLegality(wData, options?.attackerUnit, {
+  const legality = getLiveWeaponLegality(mount, options?.attackerUnit, {
     roster: unitWeapons,
   });
   if (!legality.legal) {
-    const statusLabel =
-      legality.reason === 'WeaponJammed' ? 'is jammed' : 'is destroyed';
     logger.warn(
       `[weaponAttackBuilder] Weapon "${weaponId}" on unit${
         attackerId ? ` "${attackerId}"` : ''
-      } ${statusLabel} (${legality.details}) — skipping fire.`,
+      } cannot fire (${legality.details}) — skipping fire.`,
     );
     return null;
   }
+  const wData = workingMachineGunArray(
+    mount,
+    unitWeapons,
+    options?.attackerUnit,
+  );
   const guidance = wData.hasArtemisIV
     ? 'artemis-iv'
     : wData.hasPrototypeArtemisIV

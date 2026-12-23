@@ -38,7 +38,9 @@ export {
 export {
   clusterRackSize,
   isMissileClusterWeapon,
+  machineGunArraySize,
   missileRackSize,
+  roundsPerShot,
   weaponClusterModifier,
 } from './missileRack';
 

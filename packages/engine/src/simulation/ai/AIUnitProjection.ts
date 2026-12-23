@@ -7,6 +7,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
+import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -180,7 +181,9 @@ export function projectAIUnit(
       unit,
       applyDestroyedArtemisFcsToWeapons(
         unit,
-        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons),
+        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons).map((weapon) =>
+          workingMachineGunArray(weapon, locatedWeapons, unit),
+        ),
       ),
     ),
     ammo:

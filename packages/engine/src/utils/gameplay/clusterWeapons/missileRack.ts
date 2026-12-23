@@ -20,6 +20,8 @@ const MISSILE_RACK = new RegExp(
 );
 const HAG_RACK = /(?<![a-z])hag[\s/-]?(20|30|40)(?!\d)/i;
 
+const MACHINE_GUN_ARRAY = /machine gun array \((\d)\)/i;
+
 function rackIn(
   pattern: RegExp,
   weaponId: string,
@@ -53,15 +55,31 @@ function hyperAssaultGaussRack(
   return rackIn(HAG_RACK, weaponId, weaponName);
 }
 
+/** Guns a machine gun array fires together (`linkMachineGunArrays`). */
+export function machineGunArraySize(
+  weaponId: string,
+  weaponName: string,
+): number | undefined {
+  return rackIn(MACHINE_GUN_ARRAY, weaponId, weaponName);
+}
+
+/** Rounds one shot spends: one for each gun of a machine gun array. */
+export function roundsPerShot(weaponId: string, weaponName: string): number {
+  return machineGunArraySize(weaponId, weaponName) ?? 1;
+}
+
 /**
  * Projectiles a weapon rolls on the cluster table with every shot: a missile
- * rack, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
+ * rack, the guns of a machine gun array, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
  * 48fcb2f64), which is no missile and which an anti-missile system ignores.
  */
 export function clusterRackSize(
   weaponId: string,
   weaponName: string,
 ): number | undefined {
+  const guns = machineGunArraySize(weaponId, weaponName);
+  // An array down to one gun hits with it (MGAWeaponHandler.java:140).
+  if (guns !== undefined) return guns > 1 ? guns : undefined;
   return (
     missileRackSize(weaponId, weaponName) ??
     hyperAssaultGaussRack(weaponId, weaponName)

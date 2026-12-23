@@ -1,9 +1,11 @@
 import type { IAmmoSlotState } from '@/types/gameplay';
 
+import { roundsPerShot } from '../clusterWeapons/missileRack';
 import { drawsFromBin } from './state';
 
 interface IAmmunitionWeapon {
   readonly id: string;
+  readonly name: string;
   readonly damage: number;
   readonly ammoWeaponType?: string;
 }
@@ -24,6 +26,7 @@ export function explosionDamagePerRound(
     const perMissile = { er: 1, he: 3, lrm: 1, srm: 2 }[missiles[3]] ?? 1;
     return Number(missiles[2]) * perMissile;
   }
-  const damage = weapons.find((weapon) => drawsFromBin(weapon, bin))?.damage;
-  return damage !== undefined && damage > 0 ? damage : undefined;
+  const weapon = weapons.find((candidate) => drawsFromBin(candidate, bin));
+  if (!weapon || !(weapon.damage > 0)) return undefined;
+  return weapon.damage / roundsPerShot(weapon.id, weapon.name);
 }

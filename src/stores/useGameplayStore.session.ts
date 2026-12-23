@@ -269,6 +269,7 @@ function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
     ...(weapon.vehicleIsTurretMounted !== undefined
       ? { vehicleIsTurretMounted: weapon.vehicleIsTurretMounted }
       : {}),
+    ...(weapon.linkedGunIds ? { linkedGunIds: weapon.linkedGunIds } : {}),
     destroyed: weapon.destroyed ?? false,
     firedThisTurn: false,
     heat: weapon.heat,

@@ -42,6 +42,8 @@ export interface IMachineGunArrayBVWeapon<Location> {
   arrayGroup?: string;
   /** Unscaled linked sum, retained for caller-specific admission guards. */
   linkedBaseBV?: number;
+  /** The guns this array fires, at most four. */
+  linkedGuns?: IMachineGunArrayBVWeapon<Location>[];
 }
 
 /** Native critical order and fallback: MekFileParser.java:894-945 (48fcb2f64).
@@ -61,10 +63,12 @@ export function linkMachineGunArrayBVWeapons<Location>(
     if (!group) continue;
     let base = 0;
     let count = 0;
+    const linkedGuns: IMachineGunArrayBVWeapon<Location>[] = [];
     const eligible = (w: IMachineGunArrayBVWeapon<Location>) =>
       !used.has(w) && w.ammoGroup === group && !w.arrayGroup;
     const assign = (w: IMachineGunArrayBVWeapon<Location>) => {
       used.add(w);
+      linkedGuns.push(w);
       base += w.baseBV;
       count++;
     };
@@ -80,6 +84,7 @@ export function linkMachineGunArrayBVWeapons<Location>(
         const unmatched = linkBVWeapons(weapons, [array], eligible, assign);
         if (unmatched.length) break;
       }
+    array.linkedGuns = linkedGuns;
     array.linkedBaseBV = base;
     array.bv = base * 0.67;
   }
