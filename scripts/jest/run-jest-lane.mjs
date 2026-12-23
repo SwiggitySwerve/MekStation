@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
+const { TEST_PACKAGES } = createRequire(import.meta.url)(
+  '../../config/jest/test-packages.js',
+);
 
 const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
@@ -22,6 +27,14 @@ const perfSensitiveTests = [
 ];
 
 const lanes = {
+  // One lane per package: `npm run test:engine`, and so on. Together they run
+  // every file of `npm test` once (config/jest/test-packages.js).
+  ...Object.fromEntries(
+    TEST_PACKAGES.map((name) => [
+      name,
+      { env: { TEST_PACKAGE: name }, args: ['jest', '--watchAll=false'] },
+    ]),
+  ),
   stable: {
     env: {
       JEST_EXCLUDE_PERF_SENSITIVE: 'true',
