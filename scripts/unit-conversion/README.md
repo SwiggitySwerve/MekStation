@@ -105,7 +105,7 @@ Rules that save time:
 | `blk_protomech_converter.py`                                                                                    | `families/protomech.ts`                                                         |
 | `blk_battlearmor_converter.py`, `blk_battlearmor_fields.py`                                                     | `families/battlearmor.ts`                                                       |
 | `blk_capital_converter.py`, `blk_capital_tables.py`                                                             | `families/capital.ts`                                                           |
-| `blk_vehicle_*.py`, `combat_vehicle_engine.py`                                                                  | `families/vehicle.ts` or a folder                                               |
+| `blk_vehicle_*.py`, `combat_vehicle_engine.py`                                                                  | `families/vehicle*.ts`                                                          |
 | `blk_aerospace_*.py`, `blk_small_craft_armor_weight.py`                                                         | `families/aerospace.ts` or a folder                                             |
 | `blk_infantry_*.py`                                                                                             | `families/infantry.ts` or a folder                                              |
 | `mtf_converter.py`, `mtf_parser*.py`, `mtf_source_equipment.py`, `mtf_serialized_models.py`, `enum_mapping*.py` | `families/battlemech/`                                                          |
@@ -131,9 +131,10 @@ Not decided here, because they are not conversion: `mtf_text_regeneration.py`,
 - **Infantry** (1,820): divisors are floats; numbers follow an `isdigit` rule;
   custom beast mounts; strict UTF-8; its own MUL id rule; each parity target
   names its field.
-- **Vehicles** (1,444): engine rating and suspension; armor layouts and patchwork
-  armor; several floats; its own file-name rule; the strict export also takes
-  fixed-wing support units (`convertOther`); parity looks at the last design.
+- **Vehicles** (1,444): ported. A support rating of a fractional tonnage is a
+  float unless the cap of 500 replaces it. The app spells armor locations
+  `Front Right`; the catalog spells them `FRONT_RIGHT`. The strict export takes
+  fixed-wing support units through `convertOther` (the aerospace converter).
 - **Aerospace** (620): Python runs TypeScript for the Small Craft armor weight, so
   call that code directly; two source folders and `unsupportedUnitTypes`; BAR
   armor; rounding to two digits.
@@ -181,6 +182,7 @@ differences today.
 | `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                      | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                 |
 | `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                          | `schema.test.ts`                                                                                                                                       |
 | every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                      |
+| `test_vehicle_suspension.py`, `test_support_vehicle_engine.py`, `test_blk_vehicle_*.py`                         | `vehicle*.test.ts`, also the vehicle cases of shared tests; fixed-wing support goes with aerospace                                                     |
 | `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | with BattleMechs; they check the shared armor table against MTF spellings                                                                              |
 
 ## When Python goes
