@@ -102,9 +102,13 @@ export function useTacticalCommandDispatch(
     commitTacticalCommand(request.command, latest);
   };
 
+  // The board hides the dock while a unit shoots, and a dialog inside it. An
+  // order given beside the unit is confirmed there too.
+  const besideUnit =
+    surface?.systems?.contains(pending?.trigger ?? null) === true;
   const confirmationDialog =
-    pending && inBattleMenu ? (
-      <BattleOutlet into="menu">
+    pending && (inBattleMenu || besideUnit) ? (
+      <BattleOutlet into={besideUnit ? 'systems' : 'menu'}>
         <InlineOrderConfirmation
           title={`${pending.command.label}?`}
           confirmLabel={`Confirm ${pending.command.label}`}

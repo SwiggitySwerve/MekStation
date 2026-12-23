@@ -41,6 +41,15 @@
 .battle:has(.bottom .passTurn) {
   --pass-space: var(--tool-step);
 }
+/* The target list starts above the unit's own system orders. */
+.battle:has(.systems:not([hidden]) button) {
+  --systems-space: 48px;
+}
+/* The question takes the target list's place until it is answered. */
+.battle:has(.systems [data-order-confirmation])
+  [data-testid='compact-targets'] {
+  visibility: hidden;
+}
 .battle[data-orbit] {
   --tool-rows: 2;
   --zoom-rows: 0;
@@ -537,6 +546,32 @@ section.panel[data-battle-panel='orders'] {
 }
 .effectsRow:empty {
   display: none;
+}
+.systems {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 4px;
+  pointer-events: auto;
+}
+.systems:empty {
+  display: none;
+}
+.systems [data-order-confirmation] {
+  width: min(248px, 50cqw - 10px);
+}
+.controls .systems [data-command-id] {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  color: var(--tactical-text-strong);
+  background: var(--hud-surface);
+  box-shadow: var(--button-rim);
+  font-size: 13px;
+  white-space: nowrap;
 }
 .effectsRow [data-effect] {
   padding: 0 5px;

@@ -90,6 +90,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const shots = useBattleShots(view);
   const summaryId = useId();
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
+  const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const { surface, show, setCommit } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
@@ -131,6 +132,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       decision={decision}
       commitHost={direct ? setCommit : undefined}
       setFeedback={setFeedback}
+      setSystems={setSystems}
       passOnly={!!passReason}
       passControl={game.passControl}
       view={view}
@@ -151,6 +153,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
         feedback: !panel ? feedback : null,
+        systems,
         visibleMoveBudget:
           direct && (!focusedId || focusedId === active)
             ? decision.selected
