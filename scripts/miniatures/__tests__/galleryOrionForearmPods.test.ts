@@ -1,6 +1,7 @@
 /**
- * The Orion's arm launchers lie beside and on top of the forearms, on stock
- * and custom builds alike, at full size and on the armor.
+ * The Orion's launchers on its real body. Those of the arms lie beside and on
+ * top of the forearms, on stock and custom builds alike, at full size and on
+ * the armor. Those of the left torso stand on its two printed bays.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -246,6 +247,27 @@ for (const level of LEVELS) {
           }
         }
       }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'holds two launchers of any size on the left torso bays on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      // An MRM 40 on the lower bay is wider than the gap beside the chest.
+      const names = [...RACKS, 'SRM 4', 'LRM 10', 'LRM 15', 'MML 7'].filter(
+        (name) => name !== 'MRM 40',
+      );
+      for (const a of names)
+        for (const b of names) {
+          const loadout = [a, b].map((n, i) => mount(L.LEFT_TORSO, n, i));
+          const label = a + ' + ' + b;
+          expect([label, verifier.checkLoadout(loadout)]).toEqual([label, []]);
+        }
     },
     240_000,
   );

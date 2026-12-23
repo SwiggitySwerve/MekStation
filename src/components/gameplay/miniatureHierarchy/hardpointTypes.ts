@@ -177,6 +177,20 @@ export interface IHardpoint {
   /** Vertical setback per unit of rise on a bare shoulder patch. Only
    * a single free launcher follows this slope, pivoting at the armor. */
   readonly launcherGrade?: number;
+  /** On a printed bay: a launcher with up to `most` tubes does not spread
+   * over the bay. It has a framed face of its own around `center`, rolled
+   * upright. `foot` is the flat part of the bay which can carry it, about
+   * that center. All in seat units and degrees. */
+  readonly launcherFace?: {
+    readonly most: number;
+    readonly center: readonly [number, number];
+    readonly roll: number;
+    readonly foot: {
+      readonly center: readonly [number, number];
+      readonly width: number;
+      readonly height: number;
+    };
+  };
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;

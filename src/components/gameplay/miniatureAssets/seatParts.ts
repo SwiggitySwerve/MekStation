@@ -25,10 +25,17 @@ import {
 import { cutCapDepth, GunSide } from '../miniatureHierarchy/hardpoints';
 import { podOffset, podPanels } from '../miniatureHierarchy/podProfile';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
-import { FACE_RIM, isLauncherStyle, podFaceGrid } from './weapons/layout';
+import { MountLevel } from './weaponGeometry';
+import {
+  FACE_RIM,
+  isLauncherStyle,
+  launcherOpenings,
+  podFaceGrid,
+} from './weapons/layout';
 import { launcherRegion, podCellGeometry } from './weapons/podCellGeometry';
 import { cellGrid, MIN_PITCH } from './weapons/rackCells';
-import { cells, face } from './weapons/racks';
+import { cells, face, faceSize } from './weapons/racks';
+import { gunExtents, type IGunSizing } from './weaponSize';
 
 /** The corners of a drawn gun in its own axes. */
 interface IBox {
@@ -189,6 +196,119 @@ export function pairedFaces(
     { at: [-x, 0, z], pod: half },
     { at: [x, 0, -z], pod: half },
   ];
+}
+
+/** The grid and the outer size of a framed face, in seat units. */
+interface IOwnFace {
+  readonly openings: number;
+  readonly columns: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Columns which leave the widest tubes in a box, with short last rows but
+ * never a single tube alone in one. */
+function boxColumns(n: number, width: number, height: number): number {
+  let best = n;
+  let widest = 0;
+  for (let columns = 1; columns <= n; columns++) {
+    if (columns > 1 && n % columns === 1) continue;
+    const pitch = Math.min(
+      (width - 2 * FACE_RIM) / columns,
+      (height - 2 * FACE_RIM) / Math.ceil(n / columns),
+    );
+    if (pitch <= widest) continue;
+    widest = pitch;
+    best = columns;
+  }
+  return best;
+}
+
+/** The face of a launcher which does not spread over the printed bay it
+ * stands on: as large as the front of its box is on every other seat. Five
+ * tubes in the one row their place asks for take a frame which fits the row. */
+export function ownFace(
+  seat: ISeatHardpoint,
+  style: ModuleStyle,
+  sizing: IGunSizing,
+): IOwnFace | undefined {
+  const most = seat.launcherFace?.most;
+  if (most === undefined || !isLauncherStyle(style)) return;
+  const openings = launcherOpenings(style);
+  if (openings > most) return;
+  const { scale } = seat.anchor.rest;
+  const box = gunExtents(style, MountLevel.Studio, sizing);
+  const [width, height] = [box.width / scale, box.height / scale];
+  const region = launcherRegion(seat.location);
+  if (openings === 5 && podFaceGrid(style, region, width, height).columns === 5)
+    return { openings, columns: 5, width: 0, height: 0 };
+  return {
+    openings,
+    columns: boxColumns(openings, width, height),
+    width,
+    height,
+  };
+}
+
+/** How far a frame which fits its foot stands in front of the bay. */
+const PROUD = 0.45;
+/** The bracket of a wider one, from its foot to the back of the frame. */
+const TAPER = 0.35;
+/** A foot reaches this far into the plate it stands on. */
+const FOOT_SINK = 0.12;
+
+/** That face in front of the closed bay, upright on the mech. Its table tubes
+ * widen a frame which has no room for them. A frame wider than the foot
+ * measured on the bay stands on a bracket, so no corner hangs in the air. */
+export function framedLauncher(
+  f: Sculpt,
+  { launcherFace }: ISeatHardpoint,
+  pod: IPodFace,
+  { openings, columns, width, height }: IOwnFace,
+  mouthSize: number | undefined,
+): void {
+  const { center, roll, foot } = launcherFace!;
+  const { w, h, depth } = faceSize(openings, columns, width, height, mouthSize);
+  const own = f.frame('own', [center[0], 0, center[1]], { roll });
+  const fits = w <= foot.width && h <= foot.height;
+  const front = pod.front + (fits ? PROUD : TAPER + depth);
+  const sunk = pod.front - FOOT_SINK;
+  if (!fits) {
+    const outline = (
+      [x, z]: readonly [number, number],
+      wide: number,
+      high: number,
+      y: number,
+    ) =>
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([u, v]) => [x + (u * wide) / 2, y, z + (v * high) / 2] as const);
+    own.loft(
+      'bracket',
+      M.Frame,
+      [
+        outline(foot.center, foot.width, foot.height, sunk),
+        // Just inside the core, whose edges are cut off by a tenth.
+        outline([0, 0], w - 0.2, h - 0.2, front - depth + 0.05),
+      ],
+      true,
+    );
+  }
+  face(
+    own,
+    openings,
+    columns,
+    width,
+    height,
+    front,
+    false,
+    fits ? front - sunk : 0,
+    undefined,
+    mouthSize,
+  );
 }
 
 /** The pod already provides the launcher box. A plate replaces its face.

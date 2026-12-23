@@ -35,6 +35,68 @@
       }
     },
     {
+      "id": "lt-front",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-front",
+        "rest": {
+          "forward": [
+            0.000761334337934239, 0.9483192544632818, 0.3173168952076628
+          ],
+          "up": [0.6290201011442061, -0.24713284500110538, 0.7370611028118307],
+          "scale": 1.1124000000000003,
+          "origin": [-10.139435139659708, 2.997305286558709, 44.74624984173924]
+        }
+      },
+      "launcherFace": {
+        "most": 10,
+        "center": [-0.51, 0.01],
+        "roll": -39,
+        "foot": {
+          "center": [0, 0],
+          "width": 4.1,
+          "height": 3.4
+        }
+      },
+      "existing": true
+    },
+    {
+      "id": "lt-front-2",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-front-2",
+        "rest": {
+          "forward": [
+            0.00019233758546302967, 0.9999979440002101, 0.0020186633215093903
+          ],
+          "up": [
+            -0.0018872139519911454, -0.0020182967825911123, 0.9999961824435116
+          ],
+          "scale": 0.8899200000000002,
+          "origin": [-8.207887812628183, 3.2639695572269463, 37.49764706250025]
+        }
+      },
+      "launcherFace": {
+        "most": 40,
+        "center": [-0.2, -0.3],
+        "roll": 0,
+        "foot": {
+          "center": [0.65, 0.3],
+          "width": 2.8,
+          "height": 1.8
+        }
+      },
+      "existing": true
+    },
+    {
       "id": "la-side",
       "section": "left-forearm",
       "location": "Left Arm",
