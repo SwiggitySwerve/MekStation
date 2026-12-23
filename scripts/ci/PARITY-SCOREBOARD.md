@@ -6,8 +6,9 @@ construction or BV rules. It never changes PR Checks or branch protection.
 
 ## Workflow and inputs
 
-`parity-scoreboard.yml` runs on main pushes and manual dispatch with a required
-`ref` input. Separate checkouts keep the workflow's tooling and pinned oracle
+`parity-scoreboard.yml` runs on a main push that changes what the census reads
+(its `paths`, checked by `push-paths.test.mjs`), daily, and on manual dispatch
+with a required `ref` input. Separate checkouts keep the workflow's tooling and pinned oracle
 available when the target ref predates this workflow. The recorded census HEAD
 is the target checkout's actual HEAD. Inputs, outputs and mm-data stay under
 runner temp, outside that checkout.
@@ -91,8 +92,8 @@ for 30 days. `parity-scoreboard-rows` retains gzipped detailed rows and
 The completeness manifest and producer source receipt are retained for 30 days.
 
 The baseline is the latest successful main-push run of this workflow, excluding
-the current run, with a retained report artifact. Dispatches never become main
-baselines. Run and artifact lists are paginated. No retained baseline means
+the current run, with a retained report artifact. Dispatches and daily runs never
+become main baselines. Run and artifact lists are paginated. No retained baseline means
 `baseline: null`, with unavailable differences rather than invented zeros.
 API/download errors and mismatched artifact identities are errors.
 
