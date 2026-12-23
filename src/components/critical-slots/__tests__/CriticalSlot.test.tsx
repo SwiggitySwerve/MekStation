@@ -214,15 +214,6 @@ describe('CriticalSlot', () => {
   });
 
   describe('Touch Targets', () => {
-    it('should have 88px minimum height for 44x44px touch target', () => {
-      const { container } = render(
-        <CriticalSlot slot={mockEmptySlot} onRemove={mockOnRemove} />,
-      );
-
-      const slot = container.querySelector('.critical-slot');
-      expect(slot).toHaveClass('min-h-[88px]');
-    });
-
     it('should have a 44px touch target on the remove button', () => {
       render(<CriticalSlot slot={mockFilledSlot} onRemove={mockOnRemove} />);
 

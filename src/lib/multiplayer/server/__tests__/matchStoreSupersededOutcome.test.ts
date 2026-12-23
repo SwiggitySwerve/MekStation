@@ -1,6 +1,6 @@
 /**
  * A rewind that cuts the terminal command must take its combat result with
- * it, run against BOTH match stores (docs/audits/2026-12-18-tla-ts.md).
+ * it, run against BOTH match stores.
  *
  * The reproduction: the terminal command committed its events and its
  * combat result in one transaction, a GM rewind then superseded the tail

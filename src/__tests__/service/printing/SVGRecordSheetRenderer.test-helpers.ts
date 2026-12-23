@@ -505,6 +505,15 @@ describe('SVGRecordSheetRenderer', () => {
   });
 
   describe('Multi-Configuration Support', () => {
+    // Every armor point, front and rear, is drawn as one pip.
+    const drawnPips = () =>
+      (renderer.getSVGString().match(/<circle|<path/g) ?? []).length;
+    const armorPoints = (armor: IMechRecordSheetData['armor']) =>
+      armor.locations.reduce(
+        (sum, { current, rear }) => sum + current + (rear ?? 0),
+        0,
+      );
+
     describe('Quad Configuration', () => {
       it('should use quad pip group IDs', async () => {
         const mockSvg = createMockTemplate('quad');
@@ -519,7 +528,7 @@ describe('SVGRecordSheetRenderer', () => {
           createMockArmorData('quad');
         await renderer.fillArmorPips(armorData, 'quad');
 
-        // Verifies quad locations FLL, FRL, RLL, RRL are processed
+        expect(drawnPips()).toBe(armorPoints(armorData));
       });
     });
 
@@ -537,7 +546,7 @@ describe('SVGRecordSheetRenderer', () => {
           createMockArmorData('tripod');
         await renderer.fillArmorPips(armorData, 'tripod');
 
-        // Verifies CL location is processed
+        expect(drawnPips()).toBe(armorPoints(armorData));
       });
 
       it('should generate pips for center leg when armor allocated', async () => {
@@ -564,7 +573,7 @@ describe('SVGRecordSheetRenderer', () => {
 
         await renderer.fillArmorPips(armorData, 'tripod');
 
-        // Should not throw when processing center leg
+        expect(drawnPips()).toBe(armorPoints(armorData));
       });
     });
 
@@ -582,7 +591,7 @@ describe('SVGRecordSheetRenderer', () => {
           createMockArmorData('lam');
         await renderer.fillArmorPips(armorData, 'lam');
 
-        // LAM uses biped pip group IDs
+        expect(drawnPips()).toBe(armorPoints(armorData));
       });
     });
 
@@ -600,7 +609,7 @@ describe('SVGRecordSheetRenderer', () => {
           createMockArmorData('quadvee');
         await renderer.fillArmorPips(armorData, 'quadvee');
 
-        // QuadVee uses quad pip group IDs
+        expect(drawnPips()).toBe(armorPoints(armorData));
       });
     });
   });

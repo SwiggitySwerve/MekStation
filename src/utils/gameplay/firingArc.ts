@@ -20,7 +20,6 @@
  * same `FiringArc`. See `firingArcs.ts: determineArc` for the boundary math.
  *
  * @spec openspec/changes/wire-firing-arc-resolution/specs/firing-arc-calculation/spec.md
- * @spec openspec/changes/archive/2026-02-12-full-combat-parity/specs/firing-arc-calculation/spec.md
  */
 
 import { IHexCoordinate, Facing, FiringArc } from '@/types/gameplay';

@@ -223,6 +223,8 @@ function canPreserveCompactAttackPayload(
 export function enrichAttackDeclaredEventFromProjection(input: {
   readonly session: IGameSession;
   readonly appendedFromIndex: number;
+  /** The session the declaration was appended to; saves refolding its log. */
+  readonly before?: IGameSession;
   readonly attackerId: string;
   readonly targetId: string;
   readonly projection: ICombatRangeHex | undefined;
@@ -232,6 +234,7 @@ export function enrichAttackDeclaredEventFromProjection(input: {
   const {
     session,
     appendedFromIndex,
+    before,
     attackerId,
     targetId,
     projection,
@@ -332,6 +335,7 @@ export function enrichAttackDeclaredEventFromProjection(input: {
       session.id,
       events,
       session.currentState.rangedRules,
+      before,
     ),
   };
 }

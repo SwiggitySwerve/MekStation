@@ -2,10 +2,9 @@
  * Warm reconnect across a GM rewind: the same client, with its applied
  * history and pending orders intact, rejoins a hosted match.
  *
- * Fifteen cases from the 2026-12-18 TLA-ts audit
- * (docs/audits/2026-12-18-tla-ts.md). The client, host, GM rewind commit
+ * Fifteen cases found by model checking. The client, host, GM rewind commit
  * and both SQLite files are real; only the socket is in-process. Each
- * case asserts the desired outcome, so the five audit reproductions fail
+ * case asserts the desired outcome, so the five fault reproductions fail
  * until the protocol fix lands and the ten controls pass throughout:
  *
  * - an order never commits twice or on a superseded branch;

@@ -6,7 +6,7 @@
  * owner's `{ store, table, key, rowHash }`, browser records by their
  * snapshot location, key, path and proof.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 import type Database from 'better-sqlite3';

@@ -1,7 +1,6 @@
 /**
  * Phase 2.1 independent examples: hull-down to-hit modifier for a BattleMech
- * target (audit docs/audits/2026-12-12-mekstation-direction.md, "Where the
- * app and reference differ", hull-down bullet).
+ * target.
  *
  * Source: MegaMek goalPin 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * (config/reference-policy/derivation.json). No rulebook page was verified.

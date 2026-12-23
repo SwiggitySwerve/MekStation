@@ -1,17 +1,25 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const r = JSON.parse(
+import type {
+  BattleMechIndex,
+  BvValidationReport,
+} from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
+
+import { hasBvBreakdown } from './bv-analysis-helpers';
+
+const r: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
 const unitsDir = 'public/data/units/battlemechs';
-const index = JSON.parse(
+const index: BattleMechIndex = JSON.parse(
   fs.readFileSync(path.join(unitsDir, 'index.json'), 'utf8'),
 );
 
 // Filter to defensive-gap undercalculated units (offBV correct but defBV too low)
-const defGapUnits = r.allResults.filter((res: any) => {
-  if (res.percentDiff >= -1 || !res.breakdown) return false;
+const defGapUnits = r.allResults.filter(hasBvBreakdown).filter((res) => {
+  if (res.percentDiff >= -1) return false;
   const b = res.breakdown;
   const rawOff = b.offensiveBV / b.speedFactor;
   const expectedRawOff = b.weaponBV + b.ammoBV + res.tonnage;
@@ -44,12 +52,11 @@ interface GapAnalysis {
   cockpit: string;
 }
 
-function calcTotalArmor(a: any): number {
+function calcTotalArmor(a: UnitData['armor']['allocation']): number {
   let t = 0;
   for (const v of Object.values(a)) {
     if (typeof v === 'number') t += v;
-    else if (v && typeof v === 'object')
-      t += ((v as any).front || 0) + ((v as any).rear || 0);
+    else if (v && typeof v === 'object') t += (v.front || 0) + (v.rear || 0);
   }
   return t;
 }
@@ -58,10 +65,10 @@ const analyses: GapAnalysis[] = [];
 
 for (const res of defGapUnits) {
   const b = res.breakdown;
-  const entry = index.units.find((e: any) => e.id === res.unitId);
+  const entry = index.units.find((e) => e.id === res.unitId);
   if (!entry?.path || !b.defensiveFactor) continue;
   try {
-    const d = JSON.parse(
+    const d: UnitData = JSON.parse(
       fs.readFileSync(path.join(unitsDir, entry.path), 'utf8'),
     );
 

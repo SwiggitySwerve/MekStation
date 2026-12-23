@@ -125,7 +125,7 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       reason:
         'rewrites the declaration and refolds with deriveFoldedState (owned); F2 follow-up: build the declaration complete before append',
       shapes: [
-        '{...session,events,currentState:deriveFoldedState(session.id,events,session.currentState.rangedRules,),}',
+        '{...session,events,currentState:deriveFoldedState(session.id,events,session.currentState.rangedRules,before,),}',
       ],
     },
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack': {

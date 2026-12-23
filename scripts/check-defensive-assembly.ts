@@ -6,14 +6,24 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type {
+  BattleMechIndex,
+  BvValidationReport,
+} from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
+
+import { hasBvPercentDiff } from './bv-analysis-helpers';
+
 const reportPath = path.resolve(
   __dirname,
   '../validation-output/bv-validation-report.json',
 );
-const report = JSON.parse(fs.readFileSync(reportPath, 'utf-8'));
+const report: BvValidationReport = JSON.parse(
+  fs.readFileSync(reportPath, 'utf-8'),
+);
 
 const unitsDir = path.resolve(__dirname, '../public/data/units/battlemechs');
-const indexData = JSON.parse(
+const indexData: BattleMechIndex = JSON.parse(
   fs.readFileSync(path.join(unitsDir, 'index.json'), 'utf-8'),
 );
 const unitPathMap = new Map<string, string>();
@@ -57,9 +67,6 @@ const missingEquipCounts: Record<string, { count: number; units: string[] }> = {
   'screen-launcher': { count: 0, units: [] },
 };
 
-// Also track all unrecognized equipment in crit slots to find anything we're totally missing
-const unknownEquip = new Map<string, number>();
-
 let totalAnalyzed = 0;
 for (const valUnit of report.allResults) {
   const unitPath = unitPathMap.get(valUnit.unitId);
@@ -67,7 +74,7 @@ for (const valUnit of report.allResults) {
   totalAnalyzed++;
 
   try {
-    const unit = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
+    const unit: UnitData = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
     if (!unit.criticalSlots) continue;
 
     for (const [, slots] of Object.entries(unit.criticalSlots)) {
@@ -136,7 +143,7 @@ for (const valUnit of report.allResults) {
         }
       }
     }
-  } catch (e) {
+  } catch {
     /* skip */
   }
 }
@@ -185,9 +192,9 @@ for (const valUnit of report.allResults) {
   const unitPath = unitPathMap.get(valUnit.unitId);
   if (!unitPath || !fs.existsSync(unitPath)) continue;
   try {
-    const unit = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
+    const unit: UnitData = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
     if (!unit.criticalSlots) continue;
-    for (const slots of Object.values(unit.criticalSlots) as any[]) {
+    for (const slots of Object.values(unit.criticalSlots)) {
       if (!Array.isArray(slots)) continue;
       for (const slot of slots) {
         if (!slot || typeof slot !== 'string') continue;
@@ -217,8 +224,9 @@ console.log('\n--- 6. Tracing Defensive BV for Undercalculated Units ---\n');
 
 // Pick units with simple configurations (no special equipment) to isolate defensive gap
 const simpleUnder = report.allResults
+  .filter(hasBvPercentDiff)
   .filter(
-    (u: any) =>
+    (u) =>
       u.percentDiff < -1.5 &&
       u.percentDiff > -4 &&
       (u.breakdown?.defensiveEquipBV ?? 0) === 0 &&
@@ -234,16 +242,15 @@ for (const valUnit of simpleUnder.slice(0, 8)) {
   const unitPath = unitPathMap.get(valUnit.unitId);
   if (!unitPath || !fs.existsSync(unitPath)) continue;
   try {
-    const unit = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
+    const unit: UnitData = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
 
     // Compute expected defensive BV components
-    const totalArmor = Object.values(unit.armor?.allocation || {}).reduce(
-      (sum: number, v: any) => {
-        if (typeof v === 'number') return sum + v;
-        return sum + (v.front || 0) + (v.rear || 0);
-      },
-      0,
-    ) as number;
+    const totalArmor = Object.values(
+      unit.armor?.allocation || {},
+    ).reduce<number>((sum, v) => {
+      if (typeof v === 'number') return sum + v;
+      return sum + (v.front || 0) + (v.rear || 0);
+    }, 0);
 
     // Standard structure points by tonnage
     const structureByTonnage: Record<number, number> = {
@@ -298,7 +305,7 @@ for (const valUnit of simpleUnder.slice(0, 8)) {
       `  Walk: ${unit.movement?.walk}, Jump: ${unit.movement?.jump || 0}`,
     );
     console.log('');
-  } catch (e) {
+  } catch {
     /* skip */
   }
 }
@@ -307,15 +314,10 @@ for (const valUnit of simpleUnder.slice(0, 8)) {
 console.log('--- 7. Defensive BV vs Offensive BV Split Analysis ---\n');
 
 // For ALL undercalculated units, check if the gap is consistently in the defensive portion
-let defGapCount = 0;
-let offGapCount = 0;
-let bothGapCount = 0;
-let analyzedForSplit = 0;
-
 // We can't directly see MegaMek's def/off split, but we can check our percentages
-const undercalcUnits = report.allResults.filter(
-  (u: any) => u.percentDiff < -1.5 && u.percentDiff > -5,
-);
+const undercalcUnits = report.allResults
+  .filter(hasBvPercentDiff)
+  .filter((u) => u.percentDiff < -1.5 && u.percentDiff > -5);
 console.log(
   `Undercalculated units in -1.5% to -5% range: ${undercalcUnits.length}`,
 );
@@ -326,7 +328,7 @@ for (const valUnit of undercalcUnits) {
   const unitPath = unitPathMap.get(valUnit.unitId);
   if (!unitPath || !fs.existsSync(unitPath)) continue;
   try {
-    const unit = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
+    const unit: UnitData = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
     if (!unit.criticalSlots) continue;
 
     const equipSet = new Set<string>();

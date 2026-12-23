@@ -2,7 +2,7 @@
  * The rewind owner reads an activated branch path from an explicit campaign
  * read handle, and its defaults still read the global service. Stores are
  * rewound by the production transaction (`rewoundHistoryStores`).
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 import Database from 'better-sqlite3';

@@ -1,8 +1,7 @@
 /**
  * applyCriticalHitResolved — per-location actuator replay tests
  *
- * Restored per audit `docs/audits/2026-06-09-full-codebase-review.md`
- * finding A-6: the event-sourced replay path must mirror
+ * The event-sourced replay path must mirror
  * `applyActuatorHit`'s per-location actuator bookkeeping so store-fed
  * readers see `componentDamage.actuatorsByLocation` in live and replay
  * flows. Consumers: hull-down entry/exit pricing

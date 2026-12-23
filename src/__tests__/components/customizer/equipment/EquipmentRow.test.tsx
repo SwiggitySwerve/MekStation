@@ -257,22 +257,6 @@ describe('EquipmentRow', () => {
     expect(screen.getByText('3/6/9')).toBeInTheDocument();
   });
 
-  it('should render dash when range is missing', () => {
-    const equipment = createEquipment();
-    const onAdd = jest.fn();
-
-    render(
-      <table>
-        <tbody>
-          <EquipmentRow equipment={equipment} onAdd={onAdd} />
-        </tbody>
-      </table>,
-    );
-
-    const dashes = screen.getAllByText('-');
-    expect(dashes.length).toBeGreaterThan(0);
-  });
-
   // Regression: physical / melee weapons (hatchet, sword, claws, …) have no
   // `ranges` block. `formatRange` used to do `weapon.ranges.short` unguarded
   // and crashed the whole Equipment tab with

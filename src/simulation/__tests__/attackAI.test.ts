@@ -467,9 +467,7 @@ describe('AttackAI', () => {
         });
 
         expect(() => {
-          const weapons = attackAI.selectWeapons(attacker, target);
-          // Any non-negative-length result is fine; what matters is no crash.
-          expect(weapons.length).toBeGreaterThanOrEqual(0);
+          attackAI.selectWeapons(attacker, target);
         }).not.toThrow();
       }
     });

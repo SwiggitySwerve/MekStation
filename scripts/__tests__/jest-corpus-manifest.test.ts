@@ -4,15 +4,14 @@ import * as path from 'node:path';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const manifest = require('../../config/jest/corpus-suites') as {
   corpusSuites: string[];
-  roadmapSuites: string[];
   toIgnorePattern: (file: string) => string;
   toTestMatch: (file: string) => string;
 };
 
 const repoRoot = path.resolve(__dirname, '../..');
 
-describe('jest corpus/roadmap split manifest', () => {
-  const all = [...manifest.corpusSuites, ...manifest.roadmapSuites];
+describe('jest corpus split manifest', () => {
+  const all = manifest.corpusSuites;
 
   it('lists only test files that exist, so a rename cannot silently un-split a suite', () => {
     const missing = all.filter(
@@ -21,7 +20,7 @@ describe('jest corpus/roadmap split manifest', () => {
     expect(missing).toEqual([]);
   });
 
-  it('lists each suite once and keeps corpus and roadmap disjoint', () => {
+  it('lists each suite once', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 

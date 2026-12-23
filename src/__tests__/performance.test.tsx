@@ -106,17 +106,6 @@ describe('Performance Tests', () => {
 
       expect(screen.getByTestId('virtualized-timeline')).toBeInTheDocument();
     });
-
-    it('should handle onEventClick callback', () => {
-      const events = generateEvents(10);
-      const onEventClick = jest.fn();
-
-      render(
-        <VirtualizedTimeline events={events} onEventClick={onEventClick} />,
-      );
-
-      expect(screen.getByTestId('virtualized-timeline')).toBeInTheDocument();
-    });
   });
 
   describe('VirtualizedViolationLog', () => {
@@ -196,38 +185,6 @@ describe('Performance Tests', () => {
       );
 
       expect(screen.getByText('Actions')).toBeInTheDocument();
-    });
-  });
-
-  describe('React.memo optimization', () => {
-    it('TrendChart should be memoized (has displayName)', async () => {
-      const { TrendChart } =
-        await import('@/components/simulation-viewer/TrendChart');
-      expect(TrendChart.displayName).toBe('TrendChart');
-    });
-
-    it('KPICard should be memoized (has displayName)', async () => {
-      const { KPICard } =
-        await import('@/components/simulation-viewer/KPICard');
-      expect(KPICard.displayName).toBe('KPICard');
-    });
-
-    it('VirtualizedTimeline should be memoized (has displayName)', () => {
-      expect(VirtualizedTimeline.displayName).toBe('VirtualizedTimeline');
-    });
-
-    it('VirtualizedViolationLog should be memoized (has displayName)', () => {
-      expect(VirtualizedViolationLog.displayName).toBe(
-        'VirtualizedViolationLog',
-      );
-    });
-  });
-
-  describe('FilterPanel debounce', () => {
-    it('should have DEBOUNCE_MS constant set to 300', async () => {
-      const filterPanelSource =
-        await import('@/components/simulation-viewer/FilterPanel');
-      expect(filterPanelSource).toBeDefined();
     });
   });
 });

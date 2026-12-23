@@ -88,17 +88,18 @@ describe('SwarmSideConfigSchema', () => {
     // distinct CLI inputs that map to two different schema fields. The CLI
     // parser writes one or the other into the per-side config; the schema
     // must accept the full value set for both axes independently.
-    it('accepts all pilotStrategy values (--pilots flag axis)', () => {
-      for (const strategy of ['vault', 'template']) {
-        const result = SwarmSideConfigSchema.safeParse({
-          ...VALID_SIDE,
-          pilotStrategy: strategy,
-        });
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.pilotStrategy).toBe(strategy);
-        }
-      }
+    it('accepts the template pilot strategy (--pilots flag axis)', () => {
+      const result = SwarmSideConfigSchema.parse({
+        ...VALID_SIDE,
+        pilotStrategy: 'template',
+      });
+      expect(result.pilotStrategy).toBe('template');
+    });
+
+    it('rejects vault: the runner has no pilot vault to sample', () => {
+      expect(() =>
+        SwarmSideConfigSchema.parse({ ...VALID_SIDE, pilotStrategy: 'vault' }),
+      ).toThrow(/must be template/);
     });
 
     it('rejects invalid pilotStrategy values (--pilots flag axis)', () => {
@@ -121,12 +122,12 @@ describe('SwarmSideConfigSchema', () => {
       // Setting one should not constrain the other; both can be set together.
       const result = SwarmSideConfigSchema.safeParse({
         ...VALID_SIDE,
-        pilotStrategy: 'vault',
+        pilotStrategy: 'template',
         pilotSkillBand: 'elite',
       });
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.data.pilotStrategy).toBe('vault');
+        expect(result.data.pilotStrategy).toBe('template');
         expect(result.data.pilotSkillBand).toBe('elite');
       }
     });
@@ -147,6 +148,15 @@ describe('SwarmSideConfigSchema', () => {
       });
       expect(result.success).toBe(true);
     });
+
+    it.each(['abc', '', '30500', '3050.5'])(
+      'rejects era %j, which is not a year',
+      (era) => {
+        expect(() =>
+          SwarmSideConfigSchema.parse({ ...VALID_SIDE, era }),
+        ).toThrow(/4-digit year/);
+      },
+    );
 
     it('accepts optional techBase IS/Clan/Mixed', () => {
       for (const tb of ['IS', 'Clan', 'Mixed']) {

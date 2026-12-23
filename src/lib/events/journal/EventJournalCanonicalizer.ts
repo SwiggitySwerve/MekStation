@@ -56,7 +56,43 @@ function assertValidUnicode(value: string): void {
 function compareUtf16(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
-function canonicalize(value: unknown, ancestors: Set<object>): string {
+/** A string JSON writes as itself: no quote, backslash, control or surrogate. */
+const PLAIN_STRING = /^[ !#-[\]-\ud7ff\ue000-\uffff]*$/;
+
+function canonicalizeString(value: string): string {
+  if (PLAIN_STRING.test(value)) return `"${value}"`;
+  assertValidUnicode(value);
+  return JSON.stringify(value);
+}
+
+/** Only plain JSON objects whose every own key is an enumerable string. */
+function assertPlainObject(value: object, enumerableKeyCount: number): void {
+  const prototype = Object.getPrototypeOf(value) as object | null;
+  if (prototype !== Object.prototype && prototype !== null) {
+    fail('unsupported-value', 'JCS input must contain plain JSON objects');
+  }
+  if (Reflect.ownKeys(value).length === enumerableKeyCount) return;
+  if (Object.getOwnPropertySymbols(value).length > 0) {
+    fail('unsupported-value', 'JCS cannot represent symbol properties');
+  }
+  fail('unsupported-value', 'JCS cannot represent hidden properties');
+}
+
+function readDataProperty(value: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+  if (!descriptor || !('value' in descriptor)) {
+    fail('unsupported-value', 'JCS cannot represent accessor properties');
+  }
+  return descriptor.value;
+}
+
+/**
+ * The one writer of canonical text. `ancestors` is the path of open objects;
+ * it is null for a value JSON.parse returned, which cannot hold a cycle, a
+ * hole, a hidden, symbol or accessor property or a foreign prototype, so only
+ * its strings and numbers are checked.
+ */
+function canonicalize(value: unknown, ancestors: object[] | null): string {
   if (value === null) return 'null';
 
   switch (typeof value) {
@@ -66,62 +102,73 @@ function canonicalize(value: unknown, ancestors: Set<object>): string {
       if (!Number.isFinite(value)) {
         fail('non-finite-number', 'JCS supports only finite numbers');
       }
-      return JSON.stringify(value);
+      return String(value);
     case 'string':
-      assertValidUnicode(value);
-      return JSON.stringify(value);
+      return canonicalizeString(value);
     case 'object':
       break;
     default:
       fail('unsupported-value', `JCS cannot represent ${typeof value}`);
   }
 
-  if (ancestors.has(value)) {
+  if (ancestors?.includes(value)) {
     fail('circular-reference', 'JCS cannot represent circular references');
   }
-  ancestors.add(value);
+  ancestors?.push(value);
+  const text = Array.isArray(value)
+    ? canonicalizeArray(value, ancestors)
+    : canonicalizeObject(value, ancestors);
+  ancestors?.pop();
+  return text;
+}
 
-  try {
-    if (Array.isArray(value)) {
-      const items: string[] = [];
-      for (let index = 0; index < value.length; index += 1) {
-        if (!Object.hasOwn(value, index)) {
-          fail('sparse-array', 'JCS cannot represent sparse arrays');
-        }
-        items.push(canonicalize(value[index], ancestors));
-      }
-      return `[${items.join(',')}]`;
+function canonicalizeArray(
+  value: readonly unknown[],
+  ancestors: object[] | null,
+): string {
+  let text = '[';
+  for (let index = 0; index < value.length; index += 1) {
+    if (ancestors && !Object.hasOwn(value, index)) {
+      fail('sparse-array', 'JCS cannot represent sparse arrays');
     }
-
-    const prototype = Object.getPrototypeOf(value) as object | null;
-    if (prototype !== Object.prototype && prototype !== null) {
-      fail('unsupported-value', 'JCS input must contain plain JSON objects');
-    }
-    if (Object.getOwnPropertySymbols(value).length > 0) {
-      fail('unsupported-value', 'JCS cannot represent symbol properties');
-    }
-
-    const enumerableKeys = Object.keys(value);
-    if (Object.getOwnPropertyNames(value).length !== enumerableKeys.length) {
-      fail('unsupported-value', 'JCS cannot represent hidden properties');
-    }
-
-    const properties = enumerableKeys.sort(compareUtf16).map((key) => {
-      assertValidUnicode(key);
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-      if (!descriptor || !('value' in descriptor)) {
-        fail('unsupported-value', 'JCS cannot represent accessor properties');
-      }
-      return `${JSON.stringify(key)}:${canonicalize(descriptor.value, ancestors)}`;
-    });
-    return `{${properties.join(',')}}`;
-  } finally {
-    ancestors.delete(value);
+    if (index > 0) text += ',';
+    text += canonicalize(value[index], ancestors);
   }
+  return `${text}]`;
+}
+
+function canonicalizeObject(value: object, ancestors: object[] | null): string {
+  // The default sort compares UTF-16 code units, the order JCS requires.
+  const keys = Object.keys(value);
+  if (ancestors) assertPlainObject(value, keys.length);
+  keys.sort();
+  let text = '{';
+  for (let index = 0; index < keys.length; index += 1) {
+    const key = keys[index];
+    if (index > 0) text += ',';
+    text += canonicalizeString(key);
+    text += ':';
+    text += canonicalize(
+      ancestors
+        ? readDataProperty(value, key)
+        : (value as Record<string, unknown>)[key],
+      ancestors,
+    );
+  }
+  return `${text}}`;
 }
 
 export function canonicalizeJsonV1(value: unknown): string {
-  return canonicalize(value, new Set<object>());
+  return canonicalize(value, []);
+}
+
+/**
+ * `canonicalizeJsonV1` for a value that JSON.parse returned and nothing has
+ * changed since: the same text and the same refusals, without the checks such
+ * a value cannot fail. Any other value must go through `canonicalizeJsonV1`.
+ */
+export function canonicalizeParsedJsonV1(value: unknown): string {
+  return canonicalize(value, null);
 }
 
 function assertString(value: unknown, field: string): asserts value is string {

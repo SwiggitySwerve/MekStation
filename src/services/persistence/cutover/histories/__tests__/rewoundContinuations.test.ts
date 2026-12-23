@@ -5,7 +5,7 @@
  * to it, every cut tail equal to its superseded rows, and no live receipt
  * past the head. The recovery owners then give the verdict a restart would
  * give. Each negative changes one copied row.
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 import Database from 'better-sqlite3';

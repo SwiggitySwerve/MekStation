@@ -189,7 +189,7 @@ test('ignores test files and imports that leave the source roots', () => {
 test('follows `@/` through the fallback roots, after a move', () => {
   const { 'src/engine': _moved, ...paths } = map.paths;
   const moved = {
-    [MAP]: JSON.stringify({ ...map, paths }),
+    ...remap({ paths, changes: ['paths src/engine: engine -> web'] }),
     'src/engine/rules.ts': null,
     'packages/engine/src/engine/rules.ts': 'export const rules = 1;\n',
   };
@@ -352,6 +352,65 @@ test('--write drops a fixed entry and cannot add one', () => {
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /src\/engine\/worse\.ts:1: engine -> web/);
   assert.equal(fs.readFileSync(path.join(root, EXCEPTIONS), 'utf8'), '[]\n');
+});
+
+const loose = { 'src/engine/loose.ts': 'export const loose = 1;\n' };
+const remap = (edit) => ({ [MAP]: JSON.stringify({ ...map, ...edit }) });
+const asWeb = { paths: { ...map.paths, 'src/engine/loose.ts': 'web' } };
+const engineMayUseWeb = { mayImport: { ...map.mayImport, engine: ['web'] } };
+
+test('fails on a file the branch moves to another package', () => {
+  fails(
+    remap(asWeb),
+    [
+      /map change: paths src\/engine\/loose\.ts: engine -> web/,
+      /packages\.json: the map differs from main\./,
+      /"changes": \["paths src\/engine\/loose\.ts: engine -> web"\]/,
+    ],
+    loose,
+  );
+});
+
+test('fails on a newly allowed import direction', () => {
+  fails(remap(engineMayUseWeb), [
+    /map change: mayImport engine: \(nothing\) -> web/,
+  ]);
+});
+
+test('fails when a package stops being finished', () => {
+  fails(remap({}), [/map change: finished: engine -> \(nothing\)/], {
+    ...remap({ finished: ['engine'] }),
+  });
+});
+
+test('passes, and still prints, a change the map states', () => {
+  const output = passes(
+    remap({
+      ...asWeb,
+      changes: ['paths src/engine/loose.ts: engine -> web'],
+    }),
+    loose,
+  );
+  assert.match(
+    output,
+    /map change: paths src\/engine\/loose\.ts: engine -> web/,
+  );
+});
+
+test("fails when the statement is main's earlier one, or covers only part", () => {
+  const changes = ['mayImport play: (nothing) -> engine'];
+  const main = { ...remap({ changes }), ...loose };
+  passes({}, main);
+  fails(remap({ ...asWeb, changes }), [/the map differs from main/], main);
+  fails(
+    remap({
+      ...asWeb,
+      ...engineMayUseWeb,
+      changes: ['mayImport engine: (nothing) -> web'],
+    }),
+    [/the map differs from main/],
+    main,
+  );
 });
 
 test('refuses to pass when it cannot read main', () => {

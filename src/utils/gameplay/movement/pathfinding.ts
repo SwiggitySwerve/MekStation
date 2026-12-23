@@ -51,87 +51,127 @@ type FindPathArgs =
     ];
 
 /**
- * Step pricing for searches from one start hex over one unchanged grid.
- * `findPath` prices each step afresh; a projection that runs many searches
- * from the same start shares one memoised space (`createPathSearchSpace`).
+ * One hex of a search space. A space holds one object per hex, so searches
+ * compare hexes by identity and read neighbours without building keys.
  */
-export interface IPathSearchSpace {
-  readonly grid: IHexGrid;
-  readonly start: IHexCoordinate;
-  readonly movementType: UnitMovementType;
-  /** `getHexMovementCost` for entering `to`, the `direction`-th neighbour of `from`. */
-  stepCost(
-    from: IHexCoordinate,
-    fromKey: string,
-    direction: number,
-    to: IHexCoordinate,
-    isFirstStep: boolean,
-  ): number;
+class SearchHex {
+  /** By direction; filled when a search first expands this hex. */
+  neighbours: readonly SearchHex[] | null = null;
+  /** Entry prices by direction, for the move's first step and for later ones. */
+  firstStepCosts: Float64Array | null = null;
+  laterStepCosts: Float64Array | null = null;
+  /** `classifyNeighbourEntry` without and with the road-surface option. */
+  entry: NeighbourEntry | null = null;
+  roadEntry: NeighbourEntry | null = null;
+
+  // The A* that last touched this hex, and what it knows about it.
+  search = 0;
+  closed = false;
+  g = 0;
+  h = 0;
+  seq = 0;
+  parent: SearchHex | null = null;
+
+  constructor(
+    readonly coord: IHexCoordinate,
+    readonly key: string,
+  ) {}
 }
 
 /**
- * A search space whose step prices are computed once per (from hex,
- * direction, first step) and reused by every later search. The grid, start,
- * movement type and context must not change while the space is in use.
+ * Hexes, entry rules and step prices for searches from one start hex. Each is
+ * worked out once and reused by every later search in the space, so the grid,
+ * start, movement type and context must not change while it is in use.
  */
+class PathSearchSpace {
+  readonly startHex: SearchHex;
+  /** How many A* searches ran here; `SearchHex.search` names one of them. */
+  searches = 0;
+  private readonly hexes = new Map<string, SearchHex>();
+
+  constructor(
+    readonly grid: IHexGrid,
+    readonly start: IHexCoordinate,
+    readonly movementType: UnitMovementType,
+    private readonly context: IMovementCostContext,
+    private readonly startsMove: boolean,
+  ) {
+    this.startHex = this.hexAt(start);
+  }
+
+  /** The space's hex at `coord`, on the grid or not. */
+  hexAt(coord: IHexCoordinate): SearchHex {
+    const key = coordToKey(coord);
+    let hex = this.hexes.get(key);
+    if (!hex) {
+      hex = new SearchHex(coord, key);
+      this.hexes.set(key, hex);
+    }
+    return hex;
+  }
+
+  /** The six neighbours of `hex`, by direction. */
+  neighboursOf(hex: SearchHex): readonly SearchHex[] {
+    return (hex.neighbours ??= hexNeighbors(hex.coord).map((coord) =>
+      this.hexAt(coord),
+    ));
+  }
+
+  /** `classifyNeighbourEntry` for `hex`. */
+  entryOf(hex: SearchHex, options: IFindPathOptions): NeighbourEntry {
+    if (options.requirePavementRoadBonusSurface) {
+      return (hex.roadEntry ??= this.classify(hex, options));
+    }
+    return (hex.entry ??= this.classify(hex, options));
+  }
+
+  /** `getHexMovementCost` for the step from `hex` in `direction`; never NaN. */
+  stepCost(hex: SearchHex, direction: number, isFirstStep: boolean): number {
+    const first = effectiveStepIsFirst(
+      this.context,
+      this.startsMove && isFirstStep,
+    );
+    const costs = first
+      ? (hex.firstStepCosts ??= new Float64Array(6).fill(NaN))
+      : (hex.laterStepCosts ??= new Float64Array(6).fill(NaN));
+    let cost = costs[direction];
+    if (Number.isNaN(cost)) {
+      cost = getHexMovementCost(
+        this.grid,
+        this.neighboursOf(hex)[direction].coord,
+        this.movementType,
+        hex.coord,
+        movementCostContextForStep(this.context, first),
+      );
+      // A NaN price becomes Infinity: both fail the finiteness guard, and
+      // every call, first or memoised, returns the same stored value.
+      if (Number.isNaN(cost)) cost = Infinity;
+      costs[direction] = cost;
+    }
+    return cost;
+  }
+
+  private classify(hex: SearchHex, options: IFindPathOptions): NeighbourEntry {
+    return classifyNeighbourEntry(
+      this.grid,
+      hex.coord,
+      this.movementType,
+      options,
+    );
+  }
+}
+
+export type { PathSearchSpace as IPathSearchSpace, SearchHex as ISearchHex };
+
+/** `startsMove` is `calculatePathMovementCost`'s: false continues a move. */
 export function createPathSearchSpace(
   grid: IHexGrid,
   start: IHexCoordinate,
   movementType: UnitMovementType,
   context: IMovementCostContext,
-): IPathSearchSpace {
-  const prices = new Map<string, Float64Array>();
-  return {
-    grid,
-    start,
-    movementType,
-    stepCost(from, fromKey, direction, to, isFirstStep) {
-      const effectiveFirstStep = effectiveStepIsFirst(context, isFirstStep);
-      const priceKey = effectiveFirstStep ? `${fromKey}!` : fromKey;
-      let row = prices.get(priceKey);
-      if (!row) {
-        row = new Float64Array(6).fill(NaN);
-        prices.set(priceKey, row);
-      }
-      let cost = row[direction];
-      if (Number.isNaN(cost)) {
-        cost = getHexMovementCost(
-          grid,
-          to,
-          movementType,
-          from,
-          movementCostContextForStep(context, effectiveFirstStep),
-        );
-        // A NaN price becomes Infinity: both fail the finiteness guard, and
-        // every call, first or memoised, returns the same stored value.
-        if (Number.isNaN(cost)) cost = Infinity;
-        row[direction] = cost;
-      }
-      return cost;
-    },
-  };
-}
-
-function uncachedPathSearchSpace(
-  grid: IHexGrid,
-  start: IHexCoordinate,
-  movementType: UnitMovementType,
-  context: IMovementCostContext,
-  startsMove: boolean,
-): IPathSearchSpace {
-  return {
-    grid,
-    start,
-    movementType,
-    stepCost: (from, _fromKey, _direction, to, isFirstStep) =>
-      getHexMovementCost(
-        grid,
-        to,
-        movementType,
-        from,
-        movementCostContextForStep(context, startsMove && isFirstStep),
-      ),
-  };
+  startsMove = true,
+): PathSearchSpace {
+  return new PathSearchSpace(grid, start, movementType, context, startsMove);
 }
 
 /**
@@ -153,24 +193,25 @@ export function findPath(
   } = normalizeFindPathRequest(args);
 
   return findPathInSearchSpace(
-    uncachedPathSearchSpace(grid, start, movementType, context, startsMove),
+    createPathSearchSpace(grid, start, movementType, context, startsMove),
     end,
     maxCost,
     options,
   );
 }
 
-interface IOpenNode {
-  readonly key: string;
-  readonly coord: IHexCoordinate;
-  readonly g: number;
+/** A heap entry: `seq` is the order in which its hex first entered the open set. */
+export interface IOpenNode {
   readonly f: number;
-  readonly parent: string | null;
-  /** Order in which the key first entered the open set; kept on decrease-key. */
   readonly seq: number;
 }
 
+interface IOpenHex extends IOpenNode {
+  readonly hex: SearchHex;
+}
+
 interface IFloodNode extends IOpenNode {
+  readonly hex: SearchHex;
   /** The hex may only end a path (`classifyNeighbourEntry`), so it is not expanded. */
   readonly endOnly: boolean;
 }
@@ -210,131 +251,98 @@ export function classifyNeighbourEntry(
 }
 
 /**
- * Cost of the cheapest route so far to `neighbor` through `from`, or NaN when
- * the step has no finite price or the total exceeds `maxCost`. The first step
- * is the step out of the start, the only node without a parent.
+ * Cost `g` plus the step from `from` in `direction`, or NaN when the step has
+ * no finite price or the total exceeds `maxCost`.
  */
 function enteredCost(
-  space: IPathSearchSpace,
-  from: IOpenNode,
+  space: PathSearchSpace,
+  from: SearchHex,
+  g: number,
   direction: number,
-  neighbor: IHexCoordinate,
   maxCost: number,
 ): number {
-  const moveCost = space.stepCost(
-    from.coord,
-    from.key,
-    direction,
-    neighbor,
-    from.parent === null,
-  );
+  // Only the start has no predecessor, and no search enters it again.
+  const moveCost = space.stepCost(from, direction, from === space.startHex);
   if (!Number.isFinite(moveCost)) return NaN;
-  const tentativeG = from.g + moveCost;
+  const tentativeG = g + moveCost;
   return tentativeG > maxCost ? NaN : tentativeG;
 }
 
-/**
- * A* over a search space. The open set is a binary heap ordered by
- * (f, seq): `seq` is the order in which a hex first entered the open set and
- * survives a decrease-key. That is the tie-break of the previous linear scan,
- * which took the first lowest-f entry in Map insertion order (re-setting an
- * existing Map key keeps its position). Stale heap entries are skipped.
- */
+/** The path of `findRouteInSearchSpace`, or null if no path exists. */
 export function findPathInSearchSpace(
-  space: IPathSearchSpace,
+  space: PathSearchSpace,
   end: IHexCoordinate,
   maxCost: number = Infinity,
   options: IFindPathOptions = {},
 ): readonly IHexCoordinate[] | null {
+  return findRouteInSearchSpace(space, end, maxCost, options)?.path ?? null;
+}
+
+/**
+ * A* over a search space: the path and the sum of its step prices. The open
+ * set is a binary heap ordered by (f, seq): `seq` is the order in which a hex
+ * first entered the open set and survives a decrease-key. That is the
+ * tie-break of the previous linear scan, which took the first lowest-f entry
+ * in Map insertion order (re-setting an existing Map key keeps its position).
+ * Stale heap entries are skipped.
+ */
+export function findRouteInSearchSpace(
+  space: PathSearchSpace,
+  end: IHexCoordinate,
+  maxCost: number = Infinity,
+  options: IFindPathOptions = {},
+): { readonly path: readonly IHexCoordinate[]; readonly cost: number } | null {
   const { grid, start, movementType } = space;
-  if (hexEquals(start, end)) {
-    return [start];
-  }
+  if (hexEquals(start, end)) return { path: [start], cost: 0 };
 
   if (!canLeaveMovementHex(grid, start, movementType)) return null;
   if (grid.movementOccupancy && !canEndMovementAt(grid, end, movementType))
     return null;
-  const openSet = new Map<string, IOpenNode>();
-  const closedSet = new Map<string, IOpenNode>();
-  const heap = new OpenNodeHeap<IOpenNode>();
+  const search = ++space.searches;
+  const endHex = space.hexAt(end);
+  const heap = new OpenNodeHeap<IOpenHex>();
   let nextSeq = 0;
-
-  const startKey = coordToKey(start);
-  const startNode: IOpenNode = {
-    key: startKey,
-    coord: start,
-    g: 0,
-    f: hexDistance(start, end),
-    parent: null,
-    seq: nextSeq++,
+  const open = (hex: SearchHex, g: number, parent: SearchHex | null): void => {
+    if (hex.search !== search) {
+      hex.search = search;
+      hex.closed = false;
+      hex.h = hexDistance(hex.coord, end);
+      hex.seq = nextSeq++;
+    }
+    hex.g = g;
+    hex.parent = parent;
+    heap.push({ hex, f: g + hex.h, seq: hex.seq });
   };
-  openSet.set(startKey, startNode);
-  heap.push(startNode);
+  open(space.startHex, 0, null);
 
   while (heap.size > 0) {
-    const current = heap.pop();
-    if (openSet.get(current.key) !== current) continue;
+    const { hex: current, f } = heap.pop();
+    if (current.closed) continue;
     // The linear scan only selected an entry with f < Infinity.
-    if (!(current.f < Infinity)) break;
+    if (!(f < Infinity)) break;
+    current.closed = true;
 
-    const currentKey = current.key;
-    openSet.delete(currentKey);
-    closedSet.set(currentKey, current);
-
-    if (hexEquals(current.coord, end)) {
+    if (current === endHex) {
       const path: IHexCoordinate[] = [];
-      let nodeKey: string | null = currentKey;
-
-      while (nodeKey !== null) {
-        const node = closedSet.get(nodeKey);
-        if (!node) break;
-        path.unshift(node.coord);
-        nodeKey = node.parent;
+      for (let hex: SearchHex | null = current; hex; hex = hex.parent) {
+        path.push(hex.coord);
       }
-
-      return path;
+      return { path: path.reverse(), cost: current.g };
     }
 
-    const neighbors = hexNeighbors(current.coord);
+    const neighbours = space.neighboursOf(current);
+    for (let direction = 0; direction < neighbours.length; direction++) {
+      const neighbour = neighbours[direction];
+      const seen = neighbour.search === search;
+      if (seen && neighbour.closed) continue;
 
-    for (let direction = 0; direction < neighbors.length; direction++) {
-      const neighbor = neighbors[direction];
-      const neighborKey = coordToKey(neighbor);
-
-      if (closedSet.has(neighborKey)) continue;
-
-      const entry = classifyNeighbourEntry(
-        grid,
-        neighbor,
-        movementType,
-        options,
-      );
+      const entry = space.entryOf(neighbour, options);
       if (entry === 'blocked') continue;
-      if (entry === 'endOnly' && !hexEquals(neighbor, end)) continue;
+      if (entry === 'endOnly' && neighbour !== endHex) continue;
 
-      const tentativeG = enteredCost(
-        space,
-        current,
-        direction,
-        neighbor,
-        maxCost,
-      );
-      if (Number.isNaN(tentativeG)) continue;
-
-      const existingNode = openSet.get(neighborKey);
-
-      if (!existingNode || tentativeG < existingNode.g) {
-        const node: IOpenNode = {
-          key: neighborKey,
-          coord: neighbor,
-          g: tentativeG,
-          f: tentativeG + hexDistance(neighbor, end),
-          parent: currentKey,
-          seq: existingNode ? existingNode.seq : nextSeq++,
-        };
-        openSet.set(neighborKey, node);
-        heap.push(node);
-      }
+      const g = enteredCost(space, current, current.g, direction, maxCost);
+      if (Number.isNaN(g)) continue;
+      if (!seen || g < neighbour.g) open(neighbour, g, current);
     }
   }
 
@@ -349,72 +357,49 @@ export function findPathInSearchSpace(
  * Step prices are at least 1, so this is plain Dijkstra.
  */
 export function floodSearchSpace(
-  space: IPathSearchSpace,
+  space: PathSearchSpace,
   maxCost: number,
   options: IFindPathOptions = {},
 ): ReadonlyMap<string, number> {
-  const { grid, start, movementType } = space;
-  const best = new Map<string, IFloodNode>();
+  const { grid, start, startHex, movementType } = space;
   const settled = new Map<string, number>();
+  if (!canLeaveMovementHex(grid, start, movementType))
+    return settled.set(startHex.key, 0);
+
+  const best = new Map<SearchHex, IFloodNode>();
   const transitOnly = new Set<string>();
   const heap = new OpenNodeHeap<IFloodNode>();
-  const startKey = coordToKey(start);
-  let nextSeq = 0;
-  const startNode: IFloodNode = {
-    key: startKey,
-    coord: start,
-    g: 0,
-    f: 0,
-    parent: null,
-    seq: nextSeq++,
-    endOnly: false,
-  };
-  if (!canLeaveMovementHex(grid, start, movementType))
-    return settled.set(startKey, 0);
-  best.set(startKey, startNode);
+  const startNode = { hex: startHex, f: 0, seq: 0, endOnly: false };
+  let nextSeq = 1;
+  best.set(startHex, startNode);
   heap.push(startNode);
 
   while (heap.size > 0) {
     const current = heap.pop();
-    if (best.get(current.key) !== current || settled.has(current.key)) {
-      continue;
-    }
-    settled.set(current.key, current.g);
+    const { hex, f: g } = current;
+    if (best.get(hex) !== current) continue;
+    settled.set(hex.key, g);
     if (current.endOnly) continue;
 
-    const neighbors = hexNeighbors(current.coord);
-    for (let direction = 0; direction < neighbors.length; direction++) {
-      const neighbor = neighbors[direction];
-      const neighborKey = coordToKey(neighbor);
-      if (settled.has(neighborKey)) continue;
-      const entry = classifyNeighbourEntry(
-        grid,
-        neighbor,
-        movementType,
-        options,
-      );
+    const neighbours = space.neighboursOf(hex);
+    for (let direction = 0; direction < neighbours.length; direction++) {
+      const neighbour = neighbours[direction];
+      const existing = best.get(neighbour);
+      // No later route can beat a cost this low, so skip pricing the step.
+      if (existing && existing.f <= g) continue;
+      const entry = space.entryOf(neighbour, options);
       if (entry === 'blocked') continue;
-      if (entry === 'passOnly') transitOnly.add(neighborKey);
-      const tentativeG = enteredCost(
-        space,
-        current,
-        direction,
-        neighbor,
-        maxCost,
-      );
+      if (entry === 'passOnly') transitOnly.add(neighbour.key);
+      const tentativeG = enteredCost(space, hex, g, direction, maxCost);
       if (Number.isNaN(tentativeG)) continue;
-      const existing = best.get(neighborKey);
-      if (!existing || tentativeG < existing.g) {
+      if (!existing || tentativeG < existing.f) {
         const node: IFloodNode = {
-          key: neighborKey,
-          coord: neighbor,
-          g: tentativeG,
+          hex: neighbour,
           f: tentativeG,
-          parent: current.key,
           seq: existing ? existing.seq : nextSeq++,
           endOnly: entry === 'endOnly',
         };
-        best.set(neighborKey, node);
+        best.set(neighbour, node);
         heap.push(node);
       }
     }
@@ -426,7 +411,7 @@ export function floodSearchSpace(
 }
 
 /** Binary min-heap of open nodes ordered by (f, seq). */
-class OpenNodeHeap<T extends IOpenNode> {
+export class OpenNodeHeap<T extends IOpenNode> {
   private readonly items: T[] = [];
 
   get size(): number {

@@ -325,40 +325,25 @@ describe('UnitFactoryService', () => {
       const testUnits = [
         '1-age-of-war/standard/Mackie MSK-6S.json',
         '2-star-league/standard/Atlas AS7-D.json',
-        '3-succession-wars/standard/Hunchback HBK-4G.json',
+        '2-star-league/standard/Hunchback HBK-4G.json',
       ];
 
       for (const unitPath of testUnits) {
-        const fullPath = path.join(UNITS_PATH, unitPath);
-        if (fs.existsSync(fullPath)) {
-          const content = fs.readFileSync(fullPath, 'utf-8');
-          const data = JSON.parse(content) as ISerializedUnit;
-          const result = getUnitFactory().createFromSerialized(data);
+        const result = getUnitFactory().createFromSerialized(
+          loadUnit(unitPath),
+        );
 
-          expect(result.success).toBe(true);
-          expect(result.unit).not.toBeNull();
-        }
+        expect(result.success).toBe(true);
+        expect(result.unit).not.toBeNull();
       }
     });
 
     it('should handle Clan tech base units', () => {
-      // Find a Clan unit
-      const clanPath = path.join(UNITS_PATH, '4-clan-invasion/advanced');
-      if (fs.existsSync(clanPath)) {
-        const files = fs
-          .readdirSync(clanPath)
-          .filter((f) => f.endsWith('.json'));
-        if (files.length > 0) {
-          const content = fs.readFileSync(
-            path.join(clanPath, files[0]),
-            'utf-8',
-          );
-          const data = JSON.parse(content) as ISerializedUnit;
-          const result = getUnitFactory().createFromSerialized(data);
+      const result = getUnitFactory().createFromSerialized(
+        loadUnit('4-clan-invasion/advanced/Mad Cat E.json'),
+      );
 
-          expect(result.success).toBe(true);
-        }
-      }
+      expect(result.success).toBe(true);
     });
   });
 });

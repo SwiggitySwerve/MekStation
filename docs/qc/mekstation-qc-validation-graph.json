@@ -357,7 +357,6 @@
       "kind": "evidence",
       "label": "Registry evidence for App Shell, Navigation, Settings, PWA",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-24 `npm run verify:qc:app-shell` passed 28 Chromium checks across dashboard, onboarding, gameplay hub, quick game, pilots, forces, campaigns, encounters, games, repair, compendium hub/units/equipment/rules, custom units, create routes for pilots/forces/campaigns/encounters, customizer, compare, multiplayer, audit timeline, replay library, settings, settings hash deep link, desktop dropdown route alignment, and mobile bottom navigation active-state alignment. The proof caught and fixed `/units` browser SQLite leakage through the unit-card barrel import and `/compare` reload-abort logging.",
         "2026-06-27 `e2e/app-shell-route-manifest.json` became the shared browser route-proof manifest; `npm run qc:validate` now fails when app-shell registry routes and the browser proof manifest drift, and the original manifest-backed proof passed 28 Chromium route/deep-link/refresh checks.",
         "2026-06-27 Wave 1 route ownership classifies every non-API Next.js page as primary app-shell, generated-state delegated, recovery, known route gap, or development/test harness. Current proof: `npm run qc:validate` passed with 0 errors / 0 warnings, and `npm run verify:qc:app-shell` passed 30 Chromium checks including `/share`, invalid share-token recovery, desktop dropdowns, and mobile bottom navigation.",
@@ -420,7 +419,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Compendium And Official Unit Data",
       "entries": [
-        "docs/audits/2026-05-22-combat-validation-source-truth.md",
         "Archived OpenSpec change 2026-06-21-reconcile-spec-source-of-truth retired from activeChangeRefs on 2026-06-23."
       ]
     },
@@ -466,7 +464,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Customizer, Construction, BV, Export",
       "entries": [
-        "docs/audits/2026-05-13-customizer-armor-megameklab-parity.md",
         "Archived OpenSpec change 2026-06-20-restore-bv-parity-reproducibility retired from activeChangeRefs on 2026-06-23.",
         "Archived OpenSpec change 2026-06-21-consolidate-equipment-and-hex-duplication retired from activeChangeRefs on 2026-06-23."
       ]
@@ -533,7 +530,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Force, Pilot, Scenario, Encounter Setup",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-24 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 3 Chromium proofs: routed campaign encounter auto-resolve preserves campaign/mission/session linkage; interactive pre-battle launch reaches the tactical session, concedes through the UI, survives post-battle review reload, applies the queued outcome, and keeps `processedBattleIds` after campaign route reload; and attack-driven weapon destruction completes a tactical session through real engine resolution into queued post-battle review reload/application.",
         "2026-06-28 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 4 Chromium proofs, including a non-1v1 2v2 campaign encounter proof that assigns distinct player/opponent rosters, launches through the real pre-battle manual path, verifies both side rosters in the gameplay session, concedes, queues the campaign battle outcome, and applies it from post-battle review.",
         "2026-06-28 `npm run verify:qc:encounter-combat-continuity` passed 16 focused Jest checks plus 5 Chromium proofs after adding authored custom-scenario continuity: a Custom-template campaign encounter shows default battle settings, edits pre-battle map radius/terrain through the UI, launches manual combat with authored `mapRadius` and victory-condition linkage in session config, queues the outcome, survives post-battle review reload, and applies to the campaign ledger.",
@@ -584,7 +580,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Gameplay Tactical Map And Combat UI",
       "entries": [
-        "docs/audits/2026-05-22-tactical-map-rules-source-matrix.md",
         "2026-06-18 tactical review: targeted tactical-map Jest passed 9 suites / 250 tests against movement, combat, projection, terrain labels, camera, and interaction paths.",
         "2026-06-18 subagent review found shared tacticalMapProjectionLookup routing for terrain, movement, combat, selection, path, and LOS overlays.",
         "2026-06-18 Playwright tactical-map visual smoke passed 60 Chromium tests across top-down labels, isometric occlusion/rotation, movement constraints, LOS blockers, and combat-preview evidence.",
@@ -839,8 +834,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Simulation And Combat Validation",
       "entries": [
-        "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md",
-        "docs/audits/2026-05-22-combat-validation-source-truth.md",
         "2026-06-18 combat review: validate:combat passed 76 suites / 2648 tests; gap summary total 0.",
         "2026-06-23 Wave 10 catalog/rules QC gate validates current combat parity surfaces, source anchors, stale active-change refs, zero unresolved BattleMech gaps, and the explicit 147-row non-BattleMech out-of-scope split.",
         "2026-06-18 damage source refs were repinned after the damage finalizer/location helper split; validate:combat reran green at 76 suites / 2648 tests.",
@@ -954,7 +947,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Behavior-Class Combat Rule Tests",
       "entries": [
-        "docs/audits/2026-05-22-combat-validation-source-truth.md",
         "2026-06-18 behavior review: validate:combat passed and an additional 15-suite integration slice passed 260 tests for session, objective, and UI-projection paths.",
         "2026-06-25 Wave 3 child closure: validate:combat now includes scenario objective engine, tactical physical command gating, and phase queue projection tests; focused phase queue projection passed 5 tests without React act warnings after act-wrapped store seeding; focused physical command gating passed 37 tests across every supported command."
       ]
@@ -1075,8 +1067,7 @@
       "kind": "evidence",
       "label": "Registry evidence for Ejection Lifecycle Regression",
       "entries": [
-        "2026-06-18 integration review found ejection damage preservation, command intent, and outcome support integrated in CombatIntegrationSupport.",
-        "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md"
+        "2026-06-18 integration review found ejection damage preservation, command intent, and outcome support integrated in CombatIntegrationSupport."
       ]
     },
     {
@@ -1152,7 +1143,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Known Gaps And Suppression Honesty",
       "entries": [
-        "docs/audits/2026-06-13-combat-validation-gap-inventory-checkpoint.md",
         "2026-06-25 `npm run qc:known-gaps:validate` proves knownLimitations stays legacy-detector-only, trap coverage remains in validate:combat, and current QC docs avoid stale suppression wording."
       ]
     },
@@ -1191,7 +1181,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Campaign Economy, Repair, Salvage, Progression",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "scripts/qc/validate-long-campaign-qc.mjs",
         "e2e/campaign-economy-browser.spec.ts",
         "e2e/campaign-acquisition-browser.spec.ts",
@@ -1412,7 +1401,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Multiplayer, Co-op, P2P Sync",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-23 Chromium browser smoke passed `npx playwright test --project=chromium e2e/playtest-coop-route-smoke.spec.ts`: host co-op campaign mounts dashboard/personnel/mech-bay/hiring/contract-market/finances with co-op badge, and single-player campaign hides co-op surfaces.",
         "2026-06-24 `verify:qc:multiplayer-reliability` groups browser route smoke, mock P2P sync, co-op route mounting, API fog/spectate contracts, server host/reconnect/spectator/fog behavior, turn ownership, and the Phase 4 capstone host/join/reconnect/outcome flow.",
         "2026-06-25 `npm run validate:multiplayer:packaged-socket` passed after `npm run build`: packaged server socket upgrade/replay succeeded, the process restarted against the same durable SQLite match store, the same match replayed after reconnect, and the co-op runtime proposal committed.",
@@ -1459,7 +1447,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Replay, Audit History, Determinism",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-25 `e2e/replay-player.spec.ts` now proves deterministic replay-library watch/back navigation plus NDJSON upload, timeline controls, and keyboard shortcut behavior; empty DB timelines keep the upload shell available instead of blocking on a hard error.",
         "2026-06-27 `verify:qc:replay-recovery` passed with replay-player at 11 Chromium checks and no skipped cases; it covers persisted completed-match replay entry, replay-library watch/back, NDJSON upload playback, keyboard shortcuts, active-session recovery, and seeded timeline JSON export.",
         "2026-06-27 focused `npx playwright test e2e/replay-player.spec.ts --project=chromium --workers=1` passed 12 Chromium checks, including campaign and encounter replay-library browser proof: source filters surface campaign/mission/difficulty and encounter/template/force/opponent metadata, then Watch loads the stored event stream.",
@@ -1509,7 +1496,6 @@
       "kind": "evidence",
       "label": "Registry evidence for Desktop, API, Security Boundaries",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-24 `npm run electron:test:security -- --json` passed 38/38 packaged artifact checks covering app.asar Electron entries, BrowserWindow hardening, external navigation limits, preload API exposure, IPC path sandboxing, CSP headers, loopback Next standalone loading, and Electron-ABI better-sqlite3 placement.",
         "Archived OpenSpec change 2026-06-21-harden-desktop-and-api-security retired from activeChangeRefs on 2026-06-23.",
         "Archived OpenSpec change 2026-06-21-reconcile-multiplayer-coop-reality retired from activeChangeRefs on 2026-06-23."
@@ -1557,7 +1543,6 @@
       "kind": "evidence",
       "label": "Registry evidence for OpenSpec, CI, Quality Gates",
       "entries": [
-        "docs/audits/2026-06-12-full-codebase-review.md",
         "2026-06-27 `qc:openspec-ci:validate` makes PR workflow, branch-protection required contexts, top-level verify:qc wiring, strict OpenSpec status, combat/BV gates, schema bridge, tactical browser smoke, and desktop build matrix coverage machine-checkable.",
         "2026-06-27 PR #917 ran the protected CI contract green: Lint and Test plus Build Test / win, mac, and linux all passed before merge.",
         "Archived OpenSpec change 2026-06-21-restore-ci-correctness-teeth retired from activeChangeRefs on 2026-06-23.",

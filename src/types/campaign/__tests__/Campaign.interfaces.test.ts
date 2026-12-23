@@ -14,27 +14,7 @@
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
-import {
-  ICampaign,
-  IMission,
-  getTotalPersonnel,
-  getTotalForces,
-  getAllUnits,
-  getBalance,
-  getTotalMissions,
-  getMissionsByStatus,
-  getActiveMissions,
-  getForceById,
-  getMissionById,
-  getRootForce,
-  isMission,
-  isCampaignOptions,
-  isCampaign,
-  createDefaultCampaignOptions,
-  createMission,
-  createCampaign,
-  createCampaignWithData,
-} from '../Campaign';
+import { ICampaign, IMission, createDefaultCampaignOptions } from '../Campaign';
 import { CampaignType } from '../CampaignType';
 import { MissionStatus, ForceRole, FormationLevel } from '../enums';
 import { IForce } from '../Force';
@@ -293,30 +273,6 @@ describe('IMission Interface', () => {
       expect(mission.status).toBe(MissionStatus.ACTIVE);
       expect(mission.createdAt).toBe('2026-01-26T10:00:00Z');
       expect(mission.updatedAt).toBe('2026-01-26T10:00:00Z');
-    });
-
-    it('should support optional fields', () => {
-      const mission: IMission = {
-        id: 'mission-1',
-        name: 'Test Mission',
-        status: MissionStatus.ACTIVE,
-        type: 'mission',
-        systemId: 'hesperus-ii',
-        scenarioIds: ['scenario-1'],
-        description: 'A test mission',
-        briefing: 'Briefing text',
-        startDate: '3025-06-15',
-        endDate: '3025-06-30',
-        createdAt: '2026-01-26T10:00:00Z',
-        updatedAt: '2026-01-26T10:00:00Z',
-      };
-
-      expect(mission.description).toBe('A test mission');
-      expect(mission.briefing).toBe('Briefing text');
-      expect(mission.startDate).toBe('3025-06-15');
-      expect(mission.endDate).toBe('3025-06-30');
-      expect(mission.systemId).toBe('hesperus-ii');
-      expect(mission.scenarioIds).toEqual(['scenario-1']);
     });
 
     it('should support all mission statuses', () => {

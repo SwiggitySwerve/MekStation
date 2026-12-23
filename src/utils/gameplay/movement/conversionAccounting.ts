@@ -54,15 +54,24 @@ export function accumulatedConversionMovementPatch(
   };
 }
 
+/** Returns `unit` itself when it carries neither pending field. */
 export function clearPendingConversionMovementCost<
-  T extends Record<string, unknown>,
+  T extends Pick<
+    IUnitGameState,
+    'pendingConversionStepCount' | 'pendingConversionMpCost'
+  >,
 >(unit: T): T {
+  if (
+    !('pendingConversionStepCount' in unit) &&
+    !('pendingConversionMpCost' in unit)
+  )
+    return unit;
   const {
     pendingConversionStepCount: _stepCount,
     pendingConversionMpCost: _mpCost,
     ...rest
   } = unit;
-  return rest as T;
+  return rest as unknown as T;
 }
 
 export function withPendingConversionProjection(
