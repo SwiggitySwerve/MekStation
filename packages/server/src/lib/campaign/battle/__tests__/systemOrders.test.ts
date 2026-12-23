@@ -112,8 +112,9 @@ it("refuses an order for the opponent's unit", () => {
 
 /**
  * Played and saved by the code before these orders existed. The digests cover
- * the events and commands of the save. A rule change that alters these battles
- * also stops such a save from opening, because recovery plays it again.
+ * the events and commands of the save. A later rules fix may change them, and
+ * the recorded digests then need refreshing. Such a save still opens as it was
+ * recorded (soloEarlierRules.test.ts).
  */
 it.each([
   ['alternating turns', true, recorded.alternating],
