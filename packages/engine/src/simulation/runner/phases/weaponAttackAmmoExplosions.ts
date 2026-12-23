@@ -331,8 +331,7 @@ function resolveCriticalExplosion(
 
   if (
     (evt.payload.componentType === 'equipment' ||
-      (evt.payload.componentType === 'weapon' &&
-        evt.payload.hotLoaded === true)) &&
+      evt.payload.componentType === 'weapon') &&
     evt.payload.destroyed &&
     evt.payload.explosionDamage !== undefined &&
     evt.payload.explosionDamage > 0

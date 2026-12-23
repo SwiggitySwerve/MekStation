@@ -34,7 +34,6 @@ import {
   createVehicleImmobilizedEvent,
 } from './gameEvents';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
-import { gaussExplosionDamage } from './gaussExplosion';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
@@ -47,6 +46,7 @@ import {
   isSecondaryTurretLocked,
 } from './vehicleFiringArc';
 import { jammableVehicleGuns } from './vehicleWeaponJam';
+import { weaponExplosionDamage } from './weaponExplosion';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -161,11 +161,11 @@ function resolveOneVehicleCritical(
       : critResult.applied.kind === 'weapon_jammed'
         ? jammedGun(input.d6Roller, jammable)
         : undefined;
-  // A weapon that explodes does so as it is destroyed
-  // (TWGameManager.java:22634-22637).
+  // A weapon that explodes does so as it is destroyed (TWGameManager.java:
+  // 22634-22637).
   const explosion =
     critResult.applied.kind === 'weapon_destroyed' && gun
-      ? gaussExplosionDamage(gun.name)
+      ? weaponExplosionDamage(gun.name)
       : 0;
   const critical = emitVehicleCriticalEvents(
     input.output,

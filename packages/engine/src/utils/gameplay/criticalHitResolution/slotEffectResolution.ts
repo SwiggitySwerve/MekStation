@@ -158,9 +158,10 @@ function resolveWeaponCriticalSlot(
     return createPlaytestAutocannonFirstCritResolution(slot, componentDamage);
   }
 
-  // One charge explodes once, whichever of the gun's slots is hit.
+  // A gun explodes once, whichever of its slots is hit first
+  // (TWGameManager.java:20889,20951).
   if (
-    slot.chargedCapacitor !== undefined &&
+    slot.hotLoaded !== true &&
     slot.weaponId !== undefined &&
     slot.explosionDamage !== undefined &&
     !componentDamage.weaponsDestroyed.includes(slot.weaponId)

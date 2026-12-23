@@ -1,6 +1,7 @@
 import type { CriticalSlotComponentType } from '@/utils/gameplay/criticalHitResolution';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { weaponExplosionDamage } from '@/utils/gameplay/weaponExplosion';
 
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
@@ -320,9 +321,11 @@ function weaponClassification(
     sourceEquipment,
     equipmentEntries,
   );
+  const explosionDamage = weaponExplosionDamage(weapon.name);
   return {
     componentType: 'weapon',
     weaponId: weapon.id,
+    ...(explosionDamage > 0 ? { explosionDamage } : {}),
     ...(hotLoadedMetadata ?? {}),
   };
 }
