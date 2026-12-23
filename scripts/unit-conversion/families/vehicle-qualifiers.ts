@@ -1,6 +1,6 @@
 /**
  * The vehicle facts that a file states itself; nothing is derived from a
- * construction default. Citations: ../../megameklab-conversion/VEHICLE_QUALIFIERS_RULES.md.
+ * construction default. Citations: ../VEHICLE_QUALIFIERS_RULES.md.
  */
 import type { JsonObject, JsonValue } from '../json';
 import type { BlkTags } from '../source';

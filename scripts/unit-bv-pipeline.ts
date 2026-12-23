@@ -3,7 +3,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import families from './megameklab-conversion/strict-families.json';
 import { decodeComputedRows } from './unit-bv-artifacts';
 import { boundedMap, fingerprint, runCachedFamily } from './unit-bv-execution';
 import { runCommand } from './unit-bv-family-worker';
@@ -16,6 +15,7 @@ import {
   validateSourceManifest,
   writeSourceManifest,
 } from './unit-bv-source-manifest';
+import families from './unit-conversion/strict-families.json';
 import {
   buildDeltaReport,
   FAMILIES,

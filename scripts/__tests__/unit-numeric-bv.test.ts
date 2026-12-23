@@ -5,7 +5,7 @@ import {
   summarizeCalculations,
   type ICalculationStage,
 } from '../../src/utils/validation/calculationAudit';
-import bvStages from '../megameklab-conversion/java-reference/bv-stages.json';
+import bvStages from '../java-reference/bv-stages.json';
 import {
   buildDeltaReport,
   type IComputedRow,

@@ -9,10 +9,10 @@ import {
   getBlkString,
 } from '../../src/services/conversion/BlkParserService.helpers';
 import { parseField } from '../../src/services/conversion/MTFParser.types';
-import catalogNames from '../megameklab-conversion/catalog-families.json';
-import folders from '../megameklab-conversion/strict-families.json';
-import indexRuleData from '../megameklab-conversion/unit-index-rules.json';
 import { familyOf, sourceKey } from '../unit-bv-parity';
+import catalogNames from '../unit-conversion/catalog-families.json';
+import folders from '../unit-conversion/strict-families.json';
+import indexRuleData from '../unit-conversion/unit-index-rules.json';
 import { sourceHash } from '../vehicle-aero-bv-delta';
 import {
   compareText as compare,

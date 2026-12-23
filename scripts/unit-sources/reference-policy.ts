@@ -27,7 +27,7 @@ import { PinnedTree, VerifierDispatch } from './reference-policy-units';
 import { buildInventory, sha256 } from './source-inventory';
 
 const REPO = path.resolve(__dirname, '../..');
-const CONVERSION = path.join(REPO, 'scripts/megameklab-conversion');
+const JAVA_REFERENCE = path.join(REPO, 'scripts/java-reference');
 const PIN_NAMES = ['megamek', 'megameklab', 'mekhq', 'mm-data'] as const;
 
 /** The unit folders of mm-data and the extension that each one loads. */
@@ -162,8 +162,8 @@ function generate(runtimeRoot: string, configReceipt: string) {
   );
   const tables = techTables(sources);
   const exporterPath = path.join(
-    CONVERSION,
-    'java-reference/VehicleAeroReferenceExporter.java',
+    JAVA_REFERENCE,
+    'VehicleAeroReferenceExporter.java',
   );
   const exporterBytes = readFileSync(exporterPath);
   const settings = invocationSettings(
@@ -182,19 +182,16 @@ function generate(runtimeRoot: string, configReceipt: string) {
       .replaceAll('\r\n', '\n'),
   );
   const fileHash = (file: string) => sha256(readFileSync(file));
-  const reference = path.dirname(exporterPath);
   const runtimeSources = {
-    pythonExporterSha256: path.join(CONVERSION, 'java_reference_exporter.py'),
+    // The committed policy has this key from the time when the command was Python.
+    pythonExporterSha256: path.join(JAVA_REFERENCE, 'export.ts'),
     constructionSourceSha256: path.join(
-      reference,
+      JAVA_REFERENCE,
       'ConstructionReference.java',
     ),
-    constructionTermsSha256: path.join(
-      CONVERSION,
-      'java_construction_terms.py',
-    ),
-    bvGeneratorSha256: path.join(CONVERSION, 'java_bv_terms.py'),
-    bvStagesSha256: path.join(reference, 'bv-stages.json'),
+    constructionTermsSha256: path.join(JAVA_REFERENCE, 'construction-terms.ts'),
+    bvGeneratorSha256: path.join(JAVA_REFERENCE, 'bv-terms.ts'),
+    bvStagesSha256: path.join(JAVA_REFERENCE, 'bv-stages.json'),
     runtimeClasspathSha256: path.join(
       runtimeRoot,
       'build-inputs/runtime-classpath.txt',
@@ -319,7 +316,7 @@ function generate(runtimeRoot: string, configReceipt: string) {
       compiledRuntimeManifestSha256:
         'runtime-reference/pinned-results/compiled-runtime-files.json exact bytes',
       exporterSha256:
-        'scripts/megameklab-conversion/java-reference/VehicleAeroReferenceExporter.java exact bytes',
+        'scripts/java-reference/VehicleAeroReferenceExporter.java exact bytes',
       verifierConfigSha256:
         'independent accepted verifier-config.json receipt; exact consumed XML bytes; pinned text checked',
     },

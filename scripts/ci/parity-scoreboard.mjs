@@ -455,10 +455,7 @@ export function runCensus({
       expectedFamilies: reportMode
         ? Object.keys(
             readJson(
-              path.join(
-                root,
-                'scripts/megameklab-conversion/strict-families.json',
-              ),
+              path.join(root, 'scripts/unit-conversion/strict-families.json'),
             ),
           )
         : undefined,

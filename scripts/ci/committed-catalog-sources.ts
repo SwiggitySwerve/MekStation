@@ -4,9 +4,9 @@ import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 
-import folders from '../megameklab-conversion/strict-families.json';
 import { familyOf, sourceKey } from '../unit-bv-parity';
 import { writeSourceManifest } from '../unit-bv-source-manifest';
+import folders from '../unit-conversion/strict-families.json';
 import {
   catalogFamily,
   readCatalog,

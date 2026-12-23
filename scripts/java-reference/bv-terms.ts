@@ -19,16 +19,10 @@ import {
   truthy,
 } from './python-checks';
 
-/** The Java sources and data that Python's folder still holds; they move here when that folder goes. */
-export const JAVA_SOURCES = path.join(
-  __dirname,
-  '../megameklab-conversion/java-reference',
-);
-
 /** Term name to the calculator method, the field it changes and the operation. */
 const STAGES = Object.entries(
   JSON.parse(
-    readFileSync(path.join(JAVA_SOURCES, 'bv-stages.json'), 'utf8'),
+    readFileSync(path.join(__dirname, 'bv-stages.json'), 'utf8'),
   ) as Record<string, [string, string, string]>,
 );
 

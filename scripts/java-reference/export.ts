@@ -37,7 +37,7 @@ import {
 } from '../unit-conversion/json';
 import { repr, splitLines } from '../unit-conversion/python-values';
 import { listFiles } from '../unit-conversion/source';
-import { JAVA_SOURCES, reconstructionErrors, writeProbes } from './bv-terms';
+import { reconstructionErrors, writeProbes } from './bv-terms';
 import { constructionErrors } from './construction-terms';
 import { truthy } from './python-checks';
 
@@ -403,8 +403,8 @@ function runJava(run: JavaRun): Row[] {
       classpath,
       '-d',
       classes,
-      path.join(JAVA_SOURCES, 'VehicleAeroReferenceExporter.java'),
-      path.join(JAVA_SOURCES, 'ConstructionReference.java'),
+      path.join(__dirname, 'VehicleAeroReferenceExporter.java'),
+      path.join(__dirname, 'ConstructionReference.java'),
       ...probes,
     ],
     { stdio: 'inherit' },
@@ -662,13 +662,13 @@ function writeHashes(
   ].map((name): [string, string] => [name, output(name)]);
   const named = (file: string): [string, string] => [path.basename(file), file];
   files.push(
-    named(path.join(JAVA_SOURCES, 'VehicleAeroReferenceExporter.java')),
+    named(path.join(__dirname, 'VehicleAeroReferenceExporter.java')),
     named(__filename),
   );
   if (flags.constructionTerms)
     files.push(
       ...[
-        path.join(JAVA_SOURCES, 'ConstructionReference.java'),
+        path.join(__dirname, 'ConstructionReference.java'),
         path.join(__dirname, 'construction-terms.ts'),
         output('classes/ConstructionReference.class'),
         output('verifier-config.json'),
@@ -686,7 +686,7 @@ function writeHashes(
         ...traceFiles(outDir, '.java', false),
         ...traceFiles(outDir, '.class', true),
         path.join(__dirname, 'bv-terms.ts'),
-        path.join(JAVA_SOURCES, 'bv-stages.json'),
+        path.join(__dirname, 'bv-stages.json'),
         output('reconstruction.json'),
       ].map(named),
     );

@@ -11,10 +11,10 @@ import type { JsonObject } from './json';
 import type { SourceFile } from './source';
 
 import { importClosure } from '../ci/import-closure.cjs';
-import folderTable from '../megameklab-conversion/strict-families.json';
 import { writeJson } from './json';
 import { SourceError } from './python-values';
 import { comparePaths, decodeUtf8, readSources, sourceHash } from './source';
+import folderTable from './strict-families.json';
 
 /** The mekfiles folders of each strict family, in the order of the full export. */
 export const STRICT_FOLDERS: ReadonlyMap<string, readonly string[]> = new Map(

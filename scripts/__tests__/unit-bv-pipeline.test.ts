@@ -2,7 +2,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import families from '../megameklab-conversion/strict-families.json';
 import { encodeComputedRows } from '../unit-bv-artifacts';
 import * as worker from '../unit-bv-family-worker';
 import {
@@ -14,6 +13,7 @@ import {
 import { runPipeline } from '../unit-bv-pipeline';
 import * as provenance from '../unit-bv-provenance';
 import * as sourceManifest from '../unit-bv-source-manifest';
+import families from '../unit-conversion/strict-families.json';
 
 jest.mock('../unit-bv-family-worker', () => ({ runCommand: jest.fn() }));
 jest.mock('../unit-bv-provenance', () => {

@@ -14,7 +14,7 @@ import {
   type ISource,
 } from '../ci/committed-catalog-sources';
 import { sha256 } from '../ci/parity-scoreboard-io.cjs';
-import folders from '../megameklab-conversion/strict-families.json';
+import folders from '../unit-conversion/strict-families.json';
 import { sourceHash } from '../vehicle-aero-bv-delta';
 
 const text =

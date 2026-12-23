@@ -2,7 +2,7 @@ import type { IDeltaRow } from './unit-bv-parity';
 
 /**
  * Opt-in Battle Value numeric audit adapter.
- * Builds an ordered reconstruction from scripts/megameklab-conversion/java-reference/bv-stages.json
+ * Builds an ordered reconstruction from scripts/java-reference/bv-stages.json
  * without duplicating stage tables or combat formulas (MegaMek 48fcb2f64
  * BVCalculator.java:161-168, 274-291, 1159-1183, 1252-1284).
  */

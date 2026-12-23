@@ -4,10 +4,10 @@ import path from 'node:path';
 import type { JsonObject, JsonValue } from './json';
 import type { BlkFile, SourceFile } from './source';
 
-import indexRules from '../megameklab-conversion/unit-index-rules.json';
 import { compareText, jsonNumber, writeJson } from './json';
 import { SourceError, strip } from './python-values';
 import { readBlkFile, readSources } from './source';
+import indexRules from './unit-index-rules.json';
 
 export type Warn = (message: string) => void;
 

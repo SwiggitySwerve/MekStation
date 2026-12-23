@@ -4,7 +4,7 @@
  */
 import type { JsonValue } from '../../unit-conversion/json';
 
-import exclusionTable from '../../megameklab-conversion/source-load-exclusions.json';
+import exclusionTable from '../source-load-exclusions.json';
 import { reconcileInventory } from '../source-reconciliation';
 
 const ENTRY = {
