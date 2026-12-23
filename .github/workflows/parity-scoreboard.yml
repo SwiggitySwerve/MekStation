@@ -35,6 +35,7 @@ on:
       - 'packages/*/src/hooks/**'
       - 'packages/*/src/services/**'
       - 'packages/*/src/stores/**'
+      - 'packages/*/src/types/**'
       - 'packages/*/src/utils/**'
       # Combat rules and tests are not part of the census.
       - '!src/utils/gameplay/**'
