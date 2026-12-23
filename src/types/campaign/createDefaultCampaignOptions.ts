@@ -10,6 +10,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     retirementAge: 65,
     healingWaitingPeriod: 1,
     medicalSystem: MedicalSystem.STANDARD,
+    tougherHealing: true,
     maxPatientsPerDoctor: 25,
     doctorsUseAdministration: false,
     xpPerMission: 1,

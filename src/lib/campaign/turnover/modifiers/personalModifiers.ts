@@ -2,6 +2,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { calculateAge } from '@/lib/campaign/events/eventProbability';
+
 const MONTHS_FOR_RECENT_PROMOTION = 6;
 
 const AGE_THRESHOLD_YOUNG = 20;
@@ -68,43 +70,20 @@ export function getRecentPromotionModifier(
 }
 
 /**
- * Derives approximate age using `entry.hireDate` as a birth-date proxy.
- *
- * A proper `dateOfBirth` field on `ICampaignRosterEntry` or the vault
- * pilot is the long-term fix; deferred until pilot identity data is
- * fuller.
- */
-function getPersonAge(
-  entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-  campaign: ICampaign,
-): number {
-  const now = toDate(campaign.currentDate);
-  const birth = toDate(entry.hireDate as Date | string);
-  if (!now || !birth) return 0;
-
-  // Use hireDate as birth-date proxy.
-  let age = now.getFullYear() - birth.getFullYear();
-  const monthDiff = now.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age;
-}
-
-/**
  * Returns an age-based modifier per MekHQ bracket thresholds.
  *
- * NPC behavior: PROCESS — `hireDate` is always present on roster entries
- * (required field per PR2 cluster J) so age can be derived for both
- * NPCs and PCs.
+ * Only the vault pilot has a birth date. An unknown age (no birth date, or an
+ * NPC without a vault pilot) changes nothing.
  */
 export function getAgeModifier(
-  entry: ICampaignRosterEntry,
+  _entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   campaign: ICampaign,
 ): number {
-  const age = getPersonAge(entry, pilot, campaign);
+  const now = toDate(campaign.currentDate);
+  const birth = toDate(pilot?.birthDate);
+  if (!now || !birth) return 0;
+  const age = calculateAge(birth, now.toISOString());
 
   if (age < AGE_THRESHOLD_YOUNG) return AGE_MOD_YOUNG;
   if (age >= AGE_THRESHOLD_65) return AGE_MOD_65;

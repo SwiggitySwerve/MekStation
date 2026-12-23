@@ -255,64 +255,34 @@ describe('Turnover Personal Modifiers', () => {
   });
 
   describe('getAgeModifier', () => {
-    it('should return -1 for age < 20 (young)', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      // hireDate used as birth-date proxy: 3025 - 3010 = 15 → young
-      const entry = createTestEntry({ hireDate: new Date('3010-01-01') });
-      expect(getAgeModifier(entry, null, campaign)).toBe(-1);
+    const campaign = createTestCampaign({
+      currentDate: new Date('3025-06-15T00:00:00Z'),
+    });
+    const bornOn = (birthDate?: string) => createTestPilot({ birthDate });
+
+    it.each([
+      ['3010-01-01', -1],
+      ['3005-06-16', -1],
+      ['3005-06-15', 0],
+      ['3000-01-01', 0],
+      ['2975-01-01', 3],
+      ['2970-01-01', 5],
+      ['2965-01-01', 6],
+      ['2960-01-01', 8],
+    ])('reads the age from the birth date %s', (birthDate, modifier) => {
+      expect(
+        getAgeModifier(createTestEntry(), bornOn(birthDate), campaign),
+      ).toBe(modifier);
     });
 
-    it('should return 0 for age 25 (normal)', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({ hireDate: new Date('3000-01-01') });
-      expect(getAgeModifier(entry, null, campaign)).toBe(0);
-    });
-
-    it('should accept persisted ISO hire dates', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({
-        hireDate: '3000-01-01T00:00:00.000Z' as unknown as Date,
-      });
-      expect(getAgeModifier(entry, null, campaign)).toBe(0);
-    });
-
-    it('should return +3 for age 50-54', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({ hireDate: new Date('2975-01-01') });
-      expect(getAgeModifier(entry, null, campaign)).toBe(3);
-    });
-
-    it('should return +5 for age 55-59', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({ hireDate: new Date('2970-01-01') });
-      expect(getAgeModifier(entry, null, campaign)).toBe(5);
-    });
-
-    it('should return +6 for age 60-64', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({ hireDate: new Date('2965-01-01') });
-      expect(getAgeModifier(entry, null, campaign)).toBe(6);
-    });
-
-    it('should return +8 for age 65+', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({ hireDate: new Date('2960-01-01') });
-      expect(getAgeModifier(entry, null, campaign)).toBe(8);
-    });
+    it.each(['3024-01-01', '2960-01-01'])(
+      'does not take the hire date %s for a birth date',
+      (hireDate) => {
+        const entry = createTestEntry({ hireDate: new Date(hireDate) });
+        expect(getAgeModifier(entry, bornOn(), campaign)).toBe(0);
+        expect(getAgeModifier(entry, null, campaign)).toBe(0);
+      },
+    );
   });
 
   describe('getInjuryModifier', () => {

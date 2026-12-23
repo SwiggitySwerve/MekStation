@@ -146,6 +146,10 @@ function processFoodAndHousing(
   date: Date,
   entries: readonly ICampaignRosterEntry[],
 ): FinancialStepResult {
+  if (campaign.options.useFoodAndHousing === false) {
+    return { events: [], campaign };
+  }
+
   const foodCost = calculateFoodAndHousing(entries);
 
   if (foodCost.isZero()) {

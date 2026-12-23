@@ -5,7 +5,11 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { playDay, resetCampaignDays } from './campaignDays.test-helpers';
+import {
+  makeRosterPilot,
+  playDay,
+  resetCampaignDays,
+} from './campaignDays.test-helpers';
 
 const START = 3_000_000;
 
@@ -86,5 +90,24 @@ describe('monthly tax', () => {
     campaign = playDay(campaign, firstOf(4)).campaign;
     // 10% of 3,000,000 is 300,000, of which 271,000 is already paid.
     expect(taxesPaid(campaign)).toEqual([100_000, 90_000, 81_000, 29_000]);
+  });
+});
+
+describe('food and housing', () => {
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('with the option %s charges %d time(s) a month', (option, charges) => {
+    resetCampaignDays([makeRosterPilot('p1')]);
+    const base = taxedCampaign();
+    const { campaign } = playDay(
+      { ...base, options: { ...base.options, useFoodAndHousing: option } },
+      firstOf(2),
+    );
+    expect(
+      campaign.finances.transactions.filter(
+        (tx) => tx.type === TransactionType.FoodAndHousing,
+      ),
+    ).toHaveLength(charges);
   });
 });
