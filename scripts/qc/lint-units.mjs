@@ -144,10 +144,13 @@ function oxlintBinary() {
  * counting zero.
  */
 function runOxlint(argv) {
-  const result = spawnSync(process.execPath, [oxlintBinary(), ...argv], {
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-  });
+  // A path with no lintable files must still yield a report (files=0, which
+  // pathFails rejects); without the flag oxlint prints plain text, not JSON.
+  const result = spawnSync(
+    process.execPath,
+    [oxlintBinary(), '--no-error-on-unmatched-pattern', ...argv],
+    { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
+  );
   let report;
   try {
     report = JSON.parse(result.stdout);

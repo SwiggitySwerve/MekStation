@@ -42,7 +42,9 @@ jest.doMock(
   { virtual: true },
 );
 
-const store = require('@/lib/campaign/coop/localSeatCredentialStore') as {
+const store = jest.requireMock(
+  '@/lib/campaign/coop/localSeatCredentialStore',
+) as {
   listLocalSeats: jest.Mock<Promise<ISeat[]>, []>;
   writeLocalSeat: jest.Mock<Promise<IOutcome>, [IWrite]>;
   LocalSeatRequestError: new (message: string) => Error;
