@@ -138,7 +138,7 @@ describe('Mech BV weapon admission for non-weapon MiscType equipment', () => {
       ...revenant,
       equipment: [
         ...revenant.equipment,
-        { id: 'smg-awa-starling-mk7', location: 'LEFT_TORSO' },
+        { id: 'support-ppc-snub-nose-registry', location: 'LEFT_TORSO' },
       ],
     };
 
@@ -147,15 +147,17 @@ describe('Mech BV weapon admission for non-weapon MiscType equipment', () => {
 
     expect(result.breakdown.weaponCount).toBe(9);
     expect(result.issues).toEqual([
-      'Unresolved weapons (0 BV): smg-awa-starling-mk7',
+      'Unresolved weapons (0 BV): support-ppc-snub-nose-registry',
     ]);
     const weapons = weaponTermsOf(result.breakdown);
     expect(
       Object.entries(weapons).find(([key]) =>
-        key.endsWith('.LT.smg-awa-starling-mk7'),
+        key.endsWith('.LT.support-ppc-snub-nose-registry'),
       ),
     ).toEqual([
-      expect.stringMatching(/^weapon\.\d+\.LT\.smg-awa-starling-mk7$/),
+      expect.stringMatching(
+        /^weapon\.\d+\.LT\.support-ppc-snub-nose-registry$/,
+      ),
       0,
     ]);
   });

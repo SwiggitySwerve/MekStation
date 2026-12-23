@@ -87,17 +87,19 @@ describe('resolveInfantryWeapon', () => {
       );
   });
 
-  it('refuses a curated placeholder that has neither damage nor range', () => {
-    // weapons/ballistic-other.json carries 38 SMG and sniper rows at damage 0,
-    // ranges 0/0/0; pinned InfantrySMGBoudicca4.java has 0.27 / range 1.
+  it('resolves submachine guns and sniper rifles with their MegaMek damage', () => {
+    // weapons/infantry/smg/InfantrySMGBoudicca4.java: 0.27, range 1.
     for (const reference of [
       { name: 'SMG (Boudicca-4)' },
       { id: 'smg-boudicca-4' },
-      { id: 'sniper-rifle-barton-amr-standard' },
     ])
-      expect(thrown(() => resolveInfantryWeapon(reference))).toBeInstanceOf(
-        UnresolvedInfantryWeaponError,
-      );
+      expect(resolveInfantryWeapon(reference)).toMatchObject({
+        infantryDamage: 0.27,
+        longRange: 3,
+      });
+    expect(
+      resolveInfantryWeapon({ id: 'sniper-rifle-barton-amr-standard' }),
+    ).toMatchObject({ infantryDamage: 0.49 });
   });
 
   it('keeps pinned weapons with zero damage or zero range', () => {

@@ -3678,7 +3678,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 16,
     "id": "smg-awa-starling-mk7",
-    "sha256": "7cdc5aeeff8549b743a42783812f7027d33ecddfe8ab9025f43a0db24d03bdba",
+    "sha256": "2a421a199760860fb134e4c4795eb5e2d9d84c9a46594dfd883d11aba6c55bfc",
     "item": {
       "id": "smg-awa-starling-mk7",
       "name": "SMG (AWA Starling Mk7)",
@@ -3686,13 +3686,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.33,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0029,
       "criticalSlots": 0,
@@ -3701,7 +3701,7 @@
         "supportVehicle": 1
       },
       "costCBills": 300,
-      "battleValue": 0,
+      "battleValue": 0.33,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3711,7 +3711,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 17,
     "id": "smg-awa-starling-mk7-lb",
-    "sha256": "b1951ed5011c87ca41fb37a1359aa59efe7ecb32c2a538b5007249e4b7611312",
+    "sha256": "d9581b67c4a1d6b9eb550026a742c5c92c719b244aea7833210ccb8bf056a525",
     "item": {
       "id": "smg-awa-starling-mk7-lb",
       "name": "SMG (AWA Starling Mk7-LB)",
@@ -3719,13 +3719,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.33,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0031,
       "criticalSlots": 0,
@@ -3734,7 +3734,7 @@
         "supportVehicle": 1
       },
       "costCBills": 400,
-      "battleValue": 0,
+      "battleValue": 0.33,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3744,7 +3744,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 18,
     "id": "smg-awa-starling-mk7-sf",
-    "sha256": "832e6c5d75842214681e542b6196eeaef03b11364e9f18702ca6fa8fbafd4564",
+    "sha256": "1779938bb4deace0c44707652ca2d36c014c111fc1c2d28477b181bc96ce5b7b",
     "item": {
       "id": "smg-awa-starling-mk7-sf",
       "name": "SMG (AWA Starling Mk7-SF)",
@@ -3752,13 +3752,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.33,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0034,
       "criticalSlots": 0,
@@ -3767,7 +3767,7 @@
         "supportVehicle": 1
       },
       "costCBills": 600,
-      "battleValue": 0,
+      "battleValue": 0.33,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3777,7 +3777,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 19,
     "id": "smg-blackfield-scorpion-mk-65",
-    "sha256": "2c8bc281bfeaff8181d3998808772c7ab9170afa8abe6916695c585778612ce7",
+    "sha256": "a27395c6f74ac321b5a39f303a30c2130b26b1a38945108ae388e0a0a3b77934",
     "item": {
       "id": "smg-blackfield-scorpion-mk-65",
       "name": "SMG (Blackfield Scorpion Mk 65)",
@@ -3785,7 +3785,7 @@
       "subType": "Autocannon",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.2025,
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -3800,7 +3800,7 @@
         "supportVehicle": 1
       },
       "costCBills": 420,
-      "battleValue": 0,
+      "battleValue": 0.2025,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3810,7 +3810,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 20,
     "id": "smg-boudicca-4",
-    "sha256": "8ef1fcb079ef25e306866bf06e90cf4bdd0ca46db0343b0be43579ad3f7fdcfb",
+    "sha256": "16069ee80a32e4dd90313ebde47b121177d4458f4fdc0c7b84032f5b8ff8b9a0",
     "item": {
       "id": "smg-boudicca-4",
       "name": "SMG (Boudicca-4)",
@@ -3818,13 +3818,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.27,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0025,
       "criticalSlots": 0,
@@ -3833,7 +3833,7 @@
         "supportVehicle": 1
       },
       "costCBills": 300,
-      "battleValue": 0,
+      "battleValue": 0.27,
       "introductionYear": 2525,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3843,7 +3843,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 21,
     "id": "smg-boudicca-5",
-    "sha256": "b7d32c96d8752d68fa3777f85486166b2973b19ca2ac63ad04e088f9edd00a38",
+    "sha256": "f6ec1d7dbe1a1e8709547d5b55a05d96d14d9ea22eaf0dd099753333e6b123aa",
     "item": {
       "id": "smg-boudicca-5",
       "name": "SMG (Boudicca-5)",
@@ -3851,13 +3851,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.45,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0023,
       "criticalSlots": 0,
@@ -3866,7 +3866,7 @@
         "supportVehicle": 1
       },
       "costCBills": 500,
-      "battleValue": 0,
+      "battleValue": 0.9,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3876,7 +3876,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 22,
     "id": "smg-boudicca-7",
-    "sha256": "ed15293c35226f2210111467ad3acd317814f79bfa3d26c6897e39f478c6083d",
+    "sha256": "6d49b1fad03ef0bf474bc5220b787170357ba774413253c0d134090bf466aeb0",
     "item": {
       "id": "smg-boudicca-7",
       "name": "SMG (Boudicca-7)",
@@ -3884,13 +3884,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.6875,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0021,
       "criticalSlots": 0,
@@ -3899,7 +3899,7 @@
         "supportVehicle": 1
       },
       "costCBills": 700,
-      "battleValue": 1,
+      "battleValue": 1.375,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3909,7 +3909,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 23,
     "id": "smg-dsk-largo-sga",
-    "sha256": "0f41ee68655926bec643793f61dce910725e8b77c18f9c92b3000edb70dbfd62",
+    "sha256": "461eeca48b24375a531202f9cf41a62484dc039fd7d67072432da93b9f3ae0e7",
     "item": {
       "id": "smg-dsk-largo-sga",
       "name": "SMG (DSK Largo SGA)",
@@ -3917,13 +3917,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.44,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 6
       },
       "weight": 0.0037,
       "criticalSlots": 0,
@@ -3932,7 +3932,7 @@
         "supportVehicle": 1
       },
       "costCBills": 600,
-      "battleValue": 0,
+      "battleValue": 0.44,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3942,7 +3942,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 24,
     "id": "smg-dsk-largo-sgb",
-    "sha256": "6f3a241e780e1f517e1d951cb70fee2ad1db70e6895a9bd89d8ecf1bfd87aafb",
+    "sha256": "c519657711e631578a60de7131946d0eb1b84d07f1fd7c8a128037fd71712c96",
     "item": {
       "id": "smg-dsk-largo-sgb",
       "name": "SMG (DSK Largo SGB)",
@@ -3950,13 +3950,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.44,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 6
       },
       "weight": 0.0035,
       "criticalSlots": 0,
@@ -3965,7 +3965,7 @@
         "supportVehicle": 1
       },
       "costCBills": 700,
-      "battleValue": 0,
+      "battleValue": 0.44,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -3975,7 +3975,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 25,
     "id": "smg-houwei",
-    "sha256": "aaa2548bb974f96a303403182021670a3b745ba47bd890f6013022acea3e3e12",
+    "sha256": "6f1930a76323994a5573737c9b91836879b4adfff7abf3f82535e37f42b9f80b",
     "item": {
       "id": "smg-houwei",
       "name": "SMG (Houwei)",
@@ -3983,13 +3983,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.36,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0035,
       "criticalSlots": 0,
@@ -3998,7 +3998,7 @@
         "supportVehicle": 1
       },
       "costCBills": 250,
-      "battleValue": 0,
+      "battleValue": 0.36,
       "introductionYear": 2095,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4008,7 +4008,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 26,
     "id": "smg-hunkle-v",
-    "sha256": "9e9a133537beb4ec70dfef61aae5e2852ccfa170126c624af49a5aaa61157fcf",
+    "sha256": "9b0a1325bc3e90a380aaf65625e067fa0a941b13e2ef880d5c8cc1be6f16971c",
     "item": {
       "id": "smg-hunkle-v",
       "name": "SMG (Hunkle V)",
@@ -4016,13 +4016,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.55,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0027,
       "criticalSlots": 0,
@@ -4031,7 +4031,7 @@
         "supportVehicle": 1
       },
       "costCBills": 600,
-      "battleValue": 1,
+      "battleValue": 1.1,
       "introductionYear": 2330,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4041,7 +4041,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 27,
     "id": "smg-j-15-hagel",
-    "sha256": "4328f543c8d408bcdc336662730cf1da7d7f083267bb14ed636fd55da4b3aad0",
+    "sha256": "06f9b0b833dd2cc82d77ad7e20e915e560a2e55fbaa7ede3941fb065862bc94e",
     "item": {
       "id": "smg-j-15-hagel",
       "name": "SMG (J-15 Hagel)",
@@ -4049,13 +4049,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.33,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0027,
       "criticalSlots": 0,
@@ -4064,7 +4064,7 @@
         "supportVehicle": 1
       },
       "costCBills": 400,
-      "battleValue": 0,
+      "battleValue": 0.33,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4074,7 +4074,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 28,
     "id": "smg-j-17-hagel",
-    "sha256": "b5f1b7d6d965ca18264152a28de178f7ab736d981ac132b795d6a3e6cfe29932",
+    "sha256": "60daf0acf57e0fb2abf1ed62d60f02dda56c0a92f5493ea1c5f67f2a0be41033",
     "item": {
       "id": "smg-j-17-hagel",
       "name": "SMG (J-17 Hagel)",
@@ -4082,13 +4082,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.55,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0023,
       "criticalSlots": 0,
@@ -4097,7 +4097,7 @@
         "supportVehicle": 1
       },
       "costCBills": 700,
-      "battleValue": 0,
+      "battleValue": 0.55,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4107,7 +4107,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 29,
     "id": "smg-jinse-yanjingshe-ap-rounds",
-    "sha256": "3034a2b786bd3d204843c92433902ff1cea379b143f259a65a6424b23f138686",
+    "sha256": "7cb7eb019a2705ff05fc3ca2e5d065d3bec0dab63d4b155fe713f0b117b55af7",
     "item": {
       "id": "smg-jinse-yanjingshe-ap-rounds",
       "name": "SMG (Jinse Yanjingshe (AP Rounds))",
@@ -4115,13 +4115,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.63,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0031,
       "criticalSlots": 0,
@@ -4130,7 +4130,7 @@
         "supportVehicle": 1
       },
       "costCBills": 675,
-      "battleValue": 1,
+      "battleValue": 1.26,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4140,7 +4140,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 30,
     "id": "smg-jinse-yanjingshe-standard",
-    "sha256": "a9b673dcd744e65c948095e588c1feeb23387c66d22b348777bd67b7dfe156c5",
+    "sha256": "f3f72cb3c87fb647ce7a669de38fadc00392cbf12ff084bcd80711f7d63cf12e",
     "item": {
       "id": "smg-jinse-yanjingshe-standard",
       "name": "SMG (Jinse Yanjingshe (Standard))",
@@ -4148,13 +4148,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.5625,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0031,
       "criticalSlots": 0,
@@ -4163,7 +4163,7 @@
         "supportVehicle": 1
       },
       "costCBills": 675,
-      "battleValue": 1,
+      "battleValue": 1.125,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4173,7 +4173,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 31,
     "id": "smg-nambu-type-s-124",
-    "sha256": "e3fe4f1e98bedcf3c9fec0bf480d2a138e16e31db342b02a81460ba3feb8e438",
+    "sha256": "91102ec90b8d7a40402e7410e4aae2ec1a197fd3b6ca3da0eaef613144fe4c72",
     "item": {
       "id": "smg-nambu-type-s-124",
       "name": "SMG (Nambu Type S-124)",
@@ -4181,13 +4181,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.2025,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0039,
       "criticalSlots": 0,
@@ -4196,7 +4196,7 @@
         "supportVehicle": 1
       },
       "costCBills": 450,
-      "battleValue": 0,
+      "battleValue": 0.2025,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4206,7 +4206,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 32,
     "id": "smg-rfw-bedivere",
-    "sha256": "cef5803324ac88b4200eaa45f47b6b70cf32f3ce2dda6452dcc0a864e871c703",
+    "sha256": "2cad9465c6b25fc62f953385edc3309034f89dbbf802ca7fa07d321f75889f42",
     "item": {
       "id": "smg-rfw-bedivere",
       "name": "SMG (RFW Bedivere)",
@@ -4214,13 +4214,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.2025,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0012,
       "criticalSlots": 0,
@@ -4229,7 +4229,7 @@
         "supportVehicle": 1
       },
       "costCBills": 560,
-      "battleValue": 0,
+      "battleValue": 0.2025,
       "introductionYear": 2312,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4239,7 +4239,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 33,
     "id": "smg-spartacus",
-    "sha256": "9f8731aa80a69fdc8dcfbfc4d647b236d16ab1dddcca64a22337af648850f7eb",
+    "sha256": "8beb1e14d40ec215f6ee96df6c29b822e8d35ff486c9ba4cbf399b55e0f1e71a",
     "item": {
       "id": "smg-spartacus",
       "name": "SMG (Spartacus)",
@@ -4247,13 +4247,13 @@
       "subType": "Autocannon",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.44,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 6
       },
       "weight": 0.0028,
       "criticalSlots": 0,
@@ -4262,7 +4262,7 @@
         "supportVehicle": 1
       },
       "costCBills": 750,
-      "battleValue": 0,
+      "battleValue": 0.44,
       "introductionYear": 2915,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4272,7 +4272,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 34,
     "id": "smg-sturm-hornet-mk-iii",
-    "sha256": "ec25e5a18b57b6b7dbd3ccc0374e470169657b98433609630131284b1759a3ce",
+    "sha256": "db0d816d345f8cbf152430b72263354e67a84d8bc99559b8dff9e278808f94ee",
     "item": {
       "id": "smg-sturm-hornet-mk-iii",
       "name": "SMG (Sturm Hornet Mk III)",
@@ -4280,13 +4280,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.27,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0034,
       "criticalSlots": 0,
@@ -4295,7 +4295,7 @@
         "supportVehicle": 1
       },
       "costCBills": 750,
-      "battleValue": 0,
+      "battleValue": 0.27,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4305,7 +4305,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 35,
     "id": "smg-supekuta",
-    "sha256": "fd35d7c9b96ee0534ef2539a4bbcd76d1830bbe65f4439aed5496f00580ddd35",
+    "sha256": "e443cc22012627c9b82a19ac5b13a2640aceb6a1d6ca22b0928c1fb41d28bab5",
     "item": {
       "id": "smg-supekuta",
       "name": "SMG (Supekuta)",
@@ -4313,13 +4313,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.33,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0025,
       "criticalSlots": 0,
@@ -4328,7 +4328,7 @@
         "supportVehicle": 1
       },
       "costCBills": 200,
-      "battleValue": 0,
+      "battleValue": 0.33,
       "introductionYear": 2314,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4338,7 +4338,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 36,
     "id": "smg-tiberius",
-    "sha256": "f4d571fc465dc92d4d452aa91231b4999cad9161c89711e89308d0ee15bf7a1b",
+    "sha256": "20913888ed75b0ca1e512cd76d50f086952410bbe80093d926c10463904cbcf1",
     "item": {
       "id": "smg-tiberius",
       "name": "SMG (Tiberius)",
@@ -4346,13 +4346,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.55,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.003,
       "criticalSlots": 0,
@@ -4361,7 +4361,7 @@
         "supportVehicle": 1
       },
       "costCBills": 600,
-      "battleValue": 1,
+      "battleValue": 1.1,
       "introductionYear": 2915,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4371,7 +4371,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 37,
     "id": "smg-wc-2",
-    "sha256": "40de00ddb9372e49c6313bb6409ecddc4b707956e9f74c3f2af5ad8061c68bea",
+    "sha256": "4b60d0753df5570ed6e3d0d02c4d24128e976995adc27ff71abd453473a623f4",
     "item": {
       "id": "smg-wc-2",
       "name": "SMG (WC-2)",
@@ -4379,13 +4379,13 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.2025,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 3
       },
       "weight": 0.0023,
       "criticalSlots": 0,
@@ -4394,7 +4394,7 @@
         "supportVehicle": 1
       },
       "costCBills": 700,
-      "battleValue": 0,
+      "battleValue": 0.2025,
       "introductionYear": 2095,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4404,7 +4404,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 38,
     "id": "smg-wc-6",
-    "sha256": "4e0158e9ec126edfad2be8916308502f175e6b67c612e5236511ca3ab79a4e81",
+    "sha256": "24ea7a60659d85630e8510afaf551709a1f8f3971024df624aeff5de25f0bfa1",
     "item": {
       "id": "smg-wc-6",
       "name": "SMG (WC-6)",
@@ -4412,13 +4412,13 @@
       "subType": "Machine Gun",
       "techBase": "CLAN",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.27,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 6
       },
       "weight": 0.0022,
       "criticalSlots": 0,
@@ -4427,7 +4427,7 @@
         "supportVehicle": 1
       },
       "costCBills": 800,
-      "battleValue": 0,
+      "battleValue": 0.27,
       "introductionYear": 2825,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4437,7 +4437,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 39,
     "id": "smg-wolf-barron-a7",
-    "sha256": "e274514fc0f0372824f505548ea870401bf63f226c370fe51faecab3d8a0f007",
+    "sha256": "64675ad0ed4d68b37df305a598a0a2f4e8363a397562a7a013e29ab94bb4aec7",
     "item": {
       "id": "smg-wolf-barron-a7",
       "name": "SMG (Wolf-Barron A7)",
@@ -4445,7 +4445,7 @@
       "subType": "Machine Gun",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.2475,
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -4460,7 +4460,7 @@
         "supportVehicle": 1
       },
       "costCBills": 450,
-      "battleValue": 0,
+      "battleValue": 0.2475,
       "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4470,7 +4470,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 40,
     "id": "sniper-rifle-barton-amr-anti-armor",
-    "sha256": "42efd22671d8ca7052a52e3574af3905d0e2c4954e87195edd349447d52ded29",
+    "sha256": "95b9ede95c3fde44ffbafa47ad706dcb013a27bc9427e794fd304b8596c49049",
     "item": {
       "id": "sniper-rifle-barton-amr-anti-armor",
       "name": "Sniper Rifle (Barton AMR (Anti-Armor))",
@@ -4478,13 +4478,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.588,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 21
       },
       "weight": 0.014,
       "criticalSlots": 0,
@@ -4493,7 +4493,7 @@
         "supportVehicle": 1
       },
       "costCBills": 700,
-      "battleValue": 1,
+      "battleValue": 1.176,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4503,7 +4503,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 41,
     "id": "sniper-rifle-barton-amr-standard",
-    "sha256": "6f56097399dd690b67e6d9e859b7c06e31b0130e9c98c0e61715c767c092394a",
+    "sha256": "90f71de15dc167d769c877942b59bd6cb4235a48ccf304f601592e71eb01d378",
     "item": {
       "id": "sniper-rifle-barton-amr-standard",
       "name": "Sniper Rifle (Barton AMR (Standard))",
@@ -4511,13 +4511,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.49,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 21
       },
       "weight": 0.014,
       "criticalSlots": 0,
@@ -4526,7 +4526,7 @@
         "supportVehicle": 1
       },
       "costCBills": 700,
-      "battleValue": 0,
+      "battleValue": 0.98,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4536,7 +4536,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 42,
     "id": "sniper-rifle-fnf-j12-dark-caste",
-    "sha256": "eab3b36a07a046cc3462d943ac765511d46f75f2d57f005bf239eee04e44aa34",
+    "sha256": "16105b034e8bedbbe130463f670b2da06a33852c451fe90f9f352e25fb8661e0",
     "item": {
       "id": "sniper-rifle-fnf-j12-dark-caste",
       "name": "Sniper Rifle (FNF-J12 (Dark Caste))",
@@ -4544,13 +4544,13 @@
       "subType": "Rifle",
       "techBase": "CLAN",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.336,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.006,
       "criticalSlots": 0,
@@ -4559,7 +4559,7 @@
         "supportVehicle": 1
       },
       "costCBills": 3500,
-      "battleValue": 0,
+      "battleValue": 0.336,
       "introductionYear": 2830,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4569,7 +4569,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 43,
     "id": "sniper-rifle-fnf-j12-sldf",
-    "sha256": "eb0965ac33f2fa478a28b0499453dd5adaba4bd52277c8d285f5866a0d115bbc",
+    "sha256": "9d1292cd0886d33a9480ceea7736e492749238059c1dad7b6b185f4e426bcf22",
     "item": {
       "id": "sniper-rifle-fnf-j12-sldf",
       "name": "Sniper Rifle (FNF-J12 (SLDF))",
@@ -4577,13 +4577,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.336,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 18
       },
       "weight": 0.006,
       "criticalSlots": 0,
@@ -4592,7 +4592,7 @@
         "supportVehicle": 1
       },
       "costCBills": 3500,
-      "battleValue": 0,
+      "battleValue": 0.336,
       "introductionYear": 2760,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4635,7 +4635,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 45,
     "id": "sniper-rifle-lancelot-mk-v",
-    "sha256": "533dbd98af1735c64bebfe873ffdd053ba2f55a26577d2869e04dc947205d089",
+    "sha256": "a5715953baf1fa91f313db5a9a98ace47b1e0685722a74b8d3a5bfcf91c10d10",
     "item": {
       "id": "sniper-rifle-lancelot-mk-v",
       "name": "Sniper Rifle (Lancelot Mk V)",
@@ -4643,13 +4643,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.28,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 12
       },
       "weight": 0.006,
       "criticalSlots": 0,
@@ -4658,7 +4658,7 @@
         "supportVehicle": 1
       },
       "costCBills": 400,
-      "battleValue": 0,
+      "battleValue": 0.28,
       "introductionYear": 2095,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4668,7 +4668,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 46,
     "id": "sniper-rifle-lrs-53-sniper-rifle",
-    "sha256": "d3641628b63a5ec7ef0193d1781b70606d13ce1c660fe635a7e881d1dc0f8ff2",
+    "sha256": "1ec4f2fe18c7334df1827bcf93d73378ae021a0a21b13100589d5aeb8df11460",
     "item": {
       "id": "sniper-rifle-lrs-53-sniper-rifle",
       "name": "Sniper Rifle (LRS-53 Sniper Rifle)",
@@ -4676,13 +4676,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.252,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.006,
       "criticalSlots": 0,
@@ -4691,7 +4691,7 @@
         "supportVehicle": 1
       },
       "costCBills": 1000,
-      "battleValue": 0,
+      "battleValue": 0.252,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4701,7 +4701,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 47,
     "id": "sniper-rifle-praetorian-s-3",
-    "sha256": "f1ed5c7bea61987d1d70f99e747bb49835cbb0284191a3499f96b361d8d1582a",
+    "sha256": "cea09efc68a16af4ad007e4baaa7ef09d7d3a01adb364b54006ec97a8f2b66b2",
     "item": {
       "id": "sniper-rifle-praetorian-s-3",
       "name": "Sniper Rifle (Praetorian S-3)",
@@ -4709,13 +4709,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.4375,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.008,
       "criticalSlots": 0,
@@ -4724,7 +4724,7 @@
         "supportVehicle": 1
       },
       "costCBills": 400,
-      "battleValue": 0,
+      "battleValue": 0.875,
       "introductionYear": 2915,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4734,7 +4734,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 48,
     "id": "sniper-rifle-praetorian-s-5",
-    "sha256": "fdb8aceee70f638041b2ade3f914a7993e7e110717db72212a80ffc3653e37ff",
+    "sha256": "55a6af146501e7dd11cb636babb8a71015d9e7083c7f8e6cf26f86767df427b2",
     "item": {
       "id": "sniper-rifle-praetorian-s-5",
       "name": "Sniper Rifle (Praetorian S-5)",
@@ -4742,13 +4742,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.525,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.007,
       "criticalSlots": 0,
@@ -4757,7 +4757,7 @@
         "supportVehicle": 1
       },
       "costCBills": 600,
-      "battleValue": 1,
+      "battleValue": 1.05,
       "introductionYear": 2915,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4767,7 +4767,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 49,
     "id": "sniper-rifle-sairentosutomu",
-    "sha256": "050f1c0024f1b6bd0b9df5fac8a784b1c15e25a011e0cdf778f3c3a94c763fca",
+    "sha256": "c0a983ad74f57a0a8b96c1e2eee46eab2c3f74f66eb933f82b91271732fc0b22",
     "item": {
       "id": "sniper-rifle-sairentosutomu",
       "name": "Sniper Rifle (Sairentosutomu)",
@@ -4775,13 +4775,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.224,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.007,
       "criticalSlots": 0,
@@ -4790,7 +4790,7 @@
         "supportVehicle": 1
       },
       "costCBills": 900,
-      "battleValue": 0,
+      "battleValue": 0.224,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4800,7 +4800,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 50,
     "id": "sniper-rifle-sr-17-suns-killer",
-    "sha256": "ca98f4af5186322a9a1fae3f459dae0a85902c16827f02712cfa7d227e3c44a2",
+    "sha256": "36873f3e7e42eab34fb7df63076795d4fbb85ecc1f9bcc9a50e884466cbc2b0e",
     "item": {
       "id": "sniper-rifle-sr-17-suns-killer",
       "name": "Sniper Rifle (SR-17 Suns Killer)",
@@ -4808,13 +4808,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.35,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.006,
       "criticalSlots": 0,
@@ -4823,7 +4823,7 @@
         "supportVehicle": 1
       },
       "costCBills": 600,
-      "battleValue": 0,
+      "battleValue": 0.35,
       "introductionYear": 2335,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4833,7 +4833,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 51,
     "id": "sniper-rifle-thors-hammer",
-    "sha256": "9ffee32f3373c441c96b5b8001fcfb5c77e524fb791def47ca6b66774f7b9570",
+    "sha256": "9c803989909a70854ea3eb36ba12bacbdd37135ba52a1c90064aadc14176bc64",
     "item": {
       "id": "sniper-rifle-thors-hammer",
       "name": "Sniper Rifle (Thors Hammer)",
@@ -4841,13 +4841,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.28,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 18
       },
       "weight": 0.007,
       "criticalSlots": 0,
@@ -4856,7 +4856,7 @@
         "supportVehicle": 1
       },
       "costCBills": 750,
-      "battleValue": 0,
+      "battleValue": 0.28,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4866,7 +4866,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 52,
     "id": "sniper-rifle-wilimton-rs-14",
-    "sha256": "8452707589f3b2aa2c6331851ae45d7011eedbddba2dedb7105cff6a3a9ffbdb",
+    "sha256": "81b4d807f41c31b417cab1abcbd1ed926f9dd4cb83a6e3e5331685bc031c8976",
     "item": {
       "id": "sniper-rifle-wilimton-rs-14",
       "name": "Sniper Rifle (Wilimton RS-14)",
@@ -4874,13 +4874,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.35,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 15
       },
       "weight": 0.007,
       "criticalSlots": 0,
@@ -4889,7 +4889,7 @@
         "supportVehicle": 1
       },
       "costCBills": 1500,
-      "battleValue": 0,
+      "battleValue": 0.35,
       "introductionYear": 2790,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4899,7 +4899,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 53,
     "id": "sniper-rifle-wilimton-rs-17-stripped",
-    "sha256": "ab67bf3ac61e3ef723058ea26769dcdbff49b10f535327e1c23ec6cda6b7d06f",
+    "sha256": "4a1e8114e99690d5bab2b1bc203423e310b4125259a06ca79aea4a7aca92dfec",
     "item": {
       "id": "sniper-rifle-wilimton-rs-17-stripped",
       "name": "Sniper Rifle (Wilimton RS-17 (Stripped))",
@@ -4907,13 +4907,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.525,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 18
       },
       "weight": 0.009,
       "criticalSlots": 0,
@@ -4922,7 +4922,7 @@
         "supportVehicle": 1
       },
       "costCBills": 2000,
-      "battleValue": 1,
+      "battleValue": 1.05,
       "introductionYear": 3075,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -4932,7 +4932,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 54,
     "id": "sniper-rifle-yuan-ling",
-    "sha256": "06301215812e4a604239040e87221325654e2359b640c65069741a3fd0435507",
+    "sha256": "4ac871806e9c297ecb48c672f923ca2c641e7fac2d8cbcac31cbfb753de085aa",
     "item": {
       "id": "sniper-rifle-yuan-ling",
       "name": "Sniper Rifle (Yuan Ling)",
@@ -4940,13 +4940,13 @@
       "subType": "Rifle",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 0.28,
       "heat": 0,
       "ranges": {
         "minimum": 0,
         "short": 0,
         "medium": 0,
-        "long": 0
+        "long": 21
       },
       "weight": 0.006,
       "criticalSlots": 0,
@@ -4955,7 +4955,7 @@
         "supportVehicle": 1
       },
       "costCBills": 1000,
-      "battleValue": 0,
+      "battleValue": 0.28,
       "introductionYear": 2795,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
@@ -5063,7 +5063,7 @@
     "file": "weapons/ballistic-other.json",
     "index": 57,
     "id": "long-tom",
-    "sha256": "797634b8eeb3b0d9ce41e1a6f19899878e2143fc3a679adea17f1f8434e2626b",
+    "sha256": "70813f2943e60d26a6f144e905929550a7727174b919b2d812d7366882ecb678",
     "item": {
       "id": "long-tom",
       "name": "Long Tom Cannon",
@@ -5071,7 +5071,7 @@
       "subType": "Artillery",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 25,
+      "damage": 20,
       "heat": 20,
       "ranges": {
         "minimum": 4,
@@ -5951,7 +5951,7 @@
     "file": "weapons/missile-atm.json",
     "index": 8,
     "id": "iatm-3",
-    "sha256": "be25a00116d0782ab5134c98e43723309aabd929f2a01561d9d2c7f75836a77f",
+    "sha256": "8a3c0feeaf45044346b8af603c77f9a9511cc7188683cc110781f52647369813",
     "item": {
       "id": "iatm-3",
       "name": "iATM 3",
@@ -5970,7 +5970,7 @@
       "weight": 1.5,
       "criticalSlots": 2,
       "ammoPerTon": 20,
-      "costCBills": 50000,
+      "costCBills": 100000,
       "battleValue": 83,
       "introductionYear": 3049,
       "special": ["iatm"],
@@ -11596,7 +11596,7 @@
     "file": "weapons/missile-other.json",
     "index": 12,
     "id": "lrtorpedo1",
-    "sha256": "23fcb42bc8bbda98488e2208750ffc180adb569d2882ca44cb22885a3ef14740",
+    "sha256": "a90f7676e7b02166bafe4dbccd9c44103e33151aa957f7cb501510817e13a431",
     "item": {
       "id": "lrtorpedo1",
       "name": "LRT 1",
@@ -11604,7 +11604,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11675,7 +11675,7 @@
     "file": "weapons/missile-other.json",
     "index": 14,
     "id": "lrtorpedo11",
-    "sha256": "b7a6b290da7c5d939a4af2754b1b3c16fd76f98aa2a4f8b37d14bfb79656e9db",
+    "sha256": "cc08895c6da1978a4a9a9629ba7a16a8eeeced9ebb2d910ee2a3ac82a224a04c",
     "item": {
       "id": "lrtorpedo11",
       "name": "LRT 11",
@@ -11683,7 +11683,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11707,7 +11707,7 @@
     "file": "weapons/missile-other.json",
     "index": 15,
     "id": "lrtorpedo12",
-    "sha256": "bd13fdb495dd448601b711c42b64d8568824042860d08bf11ebae7057ef110bf",
+    "sha256": "b233fcb9ed19338c3259f16e8533df00f4afc434acb5a067c138db137b514353",
     "item": {
       "id": "lrtorpedo12",
       "name": "LRT 12",
@@ -11715,7 +11715,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11739,7 +11739,7 @@
     "file": "weapons/missile-other.json",
     "index": 16,
     "id": "lrtorpedo13",
-    "sha256": "baff86767a10f877f0a394b19af03d8fac4a7d9dd25043e5799761c0a9120707",
+    "sha256": "245c5583f2a4942f44874b4dc6791f531c1707fe90e997a9ba46c55aeb66044e",
     "item": {
       "id": "lrtorpedo13",
       "name": "LRT 13",
@@ -11747,7 +11747,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11771,7 +11771,7 @@
     "file": "weapons/missile-other.json",
     "index": 17,
     "id": "lrtorpedo14",
-    "sha256": "796ab9ec466c7d827d6c722302f186be433af86285e9751a7f89ee590c26de38",
+    "sha256": "0d9985895ea064953bd52777759b0fcccc184f05931ecd9d584fe13575f904a8",
     "item": {
       "id": "lrtorpedo14",
       "name": "LRT 14",
@@ -11779,7 +11779,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11850,7 +11850,7 @@
     "file": "weapons/missile-other.json",
     "index": 19,
     "id": "lrtorpedo16",
-    "sha256": "f2e5b23e6ceb66d979395829b08e4c2812cf1cdbaaba69d9542bdaa99247d11c",
+    "sha256": "2a72655c7f444d4e7083e611c712573896f3324d04ccf634c3c3ebc24cd3c661",
     "item": {
       "id": "lrtorpedo16",
       "name": "LRT 16",
@@ -11858,7 +11858,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11882,7 +11882,7 @@
     "file": "weapons/missile-other.json",
     "index": 20,
     "id": "lrtorpedo17",
-    "sha256": "2254369bae17856c63a79dff76ef9b0a88205c44d409eccb3496edd597c3adc6",
+    "sha256": "3f7eff25acb6f65f2a6c954a5faa62be7763e1b341defe21c91bba60fd536f47",
     "item": {
       "id": "lrtorpedo17",
       "name": "LRT 17",
@@ -11890,7 +11890,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11914,7 +11914,7 @@
     "file": "weapons/missile-other.json",
     "index": 21,
     "id": "lrtorpedo18",
-    "sha256": "eeaac354631b840555f196f4c1681bc70c435a08037007cc3b67b391d1953379",
+    "sha256": "963c5f59904666d576d93bf609270ea299d3151756ddbb7b2ae8d368e9aeb01b",
     "item": {
       "id": "lrtorpedo18",
       "name": "LRT 18",
@@ -11922,7 +11922,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11946,7 +11946,7 @@
     "file": "weapons/missile-other.json",
     "index": 22,
     "id": "lrtorpedo19",
-    "sha256": "1a4ed70e29d58fd94eb91c38e9d60e5443c6f25aec0ffb3eb38a9df6252102b1",
+    "sha256": "22c9d1e62fb133631af6227ac7ba6c053400c44120987bbfb349e60b41be0caf",
     "item": {
       "id": "lrtorpedo19",
       "name": "LRT 19",
@@ -11954,7 +11954,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -11978,7 +11978,7 @@
     "file": "weapons/missile-other.json",
     "index": 23,
     "id": "lrtorpedo2",
-    "sha256": "298240120a9c4fa698a4281e39b29f4ce5748a62e224d06d6c88f7de7a1ff162",
+    "sha256": "3c6474a5b474ea8280781aea161456180d6134a9ca4e57bc111b3a134cf5fe70",
     "item": {
       "id": "lrtorpedo2",
       "name": "LRT 2",
@@ -11986,7 +11986,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12057,7 +12057,7 @@
     "file": "weapons/missile-other.json",
     "index": 25,
     "id": "lrtorpedo3",
-    "sha256": "f4dfb22af709b2584a15e339401f0b5a41378f646075fbb5650c508cada5f0a1",
+    "sha256": "524f4bec17551aac090f5bf9452463569f61f15f24eda4caa50795df071551f6",
     "item": {
       "id": "lrtorpedo3",
       "name": "LRT 3",
@@ -12065,7 +12065,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12089,7 +12089,7 @@
     "file": "weapons/missile-other.json",
     "index": 26,
     "id": "lrtorpedo4",
-    "sha256": "2d05962f51389ed0e9218d387b4ca0bf5902f435bbec956484eb330cb5af57fe",
+    "sha256": "dea3a4662279acb5cec9d46e324c579104ebd9ba5e932a582ca42c1c57511500",
     "item": {
       "id": "lrtorpedo4",
       "name": "LRT 4",
@@ -12097,7 +12097,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12168,7 +12168,7 @@
     "file": "weapons/missile-other.json",
     "index": 28,
     "id": "lrtorpedo6",
-    "sha256": "194358de63f7988ef3db69e79e5f36a5affebe48e4c9b0abefaf8705e0e51999",
+    "sha256": "5c4fba869ad5add2f5c80ead97a914495f36e6b4019ec609d92d4fbd953b0084",
     "item": {
       "id": "lrtorpedo6",
       "name": "LRT 6",
@@ -12176,7 +12176,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12200,7 +12200,7 @@
     "file": "weapons/missile-other.json",
     "index": 29,
     "id": "lrtorpedo7",
-    "sha256": "54a1b93e2219728f8e85343a3d4e1cbf39e88489397522c47987cd04d1e3f30e",
+    "sha256": "a5dc8c75fde78c33bbfa87e3ec5f1e7f9da0b4bbe62d2a517eb6c8d529e7155b",
     "item": {
       "id": "lrtorpedo7",
       "name": "LRT 7",
@@ -12208,7 +12208,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12232,7 +12232,7 @@
     "file": "weapons/missile-other.json",
     "index": 30,
     "id": "lrtorpedo8",
-    "sha256": "431ce6550408ee411dd1fe50a8b762ab1ad4b71df0d15f5c2a00b8306aae1c97",
+    "sha256": "ec843f65cbd31b8ecb57e4ec5720f7457723dd3bfdc1de44502b393cf156521e",
     "item": {
       "id": "lrtorpedo8",
       "name": "LRT 8",
@@ -12240,7 +12240,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12264,7 +12264,7 @@
     "file": "weapons/missile-other.json",
     "index": 31,
     "id": "lrtorpedo9",
-    "sha256": "838af2ff3899d0c6ff15b92f8eb4b5e12bd07a9b64fe2a78ae6ff837ea01f566",
+    "sha256": "2be88cbd0ddd82e21d727147320ee5d165ec248b084db91916b98682b5c95ae6",
     "item": {
       "id": "lrtorpedo9",
       "name": "LRT 9",
@@ -12272,7 +12272,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12296,7 +12296,7 @@
     "file": "weapons/missile-other.json",
     "index": 32,
     "id": "lrtorpedo10-ios",
-    "sha256": "5c7fce2d86e8cbdcbafff73199337f8d36015769706f082091bacb8a21471466",
+    "sha256": "0322c04064cf25b46253506f1a41d9af0826cdd9ece427c6f7ec5ab2a4330fba",
     "item": {
       "id": "lrtorpedo10-ios",
       "name": "LRT 10 (I-OS)",
@@ -12304,7 +12304,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 4,
       "ranges": {
         "minimum": 0,
@@ -12339,7 +12339,7 @@
     "file": "weapons/missile-other.json",
     "index": 33,
     "id": "lrtorpedo10-os",
-    "sha256": "95f0cb44a8b13e26bf3dae56c2c7e03d087db55d13dfac14cb79810a359117a5",
+    "sha256": "a2b386a4e695d36ab9787d87c8738db7143ff308bac114289b7e924c112ed5b9",
     "item": {
       "id": "lrtorpedo10-os",
       "name": "LRT 10 (OS)",
@@ -12347,7 +12347,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 4,
       "ranges": {
         "minimum": 0,
@@ -12386,7 +12386,7 @@
     "file": "weapons/missile-other.json",
     "index": 34,
     "id": "lrtorpedo15-ios",
-    "sha256": "b3a023d79a2f9bd1d39cf8c7f446b8272b87f4dcd1079dd7f568dc5646e9ffbc",
+    "sha256": "b1745856a541d85e1d1785069d12a845e79fae34f39b36e5eb832db1e9fb232d",
     "item": {
       "id": "lrtorpedo15-ios",
       "name": "LRT 15 (I-OS)",
@@ -12394,7 +12394,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 5,
       "ranges": {
         "minimum": 0,
@@ -12429,7 +12429,7 @@
     "file": "weapons/missile-other.json",
     "index": 35,
     "id": "lrtorpedo15-os",
-    "sha256": "08c71cb97e3d1ead4192da4e9d9decdeb9eb2c55f45405d82c97f2207fb5fe5b",
+    "sha256": "d4080cf59b1a2618f42d5cea6d8c378270fc80fa6459c939ece9721c49dade7f",
     "item": {
       "id": "lrtorpedo15-os",
       "name": "LRT 15 (OS)",
@@ -12437,7 +12437,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 5,
       "ranges": {
         "minimum": 0,
@@ -12476,7 +12476,7 @@
     "file": "weapons/missile-other.json",
     "index": 36,
     "id": "lrtorpedo20-ios",
-    "sha256": "91ef94cdd336b99c3543ed98286e5dd0f3d6932640fd723b048279f5f3449ecb",
+    "sha256": "410c48a5c53657fa1964ae919a65f8762ccd646cc3c9302484980bbfb74ea79d",
     "item": {
       "id": "lrtorpedo20-ios",
       "name": "LRT 20 (I-OS)",
@@ -12484,7 +12484,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 6,
       "ranges": {
         "minimum": 0,
@@ -12519,7 +12519,7 @@
     "file": "weapons/missile-other.json",
     "index": 37,
     "id": "lrtorpedo20-os",
-    "sha256": "aa8116a801f1efbccbeda2dde6a2e80d627b3119e60ad20e407aed1d40bf006a",
+    "sha256": "5395e6193f7f8324769f447fed01f46990a33168dc16093bb1b516d7dce2c4fd",
     "item": {
       "id": "lrtorpedo20-os",
       "name": "LRT 20 (OS)",
@@ -12527,7 +12527,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 6,
       "ranges": {
         "minimum": 0,
@@ -12566,7 +12566,7 @@
     "file": "weapons/missile-other.json",
     "index": 38,
     "id": "lrtorpedo5-ios",
-    "sha256": "cedb8b302336e1eef289f26a1e52a592f529124f6561c3fa1d67d84d5aca5838",
+    "sha256": "e50d2da350d93eb89df630a00381f0d0b5cfd756da17571958eac3abcfb2cd00",
     "item": {
       "id": "lrtorpedo5-ios",
       "name": "LRT 5 (I-OS)",
@@ -12574,7 +12574,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 2,
       "ranges": {
         "minimum": 0,
@@ -12609,7 +12609,7 @@
     "file": "weapons/missile-other.json",
     "index": 39,
     "id": "lrtorpedo5-os",
-    "sha256": "8d642db931671641f7b9c605cce867536ab34dfad33eca6f4c54b2e2f160d75c",
+    "sha256": "ab064159a8f717b93a78242418a503c2824e881d12494b937879722633b83783",
     "item": {
       "id": "lrtorpedo5-os",
       "name": "LRT 5 (OS)",
@@ -12617,7 +12617,7 @@
       "subType": "LRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 2,
       "ranges": {
         "minimum": 0,
@@ -12656,7 +12656,7 @@
     "file": "weapons/missile-other.json",
     "index": 40,
     "id": "rl1",
-    "sha256": "d0cf330959d4328b4031854752725716c5f25241db5d14c57215971647e5d8b4",
+    "sha256": "f89b0455ee79bd6871dea20034fc3d98768cacbf9c126a98dac41d429acdf9b8",
     "item": {
       "id": "rl1",
       "name": "Rocket Launcher 1",
@@ -12664,7 +12664,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12679,7 +12679,7 @@
         "tank": 1,
         "supportVehicle": 2
       },
-      "costCBills": 0,
+      "costCBills": 1500,
       "battleValue": 2,
       "introductionYear": 3064,
       "special": [],
@@ -12690,7 +12690,7 @@
     "file": "weapons/missile-other.json",
     "index": 41,
     "id": "rl2",
-    "sha256": "0f482ce2322855934bdbb98a7abb596151c91d3663712c0ecbd0c5a62fffbe4d",
+    "sha256": "c9e0fdb015abc80c164e585cf7165dda5f6defcc364ac5a5332bad87f40ead8b",
     "item": {
       "id": "rl2",
       "name": "Rocket Launcher 2",
@@ -12698,7 +12698,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12713,7 +12713,7 @@
         "tank": 1,
         "supportVehicle": 2
       },
-      "costCBills": 0,
+      "costCBills": 3000,
       "battleValue": 3,
       "introductionYear": 3064,
       "special": [],
@@ -12724,7 +12724,7 @@
     "file": "weapons/missile-other.json",
     "index": 42,
     "id": "rl3",
-    "sha256": "3ce5cbc4af1daf84fa8134a40db9a13367102dd83f1d6f1e41c5de39ea8372af",
+    "sha256": "1af22a3976d3a5d18484557e7e060bcb4d5ccfcfbaed3793af6a5e816ba0fd36",
     "item": {
       "id": "rl3",
       "name": "Rocket Launcher 3",
@@ -12732,7 +12732,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12747,7 +12747,7 @@
         "tank": 1,
         "supportVehicle": 3
       },
-      "costCBills": 0,
+      "costCBills": 4500,
       "battleValue": 4,
       "introductionYear": 3064,
       "special": [],
@@ -12758,7 +12758,7 @@
     "file": "weapons/missile-other.json",
     "index": 43,
     "id": "rl4",
-    "sha256": "e564c684afad16ad9b7b8d571fe32420370155a840603e05bac01aa7d6ca8934",
+    "sha256": "2fada0e0d08a0c9e049e967e4e3178ae5143aade36c97cb47a12d1c30f4be542",
     "item": {
       "id": "rl4",
       "name": "Rocket Launcher 4",
@@ -12766,7 +12766,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12781,7 +12781,7 @@
         "tank": 1,
         "supportVehicle": 3
       },
-      "costCBills": 0,
+      "costCBills": 6000,
       "battleValue": 5,
       "introductionYear": 3064,
       "special": [],
@@ -12792,7 +12792,7 @@
     "file": "weapons/missile-other.json",
     "index": 44,
     "id": "rl-5",
-    "sha256": "5bb088946e281a430b8ed2baffba827e4dbca6e3db8471e3fea225f5c0df3acb",
+    "sha256": "bc0c301e391f2e5fec52e47d895afc557e7f73f9c927df2d0348ea902604672f",
     "item": {
       "id": "rl-5",
       "name": "Rocket Launcher 5",
@@ -12800,7 +12800,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -12815,7 +12815,7 @@
         "tank": 1,
         "supportVehicle": 4
       },
-      "costCBills": 0,
+      "costCBills": 6000,
       "battleValue": 6,
       "introductionYear": 3064,
       "special": [],
@@ -12826,7 +12826,7 @@
     "file": "weapons/missile-other.json",
     "index": 45,
     "id": "thunderbolt-10",
-    "sha256": "96e0835367bbb1ee520678473477181b214c7f5b3628a261d01c70b100b3396c",
+    "sha256": "bccf9cdea2cbb1c94c17a85505edbba2add1963072c0048e5b21faeee50bbeaa",
     "item": {
       "id": "thunderbolt-10",
       "name": "Thunderbolt 10",
@@ -12834,7 +12834,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 10,
       "heat": 5,
       "ranges": {
         "minimum": 5,
@@ -12873,7 +12873,7 @@
     "file": "weapons/missile-other.json",
     "index": 46,
     "id": "thunderbolt-15",
-    "sha256": "6dba46b17f2d4f1ef27f2b93b35c004e635f45152c86d5b688a1161868776e23",
+    "sha256": "f3de8ec95a47f3356fc53217725fe466773b863d6d551e345dcd06572ad6abf6",
     "item": {
       "id": "thunderbolt-15",
       "name": "Thunderbolt 15",
@@ -12881,7 +12881,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 15,
       "heat": 7,
       "ranges": {
         "minimum": 5,
@@ -12920,7 +12920,7 @@
     "file": "weapons/missile-other.json",
     "index": 47,
     "id": "thunderbolt-20",
-    "sha256": "bd23c1c45d533363e24fc4a49b367d9800ee703776e6bfd58c6f0e30aae5583c",
+    "sha256": "2c32e5e897452fd9d750fe01eb76011acb267c301f6b7b60262428c7917c7078",
     "item": {
       "id": "thunderbolt-20",
       "name": "Thunderbolt 20",
@@ -12928,7 +12928,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 20,
       "heat": 8,
       "ranges": {
         "minimum": 5,
@@ -12967,7 +12967,7 @@
     "file": "weapons/missile-other.json",
     "index": 48,
     "id": "thunderbolt-5",
-    "sha256": "61962241c6aa22f9bc77f1a4973f8df3335840d742680f23b7aab62b63dd2109",
+    "sha256": "aa8cd954d476347b4dab9f1a4e15b53014f8f1e31abeea83331d351ebefb385d",
     "item": {
       "id": "thunderbolt-5",
       "name": "Thunderbolt 5",
@@ -12975,7 +12975,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 5,
       "heat": 3,
       "ranges": {
         "minimum": 5,
@@ -13014,7 +13014,7 @@
     "file": "weapons/missile-other.json",
     "index": 49,
     "id": "thunderbolt-10-i-os",
-    "sha256": "870e3aeeff8fc77c9c8329da67aa1feec9c23d6519460bcfffb050c3b1edceb3",
+    "sha256": "65258e0e9658f7dcc3aea36690cc22092a39d45abeb06092d1be50e1acb78e79",
     "item": {
       "id": "thunderbolt-10-i-os",
       "name": "Thunderbolt 10 (I-OS)",
@@ -13022,13 +13022,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "EXPERIMENTAL",
-      "damage": 0,
+      "damage": 10,
       "heat": 5,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 6.5,
       "criticalSlots": 2,
@@ -13061,7 +13061,7 @@
     "file": "weapons/missile-other.json",
     "index": 50,
     "id": "thunderbolt-10-os",
-    "sha256": "bb7047cc12db3e85eaae89be13ebd987a0034268d624a3678b59f42cfee22242",
+    "sha256": "3723db7819ecd06626269ad83f98fbdc91a2a4c06acaed239a8bad95d2fc87dd",
     "item": {
       "id": "thunderbolt-10-os",
       "name": "Thunderbolt 10 (OS)",
@@ -13069,13 +13069,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 10,
       "heat": 5,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 7.5,
       "criticalSlots": 2,
@@ -13108,7 +13108,7 @@
     "file": "weapons/missile-other.json",
     "index": 51,
     "id": "thunderbolt-15-i-os",
-    "sha256": "716f538442ff6d551a5d8d98f5c7663d3adfb22321feb5199618634a8778ceb6",
+    "sha256": "beec995d00ee903f187a421b3418296f4c491fada81e9952a289eefbee026290",
     "item": {
       "id": "thunderbolt-15-i-os",
       "name": "Thunderbolt 15 (I-OS)",
@@ -13116,13 +13116,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "EXPERIMENTAL",
-      "damage": 0,
+      "damage": 15,
       "heat": 7,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 10.5,
       "criticalSlots": 3,
@@ -13155,7 +13155,7 @@
     "file": "weapons/missile-other.json",
     "index": 52,
     "id": "thunderbolt-15-os",
-    "sha256": "a9dea2485ff88d5ac670adc536bebbd9e7a4696b7638b0de5c62677910be7e07",
+    "sha256": "46e68d0e9f02a9b458a37092d22fa3f1d805e39f21ca24522415b2ab7502d666",
     "item": {
       "id": "thunderbolt-15-os",
       "name": "Thunderbolt 15 (OS)",
@@ -13163,13 +13163,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 15,
       "heat": 7,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 11.5,
       "criticalSlots": 3,
@@ -13202,7 +13202,7 @@
     "file": "weapons/missile-other.json",
     "index": 53,
     "id": "thunderbolt-20-i-os",
-    "sha256": "bf7c3dc6bf30c0e74395a00a6ef8bb4388f3688939bc4474a903f642be2e7688",
+    "sha256": "d030c62a082726229f83ef8f3aaf5ee1d10ff9b8589a769297d3d1a0dbad055b",
     "item": {
       "id": "thunderbolt-20-i-os",
       "name": "Thunderbolt 20 (I-OS)",
@@ -13210,13 +13210,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "EXPERIMENTAL",
-      "damage": 0,
+      "damage": 20,
       "heat": 8,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 14.5,
       "criticalSlots": 5,
@@ -13249,7 +13249,7 @@
     "file": "weapons/missile-other.json",
     "index": 54,
     "id": "thunderbolt-20-os",
-    "sha256": "ab6bab2e954ae70797c0f33b5d824d84460c2674b79cf789c14ac7d483038939",
+    "sha256": "c66410751aa1035ba1667fa01244557460b1981c0647efda0527b530ead762a4",
     "item": {
       "id": "thunderbolt-20-os",
       "name": "Thunderbolt 20 (OS)",
@@ -13257,13 +13257,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 20,
       "heat": 8,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 15.5,
       "criticalSlots": 5,
@@ -13296,7 +13296,7 @@
     "file": "weapons/missile-other.json",
     "index": 55,
     "id": "thunderbolt-5-i-os",
-    "sha256": "3a056c4daa8dac415879a06f3c132ee193eb827587ff3f030dba5a7ee3c28a9d",
+    "sha256": "64288fde7acf48c5aa1de4223b62f119ae578ca55b5a4ab62a46fb9cee4c937d",
     "item": {
       "id": "thunderbolt-5-i-os",
       "name": "Thunderbolt 5 (I-OS)",
@@ -13304,13 +13304,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "EXPERIMENTAL",
-      "damage": 0,
+      "damage": 5,
       "heat": 3,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 2.5,
       "criticalSlots": 1,
@@ -13343,7 +13343,7 @@
     "file": "weapons/missile-other.json",
     "index": 56,
     "id": "thunderbolt-5-os",
-    "sha256": "9e5d744cb7819e5391f4088a9f9102df792eb0a69fb06d0061ba8fc102a6a5c0",
+    "sha256": "71fe951780dc6634878a29ba5034c38787c310fe7aad75f62233874d4b3f7eda",
     "item": {
       "id": "thunderbolt-5-os",
       "name": "Thunderbolt 5 (OS)",
@@ -13351,13 +13351,13 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "damage": 0,
+      "damage": 5,
       "heat": 3,
       "ranges": {
-        "minimum": 0,
-        "short": 0,
-        "medium": 0,
-        "long": 0
+        "minimum": 5,
+        "short": 6,
+        "medium": 12,
+        "long": 18
       },
       "weight": 3.5,
       "criticalSlots": 1,
@@ -13390,7 +13390,7 @@
     "file": "weapons/missile-other.json",
     "index": 57,
     "id": "rl10",
-    "sha256": "7dbe6a31304a545bb2cd7448470de83797002a01a483faa31e62f2ed1dfed568",
+    "sha256": "ad0af9e6b5874675f5c05164bc35735e8a021fa4002b8a471233d19c807e7bfc",
     "item": {
       "id": "rl10",
       "name": "Rocket Launcher 10",
@@ -13398,7 +13398,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 3,
       "ranges": {
         "minimum": 0,
@@ -13438,7 +13438,7 @@
     "file": "weapons/missile-other.json",
     "index": 58,
     "id": "rl15",
-    "sha256": "9a33906b83c72d4ed5ce1689a5fabd4dc01294c2eba96ed7405ade8e30e8d1ad",
+    "sha256": "b26242ef97eb4e0b566e9315a9f73c21252e2ea215ddf315a4a45876398c3d32",
     "item": {
       "id": "rl15",
       "name": "Rocket Launcher 15",
@@ -13446,7 +13446,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 4,
       "ranges": {
         "minimum": 0,
@@ -13486,7 +13486,7 @@
     "file": "weapons/missile-other.json",
     "index": 59,
     "id": "rl20",
-    "sha256": "4bb4ec8a26b683006a3ffc5e67e0129b6e7923f280a6b1bf9939048d8f8d2781",
+    "sha256": "1bc0e8824f9e964c5a5a7f5dc70e89579bfd6e3b23985a567aa4d5b111ef42da",
     "item": {
       "id": "rl20",
       "name": "Rocket Launcher 20",
@@ -13494,7 +13494,7 @@
       "subType": "Missile",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "1/missile",
       "heat": 5,
       "ranges": {
         "minimum": 0,
@@ -13818,7 +13818,7 @@
     "file": "weapons/missile-other.json",
     "index": 66,
     "id": "srt1",
-    "sha256": "529ea01f1fe6b8a64f1c79e975dba794c91e8df76a85fa1825de4cced26ac84f",
+    "sha256": "bcc5a16024da42d9282b5777cb9affcbb32cb2a39c829dc319a4c93d0049dbd5",
     "item": {
       "id": "srt1",
       "name": "SRT 1",
@@ -13826,7 +13826,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -13897,7 +13897,7 @@
     "file": "weapons/missile-other.json",
     "index": 68,
     "id": "srt3",
-    "sha256": "1d772502f1f00df9605f9fa780eeb6660eba54c0b9f0309b843e576376403bc4",
+    "sha256": "31cb61fbc796ceb337e4110ced554cc98a7fa99480428a4eb96044db4ff15b87",
     "item": {
       "id": "srt3",
       "name": "SRT 3",
@@ -13905,7 +13905,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -13976,7 +13976,7 @@
     "file": "weapons/missile-other.json",
     "index": 70,
     "id": "srt5",
-    "sha256": "8d1d119bc5cf00fb913181b8c0055f95b61c41c19ca7dc3b5dfa52ff36d3a343",
+    "sha256": "207ba1adc4ab326a193ed6fe07d282f14181142ea2d1ff4e78cfa96e9b56baee",
     "item": {
       "id": "srt5",
       "name": "SRT 5",
@@ -13984,7 +13984,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -14147,7 +14147,7 @@
     "file": "weapons/missile-other.json",
     "index": 74,
     "id": "srt3os",
-    "sha256": "9b708c6a297047decbec1af1d5091d0757c957f38e3a1a6254509e5b36ac8676",
+    "sha256": "f62416d5cc5ec0dccb8b3b6f79f4be5fe856d1be3ed92b2419b2acaab2ffbdb4",
     "item": {
       "id": "srt3os",
       "name": "SRT 3 OS",
@@ -14155,7 +14155,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -14179,7 +14179,7 @@
     "file": "weapons/missile-other.json",
     "index": 75,
     "id": "srt4-ios",
-    "sha256": "9399572d71eea9d6f1995f0e45eb9b4b57aec25747fc727c2b9512a13971afed",
+    "sha256": "63a5439a0a38459b6e2680c2500d7f67fd406e3af9b7b1391b1a4281626002a4",
     "item": {
       "id": "srt4-ios",
       "name": "SRT 4 (I-OS)",
@@ -14187,7 +14187,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 3,
       "ranges": {
         "minimum": 0,
@@ -14222,7 +14222,7 @@
     "file": "weapons/missile-other.json",
     "index": 76,
     "id": "srt4-os",
-    "sha256": "51ee07842de1a83bb11d5544a879ea1c60261baf7b6dfd1dc9d886a6f7e0fe0e",
+    "sha256": "2349d3be5ab048d3501de729398f198a45368cee0b4dfb2c5c04fb28b5d62765",
     "item": {
       "id": "srt4-os",
       "name": "SRT 4 (OS)",
@@ -14230,7 +14230,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 3,
       "ranges": {
         "minimum": 0,
@@ -14271,7 +14271,7 @@
     "file": "weapons/missile-other.json",
     "index": 77,
     "id": "srt5os",
-    "sha256": "86635e8e3f6138ffc016576e4f12c0f982d6967be4fe655c1a9cf2ac3f28c9e6",
+    "sha256": "4bc764aac451bfbe2ec92a0086660b48d07e5f310e122bf7e380366cf45f3a0e",
     "item": {
       "id": "srt5os",
       "name": "SRT 5 OS",
@@ -14279,7 +14279,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 0,
       "ranges": {
         "minimum": 0,
@@ -14303,7 +14303,7 @@
     "file": "weapons/missile-other.json",
     "index": 78,
     "id": "srt6-ios",
-    "sha256": "b59798ad605b6c32c8714f020130685ffefa95f23c12e94fca93448ad42c6f9e",
+    "sha256": "d41cec286b79fad96a334dce79a8921bc1708c481fa5e342bdd3f9e6210c55c9",
     "item": {
       "id": "srt6-ios",
       "name": "SRT 6 (I-OS)",
@@ -14311,7 +14311,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 4,
       "ranges": {
         "minimum": 0,
@@ -14346,7 +14346,7 @@
     "file": "weapons/missile-other.json",
     "index": 79,
     "id": "srt6-os",
-    "sha256": "713fc8746f7dd3bca97268a4a24a6f5205506d0343717d0f66d96d0b785c398a",
+    "sha256": "6fa2845c9907f2840223e2189181f9aadd806da0cde03eedd2e57aa24a270a7d",
     "item": {
       "id": "srt6-os",
       "name": "SRT 6 (OS)",
@@ -14354,7 +14354,7 @@
       "subType": "SRM",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": "2/missile",
       "heat": 4,
       "ranges": {
         "minimum": 0,
@@ -17792,7 +17792,7 @@
     "file": "weapons/energy-laser.json",
     "index": 17,
     "id": "clan-er-small-pulse-laser",
-    "sha256": "39642d50e1146e668c18ce631e0db461d864dcfd744aa715fadff81a921a8189",
+    "sha256": "50182bde646951da2ba91e385174b8b66aedf754484762e43e8920aa42defc2a",
     "item": {
       "id": "clan-er-small-pulse-laser",
       "name": "ER Small Pulse Laser (Clan)",
@@ -17814,7 +17814,7 @@
         "tank": 1,
         "supportVehicle": 1
       },
-      "costCBills": 60000,
+      "costCBills": 30000,
       "battleValue": 36,
       "introductionYear": 3057,
       "special": ["-2 to-hit modifier"],
@@ -18555,7 +18555,7 @@
     "file": "weapons/energy-laser.json",
     "index": 33,
     "id": "basmallvsplaser",
-    "sha256": "38e43fe9aafda1c410cc6121bbbc83a74946e709aa422a7eeab552f63f2ad7fd",
+    "sha256": "8358cb492821b5af166be96d77e3babb18ac8af6d654a3c5fc173a4067379f43",
     "item": {
       "id": "basmallvsplaser",
       "name": "Small VSP Laser",
@@ -18563,7 +18563,7 @@
       "subType": "Laser",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 5,
       "heat": 3,
       "ranges": {
         "minimum": 0,
@@ -21330,7 +21330,7 @@
     "file": "ammunition/autocannon.json",
     "index": 15,
     "id": "lb-10-x-cluster-ammo",
-    "sha256": "132995573f5959f6947ac0ea91c9e73a168c98f29013fc90073cd02fe8f6faca",
+    "sha256": "36864b707d7115a881cc0974c5d21937eb6620ed85469c912da71a428239f297",
     "item": {
       "id": "lb-10-x-cluster-ammo",
       "name": "LB 10-X Cluster Ammo",
@@ -21342,7 +21342,7 @@
       "shotsPerTon": 10,
       "weight": 1,
       "criticalSlots": 1,
-      "costPerTon": 15000,
+      "costPerTon": 20000,
       "battleValue": 19,
       "isExplosive": true,
       "introductionYear": 2595,
@@ -21355,7 +21355,7 @@
     "file": "ammunition/autocannon.json",
     "index": 16,
     "id": "lb-20-x-cluster-ammo",
-    "sha256": "1e5aed010383f90273ab018f2c5f35e474f30b253a84c80e38ab0c8b85d8bf73",
+    "sha256": "ec9e20fc5679bb36b11f5dc879f625f9658482dc4bf0d0e7c65a7b4e1ec5a0b0",
     "item": {
       "id": "lb-20-x-cluster-ammo",
       "name": "LB 20-X Cluster Ammo",
@@ -21367,7 +21367,7 @@
       "shotsPerTon": 5,
       "weight": 1,
       "criticalSlots": 1,
-      "costPerTon": 25000,
+      "costPerTon": 34000,
       "battleValue": 30,
       "isExplosive": true,
       "introductionYear": 3058,
@@ -21852,7 +21852,7 @@
     "file": "ammunition/autocannon.json",
     "index": 37,
     "id": "ammo-barracuda-t",
-    "sha256": "96d7372a159532751365f2521dfbf8b060e5c2b1016d55d8a5086a53b4f6385b",
+    "sha256": "c4569cd209e22193413f75ac837505aad57dc441b1cb40ce0b5c260961877643",
     "item": {
       "id": "ammo-barracuda-t",
       "name": "Barracuda (Tele-Operated) Ammo",
@@ -21862,7 +21862,7 @@
       "rulesLevel": "UNOFFICIAL",
       "compatibleWeaponIds": [],
       "shotsPerTon": 1,
-      "weight": 1,
+      "weight": 30,
       "criticalSlots": 1,
       "costPerTon": 8000,
       "battleValue": 65,
@@ -22548,7 +22548,7 @@
     "file": "ammunition/gauss.json",
     "index": 3,
     "id": "ap-gauss-ammo",
-    "sha256": "54a1915fb3fca352ffe1a997fcb8c5d172853322f99e203f819747af50773c72",
+    "sha256": "dd3422c4ef1a6a45e16ff3dad75ea675d5aae86e18598f5864b74ca5a7b95683",
     "item": {
       "id": "ap-gauss-ammo",
       "name": "AP Gauss Ammo",
@@ -22560,7 +22560,7 @@
       "shotsPerTon": 40,
       "weight": 1,
       "criticalSlots": 1,
-      "costPerTon": 3000,
+      "costPerTon": 1000,
       "battleValue": 3,
       "isExplosive": true,
       "introductionYear": 3069
@@ -23329,7 +23329,7 @@
     "file": "ammunition/lrm.json",
     "index": 22,
     "id": "clan-streak-lrm-3",
-    "sha256": "a534e1353484221f46ea8c54a05e4315411056553b3e2d67874b038dff564710",
+    "sha256": "15379a54bd7143b2ef7da0f6fa86db6cb42d94ae6eb235d58663ad83a5352b6e",
     "item": {
       "id": "clan-streak-lrm-3",
       "name": "Streak LRM 3 Ammo",
@@ -23342,7 +23342,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.05,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -23352,7 +23352,7 @@
     "file": "ammunition/lrm.json",
     "index": 23,
     "id": "clan-streak-lrm-4",
-    "sha256": "99a2a9d23b5b6df0b83a09b63dc4fe231f1bf0139eac813ff7c97c6aeedaff53",
+    "sha256": "d3afad4daf7793736f76d68ecb2320a376bd3d4af4e19cb4282baad5aae9476b",
     "item": {
       "id": "clan-streak-lrm-4",
       "name": "Streak LRM 4 Ammo",
@@ -23365,7 +23365,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.067,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -23375,7 +23375,7 @@
     "file": "ammunition/lrm.json",
     "index": 24,
     "id": "clan-streak-lrm-6",
-    "sha256": "56d94306bd28ff7c83cc52367ca7c44259f81d69415fe97fbae9dede537e7058",
+    "sha256": "bbe94e9cbd38259d42d900b85e358b83470123388f2ba5589006edaa98879874",
     "item": {
       "id": "clan-streak-lrm-6",
       "name": "Streak LRM 6 Ammo",
@@ -23388,7 +23388,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.1,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -23398,7 +23398,7 @@
     "file": "ammunition/lrm.json",
     "index": 25,
     "id": "clan-streak-lrm-7",
-    "sha256": "a81366e2b5c3e537e935e5a18fa3a88a47c461f8a57df46a32909d1df625ae18",
+    "sha256": "d12b1a69b9a5bd7b564bdf8ee28a90205da3d719ea5af58ae234c12e8cd80e0d",
     "item": {
       "id": "clan-streak-lrm-7",
       "name": "Streak LRM 7 Ammo",
@@ -23411,7 +23411,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.117,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -23421,7 +23421,7 @@
     "file": "ammunition/lrm.json",
     "index": 26,
     "id": "clan-streak-lrm-8",
-    "sha256": "efa19fc5256cebe33a4e1efcb5fd556c558f8c5028925297954dcc2e7c5a822d",
+    "sha256": "db52db7d489c64906949bd575db2f2e3126e098561f7fa7b049f1ad4221387fd",
     "item": {
       "id": "clan-streak-lrm-8",
       "name": "Streak LRM 8 Ammo",
@@ -23434,7 +23434,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.133,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -23444,7 +23444,7 @@
     "file": "ammunition/lrm.json",
     "index": 27,
     "id": "clan-streak-lrm-9",
-    "sha256": "07b4e71baf5e0d1aad0aea8be9e49e8c0fb5466fd3604752991297f8fe8aed17",
+    "sha256": "c16b983158c7e7e54bf7083ae4e03bb0407a1fdcb9c6f9aacc248bddfafceede",
     "item": {
       "id": "clan-streak-lrm-9",
       "name": "Streak LRM 9 Ammo",
@@ -23457,7 +23457,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.15,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -27342,14 +27342,14 @@
     "file": "electronics/c3.json",
     "index": 4,
     "id": "c3-boosted-slave",
-    "sha256": "af1f10da1696b2c3b8b67d62711ddfbe91b7372105d18b8d3987986972f7ad0b",
+    "sha256": "769c6057c285b572cb5e316f44d9892f94c97f380e80595ed354a3556270840c",
     "item": {
       "id": "c3-boosted-slave",
       "name": "C3 Boosted Slave",
       "category": "C3 System",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "weight": 2,
+      "weight": 3,
       "criticalSlots": 2,
       "costCBills": 500000,
       "battleValue": 0,
@@ -27793,14 +27793,14 @@
     "file": "miscellaneous/heat-sinks.json",
     "index": 3,
     "id": "compact-heat-sink",
-    "sha256": "de98749a3ed7f757bf2545de466364c3a0f7faf71d0e3ef807a8cc377c13b742",
+    "sha256": "aaf056f339ab434705df36fb24e7a6754e2ddacc55974137ea9d36ec06864fe7",
     "item": {
       "id": "compact-heat-sink",
       "name": "Compact Heat Sink",
       "category": "Heat Sink",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "weight": 1,
+      "weight": 1.5,
       "criticalSlots": 1,
       "costCBills": 3000,
       "battleValue": 0,
@@ -33020,7 +33020,7 @@
     "file": "miscellaneous/other.json",
     "index": 181,
     "id": "chameleon-light-polarization-shield",
-    "sha256": "3de4c51f995488760340283c329a237480dbe829ae95807e42818bda821b3d50",
+    "sha256": "19ea787a8f5b895a6de69c413d5951b8082232acd35db2bd0779bce4d24af8d8",
     "item": {
       "id": "chameleon-light-polarization-shield",
       "name": "Chameleon Light Polarization Shield",
@@ -33033,7 +33033,7 @@
         "tank": 1,
         "supportVehicle": 6
       },
-      "costCBills": 0,
+      "costCBills": 600000,
       "battleValue": 0,
       "introductionYear": 2630,
       "special": [],
@@ -33233,7 +33233,7 @@
     "file": "miscellaneous/other.json",
     "index": 190,
     "id": "mek-null-signature-system",
-    "sha256": "d4a3045c62bf687a2c37e03779048c1e0a8bacc4abaf77c0c4cc10f2693619a1",
+    "sha256": "7b6afd8c58ecf06eaba60556d90b2649aa1437923c64b7a12f92524dd98dc3b4",
     "item": {
       "id": "mek-null-signature-system",
       "name": "Null Signature System",
@@ -33246,7 +33246,7 @@
         "tank": 1,
         "supportVehicle": 7
       },
-      "costCBills": 0,
+      "costCBills": 1400000,
       "battleValue": 0,
       "introductionYear": 2630,
       "special": [],
@@ -33491,7 +33491,7 @@
     "file": "miscellaneous/other.json",
     "index": 198,
     "id": "mek-void-signature-system",
-    "sha256": "1bbfa879c1f6b3620e59d3dd74216e1b1b8046684aa9dd2b4b0b92e9178bd6f4",
+    "sha256": "2da81427660bf3e3f531a706ad2daa95843e9c85826a24fe255028864afbe7c5",
     "item": {
       "id": "mek-void-signature-system",
       "name": "Void Signature System",
@@ -33504,7 +33504,7 @@
         "tank": 1,
         "supportVehicle": 7
       },
-      "costCBills": 0,
+      "costCBills": 2000000,
       "battleValue": 0,
       "introductionYear": 3085,
       "special": []
@@ -35382,7 +35382,7 @@
     "file": "miscellaneous/other.json",
     "index": 272,
     "id": "magnetic-clamps-ba",
-    "sha256": "2e5d1bfe0fd6ccfb5a774e010abd7965d4e7dd844aec79028114da7e1ece2735",
+    "sha256": "a50ebde1c6572ae6a10e5f5db2ecb1db7a140fa4da0e08a5f3ffb558aa567c37",
     "item": {
       "id": "magnetic-clamps-ba",
       "name": "Magnetic Clamps [BA]",
@@ -35396,7 +35396,7 @@
         "supportVehicle": 2
       },
       "costCBills": 2500,
-      "battleValue": 0,
+      "battleValue": 1,
       "introductionYear": 3062,
       "special": []
     }
@@ -35585,7 +35585,7 @@
     "file": "miscellaneous/other.json",
     "index": 281,
     "id": "bamodularweaponmount",
-    "sha256": "968b36d57b52016483881d32802194ec05c3ed27360538da83c113ce6068cd2b",
+    "sha256": "e5868cccdff89febaa8f90b59378985e48b0e6212437d1672023e8024ecadeae",
     "item": {
       "id": "bamodularweaponmount",
       "name": "Standard Modular Weapon Mount",
@@ -35598,7 +35598,7 @@
         "tank": 1,
         "supportVehicle": 1
       },
-      "costCBills": 0,
+      "costCBills": 1000,
       "battleValue": 0,
       "introductionYear": 2100,
       "special": []
@@ -36952,7 +36952,7 @@
     "file": "weapons/java-registry.json",
     "index": 305,
     "id": "bombrlp-registry",
-    "sha256": "a0fc1fe27718e7d0c00401af2598f59b8753c811355e7801b8bac642bf687eae",
+    "sha256": "8d10c9782276217f704f89e42a8b1c37029d10751cf20c5e96a98256e49ed84e",
     "item": {
       "id": "bombrlp-registry",
       "name": "Rocket Launcher (Prototype) Pod",
@@ -36978,7 +36978,7 @@
       ],
       "costCBills": 0,
       "subType": "BombISRLP10",
-      "damage": "Java variable damage (-2)",
+      "damage": 10,
       "heat": 0,
       "ranges": {
         "long": 18,
@@ -37812,7 +37812,7 @@
     "file": "weapons/java-registry.json",
     "index": 322,
     "id": "isprimitivelongtom-registry",
-    "sha256": "b9517a46d163dce4cbc42d67736b5d19308e636d9d03f47344ee812828c5c366",
+    "sha256": "cbf432ebaa83f33cc5b44cd6defb2723395c9aae88647a33ccb9b085d1a0d270",
     "item": {
       "id": "isprimitivelongtom-registry",
       "name": "Primitive Prototype Long Tom Artillery",
@@ -37845,7 +37845,7 @@
       "extinctionYear": 2505,
       "costCBills": 450000,
       "subType": "ISLongTomPrimitive",
-      "damage": "Java variable damage (-5)",
+      "damage": 25,
       "heat": 20,
       "ranges": {
         "long": 30,
@@ -37966,7 +37966,7 @@
     "file": "weapons/java-registry.json",
     "index": 325,
     "id": "primitive-prototype-lrm-10-registry",
-    "sha256": "f540bfc90648bbde1b7688b2be3e8a6791c418a81a4cd38f6d0727a3a91ebca0",
+    "sha256": "e9f4b425f27ac41e265ebc518009108b25efdb3df02cc74fbbedcfb4d3ce5602",
     "item": {
       "id": "primitive-prototype-lrm-10-registry",
       "name": "Primitive Prototype LRM 10",
@@ -37999,7 +37999,7 @@
       ],
       "costCBills": 100000,
       "subType": "ISLRM10Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 4,
       "ranges": {
         "long": 21,
@@ -38017,7 +38017,7 @@
     "file": "weapons/java-registry.json",
     "index": 326,
     "id": "primitive-prototype-lrm-15-registry",
-    "sha256": "d5dd042f47f11a0775eb32e1b33eb47823c43f374acaf2cc701345ad090e69a5",
+    "sha256": "5924ba03f1a7c223ebcfc1c37273f421443726fa76d439a85db0f5575fecfdd8",
     "item": {
       "id": "primitive-prototype-lrm-15-registry",
       "name": "Primitive Prototype LRM 15",
@@ -38050,7 +38050,7 @@
       ],
       "costCBills": 175000,
       "subType": "ISLRM15Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 5,
       "ranges": {
         "long": 21,
@@ -38068,7 +38068,7 @@
     "file": "weapons/java-registry.json",
     "index": 327,
     "id": "primitive-prototype-lrm-20-registry",
-    "sha256": "e740af6e9d157cc73ef05613ce1c08c7b27672590c118928feeae3b801ee2236",
+    "sha256": "21fc8bf0ce4c30c919d6a4b6647c0eb447757839d768427496bbd067f73135b6",
     "item": {
       "id": "primitive-prototype-lrm-20-registry",
       "name": "Primitive Prototype LRM 20",
@@ -38101,7 +38101,7 @@
       ],
       "costCBills": 250000,
       "subType": "ISLRM20Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 6,
       "ranges": {
         "long": 21,
@@ -38119,7 +38119,7 @@
     "file": "weapons/java-registry.json",
     "index": 328,
     "id": "primitive-prototype-lrm-5-registry",
-    "sha256": "1c4f713b9fdb828bdc6d3cc09edbeb1373e1f4901fda372e5d1762093155b39c",
+    "sha256": "006a99f5829712e726e2f1b86a42263b00cea11ce491b9605e1716d451b37ef3",
     "item": {
       "id": "primitive-prototype-lrm-5-registry",
       "name": "Primitive Prototype LRM 5",
@@ -38152,7 +38152,7 @@
       ],
       "costCBills": 30000,
       "subType": "ISLRM5Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 2,
       "ranges": {
         "long": 21,
@@ -38323,7 +38323,7 @@
     "file": "weapons/java-registry.json",
     "index": 332,
     "id": "primitive-prototype-srm-2-registry",
-    "sha256": "5820db4d84a26996284aa36725db74c6d4a43b04f2b0507c9a2d7ddeb723e300",
+    "sha256": "e16ab14bc7841122c9910f4ed5d155d0647452953999a37882caa54edb59a74c",
     "item": {
       "id": "primitive-prototype-srm-2-registry",
       "name": "Primitive Prototype SRM 2",
@@ -38356,7 +38356,7 @@
       ],
       "costCBills": 10000,
       "subType": "ISSRM2Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "2/missile",
       "heat": 2,
       "ranges": {
         "long": 9,
@@ -38374,7 +38374,7 @@
     "file": "weapons/java-registry.json",
     "index": 333,
     "id": "primitive-prototype-srm-4-registry",
-    "sha256": "41aacbdbdbdcf190d5c34aa5b4c25878f41c143dc0548cc8549fc1ec7853b8cd",
+    "sha256": "c48985a7be1a8bf390c32410856f5725c6ecdba4b4b2b3833ee352f562f32419",
     "item": {
       "id": "primitive-prototype-srm-4-registry",
       "name": "Primitive Prototype SRM 4",
@@ -38407,7 +38407,7 @@
       ],
       "costCBills": 60000,
       "subType": "ISSRM4Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "2/missile",
       "heat": 3,
       "ranges": {
         "long": 9,
@@ -38425,7 +38425,7 @@
     "file": "weapons/java-registry.json",
     "index": 334,
     "id": "primitive-prototype-srm-6-registry",
-    "sha256": "02049da712d7e495ec17c141d42a9b88bcfa5eb2c255a5f9b6b4392718ab27a2",
+    "sha256": "5b0fe40bfe1fe3047f98e6214e65cb28fd37341eda364330c8a801035556f059",
     "item": {
       "id": "primitive-prototype-srm-6-registry",
       "name": "Primitive Prototype SRM 6",
@@ -38458,7 +38458,7 @@
       ],
       "costCBills": 80000,
       "subType": "ISSRM6Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "2/missile",
       "heat": 4,
       "ranges": {
         "long": 9,
@@ -38527,7 +38527,7 @@
     "file": "weapons/java-registry.json",
     "index": 336,
     "id": "prototypearrowiv-registry",
-    "sha256": "477abc20545967ee4c42c4bbbb292203765b44e73b4a16d344d5d98088ce553e",
+    "sha256": "9ea22044b1931a6a0464be741dffa22e0e573dd4be2566292e13ef2f0be8b429",
     "item": {
       "id": "prototypearrowiv-registry",
       "name": "Prototype Arrow IV",
@@ -38561,7 +38561,7 @@
       "reintroductionYear": 3044,
       "costCBills": 1800000,
       "subType": "PrototypeArrowIV",
-      "damage": "Java variable damage (-5)",
+      "damage": 20,
       "heat": 10,
       "ranges": {
         "long": 8,

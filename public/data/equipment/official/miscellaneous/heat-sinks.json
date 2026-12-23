@@ -53,7 +53,7 @@
       "category": "Heat Sink",
       "techBase": "INNER_SPHERE",
       "rulesLevel": "ADVANCED",
-      "weight": 1,
+      "weight": 1.5,
       "criticalSlots": 1,
       "costCBills": 3000,
       "battleValue": 0,

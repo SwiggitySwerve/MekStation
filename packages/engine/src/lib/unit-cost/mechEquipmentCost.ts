@@ -1,4 +1,4 @@
-import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { standardEquipmentCost } from '@/services/equipment/EquipmentCalculatorService';
 import { resolveUnitChassisTechBase } from '@/types/construction/TechBaseConfiguration';
 /**
  * The price of a BattleMech's weapons, equipment, ammunition and Clan CASE:
@@ -7,10 +7,6 @@ import { resolveUnitChassisTechBase } from '@/types/construction/TechBaseConfigu
  */
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import {
-  calculatePhysicalWeaponWeight,
-  PhysicalWeaponType,
-} from '@/types/equipment/PhysicalWeaponTypes';
 import { isNonExplosiveAmmo } from '@/utils/construction/battleValueExplosivePenalties';
 import {
   getEquipmentCritEntries,
@@ -21,12 +17,10 @@ import {
   getAmmunitionWeightEntry,
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBV/resolution';
-import {
-  countsTowardTargetingComputer,
-  targetingComputerTonnage,
-} from '@/utils/construction/targetingComputerMass';
+import { techRouteId } from '@/utils/construction/equipmentBVCatalogData';
+import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
-import { calculateEnhancementWeight } from '@/utils/equipment/enhancementEquipmentUtils';
+import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
 import type { EquipmentPriceLookup } from './priceLookup';
 
@@ -44,7 +38,7 @@ import {
 const PRICED_ELSEWHERE =
   /^(is|clan)(endo|ferro|lightferro|heavyferro|stealth|reactive|reflective|antipenetrative|heatdissipating|ballisticreinforced|impactresistant|hardened)|heatsinks?(prototype)?$|jumpjet|^umu$|myomer$|^issupercooledmyomer$|^cargo|^liquidstorage/;
 
-const AMMUNITION = /ammo|pods$|^coolantpod$/;
+const AMMUNITION = /ammo|pods$|^coolantpod$|c3sensors$/;
 
 /** Weapons and equipment MegaMek flags explosive, which Clan CASE covers. */
 const EXPLOSIVE_ITEM =
@@ -52,15 +46,16 @@ const EXPLOSIVE_ITEM =
 
 /** Items installed once however many locations their slots are spread over. */
 const ONE_PER_UNIT =
-  /masc$|^supercharger$|targetingcomputer$|partialwing$|^tracks$|^quadveewheels$|^environmentalsealingmech$|^blueshield|signaturesystem$|^chameleon|^mechanicaljumpbooster/;
+  /masc$|^supercharger$|targetingcomputer$|partialwing$|^tracks$|^quadveewheels$|^environmentalsealingmech$|^blueshield|signaturesystem$|^chameleon|^mechanicaljumpbooster|^ramplate$/;
 
 /**
- * The catalog item of one slot name. A torpedo tube is sized and priced as the
- * missile launcher it is built as; the catalog's torpedo records give the
- * LRT 10, LRT 15 and SRT 6 too few critical slots.
+ * The catalog item of one slot name. "LRT 15" names one launcher on a Clan
+ * 'Mech and another, larger one elsewhere. The slot reader takes a dumper's
+ * direction for a mount mark; all four directions cost the same.
  */
-function catalogItem(token: string) {
-  return getEquipmentEntry(token.replace(/^([LS]R)T /, '$1M '));
+function catalogItem(token: string, unit: IMechCostUnit) {
+  const name = token === 'Dumper' ? 'Dumper (Rear)' : token;
+  return getEquipmentEntry(techRouteId(name, unit.techBase === 'CLAN') ?? name);
 }
 
 interface IVariableContext {
@@ -69,44 +64,69 @@ interface IVariableContext {
   readonly size: number | undefined;
   /** Tons of weapons a targeting computer aims. */
   readonly aimedTons: number;
+  /** Tons in the turret at a location; undefined when a weight is unknown. */
+  readonly turretTons: (location: string) => number | undefined;
+}
+
+/** A price, or undefined when the unit file does not give what it needs. */
+type VariablePrice = (context: IVariableContext) => number | undefined;
+
+/** The engine's formula price of one item on this unit. */
+function formulaPrice(
+  id: Parameters<typeof standardEquipmentCost>[0],
+  unit: IMechCostUnit,
+  techBase?: TechBase,
+  aimed = 0,
+): number {
+  return standardEquipmentCost(
+    id,
+    {
+      tonnage: unit.tonnage,
+      engineRating: unit.engine?.rating ?? 0,
+      directFireWeaponTonnage: aimed,
+    },
+    techBase,
+  );
 }
 
 /**
  * Prices that depend on the unit (MiscType.java:907-1086 at 48fcb2f64), by slot
- * name. The engine's own variable formulas differ from MegaMek for MASC, the
- * supercharger and several physical weapons, so they are not used.
+ * name. Those with an engine formula come from VARIABLE_EQUIPMENT_FORMULAS.
  */
-const VARIABLE_PRICES: ReadonlyArray<
-  readonly [RegExp, (context: IVariableContext) => number]
-> = [
-  [/^ismasc$/, ({ unit }) => mascPrice(unit, 20)],
-  [/^clmasc$/, ({ unit }) => mascPrice(unit, 25)],
-  [/^supercharger$/, ({ unit }) => (unit.engine?.rating ?? 0) * 10_000],
+const VARIABLE_PRICES: ReadonlyArray<readonly [RegExp, VariablePrice]> = [
+  [/^ismasc$/, ({ unit }) => formulaPrice('masc-is', unit)],
+  [/^clmasc$/, ({ unit }) => formulaPrice('masc-clan', unit)],
+  [/^supercharger$/, ({ unit }) => formulaPrice('supercharger', unit)],
   [
     /^istargetingcomputer$/,
-    ({ aimedTons }) => 10_000 * targetingComputerTonnage(aimedTons, false),
+    ({ unit, aimedTons }) =>
+      formulaPrice('targeting-computer-is', unit, undefined, aimedTons),
   ],
   [
     /^cltargetingcomputer$/,
-    ({ aimedTons }) => 10_000 * targetingComputerTonnage(aimedTons, true),
+    ({ unit, aimedTons }) =>
+      formulaPrice('targeting-computer-clan', unit, undefined, aimedTons),
   ],
-  [/^hatchet$/, ({ unit }) => weaponTons('HATCHET', unit) * 5_000],
-  [/^sword$/, ({ unit }) => weaponTons('SWORD', unit) * 10_000],
-  [
-    /^retractableblade$/,
-    ({ unit }) => (1 + Math.ceil(unit.tonnage / 20)) * 10_000,
-  ],
-  [/^(is)?lance$/, ({ unit }) => Math.ceil(unit.tonnage * 150)],
+  [/^hatchet$/, ({ unit }) => formulaPrice('hatchet', unit)],
+  [/^sword$/, ({ unit }) => formulaPrice('sword', unit)],
+  [/^retractableblade$/, ({ unit }) => formulaPrice('retractable-blade', unit)],
+  [/^(is)?lance$/, ({ unit }) => formulaPrice('lance', unit)],
   [/^spikes$/, ({ unit }) => Math.ceil(unit.tonnage * 50)],
-  [/^(is)?claw$/, ({ unit }) => Math.ceil(unit.tonnage * 200)],
-  [/^talons$/, ({ unit }) => weaponTons('TALONS', unit) * 300],
+  [/^(is)?claw$/, ({ unit }) => formulaPrice('claw', unit)],
+  [/^talons$/, ({ unit }) => formulaPrice('talons', unit)],
   [
     /^(is)?aes$/,
     ({ unit, location }) =>
       Math.ceil(unit.tonnage * (location.includes('LEG') ? 700 : 500)),
   ],
-  [/^ispartialwing$/, ({ unit }) => wingPrice(unit, TechBase.INNER_SPHERE)],
-  [/^clpartialwing$/, ({ unit }) => wingPrice(unit, TechBase.CLAN)],
+  [
+    /^ispartialwing$/,
+    ({ unit }) => formulaPrice('partial-wing', unit, TechBase.INNER_SPHERE),
+  ],
+  [
+    /^clpartialwing$/,
+    ({ unit }) => formulaPrice('partial-wing', unit, TechBase.CLAN),
+  ],
   [/^environmentalsealingmech$/, ({ unit }) => 225 * unit.tonnage],
   [/^tracks$/, ({ unit }) => trackPrice(unit, 500)],
   [/^quadveewheels$/, ({ unit }) => trackPrice(unit, 750)],
@@ -122,32 +142,27 @@ const VARIABLE_PRICES: ReadonlyArray<
             ? 75_000
             : 50_000,
   ],
+  // A turret costs 10000 a ton. A head turret is installed in the center torso
+  // but carries the head's weapons (MiscType.java:544-567).
+  [
+    /^is(quad|shoulder|head)turret$/,
+    ({ location, turretTons }) => {
+      const tons = turretTons(location);
+      return tons === undefined ? undefined : tons * 10_000;
+    },
+  ],
+  // 10% of the unit's tons plus half a ton (MiscType.java:728).
+  [
+    /^isdroneoperatingsystem$/,
+    ({ unit }) => (unit.tonnage / 10 + 0.5) * 10_000 + 5_000,
+  ],
+  // Not in the catalog (MiscType.java:12436).
+  [/^lamfueltank$/, () => 200],
+  // A tenth of the unit, to the next ton (MiscType.java:849).
+  [/^ramplate$/, ({ unit }) => Math.ceil(unit.tonnage / 10) * 10_000],
 ];
 
-/** What a physical weapon weighs on this unit; several are priced by the ton. */
-function weaponTons(
-  type: keyof typeof PhysicalWeaponType,
-  unit: IMechCostUnit,
-): number {
-  return calculatePhysicalWeaponWeight(PhysicalWeaponType[type], unit.tonnage);
-}
-
-function mascPrice(unit: IMechCostUnit, divisor: number): number {
-  return (
-    (unit.engine?.rating ?? 0) * Math.round(unit.tonnage / divisor) * 1_000
-  );
-}
-
-function wingPrice(unit: IMechCostUnit, techBase: TechBase): number {
-  const tons = calculateEnhancementWeight(
-    MovementEnhancementType.PARTIAL_WING,
-    unit.tonnage,
-    techBase,
-    0,
-  );
-  return Math.ceil(tons * 50_000);
-}
-
+/** MiscType.java:985-988: tracks and QuadVee wheels. */
 function trackPrice(unit: IMechCostUnit, rate: number): number {
   return Math.ceil((rate * (unit.engine?.rating ?? 0) * unit.tonnage) / 75);
 }
@@ -176,7 +191,7 @@ function mountGroups(
   }
   return Array.from(byName.values(), (group) => {
     const first = group[0];
-    const size = catalogItem(first.token)?.criticalSlots ?? 0;
+    const size = catalogItem(first.token, unit)?.criticalSlots ?? 0;
     const mounts = ONE_PER_UNIT.test(first.key)
       ? 1
       : size > 0
@@ -190,9 +205,12 @@ function mountGroups(
 }
 
 /** Tons of installed weapons a targeting computer aims. */
-function aimedTons(groups: readonly IMountGroup[]): number {
+function aimedTons(
+  unit: IMechCostUnit,
+  groups: readonly IMountGroup[],
+): number {
   return groups.reduce((sum, { first, mounts }) => {
-    const entry = catalogItem(first.token);
+    const entry = catalogItem(first.token, unit);
     if (!entry || !isFireWeaponCategory(entry.category)) return sum;
     return countsTowardTargetingComputer(
       entry.id,
@@ -204,17 +222,43 @@ function aimedTons(groups: readonly IMountGroup[]): number {
 }
 
 /**
+ * A turret's weight: a tenth of the turreted weapons and equipment in its
+ * location (head turrets: the head), up to the half ton. Ammunition and heat
+ * sinks are not among `items` passed here (MiscType.java:544-567). Undefined
+ * when the catalog lacks the weight of a turreted item.
+ */
+function turretTonnage(
+  unit: IMechCostUnit,
+  items: readonly IMechCostSlot[],
+  location: string,
+): number | undefined {
+  const turreted = items.filter(
+    (slot) => slot.turret && slot.location === location,
+  );
+  let tons = 0;
+  for (const { first, mounts } of mountGroups(unit, turreted)) {
+    const weight = catalogItem(first.token, unit)?.weight;
+    if (weight === undefined) return undefined;
+    tons += weight * mounts;
+  }
+  return ceilComponentTons(tons / 10, 'half-ton');
+}
+
+/**
  * The single shot that comes with a one-shot launcher is a bin of its own
  * (common/units/Entity.java:5119-5165). Rocket bins are not in the catalog:
- * AmmoType.java:10351,10381,10410.
+ * AmmoType.java:10351,10381,10410. Prototype rocket launchers are one-shot
+ * (weapons/prototypes/PrototypeRLWeapon.java:68-69) and take the same bins.
  */
 function oneShotAmmoPrice(
   { token }: IMechCostSlot,
   priceOf: EquipmentPriceLookup,
 ): number | undefined | 'not one-shot' {
-  const rocket = /^RL(10|15|20)$/i.exec(token)?.[1];
+  const rocket =
+    /^(?:RL|(?:CL)?RocketLauncher(?=\d+Prototype))(10|15|20)(?:Prototype)?$/i.exec(
+      token,
+    )?.[1];
   if (rocket) return Number(rocket) * 100;
-  if (/RocketLauncher\d+Prototype/i.test(token)) return undefined;
   if (!/OS$|\((I-?)?OS\)/.test(token)) return 'not one-shot';
   const id = /streak.*srm/i.test(token)
     ? 'streak-srm-ammo'
@@ -228,6 +272,21 @@ function oneShotAmmoPrice(
   return id === undefined ? undefined : priceOf(id, 'ammunition');
 }
 
+/**
+ * Bins the catalog has no record of, by slot name: AmmoType.java:6143, 6165,
+ * 13315, 12083, and the Artemis and cluster rounds MegaMek derives from
+ * standard ones (10085, 10118, createCLArrowIVAmmo).
+ */
+const UNLISTED_BINS: Readonly<Record<string, number>> = {
+  isfluidgunammo: 500,
+  clfluidgunammo: 500,
+  isammonailrivetfull: 300,
+  clanammoscmortar4: 28_000,
+  isammomml3lrmartemiscapable: 60_000,
+  isammomml3srmartemiscapable: 54_000,
+  clarrowivclusterammo: 10_000,
+};
+
 /** One bin per slot; a superheavy slot's two bins arrive as two slots. */
 function ammunitionCost(
   bins: readonly IMechCostSlot[],
@@ -239,7 +298,9 @@ function ammunitionCost(
   for (const bin of bins) {
     const entry =
       getAmmunitionWeightEntry(bin.token) ?? getAmmunitionEntry(bin.token);
-    const price = entry && priceOf(entry.id, 'ammunition');
+    const price = entry
+      ? priceOf(entry.id, 'ammunition')
+      : UNLISTED_BINS[bin.key];
     if (price) cost += price;
     else unpriced.add(bin.token);
     if (!isNonExplosiveAmmo(`${bin.token} ${entry?.id ?? ''}`))
@@ -256,23 +317,31 @@ function itemCost(
   unpriced: Set<string>,
 ): number {
   const groups = mountGroups(unit, items);
-  const tons = aimedTons(groups);
+  const tons = aimedTons(unit, groups);
   let cost = 0;
   for (const { first, slots, mounts } of groups) {
     const variable = VARIABLE_PRICES.find(([name]) => name.test(first.key));
-    const entry = catalogItem(first.token);
+    const entry = catalogItem(first.token, unit);
     const armored = 150_000 * slots.filter((slot) => slot.armored).length;
     if (variable) {
       const locations = ONE_PER_UNIT.test(first.key)
         ? [first.location]
         : Array.from(new Set(slots.map((slot) => slot.location)));
       for (const location of locations) {
-        cost += variable[1]({
+        const price = variable[1]({
           unit,
           location,
           size: first.size,
           aimedTons: tons,
+          turretTons: (turret) =>
+            turretTonnage(
+              unit,
+              items,
+              first.key === 'isheadturret' ? 'HEAD' : turret,
+            ),
         });
+        if (price === undefined) unpriced.add(first.token);
+        else cost += price;
       }
       cost += armored;
       continue;
