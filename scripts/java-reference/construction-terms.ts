@@ -3,7 +3,7 @@ import type { JsonValue } from '../unit-conversion/json';
 /**
  * Checks the construction captures of the reference exporter: the recorded
  * weight terms must add up to the recorded total, and an unsupported quantity is
- * never a pass. Port of `java_construction_terms.py`.
+ * never a pass.
  */
 import { compareText, Float, jsonNumber } from '../unit-conversion/json';
 import { repr } from '../unit-conversion/python-values';

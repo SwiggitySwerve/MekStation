@@ -1,7 +1,5 @@
 /**
- * Battle armor source facts, from the pinned files. Port of
- * test_blk_battlearmor_fidelity.py and of the battle armor cases of
- * test_blk_mixed_chassis.py and test_weapon_quirk_conversion.py.
+ * Battle armor source facts, from the pinned files.
  */
 import { createHash } from 'node:crypto';
 

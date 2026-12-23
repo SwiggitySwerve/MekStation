@@ -1,7 +1,5 @@
 /**
- * Equipment from the weapon list and the critical slots. Port of
- * test_mtf_slot_only_equipment.py and of the equipment cases of
- * test_mtf_catalog_regeneration.py.
+ * Equipment from the weapon list and the critical slots.
  */
 import { mtfUnit } from './helpers';
 

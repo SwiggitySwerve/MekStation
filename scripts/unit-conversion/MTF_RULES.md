@@ -3,9 +3,8 @@
 `src/types/formats/mtf-component-vocabulary.json` (`rulesLevel`) owns source
 rules-level numbering, shared with the TypeScript importer. It also owns the
 gyro, cockpit and heat sink names (see `MTF_COMPONENT_VOCABULARY.md` there).
-`enum_mapping_tables.RULES_LEVEL_MAP` spreads it and adds Python-only aliases;
-`enum_mappings.map_rules_level` consumes that table for the MTF parser and shared
-conversion callers. MTF source numbers are one-based: 1 Introductory, 2 Standard,
+`rulesLevel` in `families/battlemech/names.ts` reads it and adds a few aliases of its
+own. MTF source numbers are one-based: 1 Introductory, 2 Standard,
 3 Advanced, 4 Experimental and 5 Unofficial. Clan and explicit Mixed chassis
 sources start at 2 in the pinned loader. This correction changes decoded rules
 metadata, not construction or BV arithmetic.
@@ -24,7 +23,7 @@ compares source rows byte for byte after removing only each unit's `rulesLevel`.
 
 # MTF source configuration
 
-`enum_mappings.map_mech_config` is the only owner of the `Config:` mapping; it has
+`configuration` in `families/battlemech/names.ts` is the only owner of the `Config:` mapping; it has
 no table. The converter SHALL select the contract `configuration` the way pinned
 MegaMek `48fcb2f64` does, `MtfFile.java:283-310`: test `chassisConfig.contains(...)`
 in the order QuadVee, Quad, LAM, Tripod, and build a `BipedMek` for everything else.
@@ -48,17 +47,16 @@ converter outputs that move.
 
 # Critical weapon recovery
 
-`mtf_source_equipment.py` adapts native critical weapons into existing serialized
+`families/battlemech/weapons.ts` adapts native critical weapons into existing serialized
 equipment fields. It consumes `sourceWeaponMountProfiles.json`,
-`physicalWeaponFormulas.json`, name mappings, tech routes and the catalogs named
-in `strict-provenance-inputs.json`. Catalog values and physical divisors are not
-copied into Python. Each consumed input is fingerprinted in strict receipts.
+`physicalWeaponFormulas.json`, name mappings, tech routes and the equipment catalogs. Catalog values and physical divisors are not
+copied into the converter. Each consumed input is fingerprinted in strict receipts.
 
 MegaMek `48fcb2f64`, `MtfFile.java:545-548,1053-1068,1086-1175`, supplies reverse
 location traversal, shared Talons, adjacent split weapons and sized criticals.
 `Mek.java:3484-3492` converts superheavy demand into physical entries once.
-The Python adapter mirrors the existing TS source-mount contract; per-source
-native comparisons and cross-language cases enforce that contract.
+The converter mirrors the existing TS source-mount contract; per-source
+native comparisons enforce that contract.
 
 Summary entries consume one complete native mount each, retaining their original
 fields. Only unrepresented mounts are appended, including rear/Omni flags and
@@ -80,7 +78,7 @@ line, default `-1`), `:326` and `:1745-1746` (the `clanname:` line).
 - `isOmni` is written as `true` only; a non-Omni source gains no key.
 - `baseChassisHeatSinks` is the integer exactly as written, so the 237 pinned sources
   that state a value below 10 keep it. A value that is not an integer raises
-  `ValueError` naming the value, as `Integer.parseInt` fails the load in Java.
+  `SourceError` naming the value, as `Integer.parseInt` fails the load in Java.
   The pinned sources hold 1,040 such lines: all parse, none repeat, none is negative.
 - `clanName` is the raw text and is kept on non-Omni units too (67 of the 434 pinned
   `clanname:` lines); a blank name is omitted, as `Mek.java:5155` writes it only when
@@ -105,20 +103,20 @@ the consumer's concern.
 
 # MTF armor identity
 
-`enum_mapping_tables.ARMOR_TYPE_MAP` is built at import from the `armor` section
+`armorType` in `families/battlemech/names.ts` reads the `armor` section
 of `src/types/formats/mtf-component-vocabulary.json`, the one owner of armor
 identity that the TypeScript parser and exporter read too. Each row's
 `mtf.spellings` is the exact set of armor strings the converter accepts; the
-map is their union. An unlisted spelling still raises (`map_armor_type`), as the
+map is their union. An unlisted spelling still raises (`armorType`), as the
 converter has never guessed an armor identity. The TypeScript side accepts a
 different, normalised set; the differences are recorded in the fold's PR and
-neither side was changed. `scripts/__tests__/test_armor_identity_owner.py` fails
+neither side was changed. `armorIdentity.test.ts` and `battlemech-names.test.ts` fail
 if the owner and the unit contract, the BLK armor codes or this map disagree, and
-`test_armor_accepted_names.py` pins the accepted spellings.
+they pin the accepted spellings.
 
 # MTF RISC heat sink override kit
 
-`mtf_parser.parse_heat_sink_kit_line` owns MTF `heat sink kit:` decoding.
+`families/battlemech/lines.ts` owns MTF `heat sink kit:` decoding.
 Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 `MtfFile.java:152` defines the single header prefix `"heat sink kit:"`,
 `MtfFile.java:737` trims each line, `MtfFile.java:1624,1645-1648` matches the
@@ -138,3 +136,21 @@ omits the key otherwise (never `false`). No canonical unit IDs or names are
 hardcoded. In pinned `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985`,
 exactly four MTF sources carry this header (`BattleAxe BKX-RISC`,
 `Emperor EMP-6X`, `Mad Cat Mk IV PR RISC`, `Malice MAL-Y-SH-RISC`).
+
+# Tripod MTF locations
+
+The MTF converter retains the center leg as `CENTER_LEG` in critical slots,
+equipment locations and armor allocation. `Center Leg` and `CL` identify that
+location. It has six slots, padded or truncated like the other legs. A center-leg
+section must not append its criticals to the preceding location.
+
+Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+
+- `TripodMek.java:63-68` defines the ninth location and its six critical slots.
+- `MtfFile.java:776-782,816-825` selects each location and retains its criticals.
+- `BVCalculator.java:527-543` includes A-Pods as defensive equipment. Losing
+  center-leg criticals loses two A-Pods on the pinned Ares variants.
+
+Location spelling belongs to `families/battlemech/names.ts`, section recognition
+to `lines.ts`, serialized slot shape and armor allocation to `unit.ts`. The BV scanner consumes the converted grid without
+inventing absent mounts. Tests exercise the converter's public parse contract.

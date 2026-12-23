@@ -1,9 +1,5 @@
 /**
- * Vehicle source facts: qualifiers, tech types, unit types and tech sides. Port
- * of test_blk_vehicle_qualifiers.py and of the vehicle cases of
- * test_blk_converter_fidelity.py, test_blk_mixed_chassis.py,
- * test_mixed_tech_sides.py, test_blk_unit_vocabulary.py,
- * test_weapon_quirk_conversion.py and test_blk_aerospace_qualifiers.py.
+ * Vehicle source facts: qualifiers, tech types, unit types and tech sides.
  */
 import { createHash } from 'node:crypto';
 

@@ -345,7 +345,7 @@ The system SHALL support SUPERHEAVY as a gyro type and normalize gyro type keys 
 #### Scenario: MTF conversion mapping
 
 - **WHEN** converting MTF files to MekStation JSON format
-- **THEN** `enum_mappings.py` SHALL include `SUPERHEAVY` in the gyro type mapping
+- **THEN** the unit converter SHALL include `SUPERHEAVY` in the gyro type mapping
 - **AND** converted unit files SHALL use the normalized gyro type key
 
 ### Requirement: Superheavy Validation Rules

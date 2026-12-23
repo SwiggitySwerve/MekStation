@@ -1,5 +1,5 @@
 /**
- * Kit identity and properties shared with blk_infantry_armor.py.
+ * Kit identity and properties shared with the catalog converter.
  * MegaMek 48fcb2f64, MiscType.java:2561-3899, ConvInfantry.java:1230-1266.
  * Only the deprecated suits at MiscType.java:3684-3716 lack registry entries.
  */

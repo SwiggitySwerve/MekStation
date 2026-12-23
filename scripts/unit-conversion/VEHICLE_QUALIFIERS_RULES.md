@@ -1,7 +1,7 @@
 # Vehicle source qualifiers (UL-06a)
 
-`blk_vehicle_qualifiers.py` owns vehicle-only source extraction and calls the
-shared `parse_source_qualifiers` owner in `blk_unit_fields.py` for Omni, Clan-engine
+`families/vehicle-qualifiers.ts` owns vehicle-only source extraction and calls the
+shared `sourceQualifiers` in `blk-fields.ts` for Omni, Clan-engine
 and transporter facts. `unit-schema.json` owns
 the JSON contract; regenerate its TypeScript reader with `npm run schema:gen`.
 The converter calls this owner once. Hydration and construction rules are separate.
@@ -45,8 +45,8 @@ normalisation.
 
 ## Aerospace source qualifiers (UL-06b)
 
-`blk_aerospace_qualifiers.py` owns aerospace qualifier and armor extraction.
-The shared source-field owner in `blk_unit_fields.py` supplies `isOmni`,
+`families/aerospace/qualifiers.ts` and `armor.ts` own aerospace qualifier and armor
+extraction. The shared `sourceQualifiers` supplies `isOmni`,
 `clanEngine` and `transporters` to both vehicle and aerospace converters.
 `unit-schema.json` owns their single JSON definition; regenerate the reader
 with `npm run schema:gen`.
@@ -68,8 +68,8 @@ contains armor points in BLK order: NOSE, RIGHT_WING, LEFT_WING, AFT for
 fighters, conventional fighters and FixedWingSupport; small craft use RIGHT_SIDE
 then LEFT_SIDE. Named patchwork codes stay attached to their named arcs.
 
-`blk_aerospace_tables.py` owns these orders and the aerospace armor-code map.
-Its large-craft definitions are also consumed by the capital converter. The map
+`src/types/formats/blk-aerospace-armor.json` owns these orders and `blk-armor-codes.json`
+the armor codes; the capital converter reads both too. The map
 uses pinned `EquipmentType` values: 19 FERRO_ALUMINUM, 20 HEAVY_FERRO_ALUMINUM,
 40 PRIMITIVE_AERO, 16 FERRO_LAMELLOR and 22 STEALTH. Commercial, industrial,
 heavy industrial and impact-resistant armor use 10, 14, 15 and 25 respectively;
@@ -82,7 +82,7 @@ Starfire SF-1X (Prototype), therefore remains an explicit armor-type parity gap.
 Armor code 7 is PATCHWORK; code 41 is AEROSPACE, never BAR. Support BAR codes
 43 through 51 use the existing shared code range and emit type BAR. Only an
 explicit positive `barrating` supplies `barRating`; absence remains absent. One owner,
-`blk_unit_fields.bar_armor_fields`, implements this for vehicles and aerospace. Its existing
+`barArmorFields`, implements this for vehicles and aerospace. Its existing
 schema range is 2 through 10. The schema describes, but does not enforce, the
 relationship between BAR and barRating; consumers must not infer a rating from
 the armor code. The incorrect BAR alias for code 42 is also removed.

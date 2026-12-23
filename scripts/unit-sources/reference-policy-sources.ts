@@ -1,6 +1,6 @@
 /**
  * Takes the expected settings from the native source contracts, never from
- * reference results. Port of reference_policy_sources.py.
+ * reference results.
  *
  * The recognizers are deliberately narrow and leave an unfamiliar expression
  * unspecified (`null`).

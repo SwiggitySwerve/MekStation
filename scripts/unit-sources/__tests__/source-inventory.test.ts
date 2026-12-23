@@ -1,6 +1,5 @@
 /**
  * Pinned source coverage must not depend on a converter's directory allowlist.
- * Port of test_source_inventory.py and ArchiveReconciliationTest.
  */
 import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';

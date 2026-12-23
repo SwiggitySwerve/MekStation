@@ -1,9 +1,5 @@
 /**
- * Aircraft source facts. Port of test_blk_aerospace_armor.py, _cockpit.py,
- * _heatsinks.py, _si.py and _weight_class.py, and of the aircraft cases of
- * test_blk_converter_fidelity.py, test_blk_unit_vocabulary.py,
- * test_blk_engine_codes.py, test_blk_mixed_chassis.py,
- * test_mixed_tech_sides.py and test_weapon_quirk_conversion.py.
+ * Aircraft source facts.
  */
 import { createHash } from 'node:crypto';
 

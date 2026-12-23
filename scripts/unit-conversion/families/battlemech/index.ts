@@ -155,7 +155,7 @@ function buildCatalog(options: CatalogOptions): Catalog {
       ...[...units].map(([file, unit]) => [file, text(file, unit)] as const),
       ['index.json', text('index.json', index)],
     ]),
-    // The Python converter of this family writes no parity report and no run log.
+    // This family writes no parity report and no run log.
     reports: new Map(),
     summary: {
       converter: 'mtf_converter',
@@ -172,7 +172,7 @@ export const battlemechFamily: Family = {
   name: 'battlemechs',
   strictName: 'battlemechs',
   strictText: false,
-  // The Python export loses the reason of a rejected file, so its row has none either.
+  // The row of a rejected file has no reason.
   convertSource: (source, warn) => {
     try {
       return convert(source, warn);

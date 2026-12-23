@@ -1,10 +1,10 @@
 # Vehicle converter locations (UL-05)
 
-The Python layout in `blk_vehicle_tables.py` mirrors the authoritative TS
-resolver `src/services/conversion/blkVehicleArmorLayout.ts` and the
+The converter (`families/vehicle-armor.ts`) uses the resolver of the app,
+`src/services/conversion/blkVehicleArmorLayout.ts`, and the
 `BLK_VEHICLE_ARMOR_LOCATIONS`, `BLK_SUPERHEAVY_ARMOR_LOCATIONS`, and
 `BLK_VTOL_ARMOR_LOCATIONS` arrays in `src/types/formats/BlkFormat.ts`.
-Python document keys use uppercase words joined by underscores.
+Document keys use uppercase words joined by underscores.
 
 | Source class                                                      | Armor order                                                                   | Accepted lengths |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------- |
@@ -15,7 +15,7 @@ Python document keys use uppercase words joined by underscores.
 The Tank/Naval limits are Hover 50 t, Wheeled/WiGE 80 t, Tracked 100 t,
 and Naval/Submarine 300 t. Glider aliases WiGE. Other motion values do not
 promote a Tank. Layout selection precedes the length check; an invalid
-length raises `ValueError` instead of dropping or guessing armor locations.
+length raises `SourceError` instead of dropping or guessing armor locations.
 SupportTank never promotes on weight; LargeSupportTank always has six sides.
 Absent turrets stay absent. Zero armor remains an explicit zero.
 
@@ -33,7 +33,7 @@ construction legality rules.
 The aerospace runner also scans `vehicles/`; its existing type gate selects
 FixedWingSupport and leaves ground sources to the vehicle runner. All 33
 FixedWingSupport sources retain that subtype under `Conventional Fighter`.
-The BAR rule has one owner, `blk_unit_fields.bar_armor_fields` (#2445). The
+The BAR rule has one owner, `barArmorFields` in `blk-fields.ts` (#2445). The
 vehicle converter reads the rating only for the support loaders, and the aerospace
 converter only for FixedWingSupport; codes 43-51 are BAR for every family.
 

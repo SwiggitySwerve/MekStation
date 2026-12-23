@@ -1,8 +1,5 @@
 /**
- * The BattleMech catalog: pinned files, folders, ids and index. Port of
- * test_mtf_catalog_regeneration.py, of the pinned files of
- * test_mtf_risc_heat_sink_override_kit.py, and of the BattleMech index cases of
- * test_unit_index.py and test_mtf_rules_level.py.
+ * The BattleMech catalog: pinned files, folders, ids and index.
  */
 import { createHash } from 'node:crypto';
 import { cpSync, readFileSync, writeFileSync } from 'node:fs';
@@ -60,7 +57,7 @@ function slotsOf(unit: Unit): unknown[] {
 }
 
 describe('Pinned BattleMechs', () => {
-  it('writes the bytes that the Python converter wrote', () => {
+  it('writes the recorded bytes', () => {
     for (const { mtf: text, sha256: hash } of fixtures)
       expect(sha256(text)).toBe(hash);
     const sources = Object.fromEntries(
@@ -242,7 +239,7 @@ describe('BattleMech catalog', () => {
         `Failed to convert ${file('e.mtf')}: The file is not valid UTF-8`,
       ]);
 
-      // The strict rows keep the source but not the reason, as in Python.
+      // The strict rows keep the source but not the reason.
       const warnings: string[] = [];
       const rows = exportStrict([battlemechFamily], {
         mekfiles,

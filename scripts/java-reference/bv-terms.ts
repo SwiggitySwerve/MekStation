@@ -2,7 +2,6 @@
  * Writes the Java subclasses that record each BV stage of MegaMek's calculators,
  * and checks that the recorded terms add up to the recorded BV again. The
  * generated sources and class files are part of a reference's identity.
- * Port of `java_bv_terms.py`.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

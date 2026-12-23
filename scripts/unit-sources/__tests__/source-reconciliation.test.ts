@@ -1,6 +1,5 @@
 /**
- * Exact source/load accounting; collisions never remove source rows. Port of
- * test_source_reconciliation.py.
+ * Exact source/load accounting; collisions never remove source rows.
  */
 import type { JsonValue } from '../../unit-conversion/json';
 

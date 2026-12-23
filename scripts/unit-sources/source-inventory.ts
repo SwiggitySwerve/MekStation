@@ -1,6 +1,6 @@
 /**
  * Inventories the immutable mm-data Git objects; never converts or publishes a
- * catalog. Port of source_inventory.py.
+ * catalog.
  *
  * @spec unit-services: Immutable source inventory (establish-all-unit-data-parity)
  * Format discovery follows MegaMek MekFileParser.parse at

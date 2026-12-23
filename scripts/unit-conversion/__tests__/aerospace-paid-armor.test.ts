@@ -1,4 +1,4 @@
-/** The paid armor tonnage of a Small Craft. Port of test_blk_small_craft_armor_weight.py. */
+/** The paid armor tonnage of a Small Craft. */
 import fixtures from '../../__tests__/fixtures/aerospace_source_qualifiers.json';
 import { SourceError } from '../python-values';
 import { validate } from '../schema';

@@ -1,7 +1,5 @@
 /**
- * Capital ship source facts. Port of test_blk_capital_converter.py,
- * test_blk_capital_extended.py, test_blk_capital_mixed_tech.py and the capital
- * case of test_weapon_quirk_conversion.py.
+ * Capital ship source facts.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

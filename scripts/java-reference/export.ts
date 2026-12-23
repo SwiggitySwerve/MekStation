@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Runs the pinned-MegaMek reference exporter over all in-scope MTF and BLK
- * sources (UL-16b). Port of `java_reference_exporter.py`.
+ * sources (UL-16b).
  *
  *   node --import tsx scripts/java-reference/export.ts --mekfiles <mm-data>/data/mekfiles
  *     --out-dir <scratch outside the repo> [--selfcheck-only] [--per-term]

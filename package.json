@@ -65,7 +65,6 @@
     "perf:engine": "node --expose-gc --import tsx scripts/perf/engine-harness.ts",
     "units:convert": "node --import tsx scripts/unit-conversion/convert.ts",
     "units:validate": "node --import tsx scripts/unit-conversion/validate-catalog.ts",
-    "units:compare": "node --import tsx scripts/unit-conversion/compare-python.ts",
     "units:provenance": "node --import tsx scripts/unit-sources/source-provenance.ts",
     "units:inventory": "node --import tsx scripts/unit-sources/source-inventory.ts",
     "units:reference-policy": "node --import tsx scripts/unit-sources/reference-policy.ts",

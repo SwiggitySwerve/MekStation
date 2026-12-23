@@ -438,7 +438,7 @@ export function battleArmorNativeWeaponBV(
 
 /**
  * Per-trooper section totals: the offensive value each pass adds, which the
- * Java probe records as `section.<label>` (java_bv_terms.py:107-108) even when
+ * Java probe records as `section.<label>` (scripts/java-reference/bv-terms.ts) even when
  * the pass adds 0. The Anti-Mek label exists only for squads that may make
  * anti-Mek attacks (BattleArmorBVCalculator.java:158-160).
  */

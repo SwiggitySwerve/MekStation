@@ -1,11 +1,5 @@
 /**
- * BattleMech source facts. Port of test_mtf_armor_types.py (units),
- * test_mtf_chassis_tech.py, test_mtf_franken_structure.py,
- * test_mtf_lam_subtype.py, test_mtf_omni.py, test_mtf_patchwork.py,
- * test_mtf_risc_heat_sink_override_kit.py, test_mtf_rules_level.py,
- * test_mtf_tripod.py, and of the MTF cases of
- * test_mixed_tech_sides.py, test_weapon_quirk_conversion.py and
- * test_mtf_catalog_regeneration.py.
+ * BattleMech source facts.
  */
 import { SourceError } from '../python-values';
 import { validate } from '../schema';

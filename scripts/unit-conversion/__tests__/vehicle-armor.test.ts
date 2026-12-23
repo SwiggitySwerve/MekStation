@@ -1,8 +1,5 @@
 /**
- * Armor layout, armor identity and weight class of vehicles. Port of
- * test_blk_vehicle_locations.py and test_blk_vehicle_weight_class.py, of the
- * patchwork cases of test_blk_vehicle_qualifiers.py, and of the vehicle cases
- * of test_blk_converter_fidelity.py and test_blk_unit_vocabulary.py.
+ * Armor layout, armor identity and weight class of vehicles.
  */
 import { createHash } from 'node:crypto';
 

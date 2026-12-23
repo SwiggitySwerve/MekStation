@@ -1,24 +1,25 @@
 # Shared BLK conversion rules
 
-`blk_common.py` owns parsing primitives and rules shared by BLK converters.
+`source.ts`, `blk-fields.ts` and `tables.ts` own parsing and the rules that the BLK
+converters share.
 Converters keep their required-tag policies and compose the shared results.
 
 ## Aerospace cockpit source identities
 
 `src/types/formats/blk-aerospace-cockpit.json` owns native Aero cockpit codes
-0 STANDARD, 1 SMALL, 2 COMMAND_CONSOLE, 3 PRIMITIVE. Python aerospace tables and
-the TypeScript ASF source reader consume that file; producer receipts inventory
+0 STANDARD, 1 SMALL, 2 COMMAND_CONSOLE, 3 PRIMITIVE. The aerospace converter and
+the ASF source reader of the app consume that file; producer receipts inventory
 it. Authority: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
 `Aero.java:106-109`, `BLKAeroSpaceFighterFile.java:128-130` and
 `BLKFile.java:895-896`. MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878
 `UnitUtil.java:2004` delegates to that BLK writer.
 
-Python aliases 4 STANDARD_AERO, 5 PRIMITIVE_AERO and 6 CLAN remain compatibility
+The converter's aliases 4 STANDARD_AERO, 5 PRIMITIVE_AERO and 6 CLAN remain compatibility
 values outside the native fact table. Omitted/unknown defaults, conventional
 fighter compatibility and SmallCraft behavior retain their existing policies.
 In particular, the separate conventional-fighter map is not an ASF code table;
 the pinned conventional loader does not read cockpit_type. Regression coverage:
-`AerospaceCockpitSource.test.ts` and `test_blk_aerospace_cockpit.py`, including
+`AerospaceCockpitSource.test.ts` and `aerospace.test.ts`, including
 12 original-byte mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985 sources.
 Only the existing BV owner interprets the resulting cockpit:
 `battleValue/AeroBVCalculator.java:165-175` gives small/command-console 0.95,
@@ -33,12 +34,12 @@ No clamping is added by this extraction.
 
 Reference: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 `Entity.java` base `getRunMP` and `Aero.java` `getRunMP`.
-Regression coverage: `scripts/__tests__/test_blk_aerospace_si.py`.
+Regression coverage: `aerospace.test.ts`.
 
 ## Fighter heat-sink source block
 
-`blk_aerospace_converter.py` requires a heat-sink block for `Aero`,
-`AeroSpaceFighter` and `ConvFighter`. A missing block raises `ValueError`
+`families/aerospace/index.ts` requires a heat-sink block for `Aero`,
+`AeroSpaceFighter` and `ConvFighter`. A missing block raises `SourceError`
 with the source filename and `<heatsinks>` tag. Explicit zero and supplied
 counts retain their existing parsing; the existing `Heatsinks` alias remains
 accepted. FixedWingSupport and SmallCraft policies are unchanged.
@@ -47,10 +48,10 @@ Authority: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 `BLKAeroSpaceFighterFile.java:91-95` and `BLKConvFighterFile.java:86-89`.
 Both native loaders reject a missing block with
 `Could not find heatsinks block.` Regression coverage:
-`scripts/__tests__/test_blk_aerospace_heatsinks.py`.
+`aerospace.test.ts`.
 
 The same three fighter spellings require a sink-type block. Missing both
-`sink_type` and its existing `heat_sinks` compatibility alias raises `ValueError`
+`sink_type` and its existing `heat_sinks` compatibility alias raises `SourceError`
 with the source filename and `<sink_type>` tag. Explicit 0/1, heat-sink counts,
 existing type interpretation, and FixedWingSupport/SmallCraft omission policies
 remain unchanged. This is source admission, not construction-validity evidence.
@@ -73,9 +74,9 @@ MTF equipment identity `DOUBLE_CLAN`. The native aerospace loaders read
 it. FixedWingSupport's pinned corpus has zero single sinks; this statement does
 not extend its native loader to read tags it ignores.
 
-Regression coverage: `test_blk_aerospace_heatsinks.py` locks original-byte
+Regression coverage: `aerospace.test.ts` locks original-byte
 mm-data `50f7efe` Tyre Michiko (16 double sinks) and Jengiz A (27), chassis-tech
-independence and tag precedence. `test_blk_capital_converter.py` locks the same
+independence and tag precedence. `capital.test.ts` locks the same
 0/1 identity across IS, Clan and both Mixed chassis spellings. BV and print
 consumers interpret `DOUBLE` as two points per sink; aerospace sink mass does not
 depend on IS/Clan equipment critical-slot differences. `ConvFighter.java:83-90`
@@ -86,14 +87,13 @@ sink-type identifier.
 
 Pinned `EquipmentType.java:112` defines `T_ARMOR_FERRO_ALUM_PROTO = 27`.
 `src/types/formats/blk-armor-codes.json` owns its schema identifier
-`FERRO_ALUMINUM_PROTO`; `blk_common.BLK_ARMOR_CODE_MAP` loads that definition and
-the aerospace tables import it. A missing literal key in the importing file is
-not an unmapped code. The unit schema already accepts this identifier; ordinary
+`FERRO_ALUMINUM_PROTO`; `blkArmorType` in `tables.ts` reads that definition for every
+family. The unit schema already accepts this identifier; ordinary
 ferro-aluminum remains code 19, and unknown codes retain strict diagnostics.
 
-`test_blk_aerospace_armor.py` locks the original-byte mm-data `50f7efe` Starfire
+`aerospace.test.ts` locks the original-byte mm-data `50f7efe` Starfire
 SF-1X (Prototype) at code 27 and 125 armor points, including schema acceptance.
-The shared-table tests in `test_blk_converter_fidelity.py` also cover this code,
+The shared-table tests in `blk-fields.test.ts` also cover this code,
 Mixed technology and the separate MTF `Double (Clan)` equipment alias. The
 left/right and codes 19/20 tests remain the FU-30 regression seams. These facts
 need no new armor identifier or catalog regeneration.
@@ -101,9 +101,9 @@ need no new armor identifier or catalog regeneration.
 ## DropShip input and motion (the DropShip converter arrives with #2444)
 
 After family recognition, missing identity, year, tonnage or type is an error.
-`validate_blk_tech_type` accepts the source spellings in `BLKFile.java:664-740`.
+`blkTechnology` accepts the source spellings in `BLKFile.java:664-740`.
 It validates membership in the shared BLK type table.
-The shared motion owner is `blk_aerospace_tables.map_aerospace_motion`:
+The motion rule is in `families/capital.ts`:
 case-insensitive spheroid, otherwise aerodyne (`BLKDropshipFile.java:119-126`).
 
 ## Serialized tonnage
@@ -114,7 +114,7 @@ case-insensitive spheroid, otherwise aerodyne (`BLKDropshipFile.java:119-126`).
 the largest `TestAero.getMaxTonnage` value (`TestAero.java:1234-1258`: Space Station
 and non-subcompact WarShip 2,500,000; JumpShip 500,000; spheroid DropShip 100,000).
 This is a document acceptance bound; construction rules narrow it per family.
-Python validates that schema directly; Zod is generated from it. The generator
+`schema.ts` validates that schema directly; Zod is generated from it. The generator
 folds a sole applicable numeric alternative to preserve the mech object API.
 The same rule supersedes UL-05's support-only alternative; retain one copy of
 `foldNumericAlternative` when those branches sync.
@@ -128,8 +128,8 @@ The unit schema owns enum facts through local definitions. The generator
 resolves those references and emits one shared declaration per enum.
 Definitions are limited to string enums; unsupported references fail closed.
 
-`blk_capital_tables.py` owns family spellings, source locations and armor codes;
-`blk_capital_converter.py` owns required-tag policy and capital source facts.
+`families/capital.ts` owns family spellings, source locations, required-tag policy
+and capital source facts.
 The three Jumpship-derived loaders require passengers, force AERODYNE motion,
 and load six armor entries: nose, front left, front right, aft, aft left, aft right.
 WarShip broadside equipment has distinct locations but no armor (Java ARMOR_NA).
@@ -148,26 +148,25 @@ and construction weights remain outside this serialized source-fact slice.
 
 Authority: MegaMek 48fcb2f6 BLKJumpshipFile, BLKWarshipFile,
 BLKSpaceStationFile and Jumpship/Warship/SpaceStation constructors.
-Regression coverage: `test_blk_capital_extended.py` and pinned BLK fixtures.
+Regression coverage: `capital.test.ts` and pinned BLK fixtures.
 
 ## Vehicle and aerospace type and armor fidelity
 
 `src/types/formats/blk-aerospace-armor.json` owns serialized fighter and
-small-craft/DropShip armor order. `blk_aerospace_tables.py`, TypeScript fighter
+small-craft/DropShip armor order. The converters, the fighter
 and small-craft handlers, and the aerospace exporter read these facts;
 index 1 is right and index 2 is left. Authority: MegaMek 48fcb2f6
 `BLKAeroSpaceFighterFile.java:63-66,186-189`, `BLKConvFighterFile.java:146-149`,
 `BLKSmallCraftFile.java:180-183`, `BLKDropshipFile.java:196-199`.
 
-`blk_common.py` owns `BLK_TECH_TYPES`, `map_blk_tech_type`, and
-`BLK_ARMOR_CODE_MAP`. The vehicle and aerospace tables re-export the same armor
-table. Their converters use these BLK mappings instead of MTF aliases.
+`tables.ts` owns `blkTechnology` and `blkArmorType`. Every BLK converter uses these
+mappings instead of MTF aliases.
 
 `BLKFile.java:669-735` at the pin above maps levels 1/2/3/4/5 to
 Introductory/Standard/Advanced/Experimental/Unofficial (Clan starts at 2).
 Bare `IS` is Introductory only for year 3025. Mixed chassis spellings retain
 `MIXED` and use their explicit suffix for rules level. Unknown or empty type
-text raises `ValueError`. Existing omitted-type policies remain with the callers
+text raises `SourceError`. Existing omitted-type policies remain with the callers
 (vehicle: IS Level 1; aerospace: IS Level 2); required-tag policy is unchanged.
 
 `EquipmentType.java:85-136` defines armor codes 0..51. In particular, 16 is
@@ -178,14 +177,7 @@ Armor technology remains separate from these codes. Strict decoding rejects
 unknown, empty, malformed, and fractional codes; omitted armor retains STANDARD.
 `typeByArc` preserves raw codes, including the unused fuselage's -1 sentinel;
 `BLKAeroSpaceFighterFile.java:160-164` skips that last location. BAR rating
-policies remain in `bar_armor_fields` and are unchanged.
-
-`map_armor_code` has one decoding policy. Every production caller already used
-strict decoding; the unused permissive mode and its `strict` option are retired.
-The optional-field omission policy above is unchanged. `enum_mappings` is a
-required co-located dependency: import errors propagate rather than installing
-stub technology, rules, engine, armor or era mappings. This is an installation
-failure, with no Java source-value default to reproduce.
+policies remain in `barArmorFields` and are unchanged.
 
 Bomb bay identity follows `MiscType.java:12413-12419` and
 `EquipmentTypeLookup.LAM_BOMB_BAY`: the registered name is `Bomb Bay`, with
@@ -198,7 +190,7 @@ Small craft preserve `Hull Equipment` as location `HULL`:
 loads equipment for every location. The six pinned craft contain 11 explicit
 Hull entries. Side armor order is owned by follow-up 30 and is unchanged here.
 
-Regression coverage: `test_blk_converter_fidelity.py`, including 21 pinned
+Regression coverage: `blk-fields.test.ts` and `aerospace.test.ts`, including 21 pinned
 source texts and synthetic boundary mutations of them. The unit schema owns
 serialized enum values; generated Zod is refreshed through `npm run schema:gen`.
 MTF aliases retain their existing policies; capital
@@ -206,11 +198,11 @@ armor keeps its separate loader-specific standard-to-aerospace rewrite.
 
 ## ProtoMek source loading
 
-`blk_protomech_converter.py` owns ProtoMek source classification and output
+`families/protomech.ts` owns ProtoMek source classification and output
 composition. Required Name/year/type/tonnage/motion/
 cruiseMP/armor fail closed. Numeric source facts use the shared finite/integer
-parser, technology uses `map_blk_tech_type`, and armor uses the strict shared
-`BLK_ARMOR_CODE_MAP`, with Java's standard 0/omission -> 42 rewrite.
+parser, technology uses `blkTechFields`, and armor uses the strict shared
+`blkArmorType`, with Java's standard 0/omission -> 42 rewrite.
 
 MegaMek 48fcb2f6 `EntityWeightClass.protoWeightLimits` sets upper bounds
 3/5/7/9, then superheavy (serialized ULTRAHEAVY). `EntityMovementMode` aliases
@@ -226,31 +218,31 @@ F_UMU equipment. Equipment names/locations are source facts, including ammo
 counts, rear/size suffixes and duplicates. Later loaders own alias resolution,
 slotless/ammo relocation, implicit mounts and effective movement. The converter
 ignores Main Gun equipment when the armor array says that location is absent.
-Regression coverage: `test_blk_protomech.py` and 31 pinned source fixtures.
+Regression coverage: `protomech.test.ts` and 31 pinned source fixtures.
 The ProtoMech unitType alternative accepts explicit armor sourceTechLevel;
 the generic BattleMech alternative rejects it, preserving the strict 21-key
 construction snapshot. BA mount annotations remain excluded from ProtoMechs.
 
 ## Conventional infantry
 
-`blk_infantry_converter.py` requires Name, year, type, squad_size, squadn,
-motion_type and Primary. Tech uses `map_blk_tech_type`; unsupported values and
-malformed numbers fail. `blk_infantry_equipment.py` limits equipment names to
+`families/infantry/index.ts` requires Name, year, type, squad_size, squadn,
+motion_type and Primary. Tech uses `blkTechFields`; unsupported values and
+malformed numbers fail. `equipment-names.ts` limits equipment names to
 the reviewed mm-data 50f7efef corpus; new aliases require review.
 Equipment order/duplicates, raw motive/mount text and per-squad counts survive.
 Missing secondary count is zero; a count without Secondary is ignored.
 `specializations` is Java's mask with its explicit override; kits imply no bits.
 Presence flags are source facts; effective flags apply the selected kit.
-`blk_infantry_armor.py` owns exact kit names, aliases, divisors and flags.
+`protection.ts` owns exact kit names, aliases, divisors and flags.
 InfantryArmor is a custom divisor, overridden by armordivisor, never armor points.
 Kit precedence, dermal/TSM and beast effects follow ConvInfantry.calcDamageDivisor.
 JSON Schema validates each returned unit. Authority: MegaMek 48fcb2f6
 BLKInfantryFile and its referenced infantry, equipment and pilot-option classes.
-Regression coverage: `test_blk_infantry.py`, `unit.infantry.contract.test.ts`.
+Regression coverage: `infantry.test.ts`, `unit.infantry.contract.test.ts`.
 
 ## Battle armor source fidelity
 
-`blk_battlearmor_fields.py` owns BA source facts (MegaMek 48fcb2f6,
+`families/battlearmor.ts` owns BA source facts (MegaMek 48fcb2f6,
 BLKBattleArmorFile, BattleArmor, EntityWeightClass). Name, year, type, trooper
 count, weight class, chassis, motion, cruiseMP and one armor integer are required.
 Unknown enum values, malformed numbers and equipment suffixes fail. Zero ground
@@ -269,7 +261,7 @@ legacy armor_tech alias (including its -1 sentinel); Java normalization/defaulti
 source; Java's legacy propulsion fallback adds one only when absent. Turret and
 exoskeleton source facts survive. Automatic one-shot ammo, resolved equipment
 aliases and effective movement remain later loader/BV responsibilities.
-Regression coverage: test_blk_battlearmor_fidelity.py and 22 pinned BLK texts.
+Regression coverage: `battlearmor.test.ts` and 22 pinned BLK texts.
 
 BA root facts and propulsion declarations belong to the battle-armor unitType
 alternative. Non-BA alternatives forbid BA armor and equipment annotations. The
@@ -277,3 +269,18 @@ generator folds those family exclusions into the existing BattleMech object API;
 recorded combat retains exactly 21 construction keys. Regression coverage is
 unit.battlearmor-scope.contract.test.ts and the unchanged customCombatDefinition
 snapshot test.
+
+## Conversion-time quirks
+
+`appendWeaponQuirk` in `blk-fields.ts` owns `QUIRK:LOCATION:SLOT:WEAPON_NAME`;
+`quirkFields` combines it with the unit quirks for every BLK family, and the MTF
+reader uses the same function. Native keys match the TS source
+parser: `LOCATION:SLOT:WEAPON_NAME`, preserving case and expected type name.
+
+Retain source IDs, ordering, multiple quirks and duplicates. Omit absent fields.
+Malformed native converter input fails explicitly; it must not silently lose
+entries during catalog generation. Unit quirks are written at conversion time,
+including valued strings such as `obsolete:3045`.
+
+Authority: MegaMek 48fcb2f64 MtfFile.java:639-649, BLKFile.java:218-230 and
+Entity.java:17256-17315.

@@ -1,7 +1,5 @@
 /**
- * Infantry source facts, from the pinned files. Port of test_blk_infantry.py and
- * of the infantry cases of test_blk_mixed_chassis.py, test_mixed_tech_sides.py
- * and test_weapon_quirk_conversion.py.
+ * Infantry source facts, from the pinned files.
  */
 import { createHash } from 'node:crypto';
 

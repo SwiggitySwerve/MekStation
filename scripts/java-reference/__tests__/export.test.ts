@@ -1,6 +1,6 @@
 /**
- * Port of test_java_reference_exporter.py. The committed fixtures are real output
- * of the pinned-MegaMek exporter (MegaMek 48fcb2f6, mm-data 50f7efef); these
+ * The committed fixtures are real output of the pinned-MegaMek exporter
+ * (MegaMek 48fcb2f6, mm-data 50f7efef); these
  * tests check them against the known references without running Java.
  */
 import {

@@ -1,7 +1,5 @@
 /**
- * Engine rating and engine code of vehicles. Port of test_vehicle_suspension.py,
- * test_support_vehicle_engine.py and the vehicle cases of
- * test_blk_engine_codes.py.
+ * Engine rating and engine code of vehicles.
  */
 import engineCodes from '@/types/formats/blk-engine-codes.json';
 

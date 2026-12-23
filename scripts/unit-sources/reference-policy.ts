@@ -1,6 +1,6 @@
 /**
  * Generates the expectations for every pinned source without reading an oracle
- * or comparator. Port of reference_policy.py.
+ * or comparator.
  *
  * @spec mtf-parity-validation: Reproducible loaded-entity references
  * The generated proposal needs Root approval; generating does not approve it.

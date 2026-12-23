@@ -1,6 +1,6 @@
 /**
  * The producer boundary over a real immutable inventory, including that a
- * failed command prints nothing. Port of test_source_provenance.py.
+ * failed command prints nothing.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

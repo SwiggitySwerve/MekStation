@@ -1,6 +1,5 @@
 /**
  * Reads the immutable upstream Git objects and the native verifier dispatch.
- * Port of reference_policy_units.py.
  */
 import path from 'node:path';
 

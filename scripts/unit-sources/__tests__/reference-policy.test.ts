@@ -1,6 +1,5 @@
 /**
  * Independent native-source expectations must never learn from oracle rows.
- * Port of test_reference_policy.py.
  */
 import type { Sources } from '../reference-policy-sources';
 

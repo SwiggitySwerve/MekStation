@@ -95,7 +95,7 @@ export function auditBattleValue(row: IDeltaRow): readonly ICalculationStage[] {
 
   // 2. Offensive stages & aggregate (BVCalculator.java:283-291)
   // TraceLargeAeroBVCalculator subtracts arcAmmo from offensiveValue - old
-  // (java_bv_terms.py:31-34), so weaponBV inherits the weaponBV + ammoBV scale.
+  // (scripts/java-reference/bv-terms.ts), so weaponBV inherits the weaponBV + ammoBV scale.
   const hasArcAmmo =
     javaTerms !== undefined &&
     Object.keys(javaTerms).some((key) => key.startsWith('ammo.arc.'));

@@ -226,8 +226,8 @@ describe('unit-numeric-bv', () => {
 
   test('separates accumulator-scaled binary64 noise from real sub-1e-9 drift', () => {
     // Modeled on ProtoMech ammoBV extracted from a ~160 BV accumulator
-    // (java_bv_terms.py:28) and Capital ammo.arc extracted from ~2000 BV
-    // offensiveValue (java_bv_terms.py:60-62).
+    // (scripts/java-reference/bv-terms.ts) and Capital ammo.arc extracted from ~2000 BV
+    // offensiveValue (scripts/java-reference/bv-terms.ts).
     const noisy = auditBattleValue(
       makeDeltaRow({
         family: 'capital',

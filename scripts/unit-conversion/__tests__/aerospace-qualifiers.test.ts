@@ -1,7 +1,5 @@
 /**
- * Facts an aircraft file states itself. Port of test_blk_aerospace_qualifiers.py
- * and _support_and_vstol.py, and of the BAR cases of
- * test_blk_unit_vocabulary.py.
+ * Facts an aircraft file states itself.
  */
 import { createHash } from 'node:crypto';
 

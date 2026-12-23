@@ -1,7 +1,5 @@
 /**
- * ProtoMech source facts, from the pinned files. Port of test_blk_protomech.py
- * and of the ProtoMech cases of test_blk_engine_codes.py and
- * test_weapon_quirk_conversion.py.
+ * ProtoMech source facts, from the pinned files.
  */
 import { createHash } from 'node:crypto';
 

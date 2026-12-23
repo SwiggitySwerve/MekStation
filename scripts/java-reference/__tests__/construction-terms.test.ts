@@ -1,7 +1,4 @@
-/**
- * Port of test_java_construction_terms.py. The native Java captures are proved
- * in the queued corpus run.
- */
+/** The check of the construction captures; the captures themselves need the Java runtime. */
 import fixture from '../../__tests__/fixtures/java_reference_construction.json';
 import { constructionErrors } from '../construction-terms';
 

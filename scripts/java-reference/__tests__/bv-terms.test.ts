@@ -1,4 +1,4 @@
-/** Port of test_java_bv_terms.py. */
+/** The generated BV recording classes and the check that their terms add up. */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

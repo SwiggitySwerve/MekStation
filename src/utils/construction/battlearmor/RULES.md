@@ -70,7 +70,7 @@ MegaMek equipment numbers or internal names. `<n>` is MekStation's mount order.
 values of `BattleArmorBVCalculator.java:133-160`; the `weapon.*` terms (a mount's
 passes summed) and the `section.*` terms (each pass summed over the mounts)
 both read it. The Java probe records `section.<label>` as the offensive value
-that pass adds (`java_bv_terms.py:107-108`), including 0, under the labels
+that pass adds (`scripts/java-reference/bv-terms.ts`), including 0, under the labels
 `Weapons:`, `Squad Support:` and, only when `canMakeBAAntiMekAttacks`,
 `Anti-Mek:` (`:154-160`). `bvTrace.ts` formats trooper 1's totals at squad level
 and every trooper's under `trooper.N.`.
@@ -88,7 +88,7 @@ At the pin the BA items carrying one of those flags are the ECM suites (F_ECM),
 the BA active probes and improved sensors (F_BAP) and `Mine` (F_MINE,
 `MiscType.java:8128-8132`); no other BA item carries any of them. The
 Java probe records each request as `equipment.native.<location>.<internalName>`
-(`java_bv_terms.py:51-54`). `BattleArmorBVCalculator.java:223-226` answers 0
+(`scripts/java-reference/bv-terms.ts`). `BattleArmorBVCalculator.java:223-226` answers 0
 unless the mount's location is the trooper being calculated, so a mount adds
 its catalog value to its own trooper only and 0 to every other.
 
@@ -135,7 +135,7 @@ does, and the BLK handler and editor mapper read them with
 `parseBattleArmorManipulator`. A string the mapper cannot read is still refused,
 never defaulted to None. The exact string `"None"` is what raw-BLK imports wrote
 before row 2.2.33; the mapper refuses it with a message to re-import the BLK.
-The Python converter (`blk_battlearmor_fields.extract_manipulators`) also keeps
+The catalog converter (`armManipulators`) also keeps
 the first manipulator per arm.
 
 Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and right

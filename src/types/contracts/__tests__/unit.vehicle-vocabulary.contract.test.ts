@@ -1,7 +1,7 @@
 /**
  * Converter-emitted vehicle JSON must pass `UnitContract` and use the
  * `UnitType` spellings the BV dispatcher reads. Fixtures are the output of
- * `blk_vehicle_converter.py` for three sources in mm-data
+ * the vehicle converter for three sources in mm-data
  * 50f7efef0c9f775b0258f8283525ed4f906e1985, under `data/mekfiles/vehicles/`:
  *   - `3039u/J-27 Ordnance Transport (Trailer).blk`: engine_type 8 (`NONE`)
  *   - `AToW Companion/Hover/Boreas Cavalry Hovercraft Prime.blk`: support

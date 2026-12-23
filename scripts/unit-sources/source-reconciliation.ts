@@ -1,6 +1,5 @@
 /**
  * Joins immutable source entries to external Java loads; never infers a load.
- * Port of source_reconciliation.py.
  */
 import type { JsonValue } from '../unit-conversion/json';
 

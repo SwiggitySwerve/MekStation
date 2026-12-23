@@ -23,9 +23,9 @@ import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
  * The `armor` section of mtf-component-vocabulary.json is the one owner of armor
  * identity (tag, enum member, export family, MTF names). This file proves every
  * other place that names an armor type either derives from it or equals it, so
- * a change to one without the other fails here. The Python half is
- * scripts/__tests__/test_armor_identity_owner.py. Both read only repository
- * files, so both run in CI.
+ * a change to one without the other fails here. The names that the
+ * catalog converter accepts are checked in
+ * scripts/unit-conversion/__tests__/battlemech-names.test.ts.
  *
  * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  */
@@ -380,7 +380,7 @@ describe("the owner file's critical-slot armor markers agree with the armor rows
 });
 
 // MegaMek 48fcb2f64 TechConstants.java:55-75 levels; isClan:394-399 is the side
-// ArmorType.forEntity:96-101 weighs by. One owner for TypeScript and Python.
+// ArmorType.forEntity:96-101 weighs by.
 describe('armor technology level side', () => {
   it('is TechConstants.isClan for every level', () => {
     const javaIsClan = new Set([2, 6, 8, 10, 12]);

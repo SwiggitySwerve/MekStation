@@ -1,11 +1,11 @@
 # Source and Java load accounting
 
-`source_inventory.py` owns immutable source accounting. Without `--loads`, it
+`source-inventory.ts` owns immutable source accounting. Without `--loads`, it
 inventories only; with `--loads <external.jsonl>`, it joins Java load rows by
 source-root-relative path and exact SHA-256. No oracle is bundled.
 
 ```sh
-python -B scripts/megameklab-conversion/source_inventory.py --repo <mm-data> --repository https://github.com/MegaMek/mm-data --commit 50f7efef0c9f775b0258f8283525ed4f906e1985 --loads <UL-16b/full.jsonl> --exclusions scripts/megameklab-conversion/source-load-exclusions.json > <evidence.json>
+npm run units:inventory -- --repo <mm-data> --repository https://github.com/MegaMek/mm-data --commit 50f7efef0c9f775b0258f8283525ed4f906e1985 --loads <UL-16b/full.jsonl> --exclusions scripts/unit-sources/source-load-exclusions.json > <evidence.json>
 ```
 
 Missing and extra rows require recorded exclusions; hashes must always match.

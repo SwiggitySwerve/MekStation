@@ -1,9 +1,5 @@
 /**
- * Names in MTF files. Port of test_mtf_component_vocabulary.py,
- * test_mtf_armor_types.py, test_armor_identity_owner.py,
- * test_armor_accepted_names.py and of the name cases of test_mtf_tripod.py,
- * test_mtf_rules_level.py, test_blk_engine_codes.py and
- * test_mtf_catalog_regeneration.py.
+ * Names in MTF files.
  *
  * The rows of the armor table itself are checked by
  * src/types/formats/__tests__/armorIdentity.test.ts.
