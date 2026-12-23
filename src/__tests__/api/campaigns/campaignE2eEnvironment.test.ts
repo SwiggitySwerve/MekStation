@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { e2eCombatJournalAuthorityMode } from '@/lib/multiplayer/server/combatJournalAuthorityEnabled';
 
+import { locateAll } from '../../../../scripts/lib/package-roots.cjs';
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
 const savedCampaign = process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY;
@@ -93,7 +94,10 @@ function runtimeSourceFiles(dir: string): string[] {
 
 it('fails when runtime source introduces an E2E arm outside the fixture isolation set', () => {
   const names = new Set<string>();
-  for (const file of runtimeSourceFiles(path.join(process.cwd(), 'src'))) {
+  const files = locateAll(process.cwd(), 'src').flatMap((dir) =>
+    runtimeSourceFiles(path.join(process.cwd(), dir)),
+  );
+  for (const file of files) {
     const source = readFileSync(file, 'utf8');
     for (const match of source.matchAll(/\bMEKSTATION_E2E_[A-Z0-9_]+\b/g))
       names.add(match[0]);

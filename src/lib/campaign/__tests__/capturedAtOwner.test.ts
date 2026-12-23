@@ -15,7 +15,9 @@
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
 
-const SRC = join(__dirname, '..', '..', '..');
+import { locateAll, srcPath } from '../../../../scripts/lib/package-roots.cjs';
+
+const ROOT = process.cwd();
 
 // Pin the expressions as well as the files. A new reader inside a known
 // producer must be reviewed just like a reader in a new module.
@@ -77,10 +79,14 @@ function codeOnly(text: string): string {
 
 describe('capturedAt has one owner and no campaign-time readers', () => {
   const mentions: Record<string, string[]> = {};
-  for (const file of sourceFiles(SRC)) {
+  const files = locateAll(ROOT, 'src').flatMap((dir) =>
+    sourceFiles(join(ROOT, dir)),
+  );
+  for (const file of files) {
     const text = codeOnly(readFileSync(file, 'utf8'));
     if (!text.includes('capturedAt')) continue;
-    mentions[relative(SRC, file).split(sep).join('/')] = text
+    const name = srcPath(relative(ROOT, file).split(sep).join('/'));
+    mentions[name.slice('src/'.length)] = text
       .split('\n')
       .filter((line) => line.includes('capturedAt'))
       .map((line) => line.trim());

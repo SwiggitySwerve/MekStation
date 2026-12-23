@@ -22,6 +22,11 @@
  */
 const { execFileSync } = require('node:child_process');
 
+const {
+  SOURCE_ROOT_PATTERN,
+  srcPath,
+} = require('../../scripts/lib/package-roots.cjs');
+
 /** Tooling tests that check product source; they run on every pull request. */
 const KEPT_TOOLING = [
   'check-domain-ownership',
@@ -72,7 +77,8 @@ const GROUPS = {
   },
 };
 
-const matches = (patterns, file) => patterns.some((p) => p.test(file));
+/** Patterns name product folders as `src/...`, in whichever package they are. */
+const matches = (patterns, file) => patterns.some((p) => p.test(srcPath(file)));
 
 /** The groups a pull request with these changed files leaves to main. */
 function deferredGroups(changed) {
@@ -101,7 +107,10 @@ function deferredMatcher(value) {
 /** The same as `testPathIgnorePatterns`, which Jest matches on full paths. */
 function deferredPatterns(value) {
   return deferredTests(value).map(
-    ({ source }) => `<rootDir>/${source.replace(/^\^/, '')}`,
+    ({ source }) =>
+      `<rootDir>/${source
+        .replace(/^\^/, '')
+        .replace(/^src(?=\\\/)/, SOURCE_ROOT_PATTERN)}`,
   );
 }
 

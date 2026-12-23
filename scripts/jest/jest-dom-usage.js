@@ -42,6 +42,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { JEST_DOM_MATCHERS } = require('../../config/jest/jest-dom-skip.js');
+const { srcPath } = require('../lib/package-roots.cjs');
 const { buildFileIndex, createKeyer } = require('./cached-tests.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -63,7 +64,7 @@ function listTestFiles(index) {
       (file) =>
         TEST_FILE.test(file) &&
         !/\.a11y\.test\./.test(file) &&
-        /^(?:src|scripts|openspec)\//.test(file),
+        /^(?:src|scripts|openspec)\//.test(srcPath(file)),
     )
     .sort();
 }

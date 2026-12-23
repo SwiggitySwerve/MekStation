@@ -19,6 +19,7 @@ import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
 } from '../src/lib/server/serverRuntimeBundles.js';
+import { locate } from './lib/package-roots.cjs';
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -154,11 +155,10 @@ function assertHydratedStandaloneServer() {
   const wsPath = path.join(standaloneDir, 'node_modules', 'ws');
   const sourcePath = path.join(
     standaloneDir,
-    'src',
-    'lib',
-    'multiplayer',
-    'server',
-    'bindMultiplayerSocketConnection.ts',
+    locate(
+      standaloneDir,
+      'src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts',
+    ),
   );
   const battleMechCatalogPath = path.join(
     standaloneDir,

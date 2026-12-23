@@ -142,7 +142,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
             offenders.push(path.relative(process.cwd(), file));
       }
     };
-    for (const dir of ['desktop', 'src', 'scripts', '.github'])
+    for (const dir of ['desktop', 'src', 'packages', 'scripts', '.github'])
       if (fs.existsSync(dir)) visit(dir);
     // Root configs that launch or configure a server: manifests, compose and
     // builder files, Next and Playwright configs, other Dockerfiles, env files.

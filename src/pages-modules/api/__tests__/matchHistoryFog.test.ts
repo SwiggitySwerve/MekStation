@@ -77,6 +77,7 @@ import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import { locateAll } from '../../../../scripts/lib/package-roots.cjs';
 
 const MATCH_ID = 'match-history-fog';
 const AT = '2026-10-17T12:00:00.000Z';
@@ -859,7 +860,7 @@ const B14_SEAM_ALLOWLIST: Readonly<Record<string, B14SeamOwner>> = {
 };
 
 describe('B14 legacy-filter seam allowlist', () => {
-  const repo = path.resolve(__dirname, '../../../..');
+  const repo = process.cwd();
   const mocksCapability =
     /jest\.(?:mock|doMock|unstable_mockModule|setMock)\(\s*['"`][^'"`]*fogMatchAdmission['"`]/;
   function suitesMockingCapability(): string[] {
@@ -876,7 +877,7 @@ describe('B14 legacy-filter seam allowlist', () => {
           found.push(path.relative(repo, full).split(path.sep).join('/'));
       }
     };
-    walk(path.join(repo, 'src'));
+    for (const dir of locateAll(repo, 'src')) walk(path.join(repo, dir));
     return found.sort();
   }
 

@@ -7,9 +7,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import {
+  locate,
+  locateAll,
+  srcPath,
+} from '../../../scripts/lib/package-roots.cjs';
 import { createLegacyUnseededRecoveryD6Roller } from '../legacyUnseededRecoveryD6Roller';
 
-const SRC_ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = process.cwd();
 const NAME = 'createLegacyUnseededRecoveryD6Roller';
 
 function productionFiles(dir: string, out: string[] = []): string[] {
@@ -31,16 +36,19 @@ function productionFiles(dir: string, out: string[] = []): string[] {
 
 describe('createLegacyUnseededRecoveryD6Roller', () => {
   it('is used only by the seedless branch of fromSessionAsync', () => {
-    const users = productionFiles(SRC_ROOT)
+    const users = locateAll(ROOT, 'src')
+      .flatMap((dir) => productionFiles(path.join(ROOT, dir)))
       .filter((file) => fs.readFileSync(file, 'utf8').includes(NAME))
-      .map((file) => path.relative(SRC_ROOT, file).split(path.sep).join('/'))
+      .map((file) =>
+        srcPath(path.relative(ROOT, file).split(path.sep).join('/')),
+      )
       .sort();
     expect(users).toEqual([
-      'engine/InteractiveSession.ts',
-      'engine/legacyUnseededRecoveryD6Roller.ts',
+      srcPath('src/engine/InteractiveSession.ts'),
+      srcPath('src/engine/legacyUnseededRecoveryD6Roller.ts'),
     ]);
     const source = fs.readFileSync(
-      path.join(SRC_ROOT, 'engine', 'InteractiveSession.ts'),
+      path.join(ROOT, locate(ROOT, 'src/engine/InteractiveSession.ts')),
       'utf8',
     );
     expect(source.split(`${NAME}()`).length - 1).toBe(1);

@@ -32,6 +32,10 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import {
+  locateAll,
+  srcPath,
+} from '../../../../../scripts/lib/package-roots.cjs';
 import { connect, type IClientWebSocket } from '../../client';
 import {
   matchLacksRevealProjection,
@@ -483,7 +487,7 @@ describe('B14-0 fog containment', () => {
     ).resolves.toBe('unavailable');
   });
   it('pins the byte-exact seam in exactly the 16 registered suites and nowhere else', () => {
-    const repo = path.resolve(__dirname, '../../../../..');
+    const repo = process.cwd();
     const tests = new Map<string, string>();
     const walk = (dir: string, inTests: boolean): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -496,18 +500,18 @@ describe('B14-0 fog containment', () => {
           (inTests || /\.(test|spec)\./.test(entry.name))
         ) {
           tests.set(
-            path.relative(repo, full).split(path.sep).join('/'),
+            srcPath(path.relative(repo, full).split(path.sep).join('/')),
             readFileSync(full, 'utf8').replace(/\r\n/g, '\n'),
           );
         }
       }
     };
     // Every Jest root (jest.config.js roots), not only src (review F8/R4).
-    for (const root of ['src', 'scripts', 'openspec']) {
+    for (const root of [...locateAll(repo, 'src'), 'scripts', 'openspec']) {
       walk(path.join(repo, root), false);
     }
     for (const file of B14_SEAM_ALLOWLIST) {
-      const text = tests.get(file) ?? '';
+      const text = tests.get(srcPath(file)) ?? '';
       expect([file, text.split(CANONICAL_SEAM).length - 1]).toEqual([file, 1]);
       expect(text.replace(CANONICAL_SEAM, '')).not.toContain(
         'fogMatchAdmission',
@@ -517,7 +521,7 @@ describe('B14-0 fog containment', () => {
       .filter(([, text]) => text.includes('fogMatchAdmission'))
       .map(([file]) => file)
       .sort();
-    expect(naming).toEqual([...B14_CAPABILITY_REFERENCES].sort());
+    expect(naming).toEqual([...B14_CAPABILITY_REFERENCES].map(srcPath).sort());
     // A computed module path (R9) or an export spy would evade the above.
     const computed =
       /jest\.(?:mock|doMock|unstable_mockModule|setMock)\((?:(?=\s*[^\s'"])|\s*(?:'[^'\n]*'|"[^"\n]*")\s*(?![\s,)]))/;

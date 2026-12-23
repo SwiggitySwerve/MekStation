@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { locateAll } from './lib/package-roots.cjs';
 import { decodeComputedRows } from './unit-bv-artifacts';
 import { boundedMap, fingerprint, runCachedFamily } from './unit-bv-execution';
 import { runCommand } from './unit-bv-family-worker';
@@ -87,7 +88,7 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
       .sort(([a], [b]) => a.localeCompare(b)),
   );
   const inputs = [
-    'src',
+    ...locateAll('.', 'src'),
     'scripts',
     'public/data/equipment',
     'config',

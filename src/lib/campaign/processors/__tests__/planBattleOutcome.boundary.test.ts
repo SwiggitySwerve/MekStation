@@ -10,6 +10,10 @@ import ts from 'typescript';
 
 import { logger } from '@/utils/logger';
 
+import {
+  aliasPaths,
+  srcPath,
+} from '../../../../../scripts/lib/package-roots.cjs';
 import { planBattleOutcome } from '../planBattleOutcome';
 import { battleScenarios, NOW_ISO } from './planBattleOutcome.scenarios';
 
@@ -21,7 +25,10 @@ jest.mock('react', () => {
   throw new Error('react loaded by the pure post-battle core');
 });
 
-const SRC = path.resolve(__dirname, '../../../..');
+const ROOT = process.cwd();
+/** A file by its `src/` path, whichever root holds it. */
+const named = (file: string): string =>
+  srcPath(path.relative(ROOT, file).split(path.sep).join('/'));
 const ENTRY = path.resolve(__dirname, '../planBattleOutcome.ts');
 
 /** Runtime module specifiers of one file (type-only imports skipped). */
@@ -71,18 +78,19 @@ function runtimeSpecifiers(file: string): string[] {
 }
 
 function resolveLocal(from: string, specifier: string): string | null {
-  let base: string;
-  if (specifier.startsWith('@/')) base = path.join(SRC, specifier.slice(2));
+  let bases: string[];
+  if (specifier.startsWith('@/'))
+    bases = aliasPaths(specifier).map((file) => path.join(ROOT, file));
   else if (specifier.startsWith('.'))
-    base = path.resolve(path.dirname(from), specifier);
+    bases = [path.resolve(path.dirname(from), specifier)];
   else return null;
-  for (const candidate of [
+  for (const candidate of bases.flatMap((base) => [
     ...(path.extname(base) === '.json' ? [base] : []),
     `${base}.ts`,
     `${base}.tsx`,
     path.join(base, 'index.ts'),
     path.join(base, 'index.tsx'),
-  ]) {
+  ])) {
     if (existsSync(candidate)) return candidate;
   }
   throw new Error(`unresolved ${specifier} from ${from}`);
@@ -115,7 +123,7 @@ function forbiddenChains(): string[] {
   const offenders: string[] = [];
   for (const [module, chain] of runtimeGraph(ENTRY)) {
     if (FORBIDDEN.some((pattern) => pattern.test(module))) {
-      offenders.push(chain.map((m) => path.relative(SRC, m)).join(' -> '));
+      offenders.push(chain.map(named).join(' -> '));
     }
   }
   return offenders;
@@ -125,29 +133,21 @@ describe('planBattleOutcome import boundary', () => {
   it('reaches post-battle rules but no store, React or browser persistence module', () => {
     const graph = runtimeGraph(ENTRY);
     // The walker follows the real rule modules (a broken walker proves nothing).
-    const reached = [...graph.keys()].map((m) => path.relative(SRC, m));
+    const reached = [...graph.keys()].map(named);
     expect(reached).toEqual(
-      expect.arrayContaining([
-        path.join(
-          'lib',
-          'campaign',
-          'processors',
-          'postBattleProcessor.deltas.ts',
-        ),
-        path.join(
-          'lib',
-          'campaign',
-          'processors',
-          'postBattleProcessor.helpers.ts',
-        ),
-        path.join('lib', 'campaign', 'battleUnitManifest.ts'),
-        path.join('lib', 'campaign', 'unappliedDeltaEffects.ts'),
-      ]),
+      expect.arrayContaining(
+        [
+          'src/lib/campaign/processors/postBattleProcessor.deltas.ts',
+          'src/lib/campaign/processors/postBattleProcessor.helpers.ts',
+          'src/lib/campaign/battleUnitManifest.ts',
+          'src/lib/campaign/unappliedDeltaEffects.ts',
+        ].map(srcPath),
+      ),
     );
     // The quarantine writer (IndexedDB store, campaign store registry) is
     // the browser wrapper's commit effect, never the plan's.
     expect(reached).not.toContain(
-      path.join('lib', 'campaign', 'quarantineUnappliedDeltas.ts'),
+      srcPath('src/lib/campaign/quarantineUnappliedDeltas.ts'),
     );
     expect(forbiddenChains()).toEqual([]);
   });

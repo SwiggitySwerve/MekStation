@@ -19,6 +19,7 @@ import { GameEventType, GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
+import { locateAll } from '../../../../../../scripts/lib/package-roots.cjs';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -312,7 +313,8 @@ function runtimeSourceFiles(relativeDir: string): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), relativeDir));
+  for (const dir of locateAll(process.cwd(), relativeDir))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 

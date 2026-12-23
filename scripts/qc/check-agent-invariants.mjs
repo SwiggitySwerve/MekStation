@@ -11,6 +11,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
+  isIn,
+  SOURCE_ROOT_PATTERN,
+  SOURCE_ROOTS,
+} from '../lib/package-roots.cjs';
+import {
   APP_ROUTER_IMPORTS,
   BROWSER_ONLY_MODULES,
   E2E_APP_IMPORT_ALLOWLIST,
@@ -30,6 +35,7 @@ import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
 const KNOWN_PATH_EXT_RE =
   /\.(ts|tsx|js|jsx|mjs|cjs|json|yml|yaml|md|py|sh|css)$/;
+const APP_SOURCE_IMPORT_RE = new RegExp(`^(?:\\.\\./)+${SOURCE_ROOT_PATTERN}/`);
 const DOC_PACKAGE_PREFIXES = ['next/', '@playwright/', '@testing-library/'];
 const POST_PRUNE_BANNED_PATHS = [
   '.cursorrules',
@@ -143,8 +149,8 @@ function checkSrcImport(relFile, imp, add) {
   }
 
   const isBrowserSurface =
-    relFile.startsWith('src/components/') ||
-    (relFile.startsWith('src/pages/') && !relFile.startsWith('src/pages/api/'));
+    isIn(relFile, 'src/components/') ||
+    (isIn(relFile, 'src/pages/') && !isIn(relFile, 'src/pages/api/'));
   if (
     isBrowserSurface &&
     !imp.isTypeOnly &&
@@ -159,8 +165,8 @@ function checkSrcImport(relFile, imp, add) {
   }
 
   const isServerSurface =
-    relFile.startsWith('src/lib/multiplayer/server/') ||
-    relFile.startsWith('src/pages-modules/api/');
+    isIn(relFile, 'src/lib/multiplayer/server/') ||
+    isIn(relFile, 'src/pages-modules/api/');
   if (isServerSurface && isBrowserOnlySpecifier(relFile, imp.specifier)) {
     add(
       'no-browser-imports-in-server',
@@ -177,9 +183,9 @@ function checkSrcImport(relFile, imp, add) {
 function checkValidationDirection(relFile, imp, add) {
   const resolved = resolveImportToSrcRelative(relFile, imp.specifier);
   if (
-    relFile.startsWith('src/types/validation/') &&
-    (resolved.startsWith('src/utils/validation') ||
-      resolved.startsWith('src/services/validation'))
+    isIn(relFile, 'src/types/validation/') &&
+    (isIn(resolved, 'src/utils/validation') ||
+      isIn(resolved, 'src/services/validation'))
   ) {
     add(
       'validation-layer-direction',
@@ -189,8 +195,8 @@ function checkValidationDirection(relFile, imp, add) {
     );
   }
   if (
-    relFile.startsWith('src/utils/validation/') &&
-    resolved.startsWith('src/services/validation')
+    isIn(relFile, 'src/utils/validation/') &&
+    isIn(resolved, 'src/services/validation')
   ) {
     add(
       'validation-layer-direction',
@@ -234,8 +240,8 @@ function checkSrcFile(root, relFile, add) {
   }
 
   const isBrowserSurface =
-    relFile.startsWith('src/components/') ||
-    (relFile.startsWith('src/pages/') && !relFile.startsWith('src/pages/api/'));
+    isIn(relFile, 'src/components/') ||
+    (isIn(relFile, 'src/pages/') && !isIn(relFile, 'src/pages/api/'));
   if (isBrowserSurface && !SERVER_DYNAMIC_NODE_FS_ALLOWLIST.has(relFile)) {
     for (const dyn of signals.dynamicImports) {
       if (isServerRuntimeSpecifier(relFile, dyn.specifier)) {
@@ -249,7 +255,7 @@ function checkSrcFile(root, relFile, add) {
     }
   }
 
-  if (relFile.startsWith('src/engine/')) {
+  if (isIn(relFile, 'src/engine/')) {
     for (const line of signals.mathRandomLines) {
       add(
         'no-unseeded-engine-random',
@@ -260,7 +266,7 @@ function checkSrcFile(root, relFile, add) {
     }
   }
 
-  if (relFile.startsWith('src/services/')) {
+  if (isIn(relFile, 'src/services/')) {
     const stem = path.posix.basename(relFile, path.posix.extname(relFile));
     if (FORBIDDEN_SERVICE_SUFFIX_RE.test(stem)) {
       add(
@@ -304,7 +310,7 @@ function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
     for (const imp of imports) {
       if (
         imp.specifier.startsWith('@/') ||
-        /^(?:\.\.\/)+src\//.test(imp.specifier)
+        APP_SOURCE_IMPORT_RE.test(imp.specifier)
       ) {
         add(
           'no-e2e-app-imports',
@@ -323,7 +329,7 @@ function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
     for (const imp of imports) {
       if (
         BROWSER_ONLY_MODULES.has(imp.specifier) ||
-        /^(?:\.\.\/)+src\//.test(imp.specifier)
+        APP_SOURCE_IMPORT_RE.test(imp.specifier)
       ) {
         add(
           'desktop-no-root-browser-imports',
@@ -359,7 +365,9 @@ export function auditAgentInvariants({
     );
   }
 
-  const srcFiles = walkCodeFiles(path.join(root, 'src'), root);
+  const srcFiles = SOURCE_ROOTS.flatMap((dir) =>
+    walkCodeFiles(path.join(root, dir), root),
+  );
   const e2eFiles = walkCodeFiles(path.join(root, 'e2e'), root);
   const desktopFiles = walkCodeFiles(path.join(root, 'desktop'), root).filter(
     (f) =>

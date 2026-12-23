@@ -11,7 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
-const ROOT = path.resolve(__dirname, '../../../..');
+import { aliasPaths, srcPath } from '../../../../scripts/lib/package-roots.cjs';
+
+const ROOT = process.cwd();
 const PROJECTIONS = [
   'src/lib/gameplay/soloRoster.ts',
   'src/lib/gameplay/soloBattleWeaponForecast.ts',
@@ -31,11 +33,10 @@ interface IImportEdge {
   readonly typeOnly: boolean;
 }
 
-function resolveFile(base: string): string | null {
-  const candidates = ['.ts', '.tsx'].flatMap((ext) => [
-    `${base}${ext}`,
-    `${base}/index${ext}`,
-  ]);
+function resolveFile(bases: readonly string[]): string | null {
+  const candidates = bases.flatMap((base) =>
+    ['.ts', '.tsx'].flatMap((ext) => [`${base}${ext}`, `${base}/index${ext}`]),
+  );
   return (
     candidates.find((file) => fs.existsSync(path.join(ROOT, file))) ?? null
   );
@@ -81,14 +82,12 @@ function importEdges(file: string): readonly IImportEdge[] {
           named.elements.every((element) => element.isTypeOnly));
     }
     if (specifier === undefined) continue;
-    const base = specifier.startsWith('@/')
-      ? path.posix.normalize(`src/${specifier.slice(2)}`)
+    const bases = specifier.startsWith('@/')
+      ? aliasPaths(specifier)
       : specifier.startsWith('.')
-        ? path.posix.normalize(
-            path.posix.join(path.posix.dirname(file), specifier),
-          )
-        : null;
-    const target = base && resolveFile(base);
+        ? [path.posix.join(path.posix.dirname(file), specifier)]
+        : [];
+    const target = resolveFile(bases);
     if (target) edges.push({ target, typeOnly });
   }
   return edges;
@@ -116,7 +115,7 @@ describe('solo projection boundary', () => {
   it('reaches no engine or simulation module at runtime', () => {
     const closure = runtimeClosure(PROJECTIONS);
     const reached = [...closure]
-      .filter(([file]) => INTERNALS.test(file))
+      .filter(([file]) => INTERNALS.test(srcPath(file)))
       .map(([, chain]) => chain.join(' -> '));
     expect(reached).toEqual([]);
     // The walk really follows the shared combat rules it depends on.
@@ -132,7 +131,8 @@ describe('solo projection boundary', () => {
     ).flatMap((file) =>
       importEdges(file)
         .filter(
-          (edge) => INTERNALS.test(edge.target) || edge.target === PLAYER_VIEW,
+          (edge) =>
+            INTERNALS.test(srcPath(edge.target)) || edge.target === PLAYER_VIEW,
         )
         .map((edge) => `${file} -> ${edge.target}`),
     );

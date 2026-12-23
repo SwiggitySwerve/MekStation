@@ -32,14 +32,19 @@ import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums/TechBase';
 
 import {
+  aliasPaths,
+  locateAll,
+  srcPath,
+} from '../../../../scripts/lib/package-roots.cjs';
+import {
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '../editableMechProjection';
 
-const repoRoot = path.resolve(__dirname, '../../../..');
+const repoRoot = process.cwd();
 
 /** Non-test source roots scanned. Tests and fixtures legitimately build inputs by hand. */
-const SCAN_ROOTS = ['src', 'scripts', 'e2e'];
+const SCAN_ROOTS = [...locateAll(repoRoot, 'src'), 'scripts', 'e2e'];
 const SOURCE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const TEST_FILE =
   /(__tests__|__mocks__|\.test\.|\.spec\.|\.stories\.|test-helpers|\.test-helper)/;
@@ -135,16 +140,14 @@ const scriptKind = (file: string) =>
         ? ts.ScriptKind.JSX
         : ts.ScriptKind.JS;
 
-/** Module specifier as a repo path without extension or /index, or undefined for a package. */
+/** Module specifier as a `src/` path without extension or /index, or undefined for a package. */
 function resolveSpecifier(fromFile: string, specifier: string) {
   let target: string;
-  if (specifier.startsWith('@/')) target = `src/${specifier.slice(2)}`;
+  if (specifier.startsWith('@/')) [target] = aliasPaths(specifier);
   else if (specifier.startsWith('.'))
-    target = path.posix.normalize(
-      path.posix.join(path.posix.dirname(fromFile), specifier),
-    );
+    target = path.posix.join(path.posix.dirname(fromFile), specifier);
   else return undefined;
-  return target
+  return srcPath(target)
     .replace(/\.(ts|tsx|js|jsx|mjs|cjs)$/, '')
     .replace(/\/index$/, '');
 }
