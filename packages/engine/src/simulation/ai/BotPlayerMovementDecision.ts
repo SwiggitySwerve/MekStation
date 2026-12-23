@@ -238,11 +238,10 @@ export function buildMoveScoreContext({
   const livingEnemies = allUnits.filter(
     (u) => !u.destroyed && u.unitId !== unit.unitId,
   );
-  if (livingEnemies.length === 0) return undefined;
 
   return {
     attacker: unit,
-    allUnits,
+    allUnits: livingEnemies,
     grid,
     highestThreatTarget: selectHighestThreat(unit, livingEnemies),
     capability,
