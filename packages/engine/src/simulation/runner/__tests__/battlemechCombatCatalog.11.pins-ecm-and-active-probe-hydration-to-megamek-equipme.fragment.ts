@@ -372,9 +372,7 @@ it('classifies every combat-active SPA and quirk as integrated, helper-only, uns
   expect(supportIdsByLevel(QUIRK_COMBAT_SUPPORT, 'helper-only')).toEqual([]);
   expect(QUIRK_COMBAT_SUPPORT.distracting).toMatchObject({
     level: 'integrated',
-    evidence: expect.stringContaining(
-      'accepted MekStation local +1 target to-hit deviation',
-    ),
+    evidence: expect.stringContaining('has no effect in battle'),
   });
   expect(
     PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
@@ -382,6 +380,6 @@ it('classifies every combat-active SPA and quirk as integrated, helper-only, uns
     ],
   ).toMatchObject({
     level: 'out-of-scope',
-    gap: expect.stringContaining('deviation-only'),
+    gap: expect.stringContaining('rather than a to-hit modifier'),
   });
 });

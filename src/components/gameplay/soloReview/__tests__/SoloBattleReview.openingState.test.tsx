@@ -23,7 +23,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
@@ -36,6 +36,10 @@ const report = derivePostBattleReport(finished);
 /** What the server supplies: the seeded opening folded before redaction. */
 const openingState = deriveState(finished.id, [battle.session.events[0]]);
 const total = finished.events.length;
+/** Without it, the unit keeps the heat the final state says it lost. */
+const lastCoolingEvent = finished.events.findLastIndex(
+  (event) => event.type === GameEventType.HeatDissipated,
+);
 const seededAt = (index: number): IGameState =>
   deriveState(finished.id, [
     battle.session.events[0],
@@ -320,7 +324,9 @@ describe('solo replay from the verified opening state', () => {
       () => [
         {
           ...finished,
-          events: finished.events.filter((_, index) => index !== total - 3),
+          events: finished.events.filter(
+            (_, index) => index !== lastCoolingEvent,
+          ),
         },
         openingState,
       ],

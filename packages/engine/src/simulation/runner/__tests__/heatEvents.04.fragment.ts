@@ -26,6 +26,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
+import { EngineType } from '@/types/construction/EngineType';
 import {
   Facing,
   GameEventType,
@@ -51,6 +52,7 @@ import {
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
+import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -96,6 +98,10 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
         heat: 40,
         ammoState,
         caseProtection: { right_torso: 'case' },
+        // A standard engine: the lost side torso takes no engine slot with it.
+        criticalSlotManifest: buildStructuralCriticalSlotManifest({
+          engineType: EngineType.STANDARD,
+        }),
       },
     );
     const unit: IUnitGameState = {

@@ -319,7 +319,7 @@ describe.each([
       }
     });
 
-    it('characterizes sparse runner keys versus explicit MASC/EMP replay defaults', () => {
+    it('starts the runner and the replay on the same explicit MASC/EMP defaults', () => {
       const replayDefaults = {
         activeMASC: false,
         empInterferenceTurns: 0,
@@ -329,8 +329,7 @@ describe.each([
         for (const unit of Object.values(runnerState.units)) {
           const replayUnit = replayState.units[unit.id];
           for (const [field, value] of Object.entries(replayDefaults)) {
-            expect(Object.hasOwn(unit, field)).toBe(false);
-            expect(Object.hasOwn(replayUnit, field)).toBe(true);
+            expect(unit).toHaveProperty(field, value);
             expect(replayUnit).toHaveProperty(field, value);
           }
         }

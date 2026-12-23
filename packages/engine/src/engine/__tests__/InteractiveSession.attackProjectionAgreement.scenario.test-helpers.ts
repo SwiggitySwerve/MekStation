@@ -59,10 +59,6 @@ import {
 
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions';
 
-type EcmAwareTestUnitState = IGameSession['currentState']['units'][string] & {
-  readonly ecmProtected?: boolean;
-};
-
 function makeHex(
   q: number,
   r: number,
@@ -1003,7 +999,7 @@ function expectDeclaredToHitMatchesIndependentEngineToHit({
     {
       isSemiGuided: isSemiGuidedLRM(weapon.id) || isSemiGuidedLRM(weapon.name),
       targetTagDesignated: targetUnit.tagDesignated,
-      targetEcmProtected: (targetUnit as EcmAwareTestUnitState).ecmProtected,
+      targetEcmProtected: (targetUnit.ecmSuites?.length ?? 0) > 0,
     },
   );
 
@@ -4208,8 +4204,10 @@ it.each([
       movementThisTurn: MovementType.Walk,
       hexesMovedThisTurn: 5,
       tagDesignated,
-      ecmProtected,
-    } as EcmAwareTestUnitState;
+      ...(ecmProtected && {
+        ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'GuardianECM' }],
+      }),
+    };
     const grid = makeClearGrid(3);
     const attackerToken = makeToken({
       unitId: 'a1',

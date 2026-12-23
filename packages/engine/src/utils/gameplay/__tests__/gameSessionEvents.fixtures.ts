@@ -155,12 +155,21 @@ export function makeReconnectHostEvents(): readonly IGameEvent[] {
   );
   add(
     GameEventType.EmpMinefieldEffectApplied,
-    { unitId: 'unit-1', effect: 'interference', durationTurns: 2 },
+    {
+      unitId: 'unit-1',
+      hex: { q: 0, r: 0 },
+      roll: 8,
+      modifier: 0,
+      modifiedRoll: 8,
+      effect: 'interference',
+      durationTurns: 2,
+      source: 'minefield',
+    },
     2,
   );
   add(
     GameEventType.SpottingDeclared,
-    { unitId: 'unit-1', targetId: 'target' },
+    { unitId: 'unit-1', targetId: 'target', turn: 2 },
     2,
   );
   add(

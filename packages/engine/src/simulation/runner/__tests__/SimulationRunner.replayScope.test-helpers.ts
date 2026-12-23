@@ -79,8 +79,8 @@ export function runReplayCorpusSample(seed: number) {
   // loop before the End phase, so the End-phase capture is a previous turn's
   // state. The runner does not return its terminal state; the last state it
   // showed its invariants in the terminal turn is the nearest observable one
-  // (the weapon-attack phase's closing check, before the PSR phase that
-  // follows it).
+  // (the closing check of the weapon-attack or physical-attack phase, before
+  // the piloting checks that follow it).
   const endedBeforeEndPhase = endPhaseState?.turn !== result.turns;
   const runnerState = endedBeforeEndPhase ? lastObservedState : endPhaseState;
   if (!runnerState || runnerState.turn !== result.turns) {
@@ -96,7 +96,7 @@ export function runReplayCorpusSample(seed: number) {
     ? result.events.findIndex(
         (event) =>
           event.turn === result.turns &&
-          event.phase === GamePhase.WeaponAttack &&
+          event.phase === runnerState.phase &&
           event.type === GameEventType.PSRResolved,
       )
     : -1;
