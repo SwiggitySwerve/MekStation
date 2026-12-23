@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:economy-midcampaign:campaign",
-  "savedAt": "2026-12-23T08:00:23.574Z",
-  "originDeviceId": "4173dfa7-d50c-4b45-8e7f-bcf7315ad96c",
+  "savedAt": "2026-12-23T20:50:02.942Z",
+  "originDeviceId": "c5bf7352-499b-42f7-a076-6f30b8f7dd23",
   "version": 1,
   "body": {
     "id": "pack:economy-midcampaign:campaign",
@@ -49,8 +49,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-23T08:00:22.699Z",
-          "updatedAt": "2026-12-23T08:00:23.526Z"
+          "createdAt": "2026-12-23T20:50:02.287Z",
+          "updatedAt": "2026-12-23T20:50:02.922Z"
         }
       ]
     ],
@@ -64,7 +64,7 @@
           "description": "Daily salaries for 4 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-23T08:00:23.526Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-23T20:50:02.922Z",
           "type": "income",
           "amount": 450000,
           "date": "3025-06-14T00:00:00.000Z",
@@ -87,6 +87,7 @@
       "retirementAge": 65,
       "healingWaitingPeriod": 1,
       "medicalSystem": "standard",
+      "tougherHealing": true,
       "maxPatientsPerDoctor": 25,
       "doctorsUseAdministration": false,
       "xpPerMission": 1,
@@ -161,9 +162,6 @@
       "turnoverCheckFrequency": "monthly",
       "turnoverCommanderImmune": true,
       "turnoverPayoutMultiplier": 12,
-      "turnoverUseSkillModifiers": true,
-      "turnoverUseAgeModifiers": true,
-      "turnoverUseMissionStatusModifiers": true,
       "trackFactionStanding": true,
       "regardChangeMultiplier": 1,
       "useAcquisitionSystem": false,
@@ -178,25 +176,25 @@
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-23T08:00:23.548Z",
+    "updatedAt": "2026-12-23T20:50:02.933Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
         "currentArmorPerLocation": {
           "head": 9,
-          "center_torso": 42,
-          "left_torso": 27,
-          "right_torso": 17,
-          "center_torso_rear": 5
+          "center_torso": 12,
+          "left_torso": 7,
+          "right_torso": 0,
+          "right_torso_rear": 0
         },
         "currentStructurePerLocation": {
           "head": 3,
           "center_torso": 31,
           "left_torso": 21,
-          "right_torso": 21,
-          "left_torso_rear": 21,
+          "right_torso": 17,
           "center_torso_rear": 31,
-          "right_torso_rear": 21
+          "right_torso_rear": 17,
+          "left_torso_rear": 21
         },
         "destroyedLocations": [],
         "destroyedComponents": [],
@@ -204,7 +202,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-23T08:00:23.526Z"
+        "lastUpdated": "2026-12-23T20:50:02.922Z"
       }
     },
     "rosterProjection": {
@@ -214,7 +212,7 @@
           "unitId": "ff-roster-unit-1",
           "unitRef": "atlas-as7-d",
           "unitName": "atlas-as7-d",
-          "pilotId": "pilot-1dd741c7-123c-46b6-864e-2c9b8919e678",
+          "pilotId": "pilot-8c33fd3b-d941-4946-a4b1-303e976e50f2",
           "chassisVariant": "atlas-as7-d",
           "readiness": "Ready"
         },
@@ -245,11 +243,11 @@
       ],
       "pilots": [
         {
-          "pilotId": "pilot-1dd741c7-123c-46b6-864e-2c9b8919e678",
+          "pilotId": "pilot-8c33fd3b-d941-4946-a4b1-303e976e50f2",
           "pilotName": "Fixture Pilot 1",
-          "status": "active",
-          "wounds": 0,
-          "recoveryTime": 0,
+          "status": "wounded",
+          "wounds": 4,
+          "recoveryTime": 28,
           "xp": 1,
           "campaignXpEarned": 1,
           "campaignKills": 0,
@@ -310,9 +308,9 @@
       "missionCount": 0
     },
     "salvageAllocations": {
-      "e5562397-c371-4f38-b270-94fdf7272da8": {
+      "df14899e-3bc6-41d7-93ea-f745b1dc70b7": {
         "pool": {
-          "battleId": "e5562397-c371-4f38-b270-94fdf7272da8",
+          "battleId": "df14899e-3bc6-41d7-93ea-f745b1dc70b7",
           "contractId": "fast-forward-fixture-contract",
           "candidates": [],
           "totalEstimatedValue": 0,
@@ -335,8 +333,8 @@
       }
     },
     "salvageReports": {
-      "e5562397-c371-4f38-b270-94fdf7272da8": {
-        "matchId": "e5562397-c371-4f38-b270-94fdf7272da8",
+      "df14899e-3bc6-41d7-93ea-f745b1dc70b7": {
+        "matchId": "df14899e-3bc6-41d7-93ea-f745b1dc70b7",
         "contractId": "fast-forward-fixture-contract",
         "candidates": [],
         "totalValueEmployer": 0,
@@ -346,7 +344,7 @@
       }
     },
     "pendingBattleOutcomes": [],
-    "processedBattleIds": ["e5562397-c371-4f38-b270-94fdf7272da8"],
+    "processedBattleIds": ["df14899e-3bc6-41d7-93ea-f745b1dc70b7"],
     "battleUnitManifests": {},
     "dailyBattleAudit": [
       {
@@ -354,7 +352,7 @@
         "matchesProcessed": 1,
         "matches": [],
         "totalXpAwarded": 1,
-        "pilotsWounded": 1,
+        "pilotsWounded": 2,
         "pilotsKia": 0,
         "pilotsMia": 0,
         "salvageValueSecured": 0,
@@ -377,18 +375,18 @@
         "score": 49,
         "history": [
           {
-            "matchId": "e5562397-c371-4f38-b270-94fdf7272da8",
+            "matchId": "df14899e-3bc6-41d7-93ea-f745b1dc70b7",
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-23T08:00:23.526Z"
+            "appliedAt": "2026-12-23T20:50:02.922Z"
           }
         ]
       }
     ],
-    "moraleCountedMatchIds": ["e5562397-c371-4f38-b270-94fdf7272da8"]
+    "moraleCountedMatchIds": ["df14899e-3bc6-41d7-93ea-f745b1dc70b7"]
   },
-  "instanceId": "4173dfa7-d50c-4b45-8e7f-bcf7315ad96c",
+  "instanceId": "c5bf7352-499b-42f7-a076-6f30b8f7dd23",
   "authority": {
     "role": "source"
   }

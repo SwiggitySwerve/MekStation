@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-23T08:00:30.869Z",
-  "baseCommit": "55f144a696147f5bb8e3c9a06c57b4f0431d27c7",
+  "mintedAt": "2026-12-23T20:50:04.229Z",
+  "baseCommit": "6e2c61d2bb4824c92ab18635468c45ccb7b471fe",
   "invariantSummary": {
     "battles": [
       {
@@ -16,12 +16,12 @@
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
-              "head": 4,
-              "center_torso": 31,
-              "left_torso": 26,
-              "right_torso": 26,
-              "center_torso_rear": 0,
-              "left_torso_rear": 2
+              "head": 9,
+              "center_torso": 1,
+              "left_torso": 21,
+              "right_torso": 18,
+              "right_torso_rear": 2,
+              "center_torso_rear": 5
             },
             "internalsRemaining": {
               "head": 3,
@@ -29,6 +29,7 @@
               "left_torso": 16,
               "right_torso": 16,
               "center_torso_rear": 23,
+              "right_torso_rear": 16,
               "left_torso_rear": 16
             }
           },
@@ -39,19 +40,19 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 42,
-              "left_torso": 27,
-              "right_torso": 17,
-              "center_torso_rear": 5
+              "center_torso": 12,
+              "left_torso": 7,
+              "right_torso": 0,
+              "right_torso_rear": 0
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
-              "right_torso": 21,
-              "left_torso_rear": 21,
+              "right_torso": 17,
               "center_torso_rear": 31,
-              "right_torso_rear": 21
+              "right_torso_rear": 17,
+              "left_torso_rear": 21
             }
           }
         ]
@@ -59,8 +60,8 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-2",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "draw",
-        "endReason": "turn_limit",
+        "winner": "opponent",
+        "endReason": "destruction",
         "unitDeltas": [
           {
             "unitId": "opponent-1-atlas-as7-d",
@@ -68,9 +69,9 @@
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
-              "head": 4,
-              "center_torso": 42,
-              "left_torso": 27,
+              "head": 9,
+              "center_torso": 37,
+              "left_torso": 22,
               "right_torso": 27
             },
             "internalsRemaining": {
@@ -90,10 +91,10 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 31,
-              "left_torso": 21,
-              "right_torso": 26,
-              "left_torso_rear": 2,
+              "center_torso": 36,
+              "left_torso": 8,
+              "right_torso": 21,
+              "right_torso_rear": 2,
               "center_torso_rear": 0
             },
             "internalsRemaining": {
@@ -102,6 +103,7 @@
               "left_torso": 16,
               "right_torso": 16,
               "left_torso_rear": 16,
+              "right_torso_rear": 16,
               "center_torso_rear": 23
             }
           }
@@ -110,21 +112,19 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-3",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "draw",
-        "endReason": "turn_limit",
+        "winner": "player",
+        "endReason": "destruction",
         "unitDeltas": [
           {
             "unitId": "opponent-1-locust-lct-1v",
             "side": "opponent",
-            "destroyed": false,
-            "finalStatus": "crippled",
+            "destroyed": true,
+            "finalStatus": "destroyed",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 15,
-              "left_torso": 3,
+              "center_torso": 10,
+              "left_torso": 10,
               "right_torso": 0,
-              "center_torso_rear": 5,
-              "right_torso_rear": 2,
               "right_arm": 0
             },
             "internalsRemaining": {
@@ -134,8 +134,7 @@
               "right_torso": 0,
               "center_torso_rear": 10,
               "right_torso_rear": 0,
-              "right_arm": 0,
-              "left_torso_rear": 5
+              "right_arm": 0
             }
           },
           {
@@ -146,19 +145,16 @@
             "armorRemaining": {
               "head": 9,
               "center_torso": 30,
-              "left_torso": 12,
-              "right_torso": 17,
-              "left_torso_rear": 0,
-              "center_torso_rear": 5
+              "left_torso": 17,
+              "right_torso": 12
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 21,
-              "left_torso": 12,
+              "left_torso": 15,
               "right_torso": 15,
-              "left_torso_rear": 12,
-              "right_torso_rear": 15,
-              "center_torso_rear": 21
+              "left_torso_rear": 15,
+              "right_torso_rear": 15
             }
           }
         ]
@@ -166,7 +162,7 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-5",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "player",
+        "winner": "opponent",
         "endReason": "destruction",
         "unitDeltas": [
           {
@@ -175,19 +171,17 @@
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
-              "head": 9,
-              "center_torso": 36,
+              "head": 4,
+              "center_torso": 31,
               "left_torso": 26,
-              "right_torso": 21,
-              "left_torso_rear": 0
+              "right_torso": 26
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 23,
-              "left_torso": 13,
+              "left_torso": 16,
               "right_torso": 16,
-              "right_torso_rear": 16,
-              "left_torso_rear": 13
+              "center_torso_rear": 23
             }
           },
           {
@@ -197,18 +191,20 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 42,
-              "left_torso": 22,
-              "right_torso": 27
+              "center_torso": 37,
+              "left_torso": 17,
+              "right_torso": 32,
+              "right_torso_rear": 0,
+              "center_torso_rear": 5
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
-              "right_torso": 21,
-              "center_torso_rear": 31,
+              "right_torso": 13,
+              "right_torso_rear": 13,
               "left_torso_rear": 21,
-              "right_torso_rear": 21
+              "center_torso_rear": 31
             }
           }
         ]
@@ -216,8 +212,8 @@
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "draw",
-        "endReason": "turn_limit",
+        "winner": "opponent",
+        "endReason": "destruction",
         "unitDeltas": [
           {
             "unitId": "opponent-1-locust-lct-1v",
@@ -226,16 +222,18 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 20,
-              "left_torso": 5,
-              "right_torso": 10
+              "center_torso": 15,
+              "left_torso": 10,
+              "right_torso": 5,
+              "center_torso_rear": 0
             },
             "internalsRemaining": {
               "head": 3,
               "center_torso": 10,
               "left_torso": 5,
               "right_torso": 5,
-              "left_torso_rear": 5
+              "center_torso_rear": 10,
+              "right_torso_rear": 5
             }
           },
           {
@@ -245,10 +243,10 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 4,
-              "center_torso": 13,
-              "left_torso": 12,
-              "right_torso": 18,
-              "right_torso_rear": 2
+              "center_torso": 20,
+              "left_torso": 17,
+              "right_torso": 12,
+              "left_torso_rear": 2
             },
             "internalsRemaining": {
               "head": 3,
@@ -295,9 +293,9 @@
       },
       {
         "unitId": "ff-roster-unit-3",
-        "xp": 1,
-        "campaignXpEarned": 1,
-        "campaignKills": 0,
+        "xp": 2,
+        "campaignXpEarned": 2,
+        "campaignKills": 1,
         "campaignMissions": 1
       },
       {
@@ -345,11 +343,15 @@
     "repairTickets": [
       {
         "kind": "armor",
-        "count": 14
+        "count": 13
+      },
+      {
+        "kind": "component",
+        "count": 3
       },
       {
         "kind": "structure",
-        "count": 1
+        "count": 2
       }
     ]
   }
