@@ -6,11 +6,13 @@
  * that adds no damage, so the carried damage and repair work must not be
  * counted twice, across retries and restarts.
  *
- * Only the campaign date and seed are pinned at enrollment.
+ * The campaign date is pinned at enrollment, and the seed is the first whose
+ * battle damages the unit that way.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
  * @spec openspec/specs/pilot-system/spec.md
  */
+import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import {
@@ -29,8 +31,9 @@ import {
   soloOperationDesk,
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
-import { restart } from './soloFixture';
+import { findSoloBattle, restart } from './soloFixture';
 import {
+  damagedButDeployable,
   enrollSeededPair,
   expectSameSoloPlay,
   soloHeadPosition,
@@ -59,16 +62,38 @@ function operation(desk: ISoloOperationDesk, commandId: string) {
 const sum = (values: Readonly<Record<string, number>>) =>
   Object.values(values).reduce((total, value) => total + value, 0);
 
+/** Enroll, then fight the first mission with alpha alone. */
+async function fightOnce(mode: SoloMode, rngSeed: number) {
+  const access = freshAccess();
+  enrollSeededPair(access, mode, {
+    currentDate: '2026-01-01T00:00:00.000Z',
+    rngSeed,
+  });
+  const enrolled = readSoloSource(soloDatabase(), access);
+  const first = soloOperationDesk(access);
+  const enrolledCareers = new Map(
+    first.pilots.map(({ pilotId }) => [
+      pilotId,
+      getPilotRepository().getById(pilotId),
+    ]),
+  );
+  const review = prepareSoloOperation(access, operation(first, 'damage'));
+  const { session } = await launchSoloOperation(access, review);
+  const { id, events } = session;
+  const firstFinal = simulateSoloBattle(access, id, events.length);
+  return { access, enrolled, enrolledCareers, first, firstFinal };
+}
+
 it('plays the same damaging battle in both storage modes, redeploys the survivor and settles twice without duplicating repairs', async () => {
   await expectSameSoloPlay(async (mode) => {
-    const access = freshAccess();
-    enrollSeededPair(access, mode, {
-      currentDate: '2026-01-01T00:00:00.000Z',
-      rngSeed: 13,
-    });
+    const { access, enrolled, enrolledCareers, first, firstFinal } =
+      await findSoloBattle({
+        needs: 'alpha damaged, still deployable and its pilot unwounded',
+        firstSeed: 13,
+        play: (seed) => fightOnce(mode, seed),
+        fits: ({ firstFinal }) => damagedButDeployable(firstFinal),
+      });
     const source = () => readSoloSource(soloDatabase(), access);
-    const enrolled = source();
-    const first = soloOperationDesk(access);
     const assigned = (unitId: string) =>
       first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
     const alphaPilot = assigned('alpha');
@@ -78,17 +103,9 @@ it('plays the same damaging battle in both storage modes, redeploys the survivor
       [alphaPilot, bravoPilot, reserve.pilotId].map((pilotId) =>
         getPilotRepository().getById(pilotId),
       );
-    const enrolledVault = vault();
 
     // First battle: the real engine damages the deployed Locust.
-    const review = prepareSoloOperation(access, operation(first, 'damage'));
-    const opening = await launchSoloOperation(access, review);
-    const firstId = opening.session.id;
-    const firstFinal = simulateSoloBattle(
-      access,
-      firstId,
-      opening.session.events.length,
-    );
+    const firstId = firstFinal.session.id;
     const firstOutcome = campaignOutcome(firstFinal);
     expect(firstOutcome.roster).toEqual([
       expect.objectContaining({
@@ -296,8 +313,8 @@ it('plays the same damaging battle in both storage modes, redeploys the survivor
       expect.objectContaining({ matchId: firstId, survived: true }),
       expect.objectContaining({ matchId: secondId, survived: true }),
     ]);
-    expect(bravoCareer).toEqual(enrolledVault[1]);
-    expect(reserveCareer).toEqual(enrolledVault[2]);
+    expect(bravoCareer).toEqual(enrolledCareers.get(bravoPilot));
+    expect(reserveCareer).toEqual(enrolledCareers.get(reserve.pilotId));
     expect(settledVault[0]!.battleRecords).toHaveLength(1);
     // Accounting: each settlement moves the balance by its own receipt once.
     expect(body.finances.balance).toBe(

@@ -2,6 +2,7 @@ import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
   IGameSession,
+  IPilotHitPayload,
 } from '@/types/gameplay';
 
 /**
@@ -27,7 +28,11 @@ import {
   chooseCampaignAction,
   playCampaignBattle,
 } from '../campaignAutomation';
-import { campaignOutcome, resolveCampaignAction } from '../campaignBattle';
+import {
+  campaignOutcome,
+  resolveCampaignAction,
+  type ICampaignBattle,
+} from '../campaignBattle';
 import {
   previewSoloEncounter,
   launchSoloEncounter,
@@ -37,6 +42,7 @@ import {
   simulateSoloBattle,
 } from '../soloEncounter';
 import {
+  findSoloBattle,
   setupSolo,
   defaults,
   flags,
@@ -45,6 +51,8 @@ import {
 } from './soloFixture';
 
 withSoloDatabase();
+/** The fixture's pilot has two wounds, at one point each by default. */
+const WOUND_PENALTY = 2;
 const db = () => getSQLiteService().getDatabase();
 const copy = <T>(input: T): T => JSON.parse(JSON.stringify(input));
 
@@ -54,28 +62,58 @@ function campaign(id: string) {
   return stored.record;
 }
 
-function shotOnTurn(session: IGameSession, attackerId: string, turn: number) {
-  const fromPlayer = (type: GameEventType) =>
-    session.events.find(
-      (event) =>
-        event.turn === turn &&
-        event.type === type &&
-        (event.payload as IAttackDeclaredPayload).attackerId === attackerId,
-    );
-  const declared = fromPlayer(GameEventType.AttackDeclared)
-    ?.payload as IAttackDeclaredPayload;
-  const resolved = fromPlayer(GameEventType.AttackResolved)
-    ?.payload as IAttackResolvedPayload;
-  expect(declared.attackerId).toBe(attackerId);
-  expect(resolved.attackerId).toBe(attackerId);
+const playerOf = ({ session }: ICampaignBattle) =>
+  session.units.find((unit) => unit.side === GameSide.Player)!;
+
+/**
+ * The player's first shot that hits with and without the wound penalty, and
+ * the first that hits only without it. Both battles are alike up to the second.
+ */
+function woundPenaltyShots(battle: ICampaignBattle) {
+  const { events } = battle.session;
+  const player = playerOf(battle).id;
+  let hitsBoth: number | undefined;
+  for (const { type, payload, sequence } of events) {
+    if (
+      type === GameEventType.PilotHit &&
+      (payload as IPilotHitPayload).unitId === player
+    )
+      return undefined;
+    if (type !== GameEventType.AttackResolved) continue;
+    const shot = payload as IAttackResolvedPayload;
+    if (shot.attackerId !== player) continue;
+    const margin = shot.roll - shot.toHitNumber;
+    if (margin >= WOUND_PENALTY) hitsBoth ??= sequence;
+    else if (margin >= 0)
+      return hitsBoth === undefined
+        ? undefined
+        : { hitsBoth, missesWounded: sequence };
+  }
+  return undefined;
+}
+
+function shotAt(session: IGameSession, sequence: number) {
+  const { type, turn, payload } = session.events[sequence];
+  expect(type).toBe(GameEventType.AttackResolved);
+  const resolved = payload as IAttackResolvedPayload;
+  const declared = session.events.find(
+    (event) =>
+      event.turn === turn &&
+      event.type === GameEventType.AttackDeclared &&
+      (event.payload as IAttackDeclaredPayload).attackerId ===
+        resolved.attackerId &&
+      (event.payload as IAttackDeclaredPayload).weapons.includes(
+        resolved.weaponId,
+      ),
+  )!.payload as IAttackDeclaredPayload;
   return { declared, resolved };
 }
 
 describe.each(['snapshot', 'journal'] as const)(
   '%s campaign against the AI',
   (mode) => {
-    function arrange() {
-      const setup = setupSolo(mode);
+    function arrange(rngSeed?: number) {
+      const setup = setupSolo(mode, undefined, undefined, undefined, rngSeed);
       const { access, selection } = setup;
       const preview = previewSoloEncounter(access, selection);
       const reset = () =>
@@ -104,7 +142,22 @@ describe.each(['snapshot', 'journal'] as const)(
         unitId,
         unitRef,
         newEncounter,
-      } = arrange();
+        opened,
+        planned,
+      } = await findSoloBattle({
+        needs:
+          'a player shot that hits despite the wound penalty, then one that hits only without it',
+        firstSeed: 2206,
+        play: async (seed) => {
+          const setup = arrange(seed);
+          const { access, request } = setup;
+          const opened = await launchSoloEncounter(access, copy(request));
+          return { ...setup, opened, planned: playCampaignBattle(opened) };
+        },
+        fits: ({ planned }) =>
+          planned.session.currentState.turn > 1 &&
+          woundPenaltyShots(planned) !== undefined,
+      });
       const { campaignId } = access;
       const { encounterId, scenarioId, missionId, forceId } = selection;
       const wrong = { ...access, credential: '0'.repeat(64) };
@@ -112,12 +165,9 @@ describe.each(['snapshot', 'journal'] as const)(
         { key: 'rangedPenaltyPerWound', defaultValue: 1, value: 0 },
       ]);
       expect(preview.optionalRules).toEqual(flags);
-      const opened = await launchSoloEncounter(access, copy(request));
       const { session } = opened;
       const id = session.id;
-      const player = session.units.find(
-        (unit) => unit.side === GameSide.Player,
-      )!;
+      const player = playerOf(opened);
       expect(session.currentState.units[player.id]).toMatchObject({
         armor: { head: 5 },
         pilotWounds: 2,
@@ -201,7 +251,6 @@ describe.each(['snapshot', 'journal'] as const)(
         if (live.commands.length > 30) throw new Error('Turn stalled');
       }
       expect(live.session.currentState.turn).toBe(2);
-      const future = playCampaignBattle(live);
       reset();
       restart();
       expect(loadSoloBattle(access, id)).toEqual(live);
@@ -217,7 +266,7 @@ describe.each(['snapshot', 'journal'] as const)(
       ).rejects.toThrow(/reused/);
       const recordBefore = campaign(campaignId);
       const final = simulateSoloBattle(access, id, live.session.events.length);
-      expect(final).toEqual(future);
+      expect(final).toEqual(planned);
       expect(campaignOutcome(final)).toMatchObject({
         campaignId,
         encounterId,
@@ -252,47 +301,37 @@ describe.each(['snapshot', 'journal'] as const)(
       expect(second.session.id).not.toBe(id);
       const reloaded = loadSoloBattle(access, id);
       expect(reloaded.session.config).toMatchObject(config);
-      // The first two player volleys exercise both sides of the wound penalty.
-      // The initiative choice is its own command in the alternating sequence,
-      // so the seeded movement and first shot differ from six-phase battles.
-      const volleys = [
-        { turn: 2, roll: 9, target: 7, woundedHit: true },
-        { turn: 6, roll: 7, target: 6, woundedHit: false },
-      ];
+      const shots = woundPenaltyShots(final)!;
       let replay = second;
       for (const command of final.commands) {
+        if (replay.session.events.length > shots.missesWounded) break;
         replay = resolveCampaignAction(replay, command.action);
-        if (
-          replay.session.events.some(
-            (event) =>
-              event.turn === volleys[1].turn &&
-              event.type === GameEventType.AttackResolved &&
-              (event.payload as IAttackResolvedPayload).attackerId ===
-                player.id,
-          )
-        )
-          break;
       }
-      for (const { turn, roll, target, woundedHit } of volleys) {
-        const changed = shotOnTurn(reloaded.session, player.id, turn);
-        const inherited = shotOnTurn(replay.session, player.id, turn);
+      for (const [sequence, woundedHit] of [
+        [shots.hitsBoth, true],
+        [shots.missesWounded, false],
+      ] as const) {
+        const changed = shotAt(reloaded.session, sequence);
+        const inherited = shotAt(replay.session, sequence);
         expect(changed.declared.modifiers).not.toContainEqual(
           expect.objectContaining({ name: 'Pilot Wounds' }),
         );
         expect(inherited.declared.modifiers).toContainEqual(
-          expect.objectContaining({ name: 'Pilot Wounds', value: 2 }),
+          expect.objectContaining({
+            name: 'Pilot Wounds',
+            value: WOUND_PENALTY,
+          }),
         );
-        expect(changed.declared.toHitNumber).toBe(target);
-        expect(inherited.declared.toHitNumber).toBe(target + 2);
-        expect(changed.resolved).toMatchObject({
-          roll,
-          toHitNumber: target,
-          hit: true,
-        });
+        const { roll, toHitNumber } = changed.resolved;
+        expect(changed.declared.toHitNumber).toBe(toHitNumber);
+        expect(changed.resolved.hit).toBe(true);
+        expect(inherited.declared.toHitNumber).toBe(
+          toHitNumber + WOUND_PENALTY,
+        );
         expect(inherited.resolved).toMatchObject({
           weaponId: changed.resolved.weaponId,
           roll,
-          toHitNumber: target + 2,
+          toHitNumber: toHitNumber + WOUND_PENALTY,
           hit: woundedHit,
         });
       }

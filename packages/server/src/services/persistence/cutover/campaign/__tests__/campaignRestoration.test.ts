@@ -1,6 +1,7 @@
 /**
- * Real archive round trip. The only authored combat inputs are the campaign
- * seed, enrollment, deployment and commands. No saved damage or replay edits.
+ * Real archive round trip. The only authored combat inputs are the enrollment,
+ * deployment and commands. The campaign seed is the first whose two battles
+ * damage the two units differently. No saved damage or replay edits.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-persistence/spec.md
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
@@ -8,9 +9,14 @@
 import { mkdtempSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
+import { findBattle } from '@/__tests__/helpers/findBattle';
 import { readSoloSource } from '@/lib/campaign/authority/soloAuthority';
-import { freshAccess } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
+import {
+  damagedButDeployable,
+  freshAccess,
+} from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   chooseCampaignAction,
@@ -51,26 +57,46 @@ it.each(['snapshot', 'journal'] as const)(
     const dir = mkdtempSync(join(tmpdir(), 'campaign-restore-'));
     const access = freshAccess();
     try {
-      mkdirSync(join(dir, 'input'));
-      const source = join(dir, 'input', 'company.db');
-      const db = openArchive(source);
-      const { unitRef } = enrollArchive(access, mode, 13);
-      for (const id of ['alpha', 'bravo']) {
-        const { battle } = await archiveDeployment(
-          access,
-          'deploy-' + id,
-          [id],
-          id === 'alpha' ? 2 : 5,
-        );
-        simulateSoloBattle(
-          access,
-          battle.session.id,
-          battle.session.events.length,
-        );
-        const receipt = applySoloBattle(access, battle.session.id);
-        expect(receipt.repairTickets).toBeGreaterThan(0);
-      }
-      const desk = soloOperationDesk(access);
+      const { source, db, unitRef, desk } = await findBattle({
+        needs: 'alpha and bravo damaged differently and both deployable',
+        firstSeed: 11,
+        play: async (seed) => {
+          const input = join(dir, 'input-' + seed);
+          mkdirSync(input);
+          const source = join(input, 'company.db');
+          const db = openArchive(source);
+          const { unitRef } = enrollArchive(access, mode, seed);
+          let deployable = true;
+          for (const id of ['alpha', 'bravo']) {
+            const { battle } = await archiveDeployment(
+              access,
+              'deploy-' + id,
+              [id],
+              id === 'alpha' ? 2 : 5,
+            );
+            const { session } = battle;
+            const final = simulateSoloBattle(
+              access,
+              session.id,
+              session.events.length,
+            );
+            applySoloBattle(access, session.id);
+            deployable &&= damagedButDeployable(final, id);
+          }
+          const desk = soloOperationDesk(access);
+          return { source, db, unitRef, desk, deployable };
+        },
+        fits: ({ deployable, desk: { units } }) =>
+          deployable &&
+          !isDeepStrictEqual(
+            units[0].condition?.currentArmorPerLocation,
+            units[1].condition?.currentArmorPerLocation,
+          ),
+      });
+      expect(desk.receipts.map((row) => row.repairTickets > 0)).toEqual([
+        true,
+        true,
+      ]);
       expect(desk.units.map((x) => x.readiness)).toEqual([
         'Damaged',
         'Damaged',
@@ -219,5 +245,5 @@ it.each(['snapshot', 'journal'] as const)(
       rmSync(dir, { recursive: true, force: true });
     }
   },
-  30000,
+  60000,
 );

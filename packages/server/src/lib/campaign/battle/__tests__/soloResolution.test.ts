@@ -13,6 +13,7 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
+  type IAttackInvalidPayload,
 } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
@@ -21,6 +22,7 @@ import {
   recoverCampaignBattle,
   resolveCampaignAction,
   saveCampaignBattle,
+  type ICampaignBattle,
 } from '../campaignBattle';
 import {
   launchSoloEncounter,
@@ -35,7 +37,12 @@ import {
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
 import { open, playerId, opponentId } from './campaignBattleFixture';
-import { restart, setupSolo, withSoloDatabase } from './soloFixture';
+import {
+  findSoloBattle,
+  restart,
+  setupSolo,
+  withSoloDatabase,
+} from './soloFixture';
 import {
   enrollSeededPair,
   freshAccess,
@@ -122,44 +129,56 @@ it('completes, recovers and settles a turn when a locked choice becomes impossib
 }, 30000);
 
 it('still completes and recovers a legacy v3 turn when an ammo explosion invalidates a locked attack', async () => {
-  const access = freshAccess();
-  enrollSeededPair(access, 'snapshot', {
-    currentDate: '2026-12-14T09:44:00.000Z',
-    rngSeed: 3792953292,
+  const findRejected = ({ session: { events } }: ICampaignBattle) =>
+    events.find(
+      (e) =>
+        e.type === GameEventType.AttackInvalid &&
+        (e.payload as IAttackInvalidPayload).reason === 'OutOfAmmo' &&
+        events
+          .slice(0, e.sequence)
+          .some(
+            (x) => x.turn === e.turn && x.type === GameEventType.AmmoExplosion,
+          ),
+    );
+  const ended = await findSoloBattle({
+    needs: 'an ammunition explosion that leaves a locked weapon out of rounds',
+    firstSeed: 9,
+    seeds: 150,
+    play: async (rngSeed) => {
+      const access = freshAccess();
+      enrollSeededPair(access, 'snapshot', {
+        currentDate: '2026-01-01T00:00:00.000Z',
+        rngSeed,
+      });
+      const first = soloOperationDesk(access);
+      const review = prepareSoloOperation(access, {
+        ...operationSettings,
+        turnLimit: 10,
+        opponentRef: 'atlas-as7-d',
+        rosterUnitIds: ['alpha', 'bravo'],
+        commandId: 'review',
+        expected: first.head,
+        offerId: first.offers[0].id,
+        forceId: first.forces[0].id,
+      });
+      const opened = await launchSoloOperation(access, review);
+      return playCampaignBattle(legacySoloOpening(opened));
+    },
+    fits: (battle) => findRejected(battle) !== undefined,
   });
-  const first = soloOperationDesk(access);
-  const review = prepareSoloOperation(access, {
-    ...operationSettings,
-    turnLimit: 10,
-    opponentRef: 'atlas-as7-d',
-    rosterUnitIds: ['alpha', 'bravo'],
-    commandId: 'review',
-    expected: first.head,
-    offerId: first.offers[0].id,
-    forceId: first.forces[0].id,
-  });
-  const opened = await launchSoloOperation(access, review);
-  expect(opened.session.config.seed).toBe(2063360079);
-  const ended = playCampaignBattle(legacySoloOpening(opened));
   expect(ended.session.currentState.status).toBe(GameStatus.Completed);
   const events = ended.session.events;
-  const rejected = events.find((e) => e.type === GameEventType.AttackInvalid);
-  expect(rejected).toMatchObject({ turn: 4, payload: { reason: 'OutOfAmmo' } });
+  const rejected = findRejected(ended);
   const batch = ended.commands.find((c) => c.through >= rejected!.sequence)!;
   expect(batch.action.kind).toBe('AdvancePhase');
   expect(events[batch.through].type).toBe(GameEventType.PhaseChanged);
-  expect(
-    events
-      .slice(0, rejected!.sequence)
-      .some((e) => e.turn === 4 && e.type === GameEventType.AmmoExplosion),
-  ).toBe(true);
   const recovered = recoverCampaignBattle(
     JSON.parse(JSON.stringify(saveCampaignBattle(ended))),
   );
   expect(recovered.session.currentState).toEqual(ended.session.currentState);
   expect(recovered.commands).toEqual(ended.commands);
   expect(recovered.diceState).toBe(ended.diceState);
-}, 30000);
+}, 90000);
 
 it('still refuses an invalid new declaration without consuming dice or an activation', () => {
   let battle = open({ mapRadius: 32 });
