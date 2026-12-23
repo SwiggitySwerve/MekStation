@@ -6,7 +6,7 @@ export const HEAVY_FOG = defineBattleModifier({
   id: 'heavy_fog',
   name: 'Heavy Fog',
   descriptionParts: [
-    'Dense fog blankets the battlefield, reducing visibility. All attacks beyond 6 hexes suffer a +2 modifier.',
+    'Dense fog blankets the battlefield. All ranged attacks suffer a +2 to-hit modifier.',
   ],
   effect: ModifierEffect.Neutral,
   applicability: {
@@ -20,11 +20,8 @@ export const HEAVY_FOG = defineBattleModifier({
   },
   implementation: {
     type: 'terrain_effect',
-    parameters: {
-      visibilityLimit: 10,
-      rangeModifier: 2,
-      rangeThreshold: 6,
-    },
+    parameters: {},
+    conditions: { fog: 'heavy_fog' },
   },
   tags: ['weather', 'visibility', 'neutral'],
 });
@@ -33,7 +30,7 @@ export const NIGHT_BATTLE = defineBattleModifier({
   id: 'night_battle',
   name: 'Night Battle',
   descriptionParts: [
-    'The battle takes place at night. All attacks suffer a +1 modifier unless equipped with searchlights or advanced sensors.',
+    'The battle takes place at night. Attacks suffer a +2 to-hit modifier and ground movement costs 2 extra MP per hex.',
   ],
   effect: ModifierEffect.Neutral,
   applicability: {
@@ -42,10 +39,8 @@ export const NIGHT_BATTLE = defineBattleModifier({
   },
   implementation: {
     type: 'terrain_effect',
-    parameters: {
-      globalModifier: 1,
-      negatedBy: ['searchlight', 'advanced_sensors', 'active_probe'],
-    },
+    parameters: {},
+    conditions: { light: 'night' },
   },
   tags: ['weather', 'night', 'visibility'],
 });
@@ -54,7 +49,7 @@ export const EXTREME_HEAT = defineBattleModifier({
   id: 'extreme_heat',
   name: 'Extreme Heat',
   descriptionParts: [
-    'Scorching temperatures increase heat dissipation problems. All units generate +2 heat per turn.',
+    'Scorching temperatures hamper cooling. All units dissipate 2 less heat per turn.',
   ],
   effect: ModifierEffect.Negative,
   applicability: {
@@ -63,10 +58,8 @@ export const EXTREME_HEAT = defineBattleModifier({
   },
   implementation: {
     type: 'terrain_effect',
-    parameters: {
-      heatPerTurn: 2,
-      affectsAll: true,
-    },
+    parameters: {},
+    conditions: { temperature: 'extreme_heat' },
   },
   tags: ['weather', 'heat', 'difficulty'],
 });
@@ -75,7 +68,7 @@ export const FREEZING_CONDITIONS = defineBattleModifier({
   id: 'freezing_conditions',
   name: 'Freezing Conditions',
   descriptionParts: [
-    'Sub-zero temperatures improve heat dissipation. All units dissipate 2 additional heat per turn.',
+    'Sub-zero temperatures improve cooling. All units dissipate 2 additional heat per turn.',
   ],
   effect: ModifierEffect.Positive,
   applicability: {
@@ -84,10 +77,8 @@ export const FREEZING_CONDITIONS = defineBattleModifier({
   },
   implementation: {
     type: 'terrain_effect',
-    parameters: {
-      heatDissipation: 2,
-      affectsAll: true,
-    },
+    parameters: {},
+    conditions: { temperature: 'extreme_cold' },
   },
   tags: ['weather', 'cold', 'help'],
 });
@@ -96,7 +87,7 @@ export const DUST_STORM = defineBattleModifier({
   id: 'dust_storm',
   name: 'Dust Storm',
   descriptionParts: [
-    'A severe dust storm reduces visibility and hampers movement. -1 MP for all ground units, +1 to hit at all ranges.',
+    'Blowing sand scatters energy fire. Energy weapon attacks suffer a +1 to-hit modifier.',
   ],
   effect: ModifierEffect.Neutral,
   applicability: {
@@ -106,11 +97,8 @@ export const DUST_STORM = defineBattleModifier({
   },
   implementation: {
     type: 'terrain_effect',
-    parameters: {
-      movementPenalty: 1,
-      globalModifier: 1,
-      affectsAll: true,
-    },
+    parameters: {},
+    conditions: { blowingSand: true },
   },
-  tags: ['weather', 'visibility', 'movement', 'neutral'],
+  tags: ['weather', 'visibility', 'neutral'],
 });
