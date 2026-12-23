@@ -14,6 +14,11 @@ import type {
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
+import {
+  vibrobladeIn,
+  withVibrobladeSwitched,
+} from '../physicalAttacks/carriedWeapons';
+
 type Gear = Pick<
   IUnitGameState,
   | 'criticalSlotManifest'
@@ -23,6 +28,41 @@ type Gear = Pick<
   | 'ppcCapacitors'
   | 'shutdown'
 >;
+
+/** A vibroblade is ordered by its arm, in the order's `weaponId`. */
+const VIBROBLADE_ORDER_PREFIX = 'vibroblade:';
+export const VIBROBLADE_ARMS = ['right_arm', 'left_arm'] as const;
+
+export function vibrobladeOrderId(location: string): string {
+  return `${VIBROBLADE_ORDER_PREFIX}${location}`;
+}
+
+/** The arm an order's `weaponId` names, if it orders a vibroblade. */
+export function vibrobladeOrderArm(
+  weaponId: string | undefined,
+): string | undefined {
+  return weaponId?.startsWith(VIBROBLADE_ORDER_PREFIX)
+    ? weaponId.slice(VIBROBLADE_ORDER_PREFIX.length)
+    : undefined;
+}
+
+/** The arm's vibroblade while it and the arm are whole. */
+export function workingVibroblade(
+  unit: Gear,
+  location: string,
+): ReturnType<typeof vibrobladeIn> {
+  return unit.destroyedLocations?.some((lost) => lost === location)
+    ? undefined
+    : vibrobladeIn(unit.criticalSlotManifest, location);
+}
+
+/** 3, 5 or 7 heat a turn for each switched on blade (HeatResolver.java:429-442). */
+export function vibrobladeHeat(unit: Gear): number {
+  return VIBROBLADE_ARMS.reduce((total, location) => {
+    const blade = workingVibroblade(unit, location);
+    return total + (blade?.active ? blade.heat : 0);
+  }, 0);
+}
 
 /** PPCWeapon.java damage and heat of a charge (PPCHandler.java:105-107). */
 const CAPACITOR_DAMAGE = 5;
@@ -234,6 +274,18 @@ export function applyEquipmentSwitched(
   { unitId, weaponId, on }: IEquipmentSwitchedPayload,
 ): IGameState {
   return changeUnit(state, unitId, (unit) => {
+    // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).
+    const arm = vibrobladeOrderArm(weaponId);
+    if (arm) {
+      return {
+        ...unit,
+        criticalSlotManifest: withVibrobladeSwitched(
+          unit.criticalSlotManifest ?? {},
+          arm,
+          on,
+        ),
+      };
+    }
     if (weaponId === undefined) {
       const present = unit.blueShieldOn === true;
       return {

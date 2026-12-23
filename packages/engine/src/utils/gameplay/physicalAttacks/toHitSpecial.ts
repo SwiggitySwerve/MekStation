@@ -1,11 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
-import type {
-  IPhysicalAttackInput,
-  IPhysicalModifier,
-  IPhysicalToHitResult,
-} from './types';
-
 import { getBreakGrappleAttackToHitModifiers } from './breakGrappleEligibility';
 import { getBrushOffAttackToHitModifiers } from './brushOffEligibility';
 import {
@@ -15,6 +9,7 @@ import {
   MACE_TO_HIT_MODIFIER,
   RETRACTABLE_BLADE_TO_HIT_MODIFIER,
   SWORD_TO_HIT_MODIFIER,
+  TOOL_TO_HIT_MODIFIERS,
   WRECKING_BALL_TO_HIT_MODIFIER,
 } from './constants';
 import { getGrappleAttackToHitModifiers } from './grappleEligibility';
@@ -42,6 +37,12 @@ import {
   selectedBrushOffArmHasClaw,
   selectedGrappleSide,
 } from './toHitValidationCommon';
+import {
+  physicalAttackTypeLabel,
+  type IPhysicalAttackInput,
+  type IPhysicalModifier,
+  type IPhysicalToHitResult,
+} from './types';
 
 export function calculateBrushOffToHit(
   input: IPhysicalAttackInput,
@@ -273,6 +274,18 @@ export function calculateMeleeWeaponToHit(
     case 'wrecking-ball':
       weaponMod = WRECKING_BALL_TO_HIT_MODIFIER;
       break;
+    case 'backhoe':
+    case 'chainsaw':
+    case 'dual-saw':
+    case 'combine':
+    case 'mining-drill':
+    case 'pile-driver':
+    case 'rock-cutter':
+    case 'spot-welder':
+    case 'chain-whip':
+    case 'vibroblade':
+      weaponMod = TOOL_TO_HIT_MODIFIERS[input.attackType];
+      break;
   }
 
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
@@ -280,7 +293,7 @@ export function calculateMeleeWeaponToHit(
 
   const modifiers: IPhysicalModifier[] = [
     {
-      name: `${input.attackType} modifier`,
+      name: `${physicalAttackTypeLabel(input.attackType)} modifier`,
       value: weaponMod,
       source: 'weapon',
     },

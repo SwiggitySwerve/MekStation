@@ -62,6 +62,7 @@ import {
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { vibrobladeOrderArm } from '@/utils/gameplay/gameState/switchedEquipmentState';
 
 import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';
@@ -165,9 +166,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
     (p, name) =>
-      p.weaponId
-        ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-        : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+      vibrobladeOrderArm(p.weaponId)
+        ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
+        : p.weaponId
+          ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',

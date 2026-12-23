@@ -17,7 +17,7 @@ const LIMBS: Partial<
   ...Object.fromEntries(
     SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES.map((attackType) => [
       attackType,
-      ['rightArm', 'leftArm'],
+      ['rightArm', 'leftArm', 'leftTorso', 'rightTorso', 'centerTorso'],
     ]),
   ),
 };

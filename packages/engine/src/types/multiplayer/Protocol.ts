@@ -28,6 +28,7 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
+import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
@@ -240,7 +241,7 @@ export const PhysicalIntentSchema = z.object({
   attackerId: z.string().min(1),
   targetId: z.string().min(1),
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
-  limb: z.enum(['leftArm', 'rightArm', 'leftLeg', 'rightLeg']).optional(),
+  limb: z.enum(PHYSICAL_ATTACK_LIMBS).optional(),
 });
 
 const RequestSpotIntentSchema = z.object({

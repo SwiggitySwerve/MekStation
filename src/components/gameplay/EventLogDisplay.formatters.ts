@@ -35,6 +35,7 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   fallText,
@@ -271,7 +272,7 @@ function formatPhysicalAttackDeclared(
   const limbSuffix = payload.limb ? ` (${payload.limb})` : '';
   return {
     unitId: payload.attackerId,
-    text: `Physical attack declared: ${payload.attackType}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
+    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
   };
 }
 
@@ -280,8 +281,8 @@ function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
   const text = payload.hit
     ? formatPhysicalAttackHit(payload)
     : isDeclinedWithoutRoll(payload)
-      ? `Physical ${payload.attackType} declined (no roll)`
-      : `Physical ${payload.attackType} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
+      ? `Physical ${physicalAttackTypeLabel(payload.attackType)} declined (no roll)`
+      : `Physical ${physicalAttackTypeLabel(payload.attackType)} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
 
   return {
     unitId: payload.attackerId,
@@ -312,7 +313,7 @@ function formatPhysicalAttackHit(
   const result = automatic
     ? ' (automatic)'
     : rollComparison(payload.roll, payload.toHitNumber);
-  return `Physical ${payload.attackType} HIT${result}${formatAttackHitDetail(payload)}`;
+  return `Physical ${physicalAttackTypeLabel(payload.attackType)} HIT${result}${formatAttackHitDetail(payload)}`;
 }
 
 function formatDamageApplied(

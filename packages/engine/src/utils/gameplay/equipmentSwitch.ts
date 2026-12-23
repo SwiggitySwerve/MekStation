@@ -1,4 +1,4 @@
-/** The orders that charge a PPC capacitor or switch a Blue Shield. */
+/** The orders that charge a PPC capacitor or switch a Blue Shield or vibroblade. */
 import {
   GameEventType,
   GamePhase,
@@ -25,6 +25,9 @@ import {
   blueShieldIntact,
   holdsCharge,
   ppcCapacitorMounts,
+  VIBROBLADE_ARMS,
+  vibrobladeOrderId,
+  workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import { getUnitOperability } from './unitOperability';
 
@@ -79,6 +82,24 @@ function capacitorOrders(
   );
 }
 
+function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  return VIBROBLADE_ARMS.flatMap((location): IEquipmentOrder[] => {
+    const blade = workingVibroblade(unit, location);
+    if (!blade) return [];
+    const on = !blade.active;
+    return [
+      {
+        weaponId: vibrobladeOrderId(location),
+        on,
+        label: `Vibroblade ${on ? 'On' : 'Off'} (${LOCATION_LABEL[location]})`,
+        detail: on
+          ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
+          : 'Swings as a sword again.',
+      },
+    ];
+  });
+}
+
 /**
  * What the unit may be told to switch now: in its own activation. The damper
  * needs to be whole; a burned out one is gone for the battle.
@@ -112,7 +133,11 @@ export function equipmentOrders(
       detail: 'Takes effect next turn.',
     });
   }
-  return [...shield, ...capacitorOrders(session, unit)];
+  return [
+    ...shield,
+    ...capacitorOrders(session, unit),
+    ...vibrobladeOrders(unit),
+  ];
 }
 
 export function mayOrderEquipmentSwitch(

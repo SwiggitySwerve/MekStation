@@ -27,7 +27,10 @@ import {
   createHeatGeneratedEvent,
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
-import { ppcCapacitorHeat } from './gameState/switchedEquipmentState';
+import {
+  ppcCapacitorHeat,
+  vibrobladeHeat,
+} from './gameState/switchedEquipmentState';
 import {
   getWaterCoolingBonus,
   workingHeatSinkCapacity,
@@ -176,7 +179,11 @@ function firingHeatForUnit(
     if (defenderId === context.unitId) heatFromWeapons += heat ?? 0;
   }
 
-  return heatFromWeapons + ppcCapacitorHeat(context.unitState);
+  return (
+    heatFromWeapons +
+    ppcCapacitorHeat(context.unitState) +
+    vibrobladeHeat(context.unitState)
+  );
 }
 
 function collectHeatSourceTotals(
