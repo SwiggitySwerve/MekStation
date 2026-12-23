@@ -22,7 +22,7 @@ const sourceAnchorsPath =
   process.env.MEKSTATION_COMBAT_4V4_QC_ANCHORS_PATH ?? null;
 
 const JOURNEY_ID = 'combat-4v4';
-const PROOF_COMMAND = 'npm.cmd run verify:qc:combat-4v4';
+const PROOF_COMMAND = 'npm run verify:qc:combat-4v4';
 const JOURNEY_SELECTOR = '--journey=combat-4v4';
 
 const requiredPackageScripts = [
@@ -78,7 +78,7 @@ const defaultSourceAnchors = [
       '"executionBacking": "domain-command"',
       '"syntheticBacking": false',
       '"executionEvidenceSource": "package:verify:qc:combat-4v4"',
-      '"npm.cmd run verify:qc:combat-4v4"',
+      '"npm run verify:qc:combat-4v4"',
     ],
   },
   {
@@ -86,7 +86,7 @@ const defaultSourceAnchors = [
     path: 'src/qc/gameplayUiFlowShell.json',
     tokens: [
       '"journeyId": "combat-4v4"',
-      '"qcCommand": "npm.cmd run verify:qc:combat-4v4 -- --journey=combat-4v4"',
+      '"qcCommand": "npm run verify:qc:combat-4v4 -- --journey=combat-4v4"',
       '"id": "force-build"',
       '"id": "tactical-combat"',
       '"id": "replay"',

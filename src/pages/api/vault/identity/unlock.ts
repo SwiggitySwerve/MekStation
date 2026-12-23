@@ -20,6 +20,7 @@ import {
 import { UnlockIdentityBodySchema } from '@/lib/api/securitySchemas';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { unlockIdentity } from '@/services/vault/IdentityService';
+import { logger } from '@/utils/logger';
 
 export default async function handler(
   req: NextApiRequest,
@@ -83,7 +84,7 @@ export default async function handler(
       });
     }
   } catch (error) {
-    console.error('Failed to unlock identity:', error);
+    logger.error('Failed to unlock identity:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to unlock identity',

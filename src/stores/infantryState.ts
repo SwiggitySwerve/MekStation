@@ -39,7 +39,7 @@ import { computeInfantryBVFromState } from '@/utils/construction/infantry/infant
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
 import { UnresolvedInfantryBVWeaponError } from '@/utils/construction/infantry/weaponTable';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
-import { generateUnitId as generateUUID } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 

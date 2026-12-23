@@ -31,6 +31,7 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { logger } from '@/utils/logger';
 
 import type { CustomUnitDefinitionReader, IAdaptedUnit } from './types';
 
@@ -61,8 +62,7 @@ export async function deriveCombatSeededGameUnits(
       readCustom,
     );
     if (adaptedUnit === null) {
-      // eslint-disable-next-line no-console
-      console.warn(
+      logger.warn(
         `[deriveCombatSeededGameUnits] unit '${gameUnit.id}' ` +
           `(unitRef '${gameUnit.unitRef}') not found in the canonical ` +
           `catalog - launching without combat seeds for this unit.`,

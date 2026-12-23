@@ -223,7 +223,7 @@ describe('journey QC scripts', () => {
     shell.flows[0] = {
       ...shell.flows[0],
       journeyId: 'unknown-journey',
-      qcCommand: 'npm.cmd run qc:journeys -- --journey=unknown-journey',
+      qcCommand: 'npm run qc:journeys -- --journey=unknown-journey',
     };
     const shellPath = path.join(evidenceDir, 'unknown-ui-flow.json');
     writeJson(shellPath, shell);
@@ -314,7 +314,7 @@ describe('journey QC scripts', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('# Gameplay UI flow shell');
     expect(result.stdout).toContain('Contract campaign scenario');
-    expect(result.stdout).toContain('QC command: npm.cmd run qc:journeys');
+    expect(result.stdout).toContain('QC command: npm run qc:journeys');
     expect(result.stdout).toContain('Salvage [both]');
     expect(result.stdout).toContain('Command-screen checkpoints:');
     expect(result.stdout).toContain('GM log redaction [gm] -> gm-log');
@@ -579,9 +579,7 @@ describe('journey QC scripts', () => {
     expect(result.journeys[0]?.attempts[0]?.steps[0]).toMatchObject({
       executionBacking: 'browser-command',
       syntheticBacking: false,
-      executionProofCommands: [
-        'npm.cmd run verify:qc:encounter-combat-continuity',
-      ],
+      executionProofCommands: ['npm run verify:qc:encounter-combat-continuity'],
     });
 
     const logs = runNodeScript('scripts/qc/search-journey-logs.mjs', [
@@ -1189,12 +1187,12 @@ describe('journey QC scripts', () => {
       {
         journeyId: 'character-build',
         expectedSteps: 2,
-        proofCommand: 'npm.cmd run verify:qc:character-build',
+        proofCommand: 'npm run verify:qc:character-build',
       },
       {
         journeyId: 'mek-build',
         expectedSteps: 2,
-        proofCommand: 'npm.cmd run verify:qc:mek-build',
+        proofCommand: 'npm run verify:qc:mek-build',
       },
     ];
 

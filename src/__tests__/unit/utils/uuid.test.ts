@@ -1,9 +1,4 @@
-import {
-  generateUUID,
-  isValidUUID,
-  generateUnitId,
-  isValidUnitId,
-} from '@/utils/uuid';
+import { generateUUID, isValidUUID } from '@/utils/uuid';
 
 describe('uuid utilities', () => {
   describe('generateUUID()', () => {
@@ -42,29 +37,6 @@ describe('uuid utilities', () => {
 
     it('should return false for malformed UUID', () => {
       expect(isValidUUID('550e8400-e29b-41d4-a716')).toBe(false);
-    });
-  });
-
-  describe('generateUnitId()', () => {
-    it('should generate a valid UUID', () => {
-      const id = generateUnitId();
-      expect(isValidUUID(id)).toBe(true);
-    });
-
-    it('should generate unique IDs', () => {
-      const id1 = generateUnitId();
-      const id2 = generateUnitId();
-      expect(id1).not.toBe(id2);
-    });
-  });
-
-  describe('isValidUnitId()', () => {
-    it('should return true for valid UUID', () => {
-      expect(isValidUnitId('550e8400-e29b-41d4-a716-446655440000')).toBe(true);
-    });
-
-    it('should return false for invalid UUID', () => {
-      expect(isValidUnitId('not-a-uuid')).toBe(false);
     });
   });
 });

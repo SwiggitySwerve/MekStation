@@ -8,10 +8,10 @@ import { axe } from 'jest-axe';
  */
 import React from 'react';
 
-import { ToastProvider, useToast } from '@/components/ui/Toast';
+import { ToastProvider, useToast } from '@/components/shared/Toast';
 
 // Helper that mounts a toast inside the provider then immediately schedules
-// a single addToast on mount, so axe sees the live ToastItem in the DOM.
+// a single showToast on mount, so axe sees the live toast in the DOM.
 function ToastFixture({
   variant,
   withAction,
@@ -19,9 +19,9 @@ function ToastFixture({
   variant: 'info' | 'success' | 'warning' | 'error';
   withAction?: boolean;
 }): React.ReactElement {
-  const { addToast } = useToast();
+  const { showToast } = useToast();
   React.useEffect(() => {
-    addToast({
+    showToast({
       message: 'Reactor stable.',
       variant,
       duration: 0, // persistent so axe sees it

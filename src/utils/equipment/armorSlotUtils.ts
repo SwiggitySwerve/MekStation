@@ -11,7 +11,7 @@ import {
 } from '@/types/construction/ArmorType';
 import { EquipmentCategory } from '@/types/equipment';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
 import {
@@ -34,7 +34,7 @@ export function createArmorEquipmentList(
     for (const location of STEALTH_ARMOR_LOCATIONS) {
       result.push(
         createConfigurationMountedEquipment({
-          instanceId: generateUnitId(),
+          instanceId: generateUUID(),
           equipmentId: `${ARMOR_SLOTS_EQUIPMENT_ID}-${armorType}`,
           name: 'Stealth',
           category: EquipmentCategory.STRUCTURAL,
@@ -54,7 +54,7 @@ export function createArmorEquipmentList(
   for (let i = 0; i < slotCount; i++) {
     result.push(
       createConfigurationMountedEquipment({
-        instanceId: generateUnitId(),
+        instanceId: generateUUID(),
         equipmentId: `${ARMOR_SLOTS_EQUIPMENT_ID}-${armorType}`,
         name: armorDef.name,
         category: EquipmentCategory.STRUCTURAL,

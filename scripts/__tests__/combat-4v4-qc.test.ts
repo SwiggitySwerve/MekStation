@@ -80,7 +80,7 @@ describe('combat-4v4 QC validator', () => {
       'persist-replay-reference',
     ]);
     expect(manifest.uiFlow.qcCommand).toBe(
-      'npm.cmd run verify:qc:combat-4v4 -- --journey=combat-4v4',
+      'npm run verify:qc:combat-4v4 -- --journey=combat-4v4',
     );
     expect(manifest.uiFlow.checkpointIds).toContain('replay');
     expect(manifest.graph).toEqual({
@@ -139,7 +139,7 @@ describe('combat-4v4 QC validator', () => {
     const flow = uiFlow.flows.find((entry) => entry.journeyId === 'combat-4v4');
     expect(flow).toBeDefined();
     flow!.qcCommand =
-      'npm.cmd run qc:journeys -- --journey=combat-4v4 --tier=smoke';
+      'npm run qc:journeys -- --journey=combat-4v4 --tier=smoke';
     const uiFlowPath = path.join(tempDir, 'ui-flow.json');
     writeJson(uiFlowPath, uiFlow);
 
@@ -149,7 +149,7 @@ describe('combat-4v4 QC validator', () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain(
-      'combat-4v4 UI flow must include npm.cmd run verify:qc:combat-4v4',
+      'combat-4v4 UI flow must include npm run verify:qc:combat-4v4',
     );
   });
 });
