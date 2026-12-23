@@ -10,6 +10,8 @@
  * @module campaign/contracts/contractNegotiation
  */
 
+import type { CommandRights, IContract } from '@/types/campaign/Mission';
+
 import {
   ContractClauseType,
   IContractClause,
@@ -107,4 +109,38 @@ export function getClauseLevelName(clause: IContractClause): string {
  */
 export function getClauseLevelDescription(clause: IContractClause): string {
   return CLAUSE_LEVELS[clause.type][clause.level].description;
+}
+
+/** Command rights by clause level, as MekHQ orders them (ContractCommandRights.java:42-49 at e7adc2c). */
+const COMMAND_RIGHTS: readonly CommandRights[] = [
+  'Integrated',
+  'House',
+  'Liaison',
+  'Independent',
+];
+
+/**
+ * The contract fields the negotiated clauses decide. Our own rule: salvage
+ * level 0 gives the employer everything; any higher level gives the player the
+ * rolled share of the battlefield. Support and transport clauses are recorded
+ * and change nothing yet.
+ */
+export function negotiatedContractTerms(
+  clauses: readonly IContractClause[],
+  rolledSalvagePercent: number,
+): Required<
+  Pick<
+    IContract,
+    'clauses' | 'salvagePercent' | 'salvageRights' | 'commandRights'
+  >
+> {
+  const level = (type: ContractClauseType) =>
+    clauses.find((clause) => clause.type === type)?.level ?? 0;
+  const salvage = level(ContractClauseType.SALVAGE) > 0;
+  return {
+    clauses,
+    salvagePercent: salvage ? rolledSalvagePercent : 0,
+    salvageRights: salvage ? 'Integrated' : 'None',
+    commandRights: COMMAND_RIGHTS[level(ContractClauseType.COMMAND)],
+  };
 }

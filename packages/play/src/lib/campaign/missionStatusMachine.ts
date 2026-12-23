@@ -18,6 +18,7 @@ import {
   canTransitionMissionStatus,
   isTerminalMissionStatus,
 } from '@/types/campaign/enums/MissionStatus';
+import { contractBattleIds } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
 /** Who asked for the change; only used to explain a refusal in the log. */
@@ -25,6 +26,7 @@ export type MissionTransitionCause =
   | 'post-battle'
   | 'expiry'
   | 'accept'
+  | 'ended-by-choice'
   | 'repair-merge';
 
 export type MissionTransitionResult<T extends IMission> =
@@ -67,13 +69,18 @@ export function missionTransitionRefusal(
  * missions store). Keep `kept`, the copy that normally wins, unless `other`
  * is a legal move forward from it: ACTIVE -> SUCCESS takes the settled copy,
  * while SUCCESS -> ACTIVE is refused, so a stale unsettled copy can never
- * reopen a settled contract and let a later battle pay it again.
+ * reopen a settled contract and let a later battle pay it again. A running
+ * contract keeps its status, so there the copy that counts more battles wins.
  */
 export function reconcileMissionCopy<T extends IMission>(
   kept: T,
   other: T | undefined,
 ): T {
-  if (other === undefined || other.status === kept.status) return kept;
+  if (other === undefined) return kept;
+  if (other.status === kept.status)
+    return contractBattleIds(other).length > contractBattleIds(kept).length
+      ? other
+      : kept;
   return missionTransitionRefusal(kept.status, other.status) === null
     ? other
     : kept;

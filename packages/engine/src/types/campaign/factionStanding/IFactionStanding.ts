@@ -42,18 +42,31 @@ export const STANDING_LEVEL_THRESHOLDS: Record<
   [FactionStandingLevel.LEVEL_8]: { min: 50, max: 60 },
 };
 
+/** The word the game shows for each level. */
+export const STANDING_LEVEL_NAMES: Record<FactionStandingLevel, string> = {
+  [FactionStandingLevel.LEVEL_0]: 'Outlawed',
+  [FactionStandingLevel.LEVEL_1]: 'Hostile',
+  [FactionStandingLevel.LEVEL_2]: 'Unfriendly',
+  [FactionStandingLevel.LEVEL_3]: 'Cool',
+  [FactionStandingLevel.LEVEL_4]: 'Neutral',
+  [FactionStandingLevel.LEVEL_5]: 'Warm',
+  [FactionStandingLevel.LEVEL_6]: 'Friendly',
+  [FactionStandingLevel.LEVEL_7]: 'Allied',
+  [FactionStandingLevel.LEVEL_8]: 'Honored',
+};
+
 /**
- * Regard change deltas for various contract and faction events.
- * Values are exact MekHQ values.
+ * Regard changes, on the same -60..60 scale as MekHQ
+ * (FactionStandings.java:108,157-223 at e7adc2c).
  */
 export const REGARD_DELTAS = {
   CONTRACT_SUCCESS: 1.875,
   CONTRACT_PARTIAL: 0.625,
   CONTRACT_FAILURE: -1.875,
-  CONTRACT_BREACH: -5.156,
+  CONTRACT_BREACH: -5.15625,
   ACCEPT_ENEMY_CONTRACT: -1.875,
   REFUSE_BATCHALL: -10.3125,
-  DAILY_DECAY: 0.375, // Toward zero per day
+  YEARLY_DECAY: 0.375, // Toward zero, once a year
 };
 
 /**
@@ -80,6 +93,8 @@ export interface IRegardChangeEvent {
   readonly newRegard: number;
   readonly previousLevel: FactionStandingLevel;
   readonly newLevel: FactionStandingLevel;
+  /** The contract whose end made this change; it is never counted again. */
+  readonly contractId?: string;
 }
 
 /**

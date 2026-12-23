@@ -64,6 +64,8 @@ export function applyPreset(
     // Only new campaigns hire from the start. The defaults keep hiring off,
     // because a save without the setting reads as off.
     personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+    // The same holds for weekly contract battles.
+    useAtBScenarios: true,
     // The same for maintenance and the unit market, which older saves never had.
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',

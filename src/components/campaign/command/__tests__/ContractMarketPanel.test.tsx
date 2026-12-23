@@ -46,6 +46,20 @@ describe('ContractMarketPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the salvage share the salvage engine will use', () => {
+    const offer = { ...SAMPLE_OFFERS[0], salvagePercent: 35 };
+    render(
+      <ContractMarketPanel
+        offers={[offer]}
+        onAccept={() => {}}
+        onDecline={() => {}}
+      />,
+    );
+    expect(screen.getByTestId(`offer-salvage-${offer.id}`)).toHaveTextContent(
+      'Salvage: 35%',
+    );
+  });
+
   it('accept calls onAccept with the offer id', () => {
     const onAccept = jest.fn();
     render(

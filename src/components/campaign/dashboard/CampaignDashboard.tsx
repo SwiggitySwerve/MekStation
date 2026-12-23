@@ -18,6 +18,7 @@ import React from 'react';
 
 import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 
+import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { displayRowsFromCampaignActivityFeed } from '@/lib/campaign/activity/campaignActivityDisplay';
 import { useCampaignActivityFeed } from '@/lib/campaign/hooks/useCampaignActivityFeed';
 import { useCampaignDashboardSummary } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
@@ -50,6 +51,7 @@ export function CampaignDashboard({
   const summary = useCampaignDashboardSummary();
   const store = useCampaignStore();
   const isAdvancing = useDayAdvanceInFlight();
+  const dayWarnings = useDayWarningGate();
   // Feed is the activity contract. The summary no longer carries the
   // browser FIFO, so a seated pair cannot compile local leftovers into
   // the card even by accident.
@@ -60,7 +62,7 @@ export function CampaignDashboard({
     return null;
   }
 
-  const handleAdvanceDay = (): void => {
+  const advanceOneDay = (): void => {
     const report = store.getState().advanceDay();
     if (isPromiseLike(report)) {
       void report.then(() => onAfterAdvance?.());
@@ -68,7 +70,7 @@ export function CampaignDashboard({
     }
     onAfterAdvance?.();
   };
-  const handleAdvanceWeek = (): void => {
+  const advanceOneWeek = (): void => {
     const reports = store.getState().advanceDays(7);
     if (isPromiseLike(reports)) {
       void reports.then(() => onAfterAdvance?.());
@@ -96,8 +98,8 @@ export function CampaignDashboard({
       />
       <DayAdvanceCard
         summary={summary.dayAdvance}
-        onAdvanceDay={handleAdvanceDay}
-        onAdvanceWeek={handleAdvanceWeek}
+        onAdvanceDay={() => dayWarnings.guard(1, advanceOneDay)}
+        onAdvanceWeek={() => dayWarnings.guard(7, advanceOneWeek)}
         isAdvancing={isAdvancing}
       />
       <ActivityLogCard
@@ -110,6 +112,7 @@ export function CampaignDashboard({
         summary={summary.operations}
       />
       <QuickActionsCard campaignId={summary.campaignId} />
+      {dayWarnings.dialog}
     </section>
   );
 }

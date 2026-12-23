@@ -15,6 +15,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
@@ -24,6 +25,8 @@ import { ForceType, getForceTypeName } from '@/types/force';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
+import { selectBattleOpponents } from './battleOpponents';
+import { battleSetup, formatScenarioType } from './buildEncounterFromScenario';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -127,18 +130,22 @@ export async function createConfiguredEncounter({
   campaign,
   mission,
   missionId,
+  battle,
   fetchImpl,
 }: {
   readonly campaign: CampaignMissionSource;
   readonly mission: IMission | undefined;
   readonly missionId: string;
+  readonly battle?: IContractBattle;
   readonly fetchImpl: FetchImpl;
 }): Promise<string> {
   const createResponse = await fetchImpl('/api/encounters', {
     method: 'POST',
     headers: apiJsonHeaders(),
     body: JSON.stringify({
-      name: mission?.name ?? `Campaign Mission ${missionId}`,
+      name: battle
+        ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
+        : (mission?.name ?? `Campaign Mission ${missionId}`),
       description:
         mission?.description ??
         `Campaign mission ${missionId} for ${campaign.name}.`,
@@ -159,13 +166,17 @@ export async function createConfiguredEncounter({
     method: 'PATCH',
     headers: apiJsonHeaders(),
     body: JSON.stringify({
-      mapConfig: {
-        radius: 8,
-        terrain: TerrainPreset.Clear,
-        playerDeploymentZone: 'south',
-        opponentDeploymentZone: 'north',
-      },
-      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+      ...(battle
+        ? battleSetup(battle)
+        : {
+            mapConfig: {
+              radius: 8,
+              terrain: TerrainPreset.Clear,
+              playerDeploymentZone: 'south',
+              opponentDeploymentZone: 'north',
+            },
+            victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+          }),
       optionalRules: [],
     }),
   });
@@ -175,6 +186,36 @@ export async function createConfiguredEncounter({
   );
   assertOperationSuccess(patched, 'Failed to configure encounter');
   return encounterId;
+}
+
+/** The enemy of a contract battle, measured against the force just created. */
+export async function opponentsFor({
+  playerForceId,
+  fetchImpl,
+  ...request
+}: Omit<Parameters<typeof selectBattleOpponents>[0], 'playerBV'> & {
+  readonly playerForceId: string;
+  readonly fetchImpl: FetchImpl;
+}): Promise<{
+  readonly units: readonly AssignedForceUnit[];
+  readonly forceType: ForceType;
+}> {
+  const { force } = await readApiJson<{
+    readonly force?: Pick<IForce, 'stats'>;
+  }>(
+    await fetchImpl(`/api/forces/${encodeURIComponent(playerForceId)}`),
+    'Failed to read the deployed force',
+  );
+  const playerBV = force?.stats?.totalBV ?? 0;
+  if (!(playerBV > 0))
+    throw new Error('The deployed force has no Battle Value.');
+  const units = selectBattleOpponents({ ...request, playerBV }).map(
+    ({ unitRef }) => ({ unitRef }),
+  );
+  return {
+    units,
+    forceType: units.length > 4 ? ForceType.Company : ForceType.Lance,
+  };
 }
 
 export async function attachEncounterForce({

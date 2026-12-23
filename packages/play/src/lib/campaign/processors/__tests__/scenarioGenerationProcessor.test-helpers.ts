@@ -995,15 +995,19 @@ describe('scenarioGenerationProcessor', () => {
       ).toHaveLength(0);
     });
 
-    it('prefers explicit campaign.combatTeams over derivation', () => {
+    it('gives a force its assigned role and leaves the others on the front line', () => {
       const force = makeLanceForce();
+      const scouts = { ...makeLanceForce(), id: 'force-scouts' };
       const campaign = createMockCampaign({
         currentDate: new Date('2025-01-27'), // Monday
         options: { ...createMockCampaign().options, useAtBScenarios: true },
         combatTeams: [
-          createMockTeam({ forceId: 'explicit-team', role: CombatRole.PATROL }),
+          createMockTeam({ forceId: scouts.id, role: CombatRole.PATROL }),
         ],
-        forces: new Map([[force.id, force]]),
+        forces: new Map([
+          [force.id, force],
+          [scouts.id, scouts],
+        ]),
         missions: new Map([['contract-001', createMockContract()]]),
       });
       const processor = createScenarioGenerationProcessor(
@@ -1012,11 +1016,15 @@ describe('scenarioGenerationProcessor', () => {
 
       const result = processor.process(campaign, campaign.currentDate);
 
-      const generated = result.events.filter(
-        (e) => e.type === 'scenario_generated',
-      );
-      expect(generated).toHaveLength(1);
-      expect(generated[0].data?.teamId).toBe('explicit-team');
+      const contract = result.campaign.missions.get(
+        'contract-001',
+      ) as IContract;
+      expect(
+        contract.battles?.map(({ forceId, role }) => [forceId, role]),
+      ).toEqual([
+        [scouts.id, CombatRole.PATROL],
+        [force.id, CombatRole.FRONTLINE],
+      ]);
     });
   });
 });

@@ -20,12 +20,15 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import {
   selectActiveContract,
   selectBillablePilotCount,
   selectDailyCostProjection,
 } from '@/lib/campaign/campaignCommandSelectors';
+import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
+import { battlesAwaitingAnswer } from '@/lib/campaign/dayWarnings';
 import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -313,8 +316,9 @@ function buildCampaignOperationsSummary(
   forceSnapshot: IForceSnapshotSummary,
   activeContract: IActiveContractSummary,
   finances: IFinancesSummary,
-  pendingBattleCount: number,
+  queuedOutcomes: readonly ICombatOutcome[],
 ): ICampaignOperationsSummary {
+  const pendingBattleCount = queuedOutcomes.length;
   const campaignHref = `/gameplay/campaigns/${campaign.id}`;
   const salvageCount = countOpenSalvageAllocations(campaign);
   const gmEventCount = campaign.gmInterventionEvents?.length ?? 0;
@@ -330,6 +334,26 @@ function buildCampaignOperationsSummary(
       href: `${campaignHref}/gm-ledger`,
       ctaLabel: 'Open GM ledger',
       priority: 'critical',
+    });
+  }
+
+  const waiting = battlesAwaitingAnswer(campaign, queuedOutcomes)
+    .flatMap(({ contract, open }) =>
+      open.map(({ dueOn }) => ({ name: contract.name, dueOn })),
+    )
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  if (waiting.length > 0) {
+    const [{ name, dueOn }] = waiting;
+    items.push({
+      id: 'contract-battle',
+      title: 'Contract Battle Waiting',
+      detail: `${name}: the last day to fight is ${dueOn}${
+        waiting.length === 1 ? '' : ` (${waiting.length} battles open)`
+      }.`,
+      href: `${campaignHref}/missions`,
+      ctaLabel: 'Open Missions',
+      priority:
+        dueOn <= campaignDay(campaign.currentDate) ? 'critical' : 'warning',
     });
   }
 
@@ -491,7 +515,7 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
         forceSnapshot,
         activeContract,
         finances,
-        pendingBattleOutcomes.length,
+        pendingBattleOutcomes,
       ),
     };
     // Campaign identity plus the slices the other cards read. Activity

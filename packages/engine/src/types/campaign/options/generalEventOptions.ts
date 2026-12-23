@@ -115,8 +115,9 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   usePrisonerEvents: {
     key: 'usePrisonerEvents',
     group: OptionGroupId.Events,
-    label: 'Use Prisoner Events',
-    description: 'Whether to use prisoner random events',
+    label: 'Prisoners Of War',
+    description:
+      'Winning a contract battle can take enemy pilots prisoner, with ransom offers and prisoner events.',
     type: 'boolean',
     defaultValue: defaults.usePrisonerEvents,
   },
@@ -131,8 +132,9 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useContractEvents: {
     key: 'useContractEvents',
     group: OptionGroupId.Events,
-    label: 'Use Contract Events',
-    description: 'Whether to use contract random events',
+    label: 'Monthly Contract Events',
+    description:
+      'Each month a contract can bring an extra battle, a change in enemy morale, or a bonus or cut in pay.',
     type: 'boolean',
     defaultValue: defaults.useContractEvents,
   },
