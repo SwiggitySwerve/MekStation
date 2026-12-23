@@ -255,6 +255,7 @@ export function ExportButton({
       );
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [copied]);
 
   // Toggle dropdown

@@ -58,4 +58,5 @@ export function armPodRows(
     }
   }
   if (radius > 0) return cells.map((c) => ({ ...c, radius: radius * 0.98 }));
+  return undefined;
 }

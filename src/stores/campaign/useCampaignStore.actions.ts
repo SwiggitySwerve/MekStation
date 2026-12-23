@@ -293,6 +293,7 @@ function updateCampaignAction(
         }
       });
     }
+    return undefined;
   };
 }
 

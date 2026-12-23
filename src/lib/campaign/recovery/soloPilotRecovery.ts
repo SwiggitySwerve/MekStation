@@ -65,6 +65,7 @@ function recoveryBlocker(
     return 'The medical record has an invalid wound count or recovery time.';
   if (!canReturnToDuty(entry.injuries, 0))
     return 'An injury still needs treatment through the medical system.';
+  return undefined;
 }
 
 /** A stored count, or undefined when the record is missing or invalid. */

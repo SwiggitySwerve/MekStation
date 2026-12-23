@@ -171,11 +171,9 @@ describe('factored minimal equipment-free BLKs and real production controls', ()
 
   test.each(
     ADVANCED_YEAR_CELL_IDS.flatMap((cellId) =>
-      ADVANCED_YEAR_DESIGN_SPECS[cellId].map((design) => [
-        cellId,
-        design.subtype,
-        design,
-      ]),
+      ADVANCED_YEAR_DESIGN_SPECS[cellId].map(
+        (design) => [cellId, design.subtype, design] as const,
+      ),
     ),
   )(
     '%s (%s): equipment-free BLKs parse cleanly, hit exact design tonnage, pass legal controls, and fail overweight control in real assessAerospaceSource',

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import type { UnitHydrationMap } from '../src/simulation/runner/SimulationRunnerState';
+import type { IAssignment } from '../src/types/force';
 import type { IUnitIndexEntry } from '../src/types/unit/UnitIndex';
 
 import { appendManifestEntry } from '../src/replay-library';
@@ -95,6 +96,16 @@ export async function buildSwarmHydration(
   }
 
   return map;
+}
+
+/** The assignment's unit id; a generated force never leaves a slot empty. */
+function requireUnitId(assignment: IAssignment): string {
+  if (assignment.unitId === null) {
+    throw new Error(
+      `Generated force assignment "${assignment.id}" has no unit assigned`,
+    );
+  }
+  return assignment.unitId;
 }
 
 export async function runSwarmMode(
@@ -211,12 +222,13 @@ export async function runSwarmMode(
 
     const participantsA: IParticipant[] = forceA.assignments.map(
       (assignment, idx) => {
-        const unitEntry = catalog.find((e) => e.id === assignment.unitId);
+        const unitId = requireUnitId(assignment);
+        const unitEntry = catalog.find((e) => e.id === unitId);
         const pilot = pilotsA.pilots[idx];
         return {
           sideId: 'player',
-          unitId: assignment.unitId,
-          chassisId: unitEntry?.chassis ?? assignment.unitId,
+          unitId,
+          chassisId: unitEntry?.chassis ?? unitId,
           pilotId: pilot?.id ?? `synth-${i}-a-${idx}`,
           gunnery: pilot?.skills.gunnery ?? 4,
           piloting: pilot?.skills.piloting ?? 5,
@@ -227,12 +239,13 @@ export async function runSwarmMode(
 
     const participantsB: IParticipant[] = forceB.assignments.map(
       (assignment, idx) => {
-        const unitEntry = catalog.find((e) => e.id === assignment.unitId);
+        const unitId = requireUnitId(assignment);
+        const unitEntry = catalog.find((e) => e.id === unitId);
         const pilot = pilotsB.pilots[idx];
         return {
           sideId: 'opfor',
-          unitId: assignment.unitId,
-          chassisId: unitEntry?.chassis ?? assignment.unitId,
+          unitId,
+          chassisId: unitEntry?.chassis ?? unitId,
           pilotId: pilot?.id ?? `synth-${i}-b-${idx}`,
           gunnery: pilot?.skills.gunnery ?? 4,
           piloting: pilot?.skills.piloting ?? 5,

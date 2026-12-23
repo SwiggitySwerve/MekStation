@@ -18,7 +18,7 @@ function writeJson(filePath: string, value: unknown): void {
 function runScript(
   scriptPath: string,
   args: string[] = [],
-  env: NodeJS.ProcessEnv = {},
+  env: Partial<NodeJS.ProcessEnv> = {},
 ) {
   return spawnSync(NODE, [path.resolve(repoRoot, scriptPath), ...args], {
     cwd: repoRoot,

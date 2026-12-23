@@ -155,6 +155,7 @@ export function galleryCutRole(
     cuts.some((c) => c?.section === node.id && c.group === MechPartGroup.Lower)
   )
     return GalleryCutRole.LEG_DETAIL;
+  return undefined;
 }
 
 /** A prepared body may cap the walls of its upper head and side-torso cuts

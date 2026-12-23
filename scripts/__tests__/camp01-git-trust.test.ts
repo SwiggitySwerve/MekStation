@@ -92,7 +92,7 @@ function invoke(request: Record<string, unknown>): Result {
     'calls' in parsed &&
     Array.isArray(parsed.calls)
   )
-    return parsed;
+    return { ...parsed, ok: parsed.ok, calls: parsed.calls };
   throw new TypeError('invalid Git trust harness result');
 }
 

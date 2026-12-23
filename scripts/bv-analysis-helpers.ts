@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { ValidationResult } from './validate-bv-types';
+
 export interface BattleMechIndexEntry {
   id: string;
   path?: string;
@@ -20,37 +22,12 @@ export interface BattleMechUnit {
   tonnage?: number;
   cockpit?: string;
   equipment?: Array<{ id: string; [key: string]: unknown }>;
-  criticalSlots?: Record<string, unknown[]>;
+  criticalSlots?: Record<string, (string | null)[]>;
   [key: string]: unknown;
 }
 
-export interface BvBreakdown {
-  ammoBV?: number;
-  armoredComponentBV?: number;
-  cockpitModifier?: number;
-  defensiveBV?: number;
-  defensiveFactor?: number;
-  defensiveEquipBV?: number;
-  explosivePenalty?: number;
-  halvedWeaponBV?: number;
-  halvedWeaponCount?: number;
-  heatEfficiency?: number;
-  indexBV?: number;
-  jumpMP?: number;
-  issues?: string[];
-  offensiveBV?: number;
-  offEquipBV?: number;
-  offensiveEquipBV?: number;
-  physicalWeaponBV?: number;
-  rawWeaponBV?: number;
-  speedFactor?: number;
-  techBase?: string;
-  unresolvedWeapons?: string[];
-  weightBonus?: number;
-  weaponBV?: number;
-  weaponCount?: number;
-  [key: string]: unknown;
-}
+/** The breakdown validate-bv writes into every calculated row of its report. */
+export type BvBreakdown = NonNullable<ValidationResult['breakdown']>;
 
 export interface BvValidationResult {
   unitId: string;

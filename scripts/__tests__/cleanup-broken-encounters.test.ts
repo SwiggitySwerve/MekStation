@@ -147,7 +147,7 @@ describe('classifyEncounter', () => {
       status: EncounterStatus.Ready,
       playerForce: playerForceRef,
       opForConfig,
-      victoryConditions: [{ type: VictoryConditionType.Annihilation } as never],
+      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
     };
     const result = classifyEncounter(
       valid,
@@ -338,7 +338,7 @@ describe('runCleanup', () => {
         targetBV: 4500,
         pilotSkillTemplate: PilotSkillTemplate.Veteran,
       },
-      victoryConditions: [{ type: VictoryConditionType.Annihilation }],
+      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
     });
 
     const result = await runCleanup({ cwd: testCwd });
@@ -358,6 +358,9 @@ describe('runCleanup', () => {
 
     // Verify per-row classifications
     const byId = new Map(manifest.entries.map((e) => [e.id, e]));
+    expect(byId.get('enc-valid')?.victoryConditions).toEqual([
+      { type: VictoryConditionType.DestroyAll },
+    ]);
     expect(byId.get('enc-abandoned-1')?.classification).toBe('abandoned-empty');
     expect(byId.get('enc-abandoned-2')?.classification).toBe('abandoned-empty');
     expect(byId.get('enc-orphaned-player')?.classification).toBe(
@@ -417,7 +420,7 @@ describe('runCleanup', () => {
         targetBV: 4500,
         pilotSkillTemplate: PilotSkillTemplate.Veteran,
       },
-      victoryConditions: [{ type: VictoryConditionType.Annihilation }],
+      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
     });
 
     // First run deletes the abandoned row

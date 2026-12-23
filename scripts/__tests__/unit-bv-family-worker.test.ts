@@ -15,12 +15,13 @@ it('waits for the owned timed-out process to close before returning failure', as
     pid: 123457,
     kill: jest.fn(),
   });
-  jest
-    .mocked(spawn)
-    .mockImplementation(
-      (exe) =>
-        (exe === 'taskkill' ? killer : child) as ReturnType<typeof spawn>,
-    );
+  jest.mocked(spawn).mockImplementation(
+    (exe) =>
+      // Only the members runCommand touches: events, pid and kill.
+      (exe === 'taskkill' ? killer : child) as unknown as ReturnType<
+        typeof spawn
+      >,
+  );
   let settled = false;
   const result = runCommand('owned-command', [], 10).catch((error) => {
     settled = true;
@@ -32,7 +33,9 @@ it('waits for the owned timed-out process to close before returning failure', as
     expect(settled).toBe(false);
     child.emit('exit', 1, null);
     child.emit('close', 1, null);
-    expect((await result).message).toContain('timed out');
+    expect(await result).toMatchObject({
+      message: expect.stringContaining('timed out'),
+    });
     expect(settled).toBe(true);
   } finally {
     child.emit('exit', 1, null);

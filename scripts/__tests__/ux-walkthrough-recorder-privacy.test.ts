@@ -21,7 +21,7 @@ describe('UX walkthrough recorder privacy ingress', () => {
       true,
     );
     const declaration = source.statements.find(
-      (statement) =>
+      (statement): statement is ts.FunctionDeclaration =>
         ts.isFunctionDeclaration(statement) &&
         statement.name?.text === 'captureCamp01AttestedPng',
     );
