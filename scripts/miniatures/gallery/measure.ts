@@ -123,6 +123,9 @@ interface IMeasureInput extends IStockLoadouts {
   readonly assassinPods?: readonly IAssassinPod[];
   readonly armOptic?: IArmOptic;
   readonly bank?: ICheekBank;
+  /** Where the connection points of a mech are read from, when they are not
+   * the committed ones. The point search tries its proposals this way. */
+  readonly pointsDirectory?: string;
 }
 
 interface IMeasuredLevel {
@@ -610,7 +613,7 @@ export async function measureLevel(
     finalized.sectionCuts ?? [],
   );
   // The mech's measured connection points, then the cut faces its guns cover.
-  const points = readPointsFile(asset.id);
+  const points = readPointsFile(asset.id, input.pointsDirectory);
   if (points)
     checkPointsSurface(points, asset.id, { [level]: surfaceDigest(handed) });
   const table = withCoverPlates(

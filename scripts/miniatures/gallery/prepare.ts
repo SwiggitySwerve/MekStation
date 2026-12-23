@@ -4,6 +4,8 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
 import {
   LEVELS,
   MountLevel,
@@ -81,11 +83,27 @@ function improves(next: readonly string[], previous: readonly string[]) {
   );
 }
 
+/** The bodies one print was measured on, as the guns stand on them. */
+export interface IMeasuredBodies {
+  readonly modelId: string;
+  readonly geometry: IGalleryPrint['geometry'];
+  readonly surfaces: Readonly<Record<MountLevel, readonly IMiniatureSurface[]>>;
+}
+
+/** For tools which go on working with a prepared mech. */
+export interface IPrepareOptions {
+  /** Read the connection points from here instead of the committed files. */
+  readonly pointsDirectory?: string;
+  /** Called for every print which is tried. */
+  readonly onMeasured?: (bodies: IMeasuredBodies) => void;
+}
+
 export async function prepareBody(
   job: IGalleryJob,
   recipes: readonly IRecipe[],
   directory: string,
   views: boolean,
+  options: IPrepareOptions = {},
 ): Promise<ReturnType<typeof withOutcomes>> {
   const { body } = job;
   const { referenceId, variantIds } = body;
@@ -99,7 +117,7 @@ export async function prepareBody(
   let chosen: Attempt | undefined;
   const outcomes = new Map<string, Attempt['fit']>();
   for (const choice of galleryPrints(job, recipes, rosters, directory)) {
-    const attempt = await fitPrint(body, choice, views, directory);
+    const attempt = await fitPrint(body, choice, views, directory, options);
     const { fit } = attempt;
     outcomes.set(choice.asset.id, fit);
     if (!chosen || improves(fit.blocked, chosen.fit.blocked)) chosen = attempt;
@@ -114,6 +132,7 @@ async function fitPrint(
   choice: IGalleryPrint,
   views: boolean,
   directory: string,
+  { pointsDirectory, onMeasured }: IPrepareOptions,
 ) {
   const { referenceId, chassis, tonnage, variantIds } = body;
   const { asset, geometry, stockId, score, considered, stock } = choice;
@@ -140,6 +159,7 @@ async function fitPrint(
     bank: pairedCheekBank(choice),
     retainedRack: pairedRetainedRack(choice),
     assassinPods: pairedAssassinPods(choice),
+    pointsDirectory,
   };
   const high = await withContext(asset.id + ' studio', () =>
     measureLevel(input, MountLevel.Studio, arm?.studio ?? choice.studio),
@@ -152,6 +172,11 @@ async function fitPrint(
       high.record.table.hardpoints,
     ),
   );
+  onMeasured?.({
+    modelId: asset.id,
+    geometry,
+    surfaces: { studio: high.surfaces, board: low.surfaces },
+  });
   const { levels, details } = registerPreviewContacts(
     geometry,
     loadouts,
