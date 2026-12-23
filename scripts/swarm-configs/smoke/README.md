@@ -9,7 +9,7 @@ These are the swarm configs driven by Phase 1 of the playtest (see [playtest/bas
 | pilotSkill | regular, elite                                                      |
 | mapRadius  | 8, 12, 20                                                           |
 
-Biome and AI-tier are **not** in the matrix — `terrainBiome` only supports `"none"` today (other values warn-and-fall-back per swarmConfigSchema.ts), and `aiVariant` is the legacy 4-name enum, not the Wave-2 AITierRegistry. Both are logged as gaps for a future Phase-7-style wave.
+Biome and AI-tier are **not** in the matrix — `terrainBiome` is only recorded with the run and does not change the simulated map, and `aiVariant` is the legacy 4-name enum, not the Wave-2 AITierRegistry. Both are logged as gaps for a future Phase-7-style wave.
 
 ## Running the whole matrix
 
