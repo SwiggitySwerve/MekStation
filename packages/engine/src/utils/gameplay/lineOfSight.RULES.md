@@ -60,7 +60,7 @@ Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`):
 
 ## Visibility and limits
 
-Player previews use [the viewer's known units](../../components/gameplay/fogVisibility.ts).
+Player previews use [the viewer's known units](../../../../../src/components/gameplay/fogVisibility.ts).
 An unseen ship, including a last-known contact, contributes no live footprint.
 The authoritative check uses the full board and may therefore refuse the shot.
 This follows the filtering boundary in `TWGameManager.java:25996–26045`.

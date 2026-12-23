@@ -4,6 +4,7 @@ Use the Next.js Pages Router and existing React, Zustand and TypeScript conventi
 
 - Inspect the branch and worktree before editing. Preserve unrelated changes.
 - Keep routing in `src/pages/` and substantial orchestration in `src/pages-modules/`. Reuse `packages/server/src/pages-modules/api/routeHelpers.ts`. Keep server dependencies out of client bundles. Audit links, callers and tests before changing dynamic routes or response shapes.
+- Code lives in `packages/engine`, `packages/play`, `packages/server` and the web app in `src/`. `packages/README.md` says what each holds and may import.
 - Separate validation types, pure rules and service orchestration. Split by responsibility and preserve public exports. Keep pure Zustand state separate from hooks and preserve store registration and reset behavior.
 - Use concrete enums, type guards and I-prefixed interfaces. Route diagnostics through `packages/engine/src/utils/logger.ts`.
 - Use npm scripts, oxfmt and oxlint. `npm run check:static` runs CI's whole static check list, and `-- --only "<name>"` runs one check. Run `npm run qc:agent-invariants` for architecture checks and `npm run qc:boundaries` for imports between engine, play, server and web. Root Jest excludes browser and desktop tests. Follow `e2e/TESTING_CHECKLIST.md` for browser runs and special projects.
