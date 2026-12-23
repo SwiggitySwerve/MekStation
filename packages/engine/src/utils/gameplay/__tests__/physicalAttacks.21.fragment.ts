@@ -89,7 +89,8 @@ describe('physicalAttacks', () => {
         value: 3,
         source: 'target-class',
       });
-      expect(battleArmor.finalToHit).toBe(6);
+      // Battle armor is infantry too (DfaAttackAction.java:336-343).
+      expect(battleArmor.finalToHit).toBe(9);
       expect(battleArmor.modifiers).toContainEqual({
         name: 'Battle Armor target',
         value: 1,

@@ -25,6 +25,7 @@ export function physicalAttackCircumstances(
   | 'targetProne'
   | 'targetImmobile'
   | 'targetIsAirborne'
+  | 'attackerHasModularArmor'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -35,7 +36,8 @@ export function physicalAttackCircumstances(
       attacker.abilities ?? [],
       attacker.movementThisTurn,
     )?.value ?? 0);
-  if (!target) return { attackerMovementModifier };
+  const attackerHasModularArmor = hasWorkingModularArmor(attacker);
+  if (!target) return { attackerMovementModifier, attackerHasModularArmor };
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
   return {
@@ -50,5 +52,20 @@ export function physicalAttackCircumstances(
       target.isAirborne === true ||
       (target.combatState?.kind === 'aero' &&
         target.combatState.state.airborneState === 'airborne'),
+    attackerHasModularArmor,
   };
+}
+
+/** An undestroyed mount in a location that is still there (Entity.java:14919). */
+function hasWorkingModularArmor(unit: IUnitGameState): boolean {
+  return Object.entries(unit.criticalSlotManifest ?? {}).some(
+    ([location, slots]) =>
+      !unit.destroyedLocations?.includes(location) &&
+      slots.some(
+        (slot) =>
+          !slot.destroyed &&
+          !slot.missing &&
+          /modular\s*armor/i.test(slot.componentName),
+      ),
+  );
 }
