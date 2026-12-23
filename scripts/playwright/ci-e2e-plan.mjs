@@ -68,7 +68,8 @@ export function suitesForDataSpecs(dataSpecs = []) {
           // Whole files, except one whose independent tests take longer than
           // everything else a shard runs.
           splitFiles: ['customizer.spec.ts'],
-          beside: 'gates',
+          // Never beside the gates, which have no retry.
+          beside: 'library-smoke',
           files,
         },
       ]

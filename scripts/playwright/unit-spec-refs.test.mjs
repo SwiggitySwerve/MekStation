@@ -203,15 +203,17 @@ test('the workflow transports the generated JSON to all existing shard invocatio
     matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] },
   });
   assert.equal(jobs.e2e['timeout-minutes'], 15);
-  // The data specs run beside the gates: started before them on their own port,
-  // reported after them, both under the condition that some were selected.
-  const [start, gates, report] = [
-    'Start data- and flow-keyed regression specs',
+  // The data specs run beside the smoke suite, on their own port, and never
+  // beside the gates, which have no retry. Both data steps run under the
+  // condition that some specs were selected.
+  const [gates, start, smoke, report] = [
     'Run seam anchor, customizer and GM ledger regression gates',
+    'Start data- and flow-keyed regression specs',
+    'Run customizer library and tactical-map visual smoke',
     'Run data- and flow-keyed regression specs',
   ].map(at);
-  assert.ok(start > at('Wait for production build'));
-  assert.ok(start < gates && gates < report);
+  assert.ok(gates > at('Wait for production build'));
+  assert.ok(gates < start && start < smoke && smoke < report);
   for (const index of [start, report]) {
     const step = jobs.e2e.steps[index];
     assert.equal(
@@ -232,7 +234,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
     jobs.e2e.steps[start].env.MEKSTATION_E2E_SERVER_COMMAND,
     'node .next/standalone/server.js',
   );
-  const ports = [start, gates].map(
+  const ports = [start, smoke].map(
     (index) => jobs.e2e.steps[index].env.MEKSTATION_E2E_PORT,
   );
   assert.notEqual(ports[0], ports[1], 'two servers need two ports');

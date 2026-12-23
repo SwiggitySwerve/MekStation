@@ -502,7 +502,7 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   );
   assert.equal(data.fileWeights, true);
   assert.equal(data.split ?? 'file', 'file');
-  assert.equal(data.beside, 'gates');
+  assert.equal(data.beside, 'library-smoke');
 
   // Behaviour, not just the fields: two equally heavy gates, library, or smoke
   // tests land on different shards, and a data file weighs its measured file duration.
@@ -525,7 +525,7 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   assert.equal(dataTask.milliseconds, 60_000);
 });
 
-test('data specs share the time of the gates beside them, and only the split file leaves its file whole', () => {
+test('data specs share the time of the smoke suite beside them, and only the split file leaves its file whole', () => {
   const files = ['customizer.spec.ts', 'zz-data.spec.ts'];
   const tests = [...census(), ...rows(files, 8)];
   const timing = seed(tests);
@@ -546,7 +546,7 @@ test('data specs share the time of the gates beside them, and only the split fil
       tasks.find((task) => task.suite === suite)?.milliseconds ?? 0;
     assert.equal(
       milliseconds,
-      Math.max(of('gates'), of('data')) + of('library-smoke'),
+      of('gates') + Math.max(of('library-smoke'), of('data')),
     );
   }
 });
@@ -671,7 +671,7 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   // Every test here is weighed, so each plan's unknownKeys is [].
   assert.equal(
     crypto.createHash('sha256').update(JSON.stringify(plans)).digest('hex'),
-    'de5b58731574cd70a49c7557922fcf78d57cbe7b23f491226af015a5a2cd7e40',
+    '2c3a81ff80ab67e21a40ab2cb6e0e5453d2b461c32241f2211c2208a48fb47ff',
   );
 });
 

@@ -20,7 +20,7 @@ PR Checks uses eight shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
 split by test, with one worker for gates and four for library-smoke. Data
 and shared-flow specs stay together by file on one worker, except a file listed
-in the suite's `splitFiles`. They run beside the gates on their own server, so
+in the suite's `splitFiles`. They run beside library-smoke on their own server, so
 the planner counts only the longer of the two.
 
 Before execution, the runner verifies its generated native `--test-list` against
@@ -28,7 +28,7 @@ Playwright's actual selection. After execution it verifies the JSON report
 against the same plan. The original gate retries remain zero with retained
 failure traces; the library-smoke suite (the customizer library and the
 tactical-map smoke in one 4-worker run) retains its configured retries. The
-gate and data suites run before it.
+gate suite runs before it, and the data suite beside it.
 
 CI uploads each shard's plan and JSON reports for three days. Refresh weights
 from downloaded reports, then review and format the generated JSON:
