@@ -97,12 +97,11 @@ const LOCATIONS = [
  * a state is allowed over its figure. Intact, every model is closed except for
  * 13 edges of the Catapult K3. A loss of two locations is named with `+`.
  *
- * In 16 of these states the figure is all the rim the cut makes: no cap
+ * In 11 of these states the figure is all the rim the cut makes: no cap
  * closes any of it today, so this test cannot see capping lost there. They
  * are the arm losses of the Panther and its mount (each arm, and both), the
- * right hand of the Catapult C3, and on the Atlas the head, the left upper
- * arm, both forearms, both hands, the right shin, the left arm, and the head
- * with the left torso.
+ * right hand of the Catapult C3, and on the Atlas the head, both forearms,
+ * and the head with the left torso.
  *
  * Open app defect: a Panther that loses an arm shows that opening on the
  * board.
@@ -128,48 +127,36 @@ const OPEN_TODAY: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   'trial-wasp-srm': { 'left-torso': 12.87 },
   'trial-wasp-wsp-1w': { 'left-torso': 12.87 },
   'catapult-cplt-c3': {
-    'right-torso': 60.39,
     'right-upper-arm': 21.31,
     'left-forearm': 73.46,
     'right-forearm': 98.03,
     'left-hand': 45.39,
     'right-hand': 103.37,
     'left-thigh': 45.81,
-    right_torso: 60.39,
     left_arm: 59.73,
     right_arm: 81.84,
     left_leg: 32.57,
     'left_arm+right_arm': 141.56,
-    'left_torso+right_torso': 60.39,
   },
   'catapult-cplt-k3': {
-    head: 2.55,
-    'left-torso': 68.44,
     'left-forearm': 52.92,
     'right-forearm': 64.74,
     'left-hand': 38.82,
     'right-hand': 48.98,
     'left-thigh': 41.78,
-    left_torso: 68.44,
     left_arm: 23.9,
     right_arm: 35.96,
     'left_arm+right_arm': 59.86,
-    'left_torso+right_torso': 68.44,
-    'head+left_torso': 70.99,
   },
   'atlas-r3': {
     head: 88.61,
-    'left-upper-arm': 56.94,
     'left-forearm': 26.75,
     'right-forearm': 40.23,
-    'left-hand': 33.11,
-    'right-hand': 33.01,
     'right-thigh': 37.66,
-    'right-shin': 32.86,
-    left_arm: 51.67,
+    left_arm: 22.43,
     right_arm: 35.45,
     right_leg: 36.28,
-    'left_arm+right_arm': 87.11,
+    'left_arm+right_arm': 57.88,
     // More than the two losses open apart: the head alone opens 88.61.
     'head+left_torso': 127.76,
   },
