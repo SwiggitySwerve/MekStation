@@ -65,6 +65,7 @@ import {
   hasViewerDeliveryStore,
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import {
   getJournalAuthorityAdmissionRefusal,
   isJournalAuthorityBaselineStore,
@@ -266,8 +267,8 @@ export class ServerMatchHost {
   private readonly journalOpponentUnits: readonly IAdaptedUnit[];
   /**
    * Wave 3b: cache of `playerId -> IPlayerRef` so OccupySeat intents
-   * can resolve a display name. Populated by `registerPlayerRef` (called
-   * from the WS upgrade handler on SessionJoin and from tests).
+   * can resolve a display name. `admitSocket` fills it from the name the
+   * player signed in with.
    */
   private readonly playerRefs = new Map<string, IPlayerRef>();
 
@@ -907,6 +908,9 @@ export class ServerMatchHost {
         this.lifecycle.detach(socket);
         return null;
       }
+      const profile =
+        await getDefaultPlayerStore().getProfile(verifiedPlayerId);
+      if (profile) this.registerPlayerRef(profile);
       if (!deferAttachment) this.attachSocket(socket, verifiedPlayerId);
       if (connectionKey != null)
         this.intentConnections.set(connectionKey, socket);
@@ -2042,14 +2046,9 @@ export class ServerMatchHost {
   // Wave 3b — lobby intent handlers
   // ---------------------------------------------------------------------------
 
-  /**
-   * Public test hook so the integration suite can simulate "host joined
-   * via WS and registered a player ref" without standing up the whole
-   * REST + auth path. Production wiring sets the ref on first
-   * SessionJoin so subsequent OccupySeat intents have a name to use.
-   */
-  registerPlayerRef = (ref: IPlayerRef): void =>
-    void this.playerRefs.set(ref.playerId, ref);
+  /** Remember a player's name for the seat they take. */
+  registerPlayerRef = ({ playerId, displayName }: IPlayerRef): void =>
+    void this.playerRefs.set(playerId, { playerId, displayName });
 
   /**
    * Top-level lobby intent dispatcher. Loads the current meta, routes

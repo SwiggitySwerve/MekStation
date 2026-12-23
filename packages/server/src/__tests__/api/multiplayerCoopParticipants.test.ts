@@ -15,7 +15,11 @@ import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaig
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
+import tokenHandler from '@/pages/api/multiplayer/auth/token';
 import handler from '@/pages/api/multiplayer/matches/[id]/participants';
+import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { IdentityRepository } from '@/services/vault/IdentityRepository';
+import { createIdentity } from '@/services/vault/IdentityService';
 import { LocalSeatCredentialRepository } from '@/services/vault/LocalSeatCredentialRepository';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -155,6 +159,41 @@ it('lists the session members with their seat names, for the host only', async (
   expect((await list(entry.matchId, guest)).status).toBe(404);
   expect((await list(entry.matchId)).status).toBe(401);
   expect((await list('no-such-session', host)).status).toBe(404);
+});
+
+it('names a member after the identity they signed in with', async () => {
+  const { entry, host, guest } = fixture;
+  const identities = new IdentityRepository();
+  const identity = await createIdentity('Alex', 'a-long-password');
+  await identities.save(identity);
+  await identities.setActive(identity.id);
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'POST',
+    headers: { host: '127.0.0.1:3639' },
+  });
+  req.body = { password: 'a-long-password' };
+  await tokenHandler(req, res);
+  expect(res.statusCode).toBe(200);
+  const { playerId } = res._getJSONData() as { playerId: string };
+  bindCampaignSessionParticipant({
+    campaignId: entry.campaignId,
+    sessionId: entry.matchId,
+    participantId: playerId,
+    seat: 'player',
+    boundAt: nowIso(),
+  });
+
+  const { body } = await list(entry.matchId, host);
+  const named = (
+    body as {
+      participants: { participantId: string; displayName: string | null }[];
+    }
+  ).participants.map((member) => [member.participantId, member.displayName]);
+  expect(Object.fromEntries(named)).toEqual({
+    [host.playerId]: null,
+    [guest.playerId]: null,
+    [playerId]: 'Alex',
+  });
 });
 
 it('removes a player from the session and its battle, until the session is hosted anew', async () => {
