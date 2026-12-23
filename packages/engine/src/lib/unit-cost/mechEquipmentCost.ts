@@ -7,6 +7,10 @@ import { resolveUnitChassisTechBase } from '@/types/construction/TechBaseConfigu
  */
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import {
+  calculatePhysicalWeaponWeight,
+  PhysicalWeaponType,
+} from '@/types/equipment/PhysicalWeaponTypes';
 import { isNonExplosiveAmmo } from '@/utils/construction/battleValueExplosivePenalties';
 import {
   getEquipmentCritEntries,
@@ -86,8 +90,8 @@ const VARIABLE_PRICES: ReadonlyArray<
     /^cltargetingcomputer$/,
     ({ aimedTons }) => 10_000 * targetingComputerTonnage(aimedTons, true),
   ],
-  [/^hatchet$/, ({ unit }) => Math.ceil(unit.tonnage / 15) * 5_000],
-  [/^sword$/, ({ unit }) => (Math.ceil(unit.tonnage / 10) / 2) * 10_000],
+  [/^hatchet$/, ({ unit }) => weaponTons('HATCHET', unit) * 5_000],
+  [/^sword$/, ({ unit }) => weaponTons('SWORD', unit) * 10_000],
   [
     /^retractableblade$/,
     ({ unit }) => (1 + Math.ceil(unit.tonnage / 20)) * 10_000,
@@ -95,7 +99,7 @@ const VARIABLE_PRICES: ReadonlyArray<
   [/^(is)?lance$/, ({ unit }) => Math.ceil(unit.tonnage * 150)],
   [/^spikes$/, ({ unit }) => Math.ceil(unit.tonnage * 50)],
   [/^(is)?claw$/, ({ unit }) => Math.ceil(unit.tonnage * 200)],
-  [/^talons$/, ({ unit }) => Math.ceil(unit.tonnage / 15) * 300],
+  [/^talons$/, ({ unit }) => weaponTons('TALONS', unit) * 300],
   [
     /^(is)?aes$/,
     ({ unit, location }) =>
@@ -119,6 +123,14 @@ const VARIABLE_PRICES: ReadonlyArray<
             : 50_000,
   ],
 ];
+
+/** What a physical weapon weighs on this unit; several are priced by the ton. */
+function weaponTons(
+  type: keyof typeof PhysicalWeaponType,
+  unit: IMechCostUnit,
+): number {
+  return calculatePhysicalWeaponWeight(PhysicalWeaponType[type], unit.tonnage);
+}
 
 function mascPrice(unit: IMechCostUnit, divisor: number): number {
   return (
