@@ -51,7 +51,8 @@ function getArg(name) {
   return arg ? arg.slice(prefix.length) : null;
 }
 
-const defaultPort = avoidReservedPort(3700 + (process.pid % 1000));
+// 4200-4999 holds no port that fetch refuses to call; 4045 and 4190 are below it.
+const defaultPort = avoidReservedPort(4200 + (process.pid % 800));
 const port = assertPortNotReserved(
   Number.parseInt(process.env.PORT ?? String(defaultPort), 10),
   'PORT',
