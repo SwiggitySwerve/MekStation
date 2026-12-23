@@ -316,6 +316,9 @@ const ammoConstructionInitSchema = z
     damagePerRound: finiteNumber,
     isExplosive: z.boolean(),
     weaponId: z.string().optional(),
+    munition: z
+      .enum(['artemis-capable', 'artemis-v-capable', 'narc-capable'])
+      .optional(),
   })
   .strict();
 

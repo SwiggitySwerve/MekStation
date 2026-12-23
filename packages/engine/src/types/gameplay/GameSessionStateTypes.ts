@@ -136,6 +136,8 @@ export interface IAmmoSlotState {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The guidance its missiles take. Absent on every other round. */
+  readonly munition?: import('./AmmoTypes').GuidedMunition;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';

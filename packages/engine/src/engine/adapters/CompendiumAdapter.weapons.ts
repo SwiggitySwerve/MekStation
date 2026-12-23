@@ -56,6 +56,7 @@ export function ammoConstructionFromState(
       1,
     isExplosive: bin.isExplosive,
     ...(bin.weaponId !== undefined ? { weaponId: bin.weaponId } : {}),
+    ...(bin.munition ? { munition: bin.munition } : {}),
   }));
 }
 

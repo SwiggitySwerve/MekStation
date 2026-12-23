@@ -1,4 +1,5 @@
 import type { IGameState, IINarcPodState } from '@/types/gameplay';
+import type { GuidedMunition } from '@/types/gameplay/AmmoTypes';
 
 import {
   getECMProtectedFlag,
@@ -58,6 +59,7 @@ export function missileShotContext(
   targetId: string,
   attackRoll: number,
   toHitNumber: number,
+  ammoBinId?: string,
 ): IMissileShotContext {
   const attacker = state.units[attackerId];
   const target = state.units[targetId];
@@ -81,6 +83,8 @@ export function missileShotContext(
     ew,
   ).ecmDisrupted;
   return {
+    ammoBinId,
+    munition: ammoBinId ? attacker.ammoState?.[ammoBinId]?.munition : undefined,
     attackerTeamId: attacker.side,
     targetNarcedBy: target.narcedBy,
     targetINarcedBy: iNarcHomingTeams(target),
@@ -115,6 +119,7 @@ export interface IMissileShotContext {
   readonly toHitNumber?: number;
   readonly clusterHitterSPA?: boolean;
   readonly ammoBinId?: string;
+  readonly munition?: GuidedMunition;
 }
 
 export function missileHitModifier(
@@ -123,14 +128,18 @@ export function missileHitModifier(
   context?: IMissileShotContext,
   sandblaster = 0,
 ): number {
-  // Hydrated bin ids end with the catalog ammo id (UnitHydrationAmmo).
-  // Legacy opaque bins carry no variant. Retain their hydrated eligibility.
-  const ammo = context?.ammoBinId?.toLowerCase();
+  // A bin says which guidance its rounds take. Bins of older battles carry it
+  // in their id, if at all; an opaque id keeps every bonus of its launcher.
+  const id = context?.ammoBinId?.toLowerCase();
   const known =
-    ammo !== undefined && /(?:^|-)ammo-(?:lrm|srm|mml|mrm|atm)-/.test(ammo);
-  const artemisIV = !known || ammo.includes('artemis-capable');
-  const artemisV = !known || ammo.includes('artemis-v-capable');
-  const narcCapable = !known || ammo.includes('narc-capable');
+    context?.munition !== undefined ||
+    (id !== undefined &&
+      /(?:^|-)ammo-(?:lrm|srm|mml|mrm|atm|[ls]rtorpedo)-/.test(id));
+  const takes = (munition: GuidedMunition): boolean =>
+    !known || context?.munition === munition || id?.includes(munition) === true;
+  const artemisIV = takes('artemis-capable');
+  const artemisV = takes('artemis-v-capable');
+  const narcCapable = takes('narc-capable');
   const targetNarcedBy = context?.targetNarcedBy ?? [];
   const targetINarcedBy = context?.targetINarcedBy ?? [];
   const attackerTeamId = context?.attackerTeamId;

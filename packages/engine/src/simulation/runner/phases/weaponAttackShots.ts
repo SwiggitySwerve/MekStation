@@ -224,8 +224,8 @@ export function runWeaponAttackShots(options: {
       targetId,
       attackRoll,
       declaredAttack.toHitNumber,
+      bin?.binId,
     ),
-    ammoBinId: bin?.binId,
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
