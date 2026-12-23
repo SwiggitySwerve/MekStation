@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useLayoutEffect, useRef } from 'react';
+import React, { Fragment, useMemo, type RefObject } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -12,6 +12,7 @@ import {
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { CheckIcon, SpinnerIcon } from './dialogPresentation';
+import { rowsWithWidestTexts, useLibraryRowGroups } from './libraryRowGroups';
 
 export type UnitSource = 'all' | 'canonical' | 'custom';
 
@@ -38,6 +39,13 @@ function getFamilyLabel(unit: UnitWithSource) {
   return UNIT_FAMILY_LABELS[unit.family ?? 'battlemechs'];
 }
 
+function getMassLabel(unit: UnitWithSource) {
+  return formatNativeUnitMass(unit.tonnage, {
+    kilogramStandard: usesSmallSupportKilogramReadout(unit),
+    tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
+  });
+}
+
 function getTechLabel(techBase: UnitWithSource['techBase']) {
   if (techBase === TechBase.INNER_SPHERE) return 'IS';
   if (techBase === TechBase.CLAN) return 'Clan';
@@ -49,12 +57,15 @@ export function UnitTableState({
   filteredUnits,
   handleDoubleClick,
   isLoading,
+  listRef,
   selectedUnit,
   setSelectedUnit,
 }: {
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
   isLoading: boolean;
+  /** The element that scrolls the table. */
+  listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }): React.ReactElement {
@@ -75,6 +86,7 @@ export function UnitTableState({
     <UnitTable
       filteredUnits={filteredUnits}
       handleDoubleClick={handleDoubleClick}
+      listRef={listRef}
       selectedUnit={selectedUnit}
       setSelectedUnit={setSelectedUnit}
     />
@@ -98,36 +110,55 @@ function NoUnitsFound() {
   );
 }
 
+/** The cell texts whose length differs from unit to unit. */
+const COLUMN_TEXTS: readonly ((unit: UnitWithSource) => string)[] = [
+  (unit) => unit.chassis,
+  (unit) => unit.variant,
+  getFamilyLabel,
+  getMassLabel,
+  (unit) => unit.role ?? '',
+  (unit) => unit.era ?? '',
+];
+
 function UnitTable({
   filteredUnits,
   handleDoubleClick,
+  listRef,
   selectedUnit,
   setSelectedUnit,
 }: {
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
+  listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }) {
-  // Rows get handlers that never change, so choosing a unit re-renders only
-  // the rows whose selection changed.
-  const handlers = useRef({ handleDoubleClick, setSelectedUnit });
-  useLayoutEffect(() => {
-    handlers.current = { handleDoubleClick, setSelectedUnit };
-  });
-  const openRow = useCallback(
-    (unit: UnitWithSource) => handlers.current.handleDoubleClick(unit),
-    [],
+  const { bodyRef, groups, rowHeight } = useLibraryRowGroups(
+    filteredUnits,
+    listRef,
   );
-  const selectRow = useCallback(
-    (unit: UnitWithSource) => handlers.current.setSelectedUnit(unit),
-    [],
+  const hasStandIns = groups.some((group) => !group.isBuilt);
+  const widestUnits = useMemo(
+    () => (hasStandIns ? rowsWithWidestTexts(filteredUnits, COLUMN_TEXTS) : []),
+    [filteredUnits, hasStandIns],
+  );
+
+  const row = (unit: UnitWithSource, position?: number) => (
+    <UnitTableRow
+      key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
+      onDoubleClick={handleDoubleClick}
+      position={position}
+      selectedUnit={selectedUnit}
+      setSelectedUnit={setSelectedUnit}
+      unit={unit}
+    />
   );
 
   return (
     <table
       role="table"
       aria-label="Available units"
+      aria-rowcount={filteredUnits.length + 1}
       className={`${cs.dialog.table} block sm:table`}
     >
       <thead
@@ -150,19 +181,37 @@ function UnitTable({
         </tr>
       </thead>
       <tbody
+        ref={bodyRef}
         role="rowgroup"
         className={`${cs.dialog.tableBody} block sm:table-row-group`}
       >
-        {filteredUnits.map((unit) => (
-          <UnitTableRow
-            key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
-            isSelected={isSameLibraryUnit(unit, selectedUnit)}
-            onDoubleClick={openRow}
-            setSelectedUnit={selectRow}
-            unit={unit}
-          />
-        ))}
+        {groups.map((group) =>
+          group.isBuilt ? (
+            <Fragment key={group.index}>
+              {group.rows.map((unit, index) => row(unit, group.start + index))}
+            </Fragment>
+          ) : (
+            <tr
+              key={group.index}
+              aria-hidden="true"
+              data-row-group={group.index}
+              className="block sm:table-row"
+              style={{ height: rowHeight * group.rows.length }}
+            />
+          ),
+        )}
       </tbody>
+      {/* Every row takes part in the column widths. Until all are built, the
+          widest ones stand here with no height, so no column moves while the
+          list scrolls. Phones have no columns. */}
+      {hasStandIns && (
+        <tbody
+          aria-hidden="true"
+          className="collapse hidden sm:table-row-group"
+        >
+          {widestUnits.map((unit) => row(unit))}
+        </tbody>
+      )}
     </table>
   );
 }
@@ -175,20 +224,26 @@ function UnitTable({
 const SELECTED_ROW_BAR =
   'max-sm:shadow-[inset_3px_0_0_var(--accent-primary)] sm:[&>td:first-child]:shadow-[inset_3px_0_0_var(--accent-primary)]';
 
-const UnitTableRow = memo(function UnitTableRow({
-  isSelected,
+function UnitTableRow({
   onDoubleClick,
+  position,
+  selectedUnit,
   setSelectedUnit,
   unit,
 }: {
-  isSelected: boolean;
   onDoubleClick: (unit: UnitWithSource) => void;
+  /** Place in the whole list; the header is row 1. */
+  position?: number;
+  selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
   unit: UnitWithSource;
 }) {
+  const isSelected = isSameLibraryUnit(unit, selectedUnit);
+
   return (
     <tr
       role="row"
+      aria-rowindex={position === undefined ? undefined : position + 2}
       tabIndex={0}
       aria-selected={isSelected}
       onClick={() => setSelectedUnit(unit)}
@@ -224,10 +279,7 @@ const UnitTableRow = memo(function UnitTableRow({
         role="cell"
         className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1.5 sm:text-right sm:text-sm"
       >
-        {formatNativeUnitMass(unit.tonnage, {
-          kilogramStandard: usesSmallSupportKilogramReadout(unit),
-          tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
-        })}
+        {getMassLabel(unit)}
         <span className="sm:hidden">
           {` · ${getFamilyLabel(unit)}`}
           {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit.techBase)}
@@ -251,7 +303,7 @@ const UnitTableRow = memo(function UnitTableRow({
       </td>
     </tr>
   );
-});
+}
 
 function UnitVariantLabel({ unit }: { unit: UnitWithSource }) {
   return (

@@ -13,7 +13,6 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
-  useDeferredValue,
   useId,
   useRef,
 } from 'react';
@@ -194,21 +193,24 @@ export function UnitLoadDialog({
     [canonicalUnits, customUnits],
   );
 
-  // The search box repaints first; the long list follows, and a newer
-  // keystroke replaces a list update that has not finished.
-  const listQuery = useDeferredValue(searchQuery);
   const filteredUnits = useMemo(
     () =>
       libraryUnits.filter(
         (unit) =>
           (sourceFilter === 'all' || unit.source === sourceFilter) &&
           matchesFilters(unit, {
-            searchQuery: listQuery,
+            searchQuery,
             techBaseFilter,
             weightClassFilter,
           }),
       ),
-    [libraryUnits, listQuery, techBaseFilter, weightClassFilter, sourceFilter],
+    [
+      libraryUnits,
+      searchQuery,
+      techBaseFilter,
+      weightClassFilter,
+      sourceFilter,
+    ],
   );
 
   useEffect(() => {
@@ -370,6 +372,7 @@ export function UnitLoadDialog({
               filteredUnits={filteredUnits}
               handleDoubleClick={handleDoubleClick}
               isLoading={isLoading}
+              listRef={listRef}
               selectedUnit={selectedUnit}
               setSelectedUnit={handleSelection}
             />
