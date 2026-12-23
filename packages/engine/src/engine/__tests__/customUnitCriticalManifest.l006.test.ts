@@ -77,6 +77,16 @@ describe('L0-06 engine crit slots follow the engine type', () => {
     expect(slots(manifest, 'left_torso', 'ammo')).toEqual([0, 1]);
   });
 
+  it('knows the engine of a custom mech with nothing in its slots yet', () => {
+    const manifest = hydrateCriticalSlotManifestFromFullUnit({
+      ...savedHunchback(),
+      criticalSlots: {},
+    } as unknown as IFullUnit);
+    expect(slots(manifest, 'center_torso')).toEqual([0, 1, 2, 7, 8, 9]);
+    expect(slots(manifest, 'left_torso')).toEqual([]);
+    expect(slots(manifest, 'right_torso')).toEqual([]);
+  });
+
   it('seeds the real manifest into the interactive GameCreated unit', () => {
     const adapted = adaptUnitFromData(savedHunchback(), {
       side: GameSide.Player,

@@ -178,6 +178,7 @@ describe('weaponOptions', () => {
     const adjacent = withUnit(battle.session, playerId, {
       position: { q: enemy.q, r: enemy.r - 1 },
       facing: Facing.South,
+      secondaryFacing: Facing.South,
     });
     const options = forecast(adjacent);
     expect(notes(options)).toEqual({

@@ -83,13 +83,13 @@ async function buildStates(mode: SoloMode): Promise<IStates> {
     openArchive(file);
     return target;
   };
-  const prepare = (commandId: string) => {
+  const prepare = (commandId: string, unitId: string) => {
     const desk = soloOperationDesk(access);
     return prepareSoloOperation(access, {
       ...operationSettings,
       commandId,
       turnLimit: 2,
-      rosterUnitIds: ['alpha'],
+      rosterUnitIds: [unitId],
       expected: desk.head,
       offerId: desk.offers[0].id,
       forceId: desk.forces[0].id,
@@ -98,7 +98,7 @@ async function buildStates(mode: SoloMode): Promise<IStates> {
   try {
     openArchive(file);
     enrollArchive(access, mode, 13);
-    const request = prepare(LAUNCH);
+    const request = prepare(LAUNCH, 'alpha');
     const prepared = keep('prepared');
     const battle = await launchSoloOperation(access, request);
     const matchId = battle.session.id;
@@ -107,7 +107,8 @@ async function buildStates(mode: SoloMode): Promise<IStates> {
     const completed = keep('completed');
     applySoloBattle(access, matchId);
     const settled = keep('settled');
-    prepare(WITHDRAWN);
+    // Bravo: alpha's pilot may come out of the battle wounded.
+    prepare(WITHDRAWN, 'bravo');
     cancelSoloOperation(access, WITHDRAWN);
     const cancelled = keep('cancelled');
     return {
@@ -419,7 +420,7 @@ describe.each(['snapshot', 'journal'] as const)(
           ...operationSettings,
           commandId: 'review-next',
           turnLimit: 2,
-          rosterUnitIds: ['alpha'],
+          rosterUnitIds: ['bravo'],
           expected: desk.head,
           offerId: desk.offers[0]?.id ?? 'no-offer',
           forceId: desk.forces[0].id,

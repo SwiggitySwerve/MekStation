@@ -40,6 +40,14 @@ describe('test groups a pull request leaves to main', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    'jest.setup.js',
+    'config/jest/lazy-swc-transform.js',
+    'package.json',
+  ])('defers nothing when %s changes', (file) => {
+    expect(deferred.deferredGroups([file])).toEqual([]);
+  });
+
   it('keeps the tooling tests that check product source', () => {
     const isDeferred = deferred.deferredMatcher('all');
     expect(
@@ -54,7 +62,9 @@ describe('test groups a pull request leaves to main', () => {
   it.each(Object.entries(deferred.GROUPS))(
     'brings %s back when one of its tests changes',
     (name, { tests }) => {
-      const own = testFiles.find((file) => tests.some((p) => p.test(file)));
+      const own = testFiles.find((file) =>
+        tests.some((p) => p.test(srcPath(file))),
+      );
       expect(own).toBeDefined();
       expect(deferred.deferredGroups([own!])).not.toContain(name);
     },

@@ -93,8 +93,10 @@ const HAND_PAIRS: readonly (readonly [string, string])[] = [
 describe('missile rack identification owner', () => {
   const isRocket = ([, name]: readonly [string, string]): boolean =>
     /rocket launcher \d/i.test(name);
+  // The copies took this torpedo launcher for an SRM by its id alone; a
+  // weapon's type now comes from its own name (#3754).
   const pairs = [...CATALOG_PAIRS, ...HAND_PAIRS].filter(
-    (pair) => !isRocket(pair),
+    (pair) => !isRocket(pair) && pair[0] !== 'srmt1os',
   );
 
   it('covers the whole catalog plus the hand-picked edge cases', () => {

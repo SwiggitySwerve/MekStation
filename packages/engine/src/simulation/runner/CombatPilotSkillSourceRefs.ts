@@ -119,7 +119,7 @@ const MEKSTATION_PSR_EVENT_STAMPING_SOURCE_REFS = [
 const MEKSTATION_STAND_UP_PILOTING_SOURCE_REFS = [
   mekstationRef(
     'MekStation resolveRunnerStandUpAttempt resolves prone stand-up attempts with unit piloting, component damage, quirks, and abilities.',
-    'packages/engine/src/simulation/runner/phases/movementStandUp.ts#L128-L221',
+    'packages/engine/src/simulation/runner/phases/movementStandUp.ts#L125-L216',
   ),
   mekstationRef(
     'MekStation attemptStandUp computes the interactive stand-up target number from piloting plus gyro, leg, trigger, quirk, and SPA modifiers.',

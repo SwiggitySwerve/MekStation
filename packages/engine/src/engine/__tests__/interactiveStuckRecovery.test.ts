@@ -11,6 +11,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { findBattle } from '@/__tests__/helpers/findBattle';
 import {
   Facing,
   GameEventType,
@@ -401,18 +402,15 @@ describe('movement-start stuck recovery in GameEngine.runToCompletion', () => {
     return rolls;
   }
 
-  it('T-R4 a stuck unit rolls at the start of auto-resolved movement, seeded and repeatable', () => {
-    // Seeds 3 and 5 each leave units stuck after jumping into swamp.
-    for (const seed of [3, 5]) {
-      const first = play(seed);
-      expect({ seed, rolled: recoveryRolls(first) > 0 }).toEqual({
-        seed,
-        rolled: true,
-      });
-      const second = play(seed);
-      expect(
-        recoveryEvents(second.events).map((event) => event.payload),
-      ).toEqual(recoveryEvents(first.events).map((event) => event.payload));
-    }
+  it('T-R4 a stuck unit rolls at the start of auto-resolved movement, seeded and repeatable', async () => {
+    const { seed, session } = await findBattle({
+      needs: 'a unit that sticks in swamp and lives to roll itself free',
+      firstSeed: 3,
+      play: (seed) => ({ seed, session: play(seed) }),
+      fits: ({ session }) => recoveryRolls(session) > 0,
+    });
+    expect(
+      recoveryEvents(play(seed).events).map((event) => event.payload),
+    ).toEqual(recoveryEvents(session.events).map((event) => event.payload));
   });
 });

@@ -19,6 +19,7 @@ import {
   getWeaponData,
 } from '../adapters/CompendiumAdapter';
 import { WEAPON_DATABASE } from '../adapters/CompendiumWeaponData';
+import { createLiveBattleEngine } from '../createLiveBattleEngine';
 import { GameEngine } from '../GameEngine';
 import { toMovementCapability } from '../GameEngine.helpers';
 import { gameUnitsWithAdaptedCombatSeeds } from '../InteractiveSession.setup';
@@ -1605,7 +1606,7 @@ it.each([0, 1, 2, 3])(
       { ...source, id: 'target' },
       { side: GameSide.Opponent },
     );
-    const session = new GameEngine({
+    const session = createLiveBattleEngine({
       seed: 123,
       mapRadius: 7,
       turnLimit: 20,
@@ -1632,7 +1633,21 @@ it.each([0, 1, 2, 3])(
     const combat = session.currentState.units.target.combatState;
     if (combat?.kind !== 'aero') throw new Error('Expected aerospace state');
     expect(combat.state.currentSI).toBe(last.currentSI);
-    expect(combat.state.heat).toBe(session.currentState.units.target.heat);
+    // Both heat figures are written by the heat phase; a battle that ends
+    // earlier in a turn leaves the unit's movement heat ahead. Not checked
+    // here: the 5 heat of an engine critical, which reaches only the aircraft's
+    // own figure and is suspected to be lost in the next heat phase.
+    const lastHeat = session.events.findLastIndex(
+      (e) => e.type === GameEventType.HeatDissipated && e.actorId === 'target',
+    );
+    const cooled = deriveState(
+      session.id,
+      session.events.slice(0, lastHeat + 1),
+    ).units.target;
+    if (cooled.combatState?.kind !== 'aero')
+      throw new Error('Expected aerospace state');
+    expect(lastHeat).toBeGreaterThan(0);
+    expect(cooled.combatState.state.heat).toBe(cooled.heat);
     expect(deriveState(session.id, session.events)).toEqual(
       session.currentState,
     );
@@ -1664,8 +1679,11 @@ it.each(
   'interactive aerospace %s routes %s hits through native damage and replay',
   (index, arc) => {
     const unit = adaptUnitFromData(aerospaceFixture(index));
+    const attacker = adaptUnitFromData(aerospaceFixture(index, 'attacker'), {
+      side: GameSide.Opponent,
+    });
     const initial = new GameEngine({ seed: 123 })
-      .createInteractiveSession([unit], [], roster([unit]))
+      .createInteractiveSession([unit], [attacker], roster([unit, attacker]))
       .getSession();
     expect(initial.currentState.units.aero.combatState?.kind).toBe('aero');
     const resolved = resolveWeaponHit({

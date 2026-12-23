@@ -10,6 +10,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type {
+  IDamageAppliedPayload,
   IGameCreatedPayload,
   IGameSession,
   IGameState,
@@ -23,7 +24,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
@@ -42,6 +43,19 @@ const seededAt = (index: number): IGameState =>
     battle.session.events[0],
     ...finished.events.slice(1, index + 1),
   ]);
+/**
+ * The last hit that cost armor or structure. Without it, the unit keeps what
+ * the final state lost; a hit on a location already gone changes nothing.
+ */
+const lastDamageEvent = finished.events.findLastIndex((event, index) => {
+  if (event.type !== GameEventType.DamageApplied) return false;
+  const { unitId } = event.payload as IDamageAppliedPayload;
+  const [before, after] = [index - 1, index].map((at) => {
+    const { armor, structure } = seededAt(at).units[unitId];
+    return JSON.stringify([armor, structure]);
+  });
+  return before !== after;
+});
 
 /** The same check a JSON transport would see: no stamps, no undefineds. */
 const overWire = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -348,7 +362,9 @@ describe('solo replay from the verified opening state', () => {
       () => [
         {
           ...finished,
-          events: finished.events.filter((_, index) => index !== total - 3),
+          events: finished.events.filter(
+            (_, index) => index !== lastDamageEvent,
+          ),
         },
         openingState,
       ],

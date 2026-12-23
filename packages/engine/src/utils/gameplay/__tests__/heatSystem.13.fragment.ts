@@ -11,6 +11,7 @@ import {
   getPilotHeatDamage,
   getMaxTechPilotHeatDamageAvoidTN,
 } from '@/constants/heat';
+import { EngineType } from '@/types/construction/EngineType';
 import {
   GameEventType,
   GamePhase,
@@ -31,6 +32,7 @@ import {
   IHeatPayload,
   PSRTrigger,
 } from '@/types/gameplay';
+import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
 
 import {
   createGameSession,
@@ -300,6 +302,10 @@ function createAmmoCookoffUnits(
           isExplosive: true,
         },
       ],
+      // A standard engine: the lost side torso takes no engine slot with it.
+      criticalSlotManifest: buildStructuralCriticalSlotManifest({
+        engineType: EngineType.STANDARD,
+      }),
       ...(caseProtection !== undefined ? { caseProtection } : {}),
     },
   ];
