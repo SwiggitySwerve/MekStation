@@ -33,7 +33,7 @@ type InitiativeRolledEventArgs = [
   tacticalGeniusReroll?: ITacticalGeniusRerollInput,
 ];
 
-export interface ICreateInitiativeRolledEventInput {
+interface ICreateInitiativeRolledEventInput {
   readonly gameId: string;
   readonly sequence: number;
   readonly turn: number;

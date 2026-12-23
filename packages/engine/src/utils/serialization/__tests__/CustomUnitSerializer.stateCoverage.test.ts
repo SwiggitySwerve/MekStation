@@ -1,16 +1,19 @@
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   createDefaultUnitState,
   type UnitState,
 } from '@/unit-editor/unitState';
+import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 import {
   SOURCE_ONLY_FACTS,
   serializeCustomUnitState,
@@ -22,8 +25,8 @@ type SaveCoverage =
 
 /**
  * Every BattleMech editor state key: either the saved document key(s) that
- * carry it, or why the save does not write it. Source-only facts (quirks,
- * weapon quirks, publication source) are carried from the loaded source by
+ * carry it, or why the save does not write it. Source-only facts (publication
+ * source, heat sink kit) are carried from the loaded source by
  * SOURCE_ONLY_FACTS, not by a state key.
  */
 const MECH_STATE_SAVE_COVERAGE: {
@@ -41,6 +44,8 @@ const MECH_STATE_SAVE_COVERAGE: {
       'Loader-owned failed-equipment diagnostics, rebuilt from source cells/nocrit on every load.',
   },
   armActuators: { savedAs: ['criticalSlots'] },
+  quirks: { savedAs: ['quirks'] },
+  namedWeaponQuirks: { savedAs: ['weaponQuirks'] },
   id: { notSaved: 'Editor instance id; the save identity supplies the id.' },
   name: { notSaved: 'Display name derived from chassis and model.' },
   chassis: { savedAs: ['chassis'] },
@@ -128,6 +133,17 @@ function fullState(): Required<UnitState> {
     armActuators: {
       [MechLocation.LEFT_ARM]: { lowerArm: true, hand: false },
     },
+    quirks: ['command_mech'],
+    namedWeaponQuirks: { 'Medium Laser': ['accurate'] },
+    equipment: [
+      {
+        ...createHeatSinkEquipmentList(HeatSinkType.SINGLE, 1)[0],
+        instanceId: 'coverage-laser',
+        equipmentId: 'medium-laser',
+        name: 'Medium Laser',
+        category: EquipmentCategory.ENERGY_WEAPON,
+      },
+    ],
     chassis: 'Coverage',
     clanName: 'Coverage Clan Name',
     model: 'CV-1',
@@ -223,7 +239,6 @@ it('appends source-only facts after the written keys and never library metadata'
       // A library open carries the record's version and timestamps.
       source: {
         ...state.bvContext.source,
-        quirks: ['command_mech'],
         source: 'TR:3039',
         currentVersion: 3,
         createdAt: '2026-01-01T00:00:00.000Z',
@@ -231,11 +246,7 @@ it('appends source-only facts after the written keys and never library metadata'
       },
     },
   });
-  expect(Object.keys(saved)).toEqual([
-    ...Object.keys(withoutSource),
-    'quirks',
-    'source',
-  ]);
+  expect(Object.keys(saved)).toEqual([...Object.keys(withoutSource), 'source']);
 });
 
 /**

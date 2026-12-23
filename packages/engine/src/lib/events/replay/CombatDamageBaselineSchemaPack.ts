@@ -113,6 +113,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       location: z.string(),
       damage: finiteNumber,
       phaseDamage: finiteNumber.optional(),
+      cowlDamage: finiteNumber.optional(),
       armorRemaining: finiteNumber,
       structureRemaining: finiteNumber,
       locationDestroyed: z.boolean(),

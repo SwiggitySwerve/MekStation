@@ -35,19 +35,6 @@ export function formatTacticalProjectionRuleReferences(
     .join('|');
 }
 
-export function formatTacticalProjectionRuleReferenceLabels(
-  sourceReferences: readonly ITacticalMapProjectionSourceReference[],
-): string {
-  return sourceReferences
-    .flatMap((reference) =>
-      (reference.ruleReferences ?? []).map(
-        (ruleReference) =>
-          `${formatSourceChannelLabel(reference.channel)}: ${ruleReference}`,
-      ),
-    )
-    .join('; ');
-}
-
 export function formatTacticalProjectionSourceReference(
   reference: ITacticalMapProjectionSourceReference,
 ): string {

@@ -38,6 +38,7 @@ import {
   TerrainPreset,
   VictoryConditionType,
 } from '@/types/encounter';
+import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 // =============================================================================
 // Scenario Event Payload
@@ -269,7 +270,7 @@ export function buildEncounterFromScenario(
     opForConfig,
     mapConfig,
     victoryConditions,
-    optionalRules: [],
+    optionalRules: campaignOptionalRules(campaign.options),
     createdAt,
     updatedAt: createdAt,
     campaignMeta: {

@@ -10,11 +10,11 @@ import { waterDepthAtPosition } from './waterDepth';
 // Source-pinned subset of MegaMek underwater weapon checks:
 // ComputeToHit.java treats torpedoes/SRT/LRT as underwater attacks, while
 // ComputeToHitIsImpossible.java rejects torpedoes whose LOS leaves water.
-export interface IRepresentedWaterWeapon {
+interface IRepresentedWaterWeapon {
   readonly isTorpedo?: boolean;
 }
 
-export interface IRepresentedWaterAttackInput<
+interface IRepresentedWaterAttackInput<
   TWeapon extends IRepresentedWaterWeapon,
 > {
   readonly grid: IHexGrid;
@@ -53,21 +53,21 @@ export function isTorpedoWeapon(weapon: IRepresentedWaterWeapon): boolean {
   return weapon.isTorpedo === true;
 }
 
-export function isRepresentedUnderwaterTarget(
+function isRepresentedUnderwaterTarget(
   grid: IHexGrid,
   position: IHexCoordinate,
 ): boolean {
   return waterDepthAtPosition(grid, position) > 1;
 }
 
-export function isRepresentedWaterTarget(
+function isRepresentedWaterTarget(
   grid: IHexGrid,
   position: IHexCoordinate,
 ): boolean {
   return waterDepthAtPosition(grid, position) > 0;
 }
 
-export function representedTorpedoPathLeavesWater({
+function representedTorpedoPathLeavesWater({
   grid,
   attackerPosition,
   targetPosition,

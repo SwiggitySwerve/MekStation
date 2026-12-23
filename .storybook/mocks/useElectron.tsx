@@ -83,6 +83,11 @@ export function createMockElectronAPI(): IElectronAPI {
       console.log('[Mock Electron] serviceCall:', method);
       return { success: true };
     },
+    inspectImport: async () => ({ status: 'cancelled' }),
+    applyImport: async () => ({ status: 'restarting' }),
+    cancelImport: async () => {},
+    getPendingPageData: async () => null,
+    finishPageData: async () => {},
     exportData: async () => ({
       status: 'saved',
       filePath: '/Users/pilot/Documents/mekstation-export-3025-01-01.zip',

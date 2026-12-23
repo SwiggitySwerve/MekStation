@@ -39,7 +39,7 @@ export interface ILOSInterveningTerrainEffect {
   readonly modifier: number;
 }
 
-export type LOSDamageableCoverProviderKind =
+type LOSDamageableCoverProviderKind =
   | 'building'
   | 'fuel-tank'
   | 'grounded-dropship';
@@ -94,6 +94,8 @@ export interface ILOSCalculationOptions {
   readonly attackerCanTakePartialCover?: boolean;
   /** False for a target that cannot take partial cover (not a standing Mek). Default true. */
   readonly targetCanTakePartialCover?: boolean;
+  /** Levels added to the shooter's height for the intervening terrain. */
+  readonly attackerHeightBonus?: number;
 }
 
 export type LOSDensityFamily =
@@ -101,7 +103,7 @@ export type LOSDensityFamily =
   | 'heavy-industrial'
   | 'planted-field';
 
-export type EndpointWaterState = 'land' | 'in-water' | 'underwater';
+type EndpointWaterState = 'land' | 'in-water' | 'underwater';
 
 export interface IEndpointWaterContext {
   readonly terrainString: string | undefined;

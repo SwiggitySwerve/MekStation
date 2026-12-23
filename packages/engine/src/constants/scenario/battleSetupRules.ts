@@ -3,7 +3,16 @@
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
+import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
+
+/** A hosted match offers this one too. */
+export const PLAY_WITHOUT_QUIRKS = {
+  id: QUIRKS_OFF,
+  label: 'Play Without Quirks',
+  description:
+    "Design quirks change nothing in this battle. Without this every unit's quirks apply.",
+} as const;
 
 export const BATTLE_SETUP_RULES = [
   {
@@ -18,4 +27,5 @@ export const BATTLE_SETUP_RULES = [
     description:
       'At the turn limit the side that dealt more damage wins. Without this the battle is a draw.',
   },
+  PLAY_WITHOUT_QUIRKS,
 ] as const;

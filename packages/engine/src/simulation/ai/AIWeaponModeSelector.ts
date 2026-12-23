@@ -27,10 +27,10 @@ import { rateOfFireHitDamage } from '@/utils/gameplay/damage/expectedDamage';
 import type { IAIStructureState, IWeapon, IWeaponFiringMode } from './types';
 
 /** Mode-id constants for the LB-X cluster/slug family. */
-export const LBX_CLUSTER_MODE_ID = 'cluster';
-export const LBX_SLUG_MODE_ID = 'slug';
-export const MML_LRM_MODE_ID = 'lrm';
-export const MML_SRM_MODE_ID = 'srm';
+const LBX_CLUSTER_MODE_ID = 'cluster';
+const LBX_SLUG_MODE_ID = 'slug';
+const MML_LRM_MODE_ID = 'lrm';
+const MML_SRM_MODE_ID = 'srm';
 
 /**
  * The result of a weapon-mode selection: which mode was chosen and the

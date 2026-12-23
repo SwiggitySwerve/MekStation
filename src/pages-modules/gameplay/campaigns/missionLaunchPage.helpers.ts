@@ -10,6 +10,7 @@ import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 export function routeParam(
   value: string | string[] | undefined,
@@ -138,7 +139,7 @@ export function buildLaunchEncounter(
     },
     victoryConditions: [],
     ...(battle ? battleSetup(battle) : {}),
-    optionalRules: [],
+    optionalRules: campaignOptionalRules(campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {

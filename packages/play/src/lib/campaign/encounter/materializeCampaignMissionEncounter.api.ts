@@ -1,8 +1,13 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter, IEncounterValidationResult } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
 import { encounterPath } from '@/services/encounter/encounterApiPath';
+import {
+  campaignOptionalRules,
+  QUIRKS_OFF,
+} from '@/utils/gameplay/quirkModifiers';
 
 export type FetchImpl = typeof fetch;
 
@@ -132,5 +137,38 @@ export async function encounterFieldsCurrentDesigns(
       !rosterUnitId ||
       !refs.has(rosterUnitId) ||
       refs.get(rosterUnitId) === unitId,
+  );
+}
+
+/**
+ * An encounter made earlier keeps the rules of that day: give it the
+ * campaign's current quirk setting. A battle already begun keeps its own.
+ */
+export async function syncEncounterQuirkRule(
+  encounterId: string,
+  options: ICampaign['options'] | undefined,
+  fetchImpl: FetchImpl,
+): Promise<void> {
+  const { encounter } = await readApiJson<{
+    readonly encounter?: Pick<IEncounter, 'optionalRules' | 'gameSessionId'>;
+  }>(
+    await fetchImpl(encounterPath(encounterId)),
+    'Failed to read existing encounter',
+  );
+  if (!encounter || encounter.gameSessionId) return;
+  const held = encounter.optionalRules ?? [];
+  const rules = campaignOptionalRules(options);
+  if (held.includes(QUIRKS_OFF) === rules.includes(QUIRKS_OFF)) return;
+  const wanted = [...held.filter((rule) => rule !== QUIRKS_OFF), ...rules];
+  assertOperationSuccess(
+    await readApiJson<ApiFailurePayload>(
+      await fetchImpl(encounterPath(encounterId), {
+        method: 'PATCH',
+        headers: apiJsonHeaders(),
+        body: JSON.stringify({ optionalRules: wanted }),
+      }),
+      'Failed to configure encounter',
+    ),
+    'Failed to configure encounter',
   );
 }

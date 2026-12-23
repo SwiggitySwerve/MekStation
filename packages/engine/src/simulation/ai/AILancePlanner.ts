@@ -67,7 +67,7 @@ export interface ILanceTurnPlan {
  * When this context is omitted, `planTurn` returns a plain A3a plan with no
  * `objectivePlan` — every existing A3a caller is unchanged.
  */
-export interface IObjectivePlanInput {
+interface IObjectivePlanInput {
   readonly session: IGameSession;
   readonly botSide: GameSide;
   readonly costFn: ObjectiveCostFn;

@@ -52,7 +52,7 @@ export interface IOccupiedLineOfSightContext {
   readonly losOptions: ILOSCalculationOptions;
 }
 
-export interface IOccupiedLineOfSightContextInput {
+interface IOccupiedLineOfSightContextInput {
   readonly grid?: IHexGrid | null;
   readonly units?: Readonly<Record<string, IUnitGameState>> | null;
   readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];

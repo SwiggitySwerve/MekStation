@@ -26,13 +26,13 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
  * Control at the end of a turn counts as
  * captured. Revisit if Capture matches end too quickly.
  */
-export const DEFAULT_CAPTURE_HOLD_TURNS = 1;
+const DEFAULT_CAPTURE_HOLD_TURNS = 1;
 
 /**
  * Default required-unit count for a generated Breakthrough scenario
  * when no victory condition specifies one.
  */
-export const DEFAULT_BREAKTHROUGH_REQUIRED_UNITS = 1;
+const DEFAULT_BREAKTHROUGH_REQUIRED_UNITS = 1;
 
 /**
  * Maps a scenario `ScenarioObjectiveType` to the hex-objective family
@@ -156,7 +156,7 @@ function pickSeeded<T>(
 }
 
 /** Use the actual formation, including any rows needed for overflow. */
-export interface IObjectiveZoneConfig {
+interface IObjectiveZoneConfig {
   readonly radius: number;
   /** Player deployment row r-coordinate. */
   readonly playerRow: number;

@@ -97,7 +97,7 @@ export type LegSide = 'left' | 'right';
  * stays decoupled from `IUnitGameState` / `IComponentDamageState`. Callers
  * (the action handler) bridge the unit state to this predicate.
  */
-export interface IResolveMekLegAttackInput {
+interface IResolveMekLegAttackInput {
   /** Snapshot of the attacking BA squad (new shape). */
   readonly squad: IBASquadCombatState;
   /** Squad-level vibroclaw + myomer flags for the damage formula. */
@@ -126,7 +126,7 @@ export interface IResolveMekLegAttackInput {
  * the hit-location through the vehicle firing-arc helper (G5) instead of
  * a leg-side roll.
  */
-export interface IResolveVehicleLegAttackInput {
+interface IResolveVehicleLegAttackInput {
   /** Snapshot of the attacking BA squad (new shape). */
   readonly squad: IBASquadCombatState;
   /** Squad-level vibroclaw + myomer flags for the damage formula. */
@@ -362,7 +362,7 @@ export function resolveVehicleLegAttack(
  * crit modifier directly into the vehicle crit table — Hardened armor
  * shifts the roll DOWN (less severe), and HUMAN_TRO_MEK shifts it UP.
  */
-export interface IApplyVehicleLegAttackCritInput {
+interface IApplyVehicleLegAttackCritInput {
   /** Target vehicle's combat state. */
   readonly vehicleState: IVehicleCombatState;
   /**

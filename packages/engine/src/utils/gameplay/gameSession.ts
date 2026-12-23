@@ -33,7 +33,6 @@ export {
 export {
   buildGameSessionFromLobbyState,
   buildLobbyGameData,
-  type ILobbyGameData,
 } from './lobbySessionBuilder';
 
 export {
@@ -57,19 +56,12 @@ export {
   declareGroundObjectThrow,
   validateGroundObjectDrop,
   validateGroundObjectPickup,
-  type GroundObjectActionFailureReason,
-  type GroundObjectActionResult,
   type IGroundObjectPickupOptions,
 } from './groundObjectActions';
 
 export { pivotVehicleTurret } from './gameSessionVehiclePivot';
 
-export {
-  torsoTwist,
-  validateTorsoTwist,
-  type TorsoTwistLegality,
-  type TorsoTwistLegalityReason,
-} from './gameSessionTorsoTwist';
+export { torsoTwist, validateTorsoTwist } from './gameSessionTorsoTwist';
 
 export { resolveHeatPhase } from './gameSessionHeat';
 

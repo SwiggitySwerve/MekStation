@@ -18,7 +18,7 @@ import {
 
 import { createGameEvent } from './utils';
 
-export interface IRunnerGroundObjectPickupOptions extends IGroundObjectPickupOptions {
+interface IRunnerGroundObjectPickupOptions extends IGroundObjectPickupOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -26,7 +26,7 @@ export interface IRunnerGroundObjectPickupOptions extends IGroundObjectPickupOpt
   readonly objectId: string;
 }
 
-export interface IRunnerGroundObjectDropOptions {
+interface IRunnerGroundObjectDropOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -35,7 +35,7 @@ export interface IRunnerGroundObjectDropOptions {
   readonly to?: IHexCoordinate;
 }
 
-export interface IRunnerGroundObjectThrowOptions extends Omit<
+interface IRunnerGroundObjectThrowOptions extends Omit<
   IRunnerGroundObjectDropOptions,
   'to'
 > {

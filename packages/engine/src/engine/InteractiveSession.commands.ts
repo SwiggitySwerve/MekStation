@@ -18,6 +18,7 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
+import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
@@ -413,7 +414,8 @@ export function ejectInteractiveSessionUnit(
   if (session.currentState.status !== GameStatus.Active) return;
 
   const unit = session.currentState.units[unitId];
-  if (!unit || !getUnitOperability(unit).onField) return;
+  if (!unit || !getUnitOperability(unit).onField || !hasEjectionSystem(unit))
+    return;
 
   appendAndPersistInteractiveSessionEvent(
     context,

@@ -9,6 +9,7 @@ import {
 } from '@/types/gameplay';
 
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
+import { hasPoorPerformance } from './poorPerformance';
 import {
   movementStepsUseBackwardMovement,
   movementStepsUseMechanicalJumpBooster,
@@ -32,6 +33,7 @@ type DeclaredMovementState = Pick<
   | 'isEvading'
   | 'evasionBonus'
   | 'sprintedThisTurn'
+  | 'movementMpThisTurn'
 >;
 
 export function declaredMovementState(
@@ -53,5 +55,6 @@ export function declaredMovementState(
     isEvading,
     evasionBonus: isEvading ? 1 : undefined,
     sprintedThisTurn: payload.movementType === MovementType.Sprint,
+    ...(hasPoorPerformance(unit) ? { movementMpThisTurn: payload.mpUsed } : {}),
   };
 }

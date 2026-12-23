@@ -39,7 +39,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
  * must point at the canonical payload from `@/types/gameplay` — never a
  * detector-local duplicate (those drift; see audit 2026-06-09 G).
  */
-export interface DetectorEventPayloadMap {
+interface DetectorEventPayloadMap {
   [GameEventType.MovementDeclared]: IMovementDeclaredPayload;
   [GameEventType.DamageApplied]: IDamageAppliedPayload;
   [GameEventType.HeatGenerated]: IHeatPayload;

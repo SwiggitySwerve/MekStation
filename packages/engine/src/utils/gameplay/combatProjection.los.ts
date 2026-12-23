@@ -18,7 +18,7 @@ import {
 
 export type ICombatLineOfSightContext = IOccupiedLineOfSightContext;
 
-export interface ICombatLineOfSightContextInput {
+interface ICombatLineOfSightContextInput {
   readonly grid: IHexGrid;
   readonly combatState?: Pick<IGameState, 'units'> | null;
   readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];
@@ -100,13 +100,4 @@ export function lineOfSightBlockerForLOS(
     terrain: annotation?.terrain ?? los.engineResult.blockingTerrain,
     reason: annotation?.title ?? lineOfSightBlockedDetails(los),
   };
-}
-
-export function lineOfSightBlockerReasonForLOS(
-  los: ReturnType<typeof classifyLOS>,
-): string | undefined {
-  if (los.state !== 'blocked') return undefined;
-  return (
-    lineOfSightBlockerForLOS(los)?.reason ?? lineOfSightBlockedDetails(los)
-  );
 }

@@ -43,7 +43,7 @@ export type TacticalMapCombatProjectionStatus =
   | 'blocked'
   | 'mixed';
 
-export type TacticalMapProjectionSourceKind =
+type TacticalMapProjectionSourceKind =
   | 'official-battletech'
   | 'megamek'
   | 'mekhq'
@@ -93,7 +93,7 @@ export interface ITacticalMapHexProjection {
   readonly explanation: string;
 }
 
-export type TacticalMapProjectionFrameSource =
+type TacticalMapProjectionFrameSource =
   | 'shared-engine-projection'
   | 'hex-map-derived-fallback';
 

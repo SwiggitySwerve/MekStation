@@ -42,7 +42,7 @@ import {
  * `winner` (from `GameEnded`), `turns` (`GameEnded.turns` if present,
  * else count of `turn_started` events, else `0`).
  */
-export interface IBuildSwarmManifestEntryInput {
+interface IBuildSwarmManifestEntryInput {
   /** Game identifier — also the file basename (without `.jsonl`). */
   readonly gameId: string;
   /** RNG seed for THIS run (config.seed + i). */

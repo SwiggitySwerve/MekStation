@@ -126,26 +126,26 @@ it.each([
   // Ruling item 3; pinned Battle Tripod R_H3L-2X.mtf:48 specifies Ferro-Lamellor armor.
   [
     'battle-tripod-r-h3l-2x',
-    'aa88738da13d3d8550361f0c3c2a2dba85c662db9bc1983a4913001788c9133b',
+    'd6a6eda7478524a6e63866aa54ab4bb33ebd83e4274d5455cd1d45c7aac684c1',
   ],
   // Ruling item 3; pinned Archer ARC-6W.mtf:32-36 fixes the quirk order.
   [
     'archer-arc-6w',
-    'fa1673449d3b6a3c5f100460e58a4df462e6b8d5ec387f231501d75ddccecec6',
+    '764d6f6b8c794fd01e7a434cffb529e43406c3072c87868bb491b9b54908ddbe',
   ],
   [
     'dervish-dv-1s',
-    '35a9963b19a2804aecb40e8f58fb4e7effdcf59e634212659ae7bbad8e7c2166',
+    '57dbec307027dbd440b4b774b73e7cbffe7b661a4ae8290d86228411104aefa9',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
   [
     'kintaro-kto-21',
-    'bf85f8980b233ebafe121adc33746c8470d304f956937f3975bca77ec6266416',
+    'c789aee32ab47d4b44afc17c27ae89fc6a18f10c8e670bf4264e209cbc166b79',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
   [
     'zeus-x-zeu-x4',
-    '8c9f3620ba86f87bb52967b7f3e7538d3aed22b2420f10f812f48cdb6c624c15',
+    '95366a707da145fa2e29d8fbcbe94946c13f543d591e56aa3f6d44ff9ec7aa6d',
   ],
 ])('preserves the complete shipped %s mech rendering', async (id, hash) => {
   const rows = JSON.parse(

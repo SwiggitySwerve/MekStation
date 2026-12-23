@@ -55,9 +55,7 @@ export const PROTO_POSSIBLE_PILOT_DAMAGE: Readonly<
 };
 
 /** System name per location (`ProtoMek.java:131`, `SYSTEM_NAMES`). */
-export const PROTO_SYSTEM_NAME: Readonly<
-  Partial<Record<ProtoLocation, string>>
-> = {
+const PROTO_SYSTEM_NAME: Readonly<Partial<Record<ProtoLocation, string>>> = {
   [ProtoLocation.HEAD]: 'Head',
   [ProtoLocation.TORSO]: 'Torso',
   [ProtoLocation.LEFT_ARM]: 'Arm',
@@ -110,7 +108,7 @@ function locationDestroyingCritical(
 }
 
 /** One applied ProtoMech critical. */
-export interface IProtoCriticalApplied {
+interface IProtoCriticalApplied {
   readonly location: ProtoLocation;
   /** Zero-based slot index of the slot this critical hit. */
   readonly slotIndex: number;
@@ -122,7 +120,7 @@ export interface IProtoCriticalApplied {
   readonly pilotHit: boolean;
 }
 
-export interface IProtoCriticalInput {
+interface IProtoCriticalInput {
   readonly location: ProtoLocation;
   readonly hits: number;
   /** Criticals already on the location. */

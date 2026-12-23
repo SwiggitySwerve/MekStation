@@ -32,6 +32,7 @@ import { customCombatVersionReader } from '@/services/units/customCombatVersionR
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 import { logger } from '@/utils/logger';
 
 /**
@@ -109,9 +110,11 @@ export function unitMaxStateFromAdapted(
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
   if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
+  const quirks = maintenanceQuirksOf(adapted.unitQuirks ?? []);
   return {
     unitId,
     ...provenance,
+    ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
     maxAmmoPerBin,
@@ -249,7 +252,9 @@ export function sameMaxima(a: IUnitMaxState, b: IUnitMaxState): boolean {
   return (
     sameValues(a.maxArmorPerLocation, b.maxArmorPerLocation) &&
     sameValues(a.maxStructurePerLocation, b.maxStructurePerLocation) &&
-    sameValues(a.maxAmmoPerBin, b.maxAmmoPerBin)
+    sameValues(a.maxAmmoPerBin, b.maxAmmoPerBin) &&
+    // Limits saved before quirks were kept take them on the next load.
+    String(a.maintenanceQuirks ?? '') === String(b.maintenanceQuirks ?? '')
   );
 }
 

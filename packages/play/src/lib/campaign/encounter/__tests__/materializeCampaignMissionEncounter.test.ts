@@ -206,6 +206,58 @@ describe('materializeCampaignMissionEncounter', () => {
     disableDiagnosticCapture(true);
   });
 
+  it('plays a campaign without quirks in the mission a player launches', async () => {
+    const calls: FetchCall[] = [];
+    await materializeCampaignMissionEncounter({
+      campaign: {
+        ...makeCampaign(),
+        options: { playWithoutQuirks: true } as ICampaign['options'],
+      },
+      missionId: 'contract-1',
+      rosterUnits: makeRoster(),
+      catalog: readyCatalog,
+      fetchImpl: makeMaterializationFetch(calls),
+    });
+    const patch = calls.find((call) => call.init?.method === 'PATCH')!;
+    expect(requestBody(patch)).toMatchObject({
+      optionalRules: ['quirks_off'],
+    });
+  });
+
+  it.each([
+    ['turns quirks off in', true, [], ['quirks_off']],
+    ['turns quirks back on in', false, ['quirks_off'], []],
+  ])(
+    '%s an encounter the mission already has',
+    async (_, playWithoutQuirks, held, wanted) => {
+      const calls: FetchCall[] = [];
+      const fetchImpl = jest.fn(async (input, init) => {
+        calls.push({ url: requestUrl(input), init });
+        return requestUrl(input).endsWith('/validate')
+          ? jsonResponse({
+              validation: { valid: true, errors: [], warnings: [] },
+            })
+          : jsonResponse({
+              success: true,
+              encounter: { id: 'enc-1', optionalRules: held },
+            });
+      }) as unknown as typeof fetch;
+      const result = await materializeCampaignMissionEncounter({
+        campaign: {
+          ...makeCampaign(['enc-1']),
+          options: { playWithoutQuirks } as ICampaign['options'],
+        },
+        missionId: 'contract-1',
+        rosterUnits: makeRoster(),
+        catalog: readyCatalog,
+        fetchImpl,
+      });
+      expect(result).toMatchObject({ encounterId: 'enc-1', reused: true });
+      const patch = calls.find((call) => call.init?.method === 'PATCH')!;
+      expect(requestBody(patch)).toEqual({ optionalRules: wanted });
+    },
+  );
+
   it('makes a new encounter against other units once the last one was fought', async () => {
     const opponents = async (fought: readonly string[]) => {
       const calls: FetchCall[] = [];
@@ -284,6 +336,8 @@ describe('materializeCampaignMissionEncounter', () => {
     expect(calls.map((call) => call.url)).toEqual([
       '/api/encounters/enc-existing',
       '/api/encounters/enc-existing/validate',
+      // Read once more for the campaign's quirk setting.
+      '/api/encounters/enc-existing',
     ]);
     expect(getCapturedDiagnostics()).toEqual(
       expect.arrayContaining([

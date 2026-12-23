@@ -39,7 +39,7 @@ export interface ICommittedMovementContext {
   readonly reservedCostLabel: string;
 }
 
-export type CommitReadinessFailure = {
+type CommitReadinessFailure = {
   readonly valid: false;
   readonly reason: IMovementInvalidPayload['reason'];
   readonly details: string;

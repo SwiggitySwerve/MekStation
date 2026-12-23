@@ -24,7 +24,7 @@ type GroundObjectPickedUpEventArgs = [
   capacityMarginTonnage: number,
 ];
 
-export interface ICreateGroundObjectPickedUpEventInput extends IGameplayEventContext {
+interface ICreateGroundObjectPickedUpEventInput extends IGameplayEventContext {
   readonly object: IRepresentedGroundObjectState;
   readonly from: IHexCoordinate;
   readonly carryLocation: GroundObjectCarryLocation;
@@ -39,7 +39,7 @@ type GroundObjectDroppedEventArgs = [
   reason: IGroundObjectDroppedPayload['reason'],
 ];
 
-export interface ICreateGroundObjectDroppedEventInput extends IGameplayEventContext {
+interface ICreateGroundObjectDroppedEventInput extends IGameplayEventContext {
   readonly objectId: string;
   readonly to: IHexCoordinate;
   readonly reason: IGroundObjectDroppedPayload['reason'];

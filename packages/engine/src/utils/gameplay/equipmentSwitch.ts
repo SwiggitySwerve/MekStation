@@ -1,5 +1,7 @@
-/** The orders that charge a PPC capacitor or switch a Blue Shield or vibroblade. */
-
+/**
+ * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
+ * or turn a directional torso mount.
+ */
 import {
   GameEventType,
   GamePhase,
@@ -14,6 +16,7 @@ import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 import type { DiceRoller } from './diceTypes';
 
 import { getLiveWeaponLegality } from './attackLegality';
+import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
 import {
@@ -45,12 +48,10 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   NOSE: 'Nose',
 };
 
-function capacitorOrders(
-  session: IGameSession,
-  unit: IUnitGameState,
-): readonly IEquipmentOrder[] {
+/** The weapons given a target this turn. */
+function declaredWeaponIds(session: IGameSession): readonly string[] {
   const { turn } = session.currentState;
-  const declared = session.events
+  return session.events
     .filter(
       (event) =>
         event.turn === turn && event.type === GameEventType.AttackDeclared,
@@ -58,6 +59,13 @@ function capacitorOrders(
     .flatMap(
       (event) => (event.payload as IAttackDeclaredPayload).weapons ?? [],
     );
+}
+
+function capacitorOrders(
+  session: IGameSession,
+  unit: IUnitGameState,
+): readonly IEquipmentOrder[] {
+  const declared = declaredWeaponIds(session);
   return ppcCapacitorMounts(unit).flatMap(
     ({ weaponId, location, working }): IEquipmentOrder[] => {
       const charge = unit.ppcCapacitors?.[weaponId];
@@ -136,10 +144,16 @@ export function equipmentOrders(
       detail: 'Takes effect next turn.',
     });
   }
+  // A mount turns when torsos twist: before the unit declares its fire.
+  const mounts =
+    phase === GamePhase.WeaponAttack
+      ? mountOrders(unit, declaredWeaponIds(session))
+      : [];
   return [
     ...shield,
     ...capacitorOrders(session, unit),
     ...vibrobladeOrders(unit),
+    ...mounts,
   ];
 }
 

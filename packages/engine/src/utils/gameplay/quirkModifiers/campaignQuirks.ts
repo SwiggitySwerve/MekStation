@@ -1,0 +1,108 @@
+/**
+ * What a unit's quirks do in a campaign, after MekHQ: the maintenance check
+ * (Part.java:1220-1232, Maintenance.java:121-130) and the price a unit sells
+ * for (Mek.java:4022-4028, Unit.java:1998-2003).
+ */
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+
+import { QUIRKS_OFF } from './battleQuirks';
+import { findQuirk, hasQuirk } from './catalog';
+import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
+
+type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
+
+/** The optional rules every battle the campaign starts takes from it. */
+export function campaignOptionalRules(
+  options: QuirkOption | undefined,
+): readonly string[] {
+  return options?.playWithoutQuirks ? [QUIRKS_OFF] : [];
+}
+
+/** A unit's quirks as this campaign's own rules see them. */
+export function campaignUnitQuirks(
+  options: QuirkOption,
+  quirks: readonly string[] | undefined,
+): readonly string[] {
+  return options.playWithoutQuirks ? [] : (quirks ?? []);
+}
+
+/** The quirks a campaign keeps with a unit's limits for its day steps. */
+const MAINTENANCE_QUIRKS = [
+  'easy_maintain',
+  'difficult_maintain',
+  'rugged_1',
+  'rugged_2',
+  'obsolete',
+];
+
+export function maintenanceQuirksOf(
+  quirks: readonly string[],
+): readonly string[] {
+  return quirks.filter((quirk) =>
+    MAINTENANCE_QUIRKS.includes(quirk.split(':')[0]),
+  );
+}
+
+/**
+ * Years since the unit went out of production, or undefined while it is made.
+ * The unit file holds "obsolete:2950,3146": obsolete from 2950, made again
+ * from 3146, and so on (Entity.java:15801-15823).
+ */
+function yearsObsolete(
+  quirks: readonly string[],
+  year: number,
+): number | undefined {
+  const listed = quirks
+    .find((quirk) => quirk.startsWith('obsolete:'))
+    ?.slice('obsolete:'.length)
+    .split(',')
+    .map(Number)
+    .filter(Number.isInteger);
+  const passed = (listed ?? []).filter((one) => year >= one).length;
+  return passed % 2 === 1 ? year - listed![passed - 1] : undefined;
+}
+
+const nameOf = (id: string): string => findQuirk(id)!.name;
+
+export function maintenanceQuirkModifiers(
+  quirks: readonly string[],
+  year: number,
+): readonly { readonly label: string; readonly modifier: number }[] {
+  const found: { id: string; modifier: number }[] = [];
+  if (hasQuirk(quirks, 'easy_maintain'))
+    found.push({ id: 'easy_maintain', modifier: -1 });
+  else if (hasQuirk(quirks, 'difficult_maintain'))
+    found.push({ id: 'difficult_maintain', modifier: 1 });
+  // One for every 15 years, five at most (Entity.java:15832-15840).
+  const obsolete = Math.min(
+    Math.floor((yearsObsolete(quirks, year) ?? 0) / 15),
+    5,
+  );
+  if (obsolete > 0) found.push({ id: 'obsolete', modifier: obsolete });
+  return found.map(({ id, modifier }) => ({
+    label: `${nameOf(id)} ${modifier > 0 ? '+' : ''}${modifier}`,
+    modifier,
+  }));
+}
+
+/** How many ordinary maintenance cycles the unit goes between checks. */
+export const maintenanceCycleMultiplier = getRuggedMaintenanceMultiplier;
+
+export function saleQuirkModifiers(
+  quirks: readonly string[],
+  year: number,
+): readonly { readonly label: string; readonly multiplier: number }[] {
+  const found: { id: string; multiplier: number }[] = [];
+  if (hasQuirk(quirks, 'good_rep_1'))
+    found.push({ id: 'good_rep_1', multiplier: 1.1 });
+  else if (hasQuirk(quirks, 'good_rep_2'))
+    found.push({ id: 'good_rep_2', multiplier: 1.25 });
+  // Ten percent less for every 20 years, to half (Entity.java:15849-15857).
+  const obsolete = yearsObsolete(quirks, year);
+  const resale = Math.max(1 - Math.floor((obsolete ?? 0) / 20) / 10, 0.5);
+  if (resale < 1) found.push({ id: 'obsolete', multiplier: resale });
+  return found.map(({ id, multiplier }) => ({
+    label: `${nameOf(id)} x${multiplier}`,
+    multiplier,
+  }));
+}

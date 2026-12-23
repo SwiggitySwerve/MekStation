@@ -31,13 +31,13 @@ import { effectiveSafeThrust, type IAerospaceCombatState } from './state';
 export const DEFAULT_OFFMAP_RETURN_DELAY = 2;
 
 /** Maximum heading change per turn, in degrees. */
-export const MAX_HEADING_CHANGE_DEG = 60;
+const MAX_HEADING_CHANGE_DEG = 60;
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export interface IAerospaceMovementConfig {
+interface IAerospaceMovementConfig {
   /** Board radius in hex-distance from origin; used to detect edge hexes. */
   readonly boardRadius: number;
   /** Turns off-map before re-entry allowed. */
@@ -284,7 +284,7 @@ export function resolveAerospaceMovement(
 // Re-entry
 // ============================================================================
 
-export interface IAerospaceReEntryParams {
+interface IAerospaceReEntryParams {
   readonly unitId: string;
   readonly state: IAerospaceCombatState;
   readonly currentTurn: number;
@@ -293,7 +293,7 @@ export interface IAerospaceReEntryParams {
   readonly board: IAerospaceMovementConfig;
 }
 
-export interface IAerospaceReEntryResult {
+interface IAerospaceReEntryResult {
   readonly state: IAerospaceCombatState;
   readonly legal: boolean;
   readonly reason?: string;

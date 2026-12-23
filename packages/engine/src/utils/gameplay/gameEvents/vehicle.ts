@@ -22,7 +22,7 @@ import { createEventBase } from './base';
  * Emitted when a vehicle hit triggers a motive-damage roll. The severity
  * and mpPenalty match the 2d6 motive-damage table (TW p.193).
  */
-export interface ICreateMotiveDamagedEventInput extends IGameplayEventContext {
+interface ICreateMotiveDamagedEventInput extends IGameplayEventContext {
   readonly severity: IMotiveDamagedPayload['severity'];
   readonly mpPenalty: number;
   readonly rolls?: readonly number[];
@@ -88,7 +88,7 @@ export function createMotiveDamagedEvent(
  * Emitted after motive damage mutates a vehicle's effective MP — useful
  * for pathfinder invalidation and UI gauges.
  */
-export interface ICreateMotivePenaltyAppliedEventInput extends IGameplayEventContext {
+interface ICreateMotivePenaltyAppliedEventInput extends IGameplayEventContext {
   readonly previousCruiseMP: number;
   readonly newCruiseMP: number;
   readonly newFlankMP: number;

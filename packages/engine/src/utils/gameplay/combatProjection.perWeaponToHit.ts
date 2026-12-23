@@ -4,11 +4,22 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight';
 
+import {
+  calculateLOS,
+  type ILOSInterveningTerrainEffect,
+} from '@/utils/gameplay/lineOfSight';
+
+import { resolveCombatLineOfSightContext } from './combatProjection.los';
 import { weaponBracketAtDistance } from './combatProjection.targeting';
 import { deriveToHitProjection } from './combatProjection.toHit';
+import { losOptionsForEndpoints } from './lineOfSight.occupied';
 import { hasGunneryAptitude } from './naturalAptitude';
+import { overheadArmsSight } from './overheadArms';
+import {
+  getTargetCoverInfo,
+  targetCoverOptionsForUnitState,
+} from './terrainCover';
 import { getTwoD6HitProbability } from './toHit/forecast';
 
 type ToHitProjectionInput = Parameters<typeof deriveToHitProjection>[0];
@@ -22,6 +33,79 @@ function expectedDamageForWeapon(
   const expectedDamage =
     damage * (getTwoD6HitProbability(toHitNumber, aptitude) / 100);
   return Math.round(expectedDamage * 100) / 100;
+}
+
+/**
+ * The cover and intervening terrain each weapon shoots through. They differ
+ * from the unit's own only for an Overhead Arms unit's arm weapons; an
+ * indirect shot is judged from the spotter and keeps them.
+ */
+function armSight(input: {
+  readonly combatState?: IGameState | null;
+  readonly attacker: IUnitToken;
+  readonly targetUnitId?: string;
+  readonly grid?: ToHitProjectionInput['grid'];
+  readonly losContext?: ToHitProjectionInput['losContext'];
+  readonly optionalRules?: ToHitProjectionInput['optionalRules'];
+  readonly targetPartialCover: boolean;
+  readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
+  readonly indirect: boolean;
+}) {
+  const { combatState, grid, targetPartialCover } = input;
+  const unit = combatState?.units[input.attacker.unitId];
+  const target = input.targetUnitId
+    ? combatState?.units[input.targetUnitId]
+    : undefined;
+  const unchanged = {
+    targetPartialCover,
+    interveningTerrainEffects: input.interveningTerrainEffects,
+  };
+  return (weaponId: string): typeof unchanged => {
+    if (!unit || !target || !grid || input.indirect) return unchanged;
+    const context =
+      input.losContext ??
+      resolveCombatLineOfSightContext({
+        grid,
+        combatState,
+        optionalRules: input.optionalRules,
+      });
+    const options = losOptionsForEndpoints(
+      context,
+      unit.id,
+      target.id,
+      combatState?.units,
+    );
+    const trace = (attackerHeightBonus: number) =>
+      calculateLOS(
+        unit.position,
+        target.position,
+        context.grid,
+        undefined,
+        undefined,
+        { ...options, attackerHeightBonus },
+      );
+    const level = trace(0);
+    const seen = overheadArmsSight(
+      unit,
+      unit.weaponLocationById?.[weaponId],
+      level,
+      () => trace(1),
+    );
+    if (seen === level) return unchanged;
+    return {
+      // Raising the shooter can take cover away, never add it.
+      targetPartialCover:
+        targetPartialCover &&
+        getTargetCoverInfo(
+          context.grid,
+          unit.position,
+          target.position,
+          targetCoverOptionsForUnitState(target),
+          seen,
+        ).partialCover,
+      interveningTerrainEffects: seen.interveningTerrainEffects,
+    };
+  };
 }
 
 export function withPerWeaponToHitProjections({
@@ -66,7 +150,19 @@ export function withPerWeaponToHitProjections({
   if (!enabled) return options;
 
   const projections = new Map<string, ToHitProjection>();
+  const sightFor = armSight({
+    combatState,
+    attacker,
+    targetUnitId,
+    grid,
+    losContext,
+    optionalRules,
+    targetPartialCover,
+    interveningTerrainEffects,
+    indirect: indirectFire?.available === true,
+  });
   for (const weapon of weapons) {
+    const sight = sightFor(weapon.id);
     const projection = deriveToHitProjection({
       attacker,
       targetUnitId,
@@ -76,10 +172,10 @@ export function withPerWeaponToHitProjections({
       rangeBracket: weaponBracketAtDistance(weapon, distance),
       distance,
       weapons: [weapon],
-      targetPartialCover,
+      targetPartialCover: sight.targetPartialCover,
       targetAirborneTerrainFeatures,
       targetTerrainModifier,
-      interveningTerrainEffects,
+      interveningTerrainEffects: sight.interveningTerrainEffects,
       indirectFire,
       grid,
       optionalRules,

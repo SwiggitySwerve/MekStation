@@ -1,11 +1,10 @@
 export type { UnitMovementType } from './types';
-export { createMovementRecord } from './types';
+
 export {
   applyActiveMPBoosters,
   applyJumpJetCriticalDamage,
   applyPartialWingJumpBonus,
   calculateRunMP,
-  calculateSprintMP,
   createMovementCapability,
   getMaxMP,
   getSprintMPForCapability,
@@ -13,12 +12,8 @@ export {
   getHexMovementCost,
   getMovementStepCostBreakdown,
   calculatePathMovementCost,
-  estimateMovementCost,
 } from './calculations';
-export type {
-  IMovementCostContext,
-  IMovementStepCostBreakdown,
-} from './calculations';
+export type { IMovementCostContext } from './calculations';
 export { movementModeForPath, movementModeForRange } from './mode';
 export {
   resolveRuntimeMovementCapability,
@@ -40,7 +35,7 @@ export {
   jumpPostureBlockedReason,
   resolveStandingPostureAccounting,
 } from './standaloneStandUp';
-export type { IStandingPostureAccounting } from './standaloneStandUp';
+
 export type {
   IGetValidDestinationsInput,
   IPlannedMovement,
@@ -56,11 +51,8 @@ export {
   getHullDownEntryCost,
   getHullDownExitCost,
   getProneHullDownEntryCost,
-  getStandingHullDownEntryCost,
   hullDownSupportDestroyedReason,
-  PRONE_HULL_DOWN_ENTRY_BASE_MP_COST,
   isMekStyleHullDownExitCapability,
-  STANDING_HULL_DOWN_ENTRY_MP_COST,
 } from './hullDownExit';
 export {
   validateCommittedMovement,
@@ -85,21 +77,14 @@ export {
   routeLegMemoized,
   routeLegMemoKey,
 } from './intentRouting';
-export type {
-  IAffordableBudgetProjection,
-  IPlaceableHexRequest,
-  IRouteAnchor,
-  IRouteLegRequest,
-} from './intentRouting';
+export type { IRouteAnchor, IRouteLegRequest } from './intentRouting';
 export {
   calculateManeuveringAceBipedLateralShiftCost,
   calculateManeuveringAceQuadLateralStepCost,
-  canUseManeuveringAceBipedLateralShift,
   maneuveringAceLateralShiftDirection,
 } from './lateralShift';
 export { deriveReachableHexes } from './reachable';
 export {
-  AUTOMATIC_WIGE_LANDING_REASON,
   automaticWigeLandingContext,
   automaticWigeLandingRuntimePatch,
   withAutomaticWigeLandingProjection,

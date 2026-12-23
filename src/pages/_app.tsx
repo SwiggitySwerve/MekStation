@@ -127,9 +127,13 @@ export default function App({
   pageProps,
 }: AppProps): React.ReactElement {
   const [servicesReady, setServicesReady] = useState(false);
+  // The data restore page writes browser storage, so nothing else may run
+  // beside it: no services, no screens that save what they hold.
+  const bare = useRouter().pathname === '/data-restore';
 
   // Initialize browser services on app mount
   useEffect(() => {
+    if (bare) return;
     initializeBrowserServices()
       .then(() => {
         installMatchLogMaintenance();
@@ -138,14 +142,17 @@ export default function App({
       .catch((error) => {
         logger.error('Browser service initialization failed', error);
       });
-  }, []);
+  }, [bare]);
 
   // Expose stores for E2E testing (only when NEXT_PUBLIC_E2E_MODE=true)
   useEffect(() => {
+    if (bare) return;
     initializeE2EStores().catch((error) => {
       logger.error('E2E store initialization failed', error);
     });
-  }, []);
+  }, [bare]);
+
+  if (bare) return <Component {...(pageProps as AppProps['pageProps'])} />;
 
   return (
     <GlobalStyleProvider>

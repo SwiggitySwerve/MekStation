@@ -60,7 +60,6 @@ import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
 
 export type {
-  BotGameEvent,
   IAttackEvent,
   IMovementEvent,
   IPhysicalAttackEvent,

@@ -14,19 +14,13 @@ import {
   PageLayout,
   PageLoading,
 } from '@/components/ui';
+import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
 import {
-  buildShareUrl,
   getLevelVariant,
   getLinkStatus,
   getScopeDisplay,
 } from '@/pages-modules/share/helpers';
-import {
-  CheckIcon,
-  CopyIcon,
-  LinkIcon,
-  ToggleOnIcon,
-  TrashIcon,
-} from '@/pages-modules/share/icons';
+import { LinkIcon, ToggleOnIcon, TrashIcon } from '@/pages-modules/share/icons';
 import {
   deleteShareLink,
   fetchShareLinksList,
@@ -44,7 +38,6 @@ export default function ManageShareLinksPage(): React.ReactElement {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<ActionState>(idleShareAction);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const fetchLinks = useCallback(async () => {
@@ -61,20 +54,6 @@ export default function ManageShareLinksPage(): React.ReactElement {
   useEffect(() => {
     fetchLinks();
   }, [fetchLinks]);
-
-  const handleCopy = async (link: IShareLink) => {
-    setActionState({ linkId: link.id, type: 'copy' });
-    try {
-      const url = buildShareUrl(link.token);
-      await navigator.clipboard.writeText(url);
-      setCopiedId(link.id);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch (err) {
-      logger.error('Failed to copy:', err);
-    } finally {
-      setActionState({ linkId: null, type: null });
-    }
-  };
 
   const handleToggleActive = async (link: IShareLink) => {
     setActionState({ linkId: link.id, type: 'toggle' });
@@ -128,13 +107,14 @@ export default function ManageShareLinksPage(): React.ReactElement {
         maxWidth="wide"
         backLink={{ href: '/', label: 'Home' }}
       >
+        <DesignHandOverNote />
         {links.length === 0 ? (
           <EmptyState
             icon={
               <LinkIcon size="hero" className="text-text-theme-muted mx-auto" />
             }
             title="No share links yet"
-            message="Share links you create will appear here."
+            message="There are no stored share links."
           />
         ) : (
           <Card variant="dark" className="overflow-hidden">
@@ -250,25 +230,6 @@ export default function ManageShareLinksPage(): React.ReactElement {
                               </>
                             ) : (
                               <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleCopy(link)}
-                                  disabled={isProcessing}
-                                  title="Copy share URL"
-                                  className={
-                                    copiedId === link.id
-                                      ? 'text-emerald-400'
-                                      : ''
-                                  }
-                                >
-                                  {copiedId === link.id ? (
-                                    <CheckIcon size="inline" />
-                                  ) : (
-                                    <CopyIcon size="inline" />
-                                  )}
-                                </Button>
-
                                 <Button
                                   variant="ghost"
                                   size="sm"

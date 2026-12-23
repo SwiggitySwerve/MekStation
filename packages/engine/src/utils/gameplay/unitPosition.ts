@@ -179,7 +179,7 @@ export function getFacingAbbreviation(facing: Facing): string {
 /**
  * A map of unit positions by unit ID.
  */
-export type UnitPositionMap = Map<string, IUnitPosition>;
+type UnitPositionMap = Map<string, IUnitPosition>;
 
 /**
  * Create an empty position map.

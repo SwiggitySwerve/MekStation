@@ -36,6 +36,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -199,6 +200,9 @@ export function TacticalActionDock({
     stealthArmorOrderFor(session, ctx.activeUnitId),
   );
   const session = useGameplaySelector((state) => state.session);
+  const cannotEject =
+    ctx.activeUnitId !== null &&
+    !hasEjectionSystem(session?.currentState.units[ctx.activeUnitId]);
   const weaponJams = useMemo(
     () => weaponJamOrdersFor(session, ctx.activeUnitId),
     [session, ctx.activeUnitId],
@@ -223,6 +227,7 @@ export function TacticalActionDock({
         : {}),
       ...(gear.length > 0 ? { activeUnitEquipmentOrders: gear } : {}),
       ...(unitOrders.length > 0 ? { activeUnitOrders: unitOrders } : {}),
+      ...(cannotEject ? { activeUnitCannotEject: true } : {}),
     };
     if (
       !previewInputs?.movementInfo &&

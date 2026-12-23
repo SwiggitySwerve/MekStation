@@ -30,7 +30,7 @@ export interface IVisibilitySideAssignment {
   readonly side: string;
 }
 
-export interface IVisibilityStateAugments {
+interface IVisibilityStateAugments {
   readonly grid?: IHexGrid;
   readonly sideOwners?: Partial<Record<GameSide, string>> | null;
   readonly sideAssignments?: readonly IVisibilitySideAssignment[] | null;

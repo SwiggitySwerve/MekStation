@@ -20,6 +20,7 @@
     "src/pages/compare": "web",
     "src/pages/compendium": "web",
     "src/pages/contacts.tsx": "web",
+    "src/pages/data-restore.tsx": "web",
     "src/pages/customizer": "web",
     "src/pages/e2e": "web",
     "src/pages/gameplay": "web",
@@ -33,5 +34,5 @@
     "src/pages/shared.tsx": "web",
     "src/pages/units": "web"
   },
-  "changes": ["testsChecked: engine -> engine, play, server"]
+  "changes": ["paths src/pages/data-restore.tsx: server -> web"]
 }

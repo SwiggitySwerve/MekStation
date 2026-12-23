@@ -224,7 +224,7 @@ describe('ICampaignOptions Interface', () => {
       expect(options.pilotDeathChance).toBe(0.1);
       expect(options.autoEject).toBe(true);
       expect(options.trackAmmunition).toBe(true);
-      expect(options.useQuirks).toBe(false);
+      expect(options.playWithoutQuirks).toBe(false);
     });
 
     it('should have all force options', () => {

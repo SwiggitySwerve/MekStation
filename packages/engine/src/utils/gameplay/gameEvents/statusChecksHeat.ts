@@ -17,7 +17,7 @@ type ShutdownCheckEventArgs = [
   shutdownOccurred: boolean,
 ];
 
-export interface ICreateShutdownCheckEventInput
+interface ICreateShutdownCheckEventInput
   extends statusCheckCommon.IStatusCheckEventContext {
   readonly heatLevel: number;
   readonly targetNumber: number;
@@ -32,7 +32,7 @@ type StartupAttemptEventArgs = [
   success: boolean,
 ];
 
-export interface ICreateStartupAttemptEventInput
+interface ICreateStartupAttemptEventInput
   extends statusCheckCommon.IStatusCheckEventContext {
   readonly targetNumber: number;
   readonly roll: number;

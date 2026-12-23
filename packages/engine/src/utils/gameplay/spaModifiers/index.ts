@@ -9,13 +9,7 @@ export {
   resolveEdgeBattleMechTrigger,
   useEdge,
 } from './edgeTriggers';
-export type {
-  EdgeBattleMechTriggerResolution,
-  EdgeBattleMechTriggerType,
-  IResolveEdgeBattleMechTriggerOptions,
-  OutOfScopeAerospaceEdgeTriggerType,
-  RepresentedBattleMechEdgeTriggerType,
-} from './edgeTriggers';
+export type { EdgeBattleMechTriggerType } from './edgeTriggers';
 export {
   calculateBloodStalkerModifier,
   calculateDodgeManeuverModifier,
@@ -70,9 +64,7 @@ export {
 export type {
   EdgeTriggerType,
   IEdgeState,
-  IEdgeUsage,
   ISPACatalogEntry,
-  ISPAContext,
   SPACategory,
   SPAPipeline,
 } from './types';

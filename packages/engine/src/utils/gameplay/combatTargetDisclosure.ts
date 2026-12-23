@@ -15,7 +15,7 @@ type CombatTargetIds = Pick<
   'targetUnitIds' | 'visibleTargetUnitIds'
 >;
 
-export interface ICombatTargetDisclosure {
+interface ICombatTargetDisclosure {
   /** Target ids the viewer is allowed to read, in target order. */
   readonly disclosedUnitIds: readonly string[];
   /** Targets withheld from the viewer. */
