@@ -11,11 +11,11 @@ import {
 } from './allowed-unit-types.mjs';
 
 const { TechnologyAdvancementsContract } = tsxRequire(
-  '../../src/types/contracts/generated/technology-advancements.zod.ts',
+  '../../packages/engine/src/types/contracts/generated/technology-advancements.zod.ts',
   import.meta.url,
 );
 const { WeaponContract } = tsxRequire(
-  '../../src/types/contracts/generated/weapon.zod.ts',
+  '../../packages/engine/src/types/contracts/generated/weapon.zod.ts',
   import.meta.url,
 );
 const namesContract = WeaponContract.shape.nativeTechnologyNames.unwrap();
