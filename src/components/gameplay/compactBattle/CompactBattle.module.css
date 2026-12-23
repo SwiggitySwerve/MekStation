@@ -73,6 +73,18 @@
   overflow: auto;
   pointer-events: auto;
 }
+.automaticSteps {
+  position: absolute;
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--tool-step) + 6px
+  );
+  left: max(var(--edge), env(safe-area-inset-left));
+  z-index: 21;
+  display: flex;
+  width: min(20rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
+  max-height: 50%;
+  pointer-events: none;
+}
 .field {
   display: flex;
   flex: 1;

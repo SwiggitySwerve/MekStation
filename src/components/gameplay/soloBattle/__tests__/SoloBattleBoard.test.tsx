@@ -20,6 +20,7 @@ import {
   resolveCampaignAction,
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
   FiringArc,
   GameEventType,
@@ -127,6 +128,10 @@ beforeAll(() => {
 });
 
 // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+// These tests press each step themselves.
+beforeEach(() => useTacticalSettingsStore.getState().setAutomaticSteps(false));
+afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
+
 describe('alternating solo battles', () => {
   it.each([GameSide.Player, GameSide.Opponent])(
     'sends only the winning %s side’s order command',

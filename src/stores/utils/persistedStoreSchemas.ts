@@ -105,6 +105,7 @@ export const TacticalSettingsPersistedSchema = z.object({
   tooltipDelay: z.number().int().min(0).max(5000).optional(),
   panelDensity: z.enum(['compact', 'standard', 'comfortable']).optional(),
   autoCycleActiveUnit: z.boolean().optional(),
+  automaticSteps: z.boolean().optional(),
   quickMovement: z.boolean().optional(),
   quickCombat: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),

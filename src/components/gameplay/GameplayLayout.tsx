@@ -18,6 +18,7 @@ import {
   selectSecondaryTargetIds,
 } from '@/stores/useGameplayStore.attackIntent';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
   Facing,
   GamePhase,
@@ -39,6 +40,7 @@ import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
 
+import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
@@ -224,21 +226,20 @@ export function GameplayLayout({
       ? null
       : selectedUnitId;
 
-  const physicalAttackOptionsByTargetId = useMemo(
-    () =>
+  const meleeOptionsFor = useCallback(
+    (attackerId: string | null) =>
       buildPhysicalAttackOptionsByTargetId({
         tonnageByUnitId: serverBattle?.tonnageByUnit,
         currentState,
         unitBindings: units,
         isTargetHidden: isHiddenFromViewer,
-        selectedUnitId: actingUnitId,
+        selectedUnitId: attackerId,
         optionalRules: config.optionalRules,
         combatGrid,
         unitWeapons,
         events: session.events,
       }),
     [
-      actingUnitId,
       serverBattle?.tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,
@@ -248,6 +249,10 @@ export function GameplayLayout({
       unitWeapons,
       session.events,
     ],
+  );
+  const physicalAttackOptionsByTargetId = useMemo(
+    () => meleeOptionsFor(actingUnitId),
+    [meleeOptionsFor, actingUnitId],
   );
   const validPhysicalTargetIds = useMemo(
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
@@ -548,6 +553,32 @@ export function GameplayLayout({
     session.id,
     Boolean(currentState.sequencedTurns && shellMode === 'combat' && source),
   );
+  const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
+  const automaticSteps = useBattleAutomaticSteps({
+    // Hosted and peer matches wait for people; old saves keep their buttons.
+    allowed: Boolean(
+      currentState.sequencedTurns &&
+      shellMode === 'combat' &&
+      source &&
+      serverBattle?.mode !== 'hosted' &&
+      (serverBattle || !commandGate),
+    ),
+    session,
+    side: playerSide,
+    activeUnitId: phaseQueueProjection.activeUnitId,
+    available: commandGate?.available !== false && !serverBattle?.paused,
+    advance,
+    onOpponent: serverBattle?.onOpponent,
+    onPass: (unitId) => onAction('pass-activation', { unitId }),
+    hasMeleeOption: (unitId) =>
+      (unitId === actingUnitId
+        ? validPhysicalTargetIds
+        : deriveValidPhysicalTargetIds(meleeOptionsFor(unitId))
+      ).length > 0,
+    isHidden: isHiddenFromViewer,
+    events: fogEvents,
+    names: eventActorLookup,
+  });
   const controls = useGameplayLayoutControls({
     compact,
     battleLayout,
@@ -741,9 +772,8 @@ export function GameplayLayout({
       commandPreviewInputs={commandPreviewInputs}
       composerDockContext={composerDockContext}
       attackComposerContext={attackComposerContext}
-      phaseAdvanceControl={
-        serverBattle ? serverBattle.advance : phaseAdvanceControl
-      }
+      phaseAdvanceControl={advance}
+      automaticSteps={automaticSteps}
       onEventLogCollapsedChange={handleEventLogCollapsedChange}
     />
   );
