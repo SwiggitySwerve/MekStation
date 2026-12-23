@@ -21,6 +21,7 @@ import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContrac
 import {
   contractProgress,
   contractSalvageShare,
+  contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums';
@@ -132,7 +133,10 @@ export function MissionCard({
               </p>
             </div>
             {inertReason === null &&
-              contractProgress(contract).map(({ label, value }) => (
+              [
+                ...contractTermFacts(contract),
+                ...contractProgress(contract),
+              ].map(({ label, value }) => (
                 <div key={label}>
                   <p className="text-text-theme-secondary">{label}</p>
                   <p className="text-text-theme-primary">{value}</p>

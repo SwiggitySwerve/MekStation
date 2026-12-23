@@ -4,8 +4,12 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
-import { refusedBattles } from '@/lib/campaign/contracts/contractBattles';
+import {
+  refusalCounts,
+  refusedBattles,
+} from '@/lib/campaign/contracts/contractBattles';
 import { planInstallments } from '@/lib/campaign/contracts/contractCompletion';
+import { describeTerm } from '@/lib/campaign/contracts/contractTerms';
 import {
   battleSetup,
   formatScenarioType,
@@ -29,7 +33,23 @@ export function formatContractSalvageShare(salvagePercent: number): string {
 
 /** The salvage share the salvage engine will use for this contract. */
 export function contractSalvageShare(contract: IContract): string {
-  return formatContractSalvageShare(resolveSalvagePercent(contract));
+  const share = formatContractSalvageShare(resolveSalvagePercent(contract));
+  return contract.salvageRights === 'Exchange' && share !== 'None'
+    ? `${share} in Cash`
+    : share;
+}
+
+/** The negotiated terms the pay and salvage lines do not show. */
+export function contractTermFacts({
+  terms,
+}: IContract): readonly { readonly label: string; readonly value: string }[] {
+  if (!terms) return [];
+  const { support, transport, command } = terms.agreed;
+  return [
+    { label: 'Repair Support', value: describeTerm('support', support) },
+    { label: 'Transport', value: describeTerm('transport', transport) },
+    { label: 'Command Rights', value: describeTerm('command', command) },
+  ];
 }
 
 const MORALE_LABEL: Readonly<Record<AtBMoraleLevel, string>> = {
@@ -93,6 +113,10 @@ export function battleFacts(
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: TERRAIN_LABEL[terrain] ?? terrain },
     { label: 'Conditions', value: describeBattleConditions(conditions) },
+    {
+      label: 'If Refused',
+      value: refusalCounts(battle) ? 'Counts as Lost' : 'No Penalty',
+    },
     {
       label: 'Fight By',
       value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),

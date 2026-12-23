@@ -60,8 +60,8 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Gravity of a contract battle.** The star map has no gravity for a planet, so every contract battle rolls one between 0.2 and 1.5 G; MekHQ takes the planet's. Its temperature and atmosphere do nothing in a battle yet. _Where:_ `generateRandomConditions` in `packages/play/src/lib/campaign/scenario/scenarioConditions.ts`.
 - **Timeline details.** The Timeline page shows what happened in the campaign, but the date filter uses real dates instead of campaign dates, and an export holds only the rows on screen. _Where:_ `src/stores/campaign/dayEventActivity.ts`, `src/pages/audit/timeline.tsx`.
 - **Look closer at the timeline.** Nothing shows why an event happened, compares two moments or saves a search. _Where:_ `src/components/audit/timeline/`.
-- **Negotiate a contract.** The player cannot bargain: the market rolls each offer's clauses and there is no negotiation screen. Only the salvage clause changes play; command rights are recorded and read by no rule, and support and transport clauses pay nothing, so none of the three is shown. MekHQ's exchange salvage (cash instead of the wrecks) is not modelled. _Where:_ `packages/play/src/lib/campaign/contracts/contractNegotiation.ts`.
-- **Faction standing, the rest.** Accepting a contract against a faction costs no regard yet (the server writes accepted contracts its own way). The barracks, resupply, support point, command circuit, outlaw, batchall, unit market and recruit effects are tables only: a campaign has no faction of its own. Regard with another faction is not capped at Friendly as in MekHQ. An employer that outlawed the company refuses a co-op guest but not the host (`CONTRACT_MIN_STANDING`). _Where:_ `packages/play/src/lib/campaign/factionStanding/`.
+- **Contract terms, the rest.** Compensation for units lost in battle (steps 9 and up of the support term) is not paid, no employer units join a battle under House command, and no term is marked non-negotiable. A co-op host signs an offer as it stands: the campaign server has no command to change one. _Where:_ `packages/play/src/lib/campaign/contracts/contractTerms.ts`.
+- **Faction standing, the rest.** The barracks, resupply, support point, command circuit, outlaw, batchall, unit market and recruit effects are tables only: a campaign has no faction of its own. Regard with another faction is not capped at Friendly as in MekHQ. An employer that outlawed the company refuses a co-op guest but not the host (`CONTRACT_MIN_STANDING`). _Where:_ `packages/play/src/lib/campaign/factionStanding/`.
 - **Prisoners.** Missing: MekHQ's over-capacity warning (free or execute) and capacity from security forces (it is a fixed 100), events that only show a notice or ask for a choice, prison-break scenarios, the player's own people taken prisoner and ransomed back, Clan bondsmen, Kurita seppuku and Clan defection odds. Co-op cannot recruit a prisoner, and a co-op guest does not see the prisoners. _Where:_ `packages/play/src/lib/campaign/prisoners/`.
 - **Mission tree.** Finishing a mission does not unlock or branch to another. _Where:_ `src/stores/campaign/useMissionsStore.ts`.
 - **Small campaign controls that are missing.** Warn about uneven Battle Value in a force. _Where:_ `packages/server/src/services/forces/ForceService.validation.ts`.
@@ -185,7 +185,7 @@ This work moves to its own repository. Until then its records stay where its scr
 - **Browser proof for thirteen campaign areas.** No browser test plays these through.
   - Needs a prepared campaign: medical bay (an injured pilot), salvage (candidates), repair (tickets), refit (a unit in the mech bay), contract morale.
   - Needs test hooks: the force tree and the turnover part of the day report.
-  - Has no screen yet: contract negotiation, faction reputation and random events.
+  - Has no screen yet: faction reputation and random events.
 
 ## Not checked yet
 

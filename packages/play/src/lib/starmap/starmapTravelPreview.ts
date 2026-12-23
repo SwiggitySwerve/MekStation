@@ -5,6 +5,7 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { transportShareTo } from '@/lib/campaign/contracts/employerSupport';
 import {
   contractProcessor,
   createDailyCostsProcessor,
@@ -12,7 +13,10 @@ import {
 } from '@/lib/campaign/processors';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
-import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
+import {
+  findSystemById,
+  resolveSystemId,
+} from '@/lib/starmap/loadInnerSphereSeed';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -123,7 +127,10 @@ export function buildStarmapTravelPreview(
     campaign.currentDate,
     elapsedDays,
   ).toISOString();
-  const travelFees = calculateTravelFee(distanceLy, jumpCount, rules);
+  const employerShare = transportShareTo(campaign, destinationSystem.id);
+  const travelFees = calculateTravelFee(distanceLy, jumpCount, rules).multiply(
+    1 - employerShare,
+  );
   const projectionBlockedReasons: string[] = [];
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
     projectionBlockedReasons.push(
@@ -149,6 +156,7 @@ export function buildStarmapTravelPreview(
       departureDate,
       arrivalDate,
       travelFees,
+      employerShare,
       dailyCosts: Money.ZERO,
       projectedFunds: campaign.finances.balance,
       deadlineWarnings: [],
@@ -195,6 +203,7 @@ export function buildStarmapTravelPreview(
     departureDate,
     arrivalDate,
     travelFees,
+    employerShare,
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
     deadlineWarnings,
@@ -258,12 +267,14 @@ function buildDeadlineWarnings(
   return Array.from(campaign.missions.values())
     .filter(
       (mission): mission is IContract | IMission =>
-        mission.systemId === destinationSystem.id &&
+        resolveSystemId(mission.systemId) === destinationSystem.id &&
         !isTerminalMissionStatus(mission.status) &&
         typeof mission.endDate === 'string',
     )
     .map((mission) => {
-      const deadline = new Date(`${mission.endDate}T00:00:00.000Z`);
+      const deadline = new Date(
+        `${mission.endDate?.slice(0, 10)}T00:00:00.000Z`,
+      );
       const daysLate = Math.ceil(
         (arrivalDate.getTime() - deadline.getTime()) / DAY_MS,
       );

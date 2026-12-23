@@ -49,7 +49,7 @@ export function applyHostChoice(
   return result;
 }
 
-/** Turns a battle down. It counts as a lost one. */
+/** Turns a battle down. A turning point counts as a lost battle. */
 export function declineContractBattle(
   contractId: string,
   battleId: string,

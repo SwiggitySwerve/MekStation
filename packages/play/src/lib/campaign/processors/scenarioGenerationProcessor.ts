@@ -38,6 +38,7 @@ import {
   lastBattleDay,
   offerBattle,
 } from '@/lib/campaign/contracts/contractBattles';
+import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import {
   IDayEvent,
   IDayProcessor,
@@ -165,6 +166,25 @@ export function enemyStrengthPercent(
 }
 
 /**
+ * Whether refusing a new battle counts as losing it, by who commands. MekHQ
+ * StratConRulesManager.java:716-739 (e7adc2c); its victory points are our
+ * contract score here.
+ */
+function isTurningPoint(contract: IContract, random: RandomFn): boolean {
+  switch (contract.commandRights) {
+    case 'Integrated':
+      return true;
+    case 'House':
+    case 'Liaison':
+      return random() < 1 / 3;
+    case 'Independent': {
+      const standing = recommendedVerdict(contract);
+      return standing.kind !== 'recommended' || standing.score <= 0;
+    }
+  }
+}
+
+/**
  * Per `wire-encounter-to-campaign-round-trip` Wave 5 §8.1: every
  * generated scenario carries a stable id that downstream consumers
  * (encounter persistence, session launch, post-battle attribution) use
@@ -245,6 +265,7 @@ function runScenarioGeneration(
   date: Date,
   random: RandomFn,
 ): IDayProcessorResult {
+  const commandRoll = createDailyRandom(campaign, date, 'turning-points');
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
@@ -328,6 +349,9 @@ function runScenarioGeneration(
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.
         strengthPercent: enemyStrengthPercent(contract, opForBV, playerBV),
+        ...(contract.terms && {
+          turningPoint: isTurningPoint(contract, commandRoll),
+        }),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });

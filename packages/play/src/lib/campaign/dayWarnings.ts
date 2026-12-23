@@ -21,6 +21,7 @@ import type { ICampaignDayStores } from './campaignDayStores';
 import { addCampaignDays } from './campaignCalendar';
 import {
   campaignDay,
+  costOfMissing,
   openBattles,
   settleBattle,
 } from './contracts/contractBattles';
@@ -97,8 +98,8 @@ function battleWarnings(
           id: `battle-due-${contract.id}`,
           text:
             missed.length === 1
-              ? `${contract.name}: the battle that must be fought by ${missed[0].dueOn} would be missed. A missed battle counts as lost.`
-              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${missed[0].dueOn}. A missed battle counts as lost.`,
+              ? `${contract.name}: the battle that must be fought by ${missed[0].dueOn} would be missed. ${costOfMissing(missed)}`
+              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${missed[0].dueOn}. ${costOfMissing(missed)}`,
           ...link,
         });
       const end = contract.endDate ? new Date(contract.endDate) : undefined;

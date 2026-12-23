@@ -1,0 +1,205 @@
+/**
+ * Bargains over one contract offer. Moves are tried here and only saved with
+ * Agree to Terms; haggling is one saved attempt.
+ */
+import React, { useState } from 'react';
+
+import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
+import type { IContract } from '@/types/campaign/Mission';
+
+import { Button } from '@/components/ui';
+import { DialogTemplate } from '@/components/ui/DialogTemplate';
+import {
+  contractFieldsFromTerms,
+  describeTerm,
+  haggleRefusal,
+  moveTerm,
+  stepsInHand,
+  stepsToBetter,
+} from '@/lib/campaign/contracts/contractTerms';
+import {
+  agreeContractTerms,
+  companyNegotiator,
+  haggleOverOffer,
+} from '@/stores/campaign/contractNegotiationActions';
+import {
+  CONTRACT_TERMS,
+  type ContractTerm,
+  type IContractHaggle,
+  type IContractTerms,
+} from '@/types/campaign/contracts/contractTerms';
+
+const TERM: Record<
+  ContractTerm,
+  { readonly label: string; readonly help: string }
+> = {
+  pay: { label: 'Pay', help: 'The share of the full pay you receive.' },
+  support: {
+    label: 'Repair Support',
+    help: 'The share the employer pays of parts your repairs need.',
+  },
+  transport: {
+    label: 'Transport',
+    help: 'The share the employer pays of a journey to the contract.',
+  },
+  salvage: {
+    label: 'Salvage',
+    help: 'Your share of the wrecks. In cash, the employer keeps the wrecks and pays you.',
+  },
+  command: {
+    label: 'Command Rights',
+    help: 'Decides which offered battles count as lost when you refuse them: all under Integrated, about one in three under House and Liaison, and under Independent all until you are ahead.',
+  },
+};
+
+function haggleResult({ negotiator, margin, moved }: IContractHaggle): string {
+  if (margin === 0 || moved.length === 0)
+    return `${negotiator} haggled and the offer stands.`;
+  const names = [...new Set(moved)].map((term) => TERM[term].label).join(', ');
+  return margin > 0
+    ? `${negotiator} haggled and won better terms: ${names}.`
+    : `${negotiator} haggled and the employer cut its offer: ${names}.`;
+}
+
+export function NegotiateDialog({
+  campaignId,
+  offer,
+  terms,
+  onClose,
+}: {
+  readonly campaignId: string;
+  readonly offer: IContract;
+  readonly terms: IContractTerms;
+  readonly onClose: () => void;
+}): React.ReactElement {
+  const [steps, setSteps] = useState(terms.agreed);
+  const [refusal, setRefusal] = useState<string>();
+  const negotiator = companyNegotiator(campaignId);
+  const { inHand } = stepsInHand(terms, steps);
+  const noHaggle = haggleRefusal({ ...terms, agreed: steps }, negotiator);
+  const pay = contractFieldsFromTerms({ ...terms, agreed: steps }).paymentTerms
+    .basePayment;
+
+  const move = (term: ContractTerm, direction: 1 | -1): void => {
+    const next = moveTerm(terms, steps, term, direction);
+    if (typeof next === 'string') setRefusal(next);
+    else {
+      setRefusal(undefined);
+      setSteps(next);
+    }
+  };
+  const save = (result: ICommandActionResult): boolean => {
+    setRefusal(result.applied ? undefined : result.reason);
+    return result.applied;
+  };
+
+  return (
+    <DialogTemplate
+      isOpen
+      onClose={onClose}
+      title="Negotiate Terms"
+      subtitle={offer.name}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (save(agreeContractTerms(offer.id, steps))) onClose();
+            }}
+          >
+            Agree to Terms
+          </Button>
+        </>
+      }
+    >
+      <p className="text-text-theme-secondary text-sm">
+        Give up steps on one or two terms, four steps in all, to raise another.
+        Each raise costs two steps, and the employer agrees to two raises.
+      </p>
+      <ul className="divide-border-theme-subtle mt-3 divide-y">
+        {CONTRACT_TERMS.map((term) => {
+          const { label, help } = TERM[term];
+          const now = describeTerm(term, steps[term]);
+          const before = describeTerm(term, terms.offered[term]);
+          const better = stepsToBetter(term, steps[term]);
+          return (
+            <li
+              key={term}
+              className="flex items-center justify-between gap-3 py-3"
+            >
+              <div className="min-w-0">
+                <p className="text-text-theme-primary font-medium">{label}</p>
+                <p className="text-text-theme-secondary text-xs">{help}</p>
+                {better !== undefined && better > 1 && (
+                  <p className="text-text-theme-secondary text-xs">
+                    Improves after {better} raises.
+                  </p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  size="sm"
+                  aria-label={`Lower ${label}`}
+                  onClick={() => move(term, -1)}
+                >
+                  −
+                </Button>
+                <span className="w-24 text-center text-sm">
+                  <span
+                    className="text-text-theme-primary block font-semibold"
+                    data-testid={`term-${term}`}
+                  >
+                    {now}
+                  </span>
+                  {now !== before && (
+                    <span className="text-text-theme-secondary block text-xs">
+                      Offered {before}
+                    </span>
+                  )}
+                </span>
+                <Button
+                  size="sm"
+                  aria-label={`Raise ${label}`}
+                  onClick={() => move(term, 1)}
+                >
+                  +
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
+        <span className="text-text-theme-secondary">
+          Steps in hand:{' '}
+          <strong className="text-text-theme-primary">{inHand}</strong>
+        </span>
+        <span className="text-text-theme-secondary">
+          Base pay:{' '}
+          <strong className="text-text-theme-primary">{pay.format()}</strong>
+        </span>
+      </div>
+      {refusal && (
+        <p role="alert" className="mt-2 text-sm text-amber-400">
+          {refusal}
+        </p>
+      )}
+      <div className="border-border-theme mt-4 border-t pt-3">
+        <Button
+          size="sm"
+          disabled={noHaggle !== undefined}
+          onClick={() => save(haggleOverOffer(offer.id))}
+        >
+          Haggle Over the Offer
+        </Button>
+        <p className="text-text-theme-secondary mt-2 text-sm">
+          {terms.haggle
+            ? haggleResult(terms.haggle)
+            : (noHaggle ??
+              `${negotiator?.pilotName} gets one try. It can improve the offer or make it worse, and it is saved at once.`)}
+        </p>
+      </div>
+    </DialogTemplate>
+  );
+}

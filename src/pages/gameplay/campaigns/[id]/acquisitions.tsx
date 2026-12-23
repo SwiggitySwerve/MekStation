@@ -4,9 +4,12 @@ import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPan
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
 import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
+import {
+  companyPartPrice,
+  repairSupportShare,
+} from '@/lib/campaign/contracts/employerSupport';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
-import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -100,8 +103,9 @@ export default function AcquisitionsPage(): React.ReactElement {
           )}
           currentDate={campaign.currentDate}
           priceOf={(part, quantity) =>
-            orderedPartPrice(campaign.options, part, quantity)
+            companyPartPrice(campaign, part, quantity)
           }
+          employerShare={repairSupportShare(campaign)}
           funds={campaign.finances.balance.amount}
           rollNeeded={
             campaign.options.useAcquisitionSystem

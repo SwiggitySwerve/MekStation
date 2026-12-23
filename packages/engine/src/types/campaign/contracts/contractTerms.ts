@@ -1,0 +1,33 @@
+/** The negotiable terms saved with a contract. Rules: play `contractTerms.ts`. */
+
+export const CONTRACT_TERMS = [
+  'pay',
+  'support',
+  'transport',
+  'salvage',
+  'command',
+] as const;
+
+export type ContractTerm = (typeof CONTRACT_TERMS)[number];
+
+/** The step, 1 to 17, each term stands on. */
+export type IContractTermSteps = Readonly<Record<ContractTerm, number>>;
+
+export interface IContractTerms {
+  /** Where the employer stands: its first offer, or what haggling made of it. */
+  readonly offered: IContractTermSteps;
+  /** What the company settled on; the same until it bargains. */
+  readonly agreed: IContractTermSteps;
+  /** Base pay in C-bills at full pay, which `agreed.pay` takes a share of. */
+  readonly fullPay: number;
+  /** The one haggling attempt, once it is spent. */
+  readonly haggle?: IContractHaggle;
+}
+
+export interface IContractHaggle {
+  readonly negotiator: string;
+  /** Steps won, or lost when negative. */
+  readonly margin: number;
+  /** The terms that moved, one entry for each step. */
+  readonly moved: readonly ContractTerm[];
+}
