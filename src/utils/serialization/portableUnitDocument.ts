@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  isDefinitionForFamily,
+  type UnitDefinitionForFamily,
+} from '@/services/units/unitLoaderService/definitionTypes';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { UnitContract } from '@/types/contracts';
 import {
@@ -119,7 +122,7 @@ const migrations: Readonly<Record<string, typeof migrateLegacy>> = {
 export function migratePortableUnitDocument(
   input: unknown,
   reference: PortableUnitReference,
-) {
+): UnitDefinitionForFamily<UnitFamily> {
   const source = record.parse(input);
   const version = unitSchemaVersionOf({
     schemaVersion: versionSchema.parse(source.schemaVersion),

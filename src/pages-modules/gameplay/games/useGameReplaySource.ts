@@ -16,9 +16,19 @@ type LoadState =
   | { readonly status: 'failed'; readonly message: string }
   | { readonly status: 'loaded'; readonly recording: IRecording };
 
+interface IGameReplaySource {
+  readonly recording: IRecording | null;
+  readonly loading: boolean;
+  readonly retrying: boolean;
+  readonly error: string | null;
+  readonly retry: () => void;
+  readonly openFile: (events: readonly IGameEvent[], name: string) => void;
+  readonly clear: () => void;
+}
+
 /** A local file takes precedence, even if a previous retry completes later.
  * The route keys this state by game so an upload never follows navigation. */
-export function useGameReplaySource(gameId: string) {
+export function useGameReplaySource(gameId: string): IGameReplaySource {
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
   const [upload, setUpload] = useState<IRecording | null>(null);
   const pending = load.status === 'loading' || load.status === 'retrying';

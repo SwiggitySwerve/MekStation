@@ -2,7 +2,7 @@
  * is installed in the store. Only an accepted server update advances play.
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
@@ -17,10 +17,19 @@ export function useServerOrders(
   actor: string | null,
   orderKey: string,
   send: (action: CampaignAction) => void,
-) {
+): ReturnType<typeof createBattleDraft> {
   // A fresh store drops the previous unit's draft before a render, without
   // remounting the map or resetting the camera on every order.
-  const store = useMemo(() => createBattleDraft(), [orderKey]);
+  const [held, setHeld] = useState(() => ({
+    orderKey,
+    store: createBattleDraft(),
+  }));
+  let current = held;
+  if (held.orderKey !== orderKey) {
+    current = { orderKey, store: createBattleDraft() };
+    setHeld(current);
+  }
+  const { store } = current;
   useLayoutEffect(() => {
     const state = session.currentState;
     const mover = actor ? state.units[actor] : undefined;
