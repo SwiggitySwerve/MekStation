@@ -61,9 +61,6 @@ export default function EncounterDetailPage(): React.ReactElement {
   const validateEncounter = useEncounterSelector(
     (state) => state.validateEncounter,
   );
-  const updateEncounter = useEncounterSelector(
-    (state) => state.updateEncounter,
-  );
   const validations = useEncounterSelector((state) => state.validations);
   const isLoading = useEncounterSelector((state) => state.isLoading);
   const error = useEncounterSelector((state) => state.error);
@@ -72,7 +69,6 @@ export default function EncounterDetailPage(): React.ReactElement {
   const forces = useForceSelector((state) => state.forces);
   const loadForces = useForceSelector((state) => state.loadForces);
   const pilots = usePilotSelector((state) => state.pilots);
-  const createPilot = usePilotSelector((state) => state.createPilot);
   const loadPilots = usePilotSelector((state) => state.loadPilots);
 
   const [isInitialized, setIsInitialized] = useState(false);
@@ -138,13 +134,8 @@ export default function EncounterDetailPage(): React.ReactElement {
     if (!encounter) return;
     clearError();
     try {
-      await applyGeneratedScenario({
-        encounterName: encounter.name,
-        scenario,
-        createPilot,
-        updateEncounter: (input) => updateEncounter(encounterId, input),
-      });
-      await Promise.all([loadForces(), loadPilots()]);
+      await applyGeneratedScenario(encounter, scenario);
+      await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
       showToast({
         message: 'The generated opponent and map are on this encounter.',
         variant: 'success',

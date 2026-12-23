@@ -2,9 +2,10 @@
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IMapPreset } from '@/types/scenario';
 
-import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/pages/PreBattlePage.sections';
 import { TerrainPreset } from '@/types/encounter';
 import { BiomeType } from '@/types/scenario';
+
+import { MAP_RADIUS_OPTIONS } from './pages/PreBattlePage.sections';
 
 /** An encounter map has no sand, ice, water or lava; those are open ground. */
 const TERRAIN_BY_BIOME: Readonly<Record<BiomeType, TerrainPreset>> = {

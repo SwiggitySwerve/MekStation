@@ -52,12 +52,15 @@ export async function createAssignedForceWithUnits({
   forceType = ForceType.Lance,
   units,
   fetchImpl,
+  onCreated,
 }: {
   readonly campaignId?: string;
   readonly name: string;
   readonly forceType?: ForceType;
   readonly units: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
+  /** Told the force's id before its units are assigned. */
+  readonly onCreated?: (forceId: string) => void;
 }): Promise<string> {
   const createResponse = await fetchImpl('/api/forces', {
     method: 'POST',
@@ -77,6 +80,7 @@ export async function createAssignedForceWithUnits({
   if (!forceId) {
     throw new Error('Force creation did not return a force id');
   }
+  onCreated?.(forceId);
 
   const assignmentSlots = created.force?.assignments ?? [];
   if (units.length > assignmentSlots.length) {

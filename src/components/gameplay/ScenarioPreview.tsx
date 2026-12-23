@@ -3,8 +3,9 @@ import React from 'react';
 import type { IGeneratedScenario } from '@/types/scenario';
 
 import { Card, Button } from '@/components/ui';
-import { generatedEncounterMap } from '@/pages-modules/gameplay/encounters/generatedEncounterMap';
 import { TerrainPreset } from '@/types/encounter';
+
+import { generatedEncounterMap } from './generatedEncounterMap';
 
 const TERRAIN_LABELS: Readonly<Record<TerrainPreset, string>> = {
   [TerrainPreset.Clear]: 'Open Ground',
