@@ -12,6 +12,7 @@ import {
   PageLayout,
   PageLoading,
 } from '@/components/ui';
+import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
 import {
   InboxIcon,
   RefreshIcon,
@@ -160,6 +161,8 @@ export default function SharedPage(): React.ReactElement {
           </Button>
         </div>
 
+        <DesignHandOverNote />
+
         {currentItems.length === 0 ? (
           <EmptyState
             icon={
@@ -182,8 +185,8 @@ export default function SharedPage(): React.ReactElement {
             }
             message={
               viewMode === 'received'
-                ? 'When contacts share items with you, they will appear here.'
-                : 'Items you share with contacts will appear here.'
+                ? 'Nothing has been shared with this vault.'
+                : 'This vault has not shared anything.'
             }
           />
         ) : (
