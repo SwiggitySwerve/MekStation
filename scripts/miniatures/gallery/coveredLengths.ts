@@ -159,20 +159,25 @@ interface ISettleContext {
   placements(table: GalleryTable, loadout: Loadout): Placements;
   /** The settled seats of the studio, which the board follows. */
   readonly studio?: readonly ISeatHardpoint[];
-  /** The seats whose gun does not rest on the armor at a lens's length. */
+  /** The seats whose gun a lens's length does not suit at one of the levels:
+   * it does not rest on the armor or has a new fault on the board. */
   readonly lensless?: readonly string[];
 }
 
 /** Lets the guns of a placed table take their barrels' lengths, except where
  * one covers a muzzle that the table's length shows, or the length of a lens
  * brings the gun a new fault. The board takes the studio's exceptions, so that
- * both levels draw one length. */
+ * both levels draw one length, and names the guns (`lensFaults`) to which a
+ * lens brings a new fault on its mesh alone. */
 export function settleLengths(
   placed: ISeatFit & { readonly sectionIssues: string[] },
   loadouts: readonly Loadout[],
   verifier: ISupportVerifier,
   context: ISettleContext,
-): ISeatFit & { readonly sectionIssues: string[] } {
+): ISeatFit & {
+  readonly sectionIssues: string[];
+  readonly lensFaults: string[];
+} {
   const check = (table: GalleryTable) => ({
     table,
     issues: loadouts.map((row) => verifier.checkLoadout(row, table)),
@@ -183,15 +188,23 @@ export function settleLengths(
     studio
       ? withSeats(placed.table, (seat) => {
           const { coveredLengths, lensLengths } = decided.get(seat.id) ?? {};
-          if (!coveredLengths && !lensLengths) return seat;
+          const { coveredLengths: own, lensLengths: tried, ...bare } = seat;
+          if (!coveredLengths && !lensLengths && !own && !tried) return seat;
           return {
-            ...seat,
+            ...bare,
             ...(coveredLengths ? { coveredLengths } : {}),
             ...(lensLengths ? { lensLengths } : {}),
           };
         })
       : openLenses(placed.table, loadouts, context),
   );
+  /** The new faults of the gun on a seat in one loadout, against the lengths
+   * the seats were placed with. */
+  const freshOf = (id: string, row: readonly string[], i: number) =>
+    row.filter((x) => !placed.issues[i].includes(x) && mentions([x], id));
+  const onLens = (id: string, table: GalleryTable, i: number) =>
+    lensGiver(id, table.hardpoints, placements(table, loadouts[i])) !==
+    undefined;
   for (const { id } of studio ? [] : placed.table.hardpoints) {
     const issue = `${StockGapKind.Blocked}:${id}[0]`;
     const giverIn = (table: GalleryTable, loadout: Loadout) =>
@@ -204,13 +217,9 @@ export function settleLengths(
      * muzzle or, a lens's, brings the gun any other new fault. */
     const spoiled = ({ table, issues }: typeof fit) =>
       issues.findIndex((row, i) => {
-        const fresh = row.filter(
-          (x) => !placed.issues[i].includes(x) && mentions([x], id),
-        );
+        const fresh = freshOf(id, row, i);
         if (fresh.includes(issue)) return true;
-        if (!fresh.length) return false;
-        const guns = placements(table, loadouts[i]);
-        return lensGiver(id, table.hardpoints, guns) !== undefined;
+        return fresh.length > 0 && onLens(id, table, i);
       });
     let trial = fit;
     for (let i = spoiled(trial); i >= 0; i = spoiled(trial)) {
@@ -241,11 +250,20 @@ export function settleLengths(
     )
       fit = trial;
   }
+  const { issues } = fit;
+  const lensFaults = (studio ? fit.table.hardpoints : [])
+    .map(({ id }) => id)
+    .filter((id) =>
+      issues.some(
+        (row, i) => freshOf(id, row, i).length > 0 && onLens(id, fit.table, i),
+      ),
+    );
   const table = studio ? fit.table : usedLenses(fit.table, loadouts, context);
   return {
     ...placed,
     ...fit,
     table,
     sectionIssues: verifier.checkSections(table),
+    lensFaults,
   };
 }

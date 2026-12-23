@@ -3,7 +3,8 @@
  * `mounts/hangingGuns.json`: one line per gun and seat, the worst first. Such
  * a gun is drawn whole at its table size, so it keeps no variant from being
  * clear and no body out of a pack. A gun which is not listed may not hang, and
- * a listed one may not hang farther than its line says.
+ * a listed one may not hang farther than its line says, nor lose the armor
+ * behind it: the distance is then another one, to the nearest armor.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { join } from 'node:path';
@@ -86,7 +87,10 @@ export function hangingReport(
   listed: readonly IListedHang[],
 ): { failures: string[]; found: IListedHang[] } {
   const failures = new Set<string>();
-  const found = new Map<string, IListedHang & { readonly variant: string }>();
+  const found = new Map<
+    string,
+    IListedHang & { readonly variant: string; readonly bare?: string }
+  >();
   for (const { stockId: variant, table, loadout, hanging } of rows)
     for (const level of hanging ? LEVELS : [])
       for (const { gun: id, seat, gap, open } of hanging![level]) {
@@ -110,19 +114,26 @@ export function hangingReport(
           gap: Math.max(gap, before?.gap ?? 0),
           open: open || !!before?.open,
           variant: before && before.gap >= gap ? before.variant : variant,
+          bare: before?.bare ?? (open ? variant : undefined),
         });
       }
-  const known = new Map(listed.map((hang) => [hangKey(hang), hang.gap]));
-  for (const [key, { variant, ...hang }] of found) {
-    const { body, seat, gun, gap } = hang;
-    const most = known.get(key);
+  const known = new Map(listed.map((hang) => [hangKey(hang), hang]));
+  for (const [key, { variant, bare, ...hang }] of found) {
+    const { body, seat, gun, gap, open } = hang;
+    const line = known.get(key);
     const at = `${body} ${variant}: ${gun} on ${seat} hangs ${gap.toFixed(2)}`;
-    if (most === undefined) failures.add(at + ' and is not listed');
-    else if (gap > most + NOISE)
-      failures.add(`${at}, farther than the listed ${most.toFixed(2)}`);
+    if (!line) failures.add(at + ' and is not listed');
+    else if (gap > line.gap + NOISE)
+      failures.add(`${at}, farther than the listed ${line.gap.toFixed(2)}`);
+    else if (open && !line.open)
+      failures.add(
+        `${body} ${bare}: ${gun} on ${seat} hangs ${gap.toFixed(2)} with no armor behind it, which its line does not say`,
+      );
   }
   return {
     failures: Array.from(failures),
-    found: Array.from(found.values()).map(({ variant: _, ...hang }) => hang),
+    found: Array.from(found.values()).map(
+      ({ variant: _, bare: __, ...hang }) => hang,
+    ),
   };
 }

@@ -45,6 +45,8 @@ import {
   type IStockGap,
 } from '../weaponSizeCheck';
 
+const MANIFEST = join(__dirname, '../../../public/miniatures/manifest.json');
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -791,6 +793,38 @@ describe('the run over the released bodies', () => {
     record(0, { studio: [], board: [] });
     expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
     expect(lines()).toEqual(others);
+    // A run over some variants of a mech cannot tell which lines still hold.
+    record(0.6);
+    const known = JSON.parse(readFileSync(MANIFEST, 'utf8')).bodies.find(
+      (b: { variantIds: string[] }) => b.variantIds.length > 2,
+    );
+    const file = join(candidates, 'probe.json');
+    const some = JSON.parse(readFileSync(file, 'utf8'));
+    some.referenceId = known.referenceId;
+    const [variant] = some.variants;
+    const cover = (ids: string[]) =>
+      writeFileSync(
+        file,
+        JSON.stringify({
+          ...some,
+          variants: ids.map((stockId) => ({
+            ...variant,
+            hanging: { studio: [], board: [] },
+            stockId,
+          })),
+        }),
+      );
+    cover(known.variantIds.slice(1));
+    const before = [list, hanging].map((path) => readFileSync(path, 'utf8'));
+    expect(await run('--candidates', candidates)).toBe(0);
+    await expect(
+      run('--candidates', candidates, '--write-missing'),
+    ).rejects.toThrow(`probe was prepared without ${known.variantIds[0]}`);
+    expect([list, hanging].map((path) => readFileSync(path, 'utf8'))).toEqual(
+      before,
+    );
+    cover(known.variantIds);
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
     // A record from before the backs were measured is no proof of anything.
     record(0);
     await expect(run('--candidates', candidates)).rejects.toThrow(
