@@ -22,6 +22,7 @@ import {
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
+  torsoTwistRange,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -155,6 +156,8 @@ export function projectAIUnit(
     attackerArcContextFromUnitState(unit.id, unit),
   );
   const torsoTwist = supportsTorsoTwist ? unit.torsoTwist : undefined;
+  const twistRange =
+    supportsTorsoTwist && !unit.isBracing ? torsoTwistRange(unit) : 0;
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
@@ -170,6 +173,7 @@ export function projectAIUnit(
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
     ...(torsoTwist !== undefined ? { torsoTwist } : {}),
+    ...(twistRange > 0 ? { torsoTwistRange: twistRange } : {}),
     heat: unit.heat,
     heatDissipation: heatDissipationForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(

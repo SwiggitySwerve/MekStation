@@ -6,11 +6,9 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
-import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
-import type { SeededRandom } from '../core/SeededRandom';
 import type { IAILanceContext } from './AILancePlanner';
 import type {
   IAttackEvent,
@@ -19,9 +17,9 @@ import type {
   IRetreatEvent,
 } from './AIPlayerEvents';
 import type { IAIPlayer } from './IAIPlayer';
-import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
+import type { IBotBehavior, IAIUnitState, IMove } from './types';
 
-import { planEffectiveThreshold } from './AIHeatPlanner';
+import { SeededRandom } from '../core/SeededRandom';
 import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
@@ -32,7 +30,8 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 import { collectWeaponModes } from './AIWeaponModeSelector';
-import { AttackAI, applyHeatBudget } from './AttackAI';
+import { AttackAI } from './AttackAI';
+import { turnTorsoToBestVolley } from './AttackAI.twist';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
@@ -46,11 +45,16 @@ import {
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
 import {
-  computeMovementHeat,
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
+  standStill,
   VITAL_COMPONENT_TYPES,
 } from './BotPlayerRetreatSignals';
+import {
+  expectedVolleyDamage,
+  type IVolleyRules,
+  planVolley,
+} from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
 import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
@@ -220,7 +224,7 @@ export class BotPlayer implements IAIPlayer {
     // `screen`-role unit, a `Destroy` scenario, or a non-objective-aware tier
     // never hits this branch and moves exactly as the A3a bot does.
     if (shouldHoldObjectiveHex(unit, lanceContext)) {
-      return null;
+      return standStill(unit);
     }
 
     const position: IUnitPosition = {
@@ -281,7 +285,7 @@ export class BotPlayer implements IAIPlayer {
       ) {
         return createVoluntaryGoProneEvent(unit);
       }
-      return null;
+      return standStill(unit);
     }
 
     // Task 7.2: build the movement scoring context when we have the
@@ -334,7 +338,7 @@ export class BotPlayer implements IAIPlayer {
       ctx,
     );
     if (!selectedMove) {
-      return null;
+      return standStill(unit);
     }
 
     return {
@@ -414,112 +418,52 @@ export class BotPlayer implements IAIPlayer {
       ? { ...attacker, torsoTwist: undefined, secondaryFacing: undefined }
       : attacker;
 
-    const target =
-      selectCoordinatedTarget({
-        coordination: this.coordination,
-        attacker: arcAttacker,
-        validTargets: disciplinedTargets,
-        lanceContext,
-        ...(grid !== undefined ? { grid } : {}),
-      }) ??
-      this.attackAI.selectTarget(
-        disciplinedTargets,
-        this.random,
-        arcAttacker,
-        this.resource,
-        {
-          enforceWeaponPlanningLegality: true,
-          ...(grid !== undefined ? { grid } : {}),
-        },
-      );
+    // Turn the torso to where the volley is worth the most. Looking at the
+    // other facings must not use up a draw, so each look gets its own dice.
+    const aimed = attacker.isRetreating
+      ? arcAttacker
+      : turnTorsoToBestVolley(arcAttacker, (turned) => {
+          const target = this.chooseTarget(
+            turned,
+            disciplinedTargets,
+            new SeededRandom(0),
+            lanceContext,
+            grid,
+          );
+          return target
+            ? expectedVolleyDamage(
+                turned,
+                target,
+                planVolley(turned, target, this.volleyRules, grid).weapons,
+                grid,
+              )
+            : 0;
+        });
+
+    const target = this.chooseTarget(
+      aimed,
+      disciplinedTargets,
+      this.random,
+      lanceContext,
+      grid,
+    );
     if (!target) {
       return null;
     }
-
-    // The heat budget: what the sinks remove plus the heat left over that
-    // this behavior accepts.
-    const movementHeat = computeMovementHeat(
-      attacker.movementType,
-      attacker.hexesMoved,
+    const { planned, weapons: volley } = planVolley(
+      aimed,
+      target,
+      this.volleyRules,
+      grid,
     );
-    const baseThreshold = heatBudgetBeforeSinks(attacker, this.behavior);
-
-    // Per `add-ai-resource-planning` (A2) design D2: plan the fire list with
-    // ammo-runway conservation and weapon-mode selection. For the inert
-    // `Green`/`Regular` block this is the legacy `selectWeapons` order with
-    // every weapon in its default mode — byte-identical to pre-A2.
-    const heatHeadroom = Math.max(
-      0,
-      baseThreshold - attacker.heat - movementHeat,
-    );
-    const planned = this.attackAI.planFireList(arcAttacker, target, {
-      resource: this.resource,
-      heatHeadroom,
-      ...(grid !== undefined ? { grid } : {}),
-    });
-    if (planned.length === 0) {
-      return null;
-    }
-
-    // Per `add-ai-resource-planning` (A2) design D1: multi-turn heat
-    // projection. `planEffectiveThreshold` projects the heat curve assuming
-    // the planned fire list repeats each turn and lowers the budget if a
-    // shutdown is predicted. `heatLookaheadTurns: 0` (Green/Regular) returns
-    // `baseThreshold` unchanged — the legacy single-turn ceiling.
-    const perTurnHeatGenerated =
-      movementHeat +
-      planned.reduce((sum, entry) => sum + entry.mode.effectiveHeat, 0);
-    const effectiveThreshold = planEffectiveThreshold(
-      baseThreshold,
-      attacker.heat,
-      attacker.heatDissipation ?? BASE_HEAT_SINKS,
-      perTurnHeatGenerated,
-      movementHeat,
-      this.resource.heatLookaheadTurns,
-    );
-
-    // Per `improve-bot-basic-combat-competence` task 5: the single-turn
-    // trim still runs each turn (design D1) — now against the possibly
-    // lowered `effectiveThreshold`. `applyHeatBudget` operates on the
-    // efficiency-sorted weapon list; the planned modes' heat is folded in
-    // via a synthetic weapon list so the trim sees mode-adjusted heat.
-    const modeWeapons: readonly IWeapon[] = planned.map((entry) => ({
-      ...entry.weapon,
-      damage: entry.mode.effectiveDamage,
-      heat: entry.mode.effectiveHeat,
-    }));
-    let trimmed = applyHeatBudget(
-      modeWeapons,
-      attacker.heat,
-      movementHeat,
-      effectiveThreshold,
-    );
-    // Per `add-ai-resource-planning` (A2) scenario "Veteran bot throttles
-    // before shutdown": the heat planner culls lower-efficiency weapons, it
-    // does not silence the unit — if the planner's lowered budget empties
-    // the list but the legacy `baseThreshold` would have kept a weapon, the
-    // bot still fires its single best one. Scoped to the planner-over-trim
-    // case (`effectiveThreshold < baseThreshold`) so the legacy "trim to
-    // nothing returns null" contract is byte-identical when no planner runs.
-    if (trimmed.length === 0 && effectiveThreshold < baseThreshold) {
-      const legacyTrim = applyHeatBudget(
-        modeWeapons,
-        attacker.heat,
-        movementHeat,
-        baseThreshold,
-      );
-      if (legacyTrim.length > 0) {
-        trimmed = [modeWeapons[0]];
-      }
-    }
-    if (trimmed.length === 0) {
+    if (volley.length === 0) {
       return null;
     }
 
     // Record the selected firing mode for every multi-mode weapon that
     // survived the trim. Single-mode fire lists carry no `weaponModes` map
     // (pre-A2 shape) — see `collectWeaponModes`.
-    const weapons = trimmed.map((w) => w.id);
+    const weapons = volley.map((w) => w.id);
     const weaponModes = collectWeaponModes(planned, weapons);
     const indirect = attacker.sightByTarget?.get(target.unitId)?.indirect;
     const indirectWeaponIds = indirect?.size
@@ -534,8 +478,39 @@ export class BotPlayer implements IAIPlayer {
         weapons,
         ...(indirectWeaponIds?.length ? { indirectWeaponIds } : {}),
         ...(weaponModes ? { weaponModes } : {}),
+        ...(aimed !== arcAttacker
+          ? { secondaryFacing: aimed.secondaryFacing }
+          : {}),
       },
     };
+  }
+
+  private get volleyRules(): IVolleyRules {
+    const { attackAI, behavior, resource } = this;
+    return { attackAI, behavior, resource };
+  }
+
+  /** The assigned lance target when it can be engaged, else the best scored. */
+  private chooseTarget(
+    attacker: IAIUnitState,
+    targets: readonly IAIUnitState[],
+    random: SeededRandom,
+    lanceContext?: IAILanceContext,
+    grid?: IHexGrid,
+  ): IAIUnitState | null {
+    return (
+      selectCoordinatedTarget({
+        coordination: this.coordination,
+        attacker,
+        validTargets: targets,
+        lanceContext,
+        ...(grid !== undefined ? { grid } : {}),
+      }) ??
+      this.attackAI.selectTarget(targets, random, attacker, this.resource, {
+        enforceWeaponPlanningLegality: true,
+        ...(grid !== undefined ? { grid } : {}),
+      })
+    );
   }
 
   /**
@@ -831,7 +806,6 @@ export class BotPlayer implements IAIPlayer {
  */
 export const __testing__ = {
   computeRetreatSignals,
-  computeMovementHeat,
   VITAL_COMPONENT_TYPES,
   GamePhase,
 };

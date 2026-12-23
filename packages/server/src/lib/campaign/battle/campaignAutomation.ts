@@ -86,14 +86,18 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     return { kind: 'Move', unitId, to, facing, movementType };
   }
   if (phase === GamePhase.WeaponAttack) {
-    const proposal = chooseInteractiveWeaponAttack(context, unit);
+    // Battles saved before turns were taken one by one refuse a twist.
+    const proposal = chooseInteractiveWeaponAttack(context, unit, {
+      canTwist: session.currentState.sequencedTurns === true,
+    });
     if (!proposal) return pass;
-    const { targetId, weapons: weaponIds } = proposal.payload;
+    const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
     return {
       kind: 'Attack',
       attackerId: unitId,
       targetId,
       weaponIds: [...weaponIds],
+      ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }
   if (unit.isWithdrawing) return pass;

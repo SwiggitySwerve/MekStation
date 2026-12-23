@@ -185,17 +185,24 @@ type AttackChoiceContext = Pick<
   | 'grid'
 >;
 
-/** An AI proposal only. The caller still owns validation and commitment. */
+/**
+ * An AI proposal only. The caller still owns validation and commitment. A
+ * battle that cannot take a torso twist with the attack passes `canTwist`.
+ */
 export function chooseInteractiveWeaponAttack(
   context: AttackChoiceContext,
   unit: IUnitGameState,
+  { canTwist = true }: { readonly canTwist?: boolean } = {},
 ): IAttackEvent | null {
   const session = context.getSession();
-  const aiUnit = toAIUnitState(
-    unit,
-    context.weaponsByUnit.get(unit.id) ?? [],
-    context.gunneryByUnit.get(unit.id) ?? 4,
-  );
+  const aiUnit = {
+    ...toAIUnitState(
+      unit,
+      context.weaponsByUnit.get(unit.id) ?? [],
+      context.gunneryByUnit.get(unit.id) ?? 4,
+    ),
+    ...(canTwist ? {} : { torsoTwistRange: undefined }),
+  };
   const enemies = buildEnemyAIUnits(context, context.side);
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,

@@ -1,135 +1,32 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
-import {
-  Facing,
-  FiringArc,
-  GamePhase,
-  GameSide,
-  MovementType,
-} from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
 import { determineArc } from '@/utils/gameplay/firingArcs';
-import {
-  advancePhase,
-  createGameSession,
-  declareMovement,
-  lockMovement,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { chooseAIMovement } from '../aiMovementPlanning';
 import { runMovementPhase } from '../GameEngine.phases';
-import { runInteractiveSessionAITurn } from '../InteractiveSession.ai';
 import { makeMediumLaser } from './attackSessionFixtures';
+import {
+  battle,
+  grid,
+  MOVER,
+  playLiveTurn,
+  type Profiles,
+  profiles,
+  TARGET,
+} from './computerTurnFixtures';
 
-const TARGET = 'player-1';
-const MOVER = 'opponent-1';
-const RADIUS = 14;
 const SEEDS = Array.from({ length: 12 }, (_, seed) => seed + 1);
-const grid = createHexGrid({ radius: RADIUS });
 
-/** The computer's movement turn, with the mover facing away from its enemy. */
-function battle(
-  target: IHexCoordinate,
-  { fogOfWar = false, mover = { q: 0, r: 4 } } = {},
-): IGameSession {
-  const units = [TARGET, MOVER].map((id) => ({
-    id,
-    side: id === MOVER ? GameSide.Opponent : GameSide.Player,
-    name: id,
-    unitRef: id,
-    pilotRef: id,
-    gunnery: 4,
-    piloting: 5,
-  }));
-  let session = startGame(
-    createGameSession(
-      {
-        mapRadius: RADIUS,
-        turnLimit: 30,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-        fogOfWar,
-      },
-      units,
-    ),
-    GameSide.Player,
-  );
-  // The first turn puts both units in place; the second is the one tested.
-  session = advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
-  for (const [id, to] of [
-    [TARGET, target],
-    [MOVER, mover],
-  ] as const) {
-    const { position } = session.currentState.units[id];
-    session = lockMovement(
-      declareMovement(
-        session,
-        id,
-        position,
-        to,
-        Facing.South,
-        MovementType.Walk,
-        1,
-        1,
-      ),
-      id,
-    );
-  }
-  while (session.currentState.phase !== GamePhase.Initiative)
-    session = advancePhase(session);
-  return advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
-}
-
-const FRONT_GUN = makeMediumLaser('laser', { mountingArc: FiringArc.Front });
-
-function profiles(seed: number, weapon: IWeapon = FRONT_GUN) {
-  const forBoth = <T>(value: T) =>
-    new Map([
-      [TARGET, value],
-      [MOVER, value],
-    ]);
-  return {
-    botPlayer: new BotPlayer(new SeededRandom(seed)),
-    weaponsByUnit: forBoth<readonly IWeapon[]>([weapon]),
-    movementByUnit: forBoth({ walkMP: 5, runMP: 8, jumpMP: 0 }),
-    gunneryByUnit: forBoth(4),
-  };
-}
-
-type Profiles = ReturnType<typeof profiles>;
 type Units = IGameSession['currentState']['units'];
 
 const PATHS: Record<string, (session: IGameSession, by: Profiles) => Units> = {
-  'a live battle': (start, by) => {
-    let session = start;
-    runInteractiveSessionAITurn(
-      {
-        ...by,
-        side: GameSide.Opponent,
-        getSession: () => session,
-        setSession: (next) => {
-          session = next;
-        },
-        appendAndPersistEvent: () => {
-          throw new Error('No extra event expected');
-        },
-        pilotingByUnit: new Map(),
-        tonnageByUnit: new Map(),
-        grid,
-      },
-      MOVER,
-    );
-    return session.currentState.units;
-  },
+  'a live battle': (session, by) =>
+    playLiveTurn(session, by).currentState.units,
   'auto-resolve': (session, by) =>
     runMovementPhase(
       session,

@@ -266,6 +266,9 @@ export interface IAIUnitState {
    */
   readonly torsoTwist?: 'left' | 'right';
 
+  /** How many hexsides the torso can turn; absent when it cannot. */
+  readonly torsoTwistRange?: 0 | 1 | 2;
+
   /**
    * Per `add-bot-retreat-behavior` task 1.1: `true` once the unit has
    * crossed its retreat threshold or taken a through-armor crit on

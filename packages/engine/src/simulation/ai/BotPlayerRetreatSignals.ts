@@ -4,6 +4,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType, MovementType } from '@/types/gameplay';
+import { isAlreadyTwisted } from '@/utils/gameplay/gameSessionTorsoTwist';
 
 import type { IMovementEvent } from './AIPlayerEvents';
 import type { IAIUnitState } from './types';
@@ -31,6 +32,26 @@ export function createVoluntaryGoProneEvent(
           mpCost: 1,
         },
       ],
+    },
+  };
+}
+
+/**
+ * No move. A torso twisted last turn only turns back when a move is recorded,
+ * so a unit still twisted declares that it stays where it is.
+ */
+export function standStill(unit: IAIUnitState): IMovementEvent | null {
+  if (!isAlreadyTwisted(unit)) return null;
+  return {
+    type: GameEventType.MovementDeclared,
+    payload: {
+      unitId: unit.unitId,
+      from: unit.position,
+      to: unit.position,
+      facing: unit.facing,
+      movementType: MovementType.Stationary,
+      mpUsed: 0,
+      heatGenerated: 0,
     },
   };
 }

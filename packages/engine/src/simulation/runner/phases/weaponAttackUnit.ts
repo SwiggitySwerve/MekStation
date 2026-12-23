@@ -1,18 +1,24 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  GameEventType,
+  GamePhase,
   type IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
+import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
 
+import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IAIUnitState, IWeapon } from '../../ai/types';
 import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 
 import { withAttackSight } from '../../ai/AIAttackSight';
 import { toAIUnitState } from '../SimulationRunnerSupport';
+import { createGameEvent } from './utils';
 import {
   buildWeaponLookup,
   hasDeclaredWeaponAttackEvent,
@@ -22,6 +28,36 @@ import {
 } from './weaponAttackContext';
 import { runWeaponAttackMount } from './weaponAttackMount';
 import { legalDeclaredTargetIdsForPrimarySelection } from './weaponAttackMountLegality';
+
+/** Turn the torso as the attack asks and record it, as a session does. */
+function applyPlannedTorsoTwist(
+  options: {
+    readonly currentState: IGameState;
+    readonly unitId: string;
+    readonly events: IGameEvent[];
+    readonly gameId: string;
+  },
+  { payload: { secondaryFacing } }: IAttackEvent,
+): IGameState {
+  const { currentState, events, gameId, unitId } = options;
+  if (secondaryFacing === undefined) return currentState;
+  const payload = {
+    unitId,
+    ...torsoTwistPayload(currentState.units[unitId].facing, secondaryFacing),
+  };
+  events.push(
+    createGameEvent(
+      gameId,
+      events.length,
+      GameEventType.FacingChanged,
+      currentState.turn,
+      GamePhase.WeaponAttack,
+      payload,
+      unitId,
+    ),
+  );
+  return applyFacingChanged(currentState, payload);
+}
 
 export function runWeaponAttackForUnit(options: {
   readonly currentState: IGameState;
@@ -66,14 +102,15 @@ export function runWeaponAttackForUnit(options: {
     return options.currentState;
   }
 
+  const plannedState = applyPlannedTorsoTwist(options, attackEvent);
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
   const weaponLookup = buildWeaponLookup(unit, hydratedWeapons);
   const primaryTargetId = selectPrimaryWeaponAttackTargetId(
-    options.currentState,
+    plannedState,
     options.unitId,
     legalDeclaredTargetIdsForPrimarySelection({
-      currentState: options.currentState,
+      currentState: plannedState,
       manifestsByUnit: options.manifestsByUnit,
       events: options.events,
       unitId: options.unitId,
@@ -85,7 +122,7 @@ export function runWeaponAttackForUnit(options: {
     }),
   );
 
-  let currentState = options.currentState;
+  let currentState = plannedState;
   const seenDeclaredWeaponIds = new Set<string>();
   for (const weaponId of declaredWeaponIds) {
     const mountResult = runWeaponAttackMount({

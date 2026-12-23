@@ -7,10 +7,12 @@ import type {
 import { FiringArc, MovementType } from '@/types/gameplay';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
+import { normalizeFacing } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainTagOffersCover } from '@/utils/gameplay/terrainCover';
+import { weaponUsesSecondaryFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
 import type { ObjectiveRole } from './AIObjectivePlanner';
@@ -26,7 +28,10 @@ import type { IAIUnitState, IMove } from './types';
 
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
-import { weaponCanCoverArc } from './AttackAIWeaponSelection';
+import {
+  attackerArcContextFromAIUnit,
+  weaponCanCoverArc,
+} from './AttackAIWeaponSelection';
 import { RangeEstimates } from './MoveAI.range';
 
 export interface IScoreMoveContext {
@@ -34,7 +39,7 @@ export interface IScoreMoveContext {
   readonly allUnits: readonly IAIUnitState[];
   readonly grid: IHexGrid;
   readonly highestThreatTarget?: IAIUnitState;
-  readonly damageShareByArc?: Readonly<Record<FiringArc, number>>;
+  readonly bearingShares?: IBearingShares;
   readonly rangeEstimates?: RangeEstimates;
   readonly capability?: IMovementCapability;
   readonly tierMovement?: IAITierMovementParameters;
@@ -66,14 +71,24 @@ function destinationOffersCover(
 /** With no enemy in sight the unit heads for the middle of the map to look. */
 const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
 
+/** What a shot that needs a torso twist is worth next to one straight ahead. */
+const TWISTED_SHOT = 0.9;
+
+/** Share of a unit's weapon damage that can fire into each arc. */
+export type ArcShares = Readonly<Record<FiringArc, number>>;
+
+export interface IBearingShares {
+  /** Mounts that keep to the facing of the legs. */
+  readonly fixed: ArcShares;
+  /** Mounts that turn with the torso. */
+  readonly torso: ArcShares;
+}
+
 /**
- * For each arc around the unit, the share of its weapon damage that can fire
- * into it without twisting the torso: the computer player never twists. A unit
- * with no working weapon counts as armed to the front.
+ * Where a unit's weapons bear, as shares of all its weapon damage. A unit with
+ * no working weapon counts as armed to the front and never twists.
  */
-export function damageShareByArc(
-  unit: IAIUnitState,
-): Readonly<Record<FiringArc, number>> {
+export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
   const armed = unit.weapons.filter(
     (weapon) =>
       !weapon.destroyed &&
@@ -81,25 +96,35 @@ export function damageShareByArc(
       hasAmmoForAI(weapon, unit.ammo[weapon.id]),
   );
   const total = armed.reduce((sum, weapon) => sum + weapon.damage, 0);
-  const share = (arc: FiringArc): number =>
+  const context = attackerArcContextFromAIUnit(unit);
+  const share = (arc: FiringArc, turns: boolean): number =>
     total === 0
-      ? Number(arc === FiringArc.Front)
+      ? Number(arc === FiringArc.Front && !turns)
       : armed
-          .filter((weapon) => weaponCanCoverArc(weapon, arc))
+          .filter(
+            (weapon) =>
+              weaponUsesSecondaryFacing(context, weapon) === turns &&
+              weaponCanCoverArc(weapon, arc),
+          )
           .reduce((sum, weapon) => sum + weapon.damage, 0) / total;
-  return {
-    [FiringArc.Front]: share(FiringArc.Front),
-    [FiringArc.Left]: share(FiringArc.Left),
-    [FiringArc.Right]: share(FiringArc.Right),
-    [FiringArc.Rear]: share(FiringArc.Rear),
-  };
+  const shares = (turns: boolean): ArcShares => ({
+    [FiringArc.Front]: share(FiringArc.Front, turns),
+    [FiringArc.Left]: share(FiringArc.Left, turns),
+    [FiringArc.Right]: share(FiringArc.Right, turns),
+    [FiringArc.Rear]: share(FiringArc.Rear, turns),
+  });
+  return { fixed: shares(false), torso: shares(true) };
 }
 
 export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
   return scoreDestination(move, ctx) + scoreFacing(move, ctx);
 }
 
-/** Up to 500 for bringing the unit's weapons to bear on the biggest threat. */
+/**
+ * Up to 500 for bringing the unit's weapons to bear on the biggest threat,
+ * with the torso turned as far as it helps. A shot that needs the twist counts
+ * a little less: only a unit facing its enemy can also kick it.
+ */
 export function scoreFacing(move: IMove, ctx: IScoreMoveContext): number {
   const { attacker, allUnits, highestThreatTarget } = ctx;
   const aim =
@@ -109,16 +134,28 @@ export function scoreFacing(move: IMove, ctx: IScoreMoveContext): number {
         ? MAP_CENTER
         : undefined;
   if (!aim) return 0;
-  const { arc } = determineArc(
-    {
-      unitId: attacker.unitId,
-      coord: move.destination,
-      facing: move.facing,
-      prone: false,
-    },
-    aim,
-  );
-  return 500 * (ctx.damageShareByArc ?? damageShareByArc(attacker))[arc];
+  const { fixed, torso } = ctx.bearingShares ?? weaponBearingShares(attacker);
+  const arcAt = (turn: number): FiringArc =>
+    determineArc(
+      {
+        unitId: attacker.unitId,
+        coord: move.destination,
+        facing: normalizeFacing(move.facing + turn),
+        prone: false,
+      },
+      aim,
+    ).arc;
+  const ahead = arcAt(0);
+  const range = attacker.isRetreating ? 0 : (attacker.torsoTwistRange ?? 0);
+  let best = torso[ahead];
+  for (let turn = 1; turn <= range; turn++) {
+    best = Math.max(
+      best,
+      TWISTED_SHOT * torso[arcAt(turn)],
+      TWISTED_SHOT * torso[arcAt(-turn)],
+    );
+  }
+  return 500 * (fixed[ahead] + best);
 }
 
 /** The part of a move's score that is the same for every facing. */

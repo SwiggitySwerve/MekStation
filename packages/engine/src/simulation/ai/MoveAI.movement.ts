@@ -40,7 +40,7 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 import { RangeEstimates } from './MoveAI.range';
-import { damageShareByArc, type IScoreMoveContext } from './MoveAI.scoring';
+import { type IScoreMoveContext, weaponBearingShares } from './MoveAI.scoring';
 
 export interface IAIMoveTurnOptions extends IGroundTurnOptions {
   /**
@@ -245,11 +245,11 @@ export function enrichScoreContext(
   const tierObjective = resolveObjectiveParameters(tierParams);
   const tierAdvanced = resolveAdvancedParameters(tierParams);
 
-  const shares = damageShareByArc(ctx.attacker);
+  const shares = weaponBearingShares(ctx.attacker);
   if (!tierMovement.pathfinderEnabled) {
     return {
       ...ctx,
-      damageShareByArc: shares,
+      bearingShares: shares,
       rangeEstimates: new RangeEstimates(ctx.attacker),
       tierMovement,
       tierCoordination,
@@ -269,7 +269,7 @@ export function enrichScoreContext(
 
   return {
     ...ctx,
-    damageShareByArc: shares,
+    bearingShares: shares,
     rangeEstimates: new RangeEstimates(ctx.attacker),
     tierMovement,
     tierCoordination,
