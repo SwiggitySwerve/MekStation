@@ -400,7 +400,10 @@ end`;
 
   describe('full board parsing', () => {
     it('should parse sample.board fixture', () => {
-      const fixturePath = join(__dirname, '../__fixtures__/sample.board');
+      const fixturePath = join(
+        __dirname,
+        '../../../services/conversion/__fixtures__/sample.board',
+      );
       const content = readFileSync(fixturePath, 'utf-8');
       const result = parseMegaMekBoard(content);
 
