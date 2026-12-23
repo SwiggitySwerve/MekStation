@@ -32,9 +32,13 @@ function resolvedCriticalSlotHit(
 
 /**
  * The pilot wounds an implant passes on from one hit, and the unit afterwards.
- * VDNI rolls first: structure damage, or a critical slot for the buffered kind,
- * wounds on 8+ (MegaMek 48fcb2f64 TWDamageManager.java:424-445). Enhanced
- * imaging then rolls for structure damage and wounds under 7
+ * VDNI rolls first and wounds on 8+: the plain kind for structure damage
+ * (MegaMek 48fcb2f64 TWDamageManager.java:424-445), the buffered kind for a
+ * critical slot hit among `criticalEvents`, one roll however many slots
+ * (TWGameManager.java:20830-20855 rolls for each slot, which this does not).
+ * A caller that rolls criticals itself passes them with no `locationDamages`,
+ * so only the buffered kind can roll. Enhanced imaging rolls for structure
+ * damage and wounds under 7
  * (TWDamageManager.java:447-449,521-558). A pain shunt stops both, and a pilot
  * with neither implant draws no die.
  */
