@@ -3,7 +3,7 @@
   "compilerOptions": {
     "target": "es2020",
     "lib": ["es2023", "dom"],
-    "types": ["node"],
+    "types": ["node", "jest"],
     "allowJs": false,
     "incremental": false,
     "plugins": []
@@ -21,6 +21,7 @@
     "vehicle-aero-bv-delta-cli.ts",
     "unit-bv-parity.ts",
     "unit-bv-pipeline.ts",
+    "unit-conversion/**/*.ts",
     "phase5/**/*.ts",
     "perf/**/*.ts"
   ],

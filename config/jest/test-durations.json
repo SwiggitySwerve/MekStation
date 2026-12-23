@@ -229,6 +229,7 @@
   "scripts/miniatures/__tests__/preparedHeadLoss.test.ts": 133000,
   "scripts/miniatures/__tests__/preparedTorsoLoss.test.ts": 90000,
   "scripts/miniatures/__tests__/reviewStock.test.ts": 2710,
+  "scripts/unit-conversion/__tests__/schema.test.ts": 12330,
   "src/__tests__/api/campaigns/campaignAuthorityBlocked.test.ts": 1330,
   "src/__tests__/api/campaigns/campaignCommandsRoute.staleHead.test.ts": 1190,
   "src/__tests__/api/campaigns/campaignCommandsRoute.test.ts": 1810,
