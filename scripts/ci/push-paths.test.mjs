@@ -65,6 +65,21 @@ test('every workflow with push paths also runs daily and by hand', () => {
   }
 });
 
+// Jest runs the files of --runTestsByPath that exist and says nothing of the
+// rest, so a renamed test would leave its step unnoticed.
+test('every test file a workflow names exists', () => {
+  const missing = fs.readdirSync('.github/workflows').flatMap((workflow) => {
+    const text = fs.readFileSync(`.github/workflows/${workflow}`, 'utf8');
+    const named = text.match(
+      /\b(?:src|packages|scripts|desktop)\/[\w./[\]-]+\.test\.\w+/g,
+    );
+    return (named ?? [])
+      .filter((file) => !fs.existsSync(file))
+      .map((file) => `${workflow}: ${file}`);
+  });
+  assert.deepEqual(missing, []);
+});
+
 test('Desktop Packs runs for every packaging input a pull request packs win/mac for', () => {
   const { paths } = triggers('desktop-packs.yml').push;
   const inputs = tracked.filter(
