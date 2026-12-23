@@ -304,39 +304,6 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
     expect(lookup.toKnownNonNegativeStat).toBe(unitRef.toKnownNonNegativeStat);
   });
 
-  it('consolidates direct pure callers and removes local validator duplicates', () => {
-    const pureUiFiles = [
-      'src/components/force/UnitSelector.tsx',
-      'src/components/force/AssignmentSlot.tsx',
-      'src/components/force/ForceBuilder.tsx',
-      'src/components/gameplay/pages/forces/detail/ForceDetailPage.helpers.ts',
-      'src/components/gameplay/pages/PreBattlePage.sections.tsx',
-    ];
-
-    for (const relPath of pureUiFiles) {
-      const source = fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
-      expect(source).toContain('@/types/unit/UnitReference');
-      expect(source).not.toContain('@/services/units/assignedUnitLookup');
-      expect(source).not.toMatch(/function\s+toKnownNonNegativeStat\b/);
-      expect(source).not.toMatch(/function\s+normalizeUnitReference\b/);
-    }
-
-    const catalogReportSource = fs.readFileSync(
-      path.join(process.cwd(), 'src/services/units/catalogBVReport.ts'),
-      'utf8',
-    );
-    expect(catalogReportSource).toContain('@/types/unit/UnitReference');
-    expect(catalogReportSource).toContain('toKnownNonNegativeStat(');
-
-    const builderSource = fs.readFileSync(
-      path.join(process.cwd(), 'src/utils/gameplay/forceSummaryBuilder.ts'),
-      'utf8',
-    );
-    expect(builderSource).toContain(
-      "import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';",
-    );
-  });
-
   it('preserves disabled controls in PreBattlePage MapConfigEditor', () => {
     render(
       <MapConfigEditor

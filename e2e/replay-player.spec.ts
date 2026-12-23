@@ -333,20 +333,6 @@ test.describe('Audit Timeline Page', () => {
       await expect(gameFilter).toHaveAttribute('data-active', 'true');
     }
   });
-
-  test('shows empty state when no events', async ({ page }) => {
-    // With no events, should show empty state message
-    const noEventsText = page.locator('text=No events found');
-    const hasEmptyState = await noEventsText
-      .isVisible({ timeout: 3000 })
-      .catch(() => false);
-
-    // Either show events or empty state
-    if (hasEmptyState) {
-      await expect(noEventsText).toBeVisible();
-    }
-    // Otherwise timeline has events which is also valid
-  });
 });
 
 // =============================================================================

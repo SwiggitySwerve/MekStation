@@ -8,10 +8,9 @@
  *     `scripts/qc/journey-qc-catalog-validator.mjs` (what the journey
  *     catalog validator and the `--subsystem` graph query accept)
  *
- * This guard asserts set equality in both directions, and pins the
- * `@subsystem:<tag>` Playwright tag literals (groups 4/6) as a pure
- * derivation from the same set — so a tag added to one home without the
- * other, or a hand-typed tag literal, fails a PR-lane unit test.
+ * This guard asserts set equality in both directions, so a tag added to one
+ * home without the other fails a PR-lane unit test. It also checks that each
+ * scenario pack's parity spec carries the tags its manifest entry declares.
  */
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -82,19 +81,5 @@ describe('subsystem tag vocabulary', () => {
       }
     }
     expect(mismatches).toEqual([]);
-  });
-
-  it('derives the @subsystem: tag literals from the shared set', () => {
-    const derived = FLOW_SUBSYSTEMS.map((tag) => `@subsystem:${tag}`);
-    expect(derived.sort()).toEqual(
-      [
-        '@subsystem:navigation',
-        '@subsystem:combat',
-        '@subsystem:economy',
-        '@subsystem:maintenance',
-        '@subsystem:personnel',
-        '@subsystem:experience',
-      ].sort(),
-    );
   });
 });

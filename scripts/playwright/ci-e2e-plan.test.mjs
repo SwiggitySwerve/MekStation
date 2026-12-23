@@ -441,7 +441,7 @@ function seededPrCensus() {
   return { tests, timing };
 }
 
-test('committed ci-durations.json preserves file-level data weights for audit-capture', () => {
+test('committed ci-durations.json preserves file-level data weights', () => {
   const { timing } = seededPrCensus();
   assert.ok(
     Array.isArray(timing.fileDurationSourceRunIds) &&
@@ -449,9 +449,9 @@ test('committed ci-durations.json preserves file-level data weights for audit-ca
     'fileDurationSourceRunIds must be non-empty',
   );
   assert.ok(
-    typeof timing.fileMilliseconds?.['audit-capture.spec.ts'] === 'number' &&
-      timing.fileMilliseconds['audit-capture.spec.ts'] > 0,
-    'audit-capture.spec.ts file weight must be positive',
+    typeof timing.fileMilliseconds?.['battle-view-3d.spec.ts'] === 'number' &&
+      timing.fileMilliseconds['battle-view-3d.spec.ts'] > 0,
+    'battle-view-3d.spec.ts file weight must be positive',
   );
 });
 
@@ -524,8 +524,8 @@ test('suite fields pin gates and library-smoke per-test splitting, workers, and 
   assert.equal(dataTask.milliseconds, 60_000);
 });
 
-// #3448: unit-spec-refs named audit-capture.spec.ts (84 toHaveScreenshot tests)
-// for a changed unit, and the PR data step ran it against baselines CI does not
+// #3448: unit-spec-refs named a spec of 84 toHaveScreenshot tests for a
+// changed unit, and the PR data step ran it against baselines CI does not
 // hold (only win32 PNGs are committed). Nightly runs the same tests with
 // --ignore-snapshots; every PR suite now takes that rule from the same owner.
 test('every PR listing and run ignores snapshot baselines, through the Nightly owner', () => {
@@ -535,10 +535,10 @@ test('every PR listing and run ignores snapshot baselines, through the Nightly o
     nightlyCensusArgs().slice(0, SNAPSHOT_ARGS.length),
     SNAPSHOT_ARGS,
   );
-  const auditOnly = suitesForDataSpecs(['e2e/audit-capture.spec.ts']);
-  const data = auditOnly.find(({ name }) => name === 'data');
-  assert.deepEqual(data.files, ['audit-capture.spec.ts']);
-  for (const suites of [CI_SUITES, auditOnly]) {
+  const dataOnly = suitesForDataSpecs(['e2e/battle-view-3d.spec.ts']);
+  const data = dataOnly.find(({ name }) => name === 'data');
+  assert.deepEqual(data.files, ['battle-view-3d.spec.ts']);
+  for (const suites of [CI_SUITES, dataOnly]) {
     const census = prCensusArgs(suites);
     assert.ok(census.includes('--ignore-snapshots'), 'census');
     for (const suite of suites) {
@@ -557,7 +557,7 @@ test('every PR listing and run ignores snapshot baselines, through the Nightly o
 test('PR invocations keep their exact Playwright argv and planner input', () => {
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
-  // Since the PR data path ran audit-capture against missing baselines (#3448),
+  // Since the PR data path ran a screenshot spec against missing baselines (#3448),
   // every PR listing and run also carries the snapshot rule Nightly uses, and
   // leaves out the journal-armed privacy rows a PR shard cannot arm.
   const legacyCensus = [

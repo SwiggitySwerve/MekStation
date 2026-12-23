@@ -301,7 +301,6 @@ assets/c__Users_*
 # Playwright
 playwright-report/
 test-results/
-e2e/audit-capture.spec.ts-snapshots/
 
 # Parity validation output
 validation-output/
