@@ -45,24 +45,15 @@ export type ArtistSurfaceSource =
 export const UNREPAIRED: Readonly<
   Record<string, readonly SectionId[] | undefined>
 > = {
-  'ares-ars-v1d-hephaestus': [SectionId.LEFT_UPPER_ARM],
   'assassin-asn-22': [SectionId.LEFT_UPPER_ARM],
   'assassin-asn-24': [SectionId.LEFT_UPPER_ARM],
-  'bishamon-bsn-3k': [SectionId.RIGHT_THIGH],
-  'firestarter-fs9-oa': [SectionId.HEAD],
-  'firestarter-fs9-ob': [SectionId.LEFT_TORSO, SectionId.RIGHT_TORSO],
-  'firestarter-fs9-oe': [SectionId.LEFT_TORSO],
-  'mad-cat-iii-standard': [SectionId.RIGHT_TORSO],
-  'mongoose-mon-66b': [SectionId.LEFT_UPPER_ARM],
   'preta-c-prt-ou-exanimus': [SectionId.HEAD],
   'rifleman-primitive-50-t': [
     SectionId.LEFT_UPPER_ARM,
     SectionId.RIGHT_UPPER_ARM,
   ],
-  'shootist-st-9c': [SectionId.LEFT_TORSO],
   'super-wasp-standard': [SectionId.HEAD],
-  'verfolger-vr5-r': [SectionId.HEAD, SectionId.LEFT_TORSO],
-  'victor-vtr-10s': [SectionId.RIGHT_UPPER_ARM],
+  'verfolger-vr5-r': [SectionId.HEAD],
 };
 
 const cache = new WeakMap<

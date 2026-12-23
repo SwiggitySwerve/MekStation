@@ -181,6 +181,13 @@ describe('the names of a fit', () => {
     ]);
   });
 
+  it('takes a side torso without its arm, which has its own boxes', () => {
+    expect(lossSections('left_torso')).toEqual([S.LEFT_TORSO]);
+    expect(lossSections('right_torso')).toEqual([S.RIGHT_TORSO]);
+    const entry = (cuts: object) => ({ ...prints['test-print'], cuts });
+    expect(fittedEntryErrors(entry({ 'left-torso': head }))).toEqual([]);
+  });
+
   it('names a mesh by the start of its hash', () => {
     expect(meshKey('0123456789abcdef'.repeat(4))).toBe('0123456789abcdef');
   });

@@ -75,7 +75,7 @@ const MODELS = [
   ['trial-wasp-wsp-1w', 'wasp-wsp-1w', 20],
   ['catapult-cplt-c1', 'catapult-cplt-c1', 65],
   ['trial-c1-lrm', 'catapult-cplt-c1', 65],
-  // Prepared, but their tables carry no cuts: fitted boxes, else generic cuts.
+  // Prepared, but their tables carry no cuts: the boxes fitted to them.
   ['catapult-cplt-c3', 'catapult-cplt-c3', 65],
   ['catapult-cplt-k3', 'catapult-cplt-k3', 65],
   // No table at all: the same.
@@ -95,15 +95,12 @@ const LOCATIONS = [
 /**
  * Where the cut leaves rim open today, in body units of length, by the
  * section or location lost. Measured on the released pack. Every other state
- * of these models, and every state of the Catapult C1 and its mount, opens
- * none, but for the left leg of the Catapult K3: it opens 0.24, under the 0.5
- * a state is allowed over its figure. Intact, every model is closed except for
- * 13 edges of the Catapult K3. A loss of two locations is named with `+`.
+ * of these models, and every state of the Catapult C1 and its mount, the
+ * Catapult C3 and the Atlas, opens none. Intact, every model is closed except
+ * for 13 edges of the Catapult K3. A loss of two locations is named with `+`.
  *
- * In 5 of these states the figure is all the rim the cut makes: no cap
- * closes any of it today, so this test cannot see capping lost there. They
- * are the right hand of the Catapult C3, and on the Atlas the head, both
- * forearms, and the head with the left torso.
+ * With every cap left out, each named state opens at least 10 more than its
+ * figure, so this test sees capping lost in all of them.
  */
 const OPEN_TODAY: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   'panther-alley-cat-1': {
@@ -119,39 +116,9 @@ const OPEN_TODAY: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   'wasp-wsp-1l': { 'left-torso': 12.9 },
   'trial-wasp-srm': { 'left-torso': 12.87 },
   'trial-wasp-wsp-1w': { 'left-torso': 12.87 },
-  'catapult-cplt-c3': {
-    'right-upper-arm': 21.31,
-    'left-forearm': 73.46,
-    'right-forearm': 98.03,
-    'left-hand': 45.39,
-    'right-hand': 103.37,
-    'left-thigh': 45.81,
-    left_arm: 59.73,
-    right_arm: 81.84,
-    left_leg: 32.57,
-    'left_arm+right_arm': 141.56,
-  },
   'catapult-cplt-k3': {
-    'left-forearm': 52.92,
-    'right-forearm': 64.74,
-    'left-hand': 38.82,
-    'right-hand': 48.98,
-    'left-thigh': 41.78,
-    left_arm: 23.9,
-    right_arm: 35.96,
-    'left_arm+right_arm': 59.86,
-  },
-  'atlas-r3': {
-    head: 88.61,
-    'left-forearm': 26.75,
-    'right-forearm': 40.23,
-    'right-thigh': 37.66,
-    left_arm: 22.43,
-    right_arm: 35.45,
-    right_leg: 36.28,
-    'left_arm+right_arm': 57.88,
-    // More than the two losses open apart: the head alone opens 88.61.
-    'head+left_torso': 127.76,
+    'left-forearm': 28.03,
+    'right-forearm': 27.86,
   },
 };
 

@@ -1,51 +1,43 @@
 {
-  "arion-walker-configuration": {
-    "head": "by eye: a deep notch between the launchers, with thin fins left standing"
+  "arctic-fox-af1": {
+    "left_leg": "by eye: the plane shaves the side of the hull"
   },
-  "avatar-av1-ob": {
-    "head": "measured: head with a side torso leaves a longer opening than the default cuts (studio)"
+  "centurion-cn11-oc": {
+    "head": "by eye: the jaw, both cheek guards and the chin stay"
   },
-  "catapult-cplt-c6": {
-    "right_arm": "measured: right torso loss leaves a longer opening than the default cuts (board)"
+  "malak-c-mk-o-invictus": {
+    "left_leg": "by eye: a ragged slab of the thigh stays",
+    "left_arm": "by eye: half of the upper arm stays on the shoulder"
   },
-  "firestarter-fs9-ox": {
-    "head": "measured: head with the right torso leaves a longer opening than the default cuts"
+  "malak-c-mk-oa-dominus": {
+    "right_leg": "by eye: a knee disc floats behind the hip"
   },
-  "hatamoto-suna-htm-30s": {
-    "right_leg": "by eye: the box bites the toe or heel of the other leg"
+  "malak-c-mk-ob-infernus": {
+    "left_leg": "by eye: a knee disc floats beside the pelvis"
   },
-  "hauptmann-ha1-ob": {
-    "head": "measured: head with the right torso leaves a longer opening than the default cuts"
+  "malak-c-mk-oc-comminus": {
+    "right_leg": "by eye: a knee disc floats beside the pelvis"
   },
-  "hauptmann-ha1-of": {
-    "head": "measured: head with the left torso leaves a longer opening than the default cuts (board)"
+  "malak-c-mk-oe-eminus": {
+    "left_arm": "by eye: half of the upper arm stays on the shoulder"
   },
-  "hauptmann-ha1-ot": {
-    "head": "measured: head with a side torso leaves a longer opening than the default cuts"
+  "silver-fox-svr-5x": {
+    "right_arm": "by eye: the whole upper arm stays on the hull"
   },
-  "lightning-lhn-c5": {
-    "right_arm": "measured: head, right arm and left torso leave a longer opening than the default cuts (board)"
+  "titan-ti-1a": {
+    "right_arm": "by eye: the plane slices off the shoulder pod and the side of the torso"
   },
-  "penetrator-ptr-6m": {
-    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  "titan-ti-1aj": {
+    "left_arm": "by eye: the plane slices off the shoulder pod",
+    "right_leg": "by eye: a torn piece of the thigh stays on the hip"
   },
-  "penetrator-ptr-8d": {
-    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  "titan-ti-1ar": {
+    "left_arm": "by eye: a block of the upper arm stays under the shoulder pod",
+    "right_arm": "by eye: a lump of the upper arm stays under the shoulder pod",
+    "right_leg": "by eye: the plane slices away half of the pelvis"
   },
-  "rakshasa-mdg-2a": {
-    "left_leg": "by eye: the box bites the toe or heel of the other leg",
-    "right_leg": "measured: with the left leg rejected, both legs lost leave loose pieces and a longer opening"
-  },
-  "rokurokubi-rk-4t": {
-    "left_leg": "by eye: the box bites the toe or heel of the other leg"
-  },
-  "stormwolf-c": {
-    "right_leg": "by eye: the box bites the toe or heel of the other leg"
-  },
-  "sunder-sd1-oc": {
-    "right_leg": "by eye: the box bites the toe or heel of the other leg"
-  },
-  "sunder-sd1-oe": {
-    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  "trebaruna-tr-xh": {
+    "head": "by eye: a blocky seat with a standing side wall",
+    "left_arm": "by eye: the gun mount stays as a hollow tray"
   }
 }

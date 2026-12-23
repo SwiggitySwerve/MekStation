@@ -19,6 +19,7 @@ import {
   fittedLossCuts,
   lossSections,
 } from '@/components/gameplay/miniatureHierarchy/fittedLossCuts';
+import { omittedSectionsForLocations } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { newlyLoose } from '../gallery/loosePieces';
@@ -33,7 +34,7 @@ jest.setTimeout(120_000);
 
 /** Prints whose committed losses were all judged clean. The file grows to
  * hundreds of prints, so only these are read. */
-const SAMPLE = ['blackjack-bj2-o', 'revenant-ubm-2r3'];
+const SAMPLE = ['blackjack-bj2-o', 'mad-cat-iii-standard', 'revenant-ubm-2r3'];
 
 describeWithModels('fitted loss cuts on released prints', () => {
   const assets = (
@@ -61,7 +62,7 @@ describeWithModels('fitted loss cuts on released prints', () => {
         const read = (using: typeof cuts) => {
           const { surfaces, removedTriangles } = segmentBodySurfaces(
             body,
-            lossSections(loss),
+            omittedSectionsForLocations([loss]),
             using,
             { repair: true },
           );

@@ -14,6 +14,7 @@ import { defaultBipedSectionCuts } from './bodySegmentation';
 import committed from './data/fittedLossCuts.json';
 import { SectionCutMode, type ISectionCut } from './hardpoints';
 import {
+  isSideTorso,
   omittedSectionsForLocations,
   type SectionId,
 } from './sectionHierarchy';
@@ -34,19 +35,25 @@ export type FittedMesh = Pick<IMiniatureAsset, 'id'> & {
   readonly board: Pick<IMiniatureAsset['board'], 'sha256'>;
 };
 
-/** The losses that can be fitted. A side torso keeps its plain plane. */
+/** The losses that can be fitted. */
 export const FITTED_LOSSES = [
   'head',
+  'left_torso',
+  'right_torso',
   'left_arm',
   'right_arm',
   'left_leg',
   'right_leg',
 ] as const;
 
-/** The sections of one loss. It has a box for all of them or for none. */
-export const lossSections = (
+/** The sections of one loss. It has a box for all of them or for none. The arm
+ * that leaves with a side torso is cut by the boxes of its own loss. */
+export function lossSections(
   loss: (typeof FITTED_LOSSES)[number],
-): readonly SectionId[] => omittedSectionsForLocations([loss]);
+): readonly SectionId[] {
+  const sections = omittedSectionsForLocations([loss]);
+  return sections.some(isSideTorso) ? sections.filter(isSideTorso) : sections;
+}
 
 const SECTIONS: ReadonlySet<string> = new Set(
   FITTED_LOSSES.flatMap(lossSections),
