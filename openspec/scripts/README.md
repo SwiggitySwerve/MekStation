@@ -273,14 +273,6 @@ Retired entry point: exits 1 without changing files. Its hardcoded rules were re
 bash openspec/scripts/fix-terminology.sh
 ```
 
-### `fix_terminology.py` (Legacy)
-
-Retired entry point: still parses the historical optional path and `--dry-run`, then exits 1 without changing files. Its independent regex replacements were removed. Use the shared modern fixer explicitly.
-
-```bash
-python openspec/scripts/fix_terminology.py openspec/specs
-```
-
 ---
 
 ## Maintenance
