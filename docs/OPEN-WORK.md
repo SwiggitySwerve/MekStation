@@ -44,12 +44,12 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Campaign options not on the Options page.** Thirty-five saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
+- **Campaign options not on the Options page.** Thirty saved options have no control, because what they steer is missing or incomplete. Add each to the page with the system it needs. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
   - Injuries, doctors and pilot death: `medicalSystem`, `healingWaitingPeriod`, `useRandomInjuries`, `pilotDeathChance`, `autoEject`, `allowPilotCapture`.
-  - Birth dates, service time and secondary roles: `retirementAge`, `useLifeEvents`, `trackTimeInService`.
+  - Birth dates, service time and secondary roles: `retirementAge`, `trackTimeInService`.
   - Experience awards and edge: `xpPerMission`, `xpPerKill`, `useEdge`.
-  - Ranks, commanders and awards: `rankSystemCode`, `turnoverCommanderImmune`, `requireForceCommanders`, `autoAwardConfig`.
-  - Contract battles and events: `useCombatTeams`, `useRandomEvents`, `simulateGrayMonday`, `contractMarketMethod` (turning it off still makes a first set of offers).
+  - Commanders (nobody can be named one yet) and awards: `turnoverCommanderImmune`, `requireForceCommanders`, `autoAwardConfig`.
+  - Contract battles: `useCombatTeams`.
   - Force rules that forbid instead of warn: `maxUnitsPerLance`, `maxLancesPerCompany`, `enforceFormationRules`, `allowMixedFormations`.
   - A parts list to order from, in place of a typed name: `techLevel`, `limitByYear`, `allowClanEquipment`, `useFactionRules`.
   - Campaign rules inside a battle: `useQuirks`, `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.

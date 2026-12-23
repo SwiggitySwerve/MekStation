@@ -278,6 +278,8 @@ const NEWS_EVENTS: ReadonlySet<string> = new Set([
   'prisoner_ransom_offer',
   'prisoners_taken',
   `random_event_${RandomEventCategory.PRISONER}`,
+  `random_event_${RandomEventCategory.LIFE}`,
+  `random_event_${RandomEventCategory.HISTORICAL}`,
 ]);
 
 /**

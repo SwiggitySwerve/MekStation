@@ -206,6 +206,8 @@ export interface ContractMarketPanelProps {
   readonly blockedReason?: string;
   /** Why Decline alone is unavailable; defaults to `blockedReason`. */
   readonly declineBlockedReason?: string;
+  /** The campaign's options turned the market off. */
+  readonly marketOff?: boolean;
 }
 
 /**
@@ -221,7 +223,16 @@ export function ContractMarketPanel({
   busyOfferId,
   blockedReason,
   declineBlockedReason,
+  marketOff,
 }: ContractMarketPanelProps): React.ReactElement {
+  if (offers.length === 0 && marketOff) {
+    return (
+      <CommandEmpty
+        title="The Contract Market Is Off"
+        message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+      />
+    );
+  }
   if (offers.length === 0) {
     return (
       <CommandEmpty

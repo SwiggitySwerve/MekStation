@@ -68,7 +68,11 @@ export default function ContractMarketPage(): React.ReactElement {
     )
       return;
     const extended = shellCampaign as ICampaignWithCommand;
-    if (extended.contractMarket !== undefined) return;
+    if (
+      extended.contractMarket !== undefined ||
+      shellCampaign.options.contractMarketMethod === 'none'
+    )
+      return;
     const offers = generateAtBContracts(shellCampaign);
     store.getState().updateCampaign({
       contractMarket: { offers, declinedOfferIds: [] },
@@ -166,6 +170,7 @@ export default function ContractMarketPage(): React.ReactElement {
           busyOfferId={busyOfferId}
           blockedReason={blockedReason}
           declineBlockedReason={declineBlockedReason}
+          marketOff={campaign.options.contractMarketMethod === 'none'}
         />
       )}
       {negotiating?.terms && (
