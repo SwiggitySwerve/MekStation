@@ -102,9 +102,9 @@ function artist(
   return { input, stock: recoverStockPieces(input)! };
 }
 
-/** Where a point of the printed piece stands at table size: its length
- * becomes the table's about the seat, and one factor across the bore, about
- * its middle, gives it the table's width times height. */
+/** Where a point of the printed piece stands at table size: its muzzle ends
+ * at the estimated barrel's, and one factor across the bore, about its
+ * middle, gives it the table's width times height. */
 function atTable(
   seat: ISeatHardpoint,
   level: (typeof LEVELS)[number],
@@ -120,7 +120,6 @@ function atTable(
   const across = Math.sqrt(
     (table.width / (hi[0] - lo[0])) * (table.height / (hi[2] - lo[2])),
   );
-  // The estimated barrel sets where the muzzle ends.
   const muzzle = seat.barrelFit!.front * seat.anchor.rest.scale;
   const factors = [across, muzzle / hi[1], across];
   const size = factors.map((factor, i) => (hi[i] - lo[i]) * factor);

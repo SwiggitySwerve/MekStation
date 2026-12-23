@@ -49,6 +49,7 @@ import {
   artistReach,
   gunExtents,
   gunFactors,
+  SIZE_TOLERANCE as TOLERANCE,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -65,9 +66,6 @@ import type { IGalleryRoster } from './gallery/rosters';
 import { CONTACT_KINDS, StockGapKind } from './gallery/fittingIssues';
 import { stripMesh } from './gallery/stripMesh';
 import { movedSeats } from './mounts/points';
-
-/** How far a drawn size may be from the table's. */
-const TOLERANCE = 0.01;
 
 export { StockGapKind };
 

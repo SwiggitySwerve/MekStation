@@ -40,7 +40,7 @@ type Place = keyof typeof PLACES;
 function seat(
   place: Place,
   more: Partial<ISeatHardpoint> = {},
-  { scale = 2, z = 30 } = {},
+  { scale = 2 } = {},
 ): ISeatHardpoint {
   const [location, section, x] = PLACES[place];
   return {
@@ -52,7 +52,7 @@ function seat(
     anchor: {
       kind: HardpointAnchorKind.SEAT,
       seatId: place,
-      rest: { ...IDENTITY_FRAME, origin: [x, 2, z], scale },
+      rest: { ...IDENTITY_FRAME, origin: [x, 2, 30], scale },
     },
     ...more,
   };
@@ -182,12 +182,34 @@ describe('the same weapon on one mech', () => {
     }
   });
 
-  it('follows a nearer gun on its own side', () => {
+  it('follows a gun at its own location before the mirrored one', () => {
     const got = muzzles(
-      [seat('la', measured(6), { z: 50 }), seat('rt', measured(3)), seat('ra')],
-      [...pair(LASER), ['rt', LASER]],
+      [
+        seat('la', measured(6)),
+        { ...seat('ra', measured(3)), id: 'ra-2' },
+        seat('ra'),
+      ],
+      [...pair(LASER), ['ra', LASER]],
     );
+    expect(got['ra-2']).toBeCloseTo(6, 2);
     expect(got.ra).toBeCloseTo(6, 2);
+  });
+
+  it('follows the arm on its own side, whatever the meshes measured', () => {
+    const guns = [...pair(LASER), ['rt', LASER]] as const;
+    for (const nudge of [-0.01, 0, 0.01]) {
+      const right = seat('ra', measured(3));
+      const { rest } = right.anchor;
+      const moved = {
+        ...right,
+        anchor: {
+          ...right.anchor,
+          rest: { ...rest, origin: [14 + nudge, 2, 30] as const },
+        },
+      };
+      const seats = [seat('la', measured(6)), moved, seat('rt')];
+      expect(muzzles(seats, guns).rt).toBeCloseTo(6, 2);
+    }
   });
 
   it('counts the length in body units when the seats differ in scale', () => {
@@ -218,7 +240,7 @@ describe('the same weapon on one mech', () => {
   });
 
   it('takes nothing from an estimate whose muzzle is covered', () => {
-    const covered = measured(2, { estimated: true, blocked: true });
+    const covered = { ...estimated(2), coveredLengths: ['la'] };
     const alone = muzzles([seat('ra'), seat('la', covered)], pair(LASER));
     expect(alone.la).toBeCloseTo(plainLength(), 4);
     expect(alone.ra).toBeCloseTo(plainLength(), 4);
@@ -234,6 +256,27 @@ describe('the same weapon on one mech', () => {
     );
     expect(far.ra).toBeCloseTo(10, 2);
     expect(far.la).toBeCloseTo(10, 2);
+  });
+
+  it('takes the next length where the nearest twin is too short to show', () => {
+    const seats = (coveredLengths?: string[]) => [
+      seat('rt', { coveredLengths }),
+      seat('ra', measured(2)),
+      seat('la', measured(4)),
+    ];
+    const guns = [...pair(LASER), ['rt', LASER]] as const;
+    expect(muzzles(seats(), guns).rt).toBeCloseTo(4, 2);
+    expect(muzzles(seats(['ra']), guns).rt).toBeCloseTo(8, 2);
+    const none = muzzles(seats(['ra', 'la']), guns);
+    expect(none.rt).toBeCloseTo(plainLength(), 4);
+    // The others keep theirs.
+    expect(none.ra).toBeCloseTo(4, 2);
+    expect(none.la).toBeCloseTo(8, 2);
+  });
+
+  it('never drops the length of a measured barrel', () => {
+    const own = { ...measured(2), coveredLengths: ['ra'] };
+    expect(muzzles([seat('ra', own)], [['ra', LASER]]).ra).toBeCloseTo(4, 2);
   });
 
   it('takes nothing from another weapon', () => {

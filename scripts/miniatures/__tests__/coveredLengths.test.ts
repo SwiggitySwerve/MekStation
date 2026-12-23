@@ -1,0 +1,300 @@
+/**
+ * A barrel's length which would cover the muzzle is left out, and no length
+ * moves a gun.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import type {
+  IBarrelFit,
+  ISeatHardpoint,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
+
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
+import { artistReach } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  ChassisSource,
+  HardpointAnchorKind,
+  HardpointFacing,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+
+import type { GalleryTable, ISeatFit, Loadout } from '../gallery/refine';
+import type { ISupportVerifier } from '../gallery/refineSupport';
+
+import { settleLengths, tableLengths } from '../gallery/coveredLengths';
+import { refineSeats } from '../gallery/refine';
+
+const STYLE = 'laser.s2';
+const TABLE = 6;
+const PLACES = {
+  ct: [L.CENTER_TORSO, S.CENTER_TORSO, 0],
+  la: [L.LEFT_ARM, S.LEFT_FOREARM, -10],
+  ra: [L.RIGHT_ARM, S.RIGHT_FOREARM, 10],
+} as const;
+type Place = keyof typeof PLACES;
+
+function seat(id: Place, barrelFit?: IBarrelFit): ISeatHardpoint {
+  const [location, section, x] = PLACES[id];
+  return {
+    id,
+    section,
+    location,
+    facing: HardpointFacing.FRONT,
+    group: G.Upper,
+    anchor: {
+      kind: HardpointAnchorKind.SEAT,
+      seatId: id,
+      rest: { ...IDENTITY_FRAME, origin: [x, 0, 0] },
+    },
+    ...(barrelFit ? { barrelFit } : {}),
+  };
+}
+const measured = (front: number): IBarrelFit => ({
+  width: 1,
+  height: 1,
+  front,
+});
+const estimated = (front: number): IBarrelFit => ({
+  ...measured(front),
+  estimated: true,
+});
+
+const table = (...hardpoints: ISeatHardpoint[]): GalleryTable => ({
+  version: 1,
+  chassisId: 'fixture',
+  source: ChassisSource.GALLERY_CANDIDATE,
+  configuration: MechConfiguration.BIPED,
+  sections: Object.values(S),
+  joints: [],
+  hardpoints,
+});
+const guns = (...places: Place[]): IMiniatureMount[] =>
+  places.map((id) => ({
+    instanceId: id,
+    equipmentId: STYLE,
+    name: STYLE,
+    location: PLACES[id][0],
+  }));
+const placements = (_table: GalleryTable, row: Loadout) =>
+  row.map((m) => ({ hardpointId: m.instanceId, style: STYLE }) as const);
+
+/** The length of every gun of a row, by seat. */
+function lengths(row: Loadout, t: GalleryTable): Record<string, number> {
+  const placed = placements(t, row);
+  const sizing = placedSizing(t.hardpoints, placed, { tonnage: 55 });
+  return Object.fromEntries(
+    t.hardpoints
+      .filter((s) => placed.some((p) => p.hardpointId === s.id))
+      .map((s) => [
+        s.id,
+        sizing(s).twinReach ?? artistReach(s, STYLE) ?? TABLE,
+      ]),
+  );
+}
+
+type Fault = (
+  length: number,
+  seat: ISeatHardpoint,
+  drawn: Readonly<Record<string, number>>,
+) => string | undefined;
+/** Armour up to a height in front of a seat covers every shorter gun, as
+ * long as the seat is at its first place. */
+const ridge =
+  (height: number): Fault =>
+  (length, { id, anchor }) =>
+    length <= height && anchor.rest.origin[0] === PLACES[id as Place][2]
+      ? `blocked:${id}[0]`
+      : undefined;
+const verifier = (faults: Partial<Record<Place, Fault>>) => ({
+  checkLoadout: (row: Loadout, t: GalleryTable) => {
+    const drawn = lengths(row, t);
+    return t.hardpoints.flatMap(
+      (s) =>
+        (s.id in drawn && faults[s.id as Place]?.(drawn[s.id], s, drawn)) || [],
+    );
+  },
+  checkSections: ({ hardpoints }: GalleryTable) =>
+    hardpoints.flatMap(
+      (s) => s.coveredLengths?.map((id) => `${s.id}<${id}`) ?? [],
+    ),
+});
+
+function settle(
+  start: GalleryTable,
+  faults: Partial<Record<Place, Fault>>,
+  rows: Loadout[],
+  studio?: readonly ISeatHardpoint[],
+) {
+  const real = verifier(faults);
+  const placer = tableLengths(real);
+  const placed: ISeatFit = {
+    table: start,
+    issues: rows.map((row) => placer.checkLoadout(row, start)),
+    moved: [],
+  };
+  const got = settleLengths({ ...placed, sectionIssues: [] }, rows, real, {
+    placements,
+    studio,
+  });
+  const at = (id: Place) =>
+    got.table.hardpoints.find((s) => s.id === id)!.coveredLengths;
+  return { ...got, at, drawn: rows.map((row) => lengths(row, got.table)) };
+}
+
+describe('the length of a barrel where it covers the muzzle', () => {
+  const chest = () =>
+    table(seat('ct'), seat('la', measured(1.5)), seat('ra', measured(3)));
+  const all = [guns('ct', 'la', 'ra')];
+
+  it('is passed over for the next twin which shows it', () => {
+    const got = settle(chest(), { ct: ridge(2) }, all);
+    expect(got.at('ct')).toEqual(['la']);
+    expect(got.drawn).toEqual([{ ct: 3, la: 1.5, ra: 3 }]);
+    expect(got.issues).toEqual([[]]);
+  });
+
+  // As on the Tenshi, whose two arm stubs differ by half a percent.
+  it('is passed over together with every barrel of the same length', () => {
+    const start = table(
+      seat('ct'),
+      seat('la', measured(1.5)),
+      seat('ra', measured(1.51)),
+    );
+    const got = settle(start, { ct: ridge(1.505) }, all);
+    expect(got.at('ct')).toEqual(['la', 'ra']);
+    expect(got.drawn[0].ct).toBe(TABLE);
+  });
+
+  it('ends at the length of the table when no twin shows it', () => {
+    const got = settle(chest(), { ct: ridge(4) }, all);
+    expect(got.at('ct')).toEqual(['la', 'ra']);
+    expect(got.drawn[0].ct).toBe(TABLE);
+  });
+
+  it('is left out for an estimate which ends inside a hand', () => {
+    const got = settle(table(seat('la', estimated(1.5))), { la: ridge(2) }, [
+      guns('la'),
+    ]);
+    expect(got.at('la')).toEqual(['la']);
+    expect(got.drawn).toEqual([{ la: TABLE }]);
+    // The sections are checked again on the settled table.
+    expect(got.sectionIssues).toEqual(['la<la']);
+  });
+
+  it('is left out for two estimates which would lead each other', () => {
+    const got = settle(
+      table(seat('la', estimated(1.5)), seat('ra', estimated(1.8))),
+      { la: ridge(2), ra: ridge(2) },
+      [guns('la', 'ra')],
+    );
+    expect(got.drawn).toEqual([{ la: TABLE, ra: TABLE }]);
+    expect(got.issues).toEqual([[]]);
+  });
+
+  it('stays on a loadout whose own twin shows it', () => {
+    const rows = [guns('ct', 'la'), guns('ct', 'ra')];
+    const got = settle(chest(), { ct: ridge(2) }, rows);
+    expect(got.drawn).toEqual([
+      { ct: TABLE, la: 1.5 },
+      { ct: 3, ra: 3 },
+    ]);
+  });
+
+  it.each<[string, GalleryTable, Partial<Record<Place, Fault>>]>([
+    ['nothing covers it', chest(), {}],
+    ['the table length is covered too', chest(), { ct: ridge(9) }],
+    [
+      'every other length spoils something',
+      chest(),
+      {
+        ct: (length) =>
+          length > 2 ? 'collision:ct[0]/la[0]' : 'blocked:ct[0]',
+      },
+    ],
+    ['the artist measured it', chest(), { la: ridge(2) }],
+    [
+      'the fault is of another kind',
+      chest(),
+      { ct: (length) => (length < 2 ? 'floating:ct[0]' : undefined) },
+    ],
+  ])('stays when %s', (_name, start, faults) => {
+    const got = settle(start, faults, all);
+    expect(got.table.hardpoints.every((s) => !s.coveredLengths)).toBe(true);
+    expect(got.drawn).toEqual([{ ct: 1.5, la: 1.5, ra: 3 }]);
+  });
+
+  it('is left out although another loadout covers the muzzle anyway', () => {
+    const rows = [guns('ct', 'la'), guns('ct', 'ra')];
+    const ct: Fault = (length, _seat, drawn) =>
+      length <= 2 || 'ra' in drawn ? 'blocked:ct[0]' : undefined;
+    const got = settle(chest(), { ct }, rows);
+    expect(got.at('ct')).toEqual(['la']);
+    expect(got.issues).toEqual([[], ['blocked:ct[0]']]);
+  });
+
+  it.each([undefined, 3])(
+    'stays when a neighbour covers the muzzle (recorded length %s)',
+    (muzzle) => {
+      const start = chest();
+      const [ct, ...arms] = start.hardpoints;
+      const covered: Fault = (_length, _seat, drawn) =>
+        drawn.la < TABLE ? 'blocked:ct[0]' : undefined;
+      const got = settle(
+        table({ ...ct, muzzle }, seat('la', estimated(1.5)), arms[1]),
+        { ct: covered },
+        all,
+      );
+      expect(got.at('ct')).toBeUndefined();
+      expect(got.issues).toEqual([['blocked:ct[0]']]);
+      expect(got.sectionIssues).toEqual([]);
+    },
+  );
+
+  it('is the same on the board, which follows the studio', () => {
+    const studio = settle(chest(), { ct: ridge(2) }, all).table.hardpoints;
+    // The board would show even the short one, or cover both.
+    for (const height of [0, 9]) {
+      const got = settle(chest(), { ct: ridge(height) }, all, studio);
+      expect(got.at('ct')).toEqual(['la']);
+      expect(got.drawn[0].ct).toBe(3);
+    }
+    const plain = settle(chest(), { ct: ridge(2) }, all, chest().hardpoints);
+    expect(plain.at('ct')).toBeUndefined();
+    expect(plain.issues).toEqual([['blocked:ct[0]']]);
+  });
+
+  // As on the Tenshi, whose chest laser went 4.4 aside for a stub's length.
+  it('never moves a gun out of its place', () => {
+    const start = chest();
+    const real = verifier({ ct: ridge(2) });
+    const aside: ISeatHardpoint = {
+      ...seat('ct'),
+      anchor: {
+        ...seat('ct').anchor,
+        rest: { ...IDENTITY_FRAME, origin: [4.4, 0, 0] },
+      },
+    };
+    const x = (check: ISupportVerifier) =>
+      refineSeats(start, all, check.checkLoadout, () => [aside]).table
+        .hardpoints[0].anchor.rest.origin[0];
+    expect(x(real)).toBe(4.4);
+    expect(x(tableLengths(real))).toBe(0);
+  });
+
+  it('keeps a flush lens while the seats are placed', () => {
+    const seen: number[] = [];
+    const real = verifier({
+      la: (length) => {
+        seen.push(length);
+        return undefined;
+      },
+    });
+    const lens = { width: 3, height: 3, front: 0.6, estimated: true as const };
+    tableLengths(real).checkLoadout(guns('la'), table(seat('la', lens)));
+    expect(seen).toEqual([0.6]);
+  });
+});

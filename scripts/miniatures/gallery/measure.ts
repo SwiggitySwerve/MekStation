@@ -49,7 +49,6 @@ import { fitBarrels } from './barrels';
 import { fitBaySideRails } from './baySideRails';
 import { fitBladeArm } from './bladeArm';
 import { fitBlankShoulders } from './blankShoulders';
-import { markBlockedEstimates } from './blockedEstimates';
 import { fitCabLasers } from './cabLasers';
 import { fitCheekBank, type ICheekBank } from './cheekBank';
 import { fitChestCollars, type IChestCollars } from './chestCollars';
@@ -57,6 +56,7 @@ import { fitChestDoors } from './chestDoors';
 import { fitClawArms } from './clawArms';
 import { fitClintLaser } from './clintOutlets';
 import { registerTorsoCollars } from './collarBounds';
+import { settleLengths, tableLengths } from './coveredLengths';
 import { galleryCutPlan } from './cuts';
 import { registerTorsoAttachments } from './cutsAttachments';
 import { fitCelerityCuts } from './cutsCelerity';
@@ -518,12 +518,10 @@ export async function measureLevel(
         reference,
       ),
     );
-  const fit = markBlockedEstimates(
-    refineSeats(initial, rows, verifier.checkLoadout, alternatives),
-    rows,
-    verifier.checkLoadout,
-    reference,
-  );
+  // Seats are placed with the lengths of the table. A length taken from a
+  // barrel then has to fit the place, and never moves a gun out of it.
+  const placer = tableLengths(verifier);
+  const fit = refineSeats(initial, rows, placer.checkLoadout, alternatives);
   let scene: ISeatScene | undefined;
   const contacts = {
     paired,
@@ -538,15 +536,15 @@ export async function measureLevel(
   };
   const supported = refineSupport(
     fitArcherHeadRearSeat(
-      fitArcherSecondarySeat(fit, rows, verifier, samples),
+      fitArcherSecondarySeat(fit, rows, placer, samples),
       rows,
       rearLocations,
       sizing,
-      verifier,
+      placer,
       samples,
     ),
     rows,
-    verifier,
+    placer,
     (placed, id, omitted) =>
       places(
         id,
@@ -561,12 +559,7 @@ export async function measureLevel(
       ),
     { ...contacts, samples },
   );
-  const {
-    table: seated,
-    moved,
-    issues: [probeIssues, customIssues, ...stockIssues],
-    sectionIssues: fittedIssues,
-  } = refineSocketContacts(supported, rows, verifier, {
+  const placed = refineSocketContacts(supported, rows, placer, {
     ...contacts,
     samples: (seat) => samples(seat, true),
     alternatives,
@@ -576,6 +569,16 @@ export async function measureLevel(
         fitBores,
       );
     },
+  });
+  const {
+    table: seated,
+    moved,
+    issues: [probeIssues, customIssues, ...stockIssues],
+    sectionIssues: fittedIssues,
+  } = settleLengths(placed, rows, verifier, {
+    placements: (table, loadout) =>
+      assembleCustomMount({ ...source, table, loadout }).placements,
+    studio: reference,
   });
   const {
     table: finalized,

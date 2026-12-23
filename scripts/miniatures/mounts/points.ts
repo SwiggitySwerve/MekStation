@@ -16,7 +16,10 @@ import type {
   ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { artistReach } from '@/components/gameplay/miniatureAssets/weaponSize';
+import {
+  artistReach,
+  isShallow,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
 import { isCabLaserLayout } from '@/components/gameplay/miniatureHierarchy/cabLaserLayout';
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { layoutKey } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
@@ -34,6 +37,7 @@ const FITTED = [
   'coverPlate',
   'muzzle',
   'heelDepth',
+  'coveredLengths',
   'weaponLayouts',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
@@ -93,6 +97,11 @@ export function checkPointsSurface(
       );
 }
 
+function leavesStub({ muzzle, barrelFit }: ISeatHardpoint): boolean {
+  if (muzzle !== undefined || !barrelFit?.estimated) return false;
+  return !isShallow(barrelFit);
+}
+
 /** The fitted fields of a moved seat. What the file states wins; otherwise
  * only what belongs to the seat wherever it stands comes along. */
 function fittedAfterMove(
@@ -119,11 +128,11 @@ function fittedAfterMove(
       collarFront = seat.collarFront;
   }
   // The artist's length follows the gun unless the file measured the new
-  // place. Any gun style gives it: only a launcher has none. An estimate
-  // describes the printed stub which stays behind.
+  // place. Any gun style gives it: only a launcher has none. An estimated
+  // stub stays behind with its length; a flush lens keeps its front.
   const muzzle =
     point.muzzle ??
-    (point.barrelFit || seat.barrelFit?.estimated
+    (point.barrelFit || leavesStub(seat)
       ? undefined
       : artistReach(seat, 'laser.s2'));
   return {
@@ -135,6 +144,7 @@ function fittedAfterMove(
     coverPlate: point.coverPlate,
     muzzle,
     heelDepth: point.heelDepth,
+    coveredLengths: point.coveredLengths,
     weaponLayouts,
   };
 }

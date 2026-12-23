@@ -171,6 +171,9 @@ export function gunBox(style: ModuleStyle, sizing: IGunSizing): IGunBox {
   };
 }
 
+/** Two sizes within this share of each other are the same size. */
+export const SIZE_TOLERANCE = 0.01;
+
 /** The face stands out less than half its smaller side. */
 export function isShallow(fit: IBarrelFit): boolean {
   return fit.front - HEEL_INSET < Math.min(fit.width, fit.height) / 2;
@@ -185,7 +188,7 @@ export function isPortFace(fit: IBarrelFit): boolean {
 /** Body units from the seat origin to the artist's muzzle. A gun alone on a
  * seat with a printed barrel keeps it, longer or shorter than the table,
  * whether the barrel was measured or estimated. A face of ports, an estimate
- * whose muzzle the body covers, an extra point and a launcher give none. */
+ * whose muzzle would be covered, an extra point and a launcher give none. */
 export function artistReach(
   seat: ISeatHardpoint,
   style: ModuleStyle,
@@ -193,6 +196,7 @@ export function artistReach(
   if (seat.extraPoint || isLauncherStyle(style)) return;
   if (seat.muzzle !== undefined) return seat.muzzle;
   const fit = seat.barrelFit;
-  if (!fit || fit.blocked || isPortFace(fit)) return;
+  if (!fit || isPortFace(fit)) return;
+  if (fit.estimated && seat.coveredLengths?.includes(seat.id)) return;
   return fit.front * seat.anchor.rest.scale;
 }

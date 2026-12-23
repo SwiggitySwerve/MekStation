@@ -752,13 +752,14 @@ describe('hardpoints', () => {
       expect(errors({ ...seat, emptyCover: unpainted })).toEqual([]);
     });
 
-    it('accepts an unusable length only on an estimate', () => {
-      const blocked = { ...fit, blocked: true };
-      expect(errors({ ...seat, barrelFit: blocked })).toEqual([]);
-      for (const change of [{ estimated: undefined }, { blocked: false }])
-        expect(
-          errors({ ...seat, barrelFit: { ...blocked, ...change } }),
-        ).toEqual(dedicated);
+    it('names each seat with a covered length once', () => {
+      const named = (coveredLengths: unknown) =>
+        errors({ ...seat, coveredLengths });
+      expect(named(['ct-front', 'la-front'])).toEqual([]);
+      for (const bad of [[], [''], [3], ['a', 'a'], 'ct-front'])
+        expect(named(bad)).toEqual([
+          'Hardpoint ct-front: coveredLengths must name seats, each once',
+        ]);
     });
 
     it.each([

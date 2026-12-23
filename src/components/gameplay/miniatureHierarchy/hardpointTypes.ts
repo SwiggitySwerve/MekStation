@@ -114,9 +114,6 @@ export interface IBarrelFit {
   readonly sleeveWells?: number;
   /** Both meshes agree on size but do not establish an independent bore. */
   readonly estimated?: true;
-  /** The body covers the muzzle of a gun which ends at this estimate, so the
-   * estimate gives no length. */
-  readonly blocked?: true;
 }
 
 /** A flat patch of the body in seat coordinates and body units. */
@@ -192,6 +189,9 @@ export interface IHardpoint {
   /** Body units by which the back of a gun alone on this seat is carried
    * straight into the armor, where corners of it would stand in the air. */
   readonly heelDepth?: number;
+  /** Seats whose barrel length no gun here takes, because its muzzle would be
+   * covered: the seat of a twin, or this one for its own estimate. */
+  readonly coveredLengths?: readonly string[];
   /** The flat body face under a measured printed barrel. */
   readonly coverPlate?: ICoverPlate;
   /** A corrected position from a points file. */
