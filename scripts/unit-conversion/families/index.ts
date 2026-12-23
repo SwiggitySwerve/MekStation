@@ -2,9 +2,14 @@
 import type { Family } from '../catalog';
 
 import { battlemechFamily } from './battlemech';
+import { infantryFamily } from './infantry';
 import { protomechFamily } from './protomech';
 
-export const FAMILIES: readonly Family[] = [battlemechFamily, protomechFamily];
+export const FAMILIES: readonly Family[] = [
+  battlemechFamily,
+  infantryFamily,
+  protomechFamily,
+];
 
 /** One family by its catalog name, or every family for `all`. */
 export function findFamilies(name: string): readonly Family[] {
