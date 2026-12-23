@@ -73,6 +73,26 @@ describe('resolveCoopMissionEntry', () => {
     });
   });
 
+  it('carries who deployed each unit', () => {
+    const entry = resolveCoopMissionEntry(
+      meta({
+        unitBootstrap: [
+          { unitId: 'u-host', side: 'player', ownerPlayerId: 'pid_host' },
+          { unitId: 'u-guest', side: 'player', ownerPlayerId: 'pid_guest' },
+          { unitId: 'u-opponent', side: 'opponent' },
+        ],
+      }),
+      EXPECTED,
+    );
+    expect(entry).toMatchObject({
+      kind: 'tactical',
+      unitOwners: new Map([
+        ['u-host', 'pid_host'],
+        ['u-guest', 'pid_guest'],
+      ]),
+    });
+  });
+
   it('routes a participant who did not deploy to command HQ', () => {
     const entry = resolveCoopMissionEntry(
       meta({
