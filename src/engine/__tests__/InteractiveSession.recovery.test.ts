@@ -49,8 +49,13 @@ import {
   appendEvent,
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSessionCore';
+import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { InteractiveSession } from '../InteractiveSession';
+
+// The logger is silent under Jest unless a test asks for its output.
+beforeAll(enableTestMode);
+afterAll(disableTestMode);
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const adapterModule = require('../adapters/CompendiumAdapter') as {

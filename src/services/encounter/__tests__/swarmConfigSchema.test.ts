@@ -8,12 +8,18 @@
  * @design D9 — JSON config is primary input; Zod validates at parse time
  */
 
+import { disableTestMode, enableTestMode } from '@/utils/logger';
+
 import {
   CANONICAL_BIOMES,
   SwarmConfigSchema,
   SwarmSideConfigSchema,
   normalizeTerrainBiome,
 } from '../swarmConfigSchema';
+
+// The logger is silent under Jest unless a test asks for its output.
+beforeAll(enableTestMode);
+afterAll(disableTestMode);
 
 // =============================================================================
 // Minimal valid inputs used across multiple tests

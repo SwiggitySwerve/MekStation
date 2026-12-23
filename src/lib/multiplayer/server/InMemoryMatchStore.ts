@@ -17,6 +17,7 @@ import { InMemoryStoreCapabilityPorts } from '@/lib/events/inMemoryStoreCapabili
 import { deepFreeze, eventStorageCopy } from '@/lib/events/replay/eventValues';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
+import { logger } from '@/utils/logger';
 
 import type { IMatchRecord } from './InMemoryMatchStore.record';
 import type {
@@ -79,8 +80,7 @@ export class InMemoryMatchStore
   ) {
     super(options.branchCreationSeam);
     if (!options.quiet) {
-      // eslint-disable-next-line no-console
-      console.warn(
+      logger.warn(
         '[InMemoryMatchStore] dev-only store in use; configure a persistent store for production',
       );
     }
