@@ -58,6 +58,7 @@ export function PilotStatus({
       return () => clearTimeout(t);
     }
     lastSeenCount.current = pilotHitCount;
+    return undefined;
   }, [pilotHitCount]);
 
   const woundIndicators = [];

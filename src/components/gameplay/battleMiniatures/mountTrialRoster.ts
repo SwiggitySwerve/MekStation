@@ -116,6 +116,7 @@ function stockFacing(
   const [rear] = facing;
   if (rear === true) return FiringArc.Rear;
   if (rear === false) return FiringArc.Front;
+  return undefined;
 }
 
 /** Signature v2 of a disclosed roster. An explicit arc is used as given; an

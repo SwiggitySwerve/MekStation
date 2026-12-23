@@ -70,6 +70,7 @@ export function ArmorPipRail({
       };
     }
     lastSeenCount.current = flashCount;
+    return undefined;
   }, [flashCount, flashDelayMs]);
   const lastEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
