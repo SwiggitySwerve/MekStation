@@ -1,4 +1,4 @@
-import rawRows from '../../../scripts/equipment-catalog/java-additions.json';
+import rawRows from '../../../../../scripts/equipment-catalog/java-additions.json';
 
 interface IJavaCatalogAddition {
   native: string;
