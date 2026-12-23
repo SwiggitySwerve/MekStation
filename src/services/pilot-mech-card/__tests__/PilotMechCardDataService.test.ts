@@ -15,7 +15,6 @@ import {
   calculateArmorPercentage,
   createPilotMechCardData,
   BASE_TO_HIT,
-  BASE_CONSCIOUSNESS,
   MAX_WOUNDS,
 } from '../PilotMechCardDataService';
 
@@ -105,10 +104,6 @@ describe('PilotMechCardDataService', () => {
       expect(BASE_TO_HIT).toBe(4);
     });
 
-    it('has correct base consciousness value', () => {
-      expect(BASE_CONSCIOUSNESS).toBe(3);
-    });
-
     it('has correct max wounds value', () => {
       expect(MAX_WOUNDS).toBe(6);
     });
@@ -142,11 +137,11 @@ describe('PilotMechCardDataService', () => {
     });
 
     it('calculates target with 3 wounds', () => {
-      expect(calculateConsciousnessTarget(3)).toBe(6);
+      expect(calculateConsciousnessTarget(3)).toBe(10);
     });
 
     it('calculates target with max wounds', () => {
-      expect(calculateConsciousnessTarget(6)).toBe(9);
+      expect(calculateConsciousnessTarget(6)).toBe(11);
     });
   });
 
@@ -316,7 +311,7 @@ describe('PilotMechCardDataService', () => {
       const data = createPilotMechCardData(pilot, null);
 
       expect(data.wounds).toBe(3);
-      expect(data.consciousnessTarget).toBe(6); // 3 + 3
+      expect(data.consciousnessTarget).toBe(10); // the fourth hit
     });
 
     it('handles pilot with different gunnery skill', () => {

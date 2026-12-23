@@ -270,7 +270,7 @@ export class GameEngine {
       // End phase: drain the PSR queue with the seeded dice, as the
       // interactive session does, before the game-over check and before the
       // next turn boundary would clear any PSR left unresolved.
-      session = resolvePendingPSRs(session, diceRoller);
+      session = resolvePendingPSRs(session, diceRoller, grid);
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);

@@ -68,8 +68,8 @@ it('keeps generic Edge trigger state source-backed after integration', () => {
     'MekStation hit-location resolution selects edge_when_tac for BattleMech natural-2 hit-location rolls, spends represented Edge, and returns superseded/final location metadata.',
     'MekStation resolveWeaponHit emits Edge reroll metadata before critical-hit processing so edge_when_tac can replace the TAC location before damage resolution.',
     'MekStation runner weapon-hit tests prove edge_when_tac replaces a TAC hit-location result before damage, spends target Edge, and damages the replacement location.',
-    'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
-    'MekStation runner PSR tests prove edge_when_masc_fails rerolls failed MASC and Supercharger checks, spends Edge, and suppresses fall, critical-hit, and destruction aftermath when the reroll passes.',
+    'MekStation resolveMovementEnhancementChecks consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure checks before applying booster-failure damage.',
+    'MekStation movement booster tests prove edge_when_masc_fails rerolls a failed check, spends Edge, and suppresses the failure damage when the reroll passes.',
     'MekStation resolvePilotConsciousnessCheck consumes edge_when_ko to reroll failed BattleMech consciousness checks and returns superseded/final roll plus remaining Edge metadata.',
     'MekStation pilot consciousness tests prove edge_when_ko rerolls failed consciousness checks, spends represented Edge, and does not spend generic Edge or passing checks.',
     'MekStation critical-slot selection consumes edge_when_explosion to spend represented Edge and redirect explosive ammo critical-slot hits when another hittable slot exists.',
@@ -289,8 +289,8 @@ it('keeps generic Edge trigger state source-backed after integration', () => {
     'MegaMek TWGameManager consumes EDGE_WHEN_EXPLOSION to reroll explosive equipment critical slots when another hittable critical slot exists.',
     'MegaMek TWGameManager consumes EDGE_WHEN_MASC_FAILS to reroll failed MASC checks, spends Edge, and suppresses failure processing when the reroll passes.',
     'MegaMek TWGameManager consumes EDGE_WHEN_MASC_FAILS to reroll failed Supercharger checks, spends Edge, and suppresses failure processing when the reroll passes.',
-    'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
-    'MekStation runner PSR tests prove edge_when_masc_fails rerolls failed MASC and Supercharger checks, spends Edge, and suppresses fall, critical-hit, and destruction aftermath when the reroll passes.',
+    'MekStation resolveMovementEnhancementChecks consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure checks before applying booster-failure damage.',
+    'MekStation movement booster tests prove edge_when_masc_fails rerolls a failed check, spends Edge, and suppresses the failure damage when the reroll passes.',
   ]);
   expect(
     PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT['critical-prevention-application']

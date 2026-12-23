@@ -10,6 +10,7 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { campaignActivation, CampaignActionRefused } from '../campaignAction';
 import { playCampaignBattle } from '../campaignAutomation';
@@ -121,7 +122,7 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
   const access = freshAccess();
   enrollSeededPair(access, 'snapshot', {
     currentDate: '2026-12-14T09:44:00.000Z',
-    rngSeed: 3792953271,
+    rngSeed: 3792953292,
   });
   const first = soloOperationDesk(access);
   const review = prepareSoloOperation(access, {
@@ -135,19 +136,19 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
     forceId: first.forces[0].id,
   });
   const opened = await launchSoloOperation(access, review);
-  expect(opened.session.config.seed).toBe(2063360052);
+  expect(opened.session.config.seed).toBe(2063360079);
   const ended = playCampaignBattle(legacySoloOpening(opened));
   expect(ended.session.currentState.status).toBe(GameStatus.Completed);
   const events = ended.session.events;
   const rejected = events.find((e) => e.type === GameEventType.AttackInvalid);
-  expect(rejected).toMatchObject({ turn: 6, payload: { reason: 'OutOfAmmo' } });
+  expect(rejected).toMatchObject({ turn: 4, payload: { reason: 'OutOfAmmo' } });
   const batch = ended.commands.find((c) => c.through >= rejected!.sequence)!;
   expect(batch.action.kind).toBe('AdvancePhase');
   expect(events[batch.through].type).toBe(GameEventType.PhaseChanged);
   expect(
     events
       .slice(0, rejected!.sequence)
-      .some((e) => e.turn === 6 && e.type === GameEventType.AmmoExplosion),
+      .some((e) => e.turn === 4 && e.type === GameEventType.AmmoExplosion),
   ).toBe(true);
   const recovered = recoverCampaignBattle(
     JSON.parse(JSON.stringify(saveCampaignBattle(ended))),
@@ -172,11 +173,20 @@ it('still refuses an invalid new declaration without consuming dice or an activa
   const design = (
     player ? battle.deployment.playerAdapted : battle.deployment.opponentAdapted
   )[0];
+  // Either side may win initiative, so take the acting unit's shortest weapon,
+  // which cannot reach across the opening distance.
+  const shortest = [...design.weapons].sort(
+    (a, b) => a.longRange - b.longRange,
+  )[0];
+  const { units } = battle.session.currentState;
+  expect(
+    hexDistance(units[playerId].position, units[opponentId].position),
+  ).toBeGreaterThan(shortest.longRange);
   const action = {
     kind: 'Attack',
     attackerId,
     targetId: player ? opponentId : playerId,
-    weaponIds: [design.weapons[0].id],
+    weaponIds: [shortest.id],
   };
   const before = saveCampaignBattle(battle);
   const cursor = battle.diceState;

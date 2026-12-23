@@ -278,7 +278,7 @@ describe('BattleMech pilot skill combat support catalog', () => {
       'sandblaster-rate-of-fire-application': {
         level: 'integrated',
         evidence:
-          'runAttackPhase consumes Sandblaster state, designated autocannon weapon type, and attack range before expanding selected UAC/RAC or explicitly authored ordinary AC rate-of-fire modes so runner shot counts follow the source-backed cluster table while non-Sandblaster rate-of-fire modes keep independent selected shots',
+          'runAttackPhase consumes Sandblaster state, designated autocannon weapon type, and attack range when it rolls the shots that hit on the cluster table for UAC, RAC and explicitly authored ordinary AC rate-of-fire modes',
         gap: undefined,
         assignedSpaIds: ['sandblaster'],
         tacOpsRapidFireSourceRefs: 1,

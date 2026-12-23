@@ -36,6 +36,7 @@ const OMNI_FIXED_ONLY_EQUIPMENT: readonly string[] = [
   'Light Engine',
   'Compact Engine',
   'XXL Engine',
+  'XXL Engine (Clan)',
   // Gyro components
   'Gyro',
   'XL Gyro',

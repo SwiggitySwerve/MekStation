@@ -142,7 +142,7 @@ export class UnitFactoryService {
 
       const movement: IMovementConfiguration = {
         walkMP: data.movement.walk,
-        runMP: calculateRunMP(data.movement.walk),
+        runMP: calculateRunMP(data.movement.walk, data.armor.type),
         jumpMP: data.movement.jump,
         jumpJetType: data.movement.jumpJetType,
         hasMASC: data.movement.enhancements?.includes('MASC') || false,

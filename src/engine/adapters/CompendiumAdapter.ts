@@ -15,12 +15,23 @@ import {
 } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
-import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from '@/simulation/runner/UnitHydrationAmmo';
+import {
+  hydrateArmorTypeByLocationFromFullUnit,
+  mechStructureByLocation,
+} from '@/simulation/runner/UnitHydrationArmor';
+import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
-import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
+import {
+  hydrateHasMASCFromFullUnit,
+  hydrateHasSuperchargerFromFullUnit,
+  hydrateHeatSinksFromFullUnit,
+} from '@/simulation/runner/UnitHydrationMovement';
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -41,6 +52,7 @@ import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
 import {
   applyInitialDamageToArmor,
   extractArmor,
+  recordedArmorTypes,
 } from './CompendiumAdapter.armor';
 import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
 import { recordField, stringField } from './CompendiumAdapter.fields';
@@ -75,6 +87,7 @@ function adaptedUnitOptionalState(
   c3Equipment: IAdaptedUnit['c3Equipment'],
 ): Partial<IAdaptedUnit> {
   const {
+    hardenedLegArmor,
     movementMode,
     movementHeatProfile,
     movementTerrainProfile,
@@ -87,6 +100,7 @@ function adaptedUnitOptionalState(
   } = movement;
 
   return {
+    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
     ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
@@ -99,6 +113,18 @@ function adaptedUnitOptionalState(
     ...(gyroType ? { gyroType } : {}),
     ...(initiativeEquipment ? { initiativeEquipment } : {}),
     ...(c3Equipment && c3Equipment.length > 0 ? { c3Equipment } : {}),
+  };
+}
+
+/** The MP boosters of a Mek. A vehicle's failure damage is not built yet. */
+function mekBoosters(
+  fullUnit: IFullUnit,
+): Pick<IAdaptedUnit, 'hasMASC' | 'hasSupercharger'> {
+  return {
+    ...(hydrateHasMASCFromFullUnit(fullUnit) ? { hasMASC: true } : {}),
+    ...(hydrateHasSuperchargerFromFullUnit(fullUnit)
+      ? { hasSupercharger: true }
+      : {}),
   };
 }
 
@@ -137,6 +163,8 @@ export function adaptUnitFromData(
   const chassisIdentity = !vehicle
     ? mekChassisIdentityFromUnitData(unitData)
     : undefined;
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
+  const boosters = chassisIdentity ? mekBoosters(fullUnit) : {};
   const isQuad = chassisIdentity === 'quad';
   const isTripod = chassisIdentity === 'tripod';
   const explicitConversionMode =
@@ -147,6 +175,10 @@ export function adaptUnitFromData(
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
   const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
+  const armorTypes = recordedArmorTypes(
+    vehicle?.armorTypeByLocation ??
+      hydrateArmorTypeByLocationFromFullUnit(fullUnit, armor),
+  );
 
   const structure =
     vehicle?.structure ??
@@ -172,7 +204,10 @@ export function adaptUnitFromData(
       : {}),
   };
   const gyroType = gyroTypeFromUnitData(unitData);
-  const ammoState = hydrateAmmoStateFromFullUnit(fullUnit) ?? {};
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...oneShotAmmoState(weapons),
+  };
   const ammo = ammoFromWeapons(weapons, ammoState);
   // Real critical layout (catalog or saved custom unit), not the legacy
   // XL-shaped default manifest (L0-06).
@@ -180,7 +215,7 @@ export function adaptUnitFromData(
   const criticalSlotManifest = vehicle
     ? undefined
     : hydrateCriticalSlotManifestFromFullUnit(fullUnit, weapons);
-  const ammoConstruction = ammoConstructionFromState(ammoState);
+  const ammoConstruction = ammoConstructionFromState(ammoState, weapons);
 
   const adapted: IAdaptedUnit = {
     ...nativeHardware,
@@ -188,6 +223,8 @@ export function adaptUnitFromData(
     unitType: vehicle?.unitType ?? fullUnit.unitType,
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
+    ...boosters,
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),
@@ -201,6 +238,7 @@ export function adaptUnitFromData(
     heatSinks: heatSinks.count,
     heatSinkType: heatSinks.kind,
     armor,
+    ...armorTypes,
     structure,
     startingInternalStructure: { ...structure },
     destroyedLocations: [],

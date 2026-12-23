@@ -120,14 +120,18 @@ export function runHeatPhase(options: {
       weaponsByUnit,
       targetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
+      manifestsByUnit,
     });
     currentState = ammoResult.state;
+    // An explosion's criticals add to the damage counted at the phase start.
+    const componentDamage =
+      ammoResult.unit.componentDamage ?? accounting.componentDamage;
     heatPhaseUnit = applyHeatPilotDamage({
       unit: ammoResult.unit,
       unitId,
       heat: accounting.newHeat,
       turn: currentState.turn,
-      componentDamage: accounting.componentDamage,
+      componentDamage,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       emission,
@@ -138,7 +142,7 @@ export function runHeatPhase(options: {
       unitId,
       heat: accounting.newHeat,
       turn: currentState.turn,
-      componentDamage: accounting.componentDamage,
+      componentDamage,
       hotDogTargetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       manifestsByUnit,

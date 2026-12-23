@@ -8,6 +8,8 @@ export const ENGINE_TYPE = {
   [EngineType.XL_CLAN]: 'CLAN_XL',
   [EngineType.LIGHT]: 'LIGHT',
   [EngineType.XXL]: 'XXL',
+  // One contract tag; componentTechBases.engine or the unit's side tells them apart.
+  [EngineType.XXL_CLAN]: 'XXL',
   [EngineType.COMPACT]: 'COMPACT',
   [EngineType.ICE]: 'ICE',
   [EngineType.FUEL_CELL]: 'FUEL_CELL',

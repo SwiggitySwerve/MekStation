@@ -19,6 +19,7 @@ import {
   type IDamageAppliedPayload,
   type IFormattedEvent,
   type IHeatPayload,
+  type IHitGroup,
   type IGameEvent,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
@@ -214,6 +215,7 @@ function formatAttackResolved(
     toHitNumber?: number;
     damage?: number;
     location?: string;
+    hitGroups?: readonly IHitGroup[];
     attackerArc?: 'front' | 'left' | 'right' | 'rear';
   };
   const weaponLabel = payload.weaponId

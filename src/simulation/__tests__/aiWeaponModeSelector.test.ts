@@ -188,7 +188,8 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
         true,
       );
       expect(sel.modeId).toBe('double');
-      expect(sel.effectiveDamage).toBe(10);
+      // Two 5-point shots land 51/36 hits on average (cluster table).
+      expect(sel.effectiveDamage).toBeCloseTo((5 * 51) / 36, 10);
     });
 
     it('drops to single fire when the heat budget cannot absorb double', () => {

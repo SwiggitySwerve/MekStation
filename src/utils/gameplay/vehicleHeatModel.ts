@@ -43,6 +43,7 @@ const fusionClassEngines = new Set<EngineType | string | number>([
   EngineType.XL_CLAN,
   EngineType.LIGHT,
   EngineType.XXL,
+  EngineType.XXL_CLAN,
   EngineType.COMPACT,
   EngineType.FISSION,
 ]);

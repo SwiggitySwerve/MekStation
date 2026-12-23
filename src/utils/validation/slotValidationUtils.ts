@@ -17,7 +17,7 @@ import {
   ISlotsByLocation,
   ISlotLocationEntry,
 } from '@/types/validation/UnitValidationInterfaces';
-import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { representedCriticalSlots } from '@/utils/construction/slotOperations/parts';
 import {
   getLocationsForConfiguration as getLocationsFromRegistry,
   BIPED_LOCATIONS,
@@ -96,15 +96,10 @@ export function buildSlotsByLocation(
     }
   }
 
-  for (const item of equipment) {
-    for (const part of getSlotParts(item)) {
-      const usage = slotsByLocation[part.location];
-      if (usage)
-        slotsByLocation[part.location] = {
-          ...usage,
-          used: usage.used + part.slots.length,
-        };
-    }
+  // Two ammunition bins of a superheavy 'Mech can fill one slot between them.
+  for (const [location, slots] of representedCriticalSlots(equipment)) {
+    const usage = slotsByLocation[location];
+    if (usage) slotsByLocation[location] = { ...usage, used: slots.size };
   }
 
   return slotsByLocation;

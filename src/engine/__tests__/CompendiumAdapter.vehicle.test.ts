@@ -16,6 +16,7 @@ import {
   GameStatus,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractVehicleToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
@@ -235,6 +236,7 @@ it('adapts every committed vehicle and constructs its engine combat state', asyn
     fs.readFileSync(path.join(root, 'index.json'), 'utf8'),
   );
   const failures: string[] = [];
+  const refused: string[] = [];
   for await (const { entry: row, read } of readCatalogFiles(
     root,
     index.units,
@@ -253,10 +255,13 @@ it('adapts every committed vehicle and constructs its engine combat state', asyn
         Object.keys(adapted.structure),
       );
     } catch (error) {
-      failures.push(`${row.id}: ${String(error)}`);
+      if (error instanceof UnsupportedBattleUnitError) refused.push(row.id);
+      else failures.push(`${row.id}: ${String(error)}`);
     }
   }
   expect(index.units).toHaveLength(1444);
+  // Six armor sides; sixSideVehicleBattle.scenario.test.ts covers these.
+  expect(refused).toHaveLength(37);
   expect(failures).toEqual([]);
 });
 it.each([

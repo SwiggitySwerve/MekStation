@@ -125,7 +125,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(fallPayload).toMatchObject({
       unitId: 'attacker',
       fallDamage: 24,
-      newFacing: Facing.North,
+      newFacing: Facing.South,
       pilotDamage: 0,
       location: 'dfa_miss',
       reason: 'Missed DFA',
@@ -134,7 +134,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(pilotHit).toBeUndefined();
     expect(resolved.currentState.units.attacker).toMatchObject({
       prone: true,
-      facing: Facing.North,
+      facing: Facing.South,
       pilotWounds: 0,
       pilotConscious: true,
     });

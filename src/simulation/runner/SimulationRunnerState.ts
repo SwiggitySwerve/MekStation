@@ -51,6 +51,7 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   weaponLocationByIdFromWeapons,
 } from './UnitHydration';
+import { hydratePilotingCockpitFromFullUnit } from './UnitHydrationCockpit';
 
 /**
  * Hydration map keyed by runner unit id (`player-1`, `opponent-2`, …).
@@ -214,6 +215,9 @@ export function synthesizeGameUnits(
         const chassisIdentity = mekChassisIdentityFromUnitData(
           hydrated.fullUnit as Record<string, unknown>,
         );
+        const cockpitType = hydratePilotingCockpitFromFullUnit(
+          hydrated.fullUnit,
+        );
         const isQuad = chassisIdentity === 'quad';
         const isTripod = chassisIdentity === 'tripod';
         result.push({
@@ -225,6 +229,7 @@ export function synthesizeGameUnits(
             ? { isQuad: true }
             : {}),
           ...(isTripod ? { isTripod: true } : {}),
+          ...(cockpitType ? { cockpitType } : {}),
           unitRef: hydrated.sourceUnit?.unitRef ?? fullUnit.unitRef ?? id,
           pilotRef: hydrated.sourceUnit?.pilotRef ?? runnerPilotRef(id),
           gunnery: hydrated.gunnery ?? DEFAULT_GUNNERY,
@@ -336,6 +341,7 @@ export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
     rearArmor,
     structure: unit.structure as CombatLocationValues,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
+    armorTypeByLocation: unit.armorTypeByLocation,
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,

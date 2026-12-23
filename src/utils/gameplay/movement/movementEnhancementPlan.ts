@@ -1,9 +1,15 @@
 import {
+  type IMovementCapability,
   type MovementEnhancementActivationKind,
   MovementType,
 } from '@/types/gameplay';
 import { getMASCOrSuperchargerFailureTargetNumber } from '@/utils/gameplay/pilotingSkillRolls';
 
+import {
+  applyActiveMPBoosters,
+  getMaxMP,
+  getUnboostedRunMP,
+} from './movementCapability';
 import { isBattleMechLikeUnitType } from './terrainPsrTriggers';
 
 /** What the planner needs to know about one booster on the moving unit. */
@@ -28,6 +34,29 @@ export interface IBoosterMPFigures {
   readonly sprintNoBoost: number;
   readonly sprintSingleBoost: number;
   readonly sprintMax: number;
+}
+
+/** The figures of a capability, boosters armed or not, less a heat penalty. */
+export function boosterMPFigures(
+  capability: IMovementCapability,
+  heatPenalty: number,
+): IBoosterMPFigures {
+  const none: IMovementCapability = {
+    ...capability,
+    runMP: getUnboostedRunMP(capability),
+    sprintMP: undefined,
+  };
+  const one = applyActiveMPBoosters(none, true, false);
+  const both = applyActiveMPBoosters(none, true, true);
+  const { Run, Sprint } = MovementType;
+  return {
+    runNoBoost: getMaxMP(none, Run, heatPenalty),
+    runSingleBoost: getMaxMP(one, Run, heatPenalty),
+    runMax: getMaxMP(both, Run, heatPenalty),
+    sprintNoBoost: getMaxMP(none, Sprint, heatPenalty),
+    sprintSingleBoost: getMaxMP(one, Sprint, heatPenalty),
+    sprintMax: getMaxMP(both, Sprint, heatPenalty),
+  };
 }
 
 /** One failure check a move must make before it moves. */

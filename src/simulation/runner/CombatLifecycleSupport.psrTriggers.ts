@@ -133,7 +133,7 @@ export const RUNNER_PSR_TRIGGER_COMBAT_SUPPORT = {
   ),
   [PSRTrigger.StandingUp]: integrated(
     PSRTrigger.StandingUp,
-    'runMovementPhase resolves createStandingUpPSR attempts for prone units before movement commit; failed stand-up fall damage remains a source-visible local boundary',
+    'runMovementPhase resolves createStandingUpPSR attempts for prone units before movement commit; a failed attempt is a fall in place with damage and a pilot roll',
     STANDING_UP_PSR_SOURCE_REFS,
   ),
   [PSRTrigger.EnteringRubble]: integrated(
@@ -217,12 +217,12 @@ export const RUNNER_PSR_TRIGGER_COMBAT_SUPPORT = {
   ),
   [PSRTrigger.MASCFailure]: integrated(
     PSRTrigger.MASCFailure,
-    'movementEnhancementPsr queues createMASCFailurePSR for explicit active MASC run movement with source-backed standard fixed target numbers, runPSRPhase consumes edge_when_masc_fails rerolls and applies one critical hit to each leg when the final check fails, and resetTurnState advances/decays prior-use counters before clearing active use',
+    'appendMovementBoosterChecks rolls createMASCFailurePSR before a move that needs an active MASC with source-backed standard fixed target numbers, consumes edge_when_masc_fails rerolls and applies one critical hit to each leg when the final check fails, and resetTurnState advances/decays prior-use counters before clearing active use',
     MEGAMEK_MP_BOOSTER_FAILURE_SOURCE_REFS,
   ),
   [PSRTrigger.SuperchargerFailure]: integrated(
     PSRTrigger.SuperchargerFailure,
-    'movementEnhancementPsr queues createSuperchargerFailurePSR for explicit active Supercharger run movement with source-backed standard fixed target numbers, runPSRPhase consumes edge_when_masc_fails rerolls and destroys the Supercharger slot plus applies the source-backed engine critical table when the final check fails, and resetTurnState advances/decays prior-use counters before clearing active use',
+    'appendMovementBoosterChecks rolls createSuperchargerFailurePSR before a move that needs an active Supercharger with source-backed standard fixed target numbers, consumes edge_when_masc_fails rerolls and destroys the Supercharger slot plus applies the source-backed engine critical table when the final check fails, and resetTurnState advances/decays prior-use counters before clearing active use',
     MEGAMEK_MP_BOOSTER_FAILURE_SOURCE_REFS,
   ),
 } satisfies Record<PSRTrigger, ICombatFeatureSupportEntry>;

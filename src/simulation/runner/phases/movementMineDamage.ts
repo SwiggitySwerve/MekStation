@@ -10,7 +10,7 @@ import {
   type IHexCoordinate,
   type GamePhase,
 } from '@/types/gameplay';
-import { resolveDamage } from '@/utils/gameplay/damage';
+import { phaseDamageOf, resolveDamage } from '@/utils/gameplay/damage';
 import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
 
@@ -63,7 +63,7 @@ export function applyVibrabombDamageToBattleMech(options: {
       damageState,
       hitLocation,
       clusterDamage,
-      undefined,
+      d6Roller,
       { rollCriticalHits: false },
     );
 
@@ -100,7 +100,8 @@ export function applyVibrabombDamageToBattleMech(options: {
         [unitId]: {
           ...unitAfterDamage,
           damageThisPhase:
-            (unitAfterDamage.damageThisPhase ?? 0) + clusterDamage,
+            (unitAfterDamage.damageThisPhase ?? 0) +
+            phaseDamageOf(damageResult.result.locationDamages, clusterDamage),
         },
       },
     };
@@ -137,8 +138,9 @@ export function applyMineDamageToBattleMech(options: {
   unitId: string;
   damagePerLeg: number;
   phase: GamePhase;
+  d6Roller: D6Roller;
 }): IGameState {
-  const { damagePerLeg, events, gameId, phase, unitId } = options;
+  const { d6Roller, damagePerLeg, events, gameId, phase, unitId } = options;
   let currentState = options.currentState;
 
   if (damagePerLeg <= 0 || !Number.isFinite(damagePerLeg)) {
@@ -160,7 +162,7 @@ export function applyMineDamageToBattleMech(options: {
       damageState,
       location,
       damagePerLeg,
-      undefined,
+      d6Roller,
       { rollCriticalHits: false },
     );
 
@@ -197,7 +199,8 @@ export function applyMineDamageToBattleMech(options: {
         [unitId]: {
           ...unitAfterDamage,
           damageThisPhase:
-            (unitAfterDamage.damageThisPhase ?? 0) + damagePerLeg,
+            (unitAfterDamage.damageThisPhase ?? 0) +
+            phaseDamageOf(damageResult.result.locationDamages, damagePerLeg),
         },
       },
     };

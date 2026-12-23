@@ -172,6 +172,7 @@ const ENGINE_TYPE_MAP: Record<string, EngineType> = {
   // XXL Engine
   'XXL Engine': EngineType.XXL,
   XXL: EngineType.XXL,
+  'XXL Engine (Clan)': EngineType.XXL_CLAN,
 
   // Compact Engine
   'Compact Engine': EngineType.COMPACT,

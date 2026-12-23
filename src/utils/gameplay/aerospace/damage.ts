@@ -11,6 +11,7 @@
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
+  aerospaceControlModifier,
   rollAerospaceControlCheck,
   type IAerospaceControlRollResult,
 } from './controlRoll';
@@ -71,6 +72,10 @@ export interface IAerospaceResolveDamageParams {
   readonly isTAC?: boolean;
   /** Pilot skill (used by the control roll). Defaults to 4. */
   readonly pilotSkill?: number;
+  /** Wounds the pilot already has (control roll modifier). */
+  readonly pilotWounds?: number;
+  /** Damage taken earlier this phase (control roll modifier). */
+  readonly priorDamageThisPhase?: number;
   /** Injectable d6 roller for control-roll and crit dice. */
   readonly diceRoller?: D6Roller;
   /**
@@ -157,7 +162,11 @@ export function aerospaceResolveDamage(
     controlRoll = rollAerospaceControlCheck({
       unitId,
       pilotSkill: params.pilotSkill ?? 4,
-      damageApplied: damage,
+      modifier: aerospaceControlModifier({
+        state,
+        damageThisPhase: (params.priorDamageThisPhase ?? 0) + damage,
+        pilotWounds: params.pilotWounds ?? 0,
+      }),
       diceRoller: roller,
     });
     const ev: IControlRollEvent = {

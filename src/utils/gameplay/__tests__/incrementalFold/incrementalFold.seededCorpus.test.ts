@@ -15,6 +15,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
   GameStatus,
+  type IGameEvent,
   type IGameSession,
   type IGameState,
 } from '@/types/gameplay';
@@ -38,12 +39,10 @@ jest.mock('@/utils/gameplay/gameSessionEvents', () => {
   >('@/utils/gameplay/gameSessionEvents');
   return {
     ...actual,
-    appendEvent: (
-      ...args: Parameters<typeof actual.appendEvent>
-    ): ReturnType<typeof actual.appendEvent> => {
-      mockBeforeAppend?.(args[0]);
-      const after = actual.appendEvent(...args);
-      if (after !== args[0]) mockAfterAppend?.(after);
+    appendEvent: (session: IGameSession, event: IGameEvent): IGameSession => {
+      mockBeforeAppend?.(session);
+      const after = actual.appendEvent(session, event);
+      if (after !== session) mockAfterAppend?.(after);
       return after;
     },
   };

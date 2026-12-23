@@ -462,6 +462,36 @@ describe('sequenced physical displacement reads live occupancy', () => {
     expect(at(s, 'p')).toEqual(north(0, -1));
     expectNoSharedHexes(s);
   });
+
+  // MegaMek 48fcb2f64 TWGameManager.java:9737-9750.
+  it.each([
+    ['drops', 2, 15],
+    ['steps down', 1, undefined],
+  ])('a unit pushed off a ledge %s at %i level(s)', (_label, ledge, damage) => {
+    const grid = createHexGrid({ radius: 6 });
+    for (const key of ['0,0', '0,-1']) {
+      const hex = grid.hexes.get(key);
+      if (hex) grid.hexes.set(key, { ...hex, elevation: ledge });
+    }
+    const contexts = new Map(['p', 'o'].map((id) => [id, ctx]));
+    let s = battle([attacker(Move.Walk), target]);
+    s = advancePhase(lockAttack(lockAttack(s, 'p'), 'o'));
+    s = declarePhysicalAttack(s, 'p', 'o', 'push', ctx);
+    s = cold(
+      resolveAllPhysicalAttacks(
+        lockPhysicalAttack(lockPhysicalAttack(s, 'p'), 'o'),
+        contexts,
+        survivableHit,
+        grid,
+      ),
+    );
+    expect(at(s, 'o')).toEqual(north(0, -2));
+    const falls = s.events.filter((event) => event.type === Event.UnitFell);
+    expect(falls.map((event) => event.payload)).toMatchObject(
+      damage === undefined ? [] : [{ unitId: 'o', fallDamage: damage }],
+    );
+    expect(s.currentState.units.o.prone ?? false).toBe(damage !== undefined);
+  });
 });
 
 describe('legacy physical displacement', () => {

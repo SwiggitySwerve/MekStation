@@ -18,6 +18,7 @@ import { isHeadHit, roll2d6 } from '../hitLocation';
 import { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
 import { checkUnitDestruction } from './destruction';
 import { applyPilotDamage } from './pilot';
+import { armorNegatedHit } from './specialArmor';
 import {
   IPilotDamageResultWithState,
   IResolveDamageResult,
@@ -109,6 +110,7 @@ function applyHeadHitPilotDamageIfNeeded(options: {
   readonly initialState: IUnitDamageState;
   readonly location: CombatLocation;
   readonly originalDamage: number;
+  readonly negatedByArmor: boolean;
   readonly roller?: D6Roller;
   readonly state: IUnitDamageState;
 }): IPilotDamageResultWithState | undefined {
@@ -123,6 +125,7 @@ function applyHeadHitPilotDamageIfNeeded(options: {
   if (
     !applyHeadPilotDamage ||
     !isHeadHit(location) ||
+    options.negatedByArmor ||
     originalDamage <= 0 ||
     hasDermalArmorHeadHitProtection(initialState)
   ) {
@@ -255,7 +258,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
     runningComponentDamage,
     roller,
     count,
-    ctx.armorType,
+    undefined,
     {
       pilotAbilities: initialState.pilotAbilities ?? [],
       edgePointsRemaining: currentState.edgePointsRemaining,
@@ -379,6 +382,7 @@ export function finalizeDamageResolution(options: {
     initialState,
     location,
     originalDamage,
+    negatedByArmor: armorNegatedHit(locationDamages[0]),
     roller,
     state: currentState,
   });

@@ -25,6 +25,7 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
+import { fallDropBetween } from './fallDrop';
 import {
   isQuadVeeVehicleFallBlocked,
   normalizedConversionMode,
@@ -311,9 +312,12 @@ function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
   }
 
   return [
-    createEnteringWaterPSR(context.unitId, context.stepIndex, {
-      waterDepth: waterDepthFromFeatures(context.enteredFeatures),
-    }),
+    withStepFallDrop(
+      context,
+      createEnteringWaterPSR(context.unitId, context.stepIndex, {
+        waterDepth: waterDepthFromFeatures(context.enteredFeatures),
+      }),
+    ),
   ];
 }
 
@@ -330,12 +334,15 @@ function rubblePSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
   }
 
   return [
-    createRubblePSR(context.unitId, context.stepIndex, {
-      rubbleLevel: terrainLevelFromFeatures(
-        context.enteredFeatures,
-        TerrainType.Rubble,
-      ),
-    }),
+    withStepFallDrop(
+      context,
+      createRubblePSR(context.unitId, context.stepIndex, {
+        rubbleLevel: terrainLevelFromFeatures(
+          context.enteredFeatures,
+          TerrainType.Rubble,
+        ),
+      }),
+    ),
   ];
 }
 
@@ -357,7 +364,33 @@ function recklessIcePSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
       : context.enteredFeatures;
   if (!hasTerrainFeature(hexFeatures, TerrainType.Ice)) return [];
 
-  return [createIcePSR(context.unitId, context.stepIndex)];
+  return [
+    withStepFallDrop(context, createIcePSR(context.unitId, context.stepIndex)),
+  ];
+}
+
+/**
+ * A walking step that fails its check drops the unit between the two hexes. A
+ * jump, and a displacement of one level or less, fall where the unit lands
+ * (MegaMek 48fcb2f64 MovePathHandler.java:1615, 3814, 3821, 4145 and
+ * TWGameManager.java:9851-9866).
+ */
+function withStepFallDrop(
+  context: TerrainPsrContext,
+  psr: IPendingPSR,
+): IPendingPSR {
+  const { kind } = context.step;
+  if (
+    context.stepIndex === undefined ||
+    (kind !== 'forward' && kind !== 'lateral')
+  )
+    return psr;
+  const fallDrop = fallDropBetween(
+    context.grid,
+    context.step.from,
+    context.step.to,
+  );
+  return fallDrop ? { ...psr, fallDrop } : psr;
 }
 
 function swampBogDownPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {

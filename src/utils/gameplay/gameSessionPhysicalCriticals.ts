@@ -21,6 +21,7 @@ import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
 } from './gameEvents';
+import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import {
   buildDefaultComponentDamageState,
   emitCriticalEvents,
@@ -83,7 +84,11 @@ export function physicalCriticalLocationEvents(input: {
   ];
 }
 
-/** Apply extra normal determinations through the existing critical/event owners. */
+/**
+ * Apply extra normal determinations through the existing critical/event owners.
+ * Ammunition explodes on a critical whatever caused it (MegaMek 48fcb2f64
+ * TWGameManager.java:20947-20955, applyCriticalHit).
+ */
 export function appendPhysicalCriticalChecks(
   session: IGameSession,
   options: {
@@ -132,6 +137,13 @@ export function appendPhysicalCriticalChecks(
       location,
       result,
     }).reduce(appendEvent, current);
+    current = appendCritInducedAmmoExplosionEvents({
+      session: current,
+      criticalEvents: result.events,
+      targetId: options.unitId,
+      d6Roller: options.d6Roller,
+      phase: GamePhase.PhysicalAttack,
+    });
   }
   return current;
 }

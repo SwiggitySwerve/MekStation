@@ -190,6 +190,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
             additionalModifier: modifier,
             terrainLevel: level,
             triggerSource: 'movement-step:0',
+            fallDrop: { height: level, waterDepth: level },
           },
         },
       ]);

@@ -14,31 +14,38 @@ describe('physicalAttacks', () => {
       );
     });
 
-    it('should disallow if lower arm destroyed', () => {
-      const result = canMeleeWeapon(
-        makeInput({
-          attackType: 'hatchet',
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.LOWER_ARM]: true },
-          },
-        }),
-      );
-      expect(result.allowed).toBe(false);
+    // ClubAttackAction.java:409-431 (48fcb2f64): only the shoulder and, for
+    // these weapons, the hand can forbid the attack.
+    it('allows melee with a destroyed upper or lower arm actuator', () => {
+      for (const actuator of [ActuatorType.UPPER_ARM, ActuatorType.LOWER_ARM]) {
+        const result = canMeleeWeapon(
+          makeInput({
+            attackType: 'retractable-blade',
+            componentDamage: {
+              ...DEFAULT_COMPONENT_DAMAGE,
+              actuators: { [actuator]: true },
+            },
+          }),
+        );
+        expect(result.allowed).toBe(true);
+      }
     });
 
-    it('should disallow if hand destroyed', () => {
-      const result = canMeleeWeapon(
-        makeInput({
-          attackType: 'sword',
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.HAND]: true },
-          },
-        }),
-      );
-      expect(result.allowed).toBe(false);
-    });
+    it.each(['hatchet', 'sword', 'mace', 'retractable-blade'] as const)(
+      'should disallow a %s if hand destroyed',
+      (attackType) => {
+        const result = canMeleeWeapon(
+          makeInput({
+            attackType,
+            componentDamage: {
+              ...DEFAULT_COMPONENT_DAMAGE,
+              actuators: { [ActuatorType.HAND]: true },
+            },
+          }),
+        );
+        expect(result.allowed).toBe(false);
+      },
+    );
 
     it('should disallow if arm fired weapon', () => {
       const result = canMeleeWeapon(
@@ -109,10 +116,10 @@ describe('physicalAttacks', () => {
     });
 
     it('gates arm-mounted melee weapons against the selected arm location', () => {
-      const rightLowerArmDestroyed: IComponentDamageState = {
+      const rightHandDestroyed: IComponentDamageState = {
         ...DEFAULT_COMPONENT_DAMAGE,
         actuatorsByLocation: {
-          right_arm: { [ActuatorType.LOWER_ARM]: true },
+          right_arm: { [ActuatorType.HAND]: true },
         },
       };
 
@@ -121,7 +128,7 @@ describe('physicalAttacks', () => {
           makeInput({
             attackType: 'sword',
             limb: 'leftArm',
-            componentDamage: rightLowerArmDestroyed,
+            componentDamage: rightHandDestroyed,
           }),
         ).allowed,
       ).toBe(true);
@@ -130,7 +137,7 @@ describe('physicalAttacks', () => {
           makeInput({
             attackType: 'sword',
             limb: 'rightArm',
-            componentDamage: rightLowerArmDestroyed,
+            componentDamage: rightHandDestroyed,
           }),
         ),
       ).toMatchObject({

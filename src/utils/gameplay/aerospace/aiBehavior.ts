@@ -9,7 +9,6 @@
  * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 12)
  */
 
-import { AEROSPACE_CONTROL_TN } from './controlRoll';
 import { AERO_HEAT_THRUST_PENALTY_THRESHOLD } from './heat';
 import { maxHexesPerTurn } from './movement';
 import { type IAerospaceCombatState } from './state';
@@ -155,5 +154,3 @@ export function aerospaceBotPilotSkill(defaultSkill: number): number {
   // Reserved for future adjustments (fatigue, heat, etc.).
   return defaultSkill;
 }
-
-export { AEROSPACE_CONTROL_TN };

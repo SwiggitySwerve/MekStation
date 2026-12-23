@@ -36,7 +36,7 @@ import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 import type { TorsoTwistDirection } from './firingArc';
 import type { IWeaponMountArcProfile } from './weaponMountArcs';
 
-import { getTwistedFacing } from './firingArc';
+import { recordedTorsoTwistFacing } from './firingArc';
 import { determineArc } from './firingArcs';
 import { hexEquals } from './hexMath';
 import { isLegMountedWeaponLocation } from './hullDownRestrictions';
@@ -48,6 +48,7 @@ export interface IAttackerArcContext {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
   readonly secondaryFacing?: Facing;
+  /** A saved battle's label; only read when `secondaryFacing` is absent. */
   readonly torsoTwist?: TorsoTwistDirection;
   /**
    * Explicit composed/preview torso facing override (absolute `Facing`).
@@ -201,7 +202,7 @@ export function resolveAttackerTorsoFacing(
     return normalizeArcFacing(attacker.secondaryFacing);
   }
   if (attacker.torsoTwist !== undefined) {
-    return getTwistedFacing(baseFacing, attacker.torsoTwist);
+    return recordedTorsoTwistFacing(baseFacing, attacker.torsoTwist);
   }
   return baseFacing;
 }

@@ -60,7 +60,6 @@ import { runAttackPhase } from '../phases/weaponAttack';
 import { resolveAMSInterception } from '../phases/weaponAttackAMS';
 import {
   isSemiGuidedAmmoSelectedForWeapon,
-  resolveSandblasterAutocannonRateOfFireShotCount,
   resolveSpecialProjectileHit,
 } from '../phases/weaponAttackFiringModes';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
@@ -150,7 +149,7 @@ it('emits one AttackDeclared per declared weapon mount', () => {
   expect(weaponIds).toContain('ml-2');
 });
 
-it('resolves selected rate-of-fire modes as independent runner shots', () => {
+it('resolves a selected rate-of-fire mode with one attack roll', () => {
   const { state, weaponsByUnit } = buildScenario({
     attackerWeapons: [createUltraAC5()],
   });
@@ -183,15 +182,17 @@ it('resolves selected rate-of-fire modes as independent runner shots', () => {
       (e.payload as IAttackResolvedPayload).attackerId === 'player-1',
   ) as Array<IGameEvent & { payload: IAttackResolvedPayload }>;
 
-  expect(declared).toHaveLength(2);
-  expect(resolved).toHaveLength(2);
+  expect(declared).toHaveLength(1);
+  expect(new Set(resolved.map((event) => event.payload.roll)).size).toBe(1);
   expect(
     declared.every(
       (event) => event.payload.weaponModes?.['uac-5-test'] === 'double',
     ),
   ).toBe(true);
-  expect(resolved.map((event) => event.payload.damage)).toEqual([5, 5]);
-  expect(resolved.map((event) => event.payload.heat)).toEqual([1, 1]);
+  expect(resolved.every((event) => event.payload.damage === 5)).toBe(true);
+  expect(
+    resolved.reduce((heat, event) => heat + (event.payload.heat ?? 0), 0),
+  ).toBe(2);
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([
     'uac-5-test',
     'uac-5-test',

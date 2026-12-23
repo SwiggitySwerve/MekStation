@@ -7,7 +7,9 @@ import type {
 import {
   mapEngineType,
   mapGyroType,
+  resolveMechEngineTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
+import { resolveXXLEngineSide } from '@/types/construction/EngineType';
 import { parseTechBase } from '@/types/enums/TechBase';
 import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { buildStructuralCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/manifest';
@@ -20,8 +22,7 @@ import {
   type ICriticalSlotWeaponBinding,
 } from './criticalSlotWeaponIdentity';
 import {
-  ammoBinIdForCriticalSlot,
-  ammoStatsForCriticalSlot,
+  ammoBinsForCriticalSlot,
   defaultCatalogAmmoLookup,
 } from './UnitHydrationAmmo';
 import {
@@ -63,14 +64,10 @@ function criticalSlotEntryFromText(
     equipmentEntries,
     weaponBinding !== undefined ? { weaponBinding } : undefined,
   );
-  const ammo =
+  const [bin, pairedBin] =
     classification.componentType === 'ammo'
-      ? ammoStatsForCriticalSlot(slotText, ammoLookup)
-      : null;
-  const ammoBinId =
-    ammo !== null
-      ? ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id)
-      : undefined;
+      ? ammoBinsForCriticalSlot(slotText, sourceLocation, slotIndex, ammoLookup)
+      : [];
 
   return {
     slotIndex,
@@ -92,7 +89,8 @@ function criticalSlotEntryFromText(
     ...(classification.hotLoaded !== undefined
       ? { hotLoaded: classification.hotLoaded }
       : {}),
-    ...(ammoBinId !== undefined ? { ammoBinId } : {}),
+    ...(bin ? { ammoBinId: bin.binId } : {}),
+    ...(pairedBin ? { pairedAmmoBinId: pairedBin.binId } : {}),
     ...(classification.explosionDamage !== undefined
       ? { explosionDamage: classification.explosionDamage }
       : {}),
@@ -124,11 +122,13 @@ function mergeCriticalSlotEntries(
 /** Engine-aware base for a BattleMech with a known engine (else legacy). */
 function structuralBaseFromFullUnit(
   fullUnit: IFullUnit,
+  isSuperheavy: boolean | undefined,
 ): CriticalSlotManifest | undefined {
   const raw = fullUnit as {
     engine?: { type?: unknown };
     gyro?: { type?: unknown };
     techBase?: unknown;
+    componentTechBases?: Readonly<Record<string, unknown>>;
     unitType?: unknown;
   };
   const unitType = typeof raw.unitType === 'string' ? raw.unitType : '';
@@ -137,10 +137,17 @@ function structuralBaseFromFullUnit(
     return undefined;
   }
   if (typeof engine !== 'string' || !engine) return undefined;
-  const techBase = typeof raw.techBase === 'string' ? raw.techBase : '';
+  const techBase = parseTechBase(
+    typeof raw.techBase === 'string' ? raw.techBase : '',
+  );
+  const engineTechBase = resolveMechEngineTechBase(raw) ?? techBase;
   const gyro = raw.gyro?.type;
   return buildStructuralCriticalSlotManifest({
-    engineType: mapEngineType(engine, parseTechBase(techBase)),
+    engineType: resolveXXLEngineSide(
+      mapEngineType(engine, techBase),
+      engineTechBase,
+    ),
+    isSuperheavy,
     ...(typeof gyro === 'string' ? { gyroType: mapGyroType(gyro) } : {}),
   });
 }
@@ -176,9 +183,9 @@ export function hydrateCriticalSlotManifestFromFullUnit(
 ): CriticalSlotManifest | undefined {
   const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
   const equipmentEntries = equipmentEntriesFromFullUnit(fullUnit);
-  const structuralBase = structuralBaseFromFullUnit(fullUnit);
-  const baseManifest = structuralBase ?? buildCriticalSlotManifest();
   const isSuperHeavy = isSuperHeavyMechFullUnit(fullUnit);
+  const structuralBase = structuralBaseFromFullUnit(fullUnit, isSuperHeavy);
+  const baseManifest = structuralBase ?? buildCriticalSlotManifest();
   const customSlots: Record<string, readonly ICriticalSlotEntry[]> = {};
   const sourceEntriesByLocation: Record<string, readonly ICriticalSlotEntry[]> =
     {};

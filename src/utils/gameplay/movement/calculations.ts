@@ -77,6 +77,7 @@ export {
   getHeatAdjustedMovementCapability,
   getMaxMP,
   getSprintMPForCapability,
+  getUnboostedRunMP,
 } from './movementCapability';
 export {
   effectiveStepIsFirst,

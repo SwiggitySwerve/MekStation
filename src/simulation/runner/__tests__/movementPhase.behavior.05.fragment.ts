@@ -88,7 +88,7 @@ import {
   expectSingleMovementInvalid,
 } from './movementPhase.behavior.test-helpers';
 
-it('applies combined active MASC and Supercharger run MP and queues both failure PSRs', () => {
+it('applies combined active MASC and Supercharger run MP after both failure checks', () => {
   const target = { q: 10, r: 0 };
   const { next, events } = runScriptedMove(
     createMinimalGrid(11),
@@ -115,20 +115,7 @@ it('applies combined active MASC and Supercharger run MP and queues both failure
     mpUsed: 10,
   });
   expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        fixedTargetNumber: 3,
-        reasonCode: PSRTrigger.MASCFailure,
-        triggerSource: PSRTrigger.MASCFailure,
-      }),
-      expect.objectContaining({
-        fixedTargetNumber: 3,
-        reasonCode: PSRTrigger.SuperchargerFailure,
-        triggerSource: PSRTrigger.SuperchargerFailure,
-      }),
-    ]),
-  );
+  expect(next.units['player-1'].pendingPSRs).toEqual([]);
   expect(payloads).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -216,18 +203,7 @@ it('uses explicit prior booster use counts for MASC/Supercharger failure target 
   );
   const payloads = psrPayloads(events);
 
-  expect(next.units['player-1'].pendingPSRs).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({
-        fixedTargetNumber: 7,
-        reasonCode: PSRTrigger.MASCFailure,
-      }),
-      expect.objectContaining({
-        fixedTargetNumber: 11,
-        reasonCode: PSRTrigger.SuperchargerFailure,
-      }),
-    ]),
-  );
+  expect(next.units['player-1'].pendingPSRs).toEqual([]);
   expect(payloads).toEqual(
     expect.arrayContaining([
       expect.objectContaining({

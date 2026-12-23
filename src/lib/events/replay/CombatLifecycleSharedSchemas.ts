@@ -291,6 +291,7 @@ const ammoConstructionInitSchema = z
     maxRounds: finiteNumber,
     damagePerRound: finiteNumber,
     isExplosive: z.boolean(),
+    weaponId: z.string().optional(),
   })
   .strict();
 
@@ -317,6 +318,7 @@ const criticalSlotEntrySchema = z
     actuatorType: z.nativeEnum(ActuatorType).optional(),
     weaponId: z.string().optional(),
     ammoBinId: z.string().optional(),
+    pairedAmmoBinId: z.string().optional(),
     hotLoaded: z.boolean().optional(),
     linkedCriticalWeaponId: z.string().optional(),
     linkedCriticalWeaponName: z.string().optional(),
@@ -648,6 +650,7 @@ export const gameUnitSchema = z
       ])
       .optional(),
     gyroType: z.string().optional(),
+    cockpitType: z.string().optional(),
     tonnage: finiteNumber.optional(),
     heatSinks: finiteNumber.optional(),
     heatSinkType: z.enum(['single', 'double']).optional(),

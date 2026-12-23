@@ -27,10 +27,11 @@ import {
   createShutdownCheckEvent,
   createStartupAttemptEvent,
 } from './gameEvents';
+import { appendAmmoBinExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
-import { appendHeatAmmoExplosionEvents } from './gameSessionHeat.ammoExplosion';
 import { emitHeatCriticalEvents } from './gameSessionHeat.criticalEvents';
+import { createD6RollerFromDiceRoller } from './gameSessionHeat.helpers';
 import { appendHeatSourcesAndDissipation } from './gameSessionHeat.sources';
 import { resolveMaxTechHeatCriticalDamage } from './heatCriticalDamage';
 import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
@@ -198,12 +199,14 @@ function appendHeatAmmoExplosionIfTriggered(
     return session;
   }
 
-  return appendHeatAmmoExplosionEvents(
+  return appendAmmoBinExplosionEvents({
     session,
-    context.unitId,
-    explosiveBin,
-    context.diceRoller,
-  );
+    unitId: context.unitId,
+    bin: explosiveBin,
+    source: 'HeatInduced',
+    phase: GamePhase.Heat,
+    d6Roller: createD6RollerFromDiceRoller(context.diceRoller),
+  });
 }
 
 function maxTechPilotHeatDamage(

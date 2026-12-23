@@ -10,6 +10,8 @@ export interface SlotContent {
   totalSlots?: number;
   isRemovable?: boolean;
   isOmniPodMounted?: boolean;
+  /** The second ammunition bin sharing a superheavy slot. */
+  secondary?: SlotContent;
 }
 
 export interface CritEntry {
@@ -32,7 +34,7 @@ export function slotsToCritEntries(
   return slots.map((slot) => ({
     index: slot.index,
     primary: slot,
-    secondary: undefined,
+    secondary: slot.secondary,
     isDoubleSlot: isSuperheavy,
   }));
 }

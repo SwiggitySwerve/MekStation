@@ -28,6 +28,7 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 
@@ -126,14 +127,28 @@ function adaptedCombatSeedPatch(
   ) {
     patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
   }
+  if (unit.tonnage === undefined && adapted.tonnage !== undefined) {
+    // A fall's damage follows from the unit's mass (unitFall.ts).
+    patch.tonnage = adapted.tonnage;
+  }
   if (unit.isQuad === undefined && adapted.isQuad === true) {
     patch.isQuad = true;
   }
   if (unit.isTripod === undefined && adapted.isTripod === true) {
     patch.isTripod = true;
   }
+  if (unit.cockpitType === undefined && adapted.cockpitType !== undefined) {
+    patch.cockpitType = adapted.cockpitType;
+  }
+  if (unit.hasMASC === undefined && adapted.hasMASC === true) {
+    patch.hasMASC = true;
+  }
+  if (unit.hasSupercharger === undefined && adapted.hasSupercharger === true) {
+    patch.hasSupercharger = true;
+  }
 
   if (adapted.vehicleInit !== undefined) {
+    assertVehicleCanBattle(unit.name, adapted.vehicleInit.armor);
     patch.unitType =
       unit.unitType ?? (adapted.unitType as IGameUnit['unitType']);
     patch.vehicleInit = unit.vehicleInit ?? adapted.vehicleInit;
@@ -202,6 +217,12 @@ function appendAdaptedArmorSeeds(
     Object.keys(adapted.armor ?? {}).length > 0
   ) {
     patch.armorByLocation = { ...adapted.armor };
+  }
+  if (
+    unit.armorTypeByLocation === undefined &&
+    adapted.armorTypeByLocation !== undefined
+  ) {
+    patch.armorTypeByLocation = { ...adapted.armorTypeByLocation };
   }
   if (
     unit.structureByLocation === undefined &&

@@ -334,6 +334,9 @@ function redactAttackResolvedPayload(
     hit: payload.hit,
     ...(payload.location !== undefined ? { location: payload.location } : {}),
     ...(payload.damage !== undefined ? { damage: payload.damage } : {}),
+    ...(payload.hitGroups !== undefined
+      ? { hitGroups: payload.hitGroups }
+      : {}),
     ...(payload.rolls !== undefined ? { rolls: payload.rolls } : {}),
   };
 }

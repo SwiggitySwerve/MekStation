@@ -1,7 +1,6 @@
 import { IGameState } from '@/types/gameplay';
 
 import type {
-  DfaMissFall,
   PhysicalAttackResolutionOptions,
   PhysicalDisplacement,
 } from './physicalAttackResolutionTypes';
@@ -17,7 +16,7 @@ import {
 
 export function queuePhysicalAttackPSRs(
   options: PhysicalAttackResolutionOptions & {
-    readonly dfaMissFall?: DfaMissFall;
+    readonly dfaMissFallApplies: boolean;
     readonly chargeHitDisplacementBlocked: boolean;
     readonly displacements: readonly PhysicalDisplacement[];
     readonly impossibleDisplacementDestroyedUnitId?: string;
@@ -82,7 +81,7 @@ function queueAttackerPhysicalHitPSR(
 
 function queueAttackerPhysicalMissPSR(
   options: PhysicalAttackResolutionOptions & {
-    readonly dfaMissFall?: DfaMissFall;
+    readonly dfaMissFallApplies: boolean;
     readonly impossibleDisplacementDestroyedUnitId?: string;
   },
 ): IGameState {
@@ -90,7 +89,7 @@ function queueAttackerPhysicalMissPSR(
     options.result.hit ||
     !options.result.attackerPSR ||
     options.impossibleDisplacementDestroyedUnitId === options.unitId ||
-    options.dfaMissFall !== undefined
+    options.dfaMissFallApplies
   ) {
     return options.state;
   }

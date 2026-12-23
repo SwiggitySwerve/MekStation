@@ -12,6 +12,8 @@ import {
   TSM_ACTIVATION_HEAT,
   UPPER_ARM_PUNCH_MODIFIER,
 } from './constants';
+import { selectedArmActuatorDestroyed } from './restrictionLimbValidationHelpers';
+import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
 import {
   IPhysicalAttackInput,
   IPhysicalModifier,
@@ -184,6 +186,31 @@ export function locationActuatorDestroyed(
   return (
     input.componentDamage.actuatorsByLocation?.[location]?.[actuator] === true
   );
+}
+
+/**
+ * +2 each for a destroyed upper and lower arm actuator on the arm that swings
+ * the weapon (ClubAttackAction.java:532-539, 48fcb2f64).
+ */
+export function appendMeleeArmActuatorModifiers(
+  modifiers: IPhysicalModifier[],
+  input: IPhysicalAttackInput,
+): void {
+  if (!meleeWeaponIsArmMounted(input.attackType)) return;
+  if (selectedArmActuatorDestroyed(input, ActuatorType.UPPER_ARM)) {
+    modifiers.push({
+      name: 'Upper arm actuator destroyed',
+      value: UPPER_ARM_PUNCH_MODIFIER,
+      source: 'actuator',
+    });
+  }
+  if (selectedArmActuatorDestroyed(input, ActuatorType.LOWER_ARM)) {
+    modifiers.push({
+      name: 'Lower arm actuator destroyed',
+      value: LOWER_ARM_PUNCH_MODIFIER,
+      source: 'actuator',
+    });
+  }
 }
 
 export function appendZweihanderOffArmActuatorModifiers(

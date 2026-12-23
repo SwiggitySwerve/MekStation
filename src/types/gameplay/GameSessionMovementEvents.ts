@@ -234,9 +234,11 @@ export interface IFacingChangedPayload {
   readonly facing?: Facing;
   /** Upper-body secondary facing after a torso-twist action. */
   readonly secondaryFacing?: Facing;
+  /** Which way the torso turned, seen from inside the unit. */
+  readonly twist?: 'left' | 'right';
   /**
-   * Backward-compatible relative twist used by pre-secondary-facing helpers.
-   * Prefer `secondaryFacing` for new replayable torso-twist events.
+   * Only in battles saved before 2026-12-22, where "left" named a clockwise
+   * turn. `secondaryFacing` always held the true facing.
    */
   readonly torsoTwist?: 'left' | 'right';
 }

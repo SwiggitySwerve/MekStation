@@ -405,11 +405,14 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       turnEvents: [],
     };
 
-    // Hit 1: deals clArmor + 4 damage -> strips CL armor and deals 4 IS to CL (triggers LegDamage PSR).
+    // Hit 1 strips the CL armor and deals 4 IS to CL (triggers LegDamage PSR).
+    // Ferro-Lamellor takes a fifth off the hit, rounded in the target's favour
+    // (TWDamageManager.java:3492), so clArmor + 4 = 23 needs a 29-point shot.
+    expect(battleTripod.armor?.type).toBe('FERRO_LAMELLOR');
     const weapon1: IWeapon = {
       id: 'heavy-gauss',
       name: 'Test Gun',
-      damage: clArmor + 4,
+      damage: Math.ceil(((clArmor + 4) * 5) / 4),
       heat: 0,
       minRange: 0,
       shortRange: 5,
@@ -468,7 +471,8 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     const targetAfter2 = stateAfterHit2.units.target;
     expect(targetAfter2.structure.center_leg).toBe(0);
     expect(targetAfter2.destroyedLocations).toContain('center_leg');
-    expect(targetAfter2.armor.center_torso).toBe(ctArmorBefore - 5);
+    // The torso's Ferro-Lamellor reduces the 5 transferred points to 4.
+    expect(targetAfter2.armor.center_torso).toBe(ctArmorBefore - 4);
     expect(
       events2.some(
         (e) =>

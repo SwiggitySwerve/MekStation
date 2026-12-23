@@ -1,3 +1,6 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   Facing,
   GameEventType,
@@ -25,6 +28,7 @@ import {
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
+import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -44,6 +48,7 @@ import {
   canAttemptRunnerStandUp,
   resolveRunnerStandUpAttempt,
 } from './movementStandUp';
+import { applyRunnerCombatLog } from './runnerUnitFall';
 import { createGameEvent } from './utils';
 
 type MovementUnit = IGameState['units'][string];
@@ -51,7 +56,6 @@ type MovementCommandPayload = IMovementEvent['payload'];
 
 interface MovementCapabilityContext {
   readonly capability: IMovementCapability;
-  readonly unboostedCapability: IMovementCapability;
   readonly validationHeat: number;
 }
 
@@ -67,6 +71,8 @@ interface MovementUnitTurnOptions {
   environmentalConditions?: IEnvironmentalConditions;
   optionalRules?: readonly string[];
   d6Roller: () => number;
+  /** Critical slots by unit; a failed stand-up or booster can damage them. */
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }
 
 export function runMovementUnitTurn(
@@ -143,18 +149,20 @@ export function runMovementUnitTurn(
       gameId,
       unitId,
       d6Roller,
+      grid,
+      environmentalConditions,
+      optionalRules,
+      manifestsByUnit: options.manifestsByUnit,
     });
   }
 
   if (!moveEvent) return currentState;
 
-  const commandCapability = movementCapabilityForCommand(
-    moveEvent.payload,
-    capabilityContext,
-  );
   const validationCapability =
-    resolveMovementCapabilityWithUnitLegProfile(unit, commandCapability) ??
-    commandCapability;
+    resolveMovementCapabilityWithUnitLegProfile(
+      unit,
+      capabilityContext.capability,
+    ) ?? capabilityContext.capability;
   const {
     validation,
     turnRules,
@@ -187,13 +195,40 @@ export function runMovementUnitTurn(
     return currentState;
   }
 
-  return commitValidatedMovement({
+  let mayMove = true;
+  const boostedState = applyRunnerCombatLog(
     currentState,
+    options,
+    unitId,
+    (log) => {
+      const checked = appendMovementBoosterChecks(
+        log,
+        {
+          unit,
+          capability: validationCapability,
+          movementType: moveEvent.payload.movementType,
+          mpUsed: validation.mpCost,
+          heatPenalty: getHeatMovementPenalty(capabilityContext.validationHeat),
+          optionalRules,
+        },
+        () => d6Roller,
+      );
+      mayMove = checked.mayMove;
+      return checked.session.events.slice(log.events.length);
+    },
+  );
+  // The unit has not moved: it plans again with whatever MP it has left.
+  if (!mayMove) {
+    return runMovementUnitTurn({ ...options, currentState: boostedState });
+  }
+
+  return commitValidatedMovement({
+    currentState: boostedState,
     events,
     gameId,
     grid,
     unitId,
-    unit,
+    unit: boostedState.units[unitId],
     payload: moveEvent.payload,
     validationCapability,
     mpCost: validation.mpCost,
@@ -248,18 +283,8 @@ function movementCapabilityContext(
       unit.activeMASC,
       unit.activeSupercharger,
     ),
-    unboostedCapability,
     validationHeat: hasSourceBackedMovementState ? 0 : unit.heat,
   };
-}
-
-function movementCapabilityForCommand(
-  payload: MovementCommandPayload,
-  context: MovementCapabilityContext,
-): IMovementCapability {
-  return payload.movementType === MovementType.Evade
-    ? context.unboostedCapability
-    : context.capability;
 }
 
 function isGoProneMovementPayload(

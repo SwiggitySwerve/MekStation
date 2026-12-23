@@ -153,7 +153,7 @@ export const PILOT_MODIFIER_RESOLVER_RANGED_PHYSICAL_SUPPORT = {
   ),
   'sandblaster-rate-of-fire-application': integrated(
     'sandblaster-rate-of-fire-application',
-    'runAttackPhase consumes Sandblaster state, designated autocannon weapon type, and attack range before expanding selected UAC/RAC or explicitly authored ordinary AC rate-of-fire modes so runner shot counts follow the source-backed cluster table while non-Sandblaster rate-of-fire modes keep independent selected shots',
+    'runAttackPhase consumes Sandblaster state, designated autocannon weapon type, and attack range when it rolls the shots that hit on the cluster table for UAC, RAC and explicitly authored ordinary AC rate-of-fire modes',
     MEGAMEK_SANDBLASTER_SOURCE_REFS,
   ),
   'sandblaster-tacops-rapid-fire-application': integrated(
@@ -189,7 +189,7 @@ export const PILOT_MODIFIER_RESOLVER_RANGED_PHYSICAL_SUPPORT = {
   ),
   'dfa-miss-bioware-pilot-damage-avoidance': integrated(
     'dfa-miss-bioware-pilot-damage-avoidance',
-    'resolveDfaMissFallPilotDamageAvoidance consumes canonical dermal_armor and tsm_implant as the represented missed-DFA fall pilot-damage immunity slice for BattleMech units; featureSupport.canonicalPilotAbilityScope.dermal_armor and featureSupport.canonicalPilotAbilityScope.tsm_implant are integrated for the BattleMech matrix while non-BattleMech implant branches remain split out of this scope',
+    'resolveFallPilotDamageAvoidance consumes canonical dermal_armor and tsm_implant as the represented fall pilot-damage immunity slice for BattleMech units; featureSupport.canonicalPilotAbilityScope.dermal_armor and featureSupport.canonicalPilotAbilityScope.tsm_implant are integrated for the BattleMech matrix while non-BattleMech implant branches remain split out of this scope',
     [
       ...CANONICAL_DFA_FALL_PILOT_DAMAGE_IMMUNITY_SOURCE_REFS,
       ...(CANONICAL_SPA_COMBAT_SCOPE_SUPPORT.dermal_armor.sourceRefs ?? []),

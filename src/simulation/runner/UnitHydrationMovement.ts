@@ -10,7 +10,10 @@ import {
   standUpCapabilityFromUnitData,
 } from '@/engine/adapters/CompendiumAdapter.movementProfiles';
 import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
-import { getPartialWingJumpWeightClassBonus } from '@/utils/construction/mechMovement';
+import {
+  calculateMechRunMP,
+  getPartialWingJumpWeightClassBonus,
+} from '@/utils/construction/mechMovement';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -19,6 +22,7 @@ import type {
   IHydratedTalonState,
 } from './UnitHydrationTypes';
 
+import { hasHardenedLegArmor } from './UnitHydrationArmor';
 import {
   criticalSlotsFromFullUnit,
   equipmentSignalsFromFullUnit,
@@ -242,10 +246,15 @@ export function hydrateMovementCapabilityFromFullUnit(
       ? standUpCapabilityFromUnitData(unitData)
       : undefined;
 
+  const hardenedLegArmor = hasHardenedLegArmor(fullUnit);
+
   return {
     walkMP,
-    runMP: explicitRunMP ?? Math.ceil(walkMP * 1.5),
+    runMP:
+      explicitRunMP ??
+      calculateMechRunMP(walkMP, { hardenedArmor: hardenedLegArmor }),
     jumpMP,
+    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(quadVeeMovementMode ? { movementMode: quadVeeMovementMode } : {}),
     ...(quadVeeUnitHeight !== undefined
       ? { unitHeight: quadVeeUnitHeight }

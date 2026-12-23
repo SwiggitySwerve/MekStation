@@ -173,6 +173,7 @@ export function tryResolveNativeRunnerHit(
     attackerId: options.unitId,
     weapon,
     ammoWeaponType: options.ammoWeaponType,
+    ammoSpent: options.ammoSpent,
   });
 }
 

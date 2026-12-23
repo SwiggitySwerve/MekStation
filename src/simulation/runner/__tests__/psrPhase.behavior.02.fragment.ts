@@ -35,7 +35,6 @@ import {
   SPA_COMBAT_SUPPORT,
 } from '../CombatFeatureSupport';
 import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import { applySuperchargerFailureCriticalDamage } from '../phases/movementEnhancementFailureDamage';
 import { runPSRPhase } from '../phases/postCombat';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {

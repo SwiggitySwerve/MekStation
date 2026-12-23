@@ -22,6 +22,7 @@ import {
   type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
   type IRuntimeMovementStateChangedPayload,
+  type IUnitFellPayload,
   type IUnitStoodPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -3251,7 +3252,11 @@ it('stops prone ground movement at the origin when the stand-up PSR fails', () =
     unitId: 'm1',
     from: { q: 0, r: 0 },
     to: { q: 0, r: 0 },
-    facing: Facing.South,
+    // The failed attempt is a fall, so the unit keeps the way it landed.
+    facing: (
+      result.events.find((event) => event.type === GameEventType.UnitFell)
+        ?.payload as IUnitFellPayload
+    ).newFacing,
     movementType: MovementType.Walk,
     mpUsed: 2,
     heatGenerated: 1,

@@ -100,12 +100,23 @@ export function runReplayCorpusSample(seed: number) {
   }
   const gameId = result.events[0].gameId;
   const originalEvents = JSON.stringify(result.events);
+  // In a battle decided early, the closing piloting checks come after the
+  // observed state, so a fall there turns a unit the runner state shows upright.
+  const closingChecks = endedBeforeEndPhase
+    ? result.events.findIndex(
+        (event) =>
+          event.turn === result.turns &&
+          event.phase === GamePhase.WeaponAttack &&
+          event.type === GameEventType.PSRResolved,
+      )
+    : -1;
   return {
     seed,
     gameId,
     result,
     originalEvents,
     runnerState,
+    observedEvents: closingChecks < 0 ? result.events.length : closingChecks,
     endedBeforeEndPhase,
     replayState: deriveState(gameId, result.events),
   };

@@ -1256,7 +1256,7 @@ describe('battleValueCalculations', () => {
           caseIILocations: [],
           engineType: EngineType.XXL,
         });
-        // XXL has 3 side torso slots → CASE ineffective
+        // XXL has 6 side torso slots (MegaMek 48fcb2f64 Engine.java:676-683) → CASE ineffective
         expect(result.totalPenalty).toBe(15);
       });
 

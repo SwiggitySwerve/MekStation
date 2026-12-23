@@ -24,6 +24,7 @@ import {
 import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { GameSide, GameStatus } from '@/types/gameplay';
+import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -84,8 +85,13 @@ function expectPlayerRow(state: IGameState): void {
   expect(values[4]).toBe(
     String(Object.values(unit.armor).reduce((a, b) => a + b, 0)),
   );
+  // A rear torso hit records the torso's one structure pool under both arcs.
+  const structure = structureForConstruction(
+    unit.structure,
+    openingState.units[playerId].structure,
+  );
   expect(values[5]).toBe(
-    String(Object.values(unit.structure).reduce((a, b) => a + b, 0)),
+    String(Object.values(structure).reduce((a, b) => a + b, 0)),
   );
   expect(values[6]).toBe(String(unit.pilotWounds));
 }

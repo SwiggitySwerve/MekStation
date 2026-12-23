@@ -178,6 +178,7 @@ export function applyRepresentedMinefieldEntryDamage(options: {
       unitId,
       damagePerLeg: minefield.damagePerLeg ?? 0,
       phase,
+      d6Roller,
     });
   }
 

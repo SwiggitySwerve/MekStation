@@ -99,6 +99,7 @@ export function queueMovementTerrainPSRs(options: {
         triggerSource: psr.triggerSource,
         basePilotingSkill: currentState.units[unitId]?.piloting,
         reasonCode: psr.reasonCode,
+        fallDrop: psr.fallDrop,
         ...projectPsrTriggerTarget(psr),
       }),
     );

@@ -11,7 +11,11 @@ import {
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
+import {
+  phaseDamageField,
+  phaseDamageOf,
+  resolveDamage,
+} from '@/utils/gameplay/damage';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   applyPhysicalEquipmentCriticalEvents,
@@ -24,6 +28,7 @@ import {
 } from '../SimulationRunnerState';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
+import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 export interface IApplyPhysicalDamageOptions {
@@ -142,6 +147,7 @@ function emitPhysicalDamageAppliedEvents(options: {
           unitId: options.unitId,
           location: locationDamage.location,
           damage: locationDamage.damage,
+          ...phaseDamageField(locationDamage),
           armorRemaining: locationDamage.armorRemaining,
           structureRemaining: locationDamage.structureRemaining,
           locationDestroyed: locationDamage.destroyed,
@@ -197,13 +203,34 @@ function emitPhysicalUnitDestroyedEvent(options: {
     turn: options.nextState.turn,
     phase: GamePhase.PhysicalAttack,
     unitId: options.unitId,
-    cause: options.damageResult.result.destructionCause ?? 'damage',
+    cause:
+      options.damageResult.result.destructionCause ??
+      unitAfter.destructionCause ??
+      'damage',
     actorId: options.sourceUnitId ?? options.unitId,
     ...(options.sourceUnitId !== undefined &&
     options.sourceUnitId !== options.unitId
       ? { killerUnitId: options.sourceUnitId }
       : {}),
   });
+}
+
+/** Ammunition a physical critical hit explodes, as a weapon's does. */
+export function applyPhysicalAmmoExplosions(
+  options: Omit<IApplyPhysicalDamageOptions, 'damage' | 'hitLocation'> & {
+    criticalEvents: readonly CriticalHitEvent[] | undefined;
+  },
+): IGameState {
+  return applyCritAmmoExplosions({
+    ...options,
+    currentState: options.state,
+    targetId: options.unitId,
+    unitId: options.sourceUnitId ?? options.unitId,
+    damageResult: { criticalEvents: options.criticalEvents },
+    critUnitDestroyed: false,
+    critDestructionCause: undefined,
+    phase: GamePhase.PhysicalAttack,
+  }).currentState;
 }
 
 export function applyPhysicalDamage(
@@ -249,7 +276,7 @@ export function applyPhysicalDamage(
         ...nextState.units[options.unitId],
         damageThisPhase:
           (nextState.units[options.unitId].damageThisPhase ?? 0) +
-          options.damage,
+          phaseDamageOf(damageResult.result.locationDamages, options.damage),
       },
     },
   };
@@ -269,6 +296,11 @@ export function applyPhysicalDamage(
     targetId: options.unitId,
     criticalEvents,
     targetPilotingSkill: unitBefore.piloting,
+  });
+  nextState = applyPhysicalAmmoExplosions({
+    ...options,
+    state: nextState,
+    criticalEvents: damageResult.criticalEvents,
   });
   emitPhysicalUnitDestroyedEvent({
     ...options,

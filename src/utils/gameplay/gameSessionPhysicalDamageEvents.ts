@@ -44,11 +44,10 @@ interface IAppendPhysicalAttackDamageEventsOptions {
 }
 
 /**
- * Producers 1-3 keep their roller-free resolution unchanged. Version 4
- * (`sequencedTurns`) uses the injected roller but leaves critical
- * determinations to `appendPhysicalLocationDamage`, so `resolveDamage` never
- * rolls a critical trigger that no event records.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+ * Damage of one melee hit, with its head-hit and neural-feedback rolls taken
+ * from the battle dice. Critical hits are left to `appendPhysicalLocationDamage`,
+ * so no critical is rolled that no event records: version 4 (`sequencedTurns`)
+ * determines them there, and producers 1-3 never recorded any.
  */
 export function resolvePhysicalLocationDamage(
   session: IGameSession,
@@ -57,12 +56,11 @@ export function resolvePhysicalLocationDamage(
   damage: number,
   d6Roller: D6Roller,
 ): PhysicalDamageResult {
-  const damageState = buildDamageStateFromUnit(unitState);
-  if (!session.currentState.sequencedTurns) {
-    return resolveDamagePipeline(damageState, location, damage);
-  }
   return resolveDamagePipeline(
-    { ...damageState, turn: session.currentState.turn },
+    {
+      ...buildDamageStateFromUnit(unitState),
+      turn: session.currentState.turn,
+    },
     location,
     damage,
     d6Roller,
@@ -95,6 +93,7 @@ export function appendPhysicalLocationDamage(
         ...(sequenced ? { phase: GamePhase.PhysicalAttack } : {}),
         location: locationDamage.location,
         damage: locationDamage.damage,
+        phaseDamage: locationDamage.phaseDamage,
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,

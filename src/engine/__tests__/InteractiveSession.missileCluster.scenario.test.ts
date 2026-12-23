@@ -8,8 +8,8 @@
  *
  * Each case drives a real `InteractiveSession` from declare to resolve with a
  * scripted d6 roller: attack roll 6+6 (always hits), the cluster roll, then a
- * 3+4 location roll (center torso, front arc). Grouping into separate location
- * rolls is NOT modelled yet; all landed damage goes to one location.
+ * 3+4 location roll (center torso, front arc). Each group of projectiles strikes
+ * its own location (WeaponHandler.java:1126-1236).
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -206,6 +206,12 @@ const RACK_20_HITS = [6, 6, 9, 12, 12, 12, 12, 16, 16, 20, 20];
 const SRM_6_HITS = [2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6];
 const ATM_12_HITS = [4, 4, 5, 8, 8, 8, 8, 10, 10, 12, 12];
 
+/** Damage of each group: `size` points a location, the rest in the last. */
+function groups(total: number, size: number): readonly number[] {
+  const full = Array.from({ length: Math.floor(total / size) }, () => size);
+  return total % size === 0 ? full : [...full, total % size];
+}
+
 describe('committed missile attacks use the cluster table', () => {
   const cases: readonly {
     readonly name: string;
@@ -213,6 +219,8 @@ describe('committed missile attacks use the cluster table', () => {
     readonly distance: number;
     readonly hits: readonly number[];
     readonly perMissile: number;
+    /** Damage that strikes one location together. */
+    readonly group: number;
   }[] = [
     {
       name: 'LRM 20',
@@ -220,6 +228,7 @@ describe('committed missile attacks use the cluster table', () => {
       distance: 7,
       hits: RACK_20_HITS,
       perMissile: 1,
+      group: 5,
     },
     {
       name: 'MRM 20',
@@ -230,6 +239,7 @@ describe('committed missile attacks use the cluster table', () => {
       // from the roll, keeping the first column for a natural two.
       hits: [RACK_20_HITS[0], ...RACK_20_HITS.slice(0, -1)],
       perMissile: 1,
+      group: 5,
     },
     {
       name: 'SRM 6',
@@ -237,13 +247,17 @@ describe('committed missile attacks use the cluster table', () => {
       distance: 3,
       hits: SRM_6_HITS,
       perMissile: 2,
+      group: 2,
     },
     {
       name: 'ATM 12',
       id: 'atm-12',
       distance: 5,
-      hits: ATM_12_HITS,
+      // ATMHandler.java:236-252: two is added to the roll.
+      hits: [...ATM_12_HITS.slice(2), 12, 12],
       perMissile: 2,
+      // CoreRulesWeapons.java:62-64.
+      group: 6,
     },
   ];
 
@@ -255,9 +269,17 @@ describe('committed missile attacks use the cluster table', () => {
         const result = fire(c.id, c.distance, [...clusterRoll(roll), 3, 4]);
 
         expect(result.resolved.damage).toBe(expected);
-        expect(result.damage.map((d) => d.damage)).toEqual([expected]);
+        const struck = groups(expected, c.group);
+        expect(result.damage.map((d) => d.damage)).toEqual(struck);
         expect(result.resolved.location).toBe('center_torso');
-        expect(result.diceDrawn).toEqual([6, 6, ...clusterRoll(roll), 3, 4]);
+        // Each later group rolls its own location, here two threes.
+        expect(result.damage.slice(1).map((d) => d.location)).toEqual(
+          struck.slice(1).map(() => 'right_torso'),
+        );
+        expect(result.diceDrawn).toEqual([
+          ...[6, 6, ...clusterRoll(roll), 3, 4],
+          ...struck.slice(1).flatMap(() => [3, 3]),
+        ]);
       },
     );
   }
@@ -266,9 +288,12 @@ describe('committed missile attacks use the cluster table', () => {
     const result = fire('streak-srm-6', 3, [3, 4]);
 
     expect(result.resolved.damage).toBe(12);
-    expect(result.damage.map((d) => d.damage)).toEqual([12]);
+    expect(result.damage.map((d) => d.damage)).toEqual(groups(12, 2));
     expect(result.resolved.location).toBe('center_torso');
-    expect(result.diceDrawn).toEqual([6, 6, 3, 4]);
+    expect(result.diceDrawn).toEqual([
+      ...[6, 6, 3, 4],
+      ...Array.from({ length: 10 }, () => 3),
+    ]);
   });
 
   it('leaves a non-missile cluster-table weapon untouched', () => {

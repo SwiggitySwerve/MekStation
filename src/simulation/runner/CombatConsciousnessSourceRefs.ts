@@ -80,7 +80,7 @@ export const MEKSTATION_CONSCIOUSNESS_TOUGHNESS_DEVIATION_SOURCE_REFS = [
   ),
   consciousnessMekStationRef(
     'MekStation resolveBattleMechAmmoExplosionPilotDamage reduces ammo-explosion pilot damage only for source-backed Pain Resistance or Iron Man ids.',
-    'src/utils/gameplay/ammoTracking/pilotDamage.ts#L15-L52',
+    'src/utils/gameplay/ammoTracking/pilotDamage.ts#L14-L57',
   ),
   consciousnessMekStationRef(
     'MekStation legacy aliases still collapse toughness into pain_resistance and iron-will into iron_man for generic canonicalization, so source-backed resolvers must bypass those aliases.',

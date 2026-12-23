@@ -45,20 +45,26 @@ const FORMER_OUTCOME: Readonly<
     }
   >
 > = {
-  1: {
-    turns: 4,
+  1: TURN_LIMIT_OUTCOME,
+  2: TURN_LIMIT_OUTCOME,
+  // Both enemy pilots are knocked out by the falls that close turn 7.
+  3: {
+    turns: 7,
     endedBeforeEndPhase: true,
     winner: 'player',
     reason: 'destruction',
   },
-  2: TURN_LIMIT_OUTCOME,
-  3: TURN_LIMIT_OUTCOME,
   4: TURN_LIMIT_OUTCOME,
   5: TURN_LIMIT_OUTCOME,
-  6: TURN_LIMIT_OUTCOME,
+  6: {
+    turns: 8,
+    endedBeforeEndPhase: true,
+    winner: 'player',
+    reason: 'destruction',
+  },
   7: TURN_LIMIT_OUTCOME,
-  // Generated games use the live firing plan. On turn 5 player-1 now
-  // chooses opponent-1 at TN 7 over opponent-2 at TN 8 (sequence 180).
+  // Generated games use the live firing plan. On turn 3 player-1 chooses
+  // opponent-1 at short range over opponent-2 at medium range (sequence 87).
   8: TURN_LIMIT_OUTCOME,
 };
 
@@ -100,7 +106,7 @@ describe.each([
     it.each(RUNNER_REPLAY_SEEDS)(
       'loads the complete serialized swarm log and preserves facing for seed %i',
       (seed) => {
-        const { result, gameId, runnerState } = samples.find(
+        const { result, gameId, runnerState, observedEvents } = samples.find(
           (entry) => entry.seed === seed,
         )!;
         const raw = result.events
@@ -111,7 +117,10 @@ describe.each([
           throw new Error(JSON.stringify(loaded.blockedLines));
         }
         expect(loaded.census.eventsApplied).toBe(result.events.length);
-        const replay = deriveState(gameId, loaded.events);
+        const replay = deriveState(
+          gameId,
+          loaded.events.slice(0, observedEvents),
+        );
         for (const unit of Object.values(runnerState.units)) {
           expect(replay.units[unit.id].facing).toBe(unit.facing);
           expect(replay.units[unit.id].secondaryFacing).toBe(
@@ -139,8 +148,8 @@ describe.each([
 
         expectNoMekStacking(result.events);
         if (seed === 8) {
-          expect(result.events[previous ? 180 : 104]).toMatchObject({
-            turn: 5,
+          expect(result.events[previous ? 87 : 104]).toMatchObject({
+            turn: previous ? 3 : 5,
             type: GameEventType.AttackDeclared,
             payload: {
               attackerId: 'player-1',
@@ -192,7 +201,7 @@ describe.each([
     );
 
     it('records a refused kick after a hip critical without declaring an impossible target number', () => {
-      const { result, gameId } = sampleFor(previous ? 21 : 29);
+      const { result, gameId } = sampleFor(previous ? 26 : 33);
       const raw = result.events
         .map((event) => serializeEvent(event))
         .join('\n');
@@ -202,7 +211,7 @@ describe.each([
       expect(loaded.census.eventsApplied).toBe(result.events.length);
       const kicks = loaded.events.filter(
         (event) =>
-          event.turn === (previous ? 9 : 2) &&
+          event.turn === 9 &&
           (event.type === GameEventType.PhysicalAttackDeclared ||
             event.type === GameEventType.PhysicalAttackResolved),
       );
@@ -210,20 +219,20 @@ describe.each([
         {
           type: GameEventType.PhysicalAttackDeclared,
           actorId: 'player-1',
-          payload: { attackType: 'kick', toHitNumber: previous ? 3 : 4 },
+          payload: { attackType: 'kick', toHitNumber: 3 },
         },
         {
           type: GameEventType.PhysicalAttackResolved,
           actorId: 'player-1',
           payload: { hit: true },
         },
-        ...(previous
+        ...(!previous
           ? []
           : [
               {
                 type: GameEventType.PhysicalAttackDeclared,
                 actorId: 'player-2',
-                payload: { attackType: 'kick', toHitNumber: 4 },
+                payload: { attackType: 'kick', toHitNumber: 3 },
               },
               {
                 type: GameEventType.PhysicalAttackResolved,
@@ -253,8 +262,8 @@ describe.each([
       expect(
         samples.flatMap(({ runnerState }) => Object.keys(runnerState.units)),
       ).toHaveLength(32);
-      // Only seed 1 on the former slots ends early. Its observation comes from
-      // the last invariant check before the final PSR phase.
+      // Seeds 3 and 6 on the former slots end early. Their observations come
+      // from the last invariant check before the final PSR phase.
       expect(
         samples.map((sample) => ({
           seed: sample.seed,
@@ -264,26 +273,24 @@ describe.each([
       ).toEqual(
         previous
           ? [
-              { seed: 1, firedWeapons: 1, phaseDamage: 0 },
-              { seed: 2, firedWeapons: 2, phaseDamage: 1 },
+              { seed: 1, firedWeapons: 2, phaseDamage: 1 },
+              { seed: 2, firedWeapons: 3, phaseDamage: 2 },
               { seed: 3, firedWeapons: 3, phaseDamage: 2 },
               { seed: 4, firedWeapons: 2, phaseDamage: 1 },
-              // Seed 5 also ends with player-2's ac-20-4 jammed in private state.
-              // Historical v2 recordings still fold with their original semantics.
-              { seed: 5, firedWeapons: 3, phaseDamage: 3 },
-              { seed: 6, firedWeapons: 2, phaseDamage: 1 },
-              { seed: 7, firedWeapons: 1, phaseDamage: 0 },
-              { seed: 8, firedWeapons: 2, phaseDamage: 0 },
+              { seed: 5, firedWeapons: 4, phaseDamage: 2 },
+              { seed: 6, firedWeapons: 1, phaseDamage: 1 },
+              { seed: 7, firedWeapons: 2, phaseDamage: 1 },
+              { seed: 8, firedWeapons: 3, phaseDamage: 2 },
             ]
           : [
-              { seed: 1, firedWeapons: 4, phaseDamage: 2 },
-              { seed: 2, firedWeapons: 3, phaseDamage: 1 },
-              { seed: 3, firedWeapons: 3, phaseDamage: 2 },
-              { seed: 4, firedWeapons: 4, phaseDamage: 2 },
-              { seed: 5, firedWeapons: 4, phaseDamage: 3 },
-              { seed: 6, firedWeapons: 3, phaseDamage: 3 },
+              { seed: 1, firedWeapons: 3, phaseDamage: 1 },
+              { seed: 2, firedWeapons: 1, phaseDamage: 0 },
+              { seed: 3, firedWeapons: 4, phaseDamage: 3 },
+              { seed: 4, firedWeapons: 3, phaseDamage: 2 },
+              { seed: 5, firedWeapons: 2, phaseDamage: 0 },
+              { seed: 6, firedWeapons: 2, phaseDamage: 1 },
               { seed: 7, firedWeapons: 3, phaseDamage: 1 },
-              { seed: 8, firedWeapons: 4, phaseDamage: 0 },
+              { seed: 8, firedWeapons: 2, phaseDamage: 1 },
             ],
       );
       expect(
@@ -300,8 +307,8 @@ describe.each([
         ),
       ).toEqual(
         previous
-          ? { firedWeapons: 16, phaseDamage: 8 }
-          : { firedWeapons: 28, phaseDamage: 14 },
+          ? { firedWeapons: 20, phaseDamage: 12 }
+          : { firedWeapons: 20, phaseDamage: 9 },
       );
       for (const { result } of samples) {
         expect(

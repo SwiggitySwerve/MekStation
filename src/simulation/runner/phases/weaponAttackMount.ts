@@ -193,7 +193,6 @@ export function runWeaponAttackMount(options: {
       attackerId: options.unitId,
       targetId,
       weaponId: options.weaponId,
-      selectedShotWeapons: shotContext.selectedShotWeapons,
       baseWeapon,
       selectedMode,
       d6Roller: options.d6Roller,

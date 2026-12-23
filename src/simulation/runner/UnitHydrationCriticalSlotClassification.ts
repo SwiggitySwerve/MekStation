@@ -9,6 +9,7 @@ import {
   resolveSingularCriticalSlotWeaponBinding,
   type ICriticalSlotWeaponBinding,
 } from './criticalSlotWeaponIdentity';
+import { isAmmunitionCriticalSlot } from './UnitHydrationAmmo';
 import { artemisFcsKindFromNormalizedId } from './UnitHydrationArtemis';
 import {
   blueShieldExplosionDamageForCriticalSlot,
@@ -122,6 +123,8 @@ const FIXED_EXPLOSIVE_EQUIPMENT_CLASSIFIERS: readonly {
 ];
 
 const CRITICAL_SLOT_CLASSIFIERS: readonly CriticalSlotClassifier[] = [
+  // First: `ISC3Sensors` is launcher ammunition, not the 'Mech's sensors.
+  classifyAmmo,
   classifyActuator,
   classifySystemComponent,
   classifyFixedExplosiveEquipment,
@@ -131,7 +134,6 @@ const CRITICAL_SLOT_CLASSIFIERS: readonly CriticalSlotClassifier[] = [
   classifyWeapon,
   classifyEquipmentExplosion,
   classifyJumpJet,
-  classifyAmmo,
 ];
 
 /**
@@ -153,7 +155,7 @@ export function isNonWeaponCriticalSlot(slotText: string): boolean {
     isRiscLaserPulseModuleCriticalSlot(normalized) ||
     artemisFcsKindFromNormalizedId(normalized) !== undefined ||
     normalized.includes('jumpjet') ||
-    normalized.includes('ammo')
+    isAmmunitionCriticalSlot(slotText)
   );
 }
 
@@ -405,9 +407,11 @@ function classifyJumpJet({
 }
 
 function classifyAmmo({
-  normalized,
+  slotText,
 }: ICriticalSlotClassificationContext):
   | ICriticalSlotComponentClassification
   | undefined {
-  return normalized.includes('ammo') ? { componentType: 'ammo' } : undefined;
+  return isAmmunitionCriticalSlot(slotText)
+    ? { componentType: 'ammo' }
+    : undefined;
 }

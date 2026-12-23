@@ -1,172 +1,15 @@
 import {
-  ArmorTypeEnum,
   ActuatorType,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
   buildDefaultCriticalSlotManifest,
   buildCriticalSlotManifest,
-  resolveCriticalHits,
   checkTACTrigger,
   processTAC,
   getActuatorToHitModifier,
   actuatorPreventsAttack,
   actuatorHalvesDamage,
 } from './criticalHitResolution.test-helpers';
-
-describe('Ferro-Lamellor armor crit damage halving', () => {
-  it('FL armor: 2 crits halved to 1', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 5+5=10 → 2 crits, halved to 1. Slot selection: 1
-    const roller = makeDiceRoller([5, 5, 1]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.hits.length).toBe(1);
-  });
-
-  it('FL armor: 1 crit stays at 1 (minimum rule)', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 4+4=8 → 1 crit, halved → max(floor(0.5),1) = 1. Slot: 1
-    const roller = makeDiceRoller([4, 4, 1]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.hits.length).toBe(1);
-  });
-
-  it('FL armor: 3 crits (torso roll 12) halved to 1', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 6+6=12 on torso → 3 crits, halved to 1. Slot: 1
-    const roller = makeDiceRoller([6, 6, 1]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.hits.length).toBe(1);
-  });
-
-  it('FL armor: 0 crits remains 0 (no halving on zero)', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 1+3=4 → 0 crits
-    const roller = makeDiceRoller([1, 3]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.hits.length).toBe(0);
-  });
-
-  it('non-FL armor: damage unchanged', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 5+5=10 → 2 crits (no halving). Slot selections: 1, 2
-    const roller = makeDiceRoller([5, 5, 1, 2]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.STANDARD,
-    );
-
-    expect(result.hits.length).toBe(2);
-  });
-
-  it('FL armor: forceCrits bypasses halving', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    const roller = makeDiceRoller([1, 2]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      2,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.hits.length).toBe(2);
-  });
-
-  it('FL armor: limb blowoff on roll 12 is NOT affected', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 6+6=12 on arm → limb blown off (not halved)
-    const roller = makeDiceRoller([6, 6]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'left_arm',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.locationBlownOff).toBe(true);
-    expect(result.hits.length).toBe(4);
-  });
-
-  it('FL armor: head destruction on roll 12 is NOT affected', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 6+6=12 on head → head destroyed
-    const roller = makeDiceRoller([6, 6]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'head',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-      undefined,
-      ArmorTypeEnum.FERRO_LAMELLOR,
-    );
-
-    expect(result.headDestroyed).toBe(true);
-    expect(result.unitDestroyed).toBe(true);
-    expect(result.destructionCause).toBe('pilot_death');
-  });
-
-  it('FL armor: no armorType param behaves as standard (backward compat)', () => {
-    const manifest = buildDefaultCriticalSlotManifest();
-    // Determination: 5+5=10 → 2 crits (no halving). Slot selections: 1, 2
-    const roller = makeDiceRoller([5, 5, 1, 2]);
-    const result = resolveCriticalHits(
-      'unit-1',
-      'center_torso',
-      manifest,
-      DEFAULT_COMPONENT_DAMAGE,
-      roller,
-    );
-
-    expect(result.hits.length).toBe(2);
-  });
-});
 
 describe('Through-Armor Critical', () => {
   describe('checkTACTrigger', () => {
@@ -209,21 +52,37 @@ describe('Through-Armor Critical', () => {
       expect(result.hits.length).toBe(1);
     });
 
-    it('forces one TAC crit instead of rolling critical determination', () => {
-      const roller = makeDiceRoller([1, 3]);
-      const manifest = buildDefaultCriticalSlotManifest();
+    it.each([
+      [3, 4, 0],
+      [4, 5, 1],
+      [5, 6, 2],
+      [6, 6, 3],
+    ])('rolls %i and %i for %i criticals', (first, second, count) => {
+      const roller = makeDiceRoller([first, second, 1, 1, 1, 2, 1, 3]);
       const result = processTAC(
         'unit-1',
         'center_torso',
-        manifest,
+        buildDefaultCriticalSlotManifest(),
         DEFAULT_COMPONENT_DAMAGE,
         roller,
       );
 
-      expect(result.hits.length).toBe(1);
+      expect(result.hits).toHaveLength(count);
     });
 
-    it('passes edge_when_explosion options through forced TAC critical selection', () => {
+    it('takes a limb off on a 12', () => {
+      const result = processTAC(
+        'unit-1',
+        'left_arm',
+        buildDefaultCriticalSlotManifest(),
+        DEFAULT_COMPONENT_DAMAGE,
+        makeDiceRoller([6, 6]),
+      );
+
+      expect(result.locationBlownOff).toBe(true);
+    });
+
+    it('passes edge_when_explosion options through TAC critical selection', () => {
       const manifest = buildCriticalSlotManifest({
         right_torso: [
           {
@@ -240,7 +99,7 @@ describe('Through-Armor Critical', () => {
           },
         ],
       });
-      const roller = makeDiceRoller([1, 1, 1, 2]);
+      const roller = makeDiceRoller([4, 4, 1, 1, 1, 2]);
 
       const result = processTAC(
         'unit-1',

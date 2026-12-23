@@ -14,6 +14,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
+import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 
@@ -41,6 +42,7 @@ export function createInitialUnitState(
         maxRounds: bin.maxRounds,
         damagePerRound: bin.damagePerRound,
         isExplosive: bin.isExplosive,
+        ...(bin.weaponId !== undefined ? { weaponId: bin.weaponId } : {}),
       };
     }
   }
@@ -88,6 +90,7 @@ export function createInitialUnitState(
     piloting: unit.piloting,
     pilotSpas: unit.pilotSpas,
     ...(unit.gyroType ? { gyroType: unit.gyroType } : {}),
+    ...(unit.cockpitType ? { cockpitType: unit.cockpitType } : {}),
     heatSinks: unit.heatSinks,
     heatSinkType: unit.heatSinkType,
     hasTSM: unit.hasTSM ?? false,
@@ -164,6 +167,7 @@ export function createInitialUnitState(
     ...(unit.caseProtection !== undefined
       ? { caseProtection: unit.caseProtection }
       : {}),
+    ...startingArmorForCaseII(unit.caseProtection, unit.armorByLocation),
     pendingPSRs: [],
     weaponsFiredThisTurn: [],
     jammedWeapons: [],

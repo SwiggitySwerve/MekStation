@@ -8,7 +8,7 @@ The new playable sequence is a MekStation house rule approved on 2026-12-16. Its
 
 ## One turn
 
-1. `turnSequence.ts` records one initiative roll, applies the existing modifiers and preserves the existing player-side tie break. The winner may lead or defer. A recorded roll without a recorded choice remains pending across recovery.
+1. `turnSequence.ts` records the deciding initiative roll after the existing modifiers. Tied sides both roll again until one is ahead, as upstream does (`TurnOrdered.java:512-547`). The winner may lead or defer. A recorded roll without a recorded choice remains pending across recovery.
 2. `gameSessionActivation.ts` filters the roster for eligibility, then `alternatingOrder.ts` interleaves the two sides for each window. A unit must commit or pass before the next can act. A surplus side finishes its remaining units.
 3. Keep movement traces until movement locks. Only show a draft to its owner. Use the viewer's allowed event stream and currently visible tokens for committed routes.
 4. `physicalTiming.ts` and `gamePhaseTransitions.ts` open the optional early window after movement. A unit joins it only with an adjacent enemy and either a qualifying move or Street Fighter. A charge needs a forward run and Death From Above needs a jump without mechanical boosters. Street Fighter allows one otherwise legal melee action here. Every attack must satisfy the physical subsystem. Resolve early damage before shooting. Declaring early spends the turn's melee even on a miss. Passing preserves ordinary melee.
@@ -31,9 +31,8 @@ Requested variants, approved 2026-12-16:
 - An early physical window opens after movement and before shooting (`physicalTiming.ts:59-71`, `128-136`). Charges and Death From Above resolve only in that window. Upstream resolves all physical attacks in the single physical phase after firing (`TWPhaseEndManager.java:228-233`).
 - Street Fighter allows one other melee attack in the early window. Declaring it spends that unit's melee for the turn (`physicalTiming.ts:138-163`, `165-174`). Upstream marks `street_fighter` `NOT_IMPLEMENTED` (`SpaCatalog.java:111`), so there is no upstream behaviour to match. Its description places the attack during the weapon attack phase (`messages.properties:1511`), not in a separate earlier window.
 
-Existing local simplifications, present on `origin/main` before this change:
+Existing local simplification, present on `origin/main` before this change:
 
-- A tied initiative goes to the player side (`alternatingOrder.ts:10`; previously `origin/main:src/utils/gameplay/gameSessionCore.ts:352-359`). Upstream rerolls tied candidates (`TurnOrdered.java:512-547`).
 - A charge needs a run this turn, with no backward movement (`physicalAttacks/restrictionChargeValidationHelpers.ts:111-120`; on `origin/main` the run rule is documented in `physicalAttacks/restrictionChargePush.ts:96-99`). `movementAttack` repeats this test to choose the early option (`physicalTiming.ts:96-98`). Upstream bars jumping, backward steps, ending prone and evading (`ChargeAttackAction.java:436-456`). It does not require running, so a walking unit can charge.
 
 Actual upstream differences in mechanics:

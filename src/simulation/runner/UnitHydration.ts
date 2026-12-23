@@ -29,7 +29,6 @@ export type {
 } from './UnitHydrationTypes';
 
 export {
-  ammoBinIdForCriticalSlot,
   ammoStatsForCriticalSlot,
   defaultCatalogAmmoLookup,
   hydrateAmmoStateFromFullUnit,

@@ -2,18 +2,24 @@
 import { explicitQuadVeeConversionModeFromUnitData } from '@/engine/adapters/CompendiumAdapter.conversionModes';
 import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { IUnitGameState, LockState, MovementType } from '@/types/gameplay';
+import { startingArmorForCaseII } from '@/utils/gameplay/ammoTracking';
+import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
 import { facingForPositionedUnit } from '../deployment';
 import { DEFAULT_COMPONENT_DAMAGE } from './SimulationRunnerConstants';
-import { hydrateAmmoStateFromFullUnit } from './UnitHydrationAmmo';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from './UnitHydrationAmmo';
 import {
   hydrateArmorFromFullUnit,
   hydrateArmorTypeByLocationFromFullUnit,
   hydrateStructureFromFullUnit,
 } from './UnitHydrationArmor';
 import { hydrateCASEProtectionFromFullUnit } from './UnitHydrationCase';
+import { hydratePilotingCockpitFromFullUnit } from './UnitHydrationCockpit';
 import { hydrateC3EquipmentFromFullUnit } from './UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from './UnitHydrationInitiative';
 import {
@@ -50,10 +56,22 @@ export function createHydratedUnitState(
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const targetingComputerEquipment =
     hydrateTargetingComputerEquipmentFromFullUnit(fullUnit);
-  const ammoState = hydrateAmmoStateFromFullUnit(fullUnit);
+  const ammoState = Object.fromEntries(
+    Object.entries({
+      ...hydrateAmmoStateFromFullUnit(fullUnit),
+      ...oneShotAmmoState(hydrated.aiWeapons),
+    }).map(([binId, bin]) => [
+      binId,
+      {
+        ...bin,
+        damagePerRound: explosionDamagePerRound(bin, hydrated.aiWeapons) ?? 1,
+      },
+    ]),
+  );
   const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
   const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
   const unitData = fullUnit as Record<string, unknown>;
   const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
   const isQuad = chassisIdentity === 'quad';
@@ -69,6 +87,7 @@ export function createHydratedUnitState(
     motionType: hydrateMotionTypeFromFullUnit(fullUnit),
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),
@@ -107,8 +126,9 @@ export function createHydratedUnitState(
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
-    ...(ammoState !== undefined ? { ammoState } : {}),
+    ...(Object.keys(ammoState).length > 0 ? { ammoState } : {}),
     ...(caseProtection !== undefined ? { caseProtection } : {}),
+    ...startingArmorForCaseII(caseProtection, armor),
     pilotWounds: 0,
     pilotConscious: true,
     destroyed: false,

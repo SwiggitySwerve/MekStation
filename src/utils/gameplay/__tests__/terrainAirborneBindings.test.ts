@@ -888,7 +888,6 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         gameId: aeroState.gameId,
         unitId: 'player-1',
         weaponId: aeroWeapon.id,
-        d6Roller: () => 4,
         grid: createRunnerGrid(TerrainType.HeavyWoods),
         attackEvent: {
           type: GameEventType.AttackDeclared,
@@ -932,7 +931,6 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         gameId: vtolElev1State.gameId,
         unitId: 'player-1',
         weaponId: aeroWeapon.id,
-        d6Roller: () => 4,
         grid: createRunnerGrid(TerrainType.Smoke),
         attackEvent: {
           type: GameEventType.AttackDeclared,
@@ -972,7 +970,6 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         gameId: vtolElev2State.gameId,
         unitId: 'player-1',
         weaponId: aeroWeapon.id,
-        d6Roller: () => 4,
         grid: createRunnerGrid(TerrainType.Smoke),
         attackEvent: {
           type: GameEventType.AttackDeclared,
@@ -1067,7 +1064,6 @@ describe('Phase 2 terrain, SPA Terrain Master, and airborne aerospace vs VTOL/Wi
         gameId: vtolLrmState.gameId,
         unitId: 'player-1',
         weaponId: lrmWeapon.id,
-        d6Roller: () => 4,
         grid: createRunnerGrid(TerrainType.HeavyWoods),
         attackEvent: {
           type: GameEventType.AttackDeclared,

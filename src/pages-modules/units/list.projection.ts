@@ -107,7 +107,13 @@ export function projectCustomUnitListMovement(design: unknown): string | null {
       asNonNegativeFinite(movement.walk) ??
       asNonNegativeFinite(movement.walkMP);
     if (walk !== undefined) {
-      const run = asNonNegativeFinite(movement.runMP) ?? calculateRunMP(walk);
+      const armorType = asDict(record.armor)?.type;
+      const run =
+        asNonNegativeFinite(movement.runMP) ??
+        calculateRunMP(
+          walk,
+          typeof armorType === 'string' ? armorType : undefined,
+        );
       const jump =
         asNonNegativeFinite(movement.jump) ??
         asNonNegativeFinite(movement.jumpMP) ??

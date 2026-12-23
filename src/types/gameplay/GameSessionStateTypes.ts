@@ -131,6 +131,8 @@ export interface IAmmoSlotState {
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
+  /** The one-shot weapon this round belongs to. No other weapon can use it. */
+  readonly weaponId?: string;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';
@@ -166,6 +168,13 @@ export type IPSRTriggerTarget =
   | { readonly fixedTargetNumber?: number; readonly automaticFailure?: never }
   | { readonly automaticFailure: true; readonly fixedTargetNumber?: never };
 
+/** How far a unit drops in a fall and what it lands in; both default to 0. */
+export interface IFallDrop {
+  /** Levels fallen, measured to the bottom of the hex it lands in. */
+  readonly height?: number;
+  readonly waterDepth?: number;
+}
+
 export type IPendingPSR = {
   /** Entity/unit that must make the roll */
   readonly entityId: string;
@@ -188,6 +197,11 @@ export type IPendingPSR = {
    * `IPendingPSR` fixtures predating PR E.
    */
   readonly reasonCode?: PSRTrigger;
+  /**
+   * The drop if this check fails, when the step that raised it crosses levels
+   * or water. Without it the unit falls where it stands.
+   */
+  readonly fallDrop?: IFallDrop;
 } & IPSRTriggerTarget;
 
 // =============================================================================
@@ -344,9 +358,9 @@ export interface IUnitGameState {
    */
   readonly secondaryFacing?: Facing;
   /**
-   * Legacy relative torso-twist helper consumed by the AI firing-arc filter.
-   * New authoritative state should prefer `secondaryFacing`; this remains so
-   * older explicit fixtures can keep describing a one-hexside twist directly.
+   * Label folded from a saved `FacingChanged.torsoTwist`, where "left" is
+   * clockwise (`recordedTorsoTwistFacing`). `secondaryFacing` wins over it,
+   * and new battles never set it.
    */
   readonly torsoTwist?: 'left' | 'right';
   /** Current heat */
@@ -408,6 +422,8 @@ export interface IUnitGameState {
   readonly pilotSpas?: readonly string[];
   /** Represented construction gyro type copied from the session unit binding. */
   readonly gyroType?: string;
+  /** Set only for the cockpits that change a piloting roll (`cockpitPilotingModifiers`). */
+  readonly cockpitType?: string;
   /** Total heat sinks on unit (default: 10 if omitted by legacy fixtures). */
   readonly heatSinks?: number;
   /** Heat-sink rating used for dissipation and destroyed-sink debits. */
@@ -430,6 +446,10 @@ export interface IUnitGameState {
   readonly activeMASC?: boolean;
   /** Supercharger active for this movement declaration. */
   readonly activeSupercharger?: boolean;
+  /** A MASC check was rolled this turn; it is not rolled again, and the use counts. */
+  readonly mascUsedThisTurn?: boolean;
+  /** A Supercharger check was rolled this turn. */
+  readonly superchargerUsedThisTurn?: boolean;
   /** Consecutive previous turns of MASC use, for source-backed failure TNs. */
   readonly mascTurnsUsed?: number;
   /** Consecutive previous turns of Supercharger use, for source-backed failure TNs. */
@@ -574,6 +594,8 @@ export interface IUnitGameState {
    * keys mean the location has no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  /** Undamaged armor by location, kept for CASE II units only. */
+  readonly startingArmor?: Readonly<Record<string, number>>;
   /** Pending piloting skill rolls to resolve */
   readonly pendingPSRs?: readonly IPendingPSR[];
   readonly weaponsFiredThisTurn?: readonly string[];
@@ -891,3 +913,11 @@ export interface IGameSession {
   /** Peer id that controls each side in networked sessions */
   readonly sideOwners?: Readonly<Record<GameSide, string>> | null;
 }
+
+/**
+ * The part of a session that combat rules read and append events to. The
+ * simulation runner has only this: its state is its own, not a fold of its
+ * log, so it must never be usable where a whole session is stored or replayed.
+ */
+export type ICombatLog = Partial<IGameSession> &
+  Pick<IGameSession, 'config' | 'currentState' | 'events' | 'id'>;

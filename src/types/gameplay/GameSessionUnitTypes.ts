@@ -186,6 +186,8 @@ export interface IGameUnit {
    * for variant-specific destroyed thresholds such as heavy-duty gyros.
    */
   readonly gyroType?: string;
+  /** Set only for the cockpits that change a piloting roll (`cockpitPilotingModifiers`). */
+  readonly cockpitType?: string;
   /**
    * Unit mass in tons, projected into combat state for source-backed rules
    * that compare unit load against terrain or equipment thresholds.

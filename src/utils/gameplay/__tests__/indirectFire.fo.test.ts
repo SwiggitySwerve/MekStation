@@ -111,16 +111,17 @@ describe('Forward Observer SPA (indirectFire helper)', () => {
     expect(result.forwardObserverApplied).toBe(false);
   });
 
-  // FO does NOT override run/jump ineligibility — spot-check
-  it('running spotter WITH FO SPA remains ineligible — attack rejected (no valid spotter)', () => {
+  // FO cancels only the walking penalty.
+  it('running spotter WITH FO SPA keeps the +2 running penalty', () => {
     const spotter = makeSpotter({
       movementType: MovementType.Run,
       pilotSpas: ['forward_observer'],
     });
     const result = resolveIndirectFire(makeRequest(spotter));
 
-    // Running spotter is screened by isEligibleSpotter before FO logic runs.
-    expect(result.permitted).toBe(false);
+    expect(result.permitted).toBe(true);
+    expect(result.toHitPenalty).toBe(3);
+    expect(result.forwardObserverApplied).toBe(false);
   });
 
   // pilotSpas undefined (legacy call site) — no regression

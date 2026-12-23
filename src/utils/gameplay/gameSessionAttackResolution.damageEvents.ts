@@ -1,4 +1,5 @@
 import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   CombatLocation,
@@ -13,7 +14,11 @@ import {
   resolveCriticalHits,
   buildDefaultCriticalSlotManifest,
 } from './criticalHitResolution';
-import { resolveDamage as resolveDamagePipeline } from './damage';
+import {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+  resolveDamage as resolveDamagePipeline,
+} from './damage';
 import { type D6Roller } from './diceTypes';
 import {
   createDamageAppliedEvent,
@@ -74,13 +79,13 @@ function cascadedArmForLocationDamage(
   return undefined;
 }
 
-export function emitLocationDamageEvents(input: {
-  readonly session: IGameSession;
+export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
   readonly damageResult: AttackDamageResult;
   readonly previousDestroyedLocations: readonly CombatLocation[];
   readonly turn: number;
   readonly targetId: string;
-}): IGameSession {
+}): Log {
   let currentSession = input.session;
   const newlyDestroyed = newlyDestroyedLocations(
     input.previousDestroyedLocations,
@@ -90,17 +95,18 @@ export function emitLocationDamageEvents(input: {
   for (const locationDamage of input.damageResult.result.locationDamages) {
     currentSession = appendEvent(
       currentSession,
-      createDamageAppliedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        input.turn,
-        input.targetId,
-        locationDamage.location,
-        locationDamage.damage,
-        locationDamage.armorRemaining,
-        locationDamage.structureRemaining,
-        locationDamage.destroyed,
-      ),
+      createDamageAppliedEvent({
+        gameId: currentSession.id,
+        sequence: currentSession.events.length,
+        turn: input.turn,
+        unitId: input.targetId,
+        location: locationDamage.location,
+        damage: locationDamage.damage,
+        phaseDamage: locationDamage.phaseDamage,
+        armorRemaining: locationDamage.armorRemaining,
+        structureRemaining: locationDamage.structureRemaining,
+        locationDestroyed: locationDamage.destroyed,
+      }),
     );
 
     if (locationDamage.destroyed) {
@@ -193,20 +199,36 @@ export function emitDamageCriticalEvents(input: {
         input.turn,
         input.targetId,
       );
+      manifest = criticalResult.updatedManifest;
+      targetComponentDamage = criticalResult.updatedComponentDamage;
+      const beforeExplosions = currentSession;
       currentSession = appendCritInducedAmmoExplosionEvents({
         session: currentSession,
         criticalEvents: criticalResult.events,
         targetId: input.targetId,
         d6Roller: input.d6Roller,
       });
-      manifest = criticalResult.updatedManifest;
-      targetComponentDamage = criticalResult.updatedComponentDamage;
+      if (currentSession !== beforeExplosions) {
+        // Explosions can score criticals of their own; carry those forward.
+        const exploded = currentSession.currentState.units[input.targetId];
+        manifest = exploded.criticalSlotManifest ?? manifest;
+        targetComponentDamage =
+          exploded.componentDamage ?? targetComponentDamage;
+      }
     }
   }
 
-  if (input.hitLocationRollTotal === 2) {
+  const [firstHit] = input.damageResult.result.locationDamages;
+  // A hit without damage lists no location and scores no critical
+  // (TWDamageManager.java:796).
+  if (
+    input.hitLocationRollTotal === 2 &&
+    firstHit &&
+    !armorNegatedHit(firstHit)
+  ) {
     const tacLocation = checkTACTrigger(2, input.arcString);
     if (tacLocation) {
+      const edgeOptions = input.buildTargetCriticalEdgeOptions();
       const tacResult = processTAC(
         input.targetId,
         tacLocation,
@@ -214,7 +236,15 @@ export function emitDamageCriticalEvents(input: {
         targetComponentDamage,
         input.d6Roller,
         undefined,
-        input.buildTargetCriticalEdgeOptions(),
+        {
+          ...edgeOptions,
+          criticalHitModifier:
+            (edgeOptions?.criticalHitModifier ?? 0) +
+            hardenedCriticalModifier(
+              firstHit,
+              input.targetStateForDamage.armorTypeByLocation,
+            ),
+        },
       );
       currentSession = emitCriticalEvents(
         currentSession,
@@ -293,15 +323,15 @@ export function emitDamagePsrEvents(input: {
   return currentSession;
 }
 
-export function emitPilotAndDestructionEvents(input: {
-  readonly session: IGameSession;
+export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
   readonly phase?: GamePhase;
   readonly damageResult: AttackDamageResult;
   readonly turn: number;
   readonly targetId: string;
   /** Version-4 physical damage also records VDNI feedback rolled by `resolveDamage`. */
   readonly includeNeuralFeedback?: boolean;
-}): IGameSession {
+}): Log {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
 
