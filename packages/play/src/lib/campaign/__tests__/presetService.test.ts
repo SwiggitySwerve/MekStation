@@ -95,16 +95,17 @@ describe('presetService', () => {
       expect(options.useAcquisitionSystem).toBe(true);
     });
 
-    it('should return defaults plus hiring for CUSTOM preset with MERCENARY type', () => {
+    it('should return defaults plus hiring and weekly battles for CUSTOM preset with MERCENARY type', () => {
       const options = applyPreset(
         CampaignPreset.CUSTOM,
         CampaignType.MERCENARY,
       );
-      // Hiring is on in every new campaign; a save without the setting reads
-      // the default, which is off.
+      // Hiring and weekly contract battles are on in every new campaign; a
+      // save without the setting reads the default, which is off.
       expect(options).toEqual({
         ...createDefaultCampaignOptions(),
         personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+        useAtBScenarios: true,
       });
     });
 

@@ -1,0 +1,24 @@
+/** A battle a contract offers the player, saved with that contract. */
+import type { CombatRole, IScenarioConditions } from './scenario/scenarioTypes';
+
+export interface IContractBattle {
+  /** The scenario id; a repeated day offers the same battle, not a second. */
+  readonly id: string;
+  /** The force that met the enemy, and what it was assigned to do. */
+  readonly forceId: string;
+  readonly role: CombatRole;
+  /** The faction on the other side. */
+  readonly enemy: string;
+  readonly scenarioType: string;
+  readonly conditions: IScenarioConditions;
+  /** Enemy Battle Value as a percentage of the units the player sends. */
+  readonly strengthPercent: number;
+  /** First and last campaign day it can be fought, `YYYY-MM-DD`. */
+  readonly offeredOn: string;
+  readonly dueOn: string;
+  /** The encounter opened for it, and the match that decided it. */
+  readonly encounterId?: string;
+  readonly matchId?: string;
+  /** The day it was declined or let pass. A result still replaces this. */
+  readonly refusedOn?: string;
+}

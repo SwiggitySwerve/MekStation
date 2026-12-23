@@ -20,9 +20,23 @@ it is and no build that does not know it acts on it.
   record catches up. If only the record has it, it is not paid again and the
   settlement warns.
 - **The end** is the saved end date. A victory scores +2 and a defeat -2. Zero
-  or more is a success, also without any battle. A routed enemy is always a
-  success. `completeContract` settles once and waits for battles that are not
+  or more is a success. A routed enemy is always a success. `completeContract` settles once and waits for battles that are not
   yet recorded.
+- **Weekly battles** are kept in `contract.battles` (`contractBattles.ts`). The
+  list exists only on a contract signed while the option was on, or one that was
+  offered a battle later; without it nothing below applies. On Mondays
+  `scenarioGenerationProcessor` may offer each force one battle, by its role. A
+  battle can be fought for seven days. Declining it or letting it pass is a
+  refused engagement: -2, like a defeat, and it counts towards enemy morale. A
+  result that arrives later still replaces the refusal. A contract that ends
+  without any battle fought is a partial success at best. MekHQ would call it a
+  success; full pay for no fighting is what the option is there to end.
+- **The enemy** is sized at launch: the saved percentage of the units the player
+  sends (`selectBattleOpponents`), from the enemy faction's table where there is
+  one. The percentage is the difficulty option times 85 to 120%, plus 5 points
+  for each level of enemy morale (our own rule).
+- **An engagement of the player's own** can still be launched while no battle is
+  open, and counts like any other.
 - **Enemy morale** is checked on the 1st of the month
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after

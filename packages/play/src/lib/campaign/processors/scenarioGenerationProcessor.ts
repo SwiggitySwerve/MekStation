@@ -22,8 +22,8 @@
  * (walks the TO&E creating a team per eligible standard force) and the
  * `CombatTeam` constructor's role default (FRONTLINE when the force
  * carries no explicit combat role — MekStation forces don't, yet).
- * Explicit `campaign.combatTeams` (persisted via the D-1 sweep) takes
- * precedence as the override surface.
+ * A role the player assigned (`campaign.combatTeams`) replaces the derived
+ * one for that force.
  *
  * Per audit finding D-10 (same wave): the production processor draws its
  * rolls from the campaign's seeded daily stream instead of `Math.random`
@@ -33,6 +33,11 @@
  */
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import {
+  campaignDay,
+  lastBattleDay,
+  offerBattle,
+} from '@/lib/campaign/contracts/contractBattles';
 import {
   IDayEvent,
   IDayProcessor,
@@ -55,6 +60,7 @@ import { IContract } from '@/types/campaign/Mission';
 import {
   AtBMoraleLevel,
   CombatRole,
+  MORALE_VALUES,
   type ICombatTeam,
   type IScenarioConditions,
 } from '@/types/campaign/scenario/scenarioTypes';
@@ -102,11 +108,9 @@ function deriveCombatTeamsFromForces(
 /**
  * Get combat teams for a contract.
  *
- * Explicit `campaign.combatTeams` wins when present (the persisted
- * override surface); otherwise teams are derived from the force tree so
- * generation is reachable on real campaigns (audit D-9). All teams apply
- * to every contract for now — per-contract team assignment is a future
- * enhancement.
+ * `campaign.combatTeams` holds the roles the player assigned. Every other
+ * standard force with units is on the front line. All teams apply to every
+ * contract.
  *
  * @param campaign - The campaign (contains combat teams / forces)
  * @param contract - The contract to get teams for
@@ -116,25 +120,25 @@ function getCombatTeamsForContract(
   campaign: ICampaign,
   _contract: IContract,
 ): readonly ICombatTeam[] {
-  const explicit = campaign.combatTeams ?? [];
-  if (explicit.length > 0) {
-    return explicit;
-  }
-  return deriveCombatTeamsFromForces(campaign);
+  const assigned = (campaign.combatTeams ?? []).filter(
+    ({ forceId }) => campaign.forces.get(forceId)?.unitIds.length !== 0,
+  );
+  return [
+    ...assigned,
+    ...deriveCombatTeamsFromForces(campaign).filter(
+      ({ forceId }) => !assigned.some((team) => team.forceId === forceId),
+    ),
+  ];
 }
 
 /**
- * Calculate player BV for a combat team.
- *
- * For now, uses a mock calculation based on battleChance.
- * In a full implementation, this would sum the BV of all units in the team.
+ * A stand-in for the team's Battle Value: the day step has no unit data. The
+ * battle's real enemy is sized when it is launched (`selectBattleOpponents`).
  *
  * @param team - The combat team
  * @returns Estimated player BV
  */
 function calculatePlayerBV(team: ICombatTeam): number {
-  // Mock: use battleChance as a proxy for force strength
-  // Real implementation would sum unit BVs from the force
   return team.battleChance * 10;
 }
 
@@ -220,6 +224,7 @@ function runScenarioGeneration(
   random: RandomFn,
 ): IDayProcessorResult {
   const events: IDayEvent[] = [];
+  let missions = campaign.missions;
 
   // Gate 1: Only run on Mondays
   if (!isMonday(date)) {
@@ -249,6 +254,7 @@ function runScenarioGeneration(
 
     // Get combat teams for this contract (explicit or force-derived, D-9)
     const teams = getCombatTeamsForContract(campaign, contract);
+    let offering = contract;
 
     // Check each team for battle
     for (const team of teams) {
@@ -283,6 +289,23 @@ function runScenarioGeneration(
         scenarioId,
       });
 
+      offering = offerBattle(offering, {
+        id: scenarioId,
+        forceId: team.forceId,
+        role: team.role,
+        enemy: contract.targetId,
+        scenarioType: scenarioResult.scenarioType,
+        conditions,
+        // `playerBV` is a stand-in, so only its share of the enemy is kept.
+        // The launch applies that share to the units the player sends.
+        // High enemy morale adds 5 points a level; low morale takes them off.
+        strengthPercent:
+          Math.round((opForBV / playerBV) * 100) +
+          5 * MORALE_VALUES[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE],
+        offeredOn: campaignDay(date),
+        dueOn: lastBattleDay(date),
+      });
+
       // Emit event
       events.push({
         type: 'scenario_generated',
@@ -291,9 +314,13 @@ function runScenarioGeneration(
         data: eventData,
       });
     }
+    if (offering !== contract)
+      missions = new Map(missions).set(contract.id, offering);
   }
 
-  return { events, campaign };
+  return missions === campaign.missions
+    ? { events, campaign }
+    : { events, campaign: { ...campaign, missions } };
 }
 
 // =============================================================================

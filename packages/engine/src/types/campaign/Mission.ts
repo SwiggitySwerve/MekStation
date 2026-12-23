@@ -9,6 +9,7 @@
  * @module campaign/Mission
  */
 
+import type { IContractBattle } from './ContractBattle';
 import type { IContractLifecycleState } from './ContractLifecycleRules';
 import type { AtBContractType } from './contracts/contractTypes';
 import type { IScenario } from './Scenario';
@@ -192,6 +193,9 @@ export interface IContract extends IMission {
 
   /** AtB contract type (optional) */
   readonly atbContractType?: AtBContractType;
+
+  /** Weekly battles; absent on a contract signed without them. */
+  readonly battles?: readonly IContractBattle[];
 }
 
 // =============================================================================

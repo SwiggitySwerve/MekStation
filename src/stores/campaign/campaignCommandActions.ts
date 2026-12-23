@@ -97,7 +97,7 @@ function syncMissionsStore(missions: Map<string, IMission>): void {
  * @param mutate - pure transform producing the campaign update, or `null`
  * @returns `true` when a mutation was applied
  */
-function applyCampaignMutation(
+export function applyCampaignMutation(
   mutate: (campaign: ICampaignWithCommand) => Partial<ICampaign> | null,
 ): boolean {
   const store = getCampaignStoreForRoster();
@@ -495,7 +495,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     // `missions`. We only need the updated `missions` map.
     const accepted: ICampaign = acceptContractEngine(campaign, {
       ...offer,
-      ...newContractRules(offer),
+      ...newContractRules(offer, campaign.options),
     });
 
     // Drop the accepted offer from the market pool.

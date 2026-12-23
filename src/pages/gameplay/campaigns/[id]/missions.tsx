@@ -10,11 +10,13 @@ import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import {
   contractProgress,
   formatContractSalvageShare,
@@ -57,6 +59,9 @@ export function MissionCard({
   // A contract this build cannot process is shown read-only (S1b): no launch,
   // and it says why.
   const inertReason = contract ? contractInertReason(contract) : null;
+
+  const fightable =
+    mission.status === MissionStatus.ACTIVE && inertReason === null;
 
   return (
     <Card className="p-4" data-testid={`mission-card-${mission.id}`}>
@@ -178,7 +183,11 @@ export function MissionCard({
         </div>
       )}
 
-      {mission.status === MissionStatus.ACTIVE && inertReason === null && (
+      {fightable && contract && (
+        <ContractBattleList campaignId={campaignId} contract={contract} />
+      )}
+
+      {fightable && openBattles(mission).length === 0 && (
         <div className="border-border-theme mt-4 flex justify-end border-t pt-3">
           <Link
             href={`/gameplay/campaigns/${encodeURIComponent(

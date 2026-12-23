@@ -38,6 +38,7 @@ const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
+const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
 
 const SECTIONS: readonly {
@@ -133,6 +134,13 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+    ],
+  },
+  {
+    title: 'Contracts',
+    options: [
+      { key: 'useAtBScenarios' },
+      { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
     ],
   },
   {

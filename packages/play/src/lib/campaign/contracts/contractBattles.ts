@@ -1,0 +1,141 @@
+/**
+ * The battles a contract offers. Rules: contracts/RULES.md.
+ *
+ * `contract.battles` is absent on a contract signed without weekly battles,
+ * and every function here leaves such a contract as it is.
+ */
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IContract, IMission } from '@/types/campaign/Mission';
+
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { isContract } from '@/types/campaign/Mission';
+
+/** A battle can be fought for a week, its first day included. */
+const BATTLE_DAYS = 7;
+
+export const campaignDay = (date: Date): string =>
+  date.toISOString().slice(0, 10);
+
+export function lastBattleDay(offeredOn: Date): string {
+  const last = new Date(offeredOn);
+  last.setUTCDate(last.getUTCDate() + BATTLE_DAYS - 1);
+  return campaignDay(last);
+}
+
+const isOpen = (battle: IContractBattle): boolean =>
+  battle.matchId === undefined && battle.refusedOn === undefined;
+
+/** The battles still waiting for an answer, the most urgent first. */
+export function openBattles(
+  mission: IMission | undefined,
+): readonly IContractBattle[] {
+  if (!mission || !isContract(mission) || isContractInert(mission)) return [];
+  return (mission.battles ?? [])
+    .filter(isOpen)
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+}
+
+/** Battles declined or let pass, which count against the contract. */
+export const refusedBattles = (
+  contract: IContract,
+): readonly IContractBattle[] =>
+  (contract.battles ?? []).filter(
+    ({ matchId, refusedOn }) => matchId === undefined && refusedOn,
+  );
+
+/** The open battle asked for, or the most urgent one. */
+export const battleToFight = (
+  mission: IMission | undefined,
+  battleId?: string | null,
+): IContractBattle | undefined => {
+  const open = openBattles(mission);
+  return open.find(({ id }) => id === battleId) ?? open[0];
+};
+
+function updateBattle<T extends IMission>(
+  contract: T,
+  battleId: string,
+  change: Partial<IContractBattle>,
+): T {
+  if (!isContract(contract)) return contract;
+  return {
+    ...contract,
+    battles: contract.battles?.map((battle) =>
+      battle.id === battleId ? { ...battle, ...change } : battle,
+    ),
+  };
+}
+
+export function offerBattle(
+  contract: IContract,
+  battle: IContractBattle,
+): IContract {
+  const battles = contract.battles ?? [];
+  return battles.some(({ id }) => id === battle.id)
+    ? contract
+    : { ...contract, battles: [...battles, battle] };
+}
+
+/** Unchanged when the battle is not open. */
+export function refuseBattle<T extends IMission>(
+  mission: T,
+  battleId: string,
+  today: Date,
+): T {
+  return openBattles(mission).some(({ id }) => id === battleId)
+    ? updateBattle(mission, battleId, { refusedOn: campaignDay(today) })
+    : mission;
+}
+
+/** Refuses every open battle whose last day has passed. */
+export function refuseOverdueBattles(
+  contract: IContract,
+  today: Date,
+): { readonly contract: IContract; readonly missed: number } {
+  const overdue = openBattles(contract).filter(
+    ({ dueOn }) => dueOn < campaignDay(today),
+  );
+  return {
+    contract: overdue.reduce(
+      (current, { id }) => refuseBattle(current, id, today),
+      contract,
+    ),
+    missed: overdue.length,
+  };
+}
+
+/** Whether an encounter was opened for one of the contract's battles. */
+export const isBattleEncounter = (
+  mission: IMission | undefined,
+  encounterId: string,
+): boolean =>
+  !!mission &&
+  isContract(mission) &&
+  !!mission.battles?.some((battle) => battle.encounterId === encounterId);
+
+/** Links the encounter opened for a battle, so its result finds the way back. */
+export function linkBattleEncounter<T extends IMission>(
+  mission: T,
+  battleId: string,
+  encounterId: string,
+): T {
+  return updateBattle(mission, battleId, { encounterId });
+}
+
+/**
+ * Records which match decided a battle. A single-player result names the
+ * encounter it was fought in; a hosted one names the battle itself.
+ */
+export function settleBattle(
+  contract: IContract,
+  outcome: { readonly matchId: string; readonly scenarioId: string | null },
+): IContract {
+  const { matchId, scenarioId } = outcome;
+  const battle = contract.battles?.find(
+    (one) =>
+      one.matchId === undefined &&
+      scenarioId &&
+      (one.id === scenarioId || one.encounterId === scenarioId),
+  );
+  return battle ? updateBattle(contract, battle.id, { matchId }) : contract;
+}
