@@ -11,8 +11,8 @@ import { join } from 'node:path';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
-  computeCampaignStateDigest,
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';

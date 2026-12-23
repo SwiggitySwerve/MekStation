@@ -142,6 +142,7 @@ function buildCombatRangeHex(
     attackerIsRepresentedVehicle,
   });
   const mountState = deriveAvailableWeaponState({
+    distance: rangeArc.distance,
     grid,
     attackerPosition: attacker.position,
     targetPosition: hex,
@@ -151,17 +152,16 @@ function buildCombatRangeHex(
   const indirectCandidates =
     los.state === 'blocked'
       ? mountState.availableWeapons.filter((weapon) =>
-          canWeaponFireIndirectly(weapon.id, weapon.mode),
+          canWeaponFireIndirectly(weapon.id, weapon.mode, weapon.name),
         )
       : [];
-  const indirectIds = indirectCandidates.map((weapon) => weapon.id);
   const indirectFire = deriveIndirectFireProjection({
     attacker,
     attackingUnitIds: input.attackingUnitIds,
     combatState,
     targetHex: hex,
     targetUnitId: targetState.projectedTargetUnitId,
-    weaponIdsAvailable: indirectIds,
+    indirectWeapons: indirectCandidates,
     directLosBlocked: los.state === 'blocked',
     grid,
     optionalRules,
@@ -173,7 +173,7 @@ function buildCombatRangeHex(
           combatState,
           attackerUnitId: attacker.unitId,
           targetUnitId: targetState.projectedTargetUnitId,
-          weaponIdsAvailable: indirectIds,
+          indirectWeapons: indirectCandidates,
         })
       : undefined;
   // A blocked map hex still reports the mounts in range and arc. Once a
@@ -184,11 +184,12 @@ function buildCombatRangeHex(
   const availableWeaponState =
     spottedShot &&
     indirectCandidates.length !== mountState.availableWeapons.length
-      ? availableWeaponStateFor(indirectCandidates)
+      ? availableWeaponStateFor(indirectCandidates, rangeArc.distance)
       : mountState;
   const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
     ruleBlocker(weapon) ??
-    (spottedShot && !canWeaponFireIndirectly(weapon.id, weapon.mode)
+    (spottedShot &&
+    !canWeaponFireIndirectly(weapon.id, weapon.mode, weapon.name)
       ? lineOfSightBlockedDetails(los)
       : undefined);
   const minimumRangeApplies =

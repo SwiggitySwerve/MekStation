@@ -9,7 +9,6 @@ import type { ILiveWeaponCandidate } from './attackLegality';
 
 import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
 import {
-  amsMountBaseId,
   checkReactiveAMSDefenderEligibility,
   checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
@@ -23,7 +22,7 @@ import {
   clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
-  isStreakWeapon,
+  isStreakLauncher,
   rollClusterParts,
   countClusterHits,
   missileRackSize,
@@ -37,10 +36,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { missileHitModifier } from './missileGuidance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
-
-function isStreakMissile(weaponId: string, weaponName: string): boolean {
-  return isStreakWeapon(amsMountBaseId(weaponId)) || /streak/i.test(weaponName);
-}
+import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
 function canSelectedAMSIntercept(input: {
   readonly session: IGameSession;
@@ -184,7 +180,7 @@ export function resolveSelectedAMSCluster(input: {
   const rackSize = missileRackSize(input.weaponId, input.weaponName);
   if (rackSize === undefined) return undefined;
 
-  const streakClusterRoll = isStreakMissile(input.weaponId, input.weaponName);
+  const streakClusterRoll = isStreakLauncher(input.weaponId, input.weaponName);
   const clusterDice: number[] = [];
   const parts = rollClusterParts(rackSize, () => {
     const dice = streakClusterRoll ? [11] : diceRollToArray(input.diceRoller());
@@ -194,7 +190,8 @@ export function resolveSelectedAMSCluster(input: {
   const clusterRoll = parts[0].roll;
   const guidance = streakClusterRoll
     ? 0
-    : (input.clusterModifier ?? missileHitModifier(input.weaponId, {}));
+    : (input.clusterModifier ??
+      missileHitModifier(weaponTypeText(input.weaponId, input.weaponName), {}));
   const incomingProjectiles = streakClusterRoll
     ? rackSize
     : countClusterHits(parts, guidance);
@@ -212,7 +209,8 @@ export function resolveSelectedAMSCluster(input: {
   let ammoBinId: string | undefined;
   let ammoRemaining: number | undefined;
   const ammoWeaponType =
-    selectedMount.ammoWeaponType ?? amsMountBaseId(selectedMount.weaponId);
+    selectedMount.ammoWeaponType ??
+    weaponTypeFromMountId(selectedMount.weaponId);
 
   if (ammoConsumed > 0) {
     const ammoResult = eligibility.usableAmmo
@@ -286,7 +284,7 @@ export function resolveMissileClusterDamage(input: {
   readonly damage: number;
   readonly diceRoller: DiceRoller;
 }): number | undefined {
-  if (isStreakMissile(input.weaponId, input.weaponName)) return undefined;
+  if (isStreakLauncher(input.weaponId, input.weaponName)) return undefined;
 
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
   if (rackSize === undefined) return undefined;
@@ -296,7 +294,11 @@ export function resolveMissileClusterDamage(input: {
     rackSize,
     countClusterHits(
       rollClusterParts(rackSize, () => input.diceRoller().total),
-      input.clusterModifier ?? missileHitModifier(input.weaponId, {}),
+      input.clusterModifier ??
+        missileHitModifier(
+          weaponTypeText(input.weaponId, input.weaponName),
+          {},
+        ),
     ),
   );
 }

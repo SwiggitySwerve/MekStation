@@ -207,6 +207,16 @@ const recordedGameUnitSchema = gameUnitSchema
             'Condition must match the recorded construction and its limits',
         });
     }
+    const places = [
+      ...(condition.destroyedLocations ?? []),
+      ...(condition.criticalHits ?? []).map((hit) => hit.location),
+    ];
+    if (places.some((place) => !Object.hasOwn(limits.structure, place)))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['campaignCondition'],
+        message: 'Carried damage must name a location of the construction',
+      });
   });
 
 export const recordedGameCreatedSchema = COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS[

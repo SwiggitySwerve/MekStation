@@ -80,12 +80,6 @@ The system SHALL provide appearance customization options.
 - **THEN** options are: Full, Reduced, None
 - **AND** selection controls transition and animation behavior
 
-#### Scenario: Compact mode
-
-- **WHEN** user enables compact mode
-- **THEN** spacing and padding are reduced throughout the app
-- **AND** more information fits on screen
-
 ### Requirement: Customizer Settings
 
 The system SHALL provide customizer-specific settings.
@@ -97,25 +91,16 @@ The system SHALL provide customizer-specific settings.
 - **AND** clicking a variant selects it
 - **AND** selection applies immediately to the armor tab
 
-#### Scenario: UAT design selector toggle
-
-- **WHEN** UAT selector is enabled
-- **THEN** design variant dropdown is shown in armor tab
-- **AND** this is for testing purposes only
-
 ### Requirement: UI Behavior Settings
 
 The system SHALL provide UI behavior preferences.
-
-#### Scenario: Sidebar default state
-
-- **WHEN** user sets sidebar default collapsed
-- **THEN** sidebar starts collapsed on fresh page loads
 
 #### Scenario: Confirm on close
 
 - **WHEN** confirm on close is enabled
 - **THEN** closing tabs with unsaved changes shows confirmation
+- **WHEN** it is disabled
+- **THEN** closing a tab discards its unsaved changes
 
 #### Scenario: Tooltips toggle
 
@@ -129,7 +114,8 @@ The system SHALL provide accessibility options.
 #### Scenario: High contrast
 
 - **WHEN** high contrast is enabled
-- **THEN** contrast ratios are increased throughout app
+- **THEN** neutral text and borders gain contrast throughout app
+- **AND** colour coding keeps its colours
 
 #### Scenario: Reduce motion
 
@@ -222,11 +208,8 @@ The system SHALL provide a GlobalStyleProvider component that connects settings 
 | accentColor              | AccentColor         | 'amber'      | Primary accent color                       |
 | fontSize                 | FontSize            | 'medium'     | Base font size                             |
 | animationLevel           | AnimationLevel      | 'full'       | Animation amount                           |
-| compactMode              | boolean             | false        | Reduce spacing                             |
 | uiTheme                  | UITheme             | 'gunmetal'   | Global UI theme (independent of armor diagram) |
 | armorDiagramVariant      | ArmorDiagramVariant | 'clean-tech' | Diagram design (independent customizer setting) |
-| showArmorDiagramSelector | boolean             | true         | Show UAT selector                          |
-| sidebarDefaultCollapsed  | boolean             | false        | Start collapsed                            |
 | confirmOnClose           | boolean             | true         | Confirm unsaved                            |
 | showTooltips             | boolean             | true         | Enable tooltips                            |
 | highContrast             | boolean             | false        | Increase contrast                          |
@@ -239,10 +222,10 @@ its own exact localStorage key:
 
 | Store                         | Settings scope                                                     | localStorage key                    |
 | ----------------------------- | ------------------------------------------------------------------ | ----------------------------------- |
-| `useAppearanceStore`          | `accentColor`, `fontSize`, `animationLevel`, `compactMode`, `uiTheme` | `mekstation-appearance`             |
+| `useAppearanceStore`          | `accentColor`, `fontSize`, `animationLevel`, `uiTheme` | `mekstation-appearance`             |
 | `useAccessibilityStore`       | `highContrast`, `reduceMotion`                                    | `mekstation-accessibility`          |
-| `useCustomizerSettingsStore`  | `armorDiagramMode`, `armorDiagramVariant`, `showArmorDiagramSelector` | `mekstation-customizer-settings`    |
-| `useUIBehaviorStore`          | `sidebarDefaultCollapsed`, `confirmOnClose`, `showTooltips`       | `mekstation-ui-behavior`            |
+| `useCustomizerSettingsStore`  | `armorDiagramMode`, `armorDiagramVariant` | `mekstation-customizer-settings`    |
+| `useUIBehaviorStore`          | `confirmOnClose`, `showTooltips`       | `mekstation-ui-behavior`            |
 
 ## Component Reference
 

@@ -13,6 +13,7 @@ import {
   canWeaponFireIndirectly,
   indirectTrajectoryBlockedReason,
 } from '@/utils/gameplay/attackLegality';
+import { isMultiMissileLauncher } from '@/utils/gameplay/mmlRounds';
 import {
   prepareWeaponSight,
   type IWeaponSightInput,
@@ -23,6 +24,7 @@ import { appendWeaponAttackInvalidEvent } from './weaponAttackContext';
 interface IRunnerShotSightInput extends Omit<IWeaponSightInput, 'grid'> {
   readonly grid: IHexGrid | undefined;
   readonly weaponId: string;
+  readonly weaponName?: string;
   readonly location?: string;
   readonly fireMode?: WeaponFireMode;
 }
@@ -40,7 +42,7 @@ interface IRunnerShotSight {
 export function evaluateRunnerShotSight(
   options: IRunnerShotSightInput,
 ): IRunnerShotSight {
-  const { grid, weaponId } = options;
+  const { grid, weaponId, weaponName } = options;
   if (!grid) {
     return { permitted: true, indirectFireResolution: null };
   }
@@ -54,7 +56,12 @@ export function evaluateRunnerShotSight(
     const invalidTrajectory = indirectTrajectoryBlockedReason(
       options.currentState.units[options.unitId],
       options.currentState.units[options.targetId],
-      { weaponId, mode: options.fireMode, location: options.location },
+      {
+        weaponId,
+        weaponName,
+        mode: options.fireMode,
+        location: options.location,
+      },
       true,
     );
     return {
@@ -71,8 +78,9 @@ export function evaluateRunnerShotSight(
   // still receive the normal capability and eligibility diagnostics.
   // MegaMek 48fcb2f64, ComputeToHit.java:412-477, ComputeToHitIsImpossible.java:532-535.
   if (
-    options.fireMode !== undefined &&
-    !canWeaponFireIndirectly(weaponId, options.fireMode)
+    (options.fireMode !== undefined ||
+      isMultiMissileLauncher(weaponId, weaponName)) &&
+    !canWeaponFireIndirectly(weaponId, options.fireMode, weaponName)
   ) {
     return {
       permitted: false,
@@ -82,7 +90,7 @@ export function evaluateRunnerShotSight(
     };
   }
 
-  const indirectEvaluation = indirectForWeapon(weaponId);
+  const indirectEvaluation = indirectForWeapon(weaponId, weaponName);
   const indirectFireResolution = indirectEvaluation.resolution;
 
   if (indirectFireResolution.permitted && indirectFireResolution.isIndirect) {

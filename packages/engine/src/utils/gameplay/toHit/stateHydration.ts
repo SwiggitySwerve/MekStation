@@ -1,7 +1,5 @@
 import type {
-  IActuatorDamage,
   IAttackerState,
-  IComponentDamageState,
   ISecondaryTarget,
   ITargetState,
   IUnitGameState,
@@ -9,15 +7,13 @@ import type {
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { armDamageByWeapon } from '../armDamage';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
-import {
-  effectiveSensorHits,
-  isProtoMechSensorUnit,
-} from '../protomech/sensorRestrictions';
+import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { unitSensorHits } from '../sensorDamage';
 import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   deriveVehicleToHitContext,
@@ -29,6 +25,7 @@ interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly id: string;
   readonly name: string;
   readonly category?: string;
+  readonly location?: string;
 }
 
 /**
@@ -68,25 +65,6 @@ function hasRepresentedTripleCoreProcessorAimedShotCapability(
     hasSPA(abilities, 'triple_core_processor') &&
     (hasSPA(abilities, 'vdni') || hasSPA(abilities, 'bvdni'))
   );
-}
-
-export function buildWeaponAttackActuatorDamage(
-  componentDamage: IComponentDamageState | undefined,
-): IActuatorDamage | undefined {
-  const actuators = componentDamage?.actuators;
-  if (!actuators) return undefined;
-
-  const actuatorDamage: IActuatorDamage = {
-    shoulderDestroyed: actuators[ActuatorType.SHOULDER] ?? false,
-    upperArmDestroyed: actuators[ActuatorType.UPPER_ARM] ?? false,
-    lowerArmDestroyed: actuators[ActuatorType.LOWER_ARM] ?? false,
-  };
-
-  return actuatorDamage.shoulderDestroyed ||
-    actuatorDamage.upperArmDestroyed ||
-    actuatorDamage.lowerArmDestroyed
-    ? actuatorDamage
-    : undefined;
 }
 
 /** Keep crew injuries before any modifiers calculated for this particular
@@ -129,11 +107,10 @@ export function buildWeaponAttackAttackerToHitState(
       !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
         ? unit.pilotWounds
         : undefined,
-    // ProtoMech head sensors: destroyed Head counts as 2, capped at 2.
-    sensorHits: isProtoMechSensorUnit(unit)
-      ? effectiveSensorHits(unit)
-      : unit.componentDamage?.sensorHits,
-    actuatorDamage: buildWeaponAttackActuatorDamage(unit.componentDamage),
+    sensorHits: unitSensorHits(unit),
+    cockpitType: unit.cockpitType,
+    hasIndustrialStructure: unit.hasIndustrialStructure,
+    armDamageByWeapon: armDamageByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
       hasRepresentedTripleCoreProcessorAimedShotCapability(
@@ -191,6 +168,8 @@ export function buildWeaponAttackTargetToHitState(
     immobile: isRepresentedTargetImmobile(unit),
     partialCover,
     hullDown: unit.hullDown ?? false,
+    ...(unit.isStuck && { stuck: true }),
+    ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
     unitQuirks: unit.unitQuirks,
     weaponQuirks: unit.weaponQuirks,
     abilities: unit.abilities,

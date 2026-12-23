@@ -327,6 +327,12 @@ describe('missile classification reaches the existing specialist to-hit rule', (
       const attack = buildWeaponAttack(weapon.id, [weapon]);
       if (!attack) throw new Error('Catalog weapon missing from attack');
       expect(attack.category).toBe(WeaponCategory.MISSILE);
+      // MRMs are harder to hit with, prototype Streaks easier.
+      const own = /^(?:ba)?mrm/.test(id)
+        ? 1
+        : /streaksrm\dprototype/.test(id)
+          ? -1
+          : 0;
       const targetUnit = createMinimalUnitState('target', GameSide.Opponent, {
         q: 1,
         r: 0,
@@ -361,14 +367,14 @@ describe('missile classification reaches the existing specialist to-hit rule', (
           result.modifiers.find((value) => value.name === 'Gunnery Specialist')
             ?.value,
         ).toBe(modifier);
-        expect(result.finalToHit).toBe(4 + modifier);
+        expect(result.finalToHit).toBe(4 + own + modifier);
         const ordinary = calculateToHit({
           attacker: { ...attacker, abilities: [] },
           target,
           rangeBracket: RangeBracket.Short,
           range: 1,
         });
-        expect(ordinary.finalToHit).toBe(4);
+        expect(ordinary.finalToHit).toBe(4 + own);
         expect(JSON.stringify(unit)).toBe(unitBefore);
       }
       expect(JSON.stringify(weapon)).toBe(before);

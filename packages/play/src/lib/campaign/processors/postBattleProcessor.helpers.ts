@@ -1,8 +1,13 @@
 ﻿import type { ICampaign, IContract, IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+import type {
+  IDestroyedComponent,
+  IUnitCombatState,
+  IUnitMaxState,
+} from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';
@@ -17,6 +22,11 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import {
+  getFrontCombatLocation,
+  isRearCombatLocation,
+  structureForConstruction,
+} from '@/types/gameplay/CombatLocationHelpers';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
@@ -228,9 +238,85 @@ function finiteLocations(
   return finite;
 }
 
+/** Engine, gyro and cockpit systems are one part each, wherever they are hit. */
+const WHOLE_UNIT_PARTS: ReadonlySet<string> = new Set([
+  'cockpit',
+  'engine',
+  'gyro',
+  'life_support',
+  'sensor',
+]);
+
+/** Hits with the same key damage the same part, so one repair covers them. */
+function damagedPart(hit: CarriedCriticalHit): string {
+  if (hit.weaponId) return `weapon ${hit.weaponId}`;
+  if (WHOLE_UNIT_PARTS.has(hit.componentType)) return hit.componentType;
+  return `${hit.location} ${hit.slotIndex} ${hit.componentName}`;
+}
+
+/** The recorded parts plus this battle's hits, one entry for each part. */
+function withNewHits(
+  components: readonly IDestroyedComponent[],
+  hits: readonly CarriedCriticalHit[],
+  matchId: string,
+): IDestroyedComponent[] {
+  const next = [...components];
+  for (const hit of hits) {
+    const part = damagedPart(hit);
+    const index = next.findIndex(
+      ({ hits: taken }) => taken?.[0] && damagedPart(taken[0]) === part,
+    );
+    if (index < 0)
+      next.push({
+        location: hit.location,
+        slot: hit.slotIndex,
+        componentType: hit.componentType,
+        name: hit.componentName,
+        destroyedAt: matchId,
+        hits: [hit],
+      });
+    else
+      next[index] = {
+        ...next[index],
+        hits: [...(next[index].hits ?? []), hit],
+      };
+  }
+  return next;
+}
+
 /**
- * Merge a single delta into the persisted combat state for the unit.
- * Always returns a fresh state object — never mutates inputs.
+ * What is left once this battle's loss comes off the record. The loss is what
+ * the unit started the battle with less what it ended with, so damage the
+ * battle never knew about, or a repair made while it ran, is kept. A place
+ * with no recorded start or no record takes the value the battle ended with.
+ */
+function lessBattleLoss(
+  recorded: Readonly<Record<string, number>>,
+  started: Readonly<Record<string, number>> | undefined,
+  ended: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const next = { ...recorded };
+  for (const [place, end] of Object.entries(ended)) {
+    const start = started?.[place];
+    const now = recorded[place];
+    next[place] = Math.max(
+      0,
+      start === undefined || !Number.isFinite(now)
+        ? end
+        : now - Math.max(0, start - end),
+    );
+  }
+  return next;
+}
+
+/**
+ * Merge a single delta into the persisted combat state for the unit: the one
+ * owner of "battle result to campaign record", the counterpart of
+ * `battleCondition`. Always returns a fresh state object and never mutates
+ * its inputs.
+ *
+ * A battle recorded before openings carried a condition started every unit
+ * whole, so its loss is measured from `maxState`.
  *
  * `lostOnField` marks a unit left behind as a wreck the player does not
  * recover (see `isLostOnField`); it is no longer combat ready.
@@ -244,16 +330,17 @@ export function applyUnitDelta(
   nowIso: string,
   lostOnField = false,
   onSkippedLocation?: (skip: ISkippedNonFiniteLocation) => void,
+  maxState?: IUnitMaxState,
 ): IUnitCombatState {
   const armorRemaining = finiteLocations(
     delta.armorRemaining,
     'armor',
     onSkippedLocation,
   );
-  const internalsRemaining = finiteLocations(
-    delta.internalsRemaining,
-    'structure',
-    onSkippedLocation,
+  const structureOf = (values: Readonly<Record<string, number>>) =>
+    structureForConstruction(values, maxState?.maxStructurePerLocation);
+  const internalsRemaining = structureOf(
+    finiteLocations(delta.internalsRemaining, 'structure', onSkippedLocation),
   );
   const base: IUnitCombatState =
     existing ??
@@ -263,39 +350,34 @@ export function applyUnitDelta(
       structurePerLocation: internalsRemaining,
       ammoPerBin: delta.ammoRemaining,
     });
-
-  // Armor: take the delta's snapshot directly (clamped ≥ 0). The delta
-  // is the *remaining* armor at end of battle, so it already reflects
-  // damage dealt during this match.
-  const nextArmor: Record<string, number> = { ...base.currentArmorPerLocation };
-  for (const [loc, value] of Object.entries(armorRemaining)) {
-    nextArmor[loc] = Math.max(0, value);
-  }
-
-  const nextStructure: Record<string, number> = {
-    ...base.currentStructurePerLocation,
+  const opening = delta.openingCondition;
+  // A new record already is this battle's result; nothing comes off it.
+  const started = existing && {
+    armor: opening?.armor ?? maxState?.maxArmorPerLocation,
+    structure: opening?.structure ?? maxState?.maxStructurePerLocation,
+    ammo: opening?.ammo ?? maxState?.maxAmmoPerBin,
   };
-  for (const [loc, value] of Object.entries(internalsRemaining)) {
-    nextStructure[loc] = Math.max(0, value);
-  }
 
-  const nextAmmo: Record<string, number> = { ...base.ammoRemaining };
-  for (const [bin, value] of Object.entries(delta.ammoRemaining)) {
-    nextAmmo[bin] = Math.max(0, value);
-  }
+  const lostBefore = new Set(opening?.destroyedLocations);
+  const lostNow = delta.destroyedLocations
+    .map((location) =>
+      isRearCombatLocation(location)
+        ? getFrontCombatLocation(location)
+        : location,
+    )
+    .filter((location) => !lostBefore.has(location));
 
-  // Destroyed locations: union of existing + delta.
-  const destroyedLocations = Array.from(
-    new Set<string>([...base.destroyedLocations, ...delta.destroyedLocations]),
-  );
-
-  // Destroyed components: append new ones with this matchId stamped,
-  // dedupe by name (we don't have slot info on the delta — Wave 5 will
-  // enrich). The dedup key is `${name}` — replays of the same outcome
-  // re-stamp the same name and the Set collapses them.
-  const seenNames = new Set(base.destroyedComponents.map((c) => c.name));
-  const newComponents = delta.destroyedComponents
-    .filter((name) => !seenNames.has(name))
+  // Parts the battle named without placing: older outcomes, and equipment
+  // lost with a damage report. The name is their only identity.
+  const hits = delta.criticalHits ?? [];
+  const placed = new Set([
+    ...base.destroyedComponents.map((component) => component.name),
+    ...[...(opening?.criticalHits ?? []), ...hits].map(
+      (hit) => hit.componentName,
+    ),
+  ]);
+  const namedOnly = delta.destroyedComponents
+    .filter((name) => !placed.has(name))
     .map((name) => ({
       location: 'unknown' as const,
       slot: -1,
@@ -306,12 +388,29 @@ export function applyUnitDelta(
 
   return {
     unitId: delta.unitId,
-    currentArmorPerLocation: nextArmor,
-    currentStructurePerLocation: nextStructure,
-    destroyedLocations,
-    destroyedComponents: [...base.destroyedComponents, ...newComponents],
+    currentArmorPerLocation: lessBattleLoss(
+      base.currentArmorPerLocation,
+      started?.armor,
+      armorRemaining,
+    ),
+    currentStructurePerLocation: lessBattleLoss(
+      structureOf(base.currentStructurePerLocation),
+      started?.structure,
+      internalsRemaining,
+    ),
+    destroyedLocations: Array.from(
+      new Set<string>([...base.destroyedLocations, ...lostNow]),
+    ),
+    destroyedComponents: [
+      ...withNewHits(base.destroyedComponents, hits, matchId),
+      ...namedOnly,
+    ],
     heatEnd: delta.heatEnd,
-    ammoRemaining: nextAmmo,
+    ammoRemaining: lessBattleLoss(
+      base.ammoRemaining,
+      started?.ammo,
+      delta.ammoRemaining,
+    ),
     combatReady:
       base.combatReady &&
       delta.finalStatus !== UnitFinalStatus.Destroyed &&

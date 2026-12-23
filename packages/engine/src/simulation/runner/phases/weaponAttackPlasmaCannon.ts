@@ -4,13 +4,6 @@ import type { IWeapon } from '../../ai/types';
 
 import { appendAttackResolvedEvent } from './utils';
 
-export function isPlasmaCannonWeapon(weapon: IWeapon): boolean {
-  const searchable = `${weapon.id} ${weapon.name}`.toLowerCase();
-  return (
-    searchable.includes('plasma-cannon') || /\bplasma cannon\b/.test(searchable)
-  );
-}
-
 const PLAYTEST_3_OPTIONAL_RULES = new Set([
   'playtest_3',
   'playtest-3',
@@ -27,16 +20,6 @@ function hasPlaytest3Rule(
       PLAYTEST_3_OPTIONAL_RULES.has(rule.toLowerCase()),
     ) ?? false
   );
-}
-
-function targetTracksPlasmaHeat(
-  unit: IGameState['units'][string] | undefined,
-): boolean {
-  if (!unit) return false;
-  const unitType = String(unit.unitType ?? 'BattleMech')
-    .toLowerCase()
-    .replace(/[\s_-]/g, '');
-  return unitType === 'battlemech';
 }
 
 function normalizeArmorType(value: string | undefined): string {
@@ -121,10 +104,6 @@ export function applyPlasmaCannonTargetHeat(options: {
   });
 
   const target = currentState.units[targetId];
-  if (!targetTracksPlasmaHeat(target)) {
-    return currentState;
-  }
-
   const rawHeat = d6Roller() + d6Roller();
   const amount = adjustPlasmaHeatForArmor({
     rawHeat,

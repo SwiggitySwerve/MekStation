@@ -1,4 +1,5 @@
 import {
+  criticalOutcome,
   formatCriticalEntry,
   formatDamageEntry,
   formatPilotHitEntry,
@@ -301,6 +302,7 @@ const HEAT_FROM: Partial<Record<IHeatPayload['source'], string>> = {
   firing: ' from firing',
   weapons: ' from firing',
   engine_hit: ' from engine damage',
+  stealth_armor: ' from stealth armor',
   environment: ' from surroundings',
   external: ' from an attack',
 };
@@ -355,7 +357,10 @@ function formatComponentDestroyed(event: IGameEvent): IEventFormatParts {
   const location = payload.location
     ? ' in ' + humanLocation(payload.location)
     : '';
-  return { unitId: payload.unitId, text: component + ' destroyed' + location };
+  return {
+    unitId: payload.unitId,
+    text: `${component} ${criticalOutcome({ ...payload, destroyed: true })}${location}`,
+  };
 }
 
 function formatUnitDestroyed(

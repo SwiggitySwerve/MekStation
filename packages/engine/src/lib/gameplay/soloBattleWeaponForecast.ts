@@ -13,6 +13,7 @@ import type {
 import { RangeBracket } from '@/types/gameplay';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
+import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
@@ -92,7 +93,7 @@ export function weaponOptions(
           targetHex: target.position,
         })
       : undefined;
-  return adapted.weapons.map((weapon) => {
+  return weaponsWithArrays(adapted.weapons, attacker).map((weapon) => {
     const base = {
       id: weapon.id,
       name: weapon.name,

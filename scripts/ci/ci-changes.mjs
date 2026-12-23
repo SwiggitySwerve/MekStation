@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // Decides which PR Checks gates a change needs, each 'true' or 'false'. Detect
-// Changes passes them to the jobs a PR may not need at all; Static Checks, the
-// unit shards and the E2E shards run it themselves to gate their steps.
+// Changes passes them to the jobs a PR may not need at all; Static Checks and
+// the E2E shards run it themselves to gate their steps.
 //
+// - engine, play, server, web: whose tests to run. A change runs the tests of
+//   its own package and of every package that may import it.
+// - suites: corpus, combat or miniatures, which share one job.
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
 // - compilers: the root package.json, package-lock.json or any tsconfig*.json.
@@ -16,6 +19,9 @@
 // (pushes to main, the nightly schedule and manual runs check everything),
 // when the diff cannot be read, or when a change touches a file that can
 // change every check (dependencies, compiler and test config, CI itself).
+//
+// `tests` is no gate: it is the switch below, the same for every change, and
+// failing open never turns it on.
 //
 // Usage: node scripts/ci/ci-changes.mjs [--no-annotations] [<base> [<head>]]
 //        node scripts/ci/ci-changes.mjs --write-packaging-server-inputs
@@ -50,7 +56,23 @@ import {
   selectModelFiles,
 } from './miniature-model-tests.mjs';
 
+const require = createRequire(import.meta.url);
+const {
+  TEST_PACKAGES,
+  testPackageOf,
+} = require('../../config/jest/test-packages.js');
+const packageMap = require('../qc/boundaries/packages.json');
+
+/**
+ * The one switch for tests in PR Checks. Off during the repository split
+ * (owner, 2026-12-23: "skip tests altogether for now"); only a manual run then
+ * runs them. docs/ci/tests.md says how to turn them on again.
+ */
+export const TESTS_ON = false;
+
 export const GATES = [
+  ...TEST_PACKAGES,
+  'suites',
   'code',
   'combat',
   'compilers',
@@ -128,6 +150,41 @@ const PACKAGING = [
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
 ];
+
+// Files outside the packages that no engine, play or server test reads, apart
+// from a few that check the repository itself; main runs those. Any other file
+// outside the packages, `public/data` and `config` first, runs every package.
+const WEB_TESTS_ONLY = [
+  /^docs\/(?!data\/)/,
+  /^e2e\/(?!flows\/|helpers\/|scenario-packs\/)/,
+  /^desktop\/(?!electron\/)/,
+  /^(openspec|playtest|tools|\.github|\.husky|\.storybook)\//,
+  /^scripts\/(e2e|miniatures|playwright)\//,
+  /^public\/(miniatures|miniature-mounts)\//,
+  /^[^/]+\.md$/,
+];
+const TEST_FILE = /\.(test|spec)\.[jt]sx?$/;
+
+/** The package a source file is in, by its longest listed path. */
+function sourcePackageOf(file) {
+  for (let at = file; at !== '.'; at = path.posix.dirname(at))
+    if (packageMap.paths[at]) return packageMap.paths[at];
+  return undefined;
+}
+
+/** The packages whose tests a change to `file` can break. */
+function testPackagesFor(file) {
+  if (TEST_FILE.test(file)) return [testPackageOf(file)];
+  const changed = sourcePackageOf(file);
+  if (changed)
+    return TEST_PACKAGES.filter(
+      (name) =>
+        name === changed || packageMap.mayImport[name].includes(changed),
+    );
+  return WEB_TESTS_ONLY.some((rule) => rule.test(file))
+    ? ['web']
+    : TEST_PACKAGES;
+}
 
 const E2E = [/^e2e\//, /^playwright\.config\.[^/]+$/];
 
@@ -207,7 +264,7 @@ export const CLOSURE_GATES = {
   },
   // Miniature model tests: the pr part of the Jest files that read model bytes
   // (they import modelFiles.test-support). Git holds only the two pack
-  // manifests, so unit shard 8 fetches the pack and runs that part with the
+  // manifests, so their job fetches the pack and runs that part with the
   // pack required (scripts/ci/miniature-model-tests.mjs). Nightly Validation
   // runs the gallery part, so a change only that part can exercise leaves the
   // gate off.
@@ -263,9 +320,7 @@ export const CLOSURE_GATES = {
 };
 
 function jestSuites(root) {
-  return createRequire(import.meta.url)(
-    path.join(root, 'config', 'jest', 'corpus-suites.js'),
-  );
+  return require(path.join(root, 'config', 'jest', 'corpus-suites.js'));
 }
 
 function listFiles(root, dir, pattern) {
@@ -409,7 +464,11 @@ export function decide(root, changed) {
   }
   const code = changed.some((file) => matchesAny(file, CODE));
   const serverInputs = readPackagingServerInputs(root);
+  const packages = new Set(changed.flatMap(testPackagesFor));
   const gates = {
+    ...Object.fromEntries(
+      TEST_PACKAGES.map((name) => [name, packages.has(name)]),
+    ),
     code,
     compilers,
     desktop: code && changed.some((file) => matchesAny(file, DESKTOP)),
@@ -426,6 +485,7 @@ export function decide(root, changed) {
       (file) => closure.has(file) || matchesAny(file, gate.data),
     );
   }
+  gates.suites = gates.corpus || gates.combat || gates.miniatures;
   gates.storybook ||= changed.some(
     (file) => !matchesAny(file, STORYBOOK_MAPPED),
   );
@@ -440,6 +500,11 @@ function changedFiles(root, base, head) {
   )
     .split('\n')
     .filter(Boolean);
+}
+
+/** Whether this run runs tests at all. */
+export function testsRun(env) {
+  return TESTS_ON || env.GITHUB_EVENT_NAME === 'workflow_dispatch';
 }
 
 export function detect(root, env, base = 'HEAD^1', head = 'HEAD') {
@@ -541,6 +606,7 @@ if (
   const lines = GATES.map(
     (gate) => `${gate}=${gates[gate] ? 'true' : 'false'}`,
   );
+  lines.push(`tests=${testsRun(process.env)}`);
   lines.push(`data-specs=${JSON.stringify(dataSpecs)}`);
   console.log(`ci-changes: ${reason}`);
   for (const line of lines) console.log(`  ${line}`);

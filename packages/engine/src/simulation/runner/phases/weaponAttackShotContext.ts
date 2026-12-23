@@ -46,11 +46,11 @@ import {
   weaponAttackRangeInvalidReason,
 } from './weaponAttackContext';
 import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
+import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 import {
   getSelectedFiringMode,
   isSemiGuidedAmmoSelectedForWeapon,
   isWeaponJammed,
-  selectedModeToHitModifier,
 } from './weaponAttackFiringModes';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
@@ -122,7 +122,7 @@ export function buildWeaponAttackShotContext(options: {
     return undefined;
   }
 
-  const attackerState = buildWeaponAttackAttackerToHitState(
+  const hydratedAttacker = buildWeaponAttackAttackerToHitState(
     options.attackerNow,
     options.attackerNow.gunnery ?? DEFAULT_GUNNERY,
     options.baseWeapon,
@@ -149,6 +149,12 @@ export function buildWeaponAttackShotContext(options: {
       applyLocalCalledShotAbilityReduction: false,
     },
   );
+  const attackerState = isClusterSlugMode(
+    options.baseWeapon,
+    options.selectedMode,
+  )
+    ? { ...hydratedAttacker, firesClusterRound: true }
+    : hydratedAttacker;
   const fireMode = requestedWeaponFireMode(
     options.weaponId,
     options.attackEvent.payload,
@@ -165,6 +171,7 @@ export function buildWeaponAttackShotContext(options: {
     unitId: options.unitId,
     targetId: options.targetId,
     weaponId: options.weaponId,
+    weaponName: options.baseWeapon.name,
     attackerPosition: options.attackerNow.position,
     targetPosition: options.targetNow.position,
     optionalRules: options.optionalRules,
@@ -208,7 +215,11 @@ export function buildWeaponAttackShotContext(options: {
   );
   const c3State =
     isIndirectFire ||
-    resolveWeaponFireMode(options.weaponId, fireMode) === 'Indirect'
+    resolveWeaponFireMode(
+      options.weaponId,
+      fireMode,
+      options.baseWeapon.name,
+    ) === 'Indirect'
       ? undefined
       : hydrateC3StateForAttack(options.currentState, options.manifestsByUnit);
   const toHitCalc = calculateWeaponAttackToHit({
@@ -257,10 +268,6 @@ export function buildWeaponAttackShotContext(options: {
     weapon: options.baseWeapon,
   });
   const iNarcHaywireModifier = iNarcHaywireToHitModifier(options.attackerNow);
-  const modeToHitModifier = selectedModeToHitModifier(
-    options.baseWeapon,
-    options.selectedMode,
-  );
   const firingArc = calculateFiringArc(
     options.attackerNow.position,
     options.targetNow.position,
@@ -269,7 +276,6 @@ export function buildWeaponAttackShotContext(options: {
   const declaredAttack = buildWeaponAttackModifierPayload({
     toHitCalc,
     indirectFirePenalty,
-    modeToHitModifier,
     iNarcHomingModifier,
     iNarcHaywireModifier,
     grid: options.grid,

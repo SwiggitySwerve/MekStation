@@ -61,8 +61,8 @@ export function getRecentPromotionModifier(
   if (!now || !promotionDate) return 0;
 
   const monthsDiff =
-    (now.getFullYear() - promotionDate.getFullYear()) * 12 +
-    (now.getMonth() - promotionDate.getMonth());
+    (now.getUTCFullYear() - promotionDate.getUTCFullYear()) * 12 +
+    (now.getUTCMonth() - promotionDate.getUTCMonth());
 
   return monthsDiff < MONTHS_FOR_RECENT_PROMOTION
     ? RECENT_PROMOTION_MODIFIER

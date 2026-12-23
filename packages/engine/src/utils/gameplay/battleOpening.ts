@@ -17,7 +17,7 @@ import {
   isVerifiedOpening,
 } from '@/lib/events/replay/RecordedBattleOpening';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
-import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   HISTORICAL_RANGED_RULES,
   STANDALONE_HOUSE_RULES,
@@ -130,8 +130,8 @@ export function isPublicHistoryFor(
       if (event.type !== GameEventType.GameCreated) return true;
       const opening = readBattleOpening(event.payload as IGameCreatedPayload);
       if (!opening.config?.houseRules) return !binding;
-      // Ordinary submissions cannot establish campaign authority or supply
-      // private starting conditions. Those use the verified campaign store.
+      // Only a campaign's own launch may say its units start damaged, and
+      // only for the player's side: the campaign keeps no opponent records.
       return (
         event === events[0] &&
         invalidBattleEventIndex(matchId, events, false) === -1 &&
@@ -140,7 +140,11 @@ export function isPublicHistoryFor(
           opening.config.houseRules,
           binding?.houseRules ?? STANDALONE_HOUSE_RULES,
         ) &&
-        !opening.units.some((unit) => Object.hasOwn(unit, 'campaignCondition'))
+        !opening.units.some(
+          (unit) =>
+            Object.hasOwn(unit, 'campaignCondition') &&
+            !(binding && unit.side === GameSide.Player),
+        )
       );
     });
   } catch {

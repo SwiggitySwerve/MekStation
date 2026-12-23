@@ -17,13 +17,14 @@
  * and the gaps are recorded rather than inherited silently.
  *
  * The focus trap itself is NOT re-implemented: `trapFocus` already exists
- * in `src/utils/accessibility.ts`. ModalOverlay duplicates it inline; a
+ * in `src/utils/accessibility.ts`, reached through `useDialogFocus`, which
+ * the co-op session dialogs share. ModalOverlay duplicates it inline; a
  * third copy is how the three drift apart.
  */
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId, useRef } from 'react';
 
-import { trapFocus } from '@/utils/accessibility';
+import { useDialogFocus } from './useDialogFocus';
 
 export interface VetoConfirmationDialogProps {
   /** Human-readable description of the proposal being rejected. */
@@ -53,44 +54,15 @@ export function VetoConfirmationDialog({
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
-    // Plain locals, not refs. The effect runs once, so the closure already
-    // carries these to cleanup - and reading `someRef.current` inside a
-    // cleanup is the unreliable pattern the hooks lint warns about, since
-    // the ref can point somewhere else by the time cleanup runs.
-    const opener = document.activeElement;
-    const fallback = fallbackFocusRef;
-    const dialog = dialogRef.current;
-    // Focus the confirm control rather than the dialog container: the
-    // keyboard user lands on the action, and Shift+Tab from there reaches
-    // Cancel, so both answers are one key away.
-    confirmRef.current?.focus();
-    const release = dialog ? trapFocus(dialog) : null;
-
-    // Escape lives on the document, matching the two shipped modals: the
-    // dialog body is not focusable, so a container-scoped listener would
-    // miss the key whenever focus sat on a button inside.
-    const handleKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', handleKey);
-
-    return () => {
-      release?.();
-      document.removeEventListener('keydown', handleKey);
-      // Restore focus. The opener is preferred; when it has left the
-      // document - the usual case after a decision commits and its row
-      // disappears - fall back to the surface, which is made
-      // programmatically focusable for exactly this.
-      if (opener instanceof HTMLElement && document.contains(opener)) {
-        opener.focus();
-        return;
-      }
-      fallback.current?.focus();
-    };
-    // Mount/unmount only: re-running this would re-steal focus mid-dialog.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Focus starts on the confirm control rather than the dialog container:
+  // the keyboard user lands on the action, and Shift+Tab from there reaches
+  // Cancel, so both answers are one key away.
+  useDialogFocus({
+    dialogRef,
+    initialRef: confirmRef,
+    fallbackRef: fallbackFocusRef,
+    onCancel,
+  });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">

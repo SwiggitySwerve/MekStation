@@ -15,6 +15,7 @@ import { ticketsFilledFromStores } from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
 import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const REPAIR_BAY_LOADING = {
   title: 'Repair Bay',
@@ -27,6 +28,7 @@ export default function RepairBayPage(): React.ReactElement {
   const { query } = shell;
   const { unit } = query;
   const loadStatus = CampaignShell.useCampaignLoadStatus();
+  const units = useCampaignRosterStore((state) => state.units);
   // Local re-render tick — bumped after a reorder so the page re-reads the
   // freshly re-projected inventory off the campaign store.
   const [, setReorderTick] = useState(0);
@@ -61,6 +63,7 @@ export default function RepairBayPage(): React.ReactElement {
       {saveError ?? (
         <RepairBay
           repairBay={repairBay}
+          units={units}
           inStores={ticketsFilledFromStores(
             campaign.repairQueue,
             campaign.partsInventory,

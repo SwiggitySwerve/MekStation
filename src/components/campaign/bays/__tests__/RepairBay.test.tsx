@@ -10,12 +10,21 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { SAMPLE_REPAIR_BAY } from '../__fixtures__/bayFixtures';
+import {
+  SAMPLE_REPAIR_BAY,
+  SAMPLE_ROSTER_UNITS,
+} from '../__fixtures__/bayFixtures';
 import { RepairBay } from '../RepairBay';
 
 describe('RepairBay', () => {
   it('groups tickets by unit', () => {
-    render(<RepairBay repairBay={SAMPLE_REPAIR_BAY} onReorder={() => {}} />);
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+      />,
+    );
     expect(
       screen.getByTestId('repair-unit-group-unit-atlas'),
     ).toBeInTheDocument();
@@ -25,26 +34,60 @@ describe('RepairBay', () => {
   });
 
   it('shows kind, location, expected hours, parts-ready and status per ticket', () => {
-    render(<RepairBay repairBay={SAMPLE_REPAIR_BAY} onReorder={() => {}} />);
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+      />,
+    );
     // ticket-1: armor / CT / 6h / parts ready / queued
     const row = screen.getByTestId('repair-ticket-ticket-1');
-    expect(row).toHaveTextContent('armor');
+    expect(row).toHaveTextContent('Armor');
     expect(row).toHaveTextContent('CT');
     expect(
       screen.getByTestId('repair-ticket-hours-ticket-1'),
     ).toHaveTextContent('6h');
     expect(
       screen.getByTestId('repair-ticket-parts-ticket-1'),
-    ).toHaveTextContent('Parts ready');
-    expect(row).toHaveTextContent('queued');
+    ).toHaveTextContent('Parts Ready');
+    expect(row).toHaveTextContent('Queued');
     // ticket-2 needs parts.
     expect(
       screen.getByTestId('repair-ticket-parts-ticket-2'),
-    ).toHaveTextContent('Parts needed');
+    ).toHaveTextContent('Parts Needed');
+  });
+
+  it('names the unit and the location and rounds the hours', () => {
+    render(
+      <RepairBay
+        units={[{ unitId: 'unit-1798', unitName: 'Atlas AS7-D' }]}
+        repairBay={[
+          {
+            ...SAMPLE_REPAIR_BAY[0],
+            unitId: 'unit-1798',
+            location: 'center_torso',
+            expectedHours: 1.4000000000000001,
+          },
+        ]}
+        onReorder={() => {}}
+      />,
+    );
+    const group = screen.getByTestId('repair-unit-group-unit-1798');
+    expect(group).toHaveTextContent('Atlas AS7-D');
+    expect(group).toHaveTextContent('Center Torso');
+    expect(group).toHaveTextContent('1.4h');
+    expect(group).not.toHaveTextContent(/unit-1798|center_torso|1\.40/);
   });
 
   it('renders expected-hours and parts-ready as read-only text (no inputs)', () => {
-    render(<RepairBay repairBay={SAMPLE_REPAIR_BAY} onReorder={() => {}} />);
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+      />,
+    );
     const hours = screen.getByTestId('repair-ticket-hours-ticket-1');
     expect(hours.tagName).toBe('SPAN');
     const parts = screen.getByTestId('repair-ticket-parts-ticket-1');
@@ -53,7 +96,13 @@ describe('RepairBay', () => {
 
   it('priority reorder hands the new ticket order to onReorder', () => {
     const onReorder = jest.fn();
-    render(<RepairBay repairBay={SAMPLE_REPAIR_BAY} onReorder={onReorder} />);
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={onReorder}
+      />,
+    );
     // Move ticket-2 (index 1 in unit-atlas group) up one step.
     fireEvent.click(screen.getByTestId('repair-ticket-up-ticket-2'));
     expect(onReorder).toHaveBeenCalledTimes(1);
@@ -67,13 +116,19 @@ describe('RepairBay', () => {
   });
 
   it('disables the up control on the first ticket and down on the last', () => {
-    render(<RepairBay repairBay={SAMPLE_REPAIR_BAY} onReorder={() => {}} />);
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={SAMPLE_REPAIR_BAY}
+        onReorder={() => {}}
+      />,
+    );
     expect(screen.getByTestId('repair-ticket-up-ticket-1')).toBeDisabled();
     expect(screen.getByTestId('repair-ticket-down-ticket-3')).toBeDisabled();
   });
 
   it('shows an empty state — not an error — when there are no tickets', () => {
-    render(<RepairBay repairBay={[]} onReorder={() => {}} />);
+    render(<RepairBay units={[]} repairBay={[]} onReorder={() => {}} />);
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
     expect(screen.queryByTestId('bay-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('repair-bay-queue')).not.toBeInTheDocument();
@@ -82,6 +137,7 @@ describe('RepairBay', () => {
   it('orders the focused unit group first', () => {
     render(
       <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
         repairBay={SAMPLE_REPAIR_BAY}
         onReorder={() => {}}
         focusUnitId="unit-locust"

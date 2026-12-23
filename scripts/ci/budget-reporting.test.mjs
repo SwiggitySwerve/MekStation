@@ -10,29 +10,29 @@ import { readJestArtifacts } from './budget-report.mjs';
 import { projectTimingLimits, readWorkflow } from './budget-workflow.mjs';
 import { evaluateBudgetRaiseApproval } from './garden-approval.mjs';
 
-test('the reporter reads every unit shard Jest artifact, in shard order, whatever the count', () => {
+test('the reporter reads every Jest report of the test job artifacts, and no other artifact', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-jest-'));
   try {
-    // Four shards, as the PR matrix runs, written out of order, plus a name
-    // that is not a shard artifact.
-    for (const shard of [4, 2, 1, 3]) {
-      const dir = path.join(root, `ci-budget-jest-${shard}`);
-      fs.mkdirSync(dir);
+    for (const [artifact, project] of [
+      ['ci-budget-jest-web-2', 'unit'],
+      ['ci-budget-jest-engine-1', 'unit'],
+      ['ci-budget-jest-suites', 'corpus'],
+      ['ci-budget-web', 'unit'],
+    ]) {
+      fs.mkdirSync(path.join(root, artifact));
       fs.writeFileSync(
-        path.join(dir, `jest-results-unit-${shard}.json`),
-        JSON.stringify({ shard, project: 'unit' }),
+        path.join(root, artifact, `jest-results-${project}.json`),
+        JSON.stringify({ artifact }),
       );
     }
-    fs.writeFileSync(
-      path.join(root, 'ci-budget-jest-4', 'jest-results-corpus-4.json'),
-      JSON.stringify({ shard: 4, project: 'corpus' }),
-    );
-    fs.mkdirSync(path.join(root, 'ci-budget-jest-x'));
+    fs.writeFileSync(path.join(root, 'ci-budget-jest-web-2', 'log.txt'), 'x');
     assert.deepEqual(
-      readJestArtifacts(root).map(
-        ({ shard, project }) => `${project}-${shard}`,
-      ),
-      ['unit-1', 'unit-2', 'unit-3', 'unit-4', 'corpus-4'],
+      readJestArtifacts(root).map(({ artifact }) => artifact),
+      [
+        'ci-budget-jest-engine-1',
+        'ci-budget-jest-suites',
+        'ci-budget-jest-web-2',
+      ],
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

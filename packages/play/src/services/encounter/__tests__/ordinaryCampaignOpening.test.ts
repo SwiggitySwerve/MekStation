@@ -171,7 +171,7 @@ it('never mints a replacement host identity while reading the rules', () => {
   db.prepare('DELETE FROM campaign_host_instance').run();
   const { getEncounterRepository } = jest.requireActual<
     typeof import('@/services/encounter/EncounterRepository')
-  >('../EncounterRepository');
+  >('@/services/encounter/EncounterRepository');
   expect(() =>
     getEncounterRepository().battleRules(encounter, campaignId),
   ).toThrow();

@@ -47,7 +47,9 @@ import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
 } from './indirectFire';
+import { isMultiMissileLauncher } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { sensorsDestroyedReason } from './sensorDamage';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
 
 export {
@@ -85,6 +87,7 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'jammedWeapons'
     | 'weaponLocationById'
     | 'criticalSlotManifest'
+    | 'ammoState'
   >
 >;
 
@@ -103,6 +106,8 @@ export interface ILiveWeaponLegalityOptions {
 }
 
 export interface ILiveWeaponCandidate extends IWeaponIdentityCandidate {
+  /** The guns a machine gun array fires (`linkMachineGunArrays`). */
+  readonly linkedGunIds?: readonly string[];
   readonly destroyed?: boolean;
 }
 
@@ -111,7 +116,9 @@ export type LiveWeaponInoperableCause =
   | 'critical_destroyed'
   | 'equipment_destroyed'
   | 'location_destroyed'
-  | 'jammed';
+  | 'jammed'
+  | 'no_working_guns'
+  | 'linked_to_array';
 
 export type LiveWeaponLegalityResult =
   | { readonly legal: true }
@@ -119,7 +126,7 @@ export type LiveWeaponLegalityResult =
       readonly legal: false;
       readonly reason: Extract<
         IAttackInvalidPayload['reason'],
-        'WeaponDestroyed' | 'WeaponJammed'
+        'WeaponDestroyed' | 'WeaponJammed' | 'InvalidTarget'
       >;
       readonly cause: LiveWeaponInoperableCause;
       readonly weaponId: string;
@@ -227,6 +234,13 @@ export function isLiveWeaponJammed(
   return unit?.jammedWeapons?.includes(weaponId) === true;
 }
 
+const FAILURE_REASONS: Partial<
+  Record<
+    LiveWeaponInoperableCause,
+    Extract<LiveWeaponLegalityResult, { readonly legal: false }>['reason']
+  >
+> = { jammed: 'WeaponJammed', linked_to_array: 'InvalidTarget' };
+
 function weaponFailure(
   cause: LiveWeaponInoperableCause,
   weaponId: string,
@@ -235,7 +249,7 @@ function weaponFailure(
 ): Extract<LiveWeaponLegalityResult, { readonly legal: false }> {
   return {
     legal: false,
-    reason: cause === 'jammed' ? 'WeaponJammed' : 'WeaponDestroyed',
+    reason: FAILURE_REASONS[cause] ?? 'WeaponDestroyed',
     cause,
     weaponId,
     ...(location !== undefined ? { location } : {}),
@@ -313,6 +327,40 @@ function evaluateSingleWeaponLegality(
   return { legal: true };
 }
 
+/**
+ * A weapon's own state, then its machine gun array: a linked gun cannot fire
+ * alone while the array works, and an array needs a working gun (MegaMek
+ * 48fcb2f64 ComputeToHitIsImpossible.java:1799-1818).
+ */
+function evaluateWeaponInRoster(
+  weapon: ILiveWeaponCandidate,
+  unit: LiveWeaponLegalityUnitState | undefined,
+  legacyContext: ILegacyWeaponLegalityMatchSets | undefined,
+  roster: readonly ILiveWeaponCandidate[],
+): LiveWeaponLegalityResult {
+  const own = evaluateSingleWeaponLegality(weapon, unit, legacyContext);
+  if (!own.legal) return own;
+  const id = weapon.weaponId ?? weapon.id ?? '';
+  const works = (mount: ILiveWeaponCandidate) =>
+    evaluateSingleWeaponLegality(mount, unit, legacyContext).legal;
+  if (roster.some((mount) => mount.linkedGunIds?.includes(id) && works(mount)))
+    return weaponFailure(
+      'linked_to_array',
+      id,
+      `Weapon '${id}' fires with its machine gun array`,
+    );
+  const guns = roster.filter((mount) =>
+    weapon.linkedGunIds?.includes(mount.weaponId ?? mount.id ?? ''),
+  );
+  return guns.length > 0 && !guns.some(works)
+    ? weaponFailure(
+        'no_working_guns',
+        id,
+        `Machine gun array '${id}' has no working machine guns`,
+      )
+    : { legal: true };
+}
+
 export function getLiveWeaponLegality(
   weapon: ILiveWeaponCandidate,
   unit?: LiveWeaponLegalityUnitState,
@@ -322,7 +370,13 @@ export function getLiveWeaponLegality(
     const id = weapon.weaponId ?? weapon.id ?? '';
     return weaponFailure('static_destroyed', id, `Weapon '${id}' is destroyed`);
   }
-  if (!unit) return { legal: true };
+  if (!unit)
+    return evaluateWeaponInRoster(
+      weapon,
+      unit,
+      undefined,
+      options?.roster ?? [],
+    );
 
   const policy = options?.legacyNameOnlyPolicy ?? 'counted-budget';
   const { roster, rosterKnownComplete } = buildEffectiveRosterForWeapon(
@@ -330,10 +384,11 @@ export function getLiveWeaponLegality(
     unit.criticalSlotManifest,
     options?.roster,
   );
-  return evaluateSingleWeaponLegality(
+  return evaluateWeaponInRoster(
     weapon,
     unit,
     legacyMatchSetsForUnit(unit, roster, rosterKnownComplete, policy),
+    options?.roster ?? [],
   );
 }
 
@@ -363,7 +418,12 @@ export function applyLiveWeaponLegalityToWeapons(
   const projected = weapons.map((weapon) => {
     if (
       weapon.destroyed ||
-      evaluateSingleWeaponLegality(weapon, unit, legacyContext).legal
+      evaluateWeaponInRoster(
+        weapon,
+        unit,
+        legacyContext,
+        options?.roster ?? weapons,
+      ).legal
     ) {
       return weapon;
     }
@@ -449,6 +509,8 @@ export function evaluateAttackDeclaration(input: {
   if (!operability.canAttack) {
     return invalidTargetFailure(operability.details!, input.weaponIds[0]);
   }
+  const blind = sensorsDestroyedReason(input.attackerUnit);
+  if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
@@ -521,10 +583,11 @@ export function evaluateInitialAttackLiveLegality(input: {
   );
   let firstBlocked: IAttackLiveLegalityFailure | undefined;
   for (const candidate of candidates) {
-    const legality = evaluateSingleWeaponLegality(
+    const legality = evaluateWeaponInRoster(
       candidate,
       input.attackerUnit,
       legacyContext,
+      input.unitWeapons,
     );
     if (legality.legal) return undefined;
     firstBlocked ??= {
@@ -549,6 +612,8 @@ export function indirectTrajectoryBlockedReason(
   weapon: {
     readonly weaponId?: string;
     readonly id?: string;
+    readonly weaponName?: string;
+    readonly name?: string;
     readonly location?: string;
     readonly mode?: WeaponFireMode;
   },
@@ -565,18 +630,30 @@ export function indirectTrajectoryBlockedReason(
     weapon.mode,
     attacker,
     weapon.location,
+    weapon.weaponName ?? weapon.name,
   );
 }
 
+/**
+ * Whether a shot in this mode may go without a direct line. An MML must be told
+ * to: unasked, it has short-range missiles loaded (mmlRounds.ts).
+ */
 export function canWeaponFireIndirectly(
   weaponId: string,
   requestedMode?: WeaponFireMode,
+  weaponName?: string,
 ): boolean {
-  return isIndirectFireCapable(weaponId) && requestedMode !== 'Direct';
+  return (
+    isIndirectFireCapable(weaponId, weaponName) &&
+    requestedMode !== 'Direct' &&
+    (requestedMode === 'Indirect' ||
+      !isMultiMissileLauncher(weaponId, weaponName))
+  );
 }
 
 export function firstBlockedDirectOnlyWeaponForIndirectShot<
-  T extends Pick<IWeaponAttack, 'weaponId'>,
+  T extends Pick<IWeaponAttack, 'weaponId'> &
+    Partial<Pick<IWeaponAttack, 'weaponName'>>,
 >(
   weapons: readonly T[],
   weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
@@ -586,13 +663,17 @@ export function firstBlockedDirectOnlyWeaponForIndirectShot<
       !canWeaponFireIndirectly(
         weapon.weaponId,
         weaponModesByWeaponId?.[weapon.weaponId],
+        weapon.weaponName,
       ),
   );
 }
 
 export function evaluateIndirectLosWeaponGate(input: {
   readonly indirectAllowed: boolean;
-  readonly usableWeaponAttacks: readonly Pick<IWeaponAttack, 'weaponId'>[];
+  readonly usableWeaponAttacks: readonly Pick<
+    IWeaponAttack,
+    'weaponId' | 'weaponName'
+  >[];
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
   readonly losDetails: string;
 }):

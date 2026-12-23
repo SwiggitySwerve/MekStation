@@ -159,7 +159,13 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
     }
   }
 
-  return currentSession;
+  // Engine slots that went with a side torso.
+  return emitCriticalEvents(
+    currentSession,
+    input.damageResult.criticalEvents ?? [],
+    input.turn,
+    input.targetId,
+  );
 }
 
 export function emitDamageCriticalEvents(input: {
@@ -175,9 +181,11 @@ export function emitDamageCriticalEvents(input: {
 }): IGameSession {
   let currentSession = input.session;
   let manifest =
+    input.damageResult.manifest ??
     input.targetStateForDamage.criticalSlotManifest ??
     buildDefaultCriticalSlotManifest();
   let targetComponentDamage =
+    input.damageResult.componentDamage ??
     input.targetStateForDamage.componentDamage ??
     buildDefaultComponentDamageState();
 

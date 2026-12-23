@@ -55,6 +55,7 @@ const ranged = [
   'Jumping Jack',
   'LB-X cluster mode',
   'Light Conditions',
+  'Stealth Armor',
   'Low Profile',
   'Minimum Range',
   'Multi-Tasker',
@@ -86,6 +87,7 @@ const ranged = [
   'Target Terrain',
   'Targeting Computer',
   'VDNI',
+  'Weapon Accuracy',
   'Weapon Specialist',
   'Wind (Missiles)',
 ];

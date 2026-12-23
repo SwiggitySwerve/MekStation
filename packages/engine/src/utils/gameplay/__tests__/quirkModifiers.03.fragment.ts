@@ -5,9 +5,7 @@ import {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
   calculateTargetingQuirkModifier,
-  calculateDistractingModifier,
   hasLowProfile,
-  calculateLowProfileModifier,
   calculatePilotingQuirkPSRModifier,
   getBattleFistPunchToHitModifier,
   hasNoArms,
@@ -113,18 +111,17 @@ describe('calculateAttackerQuirkModifiers', () => {
     expect(mods.some((m) => m.name === 'Sensor Ghosts')).toBe(true);
   });
 
-  it('returns Distracting modifier from target', () => {
-    const target: ITargetState = {
-      ...baseTarget,
-      unitQuirks: [UNIT_QUIRK_IDS.DISTRACTING],
-    };
-    const mods = calculateAttackerQuirkModifiers(
-      baseAttacker,
-      target,
-      RangeBracket.Short,
-    );
-    expect(mods.some((m) => m.name === 'Distracting')).toBe(true);
-  });
+  it.each([UNIT_QUIRK_IDS.DISTRACTING, UNIT_QUIRK_IDS.LOW_PROFILE])(
+    'returns nothing for the target quirk %s',
+    (quirk) => {
+      const mods = calculateAttackerQuirkModifiers(
+        baseAttacker,
+        { ...baseTarget, unitQuirks: [quirk] },
+        RangeBracket.Short,
+      );
+      expect(mods).toEqual([]);
+    },
+  );
 
   it('returns weapon quirk modifiers when weaponId provided', () => {
     const attacker: IAttackerState = {

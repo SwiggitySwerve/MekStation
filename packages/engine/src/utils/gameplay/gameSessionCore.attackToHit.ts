@@ -43,6 +43,7 @@ import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
 import { filterTargetTerrainModifierForTarget } from './toHit/environmentModifiers';
 import { sessionCombatState } from './unitRosterTypes';
+import { weaponTypeText } from './weaponTypeText';
 
 export function normalizeIndirectFireResolution(
   input: IndirectFireResolutionInput,
@@ -72,8 +73,9 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      isSemiGuidedLRM(primaryWeapon.weaponId) ||
-      isSemiGuidedLRM(primaryWeapon.weaponName),
+      isSemiGuidedLRM(
+        weaponTypeText(primaryWeapon.weaponId, primaryWeapon.weaponName),
+      ),
     targetTagDesignated: participants.targetUnit.tagDesignated,
     targetEcmProtected,
     isIndirectFire:
@@ -101,6 +103,7 @@ function buildBaseToHit(
           id: primaryWeapon.weaponId,
           name: primaryWeapon.weaponName,
           category: primaryWeapon.category,
+          location: primaryWeapon.location,
         }
       : undefined,
     context.targetId,

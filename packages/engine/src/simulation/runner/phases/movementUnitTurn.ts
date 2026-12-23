@@ -106,6 +106,10 @@ export function runMovementUnitTurn(
     aiUnit,
     grid,
     capabilityContext.capability,
+    Object.values(currentState.units)
+      .filter((other) => other.side !== unit.side)
+      .map((other) => toAIUnitState(other, weaponsByUnit?.get(other.id)))
+      .filter((other) => !other.destroyed),
     {
       environmentalConditions,
       optionalRules,
@@ -237,6 +241,7 @@ export function runMovementUnitTurn(
     environmentalConditions,
     optionalRules,
     d6Roller,
+    manifestsByUnit: options.manifestsByUnit,
   });
 }
 

@@ -29,12 +29,14 @@ import {
   weaponClusterModifier,
 } from '../clusterWeapons/missileRack';
 import { damageForProjectiles } from '../clusterWeapons/projectileDamage';
-import { isStreakWeapon } from '../clusterWeapons/streak';
+import { isStreakLauncher } from '../clusterWeapons/streak';
 import { getClusterSizeForWeapon } from '../clusterWeapons/weaponSizes';
 import {
   getATMClusterBonus,
   getMRMClusterModifier,
 } from '../specialWeaponMechanics/missileMechanics';
+import { weaponTypeText } from '../weaponTypeText';
+import { damageAtRange } from './rangeDamage';
 
 /**
  * 2d6 probability mass (rolls 2..12). Hard-coded as the canonical
@@ -163,16 +165,9 @@ function resolveClusterSize(weapon: IWeapon): number | null {
   // 20", "IS-LRM-15" without listing every variant in the catalog.
   const familyPattern =
     /(?:streak|clan|is)?[\s-]?(?:lrm|srm|mrm|atm|lb-?\d+-?x)[\s-]?(\d+)/i;
-  const fromName = familyPattern.exec(weapon.name);
+  const fromName = familyPattern.exec(weaponTypeText(weapon.id, weapon.name));
   if (fromName) {
     const size = Number.parseInt(fromName[1] ?? '', 10);
-    if (Number.isFinite(size) && size > 1) return size;
-  }
-  // Same pattern against the id as a last resort — covers ids like
-  // `clan-streak-srm-6` that the catalog table doesn't enumerate.
-  const fromId = familyPattern.exec(weapon.id);
-  if (fromId) {
-    const size = Number.parseInt(fromId[1] ?? '', 10);
     if (Number.isFinite(size) && size > 1) return size;
   }
   return null;
@@ -200,8 +195,8 @@ function clusterProfile(
       rackSize: missileRack,
       modifier:
         weaponClusterModifier(weapon.id, weapon.name, range) +
-        getMRMClusterModifier(weapon.id) +
-        getATMClusterBonus(weapon.id, {}),
+        getMRMClusterModifier(weaponTypeText(weapon.id, weapon.name)) +
+        getATMClusterBonus(weaponTypeText(weapon.id, weapon.name), {}),
       perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
       allHitDamage: weapon.damage,
     };
@@ -224,7 +219,7 @@ function clusterProfile(
  * is rackSize × damagePerMissile).
  */
 function isStreak(weapon: IWeapon): boolean {
-  return isStreakWeapon(weapon.id) || /streak/i.test(weapon.name);
+  return isStreakLauncher(weapon.id, weapon.name);
 }
 
 /**
@@ -232,11 +227,8 @@ function isStreak(weapon: IWeapon): boolean {
  * suffix are the existing repo-wide conventions.
  */
 function isOneShot(weapon: IWeapon): boolean {
-  const id = weapon.id.toLowerCase();
-  return (
-    id.startsWith('os-') ||
-    id.endsWith('-os') ||
-    /\(os\)|one[\s-]?shot/i.test(weapon.name)
+  return /^os-|-os$|\(os\)|one[\s-]?shot/i.test(
+    weaponTypeText(weapon.id, weapon.name),
   );
 }
 
@@ -288,7 +280,7 @@ export interface IExpectedDamageOptions {
    * the preview to zero so the UI can render "—".
    */
   readonly remainingShots?: number;
-  /** Hexes to the target; a Hyper-Assault Gauss rifle depends on it. */
+  /** Hexes to the target; some weapons lose damage or hits with it. */
   readonly range?: number;
 }
 
@@ -320,7 +312,7 @@ export function expectedDamage(
     return 0;
   }
 
-  const damage = weapon.damage;
+  const damage = damageAtRange(weapon.name, weapon.damage, options.range);
   const cluster = clusterProfile(weapon, options.range);
 
   if (cluster !== null) {
@@ -371,7 +363,7 @@ export function damageVariance(
     return 0;
   }
 
-  const damage = weapon.damage;
+  const damage = damageAtRange(weapon.name, weapon.damage, options.range);
   const cluster = clusterProfile(weapon, options.range);
 
   if (cluster !== null && !isStreak(weapon)) {

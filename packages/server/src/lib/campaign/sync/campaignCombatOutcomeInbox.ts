@@ -10,12 +10,12 @@
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
-import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
-
 import {
   type CampaignCombatOutcomeInboxResult,
   type ICampaignCombatOutcomeReceipt,
-} from './ICampaignEventStore';
+} from '@/lib/campaign/sync/ICampaignEventStore';
+import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
+
 import {
   toJournalBatch,
   type CampaignCommandCommitHook,

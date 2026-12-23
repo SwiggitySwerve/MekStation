@@ -303,6 +303,7 @@ export interface IHeatPayload {
     | 'firing'
     | 'weapons'
     | 'engine_hit'
+    | 'stealth_armor'
     | 'environment'
     | 'dissipation'
     | 'external';

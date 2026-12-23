@@ -92,7 +92,7 @@ interface IControlledHost {
   readonly listenerCount: () => number;
   /** Called inside each sendHostIntent, before the host answers. */
   onIntent: (sent: ICampaignIntent) => void;
-  /** The host commits the latest intent: rewrite the record, send the event. */
+  /** The host commits the latest intent: record, event, then the ack. */
   readonly commit: () => void;
   readonly throwOnSend: (error: Error) => void;
 }
@@ -120,6 +120,10 @@ function controlledHost(server: IFakeServer): IControlledHost {
           currentDate: new Date(
             Date.parse(record.body.currentDate) + DAY_MS,
           ).toISOString(),
+          owedDayWork: [
+            ...(record.body.owedDayWork ?? []),
+            record.body.currentDate,
+          ],
         },
       };
       const last = sent[sent.length - 1];
@@ -137,7 +141,15 @@ function controlledHost(server: IFakeServer): IControlledHost {
           payload: { newDay: sent.length },
         },
       } as IServerMessage;
-      [...handlers].forEach((handler) => handler(message));
+      const ack = {
+        kind: 'IntentAck',
+        matchId: MATCH_ID,
+        ts,
+        intentId: last.intentId,
+      } as IServerMessage;
+      [message, ack].forEach((frame) =>
+        [...handlers].forEach((handler) => handler(frame)),
+      );
     },
     transport: {
       matchId: MATCH_ID,
@@ -315,15 +327,13 @@ describe('K13 host intent deadline', () => {
         (call) => call[1]?.method === 'PUT',
       ),
     ).toHaveLength(putsBefore);
-    // T6 (C8 r8): the host replays a resent committed intent from its
-    // receipt without answering, so the toast no longer promises a safe
-    // retry; it says the host may have advanced and to reload first.
+    // The re-read record owes no day, so nothing was committed; the retry
+    // sends the same intent id, which the host never applies twice.
     const expiry = toastMessages().find((m) =>
       /didn't confirm the day advance/i.test(m),
     );
     expect(expiry).toBeDefined();
-    expect(expiry).toMatch(/may already have advanced/i);
-    expect(expiry).toMatch(/reload the campaign before trying again/i);
+    expect(expiry).toMatch(/a day is never applied twice/i);
 
     jest.useRealTimers();
     const retry = store.getState().advanceDay();

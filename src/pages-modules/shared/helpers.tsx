@@ -1,4 +1,4 @@
-import type { ISharedItem } from '@/pages-modules/shared/types';
+import type { ISharedItem } from '@/services/vault/sharedItems';
 import type { PermissionLevel, ShareableContentType } from '@/types/vault';
 
 import {

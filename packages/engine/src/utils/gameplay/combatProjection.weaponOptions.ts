@@ -8,11 +8,13 @@ import type {
 
 import { RangeBracket } from '@/types/gameplay';
 
+import { roundsPerShot } from './clusterWeapons';
 import {
   minimumRangePenaltyForWeapon,
   weaponBracketAtDistance,
   weaponCanCoverTargetArc,
 } from './combatProjection.targeting';
+import { damageAtRange } from './damage/rangeDamage';
 import { determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { zeroRangeAttackDetails } from './weaponAttackDistance';
@@ -21,16 +23,19 @@ import {
   evaluateWeaponMountArc,
 } from './weaponMountFiringArc';
 
+/** What one shot costs and does, over `distance` hexes when that is known. */
 export function weaponImpactForStatus(
   weapon: IWeaponStatus,
+  distance?: number,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
     heat: weapon.heat,
-    damage: weaponDamageValue(weapon),
-    ammoConsumed: ammoRemaining === undefined ? 0 : 1,
+    damage: damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
+    ammoConsumed:
+      ammoRemaining === undefined ? 0 : roundsPerShot(weapon.id, weapon.name),
     ammoRemaining,
   };
 }
@@ -136,7 +141,7 @@ function weaponRangeOptionForStatus({
   );
 
   return {
-    ...weaponImpactForStatus(weapon),
+    ...weaponImpactForStatus(weapon, distance),
     rangeBracket,
     inRange,
     inArc,

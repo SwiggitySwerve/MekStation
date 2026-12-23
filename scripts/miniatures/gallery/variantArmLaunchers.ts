@@ -10,7 +10,6 @@ import type {
   IMiniatureBody,
 } from '@/components/gameplay/miniatureAssets/pack';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
@@ -27,6 +26,7 @@ import { isArmLocation } from '@/types/construction/mechConfigHelpers';
 import type { IGalleryRoster, rosterStatus } from './rosters';
 import type { IGalleryPrint } from './selection';
 
+import { assembleCustomMount } from '../meshMemory';
 import { swapAlignment } from './alignment';
 import {
   armLauncherBlocks,

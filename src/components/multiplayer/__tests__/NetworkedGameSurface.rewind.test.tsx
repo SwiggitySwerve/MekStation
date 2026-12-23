@@ -20,7 +20,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';

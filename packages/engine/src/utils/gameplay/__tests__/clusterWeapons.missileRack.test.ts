@@ -14,6 +14,7 @@ import {
   clusterRackSize,
   isMissileClusterWeapon,
   missileRackSize,
+  projectileDamageGroups,
   weaponClusterModifier,
 } from '../clusterWeapons';
 import { isMissileWeapon } from '../specialWeaponMechanics';
@@ -154,6 +155,24 @@ describe('missile rack identification owner', () => {
     expect(clusterRackSize('smg-j-15-hagel', 'SMG (J-15 Hagel)')).toBe(
       undefined,
     );
+  });
+
+  // ISSilverBulletGauss.java:80,123 and LBXHandler.java, MegaMek 48fcb2f64.
+  it('scatters a Silver Bullet Gauss shot one pellet to a location', () => {
+    const weaponId = 'marauder-mad-11d-sbgr-1';
+    const weaponName = 'Silver Bullet Gauss Rifle';
+
+    expect(clusterRackSize(weaponId, weaponName)).toBe(15);
+    expect(isMissileClusterWeapon(weaponId, weaponName)).toBe(false);
+    expect(
+      projectileDamageGroups({
+        weaponId,
+        weaponName,
+        perProjectile: 1,
+        landedDamage: 3,
+      }),
+    ).toEqual([1, 1, 1]);
+    expect(clusterRackSize('gauss-rifle-1', 'Gauss Rifle')).toBeUndefined();
   });
 
   it('shifts the cluster roll by the weapon and its range', () => {

@@ -1,16 +1,40 @@
 import { useEffect, useState } from 'react';
 
+import {
+  useAccessibilityStore,
+  type AccessibilityState,
+} from '@/stores/useAccessibilityStore';
+import {
+  useAppearanceStore,
+  type AppearanceState,
+} from '@/stores/useAppearanceStore';
+
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 interface MatchMediaTarget {
   readonly matchMedia?: (query: string) => MediaQueryList;
 }
 
+const accessibilityReducesMotion = (state: AccessibilityState): boolean =>
+  state.reduceMotion;
+
+/** Any level below full; the draft is the Settings page's live preview. */
+const appearanceReducesMotion = (state: AppearanceState): boolean =>
+  (state.draftAppearance?.animationLevel ?? state.animationLevel) !== 'full';
+
+/** True when the system, Reduce Motion or Animation Level asks for less motion. */
 export function getPrefersReducedMotion(
   target: MatchMediaTarget | undefined = browserWindow(),
 ): boolean {
-  const media = target?.matchMedia?.(REDUCED_MOTION_QUERY);
-  return media?.matches ?? false;
+  return (
+    accessibilityReducesMotion(useAccessibilityStore.getState()) ||
+    appearanceReducesMotion(useAppearanceStore.getState()) ||
+    systemReducesMotion(target)
+  );
+}
+
+function systemReducesMotion(target: MatchMediaTarget | undefined): boolean {
+  return target?.matchMedia?.(REDUCED_MOTION_QUERY)?.matches ?? false;
 }
 
 export function subscribePrefersReducedMotion(
@@ -33,12 +57,17 @@ export function subscribePrefersReducedMotion(
   return () => media.removeListener(listener);
 }
 
+/** The live value of {@link getPrefersReducedMotion}. */
 export function usePrefersReducedMotion(): boolean {
-  const [enabled, setEnabled] = useState(() => getPrefersReducedMotion());
+  const accessibility = useAccessibilityStore(accessibilityReducesMotion);
+  const appearance = useAppearanceStore(appearanceReducesMotion);
+  const [system, setSystem] = useState(() =>
+    systemReducesMotion(browserWindow()),
+  );
 
-  useEffect(() => subscribePrefersReducedMotion(setEnabled), []);
+  useEffect(() => subscribePrefersReducedMotion(setSystem), []);
 
-  return enabled;
+  return accessibility || appearance || system;
 }
 
 function browserWindow(): MatchMediaTarget | undefined {

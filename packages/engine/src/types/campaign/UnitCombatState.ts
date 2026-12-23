@@ -17,6 +17,8 @@
  * @module types/campaign/UnitCombatState
  */
 
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+
 /**
  * A single component destroyed by a critical hit during combat.
  *
@@ -35,6 +37,11 @@ export interface IDestroyedComponent {
   readonly name: string;
   /** Match id that destroyed this component (for dedupe / audit). */
   readonly destroyedAt: string;
+  /**
+   * The critical hits this part has taken, which its next battle starts with.
+   * Older records name the part alone, so no battle can place that damage.
+   */
+  readonly hits?: readonly CarriedCriticalHit[];
 }
 
 /**
@@ -144,8 +151,20 @@ export interface IUnitMaxState {
  * destroyed unit is rebuilt.
  */
 export function isUnitCombatReady(state: IUnitCombatState): boolean {
-  if (!state.combatReady) return false;
-  const ct = state.currentStructurePerLocation['CT'];
-  if (ct !== undefined && ct <= 0) return false;
-  return true;
+  return state.combatReady && !centerTorsoLost(state);
+}
+
+/** Battles write `center_torso`; hand-made and older records may write `CT`. */
+export function isCenterTorso(location: string): boolean {
+  return location === 'center_torso' || location === 'CT';
+}
+
+/** True when the record says the center torso has no structure left. */
+export function centerTorsoLost(state: IUnitCombatState): boolean {
+  return (
+    state.destroyedLocations.some(isCenterTorso) ||
+    Object.entries(state.currentStructurePerLocation).some(
+      ([location, points]) => isCenterTorso(location) && points <= 0,
+    )
+  );
 }

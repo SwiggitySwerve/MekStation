@@ -41,6 +41,8 @@ it('opens Preferences with Export Data when the desktop menu asks for it', async
       getSettings: () => Promise.resolve({ version: 1 }),
       onSettingsChange: jest.fn(),
       onMenuCommand: jest.fn(),
+      onOpenUnit: jest.fn(),
+      setPageMenuCommands: jest.fn(),
       onOpenSettings: (callback: () => void) => {
         openPreferences = callback;
       },

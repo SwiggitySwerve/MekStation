@@ -34,7 +34,7 @@
 
 import React, { useCallback, useId, useRef, useState } from 'react';
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
 

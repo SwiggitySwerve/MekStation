@@ -11,7 +11,7 @@
  */
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
-import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 

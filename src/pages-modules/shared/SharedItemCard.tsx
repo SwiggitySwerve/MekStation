@@ -1,4 +1,5 @@
-import type { ISharedItem, ViewMode } from '@/pages-modules/shared/types';
+import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
+import type { ISharedItem } from '@/services/vault/sharedItems';
 
 import { Badge, Button, Card } from '@/components/ui';
 import {

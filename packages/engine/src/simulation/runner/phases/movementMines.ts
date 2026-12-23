@@ -1,3 +1,5 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
 import {
   GamePhase,
   type IGameEvent,
@@ -42,6 +44,7 @@ export function applyMovementMinefieldEffects(options: {
   unitId: string;
   steps: readonly MineBearingMovementStep[];
   d6Roller?: D6Roller;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
   const {
     d6Roller = DEFAULT_D6_ROLLER,
@@ -74,6 +77,7 @@ export function applyMovementMinefieldEffects(options: {
       phase: GamePhase.Movement,
       d6Roller,
       triggeredVibrabombCoords,
+      manifestsByUnit: options.manifestsByUnit,
     });
 
     const minefield = minefieldForStep(currentState, grid, step);
@@ -98,6 +102,7 @@ export function applyMovementMinefieldEffects(options: {
       terrainEntered: step.terrainEntered,
       phase: GamePhase.Movement,
       d6Roller,
+      manifestsByUnit: options.manifestsByUnit,
     });
   }
 
@@ -115,6 +120,7 @@ export function applyRepresentedMinefieldEntryDamage(options: {
   terrainEntered?: string;
   phase?: GamePhase;
   d6Roller?: D6Roller;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
   const {
     currentState,
@@ -179,6 +185,7 @@ export function applyRepresentedMinefieldEntryDamage(options: {
       damagePerLeg: minefield.damagePerLeg ?? 0,
       phase,
       d6Roller,
+      manifestsByUnit: options.manifestsByUnit,
     });
   }
 

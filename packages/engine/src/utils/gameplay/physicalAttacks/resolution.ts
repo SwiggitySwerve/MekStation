@@ -104,7 +104,7 @@ export function resolvePhysicalAttack(
           : FiringArc.Front
         : input.targetHitArc;
     const hitLocation =
-      damageResult.targetDamage > 0
+      damageResult.targetDamage > 0 && !input.targetHasNativeHitTable
         ? determinePhysicalHitLocation(damageResult.hitTable, diceRoller, {
             isTripod: input.targetIsTripod,
             isQuad: input.targetIsQuad,
@@ -121,7 +121,8 @@ export function resolvePhysicalAttack(
       hitArc,
       targetDamage: damageResult.targetDamage,
       attackerDamage: damageResult.attackerDamage,
-      targetPSR: damageResult.targetPSR,
+      // Only a unit that can fall rolls (TWGameManager.java:12875, 48fcb2f64).
+      targetPSR: damageResult.targetPSR && !input.targetHasNativeHitTable,
       attackerPSR: damageResult.attackerPSR,
       attackerPSRModifier: damageResult.attackerPSRModifier,
       hitLocation,

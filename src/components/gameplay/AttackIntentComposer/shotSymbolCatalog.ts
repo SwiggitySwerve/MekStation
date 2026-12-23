@@ -68,6 +68,10 @@ export const shotSymbols = {
     'Infantry range',
     'M7 3a3 3 0 1 1-.01 0M2 16v-1a5 5 0 0 1 10 0v1M2 20h20M16 7v9m5-9v9',
   ),
+  weapon_accuracy: weaponAndRange(
+    'Weapon accuracy',
+    'M2 9h9v6H2zM11 12h3M19 6a6 6 0 1 0 0 12M19 10a2 2 0 1 0 .01 0',
+  ),
   lb_x_cluster_mode: weaponAndRange(
     'LB-X cluster mode',
     'M2 10h6v4H2m9-6 3-3m-3 7h4m-4 4 3 3m5-16h1m-1 6h1m-1 6h1m-1 6h1',
@@ -245,6 +249,10 @@ export const shotSymbols = {
   chin_turret_pivot: platformsAndTargets(
     'Chin turret pivot',
     'M3 5h18v6H3zM9 11v4h6v-4m0 2h7M4 16q4 7 14 3m-2-2 3 2-2 3',
+  ),
+  stealth_armor: platformsAndTargets(
+    'Stealth armor',
+    'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 9l8 7M16 9l-8 7',
   ),
   low_profile: platformsAndTargets(
     'Low profile',

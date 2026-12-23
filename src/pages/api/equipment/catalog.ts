@@ -6,6 +6,7 @@
  * GET /api/equipment/catalog - Get all equipment
  * GET /api/equipment/catalog?type=weapons - Get only weapons
  * GET /api/equipment/catalog?type=ammunition - Get only ammunition
+ * GET /api/equipment/catalog?countOnly=true - Get only the count
  *
  * Response includes metadata about the data source:
  * - dataSource: 'json' | 'fallback' - indicates whether JSON files or hardcoded constants were used
@@ -14,6 +15,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { catalogFlag } from '@/pages-modules/api/catalogRoute';
 import {
   rejectNonGetDataRequest as rejectEquipmentCatalogNonGet,
   sendLoggedSuccessApiError,
@@ -57,6 +59,14 @@ export default async function handler(
 ): Promise<void> {
   if (rejectEquipmentCatalogNonGet(req, res)) return;
 
+  const countOnly = catalogFlag(req.query.countOnly, false);
+  if (countOnly === undefined) {
+    res
+      .status(400)
+      .json({ success: false, error: 'Invalid countOnly parameter' });
+    return;
+  }
+
   try {
     // Initialize equipment loader (loads from JSON with fallback to hardcoded)
     // This is idempotent - subsequent calls return immediately
@@ -88,7 +98,7 @@ export default async function handler(
 
     return res.status(200).json({
       success: true,
-      data,
+      ...(!countOnly && { data }),
       count: data.length,
       dataSource: getEquipmentLookupService().getDataSource(),
     });

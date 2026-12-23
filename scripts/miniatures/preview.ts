@@ -1,11 +1,9 @@
 /** The gallery and the prepared arm assemblies use the same studio camera.
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
-import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 
 import type { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
-import type { IAssetDigest } from '@/components/gameplay/miniatureAssets/pack';
 
 import { DEFAULT_MINIATURE_ANGLE } from '@/components/gameplay/miniatureWorkshop/loadout/view';
 import {
@@ -17,12 +15,7 @@ import { paintMiniature } from '@/components/gameplay/tabletop/miniatureRenderin
 import { studioCamera } from '@/components/gameplay/tabletop/miniatureRendering/studioCamera';
 import { GameSide } from '@/types/gameplay';
 
-export const hash = (data: Uint8Array): string =>
-  createHash('sha256').update(data).digest('hex');
-export const digest = (data: Uint8Array): IAssetDigest => ({
-  sha256: hash(data),
-  bytes: data.length,
-});
+export { digest, hash } from './digest';
 
 export async function thumbnail(
   parts: ReturnType<typeof decodeMiniature>,

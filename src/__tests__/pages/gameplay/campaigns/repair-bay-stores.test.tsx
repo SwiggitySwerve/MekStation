@@ -87,7 +87,7 @@ describe('Repair Bay parts in stores', () => {
     );
     const row = screen.getByTestId('repair-ticket-a');
     expect(row).not.toHaveTextContent(/parts.needed/i);
-    expect(row).toHaveTextContent('queued');
+    expect(row).toHaveTextContent('Queued');
     // Looking takes nothing and changes no ticket; the day then does the work.
     expect(useCampaignStore().getState().campaign).toBe(campaign);
     expect(campaign.partsInventory).toEqual([oneLaser]);
@@ -101,9 +101,9 @@ describe('Repair Bay parts in stores', () => {
     openBay([laserTicket('a', 2), laserTicket('b', 1)], [oneLaser]);
 
     expect(parts('b')).toHaveTextContent('Parts in stores');
-    expect(parts('a')).toHaveTextContent('Parts needed');
+    expect(parts('a')).toHaveTextContent('Parts Needed');
     expect(screen.getByTestId('repair-ticket-a')).toHaveTextContent(
-      'parts-needed',
+      'Parts Needed',
     );
   });
 
@@ -120,6 +120,6 @@ describe('Repair Bay parts in stores', () => {
       [{ ...oneLaser, partId: 'standard-armor-pt', quantity: 9 }],
     );
 
-    expect(parts('armor')).toHaveTextContent('Parts needed');
+    expect(parts('armor')).toHaveTextContent('Parts Needed');
   });
 });

@@ -13,10 +13,10 @@ import {
 } from '@/types/gameplay/HouseRules';
 import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 
+import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
 import { sameHexInfantryModifiers } from '../infantry/ranged';
 import {
-  effectiveSensorHits,
   protoSensorRangeBlocked,
   protoSensorRangeBlockReason,
 } from '../protomech/sensorRestrictions';
@@ -65,6 +65,7 @@ import {
 } from './semiGuidedTagModifiers';
 import { resolveTargetCoverDefenseModifiers } from './targetCoverDefense';
 import { calculateChinTurretPivotModifier } from './vehicleModifiers';
+import { calculateWeaponAccuracyModifiers } from './weaponAccuracy';
 
 export interface ICalculateToHitInput {
   readonly rules?: RangedRules;
@@ -80,6 +81,8 @@ export interface ICalculateToHitInput {
    * weapon's direct bracket. Ignored for indirect fire, which cannot use C3.
    */
   readonly c3BenefitApplied?: boolean;
+  /** The weapon's own bracket, when C3 made `rangeBracket` a better one. */
+  readonly directRangeBracket?: RangeBracket;
 }
 
 interface IResolvedCalculateToHitInput extends Omit<
@@ -228,6 +231,7 @@ function collectHeatAndTargetDefenseModifiers({
   attacker,
   target,
   range,
+  rangeBracket,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
   modifiers.push(
@@ -239,6 +243,15 @@ function collectHeatAndTargetDefenseModifiers({
 
   appendModifier(modifiers, calculateProneModifier(target.prone, range));
   appendModifier(modifiers, calculateImmobileModifier(target.immobile));
+  // MegaMek 48fcb2f64, Compute.java:3329-3331.
+  if (target.stuck) {
+    modifiers.push({
+      name: 'Target Stuck',
+      value: -2,
+      source: 'terrain',
+      description: 'Target is stuck in swamp: -2',
+    });
+  }
   // Ground-map combat only. An absent flight state does not prove a landing.
   // MegaMek 48fcb2f64, ComputeTargetToHitMods.java:313-319,
   // SmallCraft.java:157-160, Dropship.java:149-152.
@@ -263,6 +276,15 @@ function collectHeatAndTargetDefenseModifiers({
       description: 'Battle Armor is harder for non-infantry attackers to hit',
     });
   }
+
+  appendModifier(
+    modifiers,
+    calculateStealthArmorModifier(
+      target.stealthArmorActive,
+      rangeBracket,
+      infantryKind(attacker) === 'platoon',
+    ),
+  );
 
   const coverDefense = resolveTargetCoverDefenseModifiers({
     rules,
@@ -295,26 +317,28 @@ function collectAttackerConditionModifiers({
   rules,
   attacker,
   target,
+  rangeBracket,
+  directRangeBracket = rangeBracket,
+  weaponId,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
-  const modifiers = [...attacker.damageModifiers];
-  const sensorHits = effectiveSensorHits(attacker);
+  const modifiers = [
+    ...attacker.damageModifiers,
+    ...calculateWeaponAccuracyModifiers(attacker, directRangeBracket),
+  ];
 
   appendModifier(modifiers, getPilotWoundModifier(attacker, rules));
+  appendModifier(modifiers, calculateSensorDamageModifier(attacker));
   appendModifier(
     modifiers,
-    sensorHits ? calculateSensorDamageModifier(sensorHits) : null,
-  );
-  appendModifier(
-    modifiers,
-    attacker.actuatorDamage
-      ? calculateActuatorDamageModifier(attacker.actuatorDamage)
-      : null,
+    calculateActuatorDamageModifier(
+      weaponId ? attacker.armDamageByWeapon?.[weaponId] : undefined,
+    ),
   );
   appendModifier(
     modifiers,
     calculateTargetingComputerModifier(
       attacker.targetingComputer === true &&
-        targetingComputerAidsShot(attacker.weaponType, target.isAirborne),
+        targetingComputerAidsShot(attacker, target.isAirborne),
     ),
   );
   appendModifier(

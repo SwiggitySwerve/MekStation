@@ -1,6 +1,7 @@
 import type { IMovementEvent } from '@/simulation/ai/AIPlayerEvents';
-import type { IWeapon } from '@/simulation/ai/types';
+import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
 import type {
+  GameSide,
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -29,6 +30,7 @@ import {
 } from '@/utils/gameplay/movement/eventPath';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
 import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import {
   hasPendingStandaloneStandUp,
   jumpPostureBlockedReason,
@@ -37,8 +39,10 @@ import {
   planMovement,
   type IPlannedMovement,
 } from '@/utils/gameplay/movement/validation';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { toAIUnitState } from './GameEngine.helpers';
+import { canUnitBeTargeted } from './GameEngine.phaseGuards';
 
 export interface IAIMovementTurn {
   readonly session: IGameSession;
@@ -47,8 +51,39 @@ export interface IAIMovementTurn {
   readonly unit: IUnitGameState;
   readonly capability: IMovementCapability;
   readonly botPlayer: IAIPlayer;
-  readonly weapons: readonly IWeapon[];
-  readonly gunnery: number;
+  readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>;
+  readonly gunneryByUnit: ReadonlyMap<string, number>;
+  readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
+}
+
+/**
+ * The enemies of `side` still on the field that it can see. Under fog of war
+ * this is what a player on that side sees on the map, so the computer never
+ * acts on a hidden unit.
+ */
+export function visibleOpponents(
+  session: IGameSession,
+  grid: IHexGrid,
+  side: GameSide,
+  weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>,
+  gunneryByUnit: ReadonlyMap<string, number>,
+  known = viewerKnownSessionUnits(session, grid, side),
+): IAIUnitState[] {
+  const sides = new Map(session.units.map((unit) => [unit.id, unit.side]));
+  return Object.values(known)
+    .filter((unit) => {
+      const unitSide = unit.side ?? sides.get(unit.id);
+      return (
+        canUnitBeTargeted(unit) && unitSide !== undefined && unitSide !== side
+      );
+    })
+    .map((unit) =>
+      toAIUnitState(
+        unit,
+        weaponsByUnit.get(unit.id) ?? [],
+        gunneryByUnit.get(unit.id) ?? 4,
+      ),
+    );
 }
 
 export function chooseAIMovement(
@@ -56,18 +91,51 @@ export function chooseAIMovement(
 ): IMovementEvent | null {
   const {
     session,
-    grid,
     unitId,
     unit,
-    weapons,
-    gunnery,
+    weaponsByUnit,
+    gunneryByUnit,
+    movementByUnit,
     botPlayer,
     capability,
   } = input;
-  const aiUnit = toAIUnitState(unit, weapons, gunnery, {
-    hasJustStood: hasPendingStandaloneStandUp(session, unitId),
-  });
-  return requestAIMovement(botPlayer, aiUnit, grid, capability, session.config);
+  const aiUnit = toAIUnitState(
+    unit,
+    weaponsByUnit.get(unitId) ?? [],
+    gunneryByUnit.get(unitId) ?? 4,
+    { hasJustStood: hasPendingStandaloneStandUp(session, unitId) },
+  );
+  const side =
+    unit.side ?? session.units.find((entry) => entry.id === unitId)?.side;
+  if (side === undefined) return null;
+  const known = viewerKnownSessionUnits(session, input.grid, side);
+  // A hidden unit must not show itself by the hexes it blocks either. The
+  // move is still checked against the real board before it is committed.
+  const grid =
+    session.config.fogOfWar === true
+      ? gridWithUnitOccupants(
+          input.grid,
+          known,
+          unit,
+          movementByUnit,
+          session.currentState,
+        )
+      : input.grid;
+  return requestAIMovement(
+    botPlayer,
+    aiUnit,
+    grid,
+    capability,
+    visibleOpponents(
+      session,
+      input.grid,
+      side,
+      weaponsByUnit,
+      gunneryByUnit,
+      known,
+    ),
+    session.config,
+  );
 }
 
 interface IAIMovementProposal {

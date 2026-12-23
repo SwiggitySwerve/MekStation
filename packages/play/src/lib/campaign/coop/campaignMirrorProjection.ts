@@ -4,6 +4,7 @@ import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync'
 import type { IFactionStanding } from '@/types/campaign/factionStanding/IFactionStanding';
 
 import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
+import { withOwedDayWork } from '@/lib/campaign/owedDayWork';
 import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 import { Money } from '@/types/campaign/Money';
 
@@ -14,18 +15,30 @@ import { Money } from '@/types/campaign/Money';
  * is the ONE projection every viewer uses — including the GM/host's own
  * browser surface, which holds the all-scopes grant and is therefore
  * just another consumer of the stream it publishes (design D9: "same
- * mechanism, no special path").
+ * mechanism, no special path"). The one thing only the host's copy keeps is
+ * the work still owed for a day the ledger moved over: the host's browser
+ * runs the day, a guest's never does.
  */
 export function applyAuthoritativeStateToGuestCampaign(
   campaign: ICampaign,
   state: ICampaignAuthoritativeState,
 ): ICampaign {
+  const currentDate = latestCampaignDate(
+    campaign.currentDate,
+    dateForCampaignDay(campaign, state.day),
+  );
   return {
     ...campaign,
-    currentDate: latestCampaignDate(
-      campaign.currentDate,
-      dateForCampaignDay(campaign, state.day),
-    ),
+    currentDate,
+    ...(campaign.coopSession?.mode === 'host'
+      ? {
+          owedDayWork: withOwedDayWork(
+            campaign.owedDayWork,
+            campaign.currentDate,
+            currentDate,
+          ),
+        }
+      : {}),
     finances: {
       ...campaign.finances,
       balance: new Money(state.balance),

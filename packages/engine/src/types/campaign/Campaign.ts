@@ -60,6 +60,16 @@ export { createDefaultCampaignOptions } from './createDefaultCampaignOptions';
 // =============================================================================
 
 /**
+ * A journey a co-op host's clock made before its work was done: `days` days
+ * from `departs` (ISO date) to `systemId`, the fee not paid yet.
+ */
+export interface IOwedJourney {
+  readonly systemId: string;
+  readonly departs: string;
+  readonly days: number;
+}
+
+/**
  * Root campaign aggregate entity.
  *
  * The campaign is the top-level entity that owns all other campaign entities:
@@ -219,6 +229,15 @@ export interface ICampaign {
    * stays in intervention/action ledger records.
    */
   readonly timeCascadeEvents?: readonly IGmTimeCascadeProjectedEffect[];
+
+  /**
+   * Days (ISO dates, oldest first) a co-op host's clock left before their
+   * work was done (owedDayWork). Absent when none is owed.
+   */
+  readonly owedDayWork?: readonly string[];
+
+  /** The journey the owed days from `departs` belong to (owedDayWork). */
+  readonly owedJourney?: IOwedJourney;
 
   /** Applied outcomes retained for current morale/windowed processors. */
   readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];

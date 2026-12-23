@@ -25,6 +25,7 @@ import {
   getLocationDisplayName,
   getStandardLocations,
 } from '@/utils/gameplay/hitLocation';
+import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
@@ -38,9 +39,10 @@ export function projectRecordSheetWeapons(
   unitState: IUnitGameState,
 ): readonly IWeaponStatus[] {
   const rows = mergeLiveAmmoIntoWeaponStatuses(weapons, unitState);
-  return rows.map((weapon) => {
+  return rows.map((row) => {
+    const weapon = workingMachineGunArray(row, rows, unitState);
     const live = getLiveWeaponLegality(weapon, unitState, { roster: rows });
-    if (live.legal) return weapon;
+    if (live.legal || live.cause === 'linked_to_array') return weapon;
     if (live.cause === 'jammed') return { ...weapon, jammed: true };
     return { ...weapon, destroyed: true };
   });

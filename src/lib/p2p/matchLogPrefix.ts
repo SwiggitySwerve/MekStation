@@ -9,7 +9,7 @@
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { MatchLogStorageUnavailableError } from './matchLogStorageSchema';
+import { MatchLogStorageUnavailableError } from '@/lib/p2p/matchLogStorageSchema';
 
 export interface IMatchLogPrefixEvent {
   readonly id: string;

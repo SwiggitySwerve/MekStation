@@ -161,10 +161,17 @@ export async function createMainWindow({
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // Printing a record sheet writes the sheet into a blank popup.
+    if (url === 'about:blank') return { action: 'allow' };
     if (isAllowedExternalUrl(url)) {
       void shell.openExternal(url);
     }
     return { action: 'deny' };
+  });
+  mainWindow.webContents.on('did-create-window', (popup) => {
+    popup.setMenuBarVisibility(false);
+    popup.webContents.on('will-navigate', (event) => event.preventDefault());
+    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 
   if (config.developmentMode) {

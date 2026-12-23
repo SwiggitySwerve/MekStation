@@ -1,5 +1,6 @@
 /** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { IJournalAuthorityPrivacyGateWiring } from '@/lib/multiplayer/server/journalAuthorityAdmission';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
@@ -19,7 +20,7 @@ import {
 } from '@/lib/multiplayer/server/RollCapture';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import { CryptoDiceRoller, type IServerDiceRoller } from './CryptoDiceRoller';
+import { CryptoDiceRoller } from './CryptoDiceRoller';
 
 export interface IMatchHostBootstrap {
   readonly sequencedTurns?: boolean;

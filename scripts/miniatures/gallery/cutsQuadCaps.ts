@@ -6,9 +6,9 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { nestedLeg } from './cutsLegSeams';
 import { stripMesh } from './stripMesh';
 import { ShellContacts } from './stripSupports';

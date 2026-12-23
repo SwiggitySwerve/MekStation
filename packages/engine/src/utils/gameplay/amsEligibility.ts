@@ -42,6 +42,7 @@ import {
   weaponMountCoversTargetArc,
   type IWeaponMountArcProfile,
 } from './weaponMountArcs';
+import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
 export {
   countPriorAMSUsesThisTurn,
@@ -67,13 +68,8 @@ export interface IReactiveAMSMountCandidate
   readonly ammoWeaponType?: string;
 }
 
-export function amsMountBaseId(weaponId: string): string {
-  const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
-}
-
 export function isAMSMount(weaponId: string, weaponName: string): boolean {
-  return isAMS(amsMountBaseId(weaponId)) || isAMS(weaponName);
+  return isAMS(weaponTypeText(weaponId, weaponName));
 }
 
 /**
@@ -212,7 +208,7 @@ export function resolveAMSAmmoWeaponType(
   weaponName: string,
   targetAmmoState: Record<string, IAmmoSlotState> | undefined,
 ): string {
-  const mountType = normalizeAmmoWeaponType(amsMountBaseId(weaponId));
+  const mountType = normalizeAmmoWeaponType(weaponTypeFromMountId(weaponId));
   if (
     targetAmmoState &&
     findAvailableAmmoBin(targetAmmoState, mountType) !== null

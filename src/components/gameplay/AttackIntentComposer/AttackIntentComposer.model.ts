@@ -37,7 +37,12 @@ import {
   type IVolleyLedgerTotals,
 } from '@/stores/useGameplayStore.attackIntent.derive';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
+import { standingHeat } from '@/utils/gameplay/heat';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
+import {
+  isMultiMissileLauncher,
+  loadedStatus,
+} from '@/utils/gameplay/mmlRounds';
 
 import type {
   IAttackComposerContext,
@@ -213,8 +218,7 @@ function buildWeaponPaletteRow(
       (rowContext.projection.indirect.has(weapon.id)
         ? 'Indirect'
         : (weapon.mode ?? 'Direct')),
-    supportsIndirectMode:
-      isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name),
+    supportsIndirectMode: isIndirectFireCapable(weapon.id, weapon.name),
     listedStats: listedWeaponStats(weapon),
   };
 }
@@ -244,16 +248,27 @@ export function buildWeaponPaletteRows(
   const focusedUnit = intent.focusedTargetId
     ? viewState.units[intent.focusedTargetId]
     : undefined;
-  const legalityByWeaponId = new Map(
+  const inReach = (weapons: readonly IWeaponStatus[]) =>
     focusedUnit && grid
       ? deriveWeaponLegalityForTarget({
-          weapons: context.weapons,
+          weapons: weapons.map((weapon) =>
+            loadedStatus(weapon, unit.ammoState),
+          ),
           ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
           grid,
           minimumRangeApplies: true,
-        }).map((option) => [option.weaponId, option])
-      : [],
+        })
+      : [];
+  // An MML fired indirectly reaches farther than with the missiles it has now.
+  const lobbed = context.weapons
+    .filter((weapon) => isMultiMissileLauncher(weapon.id, weapon.name))
+    .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
+  const legalityByWeaponId = new Map(
+    [
+      ...inReach(context.weapons),
+      ...inReach(lobbed).filter((option) => option.available),
+    ].map((option) => [option.weaponId, option]),
   );
   const primaryTargetId = selectPrimaryTargetId(intent);
   const assignmentByWeaponId = new Map(
@@ -298,17 +313,26 @@ export function buildLedgerModel(
   projection.forecasts.forEach((forecast, weaponId) => {
     hitProbabilityByWeaponId[weaponId] = forecast.hitProbability;
   });
+  // Engine damage and stealth armor heat the unit whether or not it fires.
+  const standing = context.unit ? standingHeat(context.unit) : 0;
   const totals = deriveVolleyLedgerTotals({
     state: intent,
-    weapons: context.weapons,
+    // A shot does the damage of its range, not the listed one.
+    weapons: context.weapons.map((weapon) => ({
+      ...weapon,
+      damage: projection.forecasts.get(weapon.id)?.damage ?? weapon.damage,
+    })),
     hitProbabilityByWeaponId,
-    movementHeat: context.movementHeat,
+    movementHeat: context.movementHeat + standing,
     heatDissipation: context.heatDissipation,
   });
   const projectedHeat = Math.max(
     0,
     // Movement heat is already included in the runtime unit heat.
-    (context.unit?.heat ?? 0) + totals.weaponHeat - context.heatDissipation,
+    (context.unit?.heat ?? 0) +
+      standing +
+      totals.weaponHeat -
+      context.heatDissipation,
   );
 
   const shutdownTN = getShutdownTN(projectedHeat);

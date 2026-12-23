@@ -4,7 +4,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   inBounds,
   pointKey,
@@ -17,6 +16,7 @@ import {
 import { planeFrame } from '@/components/gameplay/miniatureHierarchy/planarClip';
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { openSeamOnly } from './cutsSeams';
 import { type IStripMesh, stripMesh } from './stripMesh';
 

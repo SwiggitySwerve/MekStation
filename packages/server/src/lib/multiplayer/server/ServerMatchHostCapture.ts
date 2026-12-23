@@ -17,11 +17,12 @@
  * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
+import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { RollCapture } from '@/lib/multiplayer/server/RollCapture';
 
-import { CryptoDiceRoller, type IServerDiceRoller } from './CryptoDiceRoller';
+import { CryptoDiceRoller } from './CryptoDiceRoller';
 import { stampRollsOnNewEvents } from './ServerMatchHostEvents';
 
 export class ServerMatchHostCapture {

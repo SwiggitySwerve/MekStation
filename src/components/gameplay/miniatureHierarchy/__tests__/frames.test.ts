@@ -2,7 +2,6 @@
  * Tests for right-handed frame transforms and section-joint body composition.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
-import * as contract from '../../../../../scripts/miniatures/mounts/contract';
 import {
   IDENTITY_FRAME,
   applyFrame,
@@ -185,20 +184,5 @@ describe('frames', () => {
       ),
     );
     closeVec(applyFrame(handFrame, localPt), manual, 12);
-  });
-
-  it('is the single owner re-exported by scripts/miniatures/mounts/contract.ts', () => {
-    expect(contract.IDENTITY_FRAME).toBe(IDENTITY_FRAME);
-    expect(contract.cross).toBe(cross);
-    expect(contract.rotation).toBe(rotation);
-    expect(contract.determinant).toBe(determinant);
-    expect(contract.frameErrors).toBe(frameErrors);
-    expect(contract.frameFromMatrix).toBe(frameFromMatrix);
-    expect(contract.applyFrame).toBe(applyFrame);
-    expect(contract.rotateDirection).toBe(rotateDirection);
-    expect(contract.composeFrames).toBe(composeFrames);
-    expect(contract.invertFrame).toBe(invertFrame);
-    expect(contract.moduleToParent).toBe(moduleToParent);
-    expect(contract.childToBody).toBe(childToBody);
   });
 });

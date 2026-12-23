@@ -297,9 +297,9 @@ export class BotPlayer implements IAIPlayer {
     // Task 7.2: build the movement scoring context when we have the
     // enemy list. `highestThreatTarget` is the enemy with the
     // highest `scoreTarget` from the ATTACKER's current position —
-    // the +500 forward-arc bonus tries to end the move looking at
-    // that threat. If no enemies are left we skip ctx entirely and
-    // fall through to the retreat / legacy path in `selectMove`.
+    // the facing bonus tries to end the move with the unit's weapons
+    // bearing on that threat. An empty list means no enemy is in sight, and
+    // the unit moves towards the middle of the map to look for one.
     const ctx = buildMoveScoreContext({
       unit,
       allUnits,

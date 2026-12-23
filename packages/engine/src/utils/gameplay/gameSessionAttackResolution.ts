@@ -10,13 +10,14 @@ import { logger } from '@/utils/logger';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 
-import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
+import { consumeShotAmmo, isEnergyWeapon } from './ammoTracking';
 import { platoonAmmunition } from './ammoTracking/weapons';
 import {
   findBoundIndirectSpotter,
   getDeclaredAttackLifecycle,
   isExplicitIndirectWeapon,
 } from './attackResolutionLifecycle';
+import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import {
@@ -41,6 +42,7 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -149,6 +151,7 @@ function processDeclaration(
     const weaponName = weaponData.weaponName;
 
     let ammoBinIdForResolved: string | null = null;
+    let spendRound: (() => void) | undefined;
     const attackerStateForAmmo = currentSession.currentState.units[attackerId];
     const ammoState = attackerStateForAmmo?.ammoState ?? {};
     const personal = platoonAmmunition(attackerStateForAmmo, {
@@ -161,14 +164,16 @@ function processDeclaration(
         attackerStateForAmmo.weaponLocationById?.[weaponId],
     });
     if (personal !== 'personal' && (personal || !isEnergyWeapon(weaponName))) {
-      const ammoResult = consumeAmmo(
+      const drawn = consumeShotAmmo(
         ammoState,
         attackerId,
-        personal?.family ?? weaponName,
-        1,
+        personal?.family ??
+          mmlAmmunition(weaponId, weaponName, weaponData.mode, ammoState) ??
+          weaponName,
+        roundsPerShot(weaponId, weaponName),
         weaponId,
       );
-      if (!ammoResult) {
+      if (!drawn.length) {
         const invalidSequence = currentSession.events.length;
         const { turn: invalidTurn } = currentSession.currentState;
         currentSession = appendEvent(
@@ -186,24 +191,28 @@ function processDeclaration(
         );
         continue;
       }
-      const ammoSequence = currentSession.events.length;
-      const ammoTurn = currentSession.currentState.turn;
-      currentSession = appendEvent(
-        currentSession,
-        createAmmoConsumedEvent(
-          currentSession.id,
-          ammoSequence,
-          ammoTurn,
-          GamePhase.WeaponAttack,
-          attackerId,
-          ammoResult.event.binId,
-          ammoResult.event.weaponType,
-          ammoResult.event.roundsConsumed,
-          ammoResult.event.roundsRemaining,
-        ),
-      );
-      ammoBinIdForResolved = ammoResult.event.binId;
+      spendRound = () => {
+        for (const { event } of drawn) {
+          currentSession = appendEvent(
+            currentSession,
+            createAmmoConsumedEvent(
+              currentSession.id,
+              currentSession.events.length,
+              currentSession.currentState.turn,
+              GamePhase.WeaponAttack,
+              attackerId,
+              event.binId,
+              event.weaponType,
+              event.roundsConsumed,
+              event.roundsRemaining,
+            ),
+          );
+        }
+        ammoBinIdForResolved = drawn[0].event.binId;
+      };
     }
+    const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
+    if (firesOnMiss) spendRound?.();
 
     const weaponToHitNumber = weaponData.toHitNumber ?? toHitNumber;
     const attackRoll = diceRoller();
@@ -242,6 +251,7 @@ function processDeclaration(
         hit = false;
       }
     }
+    if (!firesOnMiss && hit) spendRound?.();
 
     const { turn } = currentSession.currentState;
 
@@ -295,12 +305,10 @@ function processDeclaration(
         currentSession = resolveWeaponHit(input);
       }
     } else {
-      // Miss — attacker still generates firing heat per canonical rules
-      // (TechManual p.68: heat is charged at weapon-firing time, not on
-      // hit). Pass weaponData.heat so the heat phase accumulates correctly,
-      // arcString so UI consumers see where the attack was fired from, and
-      // ammoBinIdForResolved so replay / UI can still trace which bin the
-      // shot drew from even on a miss.
+      // A miss still makes its firing heat (TechManual p.68: heat is charged
+      // when the weapon fires, not on a hit) unless the weapon held its fire.
+      // Pass arcString so UI consumers see where the attack was fired from,
+      // and ammoBinIdForResolved so replay / UI can trace the bin it drew from.
       const miss: CommitShot = (board) =>
         appendEvent(
           board,
@@ -316,7 +324,7 @@ function processDeclaration(
             false,
             undefined,
             undefined,
-            weaponData.heat,
+            firesOnMiss ? weaponData.heat : 0,
             arcString,
             ammoBinIdForResolved,
           ),

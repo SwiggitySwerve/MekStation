@@ -11,14 +11,11 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   HardpointFacing,
   type ISeatHardpoint,
@@ -34,6 +31,11 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { registerPreviewContacts } from './previewRegistration';
 import type { IGalleryPrint } from './selection';
 
+import {
+  assembleCustomMount,
+  seatHardware,
+  segmentBodySurfaces,
+} from '../meshMemory';
 import { meshTree } from '../mounts/checks';
 import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import {

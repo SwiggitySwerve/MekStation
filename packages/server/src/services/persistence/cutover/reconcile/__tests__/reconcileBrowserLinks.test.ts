@@ -10,6 +10,7 @@ import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';
+import { CAMPAIGN_ROSTER_STORE_VERSION } from '@/services/persistence/browserStoreNames';
 import {
   captureBrowserStores,
   type IBrowserStoreSnapshot,
@@ -34,7 +35,6 @@ import {
   getCustomUnitService,
   resetCustomUnitService,
 } from '@/services/units/CustomUnitService';
-import { CAMPAIGN_ROSTER_STORE_VERSION } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   createGameSession,

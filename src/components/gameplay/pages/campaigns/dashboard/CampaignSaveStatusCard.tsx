@@ -50,26 +50,27 @@ import {
 } from '@/components/campaign/campaignSaveStatus';
 import { isElectron } from '@/components/settings/useElectron';
 import { Badge, Button, Card } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   isLifecycleRefusalCode,
   LIFECYCLE_UNSUPPORTED_CODE,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
-import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   dismissOutdatedTabNotice,
   getOutdatedTabNotices,
   subscribeOutdatedTabNotices,
-} from '@/stores/utils/lifecycleAwareStorage';
+} from '@/lib/campaign/persistence/lifecycleStorage';
+import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
 
 /** The date the dashboard header shows, for the same instant. */
-function formatCampaignDate(value: Date | string | null | undefined): string {
+function campaignDateText(value: Date | string | null | undefined): string {
   if (!value) return 'unknown';
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? 'unknown' : date.toLocaleDateString();
+  return Number.isNaN(date.getTime()) ? 'unknown' : formatCampaignDate(date);
 }
 
 /**
@@ -96,12 +97,12 @@ function PendingWriteConflictDetail({
         has moved on since. Nothing was sent and nothing was replaced.
       </p>
       <p data-testid="campaign-pending-write-local">
-        This browser: campaign date {formatCampaignDate(localDate)}, built on
+        This browser: campaign date {campaignDateText(localDate)}, built on
         version {conflict.localBaseVersion ?? 'unknown'}.
       </p>
       <p data-testid="campaign-pending-write-server">
         The server: campaign date{' '}
-        {formatCampaignDate(serverRecord?.body.currentDate)}, at version{' '}
+        {campaignDateText(serverRecord?.body.currentDate)}, at version{' '}
         {conflict.currentVersion}.
       </p>
       <p>

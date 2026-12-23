@@ -2,7 +2,6 @@
  * PSR modifier calculation.
  */
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   IComponentDamageState,
   IPendingPSR,
@@ -14,7 +13,6 @@ import {
   gyroPsrModifierForType,
   gyroPsrModifierName,
 } from '../gyroRules';
-import { isLegLocation } from '../hitLocation';
 import { calculatePilotingQuirkPSRModifier } from '../quirkModifiers';
 import {
   calculateNeuralInterfacePilotingModifier,
@@ -28,6 +26,7 @@ import {
 } from '../spaModifiers';
 import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
+import { legPilotingModifiers } from './legModifiers';
 import { IPSRModifier, PSRTrigger } from './types';
 
 export interface IPSRResolutionOptions extends Pick<
@@ -225,12 +224,10 @@ function normalizeModifierInput(
 }
 
 /**
- * Calculate all applicable modifiers for a PSR.
- * Stacking rules:
- * - Gyro hits: +3 per hit
- * - Pilot wounds: +1 per wound
- * - Actuator damage: varies by type
- * - PSR-specific additionalModifier from the trigger
+ * Every modifier of a piloting roll: the gyro, the legs, the cockpit, the
+ * check's own modifier, quirks and pilot abilities. A wounded pilot rolls as
+ * well as a healthy one, so `pilotWounds` is not read (MegaMek 48fcb2f64
+ * Entity.java:8857-8935).
  */
 export function calculatePSRModifiers(
   ...args: CalculatePSRModifiersArgs
@@ -245,7 +242,6 @@ export function calculatePSRModifiers(
   }
 
   appendDamageStateModifiers(input, modifiers);
-  appendTripodBonus(input, modifiers);
   appendCockpitModifiers(input, modifiers);
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
@@ -292,23 +288,8 @@ function appendDamageStateModifiers(
 
   if (!useLandingSpecificDamage) {
     appendGyroModifier(input, modifiers);
-    appendActuatorModifiers(input, modifiers);
+    modifiers.push(...legPilotingModifiers(input));
   }
-
-  appendModifier(modifiers, 'Pilot wounds', input.pilotWounds, 'pilot');
-}
-
-/**
- * MegaMek 48fcb2f64 `TripodMek.addEntityBonuses` (L287-L289): -1 "tripod
- * bonus" while `countBadLegs() == 0`, i.e. no leg is destroyed.
- */
-function appendTripodBonus(
-  input: INormalizedPSRModifierInput,
-  modifiers: IPSRModifier[],
-): void {
-  if (!input.isTripodMek) return;
-  const badLeg = (input.destroyedLocations ?? []).some(isLegLocation);
-  if (!badLeg) appendModifier(modifiers, 'Tripod bonus', -1, 'tripod');
 }
 
 function appendCockpitModifiers(
@@ -339,40 +320,6 @@ function appendGyroModifier(
     }),
     'gyro',
   );
-}
-
-const ACTUATOR_PSR_MODIFIERS = [
-  {
-    actuator: ActuatorType.HIP,
-    name: 'Hip actuator destroyed',
-    value: 2,
-  },
-  {
-    actuator: ActuatorType.UPPER_LEG,
-    name: 'Upper leg actuator destroyed',
-    value: 1,
-  },
-  {
-    actuator: ActuatorType.LOWER_LEG,
-    name: 'Lower leg actuator destroyed',
-    value: 1,
-  },
-  {
-    actuator: ActuatorType.FOOT,
-    name: 'Foot actuator destroyed',
-    value: 1,
-  },
-] as const;
-
-function appendActuatorModifiers(
-  input: INormalizedPSRModifierInput,
-  modifiers: IPSRModifier[],
-): void {
-  for (const { actuator, name, value } of ACTUATOR_PSR_MODIFIERS) {
-    if (input.componentDamage.actuators[actuator]) {
-      appendModifier(modifiers, name, value, 'actuator');
-    }
-  }
 }
 
 function appendQuirkModifier(

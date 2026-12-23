@@ -43,6 +43,7 @@ import {
   calculateOccupiedLOS,
   resolveOccupiedLineOfSightContext,
 } from '@/utils/gameplay/lineOfSight.occupied';
+import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   getWeaponRangeBracket,
@@ -217,7 +218,8 @@ export function evaluateRunnerMountPreShotLegality(options: {
   })?.(
     profile,
     distance,
-    fireMode === 'Indirect' && canWeaponFireIndirectly(weaponId, 'Indirect'),
+    fireMode === 'Indirect' &&
+      canWeaponFireIndirectly(weaponId, 'Indirect', baseWeapon.name),
   );
   if (sensorBlock)
     return { legal: false, reason: 'OutOfRange', details: sensorBlock };
@@ -248,7 +250,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
   const airborneRestriction = groundToAirIndirectWeaponBlockedReason(
     attackerNow,
     targetNow,
-    { weaponId, mode: fireMode },
+    { weaponId, weaponName: baseWeapon.name, mode: fireMode },
   );
   if (airborneRestriction) {
     return {
@@ -298,11 +300,12 @@ export function evaluateRunnerMountPreShotLegality(options: {
     baseWeapon.vehicleMountLocation ??
     (attackerIsVehicle ? effectiveLocation : undefined);
   const explicitIndirectMode =
-    fireMode === 'Indirect' && canWeaponFireIndirectly(weaponId, 'Indirect');
+    fireMode === 'Indirect' &&
+    canWeaponFireIndirectly(weaponId, 'Indirect', baseWeapon.name);
   const implicitBlockedLosIndirect =
     attackerNow.hullDown === true &&
     grid !== undefined &&
-    canWeaponFireIndirectly(weaponId, fireMode) &&
+    canWeaponFireIndirectly(weaponId, fireMode, baseWeapon.name) &&
     !checkDirectLos();
   const frontHullDownBlocked = hullDownVehicleFrontWeaponBlockedReason(
     attackerNow.hullDown,
@@ -396,7 +399,12 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       continue;
     }
 
-    const baseWeapon = hydratedWeapon ?? createMinimalWeapon(weaponId);
+    const fireMode = requestedWeaponFireMode(weaponId, attackEvent.payload);
+    const baseWeapon = loadedWeapon(
+      hydratedWeapon ?? createMinimalWeapon(weaponId),
+      fireMode,
+      attacker.ammoState,
+    );
     const selectedModeId = attackEvent.payload.weaponModes?.[weaponId];
     const selectedMode = getSelectedFiringMode(baseWeapon, selectedModeId);
     const ammoWeaponType = selectedAmmoWeaponType(baseWeapon, selectedMode);
@@ -415,7 +423,6 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       continue;
     }
 
-    const fireMode = requestedWeaponFireMode(weaponId, attackEvent.payload);
     const preShot = evaluateRunnerMountPreShotLegality({
       currentState,
       manifestsByUnit: options.manifestsByUnit,
@@ -439,6 +446,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       grid,
       unitId,
       weaponId,
+      weaponName: baseWeapon.name,
       location: baseWeapon.location ?? attacker.weaponLocationById?.[weaponId],
       fireMode,
       targetId: resolvedTargetId,

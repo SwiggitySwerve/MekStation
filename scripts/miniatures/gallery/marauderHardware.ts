@@ -4,7 +4,6 @@
  * at the right rack's scale, just outside the central torso cut.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
@@ -27,6 +26,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IStockAdjustmentInput } from './stockAdjustment';
 
+import { seatHardware } from '../meshMemory';
 import { seatContact } from './seats';
 import { matchesStockWeapons } from './stockWeapons';
 

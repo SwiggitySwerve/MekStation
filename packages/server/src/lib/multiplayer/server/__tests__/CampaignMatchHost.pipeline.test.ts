@@ -70,9 +70,8 @@ import {
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { EVENT_JOURNAL_MIGRATION } from '@/services/persistence/SQLiteService.eventJournal.migration';
-
-import { CampaignMatchHost } from '../CampaignMatchHost';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
  * Combat damage, heat, and critical baseline schema pack (replay-safety
  * PR 7).
  *
- * Strict concrete v1 payload schemas for the twelve damage/heat/critical
+ * Strict concrete v1 payload schemas for the thirteen damage/heat/critical
  * discriminants the frozen schema-pack-inventory row assigns to this
  * pack: `DamageApplied`, `HeatGenerated`, `HeatDissipated`,
  * `HeatEffectApplied`, `PilotHit`, `UnitDestroyed`, `AmmoExplosion`,
@@ -26,6 +26,8 @@ import { z } from 'zod';
  * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
+import type { IGameUnit } from '@/types/gameplay';
+
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
 
@@ -37,13 +39,14 @@ import {
   refineDamageAppliedAerospace,
 } from './CombatAerospaceDamageSchemas';
 
-/** The twelve damage/heat/critical discriminants this pack owns. */
+/** The thirteen damage/heat/critical discriminants this pack owns. */
 export type CombatDamageEventType =
   | GameEventType.DamageApplied
   | GameEventType.HeatGenerated
   | GameEventType.HeatDissipated
   | GameEventType.HeatEffectApplied
   | GameEventType.PilotHit
+  | GameEventType.PilotWakeUpRolled
   | GameEventType.UnitDestroyed
   | GameEventType.AmmoExplosion
   | GameEventType.CriticalHit
@@ -72,6 +75,7 @@ const heatPayloadSchema = z
       'firing',
       'weapons',
       'engine_hit',
+      'stealth_armor',
       'environment',
       'dissipation',
       'external',
@@ -159,6 +163,14 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       edgeTrigger: z.string().optional(),
       edgePointsRemaining: finiteNumber.optional(),
       rolls: z.array(finiteNumber).optional(),
+    })
+    .strict(),
+  [GameEventType.PilotWakeUpRolled]: z
+    .object({
+      unitId: z.string(),
+      targetNumber: finiteNumber,
+      roll: finiteNumber,
+      awake: z.boolean(),
     })
     .strict(),
   [GameEventType.UnitDestroyed]: z.union([
@@ -249,7 +261,51 @@ function combatDamageSchemaId(eventType: GameEventType): string {
     : `combat.${eventType}.v1`;
 }
 
-/** The twelve runtime discriminant values this pack registers. */
+const unrecordedMeleeBlowSchema = z
+  .object({
+    unitId: z.string(),
+    location: z.enum([
+      'head',
+      'center_torso',
+      'center_torso_rear',
+      'left_torso',
+      'left_torso_rear',
+      'right_torso',
+      'right_torso_rear',
+      'left_arm',
+      'right_arm',
+      'left_leg',
+      'right_leg',
+      'center_leg',
+    ]),
+    damage: finiteNumber,
+    phaseDamage: finiteNumber.optional(),
+    armorRemaining: finiteNumber.optional(),
+    locationDestroyed: z.literal(false),
+    sourceUnitId: z.string().optional(),
+  })
+  .strict();
+
+/**
+ * True for the event a melee hit on a unit that is not a 'Mech left before
+ * 2026-12-23. It names a 'Mech location the unit does not have, so no
+ * structure was found, no damage was applied and `structureRemaining` is
+ * missing. The unit's family comes from the battle's opening: the same gap on
+ * a 'Mech is a damaged file and stays refused.
+ */
+export function isUnrecordedMeleeBlow(
+  payload: unknown,
+  units: readonly IGameUnit[],
+): boolean {
+  const blow = unrecordedMeleeBlowSchema.safeParse(payload);
+  if (!blow.success) return false;
+  const unit = units.find(({ id }) => id === blow.data.unitId);
+  return Boolean(
+    unit?.vehicleInit ?? unit?.protoMechInit ?? unit?.aerospaceInit,
+  );
+}
+
+/** The thirteen runtime discriminant values this pack registers. */
 export const COMBAT_DAMAGE_EVENT_TYPES: readonly GameEventType[] =
   Object.freeze(Object.keys(COMBAT_DAMAGE_PAYLOAD_SCHEMAS) as GameEventType[]);
 

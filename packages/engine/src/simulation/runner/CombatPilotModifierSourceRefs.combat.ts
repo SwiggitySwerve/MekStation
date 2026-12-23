@@ -303,22 +303,3 @@ export const MEGAMEK_LOW_PROFILE_GLANCING_SOURCE_REFS = [
     'megamek/src/megamek/common/options/OptionsConstants.java#L72-L77',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
-
-export const MEKSTATION_DISTRACTING_TO_HIT_DEVIATION_SOURCE_REFS = [
-  mekstationDeviationRef(
-    'MekStation calculateDistractingModifier currently applies Distracting as a local +1 target to-hit helper.',
-    'packages/engine/src/utils/gameplay/quirkModifiers/targetingQuirks.ts#L63-L77',
-  ),
-] satisfies readonly ICombatFeatureSourceReference[];
-
-export const MEKSTATION_LOW_PROFILE_TO_HIT_DEVIATION_SOURCE_REFS = [
-  mekstationDeviationRef(
-    'MekStation calculateLowProfileModifier currently applies Low Profile as a local +1 target to-hit helper when partial cover is absent.',
-    'packages/engine/src/utils/gameplay/quirkModifiers/targetingQuirks.ts#L89-L103',
-  ),
-] satisfies readonly ICombatFeatureSourceReference[];
-
-export const MEKSTATION_DEFENSIVE_QUIRK_TO_HIT_DEVIATION_SOURCE_REFS = [
-  ...MEKSTATION_DISTRACTING_TO_HIT_DEVIATION_SOURCE_REFS,
-  ...MEKSTATION_LOW_PROFILE_TO_HIT_DEVIATION_SOURCE_REFS,
-] satisfies readonly ICombatFeatureSourceReference[];

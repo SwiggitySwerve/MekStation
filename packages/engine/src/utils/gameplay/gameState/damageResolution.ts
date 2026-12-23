@@ -6,6 +6,7 @@ import {
   IGameState,
   IHeatPayload,
   IPilotHitPayload,
+  IPilotWakeUpRolledPayload,
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -227,6 +228,18 @@ export function applyPilotHit(
   );
 }
 
+export function applyPilotWakeUpRolled(
+  state: IGameState,
+  { unitId, awake }: IPilotWakeUpRolledPayload,
+): IGameState {
+  const unit = state.units[unitId];
+  if (!unit || !awake) return state;
+  return {
+    ...state,
+    units: { ...state.units, [unitId]: { ...unit, pilotConscious: true } },
+  };
+}
+
 export function applyUnitDestroyed(
   state: IGameState,
   payload: IUnitDestroyedPayload,
@@ -262,6 +275,20 @@ export function applyCriticalHitResolved(
     return state;
   }
 
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      [payload.unitId]: applyCriticalHitToUnit(unit, payload),
+    },
+  };
+}
+
+/** One unit's part of the critical hit fold, also used for carried damage. */
+export function applyCriticalHitToUnit(
+  unit: IUnitGameState,
+  payload: ICriticalHitResolvedPayload,
+): IUnitGameState {
   const componentDamage = unit.componentDamage ?? {
     ...DEFAULT_COMPONENT_DAMAGE,
   };
@@ -276,17 +303,11 @@ export function applyCriticalHitResolved(
   );
 
   return {
-    ...state,
-    units: {
-      ...state.units,
-      [payload.unitId]: {
-        ...updatedUnit,
-        componentDamage: updatedDamage,
-        ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
-        edgePointsRemaining:
-          payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
-        combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
-      },
-    },
+    ...updatedUnit,
+    componentDamage: updatedDamage,
+    ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
+    edgePointsRemaining:
+      payload.edgePointsRemaining ?? updatedUnit.edgePointsRemaining,
+    combatState: applyVehicleCriticalToCombatState(updatedUnit, payload),
   };
 }

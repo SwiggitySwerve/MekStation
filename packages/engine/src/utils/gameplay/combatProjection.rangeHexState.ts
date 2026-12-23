@@ -300,12 +300,14 @@ function trajectoryInvalidState(
 }
 
 export function deriveAvailableWeaponState({
+  distance,
   grid,
   attackerPosition,
   targetPosition,
   weapons,
   weaponRuleBlockedReason,
 }: {
+  readonly distance?: number;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
@@ -323,13 +325,16 @@ export function deriveAvailableWeaponState({
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );
-  return availableWeaponStateFor(availableWeapons);
+  return availableWeaponStateFor(availableWeapons, distance);
 }
 
 export function availableWeaponStateFor(
   availableWeapons: readonly IWeaponStatus[],
+  distance?: number,
 ): AvailableWeaponState {
-  const availableWeaponImpacts = availableWeapons.map(weaponImpactForStatus);
+  const availableWeaponImpacts = availableWeapons.map((weapon) =>
+    weaponImpactForStatus(weapon, distance),
+  );
 
   return {
     availableWeapons,

@@ -7,7 +7,9 @@ import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { isTSMActive } from '@/types/validation/HeatManagement';
 
+import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import {
+  applyActiveMPBoosters,
   applyJumpJetCriticalDamage,
   applyPartialWingJumpBonus,
   withTripleStrengthMyomerWalkMP,
@@ -88,4 +90,16 @@ export function withActiveTSM(
   const lost = legs.filter((leg) => unit.destroyedLocations?.includes(leg));
   if (lost.length > (unit.isQuad ? 1 : 0)) return capability;
   return withTripleStrengthMyomerWalkMP(capability);
+}
+
+/** Count an armed MASC or Supercharger. */
+export function withArmedBoosters(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  return applyActiveMPBoosters(
+    capability,
+    unit.activeMASC && hasWorkingMASC(unit),
+    unit.activeSupercharger && hasWorkingSupercharger(unit),
+  );
 }

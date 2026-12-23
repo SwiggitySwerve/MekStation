@@ -30,6 +30,8 @@ import {
   type LiveWeaponLegalityUnitState,
 } from './attackLegality';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
+import { workingMachineGunArray } from './machineGunArrays';
+import { loadedWeapon } from './mmlRounds';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
@@ -46,9 +48,10 @@ export function requestedWeaponFireMode(
 export function resolveWeaponFireMode(
   weaponId: string,
   requestedMode?: WeaponFireMode,
+  weaponName?: string,
 ): WeaponFireMode {
   if (requestedMode !== 'Indirect') return 'Direct';
-  return isIndirectFireCapable(weaponId) ? 'Indirect' : 'Direct';
+  return isIndirectFireCapable(weaponId, weaponName) ? 'Indirect' : 'Direct';
 }
 
 export interface IWeaponAttackIntentOptions {
@@ -80,8 +83,8 @@ export function buildWeaponAttack(
   weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
   options?: IWeaponAttackIntentOptions,
 ): IWeaponAttack | null {
-  const wData = unitWeapons.find((w) => w.id === weaponId);
-  if (!wData) {
+  const mount = unitWeapons.find((w) => w.id === weaponId);
+  if (!mount) {
     logger.warn(
       `[weaponAttackBuilder] Weapon "${weaponId}" not found on unit${
         attackerId ? ` "${attackerId}"` : ''
@@ -89,19 +92,27 @@ export function buildWeaponAttack(
     );
     return null;
   }
-  const legality = getLiveWeaponLegality(wData, options?.attackerUnit, {
+  const legality = getLiveWeaponLegality(mount, options?.attackerUnit, {
     roster: unitWeapons,
   });
   if (!legality.legal) {
-    const statusLabel =
-      legality.reason === 'WeaponJammed' ? 'is jammed' : 'is destroyed';
     logger.warn(
       `[weaponAttackBuilder] Weapon "${weaponId}" on unit${
         attackerId ? ` "${attackerId}"` : ''
-      } ${statusLabel} (${legality.details}) — skipping fire.`,
+      } cannot fire (${legality.details}) — skipping fire.`,
     );
     return null;
   }
+  const mode = resolveWeaponFireMode(
+    mount.id,
+    weaponModesByWeaponId?.[mount.id],
+    mount.name,
+  );
+  const wData = loadedWeapon(
+    workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
+    mode,
+    options?.attackerUnit?.ammoState,
+  );
   const guidance = wData.hasArtemisIV
     ? 'artemis-iv'
     : wData.hasPrototypeArtemisIV
@@ -113,7 +124,7 @@ export function buildWeaponAttack(
     weaponId: wData.id,
     ...(guidance ? { guidance } : {}),
     weaponName: wData.name,
-    mode: resolveWeaponFireMode(wData.id, weaponModesByWeaponId?.[wData.id]),
+    mode,
     mountingArc: wData.mountingArc,
     mountingArcs: wData.mountingArcs,
     location: effectiveWeaponLocation(options?.attackerUnit, wData),

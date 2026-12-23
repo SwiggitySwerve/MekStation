@@ -6,7 +6,7 @@ import type {
 } from '@/types/quickgame';
 
 import { Button, Card, Select } from '@/components/ui';
-import { Faction, FACTION_NAMES } from '@/constants/scenario/rats';
+import { FACTION_OPTIONS } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
@@ -14,11 +14,6 @@ import { plural } from '@/utils/formatting/plural';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
-
-const FACTION_OPTIONS = Object.values(Faction).map((f) => ({
-  value: f,
-  label: FACTION_NAMES[f],
-}));
 
 const BIOME_OPTIONS = Object.values(BiomeType).map((b) => ({
   value: b,
@@ -113,7 +108,7 @@ function FactionControl({
         id="quick-game-enemy-faction"
         value={resolveQuickGameEnemyFaction(config)}
         onChange={(e) => setScenarioConfig({ enemyFaction: e.target.value })}
-        options={FACTION_OPTIONS}
+        options={[...FACTION_OPTIONS]}
       />
     </div>
   );

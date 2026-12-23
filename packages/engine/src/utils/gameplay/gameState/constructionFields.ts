@@ -18,6 +18,7 @@ export const CONSTRUCTION_FIELDS = [
   'ecmSuites',
   'gyroType',
   'hasDNICockpitMod',
+  'hasIndustrialStructure',
   'hasIndustrialTSM',
   'hasMASC',
   'hasStealthArmor',
