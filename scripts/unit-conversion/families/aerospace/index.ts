@@ -5,6 +5,7 @@
 import path from 'node:path';
 
 import cockpitCodes from '@/types/formats/blk-aerospace-cockpit.json';
+import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import {
   getAerospaceWeightClass,
   toAerospaceCatalogWeightClassToken,
@@ -18,7 +19,6 @@ import {
   componentTechBases,
   getText,
   locationEquipment,
-  maximumThrust,
   parseFluff,
   parseMulId,
   parseNumber,
@@ -151,7 +151,7 @@ function readSystems(source: BlkFile, subType: SubType, tonnage: number) {
   if (fighter) requireBlock(source, 'sink_type', ['sink_type', 'heat_sinks']);
   const sinkType = count(tags, 'sink_type', 'heat_sinks');
   return {
-    movement: { safeThrust, maxThrust: maximumThrust(safeThrust) },
+    movement: { safeThrust, maxThrust: calculateMaxThrust(safeThrust) },
     fuel,
     structuralIntegrity: integrity,
     heatSinks: {
