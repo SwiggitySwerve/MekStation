@@ -257,8 +257,11 @@ test.describe('ux walkthrough audit — desktop', () => {
       });
 
       await walk.step('add two units to my force', async () => {
-        await page.getByRole('button', { name: /Atlas AS7-D/i }).click();
-        await page.getByRole('button', { name: /Marauder MAD-3R/i }).click();
+        // The tonnage follows the name, so a design another test saved does not match.
+        await page.getByRole('button', { name: /^Atlas AS7-D \d/i }).click();
+        await page
+          .getByRole('button', { name: /^Marauder MAD-3R \d/i })
+          .click();
         await expect(page.getByTestId('next-step-btn')).toBeEnabled();
       });
 
