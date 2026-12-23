@@ -23,10 +23,10 @@ import {
   OpForSkillLevel,
   ScenarioObjectiveType,
 } from '@/types/scenario';
-import { Era } from '@/types/temporal/Era';
+import { getEraDefinition } from '@/types/temporal/Era';
 import { plural } from '@/utils/formatting/plural';
 
-import { resolveQuickGameEnemyFaction } from './quickGameEnemyFaction';
+import { resolveQuickGameEnemy } from './quickGameEnemyFaction';
 
 const OBJECTIVES: Readonly<
   Record<
@@ -58,11 +58,14 @@ export function quickGameScenarioRequest(
   { playerForce, scenarioConfig }: IQuickGameInstance,
   seed: number,
 ): IScenarioGeneratorConfig {
+  const { faction, era } = resolveQuickGameEnemy(scenarioConfig);
   return {
     playerBV: playerForce.totalBV,
     playerUnitCount: playerForce.units.length,
-    faction: resolveQuickGameEnemyFaction(scenarioConfig),
-    era: Era.LATE_SUCCESSION_WARS,
+    faction,
+    era,
+    // Only a chosen era bars newer machines: an older save keeps its list.
+    year: scenarioConfig.era && getEraDefinition(era)?.endYear,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,

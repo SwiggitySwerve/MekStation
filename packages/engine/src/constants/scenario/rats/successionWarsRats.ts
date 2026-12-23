@@ -16,6 +16,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 100,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2755,
     },
     {
       sourceUnitId: 'banshee-bnc-3e',
@@ -26,6 +27,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 95,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2475,
     },
     {
       sourceUnitId: 'zeus-zeu-6s',
@@ -36,6 +38,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 80,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2898,
     },
     {
       sourceUnitId: 'commando-com-2d',
@@ -46,6 +49,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 25,
       unitType: UnitTypeCategory.BattleMech,
       weight: 10,
+      introductionYear: 2486,
     },
     {
       sourceUnitId: 'griffin-grf-1n',
@@ -56,6 +60,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 55,
       unitType: UnitTypeCategory.BattleMech,
       weight: 20,
+      introductionYear: 2492,
     },
     {
       sourceUnitId: 'hunchback-hbk-4g',
@@ -66,6 +71,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 50,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2572,
     },
     {
       sourceUnitId: 'orion-on1-k',
@@ -76,6 +82,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 75,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2525,
     },
     {
       sourceUnitId: 'wolverine-wvr-6r',
@@ -86,6 +93,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 55,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2575,
     },
     {
       sourceUnitId: 'enforcer-enf-4r',
@@ -96,6 +104,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 50,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2777,
     },
     {
       sourceUnitId: 'commando-com-2d',
@@ -106,6 +115,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 25,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2486,
     },
     {
       sourceUnitId: 'jenner-jr7-d',
@@ -116,6 +126,7 @@ export const LC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 35,
       unitType: UnitTypeCategory.BattleMech,
       weight: 10,
+      introductionYear: 2785,
     },
   ],
   totalWeight: 163,
@@ -135,6 +146,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 100,
       unitType: UnitTypeCategory.BattleMech,
       weight: 10,
+      introductionYear: 2755,
     },
     {
       sourceUnitId: 'stalker-stk-3f',
@@ -145,6 +157,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 85,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2594,
     },
     {
       sourceUnitId: 'dragon-drg-1n',
@@ -155,6 +168,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 60,
       unitType: UnitTypeCategory.BattleMech,
       weight: 25,
+      introductionYear: 2754,
     },
     {
       sourceUnitId: 'quickdraw-qkd-4g',
@@ -165,6 +179,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 60,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2779,
     },
     {
       sourceUnitId: 'grand-dragon-drg-1g',
@@ -175,6 +190,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 60,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 3024,
     },
     {
       sourceUnitId: 'panther-pnt-9r',
@@ -185,6 +201,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 35,
       unitType: UnitTypeCategory.BattleMech,
       weight: 20,
+      introductionYear: 2759,
     },
     {
       sourceUnitId: 'jenner-jr7-d',
@@ -195,6 +212,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 35,
       unitType: UnitTypeCategory.BattleMech,
       weight: 22,
+      introductionYear: 2785,
     },
     {
       sourceUnitId: 'locust-lct-1v',
@@ -205,6 +223,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 20,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2499,
     },
     {
       sourceUnitId: 'wasp-wsp-1a',
@@ -215,6 +234,7 @@ export const DC_SUCCESSION_WARS_RAT: IRandomAssignmentTable = {
       tonnage: 20,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2471,
     },
   ],
   totalWeight: 149,

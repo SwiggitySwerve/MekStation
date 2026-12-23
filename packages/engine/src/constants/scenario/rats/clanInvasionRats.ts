@@ -16,6 +16,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 100,
       unitType: UnitTypeCategory.BattleMech,
       weight: 8,
+      introductionYear: 3010,
     },
     {
       sourceUnitId: 'man-o-war-prime',
@@ -26,6 +27,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 80,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2945,
     },
     {
       sourceUnitId: 'mad-cat-prime',
@@ -36,6 +38,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 75,
       unitType: UnitTypeCategory.BattleMech,
       weight: 20,
+      introductionYear: 2945,
     },
     {
       sourceUnitId: 'loki-prime',
@@ -46,6 +49,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 65,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2926,
     },
     {
       sourceUnitId: 'ryoken-prime',
@@ -56,6 +60,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 55,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2930,
     },
     {
       sourceUnitId: 'black-hawk-prime',
@@ -66,6 +71,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 50,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2870,
     },
     {
       sourceUnitId: 'uller-prime',
@@ -76,6 +82,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 30,
       unitType: UnitTypeCategory.BattleMech,
       weight: 14,
+      introductionYear: 2890,
     },
     {
       sourceUnitId: 'koshi-prime',
@@ -86,6 +93,7 @@ export const CW_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 25,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2926,
     },
   ],
   totalWeight: 114,
@@ -105,6 +113,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 80,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2510,
     },
     {
       sourceUnitId: 'battlemaster-blr-1g',
@@ -115,6 +124,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 85,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2633,
     },
     {
       sourceUnitId: 'jagermech-jm6-s',
@@ -125,6 +135,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 65,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2774,
     },
     {
       sourceUnitId: 'axman-axm-1n',
@@ -135,6 +146,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 65,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 3048,
     },
     {
       sourceUnitId: 'hatchetman-hct-3f',
@@ -145,6 +157,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 45,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 3023,
     },
     {
       sourceUnitId: 'centurion-cn9-a',
@@ -155,6 +168,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 50,
       unitType: UnitTypeCategory.BattleMech,
       weight: 20,
+      introductionYear: 2801,
     },
     {
       sourceUnitId: 'wolfhound-wlf-1',
@@ -165,6 +179,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 35,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 3028,
     },
     {
       sourceUnitId: 'valkyrie-vlk-qa',
@@ -175,6 +190,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 30,
       unitType: UnitTypeCategory.BattleMech,
       weight: 16,
+      introductionYear: 2787,
     },
     {
       sourceUnitId: 'mongoose-mon-67',
@@ -185,6 +201,7 @@ export const FS_CLAN_INVASION_RAT: IRandomAssignmentTable = {
       tonnage: 25,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2830,
     },
   ],
   totalWeight: 138,

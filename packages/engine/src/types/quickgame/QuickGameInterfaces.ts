@@ -10,6 +10,7 @@ import {
   type IGameSession,
 } from '../gameplay';
 import { IGeneratedScenario } from '../scenario';
+import { Era } from '../temporal/Era';
 
 // =============================================================================
 // Enums
@@ -154,6 +155,11 @@ export interface IQuickGameScenarioConfig {
   readonly aiTier?: 'Green' | 'Regular' | 'Veteran' | 'Elite';
   /** Enemy faction */
   readonly enemyFaction?: string;
+  /**
+   * Era of the enemy force: it picks the unit list and bars machines introduced
+   * after it. A game saved without one draws its faction's whole list.
+   */
+  readonly era?: Era;
   /** Biome preference */
   readonly biome?: string;
   /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in availabilityUtils for filtering logic. */
@@ -309,6 +315,7 @@ export function createQuickGameInstance(): IQuickGameInstance {
       modifierCount: 2,
       allowNegativeModifiers: true,
       year: 3025,
+      era: Era.LATE_SUCCESSION_WARS,
     },
     scenario: null,
     phase: GamePhase.Initiative,

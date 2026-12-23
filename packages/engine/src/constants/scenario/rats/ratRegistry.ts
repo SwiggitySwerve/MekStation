@@ -1,5 +1,6 @@
 import type { IRandomAssignmentTable, IRATEntry } from './ratTypes';
 
+import { ERA_DEFINITIONS } from '../../../types/temporal/Era';
 import { CW_CLAN_INVASION_RAT, FS_CLAN_INVASION_RAT } from './clanInvasionRats';
 import { PIRATES_GENERIC_RAT } from './piratesRat';
 import { Era, Faction, FACTION_NAMES, UnitTypeCategory } from './ratTypes';
@@ -58,6 +59,67 @@ export const FACTION_OPTIONS: readonly {
 }[] = Object.values(Faction)
   .filter((faction) => getAvailableFactions().includes(faction))
   .map((faction) => ({ value: faction, label: FACTION_NAMES[faction] }));
+
+/**
+ * The eras a unit list is offered in: the one it was written for. The generic
+ * Pirates list is offered in every era that has seen all of its machines
+ * introduced.
+ */
+function erasOfRAT(rat: IRandomAssignmentTable): readonly Era[] {
+  if (rat !== PIRATES_GENERIC_RAT) return [rat.era];
+  return ERA_DEFINITIONS.filter(({ endYear }) =>
+    rat.entries.every((entry) => (entry.introductionYear ?? 0) <= endYear),
+  ).map(({ era }) => era);
+}
+
+/** Which factions have a unit list in which era. */
+export function enemyFactionsForEra(era: Era): typeof FACTION_OPTIONS {
+  const factions = Array.from(RAT_REGISTRY.values())
+    .filter((rat) => erasOfRAT(rat).includes(era))
+    .map((rat) => rat.faction);
+  return FACTION_OPTIONS.filter(({ value }) => factions.includes(value));
+}
+
+/** The eras in which some faction has a unit list, oldest first. */
+export const ENEMY_ERA_OPTIONS: readonly {
+  readonly value: Era;
+  readonly label: string;
+}[] = ERA_DEFINITIONS.filter(
+  ({ era }) => enemyFactionsForEra(era).length > 0,
+).map(({ era, name, startYear, endYear }) => ({
+  value: era,
+  label:
+    endYear === Infinity
+      ? `${name} (${startYear}+)`
+      : `${name} (${startYear}-${endYear})`,
+}));
+
+export interface IEnemyChoice {
+  readonly faction: Faction;
+  readonly era: Era;
+}
+
+/**
+ * The faction and era an enemy force is drawn for. Without an offered era, the
+ * faction keeps the era its list was written for. A faction with no list in the
+ * era gives way to Pirates, or to the era's first faction.
+ */
+export function resolveEnemyChoice(choice: {
+  readonly faction?: string;
+  readonly era?: Era;
+}): IEnemyChoice {
+  const named =
+    FACTION_OPTIONS.find(({ value }) => value === choice.faction)?.value ??
+    Faction.PIRATES;
+  const era = ENEMY_ERA_OPTIONS.some(({ value }) => value === choice.era)
+    ? (choice.era as Era)
+    : getRAT(named, Era.LATE_SUCCESSION_WARS).era;
+  const offered = enemyFactionsForEra(era).map(({ value }) => value);
+  const faction =
+    [named, Faction.PIRATES].find((value) => offered.includes(value)) ??
+    offered[0];
+  return { faction, era };
+}
 
 function selectUnitFromRAT(
   rat: IRandomAssignmentTable,

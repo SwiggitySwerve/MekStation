@@ -6,12 +6,12 @@ import type {
 } from '@/types/quickgame';
 
 import { Button, Card, Select } from '@/components/ui';
-import { FACTION_OPTIONS } from '@/constants/scenario/rats';
-import { resolveQuickGameEnemyFaction } from '@/lib/quick-game/quickGameEnemyFaction';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
+
+import { EnemyControls } from './QuickGameEnemyControls';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
@@ -89,28 +89,6 @@ function DifficultyControl({
           <span>Hard</span>
         </div>
       </div>
-    </div>
-  );
-}
-
-function FactionControl({
-  config,
-  setScenarioConfig,
-}: ScenarioControlProps): React.ReactElement {
-  return (
-    <div>
-      <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
-        htmlFor="quick-game-enemy-faction"
-      >
-        Enemy Faction
-      </label>
-      <Select
-        id="quick-game-enemy-faction"
-        value={resolveQuickGameEnemyFaction(config)}
-        onChange={(e) => setScenarioConfig({ enemyFaction: e.target.value })}
-        options={[...FACTION_OPTIONS]}
-      />
     </div>
   );
 }
@@ -285,7 +263,7 @@ function ScenarioControlsCard({
           config={config}
           setScenarioConfig={setScenarioConfig}
         />
-        <FactionControl config={config} setScenarioConfig={setScenarioConfig} />
+        <EnemyControls config={config} setScenarioConfig={setScenarioConfig} />
         <BiomeControl config={config} setScenarioConfig={setScenarioConfig} />
         <ScenarioTypeControl
           config={config}

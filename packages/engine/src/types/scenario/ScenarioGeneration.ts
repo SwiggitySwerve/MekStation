@@ -56,6 +56,8 @@ export interface IScenarioGeneratorConfig {
   readonly faction: string;
   /** Era */
   readonly era: string;
+  /** Machines introduced after this year are not drawn. */
+  readonly year?: number;
   /** Biome preference (optional) */
   readonly biome?: BiomeType;
   /** Difficulty level (0.5-2.0) */
