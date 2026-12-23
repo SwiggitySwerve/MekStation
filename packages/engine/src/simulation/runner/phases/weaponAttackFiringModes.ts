@@ -1,4 +1,4 @@
-import type { IGameState, IToHitModifier } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 
 import {
   findAvailableAmmoBin,
@@ -17,7 +17,6 @@ import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
-import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 export {
   rateOfFireHits,
   resolveClusterModeHit,
@@ -170,21 +169,6 @@ export function markWeaponJammed(
 
 export function shouldSpendAmmoAndHeatOnMiss(weapon: IWeapon): boolean {
   return missSpendsAmmoAndHeat(weapon.id, weapon.name);
-}
-
-export function selectedModeToHitModifier(
-  weapon: IWeapon,
-  mode: IWeaponFiringMode | undefined,
-): IToHitModifier | null {
-  if (!isClusterSlugMode(weapon, mode)) {
-    return null;
-  }
-
-  return {
-    name: 'LB-X cluster mode',
-    value: -1,
-    source: 'equipment',
-  };
 }
 
 /**

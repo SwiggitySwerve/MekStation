@@ -66,6 +66,7 @@ import {
 } from './semiGuidedTagModifiers';
 import { resolveTargetCoverDefenseModifiers } from './targetCoverDefense';
 import { calculateChinTurretPivotModifier } from './vehicleModifiers';
+import { calculateWeaponAccuracyModifiers } from './weaponAccuracy';
 
 export interface ICalculateToHitInput {
   readonly rules?: RangedRules;
@@ -81,6 +82,8 @@ export interface ICalculateToHitInput {
    * weapon's direct bracket. Ignored for indirect fire, which cannot use C3.
    */
   readonly c3BenefitApplied?: boolean;
+  /** The weapon's own bracket, when C3 made `rangeBracket` a better one. */
+  readonly directRangeBracket?: RangeBracket;
 }
 
 interface IResolvedCalculateToHitInput extends Omit<
@@ -306,8 +309,13 @@ function collectAttackerConditionModifiers({
   rules,
   attacker,
   target,
+  rangeBracket,
+  directRangeBracket = rangeBracket,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
-  const modifiers = [...attacker.damageModifiers];
+  const modifiers = [
+    ...attacker.damageModifiers,
+    ...calculateWeaponAccuracyModifiers(attacker, directRangeBracket),
+  ];
   const sensorHits = effectiveSensorHits(attacker);
 
   appendModifier(modifiers, getPilotWoundModifier(attacker, rules));
@@ -325,7 +333,7 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateTargetingComputerModifier(
       attacker.targetingComputer === true &&
-        targetingComputerAidsShot(attacker.weaponType, target.isAirborne),
+        targetingComputerAidsShot(attacker, target.isAirborne),
     ),
   );
   appendModifier(

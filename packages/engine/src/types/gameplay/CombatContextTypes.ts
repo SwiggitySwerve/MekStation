@@ -165,6 +165,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
    */
   readonly neuralInterfaceActive?: boolean;
   readonly weaponType?: string;
+  /** An LB-X autocannon firing its cluster round instead of a slug. */
+  readonly firesClusterRound?: boolean;
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;
