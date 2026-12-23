@@ -24,6 +24,7 @@ import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import { buildWsUrl } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
+import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { CoopMissionRefusalReason } from './coopMissionEntry';
 
@@ -33,6 +34,7 @@ import {
   type ICoopMissionEntryInput,
   type ICoopMissionCredential,
 } from './useCoopMissionEntry';
+import { useRecordCoopMissionOutcome } from './useRecordCoopMissionOutcome';
 
 const REFUSAL_MESSAGES: Readonly<Record<CoopMissionRefusalReason, string>> = {
   'credential-required':
@@ -164,6 +166,13 @@ function CoopMissionTacticalSession({
     viewer: localSide ?? null,
     assigned,
   });
+  useRecordCoopMissionOutcome({
+    finished:
+      session.mirrorSession?.currentState.status === GameStatus.Completed,
+    campaignId,
+    missionId,
+    fetchImpl,
+  });
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
   if (
@@ -213,6 +222,21 @@ function CoopMissionTacticalSession({
   );
 }
 
+function FinishedCoopMission(props: {
+  readonly campaignId: string | null;
+  readonly missionId: string | null;
+  readonly fetchImpl: typeof fetch;
+}): ReactElement {
+  useRecordCoopMissionOutcome({ finished: true, ...props });
+  return (
+    <section className={panelClass} data-testid="coop-mission-completed">
+      <p className="text-text-theme-secondary text-sm">
+        This hosted mission has finished.
+      </p>
+    </section>
+  );
+}
+
 /** Renders nothing for an encounter that is not a hosted co-op mission. */
 export function CoopMissionTacticalPanel(
   props: ICoopMissionEntryInput,
@@ -220,6 +244,7 @@ export function CoopMissionTacticalPanel(
   const { state, retry } = useCoopMissionEntry(props);
   const campaignId = props.routeCampaignId ?? props.encounterCampaignId ?? null;
   const missionId = props.routeMissionId;
+  const { fetchImpl } = props.ports ?? DEFAULT_COOP_MISSION_ENTRY_PORTS;
 
   switch (state.kind) {
     case 'not-coop':
@@ -257,11 +282,11 @@ export function CoopMissionTacticalPanel(
       );
     case 'completed':
       return (
-        <section className={panelClass} data-testid="coop-mission-completed">
-          <p className="text-text-theme-secondary text-sm">
-            This hosted mission has finished.
-          </p>
-        </section>
+        <FinishedCoopMission
+          campaignId={campaignId}
+          missionId={missionId}
+          fetchImpl={fetchImpl}
+        />
       );
     case 'tactical':
       return (
@@ -274,9 +299,7 @@ export function CoopMissionTacticalPanel(
           campaignId={campaignId}
           missionId={missionId}
           onRetry={retry}
-          fetchImpl={
-            (props.ports ?? DEFAULT_COOP_MISSION_ENTRY_PORTS).fetchImpl
-          }
+          fetchImpl={fetchImpl}
         />
       );
   }

@@ -18,11 +18,11 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
+import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import {
   labelSoloSalvage,
   soloOpponentDesignations,
 } from '@/lib/campaign/battle/soloSalvageDesignation';
-import { soloUnitCondition } from '@/lib/campaign/battle/soloUnitCondition';
 import {
   assignedIdentity,
   unitMaxStateFromAdapted,
@@ -49,7 +49,6 @@ import { hashState } from '@/utils/events/hashUtils';
 interface ISoloDeployment {
   readonly roster: SerializedCampaignRosterState;
   readonly unitMaxStates: Record<string, IUnitMaxState>;
-  readonly openingWounds: ReadonlyMap<string, number>;
 }
 
 /** Compare the deployed units with the roster before any settlement effects. */
@@ -67,7 +66,6 @@ export function attributeSoloDeployment(
   )
     throw new Error('Missing campaign roster');
   const unitMaxStates = { ...body.unitMaxStates };
-  const openingWounds = new Map<string, number>();
   const units = new Map(roster.units.map((unit) => [unit.unitId, unit]));
   const pilots = new Map(roster.pilots.map((pilot) => [pilot.pilotId, pilot]));
   if (
@@ -106,16 +104,17 @@ export function attributeSoloDeployment(
     if (
       current &&
       (current.unitId !== id ||
-        current.heatEnd !== condition.heat ||
-        hashState([
-          current.currentArmorPerLocation,
-          current.currentStructurePerLocation,
-          current.ammoRemaining,
-        ]) !==
-          hashState([condition.armor, condition.structure, condition.ammo]))
+        hashState(condition) !==
+          hashState(
+            battleCondition(design, {
+              name: unit.unitName,
+              state: current,
+              pilotWounds: pilot.wounds,
+              heat: current.heatEnd,
+            }),
+          ))
     )
       throw new Error('Unit condition changed since deployment');
-    openingWounds.set(pilot.pilotId, condition.pilotWounds);
     const prior = unitMaxStates[id];
     if (prior?.assignedCopy && prior.assignedCopy.digest !== digest)
       throw new Error('Assigned design changed since deployment');
@@ -124,7 +123,7 @@ export function attributeSoloDeployment(
       assignedCopy: { ...identity, digest },
     });
   }
-  return { roster, unitMaxStates, openingWounds };
+  return { roster, unitMaxStates };
 }
 
 interface ISoloSettlementPlan {
@@ -144,11 +143,12 @@ export function planSoloSettlement(
 ): ISoloSettlementPlan {
   const { combat, encounterId, campaignId } = outcome;
   const { matchId, report } = combat;
-  const {
-    roster: old,
-    unitMaxStates,
-    openingWounds,
-  } = attributeSoloDeployment(body, battle, outcome, designDigests);
+  const { roster: old, unitMaxStates } = attributeSoloDeployment(
+    body,
+    battle,
+    outcome,
+    designDigests,
+  );
   const campaign = deserializeCampaignBody(body);
   const roster = old.pilots.map(deserializeRosterEntry);
   const plan = planBattleOutcome({
@@ -165,7 +165,6 @@ export function planSoloSettlement(
       },
     },
     outcome: combat,
-    openingWounds,
     roster,
     pilots,
     nowIso,
@@ -190,13 +189,6 @@ export function planSoloSettlement(
     allocation,
     soloOpponentDesignations(battle.session.units, combat.unitDeltas),
   );
-  const unitCombatStates = { ...salvaged.campaign.unitCombatStates };
-  for (const id of plan.summary.unitsUpdated) {
-    unitCombatStates[id] = soloUnitCondition(
-      unitCombatStates[id],
-      unitMaxStates[id].maxStructurePerLocation,
-    );
-  }
   const applied = {
     ...salvaged.campaign,
     salvageAllocations: {
@@ -207,7 +199,6 @@ export function planSoloSettlement(
       ...salvaged.campaign.salvageReports,
       [matchId]: labelled.report,
     },
-    unitCombatStates,
   };
   const queued = processSettlementRepairQueue(
     {

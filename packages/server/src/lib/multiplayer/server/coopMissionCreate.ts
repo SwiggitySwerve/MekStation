@@ -22,6 +22,7 @@ import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
+import { hashState } from '@/utils/events/hashUtils';
 
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
@@ -334,6 +335,7 @@ async function runCoopMissionCreate(
         bootstrap = await buildMatchHostBootstrapFromMeta(proposed, {
           pinnedCustomVersions: admitted.pinnedCustomVersions,
           assignedDesigns: admitted.assignedDesigns,
+          unitRecords: admitted.unitRecords,
         });
       } catch (error) {
         if (error instanceof MatchUnitReferenceError) {
@@ -350,7 +352,7 @@ async function runCoopMissionCreate(
       }
       const { session } = buildHostSession(bootstrap);
       const opening = session.getSession().events;
-      // Re-admit after catalog IO, rechecking each assigned copy's digest;
+      // Re-admit after catalog IO, rechecking each copy's digest and record;
       // each write commits synchronously after it.
       meta = await write(store, proposed, opening, () => {
         const readmitted = admitCoopMission(body, entry, actorId);
@@ -364,7 +366,9 @@ async function runCoopMissionCreate(
           !sameCoopBoundDesigns(
             readmitted.assignedDesigns,
             admitted.assignedDesigns,
-          )
+          ) ||
+          hashState([...readmitted.unitRecords]) !==
+            hashState([...admitted.unitRecords])
         ) {
           throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
         }
