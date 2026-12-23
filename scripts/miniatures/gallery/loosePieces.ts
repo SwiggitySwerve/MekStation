@@ -25,8 +25,12 @@ export function newlyLoose(
   body: readonly IMiniatureSurface[],
   rule: ILooseRule = {},
 ): (after: readonly IMiniatureSurface[]) => readonly string[] {
-  const before = loosePieces(body, rule);
-  return (after) => [...loosePieces(after, rule)].filter((p) => !before.has(p));
+  // Reading a body is slow, so read the intact one only once a loose piece asks.
+  let before: ReadonlySet<string> | undefined;
+  return (after) =>
+    [...loosePieces(after, rule)].filter(
+      (p) => !(before ??= loosePieces(body, rule)).has(p),
+    );
 }
 
 /** Shells that neither touch nor sit inside the main body, directly or through

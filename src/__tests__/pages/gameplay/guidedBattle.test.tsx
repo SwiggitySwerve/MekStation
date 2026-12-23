@@ -1,0 +1,184 @@
+/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+
+import { wideDemoViewport } from '@/components/gameplay/battleDemo/__tests__/wideDemoViewport';
+import { createDemoScenario } from '@/components/gameplay/battleDemo/scenario';
+import {
+  DEMO_IMPACT_PROGRESS,
+  DemoImpact,
+} from '@/components/gameplay/battleDemo/types';
+import GuidedBattlePage, { getStaticProps } from '@/pages/gameplay/demo';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+
+function seek(fraction: number) {
+  const slider = screen.getByRole('slider', { name: 'Step progress' });
+  fireEvent.change(slider, {
+    target: { value: String(fraction * Number(slider.getAttribute('max'))) },
+  });
+}
+
+describe('Guided Battle integration on a wide display', () => {
+  wideDemoViewport();
+
+  it('includes a live board in the scripted viewer and isolates playback across sizes', async () => {
+    const { props } = await getStaticProps();
+    const before = useAnimationQueue.getState();
+    const view = render(<GuidedBattlePage {...props} />);
+    await screen.findByTestId('demo-board');
+    expect(
+      screen.getByRole('heading', { name: 'Switchback Pass' }),
+    ).toBeVisible();
+    expect(screen.getByText(/Scripted battle/i)).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /back to gameplay/i }),
+    ).toHaveAttribute('href', '/gameplay');
+    const board = screen.getByTestId('demo-board');
+    expect(within(board).getAllByTestId('tabletop-mech')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    seek(0.37);
+    expect(within(board).getByTestId('demo-moving-unit')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '4 vs 4' }));
+    expect(board).not.toBeInTheDocument();
+    const larger = screen.getByTestId('demo-board');
+    expect(within(larger).getAllByTestId('tabletop-mech')).toHaveLength(8);
+    expect(larger).toHaveAttribute(
+      'data-demo-step',
+      createDemoScenario(4, props.catalog).steps[0].id,
+    );
+    expect(screen.getByRole('button', { name: '4 vs 4' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('slider', { name: 'Step progress' })).toHaveValue(
+      '0',
+    );
+    view.unmount();
+    expect(useAnimationQueue.getState()).toBe(before);
+  });
+
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  it('scrubs movement and shooting locks and distinguishes a review from new fire', async () => {
+    const { props } = await getStaticProps();
+    render(<GuidedBattlePage {...props} />);
+    const board = await screen.findByTestId('demo-board');
+    const action = screen.getByRole('region', { name: 'Current action' });
+    const timeline = screen.getByRole('tabpanel', { name: 'Timeline' });
+    const steps = createDemoScenario(1, props.catalog).steps;
+    function go(test: (s: (typeof steps)[number]) => boolean) {
+      const step = steps.find(test)!;
+      fireEvent.click(
+        timeline.querySelector(
+          '[data-step-index="' + steps.indexOf(step) + '"]',
+        )!,
+      );
+    }
+    seek(0.97);
+    expect(action).toHaveTextContent('4 + 5');
+    expect(action).toHaveTextContent('2 + 4');
+    go((s) => !!s.move && s.actorId === 'demo-lantern');
+    seek(1);
+    expect(within(board).getAllByTestId('movement-arrow')).toHaveLength(2);
+    go((s) => s.lock === 'movement');
+    seek(0.49);
+    expect(within(board).getAllByTestId('movement-arrow')).toHaveLength(2);
+    seek(0.51);
+    expect(within(board).queryByTestId('movement-arrow')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Early melee' }));
+    seek(1);
+    const punch = within(action).getByRole('heading', {
+      name: /Bramble attacks Lantern/,
+    });
+    expect(punch.querySelector('[data-icon-name="swords"]')).toBeVisible();
+    expect(within(action).getByTitle(/Street Fighter/)).toHaveTextContent(
+      'Punch',
+    );
+    expect(action).not.toHaveTextContent('Street Fighter');
+    expect(within(board).getByTestId('demo-melee')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Go to Declare shots' }),
+    );
+    seek(1);
+    expect(board.querySelector('[data-demo-flight]')).toBeNull();
+    expect(within(board).getByTestId('demo-target')).toBeInTheDocument();
+    go((s) => s.turn === 2 && !!s.initiative);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Go to Lock shooting' }),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
+    const units = screen.getByRole('tabpanel', { name: 'Units' });
+    seek(0.48);
+    expect(units).not.toHaveTextContent('Destroyed');
+    seek(0.52);
+    expect(units).toHaveTextContent('Destroyed');
+    expect(action).toHaveTextContent(/together/);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Shot review' }));
+    seek(0.51);
+    expect(action).toHaveTextContent('Shot review');
+    expect(units).toHaveTextContent('Shot review');
+    expect(action).toHaveTextContent('Volley already settled');
+    expect(within(action).getByTitle(/return fire/)).toHaveTextContent(
+      'LRM 10',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Melee' }));
+    expect(units).toHaveTextContent('Destroyed');
+  });
+  it('rewinds the real impact, narrated outcome and roster together without replacing a moving frame with an unrelated game', async () => {
+    const { props } = await getStaticProps();
+    const { container } = render(<GuidedBattlePage {...props} />);
+    await screen.findByTestId('demo-board');
+    const scenario = createDemoScenario(1, props.catalog);
+    const step = scenario.steps.find(
+      (s) => s.shot?.impact === DemoImpact.Engine,
+    )!;
+    const record = step.shot!.payload;
+    const target = step.before.find((u) => u.token.unitId === record.targetId)!;
+    fireEvent.change(screen.getByLabelText('Jump to effect'), {
+      target: { value: step.id },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
+    const narration = screen.getByRole('region', { name: 'Current action' });
+    const board = screen.getByTestId('demo-board');
+    const roster = screen.getByRole('tabpanel', { name: 'Units' });
+    const unit = () =>
+      roster.querySelector('[data-unit-id="' + target.token.unitId + '"]')!;
+    function expectBeforeImpact() {
+      expect(board).toHaveAttribute('data-demo-result', 'before');
+      expect(unit()).not.toHaveTextContent('Destroyed');
+      expect(narration).toHaveTextContent(step.shot!.weaponName);
+      expect(narration).toHaveTextContent('Needs 8+');
+      expect(narration).not.toHaveTextContent(/destroyed|Rolled/i);
+      expect(within(narration).queryByTitle(/destroyed/i)).toBeNull();
+    }
+    seek(DEMO_IMPACT_PROGRESS - 0.01);
+    expectBeforeImpact();
+    seek(DEMO_IMPACT_PROGRESS);
+    expect(board).toHaveAttribute('data-demo-result', 'after');
+    expect(
+      within(narration).getByRole('heading', {
+        name: 'Lantern fires at Bramble',
+      }),
+    ).toHaveAttribute('title', 'Bramble destroyed');
+    expect(narration).toHaveTextContent(`Rolled ${record.roll} vs 8+`);
+    expect(narration).toHaveTextContent('CT destroyed');
+    expect(within(narration).getByTitle('Center torso')).toHaveTextContent(
+      'CT',
+    );
+    expect(
+      within(narration).getByTitle(
+        /10 damage removes the last 8 points of center torso structure\. Center torso destroyed\. Bramble is out of the battle\. The blast is an illustration\./,
+      ),
+    ).toHaveTextContent('PPC');
+    expect(narration).not.toHaveTextContent(/10 damage|illustration/);
+    expect(unit()).toHaveTextContent('Destroyed');
+    expect(
+      container.querySelector('[data-demo-impact="engine"]'),
+    ).toBeInTheDocument();
+    seek(0.31);
+    expectBeforeImpact();
+    expect(container.querySelector('[data-demo-impact]')).toBeNull();
+    expect(
+      container.querySelector('[data-demo-flight="energy"]'),
+    ).toBeInTheDocument();
+  });
+});

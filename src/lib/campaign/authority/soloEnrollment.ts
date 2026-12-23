@@ -147,6 +147,22 @@ function enrollDesign(
   };
 }
 
+/**
+ * Run one roster design through the same check enrollment runs, without a
+ * transaction or any write, and return the refusal it would throw.
+ */
+export function soloEnrollmentDesignRefusal(
+  unit: SoloEnrollmentUnit,
+): string | null {
+  try {
+    enrollDesign(unit, '');
+    return null;
+  } catch (error) {
+    if (error instanceof SoloEnrollmentError) return error.message;
+    throw error;
+  }
+}
+
 /** Register each wizard pilot in the vault, in wizard order and naming. */
 function registerPilots(input: SoloEnrollment): Map<string, string> {
   const repository = getPilotRepository();

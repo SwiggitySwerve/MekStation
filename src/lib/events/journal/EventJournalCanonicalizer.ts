@@ -15,7 +15,7 @@ export type EventJournalCanonicalizationFailureCode =
   | 'unsupported-canonicalizer-version'
   | 'unsupported-value';
 export class EventJournalCanonicalizationError extends Error {
-  public readonly name = 'EventJournalCanonicalizationError';
+  public override readonly name = 'EventJournalCanonicalizationError';
 
   public constructor(
     public readonly code: EventJournalCanonicalizationFailureCode,

@@ -4,7 +4,10 @@ import React from 'react';
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
 import { CritHitOverlay } from '@/components/gameplay/CritHitOverlay';
-import { DamageFloater } from '@/components/gameplay/DamageFloater';
+import {
+  DamageFloater,
+  DamagePlayheadContext,
+} from '@/components/gameplay/DamageFloater';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
 import { projectEvents } from '@/components/gameplay/UnitToken/UnitTokenForType.projectors';
@@ -221,5 +224,91 @@ describe('crit burst under reduced motion', () => {
     expect(
       burst?.querySelector('[data-testid="crit-hit-glyph"]'),
     ).toHaveTextContent('⚠');
+  });
+});
+
+/** @spec openspec/specs/tactical-map-interface/spec.md */
+it('starts below a tabletop unit, clear of the name tag above it', () => {
+  jest.useFakeTimers();
+  const entries = [{ id: 'hit', amount: 20, location: 'CTR' }];
+  const { container, rerender } = render(
+    <svg>
+      <DamageFloater entries={entries} nameTagAbove />
+    </svg>,
+  );
+  act(() => void jest.advanceTimersByTime(1));
+  const y = () => Number(container.querySelector('text')!.getAttribute('y'));
+  expect(y()).toBeGreaterThan(30);
+  rerender(
+    <svg>
+      <DamageFloater entries={entries} />
+    </svg>,
+  );
+  expect(y()).toBe(-30);
+  jest.useRealTimers();
+});
+
+/** @spec openspec/specs/tactical-map-interface/spec.md */
+describe('damage numbers across hits', () => {
+  const hit = (id: string, amount: number) => ({ id, amount });
+  const [first, second, third] = [hit('a', 5), hit('b', 20), hit('c', 2)];
+  const ui = (entries: (typeof first)[], playhead: string | null = null) => (
+    <svg>
+      <DamagePlayheadContext.Provider value={playhead}>
+        <DamageFloater entries={entries} />
+      </DamagePlayheadContext.Provider>
+    </svg>
+  );
+  const shown = (c: HTMLElement) =>
+    Array.from(c.querySelectorAll('text'), (text) => text.textContent);
+  const run = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockReducedMotion.mockReturnValue(true);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('stacks numbers that land together on separate lines', () => {
+    const { container } = render(ui([first, second, third]));
+    run(100);
+    const lines = Array.from(container.querySelectorAll('text'), (text) =>
+      Number(text.getAttribute('y')),
+    ).sort((a, b) => a - b);
+    expect(lines).toHaveLength(3);
+    expect(lines[1] - lines[0]).toBeGreaterThanOrEqual(14);
+    expect(lines[2] - lines[1]).toBeGreaterThanOrEqual(14);
+  });
+
+  it('still removes a number when another hit lands before it fades', () => {
+    const { container, rerender } = render(ui([first]));
+    run(600);
+    rerender(ui([first, second]));
+    run(700);
+    expect(shown(container)).toEqual(['-20']);
+    run(600);
+    expect(shown(container)).toEqual([]);
+  });
+
+  it('shows only the hit at the playhead when a replay jumps', () => {
+    const { container, rerender } = render(ui([first, second], 'not-a-hit'));
+    run(200);
+    expect(shown(container)).toEqual([]);
+    rerender(ui([first, second, third], 'c'));
+    run(200);
+    expect(shown(container)).toEqual(['-2']);
+  });
+
+  it('shows a hit again after rewinding, and drops the ones undone', () => {
+    const { container, rerender } = render(ui([first, second], 'b'));
+    run(10);
+    expect(shown(container)).toEqual(['-20']);
+    rerender(ui([first], 'a'));
+    run(10);
+    expect(shown(container)).toEqual(['-5']);
+    run(1300);
+    rerender(ui([first, second], 'b'));
+    run(10);
+    expect(shown(container)).toEqual(['-20']);
   });
 });

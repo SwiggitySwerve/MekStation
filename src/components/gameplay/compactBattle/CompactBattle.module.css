@@ -321,28 +321,6 @@
   color: var(--tactical-text);
   background: var(--tool-glass);
 }
-.controls .bottom .advance:has([data-confirming]) {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  overflow: visible;
-  max-width: none;
-}
-.controls .bottom .advance [data-confirming],
-.controls .bottom .advance:has([data-confirming]) [aria-label='Cancel'] {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--tactical-primary);
-  color: var(--tactical-surface);
-}
-.controls .bottom .advance:has([data-confirming]) [aria-label='Cancel'] {
-  color: var(--tactical-text-strong);
-  background: var(--tool-glass);
-  margin-right: 2px;
-}
 .row .advance button {
   border: 0;
   max-width: none;
@@ -1187,14 +1165,12 @@ section.panel .teamList svg {
   inset: 0;
   pointer-events: none;
 }
-.controls .advance:has([data-confirming]) button,
 .controls .resultAnchor button,
 :where(.roundTools) button,
 .row :is(.moveButton, .risk, .review),
 .directCommit button {
   position: relative;
 }
-.controls .advance:has([data-confirming]) button::before,
 .controls .resultAnchor button::before,
 .roundTools button:not([data-budget-mode])::before,
 .controls .unit button::before,

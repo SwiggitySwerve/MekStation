@@ -17,7 +17,6 @@ import type {
 } from '@/types/unit/PersonnelInterfaces';
 
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
@@ -32,6 +31,9 @@ import {
   shouldSynthesizeMechanicalJumpBooster,
 } from '@/utils/construction/battlearmor/propulsionSync';
 import {
+  battleArmorEquipmentBlock,
+  battleArmorLocationMountLoc,
+  battleArmorMountLocToken,
   parseBattleArmorEquipmentLine,
   type BAMountLoc,
 } from '@/utils/construction/battlearmor/sourceEquipment';
@@ -51,23 +53,6 @@ import {
 import { tag } from './BlkExportServiceCore.writers';
 
 export type ExportableBattleArmorUnit = BattleArmorState | IBattleArmor;
-
-const BA_MOUNT_LOC_SUFFIX: Readonly<Record<BAMountLoc, string>> = {
-  NONE: '',
-  BODY: ':Body',
-  LA: ':LA',
-  RA: ':RA',
-  TU: ':TU',
-};
-
-const BA_LOCATION_TO_MOUNT_LOC: Readonly<
-  Partial<Record<BattleArmorLocation, BAMountLoc>>
-> = {
-  [BattleArmorLocation.BODY]: 'BODY',
-  [BattleArmorLocation.LEFT_ARM]: 'LA',
-  [BattleArmorLocation.RIGHT_ARM]: 'RA',
-  [BattleArmorLocation.TURRET]: 'TU',
-};
 
 /**
  * Resolve Clan vs IS chassis side for Battle Armor (`BattleArmor.java:79-91,338-340`).
@@ -153,15 +138,19 @@ export function formatBattleArmorEquipmentLine(
 
   // Explicit suit-mount location (Body/LA/RA/TU) takes precedence; when stored
   // as Squad/unspecified (e.g., native handler output), retain parsed suffix.
+  const locationMountLoc = battleArmorLocationMountLoc(eq.location);
   const mountLoc: BAMountLoc =
-    (eq.location ? BA_LOCATION_TO_MOUNT_LOC[eq.location] : undefined) ??
-    (eq.isTurretMounted ? 'TU' : parsedName.mountLoc);
+    locationMountLoc !== 'NONE'
+      ? locationMountLoc
+      : eq.isTurretMounted
+        ? 'TU'
+        : parsedName.mountLoc;
 
   let line = baseName;
   if (dwp) line += ':DWP';
   if (sswm) line += ':SSWM';
   if (apm) line += ':APM';
-  line += BA_MOUNT_LOC_SUFFIX[mountLoc];
+  line += battleArmorMountLocToken(mountLoc);
   if (shots !== undefined) line += `:Shots${shots}#`;
   if (hasSize) line += `:SIZE:${size}`;
   return line;
@@ -191,7 +180,8 @@ export function partitionBattleArmorBlocks(
 
   for (const eq of equipment ?? []) {
     const rawUnitLoc = eq.unitLocation?.trim();
-    if (rawUnitLoc && rawUnitLoc.toUpperCase() === 'NONE') {
+    const block = battleArmorEquipmentBlock(rawUnitLoc || undefined);
+    if (block?.kind === 'slotless') {
       // BLKFile.java:1043-1055: slotless equipment uses bare internal name only.
       const base =
         parseBattleArmorEquipmentLine(eq.name, 0).equipName || eq.name;
@@ -200,29 +190,21 @@ export function partitionBattleArmorBlocks(
       continue;
     }
 
+    if (!block) {
+      errors.push(
+        `Unsupported Battle Armor unitLocation "${rawUnitLoc}" for "${eq.name}"`,
+      );
+      continue;
+    }
     let targetBlock = squadBlock;
-    if (rawUnitLoc) {
-      const lower = rawUnitLoc.toLowerCase();
-      if (lower === 'squad' || lower === 'point') {
-        targetBlock = squadBlock;
-      } else {
-        const trooperMatch = /^trooper\s+(\d+)$/i.exec(rawUnitLoc);
-        if (trooperMatch) {
-          const trooperNum = Number.parseInt(trooperMatch[1], 10);
-          if (trooperNum < 1 || trooperNum > squadSize) {
-            errors.push(
-              `Battle Armor equipment "${eq.name}" targets Trooper ${trooperNum}, outside squadSize ${squadSize}`,
-            );
-            continue;
-          }
-          targetBlock = `Trooper ${trooperNum}`;
-        } else {
-          errors.push(
-            `Unsupported Battle Armor unitLocation "${rawUnitLoc}" for "${eq.name}"`,
-          );
-          continue;
-        }
+    if (block.kind === 'trooper') {
+      if (block.index < 1 || block.index > squadSize) {
+        errors.push(
+          `Battle Armor equipment "${eq.name}" targets Trooper ${block.index}, outside squadSize ${squadSize}`,
+        );
+        continue;
       }
+      targetBlock = `Trooper ${block.index}`;
     }
 
     const line = formatBattleArmorEquipmentLine(eq);

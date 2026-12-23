@@ -1,70 +1,74 @@
-# Advisory tsrs typecheck side-check
+# tsrs typecheck and its side-check
 
-The tsrs side-check is two extra, advisory steps at the end of the Ubuntu
-`Simulation Checks and Linux Pack` job in `pr-checks.yml`, so it runs only on code
-changes. Each step uses `continue-on-error: true`, so it never fails that job or
-`Lint and Test`, and it must stay outside branch protection. The existing
-`npm run typecheck` TS7 gate remains authoritative. The historical 32-check-name
-comparison in
-`openspec/planning/2026-09-12-roadmap-completion/evidence/p2cg1s-local-20261018.json`
-is unchanged.
+`npm run typecheck` runs [`tsrs`](https://github.com/oxc-project/tsrs), a Rust
+build of the TypeScript 7 compiler, for the root, scripts and script-test projects. The
+pre-commit hook and the pull-request `Type Check` step run the same script.
+Microsoft's compiler stays installed as `typescript7`, and a CI step
+compares the two.
 
-The Linux trial and independent verification found identical diagnostics for
-clean projects and 18 seeded errors, with about 6x faster root checking on that
-WSL host. This supports collecting advisory CI evidence; it does not establish
-editor, watch, emit, warm incremental, or Windows compatibility.
+## Why tsrs
 
-## Pin and behavior
+Measured on Windows (Ryzen 9800X3D) on 2026-12-22 against this repository, cold,
+medians of three rounds, except TypeScript 7.1.2, which ran once:
 
-- Isolated install: `npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund`.
-  `tools/tsrs/package-lock.json` pins `tsrs@0.18.0-ts7.1.0-dev.20260929` and its
-  native packages by version and integrity, with no live resolution; the root
-  lockfile is untouched.
-- Native package: `@tsrs/linux-x64-gnu`; binary SHA256:
-  `d0bd720c20e9900764811bb0f36e46d2d56916d3048e768053919d40db02a194`.
-- `scripts/qc/tsrs-side-check.mjs` verifies both package versions and the native binary hash
-  before executing it, then runs both existing typecheck projects with both
-  compilers: root `--noEmit --skipLibCheck` and scripts
-  `-p scripts/tsconfig.json --noEmit`. Each root run deletes
-  `tsconfig.tsbuildinfo` before and after execution for a cold comparison.
-- Both use `--pretty false`. tsrs additionally uses the documented reference
-  diagnostic mode, `--checkerAssignment go --noLazyMembers`.
-- Normalization removes ANSI colors, normalizes CRLF and diagnostic file paths,
-  and sorts diagnostic records while preserving duplicates, locations, codes,
-  and full multiline messages. Unexpected output is retained and reported as an
-  error. Exit 0 means clean; 1 and 2 both mean diagnostics present. TS7 7.0.2's
-  exit 1 is an upstream regression fixed by
-  [typescript-go #4407](https://github.com/microsoft/typescript-go/pull/4407);
-  tsrs follows classic tsc's exit 2.
+| Compiler                     | Root project | CPU time | Peak memory |
+| ---------------------------- | ------------ | -------- | ----------- |
+| Microsoft 7.0.2 (old gate)   | 17.0 s       | 55 s     | 6.7 GB      |
+| Microsoft 7.1.2              | 12.1 s       | 35 s     | 3.4 GB      |
+| tsrs 7.1.0                   | 4.7 s        | 13 s     | 2.7 GB      |
+| tsrs 7.1.0 `--fast` (unused) | 2.3 s        | 14 s     | 3.4 GB      |
 
-The step summary contains cold wall timings, raw exit statuses, normalized
-parity (`MATCH`, `MISMATCH`, `TIMEOUT`, or `ERROR`), and any diff. Each compiler run
-has a three-minute timeout within the 15-minute job limit; timeouts still write
-the summary. Summary blocks are clipped to 64 KiB with a truncation note, and
-the final summary is capped at 900 KiB. Full text remains in the job log.
-Checkout does not persist credentials, and the isolated install skips lifecycle
-scripts. Differences or operational
-errors return nonzero so the tolerated job failure is visible, without failing
-the PR. Installation/setup failures remain visible in the job log. No repository
-dependency or lockfile is modified.
+Agreement with Microsoft 7.1.2 on the same tree:
 
-## Updating and rerunning
+- clean code: no errors from either compiler;
+- extra strict flags switched on: the same 60,158 errors, same text and order;
+- cached runs after renaming a widely used type (680 errors), adding a file with
+  an error, deleting a used file (263 errors), and undoing each one: same errors
+  and exit codes every time.
 
-Before bumping, repeat Linux clean and seeded diagnostic parity against the
-required TS7 version, measure cold timings, and independently verify the new
-native executable's SHA256. Update `TSRS_VERSION` and `TSRS_SHA256` in the script
-and the exact version in `tools/tsrs/package.json` together, regenerating
-`tools/tsrs/package-lock.json` outside the repository and copying it in, then update this note
-and run `scripts/__tests__/tsrs-side-check.test.ts` plus the CI contract checks.
-Keep the check advisory until separately approved evidence supports adoption.
+The gate uses the default mode, which promises the same errors as Microsoft's
+compiler. `--fast` does not promise that for every program, so the gate must not
+use it.
 
-Local Linux rerun, after the isolated install:
+## The side-check
 
-```sh
-node scripts/qc/tsrs-side-check.mjs tools/tsrs
-```
+`scripts/qc/tsrs-side-check.mjs` is one step at the end of the Ubuntu
+`Simulation Checks and Linux Pack` job in `pr-checks.yml`. It runs on main
+pushes, on the nightly schedule, and on pull requests that change
+`package.json`, `package-lock.json`, a `tsconfig*.json` or the script itself (the
+`compilers` gate in `scripts/ci/ci-changes.mjs`). Draft pull requests run it once they are marked
+ready. A failure fails that job, and so `Lint and Test`.
 
-Windows rerun trigger: `npm view @tsrs/win32-x64` no longer returns E404. When
-available, repeat native Windows clean/seed parity and interleaved timing against
-TS7 and the matched upstream version, then test warm incremental invalidation
-before considering a required-gate replacement.
+It runs every typecheck project cold with both compilers and compares every
+diagnostic: location, code, full message and count. Order, colors and path
+separators are ignored. The step summary shows `MATCH`, `MISMATCH`, `TIMEOUT` or
+`ERROR` for each project, with any difference.
+
+| Result                                                         | Step                        |
+| -------------------------------------------------------------- | --------------------------- |
+| `MATCH`                                                        | passes                      |
+| `MISMATCH`, in any project                                     | fails                       |
+| `TIMEOUT` or `ERROR` (crash, unusable output), after one retry | passes with a `::warning::` |
+| Wrong `tsrs` version, or a compiler missing or unable to start | fails                       |
+
+Each compiler run has a one-minute timeout, and the whole check has two minutes.
+When that is used up, no further run starts. A warning means that project was not
+compared, so read the log before relying on the run.
+
+A `MISMATCH` means `tsrs` may be missing or inventing an error. Read the
+difference, and go back to Microsoft's compiler (below) if `tsrs` is wrong.
+
+Run it locally with `node scripts/qc/tsrs-side-check.mjs`.
+
+## Updating
+
+`tsrs` is pinned to one exact version, and `typescript7` must be the same
+TypeScript version that `tsrs --version` prints;
+`scripts/__tests__/typescript-toolchain.test.ts` checks both. Bump them together
+and run the side-check before merging.
+
+## Going back
+
+In `package.json`, change every `node_modules/tsrs/bin/tsrs` path in `typecheck`
+to `node_modules/typescript7/bin/tsc`. Nothing else in the build uses `tsrs`.
+The two toolchain tests name the path, so update them in the same change.

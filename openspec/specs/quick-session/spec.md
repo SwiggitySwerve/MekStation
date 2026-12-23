@@ -123,8 +123,10 @@ Primary input is `--config <path>` (JSON); flags override config values. Minimum
 - `--pilots <vault|template>`: pilot generation strategy
 - `--pilot-skill-band <green|regular|veteran|elite>`: template-synthesis skill band
 - `--map-radius <N>`: hex map radius
-- `--terrain-biome <name>`: Phase-7 biome placeholder; `none` (default, weighted terrain) or a future biome name; an unknown biome SHALL warn and proceed with the default
+- `--terrain-biome <name>`: `temperate` (default), `desert`, `mountain` or `urban`, recorded with the run but not yet used to generate its map; the legacy `none` SHALL warn and become `temperate`, and any other name SHALL be rejected
 - `--output <path>`: output JSON path (default `./swarm-output.json`)
+
+Flag values SHALL pass the same validation as the config file.
 
 Sequential `BatchRunner.runBatch` SHALL be the only execution path; no worker-thread parallelism. A lint rule or test SHALL block `worker_threads` imports in `BatchRunner.ts` until Phase 7 opts in.
 
@@ -293,7 +295,7 @@ New runs SHALL NOT write the legacy `simulation-reports/games/<run-timestamp>/<g
 
 ### Requirement: Readable Event-Log Companion Formatter Contract
 
-`scripts/format-event-log.py` SHALL convert a `<gameId>.jsonl` log (from Per-Game Event Log Persistence) into `<gameId>.readable.txt`. It SHALL read only canonical engine field names and SHALL NOT invent fields:
+`scripts/format-event-log.ts` SHALL convert a `<gameId>.jsonl` log (from Per-Game Event Log Persistence) into `<gameId>.readable.txt`. It SHALL read only canonical engine field names and SHALL NOT invent fields:
 
 | Event type | Canonical payload fields the formatter MUST read |
 |---|---|
@@ -350,7 +352,7 @@ New runs SHALL NOT write the legacy `simulation-reports/games/<run-timestamp>/<g
 
 ### Requirement: Readable Event-Log Companion Columnar Layout
 
-`scripts/format-event-log.py` SHALL emit each event as a fixed-width prefix plus variable summary, so `awk`, `grep` and `cut` work without per-type regexes:
+`scripts/format-event-log.ts` SHALL emit each event as a fixed-width prefix plus variable summary, so `awk`, `grep` and `cut` work without per-type regexes:
 
 ```
 s<seq:5d> t<turn:2d> <phase:8s> <side:9s> <actor:14s> <action:24s>  <action-summary>
@@ -414,7 +416,7 @@ The six columns plus five single-space separators form a 69-char prefix; using z
 5. With zero errors, promote the events and call `onEventsLoaded(events, filename)`.
 6. With any error, show the per-line error list and promote nothing; the prior source stays.
 
-While uploaded events are active, a status pill SHALL read "loaded `<filename>` (`N` events, turns `<minTurn>`–`<maxTurn>`)" with a "clear upload" control that restores the underlying recording or load error. The file SHALL be processed only in-browser via `FileReader` and never sent over the network. Uploaded, demo and saved events SHALL drive the same `useSharedReplayPlayer` and `ReplayTimeline`.
+While uploaded events are active, a status pill SHALL read "Loaded `<filename>` (`N` events, turns `<minTurn>`–`<maxTurn>`)" with a "Clear Upload" control that restores the underlying recording or load error. The file SHALL be processed only in-browser via `FileReader` and never sent over the network. Uploaded, demo and saved events SHALL drive the same `useSharedReplayPlayer` and `ReplayTimeline`.
 
 #### Scenario: Drag-drop of a valid 50-event NDJSON file populates the replay player
 
@@ -433,7 +435,7 @@ While uploaded events are active, a status pill SHALL read "loaded `<filename>` 
 
 #### Scenario: Clearing an upload restores the original source
 
-- **WHEN** "clear upload" is clicked
+- **WHEN** "Clear Upload" is clicked
 - **THEN** the page SHALL stop playback and return to the original match or demo at its first event, or show its load error if no recording was available
 
 #### Scenario: Loaded events drive the shared scrubber

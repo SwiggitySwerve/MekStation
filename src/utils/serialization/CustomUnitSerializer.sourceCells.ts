@@ -155,6 +155,7 @@ function changedSlotSystem(
     case CriticalSlotEntrySubkind.PARTIAL_WING:
       if (enhancementChanged) return 'movement enhancement';
   }
+  return undefined;
 }
 
 /** A donor tonnage edit does not move structure slots. Verify the entire

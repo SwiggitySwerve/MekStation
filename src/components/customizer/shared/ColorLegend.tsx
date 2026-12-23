@@ -190,9 +190,9 @@ export function ColorLegend({
         onClick={() => setIsExpanded(!isExpanded)}
         // Boxed like the toolbar buttons beside it (secondary border and
         // fill, cream text), not bare text with a chevron.
-        className={`text-text-theme-primary border-border-theme bg-surface-raised hover:bg-border-theme focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border !px-3 !py-0 text-sm transition-colors focus-visible:outline-2 ${equipmentNames ? 'sm:hidden' : ''}`}
+        className={`text-text-theme-primary border-border-theme bg-surface-raised hover:bg-border-theme focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border !px-3 !py-0 text-sm transition-colors focus-visible:outline-2 max-sm:gap-1 max-sm:!px-1 ${equipmentNames ? 'sm:hidden' : ''}`}
       >
-        <span className="font-medium whitespace-nowrap">Colour Key</span>
+        <span className="font-medium sm:whitespace-nowrap">Colour Key</span>
         <span
           className={`transform transition-transform ${isExpanded ? 'rotate-180' : ''}`}
         >

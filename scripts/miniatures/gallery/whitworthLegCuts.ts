@@ -9,11 +9,10 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { bipedLegs, solePelvis } from './bipedLegCuts';
-import { nestedLeg } from './cutsLegSeams';
+import { bipedLegs, hingedThighPlane, solePelvis } from './bipedLegCuts';
 import { jumpContours } from './jumpCuts';
 import { stripMesh } from './stripMesh';
-import { createSectionGeometryCheck } from './verifySections';
+import { replaceThighRoots } from './thighRoots';
 
 export function whitworthLegCuts(
   modelId: string,
@@ -49,28 +48,15 @@ export function whitworthLegCuts(
     for (const b of jumpContours(mesh, z))
       if (walls.some((w) => b.min.x < w && b.max.x > w)) return cuts;
 
-  // Hinge a 45 degree plane on the top edge of each wall. The whole box
-  // outside the wall lies below it, including faces level with the waist.
-  const check = createSectionGeometryCheck(surfaces);
-  const changes = new Map<ISectionCut, ISectionCut>();
-  for (const [side, { root, bounds, knee, ankle }] of legs.entries()) {
-    const sign = side ? 1 : -1,
-      wall = walls[side];
-    const { lo, hi } = bounds;
-    const next: ISectionCut = {
-      ...root,
-      plane: {
-        point: [wall, 0, waist],
-        normal: [sign * Math.SQRT1_2, 0, -Math.SQRT1_2],
-      },
-      bounds: side
-        ? { lo: [wall, lo[1], lo[2]], hi }
-        : { lo, hi: [wall, hi[1], hi[2]] },
-    };
-    if (check(next).length || !nestedLeg(surfaces, next, [knee, ankle]))
-      return cuts;
-    changes.set(root, next);
-  }
+  const changes = replaceThighRoots(
+    surfaces,
+    found,
+    walls.map((wall, side) => ({
+      wall,
+      plane: hingedThighPlane(side === 1, wall, waist),
+    })),
+  );
+  if (!changes) return cuts;
 
   // Both losses together must leave one closed pelvis that ends at the
   // crotch, with nothing hanging below the original root cut.

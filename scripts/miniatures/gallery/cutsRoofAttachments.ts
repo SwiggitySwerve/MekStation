@@ -14,6 +14,7 @@ import {
   type ISectionCutBounds,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
+  isSideTorso,
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -289,9 +290,7 @@ export function registerRoofAttachments(
   eye: ISectionCutBounds,
   head: ISectionCut,
 ): readonly ISectionCut[] {
-  const walls = cuts.filter(
-    (c) => c.section === S.LEFT_TORSO || c.section === S.RIGHT_TORSO,
-  );
+  const walls = cuts.filter((c) => isSideTorso(c.section));
   if (
     walls.length !== 2 ||
     walls[0].section !== S.LEFT_TORSO ||

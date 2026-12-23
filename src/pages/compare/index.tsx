@@ -1,152 +1,61 @@
 /**
  * Unit Comparison Page
- * Compare multiple units side-by-side.
+ *
+ * `/compare` compares stock catalog units side by side; `/compare?design=...`
+ * (or `?mode=design`) compares a saved library design with a base. The URL
+ * contract lives in `src/pages-modules/compare/designCompareRoute.ts`.
+ *
+ * @spec openspec/specs/unit-comparison/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/router';
+import { useEffect, useState } from 'react';
 
-import {
-  ComparisonGrid,
-  CompareSearchResults,
-  CompareSlotsHint,
-} from '@/components/pages/compare/ComparePage.components';
-import { PageLayout, Input } from '@/components/ui';
-import { IUnitEntry, IUnitDetails } from '@/types/pages';
-import { logger } from '@/utils/logger';
-
-const MAX_COMPARE = 4;
-
-function isAbortError(err: unknown): boolean {
-  return err instanceof Error && err.name === 'AbortError';
-}
+import { CompareModeSwitch } from '@/components/compare/CompareModeSwitch';
+import { InvalidLinkNotice } from '@/components/compare/DesignCompareNotice';
+import { parseCompareRoute } from '@/pages-modules/compare/designCompareRoute';
+import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
+import { StockCompareView } from '@/pages-modules/compare/StockCompareView';
 
 export default function ComparePage(): React.ReactElement {
-  const [catalog, setCatalog] = useState<IUnitEntry[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedUnits, setSelectedUnits] = useState<IUnitDetails[]>([]);
-  const [loadingUnits, setLoadingUnits] = useState<Set<string>>(new Set());
-  const [catalogLoading, setCatalogLoading] = useState(true);
-
+  const router = useRouter();
+  // The static page has no query. A bare /compare can be ready on the first
+  // browser render, while a saved link may still be waiting for its query.
+  const [queryReady, setQueryReady] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    let disposed = false;
-
-    const abortCatalogFetch = () => {
-      disposed = true;
-      controller.abort();
-    };
-
-    window.addEventListener('beforeunload', abortCatalogFetch);
-    window.addEventListener('pagehide', abortCatalogFetch);
-
-    async function fetchCatalog() {
-      try {
-        const response = await fetch('/api/catalog', {
-          signal: controller.signal,
-        });
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: IUnitEntry[];
-        };
-        if (data.success) {
-          setCatalog(data.data || []);
-        }
-      } catch (err) {
-        if (disposed || controller.signal.aborted || isAbortError(err)) return;
-        logger.error('Failed to fetch catalog:', err);
-      } finally {
-        if (disposed || controller.signal.aborted) return;
-        setCatalogLoading(false);
-      }
-    }
-    fetchCatalog();
-
-    return () => {
-      window.removeEventListener('beforeunload', abortCatalogFetch);
-      window.removeEventListener('pagehide', abortCatalogFetch);
-      abortCatalogFetch();
-    };
-  }, []);
-
-  const filteredCatalog = catalog
-    .filter((unit) => {
-      if (!searchTerm) return false;
-      const search = searchTerm.toLowerCase();
-      return (
-        unit.name.toLowerCase().includes(search) ||
-        unit.chassis.toLowerCase().includes(search)
-      );
-    })
-    .slice(0, 10);
-
-  const addUnit = useCallback(
-    async (entry: IUnitEntry) => {
-      if (selectedUnits.length >= MAX_COMPARE) return;
-      if (selectedUnits.some((u) => u.id === entry.id)) return;
-
-      setLoadingUnits((prev) => new Set(prev).add(entry.id));
-
-      try {
-        const response = await fetch(
-          `/api/units?id=${encodeURIComponent(entry.id)}`,
-        );
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: IUnitDetails;
-        };
-
-        if (data.success && data.data) {
-          setSelectedUnits((prev) => [...prev, data.data as IUnitDetails]);
-        }
-      } catch (err) {
-        logger.error('Failed to load unit:', err);
-      } finally {
-        setLoadingUnits((prev) => {
-          const next = new Set(prev);
-          next.delete(entry.id);
-          return next;
-        });
-      }
-
-      setSearchTerm('');
-    },
-    [selectedUnits],
-  );
-
-  const removeUnit = (id: string) => {
-    setSelectedUnits((prev) => prev.filter((u) => u.id !== id));
-  };
+    setQueryReady(router.isReady);
+  }, [router.isReady]);
+  const route = queryReady ? parseCompareRoute(router.query) : null;
 
   return (
-    <PageLayout
-      title="Unit Comparison"
-      subtitle={`Compare up to ${MAX_COMPARE} units side-by-side`}
-    >
-      <div className="relative mb-6">
-        <Input
-          type="text"
-          placeholder="Search for a unit to add..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          disabled={selectedUnits.length >= MAX_COMPARE}
-          variant="large"
-          aria-label="Search units to compare"
-        />
-
-        <CompareSearchResults
-          catalogLoading={catalogLoading}
-          filteredCatalog={filteredCatalog}
-          loadingUnits={loadingUnits}
-          onAddUnit={addUnit}
-          searchTerm={searchTerm}
-          selectedUnits={selectedUnits}
-        />
+    <div className="bg-surface-deep min-h-full px-[12px] py-3 sm:p-6">
+      <div className="mx-auto max-w-7xl space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1
+            className="text-text-theme-primary text-xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-3xl"
+            data-testid="page-title"
+          >
+            Unit Comparison
+          </h1>
+          {route && (
+            <CompareModeSwitch
+              mode={route.mode === 'catalog' ? 'catalog' : 'design'}
+              className="w-full"
+            />
+          )}
+        </div>
+        {route?.mode === 'catalog' && <StockCompareView />}
+        {route?.mode === 'invalid' && (
+          <InvalidLinkNotice message={route.message} />
+        )}
+        {route?.mode === 'design' && (
+          <DesignCompareView
+            design={route.design}
+            base={route.base}
+            onNavigate={(href) => void router.push(href)}
+          />
+        )}
       </div>
-
-      <ComparisonGrid selectedUnits={selectedUnits} onRemoveUnit={removeUnit} />
-      <CompareSlotsHint
-        maxCompare={MAX_COMPARE}
-        selectedCount={selectedUnits.length}
-      />
-    </PageLayout>
+    </div>
   );
 }

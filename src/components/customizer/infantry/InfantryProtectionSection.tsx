@@ -6,6 +6,7 @@ import type {
 } from '@/types/unit/PersonnelInterfaces';
 
 import { customizerStyles as cs } from '../styles';
+import { SNEAK_SUIT_MOTIVE_ERROR } from './InfantryBuildTab.logic';
 
 interface InfantryProtectionSectionProps {
   readOnly: boolean;
@@ -45,6 +46,7 @@ export function InfantryProtectionSection({
           </label>
           <select
             id={protection}
+            data-build-field="inf-armor-kit"
             aria-invalid={showSneakSuitError || undefined}
             aria-describedby={showSneakSuitError ? hint : undefined}
             value={armorKit}
@@ -67,8 +69,7 @@ export function InfantryProtectionSection({
           </select>
           {showSneakSuitError && (
             <p role="alert" id={hint} className="mt-1 text-sm text-red-400">
-              Sneak suits require Foot movement. Choose another armor kit or
-              change Motive Type on the Platoon tab.
+              {SNEAK_SUIT_MOTIVE_ERROR}
             </p>
           )}
         </div>
@@ -97,6 +98,7 @@ export function InfantryProtectionSection({
           <label className="flex cursor-pointer items-center gap-2 pb-2">
             <input
               type="checkbox"
+              data-build-field="inf-anti-mech"
               checked={hasAntiMechTraining}
               onChange={(event) =>
                 !readOnly && setAntiMechTraining(event.target.checked)

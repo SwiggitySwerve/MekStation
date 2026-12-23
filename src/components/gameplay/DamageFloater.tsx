@@ -22,7 +22,13 @@
  * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 7, § 8, § 9.4
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
@@ -48,7 +54,16 @@ export interface DamageFloaterProps {
    * already animated are not replayed.
    */
   entries: readonly DamageFloaterEntry[];
+  /** The unit carries a name tag above it, so start below the unit instead. */
+  nameTagAbove?: boolean;
 }
+
+/**
+ * In a replay, the id of the event at the playhead. Only that event's damage
+ * floats, so jumping through the recording never replays the earlier hits.
+ * Null in a live battle, where every new hit floats.
+ */
+export const DamagePlayheadContext = createContext<string | null>(null);
 
 /**
  * Total floater lifespan in milliseconds. Slightly longer than the
@@ -63,84 +78,87 @@ const FLOAT_MS = 1200;
  */
 const RISE_PX = 30;
 
+/** Baseline where a number starts, relative to the token's centre. */
+const START_Y = -30;
+const START_Y_BELOW = 46;
+
 /**
  * Stagger between queued floaters in milliseconds. Locked at 50ms
  * per task 7.1 + 8.2.
  */
 const STAGGER_MS = 50;
 
+/** Numbers on screen together take separate lines, then a second column. */
+const LINE_PX = 15;
+const LINES_PER_COLUMN = 4;
+const COLUMN_PX = 52;
+
 interface ActiveFloater {
-  readonly id: string;
-  readonly amount: number;
-  readonly variant: 'armor' | 'structure';
-  readonly location?: string;
-  readonly startedAt: number;
+  readonly entry: DamageFloaterEntry;
+  /** Place in the stack; a number keeps it until it fades. */
+  readonly slot: number;
 }
 
 export function DamageFloater({
   entries,
+  nameTagAbove = false,
 }: DamageFloaterProps): React.ReactElement | null {
   // SMIL ignores prefers-reduced-motion, so the rise/fade is gated here; the
   // number still shows, static, for the same dwell.
   const reducedMotion = usePrefersReducedMotion();
-  const [active, setActive] = useState<readonly ActiveFloater[]>([]);
-  const seenRef = useRef<Set<string>>(new Set());
-  const queueRef = useRef<DamageFloaterEntry[]>([]);
+  const playhead = useContext(DamagePlayheadContext);
+  const [floaters, setFloaters] = useState<readonly ActiveFloater[]>([]);
+  const seen = useRef(new Set<string>());
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
-    // Detect new entries via id set difference. Anything not in
-    // `seenRef` is enqueued for animation.
-    const fresh: DamageFloaterEntry[] = [];
-    for (const entry of entries) {
-      if (!seenRef.current.has(entry.id)) {
-        seenRef.current.add(entry.id);
-        fresh.push(entry);
-      }
-    }
-    if (fresh.length === 0) return;
-    queueRef.current.push(...fresh);
-  }, [entries]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-
-    const flushNext = (offset: number): void => {
-      if (cancelled) return;
-      if (queueRef.current.length === 0) return;
-      const entry = queueRef.current.shift();
-      if (!entry) return;
-      const startTimer = setTimeout(() => {
-        if (cancelled) return;
-        const startedAt = Date.now();
-        const floater: ActiveFloater = {
-          id: entry.id,
-          amount: entry.amount,
-          variant: entry.variant ?? 'armor',
-          location: entry.location,
-          startedAt,
-        };
-        setActive((prev) => [...prev, floater]);
-        const clearTimer = setTimeout(() => {
-          if (cancelled) return;
-          setActive((prev) => prev.filter((f) => f.id !== entry.id));
-        }, FLOAT_MS);
-        timers.push(clearTimer);
-        flushNext(STAGGER_MS);
-      }, offset);
-      timers.push(startTimer);
+    const later = (run: () => void, ms: number): void => {
+      const timer = setTimeout(() => {
+        timers.current.delete(timer);
+        run();
+      }, ms);
+      timers.current.add(timer);
     };
+    const eligible =
+      playhead === null
+        ? entries
+        : entries.filter((entry) => entry.id === playhead);
+    const fresh = eligible.filter((entry) => !seen.current.has(entry.id));
+    // Forget hits the playhead moved off, so reaching them again shows them.
+    seen.current = new Set(eligible.map((entry) => entry.id));
 
-    flushNext(0);
+    fresh.forEach((entry, index) =>
+      later(() => {
+        setFloaters((current) => {
+          const others = current.filter(
+            (floater) => floater.entry.id !== entry.id,
+          );
+          return [...others, { entry, slot: freeSlot(others) }];
+        });
+        later(
+          () =>
+            setFloaters((current) =>
+              current.filter((floater) => floater.entry !== entry),
+            ),
+          FLOAT_MS,
+        );
+      }, index * STAGGER_MS),
+    );
+  }, [entries, playhead]);
 
-    return () => {
-      cancelled = true;
-      timers.forEach((t) => clearTimeout(t));
-    };
-    // Re-run whenever `entries` length changes (proxy for "new
-    // entries pushed"). The seen-set inside `seenRef` dedupes.
-  }, [entries.length]);
+  useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout);
+      timers.current.clear();
+      seen.current.clear();
+    },
+    [],
+  );
 
+  // A rewind can undo a hit whose number is still up.
+  const active = floaters.filter((floater) =>
+    entries.some((entry) => entry.id === floater.entry.id),
+  );
   if (active.length === 0) {
     return null;
   }
@@ -152,24 +170,23 @@ export function DamageFloater({
       pointerEvents="none"
       aria-hidden="true"
     >
-      {active.map((floater, index) => {
+      {active.map(({ entry: floater, slot }) => {
         // Brighter red for armor, darker orange/red for structure.
         const fill = floater.variant === 'structure' ? '#ea580c' : '#dc2626';
-        // Slight horizontal offset per index so stacked floaters fan
-        // out instead of overlapping perfectly.
-        const xOffset = (index - (active.length - 1) / 2) * 6;
+        const { x, y } = stackOffset(slot);
+        const startY = nameTagAbove ? START_Y_BELOW + y : START_Y - y;
         return (
           <g
             key={floater.id}
             data-testid="damage-floater-entry"
-            data-variant={floater.variant}
+            data-variant={floater.variant ?? 'armor'}
             data-location={floater.location}
             data-reduced-motion={reducedMotion ? 'true' : undefined}
             pointerEvents="none"
           >
             <text
-              x={xOffset}
-              y={-30}
+              x={x}
+              y={startY}
               textAnchor="middle"
               fontSize={14}
               fontWeight="bold"
@@ -195,8 +212,8 @@ export function DamageFloater({
                 <>
                   <animate
                     attributeName="y"
-                    from={-30}
-                    to={-30 - RISE_PX}
+                    from={startY}
+                    to={startY - RISE_PX}
                     dur={`${FLOAT_MS}ms`}
                     fill="freeze"
                   />
@@ -215,6 +232,23 @@ export function DamageFloater({
       })}
     </g>
   );
+}
+
+function freeSlot(floaters: readonly ActiveFloater[]): number {
+  const taken = new Set(floaters.map((floater) => floater.slot));
+  let slot = 0;
+  while (taken.has(slot)) slot += 1;
+  return slot;
+}
+
+/** Columns alternate right and left of the first so the stack stays centred. */
+function stackOffset(slot: number): { readonly x: number; readonly y: number } {
+  const column = Math.floor(slot / LINES_PER_COLUMN);
+  const side = column % 2 === 1 ? 1 : -1;
+  return {
+    x: Math.ceil(column / 2) * side * COLUMN_PX,
+    y: (slot % LINES_PER_COLUMN) * LINE_PX,
+  };
 }
 
 export default DamageFloater;

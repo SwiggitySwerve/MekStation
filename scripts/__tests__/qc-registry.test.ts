@@ -10,7 +10,10 @@ function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function runValidator(env: NodeJS.ProcessEnv = {}, args: string[] = []) {
+function runValidator(
+  env: Partial<NodeJS.ProcessEnv> = {},
+  args: string[] = [],
+) {
   return spawnSync(
     NODE,
     [path.resolve(repoRoot, 'scripts/qc/validate-qc-registry.mjs'), ...args],

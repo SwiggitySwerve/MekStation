@@ -79,7 +79,7 @@ describe('Tactical battlefield layout', () => {
     expect(cover).toHaveAttribute('aria-pressed', pressed);
   });
 
-  it('uses exactly one phase control and keeps Enter on the same confirmation path', () => {
+  it('uses exactly one phase control and keeps Enter on the same path', () => {
     const onAction = jest.fn();
     const session = createDemoSession();
     const units = Object.fromEntries(
@@ -107,10 +107,8 @@ describe('Tactical battlefield layout', () => {
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(onAction).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'End Phase?' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm End Phase' }));
     expect(onAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('keeps a refused host command out of the phase button as well as the dock', () => {

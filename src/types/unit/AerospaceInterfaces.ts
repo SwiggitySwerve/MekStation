@@ -11,7 +11,6 @@
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
 
 import { AerospaceLocation } from '../construction/UnitLocation';
-import { AerospaceArc } from './AerospaceArcTypes';
 import { IAerospaceUnit, AerospaceMotionType } from './BaseUnitInterfaces';
 import { UnitType } from './BattleMechInterfaces';
 export { AerospaceArc } from './AerospaceArcTypes';

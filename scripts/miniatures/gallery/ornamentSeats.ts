@@ -3,7 +3,10 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import {
+  isSideTorso,
+  SectionId as S,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISeatScene, ISeatView } from './seatProjection';
@@ -70,7 +73,7 @@ export function aheadOfRail(
   if (
     scene.geometry.rigid ||
     at[1] >= -radius * winner.scale ||
-    (section !== S.LEFT_TORSO && section !== S.RIGHT_TORSO)
+    !isSideTorso(section)
   )
     return winner;
   const left = section === S.LEFT_TORSO;

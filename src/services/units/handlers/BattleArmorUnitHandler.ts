@@ -120,7 +120,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
    * BA BLKs have no Tonnage tag; Java sets weight from the trooper count
    * (BLKBattleArmorFile.java:90 `t.setWeight(t.getSquadSize())`).
    */
-  protected readonly requiresUnitTonnage = false;
+  protected override readonly requiresUnitTonnage = false;
 
   /**
    * Get available locations for Battle Armor
@@ -368,7 +368,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     return withConstructionDiagnostics(result, this.validate(result));
   }
 
-  protected serializationErrors(
+  protected override serializationErrors(
     unit: IBattleArmor,
   ): readonly string[] | undefined {
     return this.readCurrentSource(unit)?.sourceErrors;
@@ -394,7 +394,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     ]);
   }
 
-  protected constructionUnit(unit: IBattleArmor): IBattleArmor {
+  protected override constructionUnit(unit: IBattleArmor): IBattleArmor {
     return reconcileNativeBattleArmorUnit(unit, this.sourceAdapter());
   }
 
@@ -482,7 +482,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
   }
 
   /** The suit calculation must check any typed edits against native mass. */
-  protected nativeWeight(): undefined {
+  protected override nativeWeight(): undefined {
     return undefined;
   }
 

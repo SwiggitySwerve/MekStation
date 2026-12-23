@@ -18,7 +18,7 @@ rm -rf .next node_modules/.cache
 npm run build
 ```
 
-In the root package, `npx tsc` runs TypeScript 6, which remains installed for compiler API consumers. Use `npm run typecheck` as the TypeScript 7 gate: it invokes `node node_modules/typescript7/bin/tsc` explicitly for both the root and `scripts/tsconfig.json` projects.
+In the root package, `npx tsc` runs TypeScript 6, which remains installed for compiler API consumers. Use `npm run typecheck` as the TypeScript 7 gate: it runs `tsrs`, a Rust build of TypeScript 7, for the root, `scripts/tsconfig.json` and `scripts/tsconfig.test.json` projects. If it reports `Cannot find module` for `node_modules/tsrs`, the install is older than the lockfile. To get a second opinion on an error, run Microsoft's own compiler: `node node_modules/typescript7/bin/tsc --noEmit --skipLibCheck`.
 
 ### Type Errors
 
@@ -63,9 +63,8 @@ PORT=3700 npm run dev
 ### "Cannot find module"
 
 ```bash
-# Reinstall dependencies
-rm -rf node_modules package-lock.json
-npm install
+# Reinstall exactly what the lockfile pins (npm ci removes node_modules first)
+npm ci
 ```
 
 ### "Maximum update depth exceeded"

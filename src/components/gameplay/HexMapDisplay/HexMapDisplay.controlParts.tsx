@@ -53,14 +53,15 @@ const TONE_CLASS: Record<ControlTone, string> = {
  * Button chrome: 44px minimum hit area, steel idle, one focus ring. The
  * unlayered `button` rule in globals.css sets 1rem side padding, which beats
  * a layered `px-2` and widens every icon to 52px; below `lg` the important
- * `max-lg:px-2!` restores the 44px row so the whole phone toolbar fits.
+ * `max-lg:px-[8px]!` keeps a 20px icon inside its 44px target even at
+ * double text size.
  */
 export function controlButtonClass(
   tone: ControlTone,
   extra: string = '',
 ): string {
   return [
-    'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-2 max-lg:px-2! text-xs font-medium transition-colors',
+    'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-2 max-lg:px-[8px]! text-xs font-medium transition-colors',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tactical-primary/70',
     TONE_CLASS[tone],
     extra,

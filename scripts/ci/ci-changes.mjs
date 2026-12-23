@@ -4,6 +4,8 @@
 //
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
+// - compilers: the root package.json, package-lock.json or any tsconfig*.json.
+//   It follows these paths even when a global change turns every other gate on.
 // - equipment, combat, corpus, roadmap, miniatures, storybook: a changed file
 //   triggers the gate when it is in the import closure of that check's entry
 //   files, or matches one of the check's data rules (files the check reads at
@@ -47,6 +49,7 @@ import {
 export const GATES = [
   'code',
   'combat',
+  'compilers',
   'corpus',
   'desktop',
   'e2e',
@@ -65,8 +68,6 @@ const CODE = [
   /^(next|jest|tailwind|postcss)\.config\.[^/]+$/,
   /^jest\.setup\.[^/]+$/,
   /^\.babelrc[^/]*$/,
-  // The lockfile-pinned tsrs (Simulation Checks' side-check and its contract test).
-  /^tools\/tsrs\//,
 ];
 
 // A change here can alter what every check does, so it turns every gate on.
@@ -80,6 +81,14 @@ const GLOBAL = [
   /^\.github\/workflows\/pr-checks\.yml$/,
   /^\.github\/actions\//,
   /^scripts\/ci\//,
+];
+
+// What can change how the two TypeScript compilers read the code: their
+// versions and the compiler configuration. Also the comparison itself.
+const COMPILERS = [
+  /^package(-lock)?\.json$/,
+  /(^|\/)tsconfig[^/]*\.json$/,
+  /^scripts\/qc\/tsrs-side-check\.mjs$/,
 ];
 
 const DESKTOP = [
@@ -108,7 +117,7 @@ const PACKAGING = [
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
-  /^scripts\/ci\/budget-(artifacts\.mjs|installer\.py|config\.mjs)$/,
+  /^scripts\/ci\/(budget-(artifacts|census|config)|zip)\.mjs$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
 ];
@@ -474,17 +483,21 @@ function readPackagingServerInputs(root) {
 
 /** Gate decisions for a list of changed repo-relative paths. */
 export function decide(root, changed) {
+  const compilers = changed.some((file) => matchesAny(file, COMPILERS));
   const global = changed.filter((file) => matchesAny(file, GLOBAL));
   if (global.length > 0) {
-    return allGates(
+    const all = allGates(
       true,
       `global input changed: ${global.slice(0, 5).join(', ')}`,
     );
+    all.gates.compilers = compilers;
+    return all;
   }
   const code = changed.some((file) => matchesAny(file, CODE));
   const serverInputs = readPackagingServerInputs(root);
   const gates = {
     code,
+    compilers,
     desktop: code && changed.some((file) => matchesAny(file, DESKTOP)),
     e2e: changed.some((file) => matchesAny(file, E2E)),
     packaging: changed.some(

@@ -9,15 +9,16 @@ import { trapFocus } from '@/utils/accessibility';
 import type { NavItemConfig } from './TopBarMenu';
 
 import {
-  MekStationIcon,
   HomeIcon,
   GearIcon,
   GithubIcon,
   CloseIcon,
 } from './icons/NavigationIcons';
+import { MekStationBrand } from './MekStationBrand';
 
 export { PROJECT_REPOSITORY_URL };
 
+/** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
 export function MobileMenu({
   isOpen,
   onClose,
@@ -51,6 +52,7 @@ export function MobileMenu({
         document.body.style.overflow = '';
       };
     }
+    return undefined;
   }, [isOpen]);
 
   // Modal keyboard contract: focus enters on open, Tab stays inside, Escape
@@ -128,18 +130,13 @@ export function MobileMenu({
         className="bg-surface-deep fixed inset-0 z-50 flex flex-col md:hidden"
       >
         <div className="border-border-theme-subtle bg-surface-base flex h-14 items-center justify-between border-b px-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border-b-2 border-cyan-400/60 bg-[#3a3a3c] shadow-lg shadow-cyan-900/30">
-              <MekStationIcon />
-            </div>
-            <span className="text-text-theme-primary text-base font-bold">
-              MekStation
-            </span>
+          <div data-testid="mobile-menu-brand">
+            <MekStationBrand />
           </div>
           <button
             ref={closeButtonRef}
             onClick={onClose}
-            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-lg p-2 transition-colors"
+            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 grid min-h-[44px] min-w-[44px] place-items-center rounded-lg p-2 transition-colors"
             aria-label="Close menu"
           >
             <CloseIcon />

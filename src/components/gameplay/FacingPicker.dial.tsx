@@ -20,8 +20,15 @@ import {
 import { useTabletopProjection } from './HexMapDisplay/TabletopContext';
 import { tabletopHeadingDegrees } from './HexMapDisplay/tabletopProjection';
 
+interface IFacingHeading {
+  /** False on a flat map, where headings are the world compass ones. */
+  readonly projected: boolean;
+  /** Degrees clockwise from screen up. */
+  readonly headingFor: (facing: Facing) => number;
+}
+
 /** Local and hosted orders use the map's actual camera heading. */
-export function useFacingHeading() {
+export function useFacingHeading(): IFacingHeading {
   const rotation = useTabletopProjection()?.rotationStep;
   const headingFor = useCallback(
     (facing: Facing) =>

@@ -8,6 +8,7 @@
  *
  * @spec openspec/specs/unit-services/spec.md
  * @spec openspec/specs/api-layer/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -172,10 +173,21 @@ describe('/api/catalog countOnly exact equivalence (real NodeCanonicalUnitServic
     expect(getByIdSpy).not.toHaveBeenCalled();
     expect(getIndexWithBVSpy).not.toHaveBeenCalled();
 
+    const picker = await callCatalog({ includeBV: 'false' });
+    expect(picker.status).toBe(200);
+    expect(picker.body.count).toBe(countOnlyRes.body.count);
+    expect(getByIdSpy).not.toHaveBeenCalled();
+    expect(getIndexWithBVSpy).not.toHaveBeenCalled();
     const fullRes = await callCatalog({});
     expect(fullRes.status).toBe(200);
     expect(fullRes.body.count).toBe(countOnlyRes.body.count);
     expect(fullRes.body.data).toHaveLength(3);
+    expect(picker.body.data).toEqual(
+      fullRes.body.data?.map((entry) => {
+        const { bv: _bv, ...fields } = entry as Record<string, unknown>;
+        return fields;
+      }),
+    );
     expect(countOnlyRes.rawBytes).toBeLessThan(fullRes.rawBytes);
     expect(getIndexWithBVSpy).toHaveBeenCalledTimes(1);
 
@@ -205,6 +217,45 @@ describe('/api/catalog countOnly exact equivalence (real NodeCanonicalUnitServic
     const vehicleFull = await callCatalog({ family: 'vehicles' });
     expect(vehicleFull.body.count).toBe(vehicleCount.body.count);
   });
+
+  it.each(['missing', 'malformed'])(
+    'distinguishes a %s picker index from a search with no matches',
+    async (problem) => {
+      const root = makeTempRoot();
+      jest.spyOn(process, 'cwd').mockReturnValue(root);
+      resetNodeCanonicalUnitService();
+      if (problem === 'malformed') {
+        writeIndex(root, 'vehicles', []);
+        fs.writeFileSync(
+          path.join(root, 'public/data/units/vehicles/index.json'),
+          '{broken',
+        );
+      }
+      const query = {
+        family: 'vehicles',
+        search: 'absent',
+        includeBV: 'false',
+      };
+      expect((await callCatalog({ ...query, countOnly: '1' })).body).toEqual({
+        success: true,
+        count: 0,
+      });
+      const unavailable = await callCatalog(query);
+      expect(unavailable.status).toBe(500);
+      expect(unavailable.body).toEqual({
+        success: false,
+        error: 'Catalog index unavailable',
+      });
+
+      writeIndex(root, 'vehicles', [
+        readShippedRow('vehicles', 'ac-2-carrier'),
+      ]);
+      getNodeCanonicalUnitService().clearCache();
+      const empty = await callCatalog(query);
+      expect(empty.status).toBe(200);
+      expect(empty.body).toEqual({ success: true, count: 0, data: [] });
+    },
+  );
 
   it('preserves missing-family TTL, malformed index fallback, and clearCache() invalidation', async () => {
     jest.useFakeTimers();

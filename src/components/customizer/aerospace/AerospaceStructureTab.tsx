@@ -9,21 +9,15 @@
  * subscribe to useAerospaceStore for the slice they own. This file orchestrates
  * the layout, the small-craft-only branches, and the validation pipeline.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.2.1
+ * @spec openspec/specs/aerospace-unit-system/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import {
-  AerospaceArc,
-  AerospaceSubType,
-} from '@/types/unit/AerospaceInterfaces';
-import { mapAerospaceLocationToArc } from '@/utils/construction/aerospace/armorArcCalculations';
+import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
-import { validateAerospaceUnit } from '@/utils/construction/aerospace/validationRules';
 import { formatTons } from '@/utils/formatting';
 
 import { customizerStyles as cs } from '../styles';
@@ -33,6 +27,7 @@ import { CrewEditor } from './AerospaceStructureTab.CrewEditor';
 import { EngineSection } from './AerospaceStructureTab.EngineSection';
 import { HeatSection } from './AerospaceStructureTab.HeatSection';
 import { ValidationPanel } from './AerospaceStructureTab.ValidationPanel';
+import { useAerospaceValidationErrors } from './useAerospaceValidationErrors';
 
 interface AerospaceStructureTabProps {
   readOnly?: boolean;
@@ -43,28 +38,9 @@ export function AerospaceStructureTab({
   readOnly = false,
   className = '',
 }: AerospaceStructureTabProps): React.ReactElement {
-  // Sub-type and validation inputs — pulled here because the orchestrator
-  // owns the small-craft-only branches and the cross-section validation call.
-  const tonnage = useAerospaceStore((s) => s.tonnage);
-  const supportState = useAerospaceStore((s) =>
-    s.isFixedWingSupport ? s : undefined,
-  );
+  // Small-craft-only branches; the cross-section validation has one owner.
   const aerospaceSubType = useAerospaceStore((s) => s.aerospaceSubType);
-  const aerospaceEngineType = useAerospaceStore((s) => s.aerospaceEngineType);
-  const safeThrust = useAerospaceStore((s) => s.safeThrust);
-  const fuelTons = useAerospaceStore((s) => s.fuelTons);
-  const structuralIntegrity = useAerospaceStore((s) => s.structuralIntegrity);
   const crew = useAerospaceStore((s) => s.crew);
-  const armorAllocation = useAerospaceStore((s) => s.armorAllocation);
-  const armorType = useAerospaceStore((s) => s.armorType);
-  const armorTypeByArc = useAerospaceStore((s) => s.armorTypeByArc);
-  const armorTonnage = useAerospaceStore((s) => s.armorTonnage);
-  const smallCraftArmorType = useAerospaceStore((s) => s.smallCraftArmorType);
-  const smallCraftArmorTechBase = useAerospaceStore(
-    (s) => s.smallCraftArmorTechBase,
-  );
-  const motionType = useAerospaceStore((s) => s.motionType);
-  const techBase = useAerospaceStore((s) => s.techBase);
   const setCrew = useAerospaceStore((s) => s.setCrew);
 
   const isSmallCraft = aerospaceSubType === AerospaceSubType.SMALL_CRAFT;
@@ -75,77 +51,8 @@ export function AerospaceStructureTab({
   const marineCount = crew?.marines ?? 0;
   const quartersTons = crew?.quartersTons ?? 0;
 
-  // Build arc allocation map for validation (convert from AerospaceLocation to AerospaceArc)
-  const arcAllocationForValidation = useMemo<
-    Partial<Record<AerospaceArc, number>>
-  >(
-    () =>
-      Object.fromEntries(
-        Object.values(AerospaceLocation).map((location) => [
-          mapAerospaceLocationToArc(location, aerospaceSubType),
-          armorAllocation[location] ?? 0,
-        ]),
-      ),
-    [armorAllocation, aerospaceSubType],
-  );
-
-  // Compute live validation errors for display
-  const validationErrors = useMemo(
-    () =>
-      validateAerospaceUnit({
-        tonnage,
-        isFixedWingSupport: supportState !== undefined,
-        fixedWingSupport: supportState ? { state: supportState } : undefined,
-        subType: aerospaceSubType,
-        engineType: aerospaceEngineType,
-        safeThrust,
-        structuralIntegrity,
-        fuelTons,
-        arcArmor: arcAllocationForValidation,
-        quartersTons,
-        crewCount,
-        smallCraftArmor: isSmallCraft
-          ? {
-              tonnage,
-              structuralIntegrity,
-              armorType,
-              armorTonnage,
-              smallCraftArmorType,
-              smallCraftArmorTechBase,
-              motionType,
-              techBase,
-            }
-          : undefined,
-        fighterArmor:
-          !isSmallCraft && supportState === undefined
-            ? {
-                armorType,
-                armorTonnage,
-                armorTypeByArc,
-              }
-            : undefined,
-      }),
-    [
-      tonnage,
-      supportState,
-      aerospaceSubType,
-      aerospaceEngineType,
-      safeThrust,
-      structuralIntegrity,
-      fuelTons,
-      arcAllocationForValidation,
-      quartersTons,
-      crewCount,
-      isSmallCraft,
-      armorType,
-      armorTypeByArc,
-      armorTonnage,
-      smallCraftArmorType,
-      smallCraftArmorTechBase,
-      motionType,
-      techBase,
-    ],
-  );
+  // Live validation errors for display (shared with the Build Status)
+  const validationErrors = useAerospaceValidationErrors();
 
   const handleCrewChange = useCallback(
     (newCrew: number, newPassengers: number, newMarines: number) => {

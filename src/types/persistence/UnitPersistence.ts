@@ -196,6 +196,8 @@ export type ISerializedUnitEnvelope = ISerializedUnitEnvelopeGeneric<
 export interface IImportData {
   readonly unitId: string;
   readonly warnings?: readonly string[];
+  /** Construction diagnostics saved with the definition; the unit still imports. */
+  readonly constructionWarnings?: readonly string[];
 }
 
 export interface IImportError {

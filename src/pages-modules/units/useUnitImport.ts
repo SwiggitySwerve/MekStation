@@ -14,7 +14,13 @@ type ImportState =
       selection?: Selection;
       warnings?: readonly string[];
     }
-  | { status: 'success'; id: string; warnings?: readonly string[] };
+  | {
+      status: 'success';
+      id: string;
+      warnings?: readonly string[];
+      /** Saved with the unit: it imported, but its construction needs review. */
+      constructionWarnings?: readonly string[];
+    };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -23,6 +29,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 interface UnitImportController {
   state: ImportState;
   selectFile(file: File): Promise<void>;
+  selectFiles(files: readonly File[]): Promise<void>;
   submit(variant?: string): Promise<void>;
   reset(): void;
 }
@@ -77,6 +84,24 @@ export function useUnitImport(
     }
   }
 
+  /** One import per session; several dropped files are refused, not truncated. */
+  async function selectFiles(files: readonly File[]) {
+    if (files.length <= 1) {
+      if (files[0]) await selectFile(files[0]);
+      return;
+    }
+    if (
+      snapshot.current.status === 'importing' ||
+      snapshot.current.status === 'success'
+    )
+      return;
+    request.current += 1;
+    commit({
+      status: 'error',
+      message: `Drop one unit file at a time. ${files.length} files were dropped.`,
+    });
+  }
+
   async function submit(variant?: string) {
     const current = snapshot.current;
     if (
@@ -106,7 +131,12 @@ export function useUnitImport(
       const result = await customUnitApiService.importUnit(payload);
       if (token !== request.current) return;
       if (result.success && result.id) {
-        commit({ status: 'success', id: result.id, warnings: result.warnings });
+        commit({
+          status: 'success',
+          id: result.id,
+          warnings: result.warnings,
+          constructionWarnings: result.constructionWarnings,
+        });
         onImported(result.id);
       } else if (result.requiresRename) {
         commit({
@@ -119,11 +149,20 @@ export function useUnitImport(
         if (!('sourceFormat' in payload)) {
           const unit = isRecord(payload.unit) ? payload.unit : payload;
           if (typeof unit.chassis === 'string') {
-            const name = await customUnitApiService.suggestCloneName(
-              unit.chassis,
-              String(unit.variant || unit.model || ''),
-            );
-            suggestion = name.suggestedVariant;
+            // The JSON route names the whole unit; the field takes the variant.
+            const prefix = `${unit.chassis} `;
+            suggestion = suggestion.startsWith(prefix)
+              ? suggestion.slice(prefix.length)
+              : '';
+            try {
+              const name = await customUnitApiService.suggestCloneName(
+                unit.chassis,
+                String(unit.variant || unit.model || ''),
+              );
+              suggestion = name.suggestedVariant;
+            } catch {
+              // A failed lookup must not discard the conflict or its rename.
+            }
           }
         }
         if (token === request.current)
@@ -156,5 +195,5 @@ export function useUnitImport(
         });
     }
   }
-  return { state, selectFile, submit, reset };
+  return { state, selectFile, selectFiles, submit, reset };
 }

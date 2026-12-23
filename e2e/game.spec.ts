@@ -419,9 +419,7 @@ test.describe('Demo Replay @game', () => {
     // viewer sees at each event.
     const views = [await read.cursorView()];
     expect(views[0].stage).toBe('Deployment');
-    const kinds = [
-      ((await read.currentEventType().textContent()) ?? '').trim(),
-    ];
+    const kinds = [await read.currentEventType()];
     let firstMove = -1;
     let firstShot = -1;
     while (firstShot < 0) {
@@ -429,13 +427,13 @@ test.describe('Demo Replay @game', () => {
         total,
       );
       views.push(await stepTo(replay, views.at(-1)!, 'click'));
-      const kind = ((await read.currentEventType().textContent()) ?? '').trim();
+      const kind = await read.currentEventType();
       kinds.push(kind);
-      if (firstMove < 0 && kind === 'Movement Declared')
+      if (firstMove < 0 && kind === 'movement_declared')
         firstMove = views.length - 1;
-      if (kind === 'Attack Resolved') firstShot = views.length - 1;
+      if (kind === 'attack_resolved') firstShot = views.length - 1;
     }
-    expect(kinds[0]).toBe('Game Created');
+    expect(kinds[0]).toBe('game_created');
     expect(views[1].stage).toBe('Turn 1 · Initiative');
     expect(firstMove).toBeGreaterThan(0);
     expect(firstShot).toBeGreaterThan(firstMove);
@@ -478,7 +476,7 @@ test.describe('Demo Replay @game', () => {
     await page.getByRole('slider', { name: 'Timeline scrubber' }).focus();
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove]);
-    await expect(read.currentEventType()).toHaveText('Movement Declared');
+    await expect(read.currentEvent()).toContainText('Walked');
     await page.keyboard.press('ArrowLeft');
     await expect.poll(() => read.cursorView()).toEqual(views[firstMove - 1]);
     await controls.control('skip-back').click();
@@ -488,7 +486,7 @@ test.describe('Demo Replay @game', () => {
     // The recording plays to a finished battle and returns from the end.
     await controls.control('skip-forward').click();
     await expect(controls.control('step-forward')).toBeDisabled();
-    await expect(read.currentEventType()).toHaveText('Game Ended');
+    await expect(read.currentEvent()).toContainText('Game ended');
     const end = await read.cursorView();
     expect(end.cursor).not.toBe(views[0].cursor);
     await stepTo(replay, end, 'click', 'step-back');
@@ -543,8 +541,9 @@ test.describe('Demo Replay @game', () => {
       const details = phone.getByTestId('replay-details-toggle');
       await details.tap();
       await expect(details).toHaveAttribute('aria-expanded', 'true');
-      await expect(phoneReplay.read.currentEventType()).toHaveText(
-        'Attack Resolved',
+      await expect(phoneReplay.read.currentEvent()).toHaveAttribute(
+        'data-event-type',
+        'attack_resolved',
       );
       await expect(shotDetails(phone)).toContainText(desktopSummary);
       await expectDemoSource(phone, total);

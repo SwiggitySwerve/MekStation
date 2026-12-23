@@ -109,7 +109,7 @@ The command SHALL exercise the real custom assembler with canonical stock loadou
 
 ### Requirement: Corrected damage cuts on reviewed bodies
 
-Corrected section cuts on a reviewed body SHALL change only damaged states. A prepared table SHALL cap the side walls of a cut only for a bounded upper clip-and-cap head cut.
+Corrected section cuts on a reviewed body SHALL change only damaged states. A prepared table SHALL cap the side walls of a cut only for a bounded upper clip-and-cap head or side-torso cut.
 
 #### Scenario: Leg loss on a body split at the waist
 
@@ -120,3 +120,10 @@ Corrected section cuts on a reviewed body SHALL change only damaged states. A pr
 
 - **WHEN** the Catapult C1 loses its head
 - **THEN** the opening SHALL be capped and both center torso lasers SHALL keep their housings
+
+#### Scenario: Side-torso loss on the Catapult C1
+
+- **WHEN** a released model on the Catapult C1 body loses a side torso
+- **THEN** the hull SHALL be closed at the cut, with no shelf of hull left above the hip
+- **AND** that torso's laser housings SHALL leave with it, and the left torso SHALL take the whole tall antenna
+- **AND** every hip piece of a surviving leg SHALL remain

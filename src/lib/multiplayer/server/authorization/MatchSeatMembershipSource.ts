@@ -51,10 +51,10 @@ import {
  * attached members deliberately does NOT treat it as revocation.
  */
 export class MembershipSourceUnavailableError extends Error {
-  public readonly name = 'MembershipSourceUnavailableError';
+  public override readonly name = 'MembershipSourceUnavailableError';
   public constructor(
     message: string,
-    public readonly cause?: unknown,
+    public override readonly cause?: unknown,
   ) {
     super(message);
   }

@@ -92,70 +92,15 @@ test('event-aware census preserves the deployed main profile counts and included
     // an unacquired mac leg).
     desktop: 20,
     ci: 20,
-    budgets: 17,
-    bootstrap: 21,
-    dependency: 21,
+    budgets: 16,
+    bootstrap: 20,
+    dependency: 20,
   };
   for (const profile of workflowMetrics(root, config).profiles) {
     assert.equal(profile.active, expected[profile.id], profile.id);
     assert.deepEqual(
       profile.workflowFiles,
-      [
-        'actions-cache-prune.yml',
-        ...(['budgets', 'bootstrap', 'dependency'].includes(profile.id)
-          ? ['ci-budget-approval.yml']
-          : []),
-        'lint-and-test-guard.yml',
-        'pr-checks.yml',
-      ],
-      profile.id,
-    );
-  }
-});
-
-test('label and base edit events stay visible in otherEvents without adding counted jobs', () => {
-  for (const profile of workflowMetrics(root, config).profiles) {
-    const entry = profile.otherEvents.find(
-      (workflow) => workflow.file === 'ci-budget-label-approval.yml',
-    );
-    assert.deepEqual(
-      entry,
-      {
-        file: 'ci-budget-label-approval.yml',
-        name: 'CI Budget Label and Base Approval',
-        events: ['pull_request_target'],
-        types: { pull_request_target: ['labeled', 'unlabeled', 'edited'] },
-      },
-      profile.id,
-    );
-    assert.ok(!profile.workflowFiles.includes(entry.file), profile.id);
-    assert.ok(
-      !profile.census.some((job) => job.file === entry.file),
-      profile.id,
-    );
-  }
-});
-
-test('hourly reconciliation is visible in every otherEvents census without charging typical PRs', () => {
-  for (const profile of workflowMetrics(root, config).profiles) {
-    assert.deepEqual(
-      profile.otherEvents.find(
-        (entry) => entry.file === 'ci-budget-reconcile.yml',
-      ),
-      {
-        file: 'ci-budget-reconcile.yml',
-        name: 'CI Budget Reconciliation',
-        events: ['schedule', 'workflow_dispatch'],
-        types: { schedule: null, workflow_dispatch: null },
-      },
-      profile.id,
-    );
-    assert.ok(
-      !profile.workflowFiles.includes('ci-budget-reconcile.yml'),
-      profile.id,
-    );
-    assert.ok(
-      !profile.census.some((job) => job.file === 'ci-budget-reconcile.yml'),
+      ['actions-cache-prune.yml', 'lint-and-test-guard.yml', 'pr-checks.yml'],
       profile.id,
     );
   }
@@ -396,7 +341,7 @@ test('the gate rejects either unit shard limit drifting', () => {
   );
 });
 
-test('requested runs hold the head pending; completed runs drive Guard, approval and budget publishing', () => {
+test('the Guard only reports a missing aggregator, from one trusted script, on completed runs', () => {
   const guard = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/lint-and-test-guard.yml'),
@@ -404,55 +349,78 @@ test('requested runs hold the head pending; completed runs drive Guard, approval
     ),
   );
   assert.deepEqual(guard.on, {
-    workflow_run: {
-      workflows: ['PR Checks'],
-      types: ['requested', 'completed'],
-    },
+    workflow_run: { workflows: ['PR Checks'], types: ['completed'] },
   });
-  // A requested push or scheduled run starts no job, so the report steps
-  // never read an unfinished run; a requested PR run reaches the publisher.
+  assert.deepEqual(guard.permissions, {
+    actions: 'read',
+    checks: 'read',
+    contents: 'read',
+    statuses: 'write',
+  });
+  // Serialized per branch, so a re-run's guard follows the earlier attempt's.
+  assert.deepEqual(guard.concurrency, {
+    group:
+      'lint-and-test-guard-${{ github.repository }}-${{ github.event.workflow_run.head_branch }}',
+    'cancel-in-progress': false,
+  });
+  assert.deepEqual(Object.keys(guard.jobs), ['guard']);
+  const job = guard.jobs.guard;
+  assert.equal(job.if, undefined);
+  const [checkout, report, ...rest] = job.steps;
+  assert.deepEqual(rest, []);
+  // main's script, never the pull request's, runs with the write token.
+  assert.equal(checkout.uses, 'actions/checkout@v6');
+  assert.deepEqual(checkout.with, {
+    ref: '${{ github.sha }}',
+    'sparse-checkout': 'scripts/ci/lint-and-test-guard.mjs',
+    'sparse-checkout-cone-mode': false,
+    'persist-credentials': false,
+  });
+  assert.equal(report.if, undefined);
+  assert.equal(report['continue-on-error'], undefined);
   assert.equal(
-    guard.jobs.guard.if,
-    "github.event.action == 'completed' || github.event.workflow_run.event == 'pull_request'",
+    report.run,
+    'node scripts/ci/lint-and-test-guard.mjs --repo "$REPO" --run "$RUN_ID" --attempt "$RUN_ATTEMPT" --sha "$HEAD_SHA" --conclusion "$CONCLUSION" --event "$RUN_EVENT"',
   );
-  const steps = guard.jobs.guard.steps;
-  // A missing aggregator means something only for a finished run.
-  assert.equal(
-    steps.find((step) => step.run?.includes('lint-and-test-guard.mjs')).if,
-    "github.event.action == 'completed'",
-  );
-  // The publisher runs on both actions: on `requested` it writes the hold.
-  const publisher = steps.find((step) =>
-    step.with?.script?.includes('checkBudgetPolicy'),
-  );
-  assert.equal(
-    publisher.if,
-    "github.event.workflow_run.event == 'pull_request'",
-  );
-  for (const step of steps.filter(
-    (step) => step !== publisher && !step.uses?.startsWith('actions/checkout@'),
-  ))
-    assert.match(
-      `${guard.jobs.guard.if} && ${step.if}`,
-      /github\.event\.action == 'completed'|github\.event\.workflow_run\.event != 'pull_request'/,
-      step.name,
-    );
-  assert.equal(
-    steps.find((step) => step.run?.includes('lint-and-test-guard.mjs')).env
-      .HEAD_SHA,
-    '${{ github.event.workflow_run.head_sha }}',
-  );
-  assert.ok(
-    steps.some((step) => step.with?.script?.includes('checkBudgetPolicy')),
-  );
-  assert.ok(
-    steps.some((step) => step.run === 'node scripts/ci/budget-report.mjs'),
-  );
-  for (const step of steps)
-    assert.doesNotMatch(step.if ?? '', /draft|ready_for_review/);
+  assert.deepEqual(report.env, {
+    GH_TOKEN: '${{ github.token }}',
+    REPO: '${{ github.repository }}',
+    RUN_ID: '${{ github.event.workflow_run.id }}',
+    RUN_ATTEMPT: '${{ github.event.workflow_run.run_attempt }}',
+    RUN_EVENT: '${{ github.event.workflow_run.event }}',
+    HEAD_SHA: '${{ github.event.workflow_run.head_sha }}',
+    CONCLUSION: '${{ github.event.workflow_run.conclusion }}',
+  });
 });
 
-test('PR Checks and the budget approval reevaluation are the only ready listeners', () => {
+test('Lint and Test is decided by its own job: nothing but the Guard writes a commit status', () => {
+  const directory = path.join(root, '.github/workflows');
+  const statusWriters = [];
+  for (const file of fs
+    .readdirSync(directory)
+    .filter((name) => /\.ya?ml$/.test(name))) {
+    const text = fs.readFileSync(path.join(directory, file), 'utf8');
+    if (/statuses: write|write-all/.test(text)) statusWriters.push(file);
+    assert.doesNotMatch(
+      text,
+      /budget-approval|budget-reconcile|checkBudgetPolicy/,
+      file,
+    );
+  }
+  assert.deepEqual(statusWriters, ['lint-and-test-guard.yml']);
+  // The job reads its own run's results and nothing else.
+  const steps = workflow.jobs['lint-and-test'].steps;
+  assert.deepEqual(
+    steps.map((step) => step.uses ?? step.run),
+    ['actions/checkout@v6', 'node scripts/ci/budget-aggregate.mjs'],
+  );
+  assert.deepEqual(workflow.jobs['lint-and-test'].permissions, {
+    contents: 'read',
+    actions: 'read',
+  });
+});
+
+test('PR Checks is the only ready listener', () => {
   const listeners = fs
     .readdirSync(path.join(root, '.github/workflows'))
     .filter((file) => /\.ya?ml$/.test(file))
@@ -464,7 +432,7 @@ test('PR Checks and the budget approval reevaluation are the only ready listener
         trigger?.types?.includes('ready_for_review'),
       );
     });
-  assert.deepEqual(listeners, ['ci-budget-approval.yml', 'pr-checks.yml']);
+  assert.deepEqual(listeners, ['pr-checks.yml']);
 });
 
 test('pre-install Guard tests run without the repository dependency installation', () => {
@@ -688,19 +656,29 @@ test('dynamic/unknown matrices, conditions and aggregator bypasses fail closed',
   }
 });
 
-/** Fails unless the advisory reports run in Sim + Pack after its build, tolerated, and Static has none. */
-function assertAdvisoryReports(jobs) {
+/**
+ * Fails unless the advisory reporter (tolerated) and the compiler comparison
+ * (blocking, gated on `compilers`) run in Sim + Pack after its build, and
+ * Static has neither.
+ */
+function assertLateReports(jobs) {
   const sim = jobs['simulation-checks'],
     staticJob = jobs['static-checks'];
-  const advisory = [
+  const mainOnly = "${{ !cancelled() && github.event_name != 'pull_request' }}";
+  const compilers =
+    "${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}";
+  const late = [
     [
       'Prepare source-head graphs and prove advisory reporting read-only',
       'node scripts/ci/budget-github.mjs',
+      true,
+      mainOnly,
     ],
-    ['Install isolated pinned tsrs (advisory)', 'npm ci --prefix tools/tsrs'],
     [
-      'Compare TS7 and verified tsrs diagnostics (advisory)',
+      'Compare Microsoft TypeScript and tsrs diagnostics',
       'node scripts/qc/tsrs-side-check.mjs',
+      undefined,
+      compilers,
     ],
   ];
   const at = (name) => sim.steps.findIndex((s) => s.name === name);
@@ -709,22 +687,19 @@ function assertAdvisoryReports(jobs) {
   // After every step that feeds a timing budget, census or installer artifact.
   const lastCensus = at('Upload complete installer census');
   assert.ok(lastCensus > build);
-  for (const [name, command] of advisory) {
+  for (const [name, command, tolerated, condition] of late) {
     const step = sim.steps[at(name)];
     assert.ok(step?.run.includes(command), name);
     assert.ok(at(name) > lastCensus, `${name} runs after the last census`);
-    assert.equal(step['continue-on-error'], true, name);
-    assert.equal(
-      step.if,
-      "${{ !cancelled() && github.event_name != 'pull_request' }}",
-      name,
-    );
+    assert.equal(step['continue-on-error'], tolerated, name);
+    assert.equal(step.if, condition, name);
   }
   // The side-check's compilers read the generated route types.
   assert.ok(
     at('Generate Next.js route types') <
-      at('Compare TS7 and verified tsrs diagnostics (advisory)'),
+      at('Compare Microsoft TypeScript and tsrs diagnostics'),
   );
+  assert.equal(sim.steps[at('Generate Next.js route types')].if, compilers);
   for (const [name, artifact] of [
     ['Upload canonical reporter inputs', 'ci-budget-inputs'],
     ['Upload in-Actions reporter dry-run proof', 'ci-budget-report-proof'],
@@ -740,14 +715,14 @@ function assertAdvisoryReports(jobs) {
   }
   // Static Checks no longer carries them.
   for (const step of staticJob.steps) {
-    assert.ok(!advisory.some(([name]) => name === step.name), step.name);
+    assert.ok(!late.some(([name]) => name === step.name), step.name);
     assert.ok(!/budget-github|tsrs/.test(step.run ?? ''), step.name);
     assert.ok(!/ci-budget-(inputs|report-proof)/.test(step.with?.name ?? ''));
   }
 }
 
-test('advisory reports run late in Simulation Checks and Linux Pack, every advisory step tolerated, none in Static', () => {
-  assertAdvisoryReports(workflow.jobs);
+test('the reporter and compiler comparison run late in Simulation Checks and Linux Pack, only the reporter tolerated, none in Static', () => {
+  assertLateReports(workflow.jobs);
   // No new job: the aggregator still needs every job.
   assert.deepEqual(
     [...workflow.jobs['lint-and-test'].needs].sort(),
@@ -755,27 +730,32 @@ test('advisory reports run late in Simulation Checks and Linux Pack, every advis
       .filter((id) => id !== 'lint-and-test')
       .sort(),
   );
-  // Mutants: an advisory step that can fail its job, one back in Static
-  // Checks, and one moved before the build are refused.
-  const tolerated = structuredClone(workflow.jobs);
-  delete tolerated['simulation-checks'].steps.find(
-    (s) => s.name === 'Compare TS7 and verified tsrs diagnostics (advisory)',
+  // Mutants: a reporter that can fail its job, a comparison that cannot, one
+  // back in Static Checks, and one moved before the build are refused.
+  const strict = structuredClone(workflow.jobs);
+  delete strict['simulation-checks'].steps.find(
+    (s) => s.run === 'node scripts/ci/budget-github.mjs',
   )['continue-on-error'];
-  assert.throws(() => assertAdvisoryReports(tolerated));
+  assert.throws(() => assertLateReports(strict));
+  const tolerated = structuredClone(workflow.jobs);
+  tolerated['simulation-checks'].steps.find(
+    (s) => s.run === 'node scripts/qc/tsrs-side-check.mjs',
+  )['continue-on-error'] = true;
+  assert.throws(() => assertLateReports(tolerated));
   const back = structuredClone(workflow.jobs);
   back['static-checks'].steps.push(
     back['simulation-checks'].steps.find(
       (s) => s.run === 'node scripts/ci/budget-github.mjs',
     ),
   );
-  assert.throws(() => assertAdvisoryReports(back));
+  assert.throws(() => assertLateReports(back));
   const early = structuredClone(workflow.jobs);
   const steps = early['simulation-checks'].steps;
   const reporter = steps.findIndex(
     (s) => s.run === 'node scripts/ci/budget-github.mjs',
   );
   steps.unshift(...steps.splice(reporter, 1));
-  assert.throws(() => assertAdvisoryReports(early), /after the last census/);
+  assert.throws(() => assertLateReports(early), /after the last census/);
   // After the build but before the web census and Linux pack is refused too.
   const midway = structuredClone(workflow.jobs);
   const midSteps = midway['simulation-checks'].steps;
@@ -788,7 +768,7 @@ test('advisory reports run late in Simulation Checks and Linux Pack, every advis
     0,
     ...moved,
   );
-  assert.throws(() => assertAdvisoryReports(midway), /after the last census/);
+  assert.throws(() => assertLateReports(midway), /after the last census/);
 });
 
 test('actual aggregator boundary rejects failures, unexpected skips, unknown/missing results and forged gates', () => {
@@ -848,7 +828,7 @@ test('actual aggregator boundary rejects failures, unexpected skips, unknown/mis
   assert.match(run.stderr, /Missing or unknown/);
 });
 
-test('the shipped gate map accepts draft-held skips only on a draft', () => {
+test('a draft fails even when every job passed or proved its gate false; a ready run needs the held jobs', () => {
   const expected = Object.keys(workflow.jobs).filter(
     (id) => id !== 'lint-and-test',
   );
@@ -883,10 +863,16 @@ test('the shipped gate map accepts draft-held skips only on a draft', () => {
   const draft = { code: 'true', 'pr-desktop': 'true', ready: 'false' };
   const readyPr = { ...draft, ready: 'true' };
   const push = { code: 'true', 'pr-desktop': 'false', ready: 'true' };
-  // Draft: E2E, Sim/Pack, Web Build and Build Test skipped, every gate
-  // otherwise on.
-  assert.doesNotThrow(() => run(draft, held));
-  // Drafts still require Detect, Static and the unit shards.
+  // Draft: red whether its held jobs skipped or everything passed, and the
+  // message says how to get a full run.
+  for (const skipped of [held, []])
+    assert.throws(
+      () => run(draft, skipped),
+      /Draft pull request.*mark it ready for review/i,
+    );
+  // The same results on a ready run pass.
+  assert.doesNotThrow(() => run(readyPr, []));
+  // A draft's real failure is named instead of the draft.
   for (const id of ['detect-changes', 'static-checks', 'unit-test-shards'])
     assert.throws(() => run(draft, [...held, id]), new RegExp(id));
   // Ready PR: each held job must run when its other gates are on.

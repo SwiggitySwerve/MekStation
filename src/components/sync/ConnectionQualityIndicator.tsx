@@ -189,6 +189,7 @@ export function ConnectionQualityIndicator({
       return () => clearInterval(interval);
     }
     setRetryState(disconnectedRetryState);
+    return undefined;
   }, [connectionState]);
 
   const qualityInfo = assessQuality(

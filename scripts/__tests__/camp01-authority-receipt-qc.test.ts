@@ -160,7 +160,7 @@ describe('CAMP-01 authority receipt immutable contract', () => {
   // prettier-ignore
   const fixedDrifts: Array<[string, (value: ContractSnapshot) => void]> = [
     ['unknown row field', (c) => Object.assign(c.waveContracts['camp-01a'], { extra: true })],
-    ['missing row field', (c) => delete c.waveContracts['camp-01a'].assertions],
+    ['missing row field', (c) => delete (c.waveContracts['camp-01a'] as Partial<WaveRow>).assertions],
     ['unknown wave id', (c) => Object.assign(c.waveContracts, { unknown: clone(c.waveContracts['camp-01a']) })],
     ['executable token', (c) => { c.waveContracts['camp-01a'].commandSequence[0][0] = 'node'; }],
     ['shell chaining', (c) => { c.waveContracts['camp-01a'].commandSequence[0].push('&&'); }],

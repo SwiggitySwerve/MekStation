@@ -49,7 +49,7 @@ export const CAMPAIGN_EVENT_DEFAULT_SCOPE = {
  * without parsing a message.
  */
 export class CampaignFundsScopeError extends Error {
-  public readonly name = 'CampaignFundsScopeError';
+  public override readonly name = 'CampaignFundsScopeError';
   public readonly code = 'FUNDS_SCOPE_NOT_CAMPAIGN';
   public constructor(
     public readonly type: CampaignEventType,

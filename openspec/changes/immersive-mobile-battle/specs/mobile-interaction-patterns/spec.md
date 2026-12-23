@@ -86,7 +86,7 @@ The mobile interaction system SHALL define how tactical shell slots reallocate a
 - **AND** the grip and primary actions SHALL retain 44 CSS pixel touch areas and individual dense choices SHALL have separate touch areas at least 24 CSS pixels high
 - **AND** firing controls SHALL leave any displayed map names readable. When neither the name nor an abbreviation fits, the direction mark SHALL retain the unit's accessible name
 - **AND** the three torso directions, Fire and undo or Hold Fire SHALL remain reachable in portrait and landscape
-- **AND** the phase confirmation SHALL replace the action in place and offer Cancel
+- **AND** once every unit has acted, one press on the primary action SHALL advance the phase without a further confirmation
 - **AND** after resolution the player SHALL be able to review each visible shot at the edge and step through shots using paired buttons without a dialog
 
 #### Scenario: Phone uses one floating battle overlay at a time

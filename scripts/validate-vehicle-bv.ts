@@ -169,6 +169,8 @@ export function gatherVehicleFixtureFiles(dir: string): string[] {
  * a `mulBV` parity reference; missing means "no MUL data for this unit yet".
  */
 interface VehicleFixtureFile extends Partial<IVehicle> {
+  readonly chassis?: string;
+  readonly model?: string;
   readonly mulBV?: number | null;
 }
 

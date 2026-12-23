@@ -1,0 +1,87 @@
+/* @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.viewer {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-areas: 'field' 'caption' 'playback';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+.field {
+  grid-area: field;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.caption {
+  grid-area: caption;
+  background: var(--tactical-surface);
+  min-height: 0;
+  container-type: inline-size;
+  --step-text: min(0.8125rem, 4cqi + 7px);
+}
+
+.playback {
+  grid-area: playback;
+}
+
+/* The nonmodal damage panel takes the caption's place in the grid. The map
+   and playback remain usable. Closing the panel reveals its original opener. */
+.caption:has(> dialog[open]) > :not(dialog) {
+  display: none;
+}
+
+.inspector {
+  grid-area: inspector;
+  min-height: 0;
+  min-width: 0;
+}
+
+.viewer[data-wide='true'] {
+  grid-template-areas:
+    'field inspector'
+    'caption inspector'
+    'playback inspector';
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 24vw, 23rem);
+  grid-template-rows: minmax(0, 1fr) 5.625rem auto;
+}
+
+.viewer[data-wide='true'] .field {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.viewer[data-wide='true']:has(.caption > dialog[open]) {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+/* Reserve the full left side for the map on a rotated phone. */
+@media (min-width: 35rem) and (height < 37.5rem) {
+  .viewer {
+    grid-template-areas:
+      'field caption'
+      'field playback';
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 31vw, 304px);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .caption {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .caption > section {
+    flex: 1;
+  }
+}

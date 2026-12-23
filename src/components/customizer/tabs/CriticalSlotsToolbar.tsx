@@ -32,8 +32,10 @@ export interface CriticalSlotsToolbarProps {
 /**
  * The toolbar's secondary buttons: the standard secondary border with cream
  * text, so enabled tools never read as disabled grey chips.
+ * @spec openspec/specs/critical-slots-display/spec.md
  */
-const TOOL_BUTTON_CLASS = '!h-11 shrink-0 !px-3 !py-0 !text-text-theme-primary';
+const TOOL_BUTTON_CLASS =
+  '!h-11 shrink-0 !px-3 !py-0 !text-text-theme-primary max-sm:!px-1';
 
 export function CriticalSlotsToolbar({
   autoFillUnhittables,
@@ -117,7 +119,7 @@ export function CriticalSlotsToolbar({
     },
   ];
   return (
-    <div className="border-border-theme-subtle bg-surface-base @container flex shrink-0 items-center gap-1 border-b px-3 sm:gap-2">
+    <div className="border-border-theme-subtle bg-surface-base @container flex shrink-0 items-center gap-1 border-b px-1 sm:gap-2 sm:px-3">
       <Button
         size="sm"
         variant="secondary"

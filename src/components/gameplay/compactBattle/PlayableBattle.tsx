@@ -113,15 +113,16 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     !!active &&
     queue.activeSide === playerSide &&
     decision?.nextStep === 'lock-in';
+  const loggedShot = shots.volley?.current;
   // Editing on the uncovered map can remove the last outstanding roll.
   const { dismiss } = panels;
   React.useLayoutEffect(() => {
     if (
       (panel === 'checks' && !decision?.rollCount) ||
-      (panel === 'log' && !shots.volley?.current)
+      (panel === 'log' && !loggedShot)
     )
       dismiss();
-  }, [panel, decision?.rollCount, shots.volley?.current, dismiss]);
+  }, [panel, decision?.rollCount, loggedShot, dismiss]);
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
     <BattleControls

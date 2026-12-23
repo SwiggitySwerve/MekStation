@@ -79,7 +79,7 @@ export interface IReplayQuarantineRelease {
 }
 
 export class ReplayScopeQuarantinedError extends Error {
-  public readonly name = 'ReplayScopeQuarantinedError';
+  public override readonly name = 'ReplayScopeQuarantinedError';
   public constructor(public readonly record: IReplayQuarantineRecord) {
     super(
       `Authority scope ${record.scope.authorityType}/${record.scope.authorityId} is quarantined: ${record.reason}`,

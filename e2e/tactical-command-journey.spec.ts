@@ -226,25 +226,8 @@ for (const viewport of [
     expect(hitProof.viewport).toEqual(viewport);
     expect(hitProof.centerInViewport).toBe(true);
     expect(hitProof.receivesPointer, JSON.stringify(hitProof)).toBe(true);
-    // The confirmation stays at the button itself. No dialog covers the map.
-    const confirm = page.getByRole('button', {
-      name: 'Confirm Resolve melee',
-      exact: true,
-    });
-    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    // Every unit has acted, so one press resolves the melee.
     await endPhase.click();
-    await expect(confirm).toBeVisible();
-    await expect(endPhase).toHaveAttribute('data-confirming', 'true');
-    await expect(cancel).toBeFocused();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    expect(await readPhysicalLayoutProof(page)).toEqual(before);
-    await cancel.click();
-    await expect(cancel).toHaveCount(0);
-    await expect(endPhase).not.toHaveAttribute('data-confirming');
-    await expect(endPhase).toBeFocused();
-    expect(await readPhysicalLayoutProof(page)).toEqual(before);
-    await endPhase.click();
-    await confirm.click();
     await expect
       .poll(async () => (await readPhysicalLayoutProof(page)).phase)
       .toBe('heat');

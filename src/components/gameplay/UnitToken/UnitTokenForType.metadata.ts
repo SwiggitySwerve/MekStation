@@ -124,6 +124,8 @@ export function buildTokenWrapperProps({
     'data-token-combat-projection-valid-target': tokenCombatProjectionData(
       combatProjectionValidTarget,
     ),
+    // A host can contain separately named passengers or a fog symbol.
+    role: 'group',
     'aria-label': tokenAriaLabel,
     ...tokenWrapperMetadata(renderToken, displayPosition, sourcePosition),
   };

@@ -99,6 +99,14 @@ export interface IBodyCutConfig {
   }[];
   readonly emptyCovers?: Readonly<Record<string, IEmptyCoverSpec>>;
   readonly customSeats?: readonly ICustomSeatDef[];
+  /** Shell removals always run before clips, whatever the order here. A
+   * section's clips then apply in order, each to what the ones before it left.
+   * A side torso of the Catapult C1 starts with its rear low box. The other
+   * three may then follow in any order. Without that start, some orders leave
+   * the hull open once the walls move to |x| 5, as a rebuilt model could need:
+   * on the left the upper wall box and then the rear low box, on the right the
+   * sloped box ahead of both. A shell removal may find nothing on the bare
+   * body: the Wasp's take the chest guns that a mount adds. */
   readonly sectionCuts: readonly ISectionCut[];
 }
 

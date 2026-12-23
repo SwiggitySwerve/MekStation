@@ -90,6 +90,23 @@ If you prefer to set up branch protection manually:
 
 ## Troubleshooting
 
+### "Lint and Test failed" on a draft
+
+- `Lint and Test` always fails on a draft, because a draft skips the browser,
+  simulation and build jobs. Mark the pull request ready for review to run them.
+
+### "Guard: PR Checks run … missing Lint and Test"
+
+- GitHub finished a run without creating the `Lint and Test` job, so
+  `lint-and-test-guard.yml` posted a failed status on the commit. Re-run PR
+  Checks; the failure clears when the real job passes.
+
+### `Lint and Test` is "pending" and never finishes
+
+- Before 2026-12-22 other workflows also wrote a `Lint and Test` status. One left
+  on an old commit stays there and blocks merging. Merge `origin/main` into the
+  branch and push; the new commit carries only the job's own result.
+
 ### "Required status checks are not passing"
 
 - Check the PR checks tab to see which checks failed

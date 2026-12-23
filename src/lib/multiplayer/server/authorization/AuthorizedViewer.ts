@@ -99,7 +99,7 @@ export type AuthorizedViewerFailureCode =
   | 'unverified-identity';
 
 export class AuthorizedViewerError extends Error {
-  public readonly name = 'AuthorizedViewerError';
+  public override readonly name = 'AuthorizedViewerError';
   public constructor(
     public readonly code: AuthorizedViewerFailureCode,
     message: string,

@@ -8,9 +8,10 @@ on:
     # unit shards, Lint and Test); E2E, Simulation/Linux Pack, Web Build and
     # win/mac Build Test skip on the `ready` gate below, so a draft takes 7
     # runners where a full run takes 14 (17 with Web Build and win/mac Build
-    # Test, 18 when the mac leg is retried). Marking the PR ready runs the full
-    # set on the same head, and so does every later push. That ready run is no
-    # repeat: the draft never ran those jobs.
+    # Test, 18 when the mac leg is retried). Lint and Test always fails on a
+    # draft, so a partial run never counts as the required check. Marking the
+    # PR ready runs the full set on the same head, and so does every later
+    # push. That ready run is no repeat: the draft never ran those jobs.
     types: [opened, synchronize, reopened, ready_for_review]
   # Pushes to main, the nightly schedule and manual runs check everything,
   # including the checks pull requests path-gate or leave to main
@@ -57,12 +58,13 @@ jobs:
   # (desktop-packs.yml), outside this workflow's concurrency group.
   # `ready` is 'false' only on a draft pull request's run; E2E, Simulation
   # and Linux Pack, Web Build and Build Test wait for it, so drafts take few
-  # of the 20 hosted runners. Lint and Test accepts those skips by the same
-  # gate proof.
+  # of the 20 hosted runners, and Lint and Test fails while it is 'false'.
   # `equipment`, `combat`, `corpus`, `roadmap`, `miniatures` and `storybook`
   # run their check only when a changed file is in the check's import closure
-  # or is a data file it reads. Detection fails open, and every gate is on
-  # outside pull requests, so main and the nightly schedule run every check.
+  # or is a data file it reads. `compilers` (the tsrs/TS7 comparison) is on
+  # only for package.json, package-lock.json, tsconfig*.json and its own script.
+  # Detection fails open, and every gate is on outside pull requests, so main
+  # and the nightly schedule run every check.
   # ---------------------------------------------------------------
   detect-changes:
     name: Detect Changes
@@ -82,6 +84,7 @@ jobs:
       corpus: ${{ steps.filter.outputs.corpus }}
       roadmap: ${{ steps.filter.outputs.roadmap }}
       storybook: ${{ steps.filter.outputs.storybook }}
+      compilers: ${{ steps.filter.outputs.compilers }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -306,6 +309,14 @@ jobs:
           npm run qc:agent-invariants
           npm run test:agent-invariants
 
+      # Imports between engine, play, server and web. The exception list is
+      # compared with main's, so this needs the full history checked out above.
+      - name: Check and test package boundaries
+        if: ${{ !cancelled() }}
+        run: |
+          npm run qc:boundaries
+          npm run test:boundaries
+
       - name: Generate Next.js route types
         if: ${{ !cancelled() }}
         run: npx next typegen
@@ -408,7 +419,7 @@ jobs:
   # runs after the budgets, so they still measure an idle runner). The
   # win/mac legs pack the `web-build` job's build instead. Code-only; the
   # 100-game proof runs only outside pull requests. Last, the advisory
-  # budget reporter and tsrs side-check run here, off Static's path.
+  # budget reporter and the tsrs side-check run here, off Static's path.
   # ---------------------------------------------------------------
   simulation-checks:
     name: Simulation Checks and Linux Pack
@@ -416,8 +427,8 @@ jobs:
     if: needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 14
-    # Read-only token, not persisted: the advisory tsrs step installs and
-    # runs a pinned third-party compiler.
+    # Read-only token, not persisted: this job runs pinned third-party
+    # compilers.
     permissions:
       contents: read
       actions: read
@@ -690,11 +701,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Advisory reports, moved here from Static Checks (off its critical
-      # path), after the timing budgets, build and pack so they change
-      # none of them. They run on main pushes / scheduled / manual runs only
-      # (skipped on pull_request to keep PR critical path under 5 minutes).
-      # continue-on-error keeps each one from ever failing this job.
+      # Advisory budget reports, moved here from Static Checks (off its
+      # critical path), after the timing budgets, build and pack so they
+      # change none of them. They run on main pushes / scheduled / manual runs
+      # only (skipped on pull_request to keep PR critical path under 5
+      # minutes). continue-on-error keeps the reporter from ever failing this
+      # job.
       - name: Prepare source-head graphs and prove advisory reporting read-only
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         continue-on-error: true
@@ -724,24 +736,19 @@ jobs:
       # need them, as they had after Static Checks generated them; typegen
       # also writes them when the build did not.
       - name: Generate Next.js route types
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         run: npx next typegen
 
-      # tsrs side-check: advisory only. continue-on-error and the step
-      # timeouts keep it from ever failing this job, so it never blocks
-      # Lint and Test. Gated off pull_request to keep PR wall time under 5 min.
-      # tools/tsrs/package-lock.json pins the whole tree (no live resolution).
-      - name: Install isolated pinned tsrs (advisory)
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        continue-on-error: true
-        timeout-minutes: 5
-        run: npm ci --prefix tools/tsrs --ignore-scripts --no-audit --no-fund
-
-      - name: Compare TS7 and verified tsrs diagnostics (advisory)
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        continue-on-error: true
+      # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
+      # compiler and fails this job on a difference. A compiler that keeps
+      # timing out or crashing only raises a warning
+      # (docs/qc/tsrs-side-check.md). `compilers` is on outside pull requests,
+      # and on a pull request that changes package.json, package-lock.json, a
+      # tsconfig*.json or the script itself.
+      - name: Compare Microsoft TypeScript and tsrs diagnostics
+        if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         timeout-minutes: 10
-        run: node scripts/qc/tsrs-side-check.mjs tools/tsrs
+        run: node scripts/qc/tsrs-side-check.mjs
 
   # Four shards. jest.config.js uses every vCPU in CI (Lane B), and
   # JEST_SPLIT_CORPUS moves the whole-catalog suites to the `corpus` project
@@ -1155,7 +1162,8 @@ jobs:
   # its result is 'success'. It may be 'skipped' only when its job-level
   # `if:` is a conjunction of detect-changes gates, listed below, and one
   # of them was 'false' for this run (a draft's `ready`, or a path gate);
-  # any other skip, a failure or a cancellation fails this check. Add every
+  # any other skip, a failure or a cancellation fails this check. A draft
+  # fails it last, once everything the draft did run has passed. Add every
   # new job to `needs`, and a job-level-gated job to GATES too.
   lint-and-test:
     name: Lint and Test
@@ -1176,7 +1184,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: read
     steps:
       - name: Checkout aggregator contract
         uses: actions/checkout@v6
@@ -1186,7 +1193,7 @@ jobs:
             scripts/ci/budget-aggregate.mjs
             config/ci/budgets.json
           sparse-checkout-cone-mode: false
-      - name: Assert every fan-out check succeeded or was gated off
+      - name: Assert every fan-out check succeeded or was gated off, and no draft
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
@@ -1198,40 +1205,6 @@ jobs:
           RETRIES_JSON: '{"build-test-mac-retry":"build-test"}'
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/budget-aggregate.mjs
-
-      - name: Checkout current main budget validator
-        id: budget-validator
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@v6
-        with:
-          ref: main
-          path: .budget-validator
-          sparse-checkout: |
-            scripts/ci
-            scripts/lib/statistics.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-          fetch-depth: 1
-
-      - name: Enforce budget-raise approval with read-only live inputs
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { pathToFileURL } = require('node:url');
-            const validatorRoot = `${process.env.GITHUB_WORKSPACE}/.budget-validator`;
-            const validatorSha = '${{ steps.budget-validator.outputs.commit }}';
-            core.info(`budget-validator: main@${validatorSha}`);
-            const { checkBudgetPolicy } = await import(pathToFileURL(`${validatorRoot}/scripts/ci/budget-approval.mjs`).href);
-            // The validator reads budgets via the API at live PR head/base SHAs,
-            // and refuses if the PR head is no longer the head this run is for.
-            // This step is the gate for budget policy: `Lint and Test` is the
-            // required context; `CI Budget Raise Approval` is a signal.
-            const result = await checkBudgetPolicy({ github, ...context.repo,
-              number: context.payload.pull_request.number, publish: false,
-              expectedHead: context.payload.pull_request.head.sha });
-            core.info(JSON.stringify(result));
-            if (!result.allowed) throw new Error(result.message);
 
   # web-build builds the production app and the Electron TypeScript for the
   # win/mac Build Test legs, gated exactly like them, so they wait for this

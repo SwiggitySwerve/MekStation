@@ -240,6 +240,14 @@ export async function buildAndSave(
   variant: string,
 ): Promise<ISavedDesign> {
   await loadStock(page, `${STOCK.chassis} ${STOCK.model}`, STOCK.model);
+  return editAndSaveAtlas(page, variant);
+}
+
+/** The same edit whether the stock tab came from the library or the compendium. */
+export async function editAndSaveAtlas(
+  page: Page,
+  variant: string,
+): Promise<ISavedDesign> {
   await expect(
     page.getByRole('tab', {
       name: `${STOCK.chassis} ${STOCK.model}`,

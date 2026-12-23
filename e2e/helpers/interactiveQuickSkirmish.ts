@@ -141,9 +141,6 @@ export async function completePhase(page: Page, name: string) {
   await expect(page.getByTestId('sp-advance-phase-button')).toContainText(name);
   await expect(page.getByTestId('sp-advance-phase-button')).toBeEnabled();
   await page.getByTestId('sp-advance-phase-button').click();
-  await page
-    .getByRole('button', { name: 'Confirm ' + name, exact: true })
-    .click();
 }
 
 /** Preserve starting positions for composer layout and targeting fixtures.

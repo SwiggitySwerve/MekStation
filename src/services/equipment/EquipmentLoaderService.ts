@@ -23,7 +23,6 @@ import { loadCustomEquipmentSource } from './EquipmentCustomLoader';
 import {
   type IEquipmentFilter,
   type IEquipmentLoadResult,
-  type IEquipmentValidationResult,
 } from './EquipmentLoaderTypes';
 import { loadOfficialEquipmentSource } from './EquipmentOfficialLoader';
 import { filterEquipmentByCriteria } from './EquipmentSearch';

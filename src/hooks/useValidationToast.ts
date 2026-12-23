@@ -51,6 +51,7 @@ function newIssue(
     if (index === -1) return error;
     before.splice(index, 1);
   }
+  return undefined;
 }
 
 export function useValidationToast(

@@ -4,7 +4,7 @@
  * Displays key aerospace statistics in a compact bar format.
  * Shows tonnage, thrust, fuel, armor, and heat tracking.
  *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.4
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -22,19 +22,24 @@ import { formatTons } from '@/utils/formatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
+import { type IFamilyBuildField } from '../shared/familyBuildGuidance';
+import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import {
   formatKilograms,
   formatNativeUnitMass,
   getNativeMassLabel,
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
+import { overweightHeading } from '../shared/validationMessageFormatting';
 import {
   StatusItem,
   UnitStatusBar,
   type StatusLevel,
 } from '../tabs/StatusItem';
+import { getAerospaceBuildGuidance } from './aerospaceBuildGuidance';
 import { useAerospaceArmorBudget } from './useAerospaceArmorBudget';
 import { useStableAerospaceBVInput } from './useAerospaceRecordSheetUnit';
+import { useAerospaceValidationErrors } from './useAerospaceValidationErrors';
 
 // =============================================================================
 // Types
@@ -43,6 +48,8 @@ import { useStableAerospaceBVInput } from './useAerospaceRecordSheetUnit';
 interface AerospaceStatusBarProps {
   className?: string;
   compact?: boolean;
+  /** Opens a Build Status correction's tab and focuses its control. */
+  onNavigate?: (field: IFamilyBuildField) => void;
 }
 
 // =============================================================================
@@ -52,6 +59,7 @@ interface AerospaceStatusBarProps {
 export function AerospaceStatusBar({
   className = '',
   compact = false,
+  onNavigate,
 }: AerospaceStatusBarProps): React.ReactElement {
   // Subscribe to the live store snapshot so computeAerospaceEditorMass always
   // receives every typed source fact without a drift-prone manual selector list.
@@ -201,6 +209,25 @@ export function AerospaceStatusBar({
           ? `${armorBudget.allocatedPoints} of ${armorBudget.maximumPoints} max armor points; ${armorBudget.unavailableReason ?? 'Armor budget unavailable'}`
           : (armorBudget.unavailableReason ?? 'Armor budget unavailable');
 
+  const validationErrors = useAerospaceValidationErrors();
+  const overweight =
+    massKnown && weightAssessment.overweight
+      ? overweightHeading(formatBalanceMass(weightAssessment.excess))
+      : undefined;
+  const guidance = useMemo(
+    () => getAerospaceBuildGuidance(validationErrors, overweight),
+    [validationErrors, overweight],
+  );
+  const checks = (
+    <FamilyBuildStatus
+      familyLabel="aerospace"
+      unitName={state.name}
+      issues={guidance}
+      onNavigate={onNavigate}
+      compact={compact}
+    />
+  );
+
   if (compact) {
     return (
       <UnitStatusBar compact className={className}>
@@ -229,6 +256,7 @@ export function AerospaceStatusBar({
         <span className="text-text-theme-primary font-medium">
           BV {bv.final}
         </span>
+        {checks}
       </UnitStatusBar>
     );
   }
@@ -296,6 +324,8 @@ export function AerospaceStatusBar({
         value={primaryArcLabel}
         subValue={`SF ×${bv.speedFactor.toFixed(2)}`}
       />
+
+      {checks}
     </UnitStatusBar>
   );
 }

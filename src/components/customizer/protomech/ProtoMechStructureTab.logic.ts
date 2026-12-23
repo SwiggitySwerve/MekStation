@@ -127,6 +127,11 @@ export interface ProtoMechArmorControls {
   ) => void;
 }
 
+/** The pinned armor code of a stored armor type (legacy values pass through). */
+export function protoArmorTypeCode(storedArmorType: number): number {
+  return getProtoArmorDefinition(storedArmorType)?.code ?? storedArmorType;
+}
+
 function getArmorLocations(hasMainGun: boolean): ProtoMechLocation[] {
   const locations = Object.values(ProtoMechLocation) as ProtoMechLocation[];
   if (hasMainGun) {
@@ -319,8 +324,7 @@ export function useProtoMechArmorControls(
   const armorByLocation = useProtoMechStore((s) => s.armorByLocation);
   const structureByLocation = useProtoMechStore((s) => s.structureByLocation);
   const storedArmorType = useProtoMechStore((s) => s.armorType);
-  const armorType =
-    getProtoArmorDefinition(storedArmorType)?.code ?? storedArmorType;
+  const armorType = protoArmorTypeCode(storedArmorType);
   const equipment = useProtoMechStore((s) => s.equipment);
   const setArmorType = useProtoMechStore((s) => s.setArmorType);
   const setLocationArmor = useProtoMechStore((s) => s.setLocationArmor);

@@ -157,6 +157,23 @@ function parseSupportedDocument(document: IBlkDocument) {
   }
 }
 
+/** Every mapped type that parseSupportedDocument refuses, with its next step. */
+function unsupportedBlkTypeMessage(document: IBlkDocument): string {
+  const refused = `Unsupported BLK unit type ${document.unitType}.`;
+  switch (document.mappedUnitType) {
+    case UnitType.DROPSHIP:
+    case UnitType.JUMPSHIP:
+    case UnitType.WARSHIP:
+    case UnitType.SPACE_STATION:
+      return `${refused} DropShips, JumpShips, WarShips and Space Stations cannot be imported; capital ships open read-only from the catalog.`;
+    case UnitType.BATTLEMECH:
+    case UnitType.INDUSTRIALMECH:
+      return `${refused} Mek designs use MTF files; choose the unit's .mtf file.`;
+    default:
+      return `${refused} BLK import accepts ProtoMechs, combat and support vehicles, VTOLs, aerospace and conventional fighters, small craft, Battle Armor and infantry.`;
+  }
+}
+
 /** Source/handler snapshots retain facts absent from the shared definition shape. */
 export async function importBLKDefinition(
   sourceText: unknown,
@@ -180,10 +197,7 @@ export async function importBLKDefinition(
     );
   const { document } = parsed.data;
   const result = parseSupportedDocument(document);
-  if (!result)
-    return fail(
-      `Unsupported BLK unit type ${document.unitType}; only protomechs, vehicles, aerospace, battle armor and infantry are supported`,
-    );
+  if (!result) return fail(unsupportedBlkTypeMessage(document));
   if (!result.success)
     return fail(
       `${document.unitType} source loading failed`,

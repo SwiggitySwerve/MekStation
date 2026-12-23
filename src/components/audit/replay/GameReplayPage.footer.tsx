@@ -7,26 +7,40 @@ import { ReplayControls, ReplayTimeline } from '@/components/audit/replay';
 import { formatSpeed } from '@/hooks/replay';
 
 import type { ReplayTransport } from './GameReplayPage.types';
+import type { IReplayEventLine } from './replayEventLines';
 
 import {
   formatReplayCurrentStage,
   replayCurrentStage,
 } from './replayCurrentStage';
+import { ReplayEventText } from './ReplayEventList';
 
 interface IReplayFooterProps {
   readonly replay: ReplayTransport;
   readonly events: readonly IGameEvent[];
   /** Embedded replays have no page header with a separate event count. */
   readonly showEventCount?: boolean;
+  /** What just happened, where no event panel is on screen. */
+  readonly currentLine?: IReplayEventLine | null;
 }
 
 export function ReplayFooter({
   replay,
   events,
   showEventCount,
+  currentLine,
 }: IReplayFooterProps): React.ReactElement {
   return (
     <div className="bg-surface-base/85 lg:bg-surface-base border-border-theme-subtle grid shrink-0 items-center gap-1 border-t py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:p-3">
+      {currentLine && (
+        // A fixed height keeps the map's framing still from event to event.
+        <p
+          data-testid="replay-current-line"
+          className="text-text-theme-primary line-clamp-2 h-8 text-center text-xs leading-4 sm:col-span-2 sm:line-clamp-1 sm:h-4"
+        >
+          <ReplayEventText line={currentLine} />
+        </p>
+      )}
       <div className="min-w-0 sm:row-span-2">
         <ReplayTimeline
           progress={replay.progress}

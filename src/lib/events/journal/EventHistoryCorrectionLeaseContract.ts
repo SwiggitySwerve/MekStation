@@ -143,7 +143,7 @@ export type CorrectionLeaseStaleHeadReason =
 
 /** Every refusal in this seam carries one of the codes above. */
 export class EventHistoryCorrectionLeaseError extends Error {
-  public readonly name = 'EventHistoryCorrectionLeaseError';
+  public override readonly name = 'EventHistoryCorrectionLeaseError';
   public constructor(
     public readonly code: EventHistoryCorrectionLeaseErrorCode,
     message: string,

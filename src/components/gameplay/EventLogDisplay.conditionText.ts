@@ -1,0 +1,371 @@
+import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
+
+/**
+ * Battle-log sentences for everything outside the move, shoot, damage and
+ * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
+ * objectives and withdrawals.
+ *
+ * Redacted and imported events can lack any field, so a sentence is used
+ * only when it is complete. Otherwise the row says what kind of event it was.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+ */
+import {
+  GameEventType,
+  GameSide,
+  type IAmmoConsumedPayload,
+  type IAmmoExplosionPayload,
+  type IAMSInterceptionPayload,
+  type ICommandResultPublishedPayload,
+  type IDesignatorMarkerAppliedPayload,
+  type IEmpMinefieldEffectAppliedPayload,
+  type IFacingChangedPayload,
+  type IForcedWithdrawalTriggeredPayload,
+  type IGameEvent,
+  type IGroundObjectDroppedPayload,
+  type IHeatEffectAppliedPayload,
+  type ILegAttackPayload,
+  type ILegAttackResolvedPayload,
+  type ILocationDestroyedPayload,
+  type IMinefieldChangedPayload,
+  type IMotiveDamagedPayload,
+  type IMotivePenaltyAppliedPayload,
+  type INeuralInterfaceStateChangedPayload,
+  type IObjectiveCapturedPayload,
+  type IObjectiveLostPayload,
+  type IObjectiveProgressPayload,
+  type IRetreatTriggeredPayload,
+  type IShutdownCheckPayload,
+  type ISpottingDeclaredPayload,
+  type IStartupAttemptPayload,
+  type IStealthBonusPayload,
+  type ISwarmAttachedPayload,
+  type ISwarmDamagePayload,
+  type ISwarmDismountedPayload,
+  type ITerrainChangedPayload,
+  type ITransferDamagePayload,
+  type ITrooperKilledPayload,
+  type ITurretLockedPayload,
+  type IUnitEjectedPayload,
+  type IUnitRetreatedPayload,
+  type IUnitStoodPayload,
+  type IVehicleCrewStunnedPayload,
+  type IVehicleImmobilizedPayload,
+  type IVibroClawAttackResolvedPayload,
+  type IVTOLCrashCheckPayload,
+  type IWithdrawalDeclaredPayload,
+} from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
+
+import { humanLocation } from './damageFeedback';
+import { rollComparison } from './rollReadout';
+import { turnSideLabel } from './turnSequence/turnPresentation';
+
+type UnitName = (unitId: string) => string;
+
+interface IConditionText {
+  /** What the row says when the event carries too little to go on. */
+  readonly label: string;
+  readonly text?: (event: IGameEvent, unitName: UnitName) => string;
+  /** The payload field naming the unit that acted. */
+  readonly actor?: 'unitId' | 'attackerId' | 'defenderId';
+}
+
+function condition<TPayload>(
+  label: string,
+  text?: (payload: TPayload, unitName: UnitName) => string,
+  actor: IConditionText['actor'] = 'unitId',
+): IConditionText {
+  return {
+    label,
+    actor,
+    text:
+      text && ((event, unitName) => text(event.payload as TPayload, unitName)),
+  };
+}
+
+const words = (value: string): string => value.replace(/[_-]/g, ' ');
+
+const objectiveSide = (side: ObjectiveSide): string => {
+  if (side === 'player') return turnSideLabel(GameSide.Player);
+  if (side === 'opponent') return turnSideLabel(GameSide.Opponent);
+  return 'Nobody';
+};
+
+const HEAT_EFFECTS: Record<IHeatEffectAppliedPayload['effect'], string> = {
+  movement_penalty: 'Slowed by heat',
+  attack_penalty: 'Aim spoiled by heat',
+  shutdown_check: 'Must avoid a heat shutdown',
+  shutdown: 'Shut down from heat',
+  pilot_damage: 'Pilot hurt by heat',
+  ammo_explosion_risk: 'Ammo may explode from heat',
+};
+
+const IMMOBILIZED_BY: Record<IVehicleImmobilizedPayload['cause'], string> = {
+  motive_roll: 'motive damage',
+  aggravation: 'worsening motive damage',
+  rotor_destroyed: 'rotor destroyed',
+  engine_destroyed: 'engine destroyed',
+  crew_killed: 'crew killed',
+};
+
+const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
+  dismount_roll: 'shaken off',
+  go_prone_dislodgement: 'knocked loose',
+  squad_destroyed: 'squad destroyed',
+  target_destroyed: 'target destroyed',
+};
+
+const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
+  [GameEventType.TurnEnded]: {
+    label: 'Turn ended',
+    text: ({ turn }) => `Turn ${turn} ended`,
+  },
+  [GameEventType.CommandResultPublished]:
+    condition<ICommandResultPublishedPayload>(
+      'Command resolved',
+      (p) => p.publicSummary,
+    ),
+  [GameEventType.MovementEnhancementActivated]: condition(
+    'Movement boost activated',
+  ),
+  [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
+    'Turned',
+    (p) => (p.torsoTwist ? `Torso twisted ${p.torsoTwist}` : 'Turned'),
+  ),
+  [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
+    'Spotting',
+    (p, name) => `Spotting ${name(p.targetId)} for indirect fire`,
+  ),
+  [GameEventType.AttackInvalid]: condition(
+    'Attack not possible',
+    undefined,
+    'attackerId',
+  ),
+  [GameEventType.AmmoConsumed]: condition<IAmmoConsumedPayload>(
+    'Ammo used',
+    (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
+  ),
+  [GameEventType.AMSInterception]: condition<IAMSInterceptionPayload>(
+    'Missiles intercepted',
+    (p) =>
+      `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+    'defenderId',
+  ),
+  [GameEventType.DesignatorMarkerApplied]:
+    condition<IDesignatorMarkerAppliedPayload>(
+      'Target marked',
+      (p, name) =>
+        `Marked ${name(p.targetId)} with ${{ tag: 'TAG', narc: 'Narc', inarc: 'iNarc' }[p.marker]}`,
+      'attackerId',
+    ),
+  [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(
+    'Heat effect',
+    (p) => `${HEAT_EFFECTS[p.effect]} (heat ${p.heatLevel})`,
+  ),
+  [GameEventType.ShutdownCheck]: condition<IShutdownCheckPayload>(
+    'Shutdown check',
+    (p) =>
+      `${p.shutdownOccurred ? 'Shut down' : 'Avoided shutdown'} at heat ${p.heatLevel}${p.automatic ? '' : rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
+    'Restart attempt',
+    (p) =>
+      `${p.success ? 'Restarted' : 'Failed to restart'}${rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.AmmoExplosion]: condition<IAmmoExplosionPayload>(
+    'Ammo explosion',
+    (p) =>
+      `⚠ ${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage`,
+  ),
+  [GameEventType.LocationDestroyed]: condition<ILocationDestroyedPayload>(
+    'Location destroyed',
+    (p) =>
+      `✕ ${humanLocation(p.location)} destroyed${p.cascadedTo ? `, taking ${humanLocation(p.cascadedTo)} with it` : ''}`,
+  ),
+  [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
+    'Damage carried inward',
+    (p) =>
+      `${p.damage} damage carried from ${humanLocation(p.fromLocation)} to ${humanLocation(p.toLocation)}`,
+  ),
+  [GameEventType.TerrainChanged]: condition<ITerrainChangedPayload>(
+    'Terrain changed',
+    (p) =>
+      `${p.reason === 'battlefield_wreckage' ? 'Wreckage left' : 'Cover damaged'} at ${p.hex.q},${p.hex.r}`,
+  ),
+  // Only a detonation is public. Laying, finding and clearing mines stays
+  // unspecific so the row cannot give a hidden field away.
+  [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
+    'Minefield changed',
+    (p) =>
+      p.operation === 'detonate' && p.hex
+        ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
+        : 'Minefield changed',
+  ),
+  [GameEventType.EmpMinefieldEffectApplied]:
+    condition<IEmpMinefieldEffectAppliedPayload>(
+      'EMP mine triggered',
+      (p) =>
+        `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
+    ),
+  [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
+  [GameEventType.UnitStood]: condition<IUnitStoodPayload>('Stood up', (p) =>
+    p.automaticSuccessReason
+      ? 'Stood up (automatic)'
+      : `Stood up${rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.GroundObjectPickedUp]: condition('Picked up an object'),
+  [GameEventType.GroundObjectDropped]: condition<IGroundObjectDroppedPayload>(
+    'Dropped an object',
+    (p) => `${p.reason === 'throw' ? 'Threw' : 'Dropped'} an object`,
+  ),
+  [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
+    'Began to retreat',
+    (p) => `Began to retreat toward the ${p.edge} edge`,
+  ),
+  [GameEventType.WithdrawalDeclared]: condition<IWithdrawalDeclaredPayload>(
+    'Withdrawing',
+    (p) =>
+      `${p.declaredBy === 'forced' ? 'Forced to withdraw' : 'Withdrawing'} toward the ${p.edge} edge`,
+  ),
+  [GameEventType.ForcedWithdrawalTriggered]:
+    condition<IForcedWithdrawalTriggeredPayload>(
+      'Forced to withdraw',
+      (p) => `Forced to withdraw (${words(p.reason)})`,
+    ),
+  [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
+    'Left the battlefield',
+    (p) => `Left the battlefield by the ${p.retreatEdge} edge`,
+  ),
+  [GameEventType.UnitEjected]: condition<IUnitEjectedPayload>(
+    'Pilot ejected',
+    () => 'Pilot ejected',
+  ),
+  [GameEventType.NeuralInterfaceStateChanged]:
+    condition<INeuralInterfaceStateChangedPayload>(
+      'Neural interface changed',
+      (p) => `Neural interface ${p.active ? 'connected' : 'disconnected'}`,
+    ),
+  [GameEventType.MotiveDamaged]: condition<IMotiveDamagedPayload>(
+    'Motive system hit',
+    (p) =>
+      p.severity === 'none'
+        ? 'Motive system hit, no effect'
+        : p.severity === 'immobilized'
+          ? 'Motive system hit: immobilized'
+          : `Motive system hit: ${p.severity} damage, -${p.mpPenalty} MP`,
+  ),
+  [GameEventType.MotivePenaltyApplied]: condition<IMotivePenaltyAppliedPayload>(
+    'Slowed',
+    (p) => `Slowed from ${p.previousCruiseMP} to ${p.newCruiseMP} cruise MP`,
+  ),
+  [GameEventType.VehicleImmobilized]: condition<IVehicleImmobilizedPayload>(
+    'Immobilized',
+    (p) => `Immobilized (${IMMOBILIZED_BY[p.cause]})`,
+  ),
+  [GameEventType.TurretLocked]: condition<ITurretLockedPayload>(
+    'Turret locked',
+    (p) => `${p.secondary ? 'Second turret' : 'Turret'} locked in place`,
+  ),
+  [GameEventType.VehicleCrewStunned]: condition<IVehicleCrewStunnedPayload>(
+    'Crew stunned',
+    (p) => `Crew stunned for ${plural(p.phasesStunned, 'phase')}`,
+  ),
+  [GameEventType.VTOLCrashCheck]: condition<IVTOLCrashCheckPayload>(
+    'Crashed',
+    (p) => `Crashed from altitude ${p.altitude}: ${p.fallDamage} damage`,
+  ),
+  [GameEventType.TrooperKilled]: condition<ITrooperKilledPayload>(
+    'Trooper killed',
+    (p) => `Trooper killed, ${p.survivingTroopers} left`,
+  ),
+  [GameEventType.SquadEliminated]: condition('✕ Squad wiped out'),
+  [GameEventType.SwarmAttached]: condition<ISwarmAttachedPayload>(
+    'Swarm attack',
+    (p, name) =>
+      `Swarmed ${name(p.targetUnitId)}${rollComparison(p.rollTotal, p.targetNumber)}`,
+  ),
+  [GameEventType.SwarmDamage]: condition<ISwarmDamagePayload>(
+    'Swarm damage',
+    (p, name) =>
+      `Swarm hit ${name(p.targetUnitId)}: ${p.damage} damage to ${humanLocation(p.locationLabel)}`,
+  ),
+  [GameEventType.SwarmDismounted]: condition<ISwarmDismountedPayload>(
+    'Swarm ended',
+    (p, name) =>
+      `Off ${name(p.targetUnitId)} (${DISMOUNTED_BY[p.cause]})${p.dismountDamage > 0 ? `: ${p.dismountDamage} damage` : ''}`,
+  ),
+  [GameEventType.LegAttack]: condition<ILegAttackPayload>(
+    'Leg attack',
+    (p, name) =>
+      p.success
+        ? `Leg attack hit ${name(p.targetUnitId)}: ${p.damageToLeg} damage`
+        : `Leg attack missed ${name(p.targetUnitId)}`,
+  ),
+  [GameEventType.LegAttackResolved]: condition<ILegAttackResolvedPayload>(
+    'Leg attack',
+    (p, name) =>
+      p.hit
+        ? `Leg attack hit ${name(p.targetUnitId)}: ${p.damage} damage to ${humanLocation(p.hitLocation)}`
+        : `Leg attack missed ${name(p.targetUnitId)}`,
+  ),
+  [GameEventType.VibroClawAttackResolved]:
+    condition<IVibroClawAttackResolvedPayload>(
+      'Vibro-claw attack',
+      (p, name) =>
+        `Vibro-claws hit ${name(p.targetUnitId)}: ${p.damage} damage`,
+    ),
+  [GameEventType.MimeticBonus]: condition<
+    Pick<IStealthBonusPayload, 'toHitBonus'>
+  >(
+    'Hidden by mimetic armor',
+    (p) => `Mimetic armor: +${p.toHitBonus} to be hit`,
+  ),
+  [GameEventType.StealthBonus]: condition<IStealthBonusPayload>(
+    'Hidden by stealth armor',
+    (p) => `Stealth armor: +${p.toHitBonus} to be hit`,
+  ),
+  [GameEventType.ObjectiveCaptured]: condition<IObjectiveCapturedPayload>(
+    'Objective captured',
+    (p) => `${objectiveSide(p.capturingSide)} captured an objective`,
+  ),
+  [GameEventType.ObjectiveLost]: condition<IObjectiveLostPayload>(
+    'Objective lost',
+    (p) => `${objectiveSide(p.losingSide)} lost an objective`,
+  ),
+  [GameEventType.ObjectiveProgress]: condition<IObjectiveProgressPayload>(
+    'Objective held',
+    (p) =>
+      `${objectiveSide(p.controlSide)} held an objective (${p.holdProgress} of ${plural(p.holdTurnsRequired, 'turn')})`,
+  ),
+};
+
+/** False for a sentence with a hole where a missing field belongs. */
+export function isCompleteSentence(text: unknown): text is string {
+  return (
+    typeof text === 'string' &&
+    text.trim() !== '' &&
+    !/\b(undefined|null|NaN)\b|\[object/.test(text)
+  );
+}
+
+export function formatCondition(
+  event: IGameEvent,
+  unitName: UnitName,
+): { readonly text: string; readonly unitId?: string } | undefined {
+  const entry = CONDITIONS[event.type];
+  if (!entry) return undefined;
+  const payload = (event.payload ?? {}) as unknown as Record<string, unknown>;
+  const actor = entry.actor && payload[entry.actor];
+  let text: unknown;
+  try {
+    text = entry.text?.(event, unitName);
+  } catch {
+    // A missing nested field; the label still says what happened.
+  }
+  return {
+    text: isCompleteSentence(text) ? text : entry.label,
+    unitId: typeof actor === 'string' ? actor : undefined,
+  };
+}

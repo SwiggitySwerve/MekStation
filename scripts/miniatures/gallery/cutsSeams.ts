@@ -11,7 +11,10 @@ import {
   type ISectionCut,
   type ISectionCutBounds,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import {
+  isSideTorso,
+  SectionId as S,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import type { IStripMesh } from './stripMesh';
 
@@ -91,8 +94,7 @@ function torsoClearance(
   cuts: readonly ISectionCut[],
   group: ISectionCutBounds,
 ) {
-  if (cut.section !== S.LEFT_TORSO && cut.section !== S.RIGHT_TORSO)
-    return undefined;
+  if (!isSideTorso(cut.section)) return undefined;
   const side = cut.section === S.LEFT_TORSO ? -1 : 1;
   const arm = side < 0 ? S.LEFT_UPPER_ARM : S.RIGHT_UPPER_ARM;
   const head = cuts.find((c) => c.section === S.HEAD && c.group === cut.group);
@@ -221,7 +223,7 @@ function retryInnerWall(
   if (!cut.clipBounds || !cut.bounds) return cut;
   const { lo, hi } = cut.bounds;
   const left = cut.section === S.LEFT_FOREARM;
-  const torso = cut.section === S.LEFT_TORSO || cut.section === S.RIGHT_TORSO;
+  const torso = isSideTorso(cut.section);
   if (torso) {
     if (cut.plane.normal[2] !== 0 || lo[2] <= group.lo[2]) return cut;
   } else if (

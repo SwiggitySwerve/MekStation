@@ -44,6 +44,13 @@ test('customizer header symbols stay legible and preserve their actions @customi
   await page.getByRole('tab', { name: 'Critical Slots', exact: true }).click();
   const unitUrl = page.url();
   const header = page.getByTestId('customizer-command-header');
+  // @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
+  const menu = header.getByRole('button', {
+    name: 'MekStation menu',
+    exact: true,
+  });
+  await expect(menu.locator('img')).toHaveCSS('width', '40px');
+  await expect(menu.getByTestId('mekstation-wordmark')).toBeVisible();
   const toggle = header.getByRole('button', {
     name: 'Hide Loadout Panel',
     exact: true,
@@ -143,7 +150,7 @@ test('customizer header symbols stay legible and preserve their actions @customi
     path: testInfo.outputPath('header-sidebar.png'),
     animations: 'disabled',
   });
-  for (const width of [1055, 390]) {
+  for (const width of [1055, 768, 320, 360, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     // Save changes height at 1024px and buttons transition their size, so
     // read the symbols once it has settled.
@@ -159,6 +166,78 @@ test('customizer header symbols stay legible and preserve their actions @customi
         ),
       )
       .toBe(width >= 1024 ? 36 : 44);
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(menu.locator('img')).toBeVisible({ visible: width >= 768 });
+    await expect(menu.getByTestId('mekstation-wordmark')).toBeVisible({
+      visible: width >= 1024,
+    });
+    expect
+      .soft(
+        await header.evaluate((el) => el.scrollWidth - el.clientWidth),
+        'command row at ' + width,
+      )
+      .toBe(0);
+    if (width < 640) {
+      // The model toggle moves to the section row on narrow phones.
+      await expect(
+        header.getByRole('button', { name: 'Show Model' }),
+      ).toBeVisible({ visible: width >= 360 });
+      await expect(header.getByTestId('unit-save-label')).toHaveCount(0);
+      await expect(header.getByRole('tab', { selected: true })).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(
+        header.getByRole('button', { name: /^Close / }),
+      ).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: testInfo.outputPath('editor-' + width + '.png'),
+        animations: 'disabled',
+      });
+
+      // @spec openspec/specs/unit-info-banner/spec.md
+      // @spec openspec/specs/color-system/spec.md
+      const status = page.getByRole('region', { name: 'Unit status' });
+      const cells = status.getByTestId(/^unit-info-stat-(weight|slots|heat)$/);
+      await expect(cells).toHaveCount(3);
+      const warning = status.locator('[data-status-label="with-amount"]');
+      await expect(warning).toHaveText('Runs Hot');
+      const key = page.getByRole('button', { name: 'Colour Key', exact: true });
+      const tools = page.getByRole('button', { name: 'Critical slot tools' });
+      const sectionName = page
+        .getByRole('button', { name: /^Section: Critical Slots/ })
+        .getByText('Critical Slots', { exact: true });
+      const unitName = header.locator('[data-unit-tab-name]');
+      for (const cell of [
+        key,
+        tools,
+        warning,
+        sectionName,
+        unitName,
+        ...(await cells.all()),
+      ]) {
+        await expect(cell).toBeInViewport({ ratio: 1 });
+        expect
+          .soft(
+            await cell.evaluate((el) => el.scrollWidth - el.clientWidth),
+            (await cell.innerText()) + ' at ' + width,
+          )
+          .toBeLessThanOrEqual(1);
+      }
+      const toolbar = await tools.evaluate((el) => {
+        const row = el.parentElement!;
+        return {
+          overflow: row.scrollWidth - row.clientWidth,
+          small: [...row.querySelectorAll('button')].filter(
+            (button) =>
+              button.clientHeight &&
+              (button.offsetHeight < 44 || button.offsetWidth < 44),
+          ).length,
+        };
+      });
+      expect
+        .soft(toolbar, 'slot controls at ' + width)
+        .toEqual({ overflow: 0, small: 0 });
+    }
     for (const name of [
       'MekStation menu',
       'Add Unit (Ctrl+O)',
