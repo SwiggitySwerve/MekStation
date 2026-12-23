@@ -42,6 +42,7 @@ import {
   eraOfYear,
   unitId,
 } from '../tables';
+import { aerospace } from './aerospace';
 import { patchworkArmorFields, vehicleArmor } from './vehicle-armor';
 import { vehicleQualifiers } from './vehicle-qualifiers';
 
@@ -292,6 +293,7 @@ export const vehicle = {
   folders: ['vehicles'],
   unsupportedUnitTypes: UNSUPPORTED_UNIT_TYPES,
   convert,
+  convertOther: aerospace.convert,
   manifestEntry: (unit: Unit): JsonObject => pick(unit, MANIFEST_FIELDS),
   // Also no `\ * ? " < > |`, which Windows refuses in a file name.
   fileName: (name: string) => name.replace(/[\\/:*?"<>|]/g, '-'),

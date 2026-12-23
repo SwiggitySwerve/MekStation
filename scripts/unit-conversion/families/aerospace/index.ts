@@ -224,7 +224,7 @@ function convert(source: BlkFile, warn: Warn): Unit | undefined {
   );
 
   const smallCraft = subType === 'SmallCraft';
-  const engineCode = tags.get('engine_type') as string | undefined;
+  const engineCode = tags.get('engine_type');
   // BLKSmallCraftFile.java:146-147 never reads the block; SmallCraft.java:128-130
   // keeps ICE as a placeholder.
   if (smallCraft)

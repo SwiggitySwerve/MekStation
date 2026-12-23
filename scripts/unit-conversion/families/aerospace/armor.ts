@@ -61,10 +61,9 @@ export function aerospaceArmor(
   // BLKSmallCraftFile.java:154-161 reads legacy standard armor as aerospace.
   const loaded =
     code === 0 && getText(tags, 'UnitType') === 'SmallCraft' ? 41 : code;
-  const bar = barArmorFields(tags, code, readsBarRating);
   return {
-    ...bar,
-    type: bar.type === 'BAR' ? 'BAR' : blkArmorType(loaded),
+    type: blkArmorType(loaded),
+    ...barArmorFields(tags, code, readsBarRating),
     typeByArc: typeByArc(tags),
   };
 }
