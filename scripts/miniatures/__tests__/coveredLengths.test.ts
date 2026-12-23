@@ -133,6 +133,7 @@ function settle(
   rows: Loadout[],
   studio?: readonly ISeatHardpoint[],
   sections?: (t: GalleryTable) => string[],
+  lensless?: readonly Place[],
 ) {
   const real = verifier(faults, sections);
   const placer = tableLengths(real);
@@ -147,12 +148,20 @@ function settle(
     real,
     {
       placements,
+      sizing: { tonnage: 55 },
       studio,
+      lensless,
     },
   );
-  const at = (id: Place) =>
-    got.table.hardpoints.find((s) => s.id === id)!.coveredLengths;
-  return { ...got, at, drawn: rows.map((row) => lengths(row, got.table)) };
+  const seatAt = (id: Place) => got.table.hardpoints.find((s) => s.id === id)!;
+  const at = (id: Place) => seatAt(id).coveredLengths;
+  const lensAt = (id: Place) => seatAt(id).lensLengths;
+  return {
+    ...got,
+    at,
+    lensAt,
+    drawn: rows.map((row) => lengths(row, got.table)),
+  };
 }
 
 describe('the length of a barrel where it covers the muzzle', () => {
@@ -339,5 +348,110 @@ describe('the length of a barrel where it covers the muzzle', () => {
     const lens = { width: 3, height: 3, front: 0.6, estimated: true as const };
     tableLengths(real).checkLoadout(guns('la'), table(seat('la', lens)));
     expect(seen).toEqual([0.6]);
+  });
+});
+
+describe('the length of a lens', () => {
+  const lens: IBarrelFit = { width: 9, height: 9, front: 2 };
+  const all = [guns('ct', 'la')];
+  const start = () => table(seat('ct'), seat('la', lens));
+
+  it('is taken by a twin it suits', () => {
+    const got = settle(start(), {}, all);
+    expect(got.at('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: 2, la: 2 }]);
+  });
+
+  it('is left only to the seat and weapon a loadout drew it with', () => {
+    const rows = [guns('ct', 'la'), guns('ra')];
+    const seats = table(seat('ct'), seat('la', lens), seat('ra'));
+    const got = settle(seats, {}, rows);
+    expect(got.lensAt('ct')).toEqual({ la: [STYLE] });
+    // The arm never met the lens in a loadout, nor does the lens itself.
+    expect(got.lensAt('ra')).toBeUndefined();
+    expect(got.lensAt('la')).toBeUndefined();
+    const { hardpoints } = got.table;
+    const [custom] = [guns('la', 'ra')].map((row) => lengths(row, got.table));
+    expect(custom).toEqual({ la: 2, ra: TABLE });
+    // The board would try another list and follows the studio's.
+    const board = settle(seats, {}, [guns('la', 'ra')], hardpoints);
+    expect(board.lensAt('ct')).toEqual({ la: [STYLE] });
+    expect(board.lensAt('ra')).toBeUndefined();
+    expect(board.drawn).toEqual([{ la: 2, ra: TABLE }]);
+  });
+
+  it('is not tried where the gun would not stand out', () => {
+    const flat = { ...lens, front: 0.5 };
+    const got = settle(table(seat('ct'), seat('la', flat)), {}, all);
+    expect(got.lensAt('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: TABLE, la: 0.5 }]);
+  });
+
+  it.each([
+    'floating:ct[0]',
+    'collision:ct[0]/la[0]',
+    'cross-group:ct',
+    'twist:ct@1',
+    'blocked:ct[0]',
+  ])('is passed over where it brings %s', (issue) => {
+    const ct: Fault = (length) => (length < 3 ? issue : undefined);
+    const got = settle(start(), { ct }, all);
+    expect(got.at('ct')).toEqual(['la']);
+    expect(got.lensAt('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: TABLE, la: 2 }]);
+    expect(got.issues).toEqual([[]]);
+    // The board shows no fault and follows the studio all the same.
+    const board = settle(start(), {}, all, got.table.hardpoints);
+    expect(board.at('ct')).toEqual(['la']);
+  });
+
+  it('is passed over where its gun was seen to hover', () => {
+    const rows = [guns('ct', 'la', 'ra')];
+    const seats = table(seat('ct'), seat('la', lens), seat('ra', lens));
+    const got = settle(seats, {}, rows, undefined, () => [], ['ct']);
+    expect(got.lensAt('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: TABLE, la: 2, ra: 2 }]);
+    // Only a lens: a barrel's length stays.
+    const barrel = table(seat('ct'), seat('la', lens), seat('ra', measured(3)));
+    const kept = settle(barrel, {}, rows, undefined, () => [], ['ct']);
+    expect(kept.drawn[0].ct).toBe(3);
+  });
+
+  it('stays where the fault is old', () => {
+    const ct: Fault = () => 'floating:ct[0]';
+    expect(settle(start(), { ct }, all).at('ct')).toBeUndefined();
+  });
+
+  it('stays where the new fault is of another gun', () => {
+    const la: Fault = (_length, _seat, drawn) =>
+      drawn.ct < 3 ? 'floating:la[0]' : undefined;
+    expect(settle(start(), { la }, all).at('ct')).toBeUndefined();
+  });
+
+  // A lens keeps its own length, though a longer gun beside it now hits it.
+  it("is kept on the gun's own seat when another gun brings the fault", () => {
+    const own = { ...lens, estimated: true as const };
+    const rows = [guns('ct', 'la')];
+    const ct: Fault = (length, _seat, drawn) =>
+      length < 3 && drawn.la < TABLE ? 'collision:ct[0]/la[0]' : undefined;
+    const got = settle(
+      table(seat('ct', own), seat('la', estimated(1.5))),
+      { ct },
+      rows,
+    );
+    expect(got.at('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: 2, la: 1.5 }]);
+  });
+
+  it('is no reason to pass over a barrel which brings another fault', () => {
+    const rows = [guns('ct', 'la', 'ra')];
+    const ct: Fault = (length) => (length < 3 ? 'floating:ct[0]' : undefined);
+    const got = settle(
+      table(seat('ct'), seat('la', lens), seat('ra', measured(1.5))),
+      { ct },
+      rows,
+    );
+    expect(got.at('ct')).toBeUndefined();
+    expect(got.drawn[0].ct).toBe(1.5);
   });
 });

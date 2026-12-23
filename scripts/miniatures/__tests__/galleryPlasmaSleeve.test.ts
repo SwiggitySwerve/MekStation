@@ -63,16 +63,17 @@ itWithModels(
       const { original, paired } = print[level];
       const gun = paired.find((r) => r.location === L.RIGHT_ARM)!;
       expect(gun.stockPiece?.style).toBe('ppc.plasma.s2');
-      const { record, artistStock, stockIssues, surfaces } = await measureLevel(
-        { asset, body: job.body, geometry, stockId, loadouts, views: false },
-        level,
-        print[level],
-      );
+      const { record, artistStock, stockIssues, stockBacks, surfaces } =
+        await measureLevel(
+          { asset, body: job.body, geometry, stockId, loadouts, views: false },
+          level,
+          print[level],
+        );
       await expectListedBuild(
         model,
         TONNAGE,
         stock.map(({ id }) => id),
-        { record, stockIssues },
+        { record, stockIssues, stockBacks },
         // The O and U hold the blade of the print, fitted as a tool.
         ['mount:recovered:retractable-blade:Left Arm@4,5,6,7'],
       );
