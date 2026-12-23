@@ -15,7 +15,7 @@ import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignA
 import type { ICoopMissionEntryPorts } from '@/pages-modules/gameplay/encounters/useCoopMissionEntry';
 
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
 const sessionCalls: unknown[][] = [];
 const surfaceProps: Record<string, unknown>[] = [];
@@ -35,6 +35,11 @@ jest.mock('@/pages-modules/multiplayer/useHostedMovementCapabilities', () => ({
         }
       : undefined;
   },
+}));
+
+const recordOutcome = jest.fn(async (..._args: unknown[]) => 'recorded');
+jest.mock('@/stores/campaign/coopMissionOutcomes', () => ({
+  recordCoopMissionOutcome: (...args: unknown[]) => recordOutcome(...args),
 }));
 
 jest.mock('@/hooks/useMultiplayerSession', () => ({
@@ -160,6 +165,7 @@ beforeEach(() => {
   sessionClosedInfo = null;
   sessionMirror = null;
   capabilityCalls.length = 0;
+  recordOutcome.mockClear();
 });
 
 describe('CoopMissionTacticalPanel', () => {
@@ -329,5 +335,29 @@ describe('CoopMissionTacticalPanel', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('networked-game-surface')).toBeNull(),
     );
+  });
+
+  it('puts the result on the campaign when the battle ends', async () => {
+    sessionMirror = { currentState: { status: GameStatus.Completed } };
+    const p = ports();
+    renderPanel({ ports: p });
+    await waitFor(() =>
+      expect(recordOutcome).toHaveBeenCalledWith(
+        'campaign-1',
+        'mission-1',
+        p.fetchImpl,
+      ),
+    );
+  });
+
+  it('puts the result on the campaign when the page opens after the end', async () => {
+    const p = ports({
+      fetchImpl: jest.fn(async () =>
+        response(200, { meta: matchMeta({ status: 'completed' }) }),
+      ),
+    });
+    renderPanel({ ports: p });
+    expect(await screen.findByTestId('coop-mission-completed')).toBeVisible();
+    await waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1));
   });
 });
