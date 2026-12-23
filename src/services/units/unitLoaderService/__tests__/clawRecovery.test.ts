@@ -10,6 +10,7 @@ import {
   getVariableEquipmentIds,
   hasVariableEquipmentFormulas,
 } from '@/services/equipment/variableEquipmentFormulas';
+import { customFormulaStorage } from '@/services/persistence/customFormulaStorage';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment';
 import {
@@ -94,7 +95,7 @@ it('exposes the native sizing identity without replacing API IDs or duplicating 
 });
 
 it('retains exact-ID custom formula precedence', async () => {
-  const registry = new FormulaRegistry();
+  const registry = new FormulaRegistry(customFormulaStorage);
   const custom = {
     weight: fixed(9),
     criticalSlots: fixed(1),

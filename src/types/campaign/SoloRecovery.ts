@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 
-import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
+import type { MissionReadinessUnitStatus } from './UnitReadiness';
 
 import { soloHeadSchema } from './SoloCampaign';
 

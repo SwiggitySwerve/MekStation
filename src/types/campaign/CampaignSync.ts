@@ -24,7 +24,7 @@
  * @spec openspec/changes/add-shared-campaign-state/design.md (D2, D3, D8)
  */
 
-import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 // =============================================================================

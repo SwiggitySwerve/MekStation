@@ -50,8 +50,10 @@ import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUUID } from '@/utils/uuid';
 
-import type { AddEquipmentAtLocationResult } from './unit/catalogEquipmentPlacement';
-import type { UnitEquipmentActions } from './unit/useUnitEquipmentStore';
+import type {
+  AddEquipmentAtLocationResult,
+  UnitEquipmentActions,
+} from './unit/unitEquipmentTypes';
 import type { ILibrarySaveReceipt } from './unitSaveState';
 
 import { MECH_DESIGN_YEAR } from './unitTemplates';

@@ -3,7 +3,8 @@
  *
  * Layered registry for variable equipment formulas.
  * Layer 1: Standard formulas (variableEquipmentFormulas.ts, read-only)
- * Layer 2: Custom formulas (IndexedDB, read-write, overrides standard)
+ * Layer 2: Custom formulas (read-write, overrides standard), kept in the
+ * storage the app passes in; see customFormulaStorage.ts
  *
  * @spec openspec/specs/equipment-services/spec.md
  */
@@ -16,8 +17,15 @@ import {
 import { logger } from '@/utils/logger';
 
 import { ValidationError, StorageError } from '../common/errors';
-import { getIndexedDBService, STORES } from '../persistence/IndexedDBService';
 import { VARIABLE_EQUIPMENT_FORMULAS } from './variableEquipmentFormulas';
+
+/** Where custom formulas are kept between sessions. */
+export interface ICustomFormulaStorage {
+  /** Every saved formula. Rejects only when the storage cannot be opened. */
+  load(): Promise<readonly IStoredFormula[]>;
+  save(record: IStoredFormula): Promise<void>;
+  remove(equipmentId: string): Promise<void>;
+}
 
 /**
  * Formula registry interface
@@ -45,6 +53,13 @@ export class FormulaRegistry implements IFormulaRegistry {
   private customFormulas: Map<string, IVariableFormulas> = new Map();
   private initialized = false;
 
+  constructor(private storage?: ICustomFormulaStorage) {}
+
+  /** Give the shared registry its storage, before `initialize`. */
+  useStorage = (storage: ICustomFormulaStorage): void => {
+    this.storage = storage;
+  };
+
   /**
    * Initialize the registry and load custom formulas from storage
    */
@@ -54,8 +69,9 @@ export class FormulaRegistry implements IFormulaRegistry {
     }
 
     try {
-      await getIndexedDBService().initialize();
-      await this.loadCustomFormulas();
+      for (const record of (await this.storage?.load()) ?? []) {
+        this.customFormulas.set(record.equipmentId, record.formulas);
+      }
       this.initialized = true;
     } catch (error) {
       // If storage fails, continue with standard formulas only
@@ -121,7 +137,7 @@ export class FormulaRegistry implements IFormulaRegistry {
     // Store in memory
     this.customFormulas.set(equipmentId, formulas);
 
-    // Persist to IndexedDB
+    // Persist; without storage the change is refused, not silently lost
     try {
       await this.saveCustomFormula(equipmentId, formulas);
     } catch (error) {
@@ -144,9 +160,9 @@ export class FormulaRegistry implements IFormulaRegistry {
       return; // Nothing to unregister
     }
 
-    // Remove from IndexedDB
+    // Remove from storage
     try {
-      await this.deleteCustomFormula(equipmentId);
+      await this.storage?.remove(equipmentId);
     } catch (error) {
       logger.warn(
         `Failed to delete persisted formulas for ${equipmentId}:`,
@@ -166,31 +182,6 @@ export class FormulaRegistry implements IFormulaRegistry {
   // PERSISTENCE HELPERS
   // ============================================================================
 
-  private async loadCustomFormulas(): Promise<void> {
-    try {
-      // Note: This requires the custom-formulas store to exist
-      // For now, we'll try to load and silently fail if store doesn't exist
-      const stored = await this.getAllStoredFormulas();
-
-      for (const record of stored) {
-        this.customFormulas.set(record.equipmentId, record.formulas);
-      }
-    } catch {
-      // Store might not exist yet - that's OK
-      this.customFormulas.clear();
-    }
-  }
-
-  private async getAllStoredFormulas(): Promise<IStoredFormula[]> {
-    try {
-      return await getIndexedDBService().getAll<IStoredFormula>(
-        STORES.CUSTOM_FORMULAS,
-      );
-    } catch {
-      return [];
-    }
-  }
-
   private async saveCustomFormula(
     equipmentId: string,
     formulas: IVariableFormulas,
@@ -202,15 +193,8 @@ export class FormulaRegistry implements IFormulaRegistry {
       modifiedAt: Date.now(),
     };
 
-    await getIndexedDBService().put(
-      STORES.CUSTOM_FORMULAS,
-      equipmentId,
-      record,
-    );
-  }
-
-  private async deleteCustomFormula(equipmentId: string): Promise<void> {
-    await getIndexedDBService().delete(STORES.CUSTOM_FORMULAS, equipmentId);
+    if (!this.storage) throw new Error('No custom formula storage');
+    await this.storage.save(record);
   }
 }
 

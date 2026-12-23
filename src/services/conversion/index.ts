@@ -18,16 +18,6 @@ export {
   type IMTFExportResult,
 } from './MTFExportService';
 
-export {
-  ParityValidationService,
-  getParityValidationService,
-} from './ParityValidationService';
-
-export {
-  ParityReportWriter,
-  getParityReportWriter,
-} from './ParityReportWriter';
-
 export * from './types/ParityValidation';
 
 export { BlkParserService, getBlkParserService } from './BlkParserService';

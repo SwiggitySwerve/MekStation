@@ -53,11 +53,3 @@ export {
   type EventReducer,
   type ReducerMap,
 } from './stateDerivation';
-
-// Campaign outcome events
-export {
-  CampaignOutcomeEventTypes,
-  emitPendingOutcomeAdded,
-  type CampaignOutcomeEventType,
-  type IPendingOutcomeAddedPayload,
-} from './campaignOutcomeEvents';

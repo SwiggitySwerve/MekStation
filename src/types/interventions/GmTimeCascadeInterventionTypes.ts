@@ -1,6 +1,6 @@
-import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IDayEvent } from '@/types/campaign/DayEvent';
 
 import type {
   IGmPrivateMetadata,
