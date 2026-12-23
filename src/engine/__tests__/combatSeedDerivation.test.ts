@@ -21,11 +21,16 @@ jest.mock('../adapters/CompendiumAdapter', () => {
 
 import { createMirrorSession } from '@/lib/p2p/mirrorSession';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import {
   buildSeededGameSessionFromLobbyState,
   deriveCombatSeededGameUnits,
 } from '../combatSeedDerivation';
+
+// The logger is silent under Jest unless a test asks for its output.
+beforeAll(enableTestMode);
+afterAll(disableTestMode);
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const adapterModule = require('../adapters/CompendiumAdapter') as {

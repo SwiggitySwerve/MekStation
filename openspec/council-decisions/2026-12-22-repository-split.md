@@ -162,6 +162,8 @@ Each step is one or a few pull requests, leaves main working, and is worth havin
 
 ### 1. Make `Lint and Test` stand alone
 
+_Implemented 2026-12-22. The text below describes the state before it._
+
 Today `lint-and-test-guard`, `ci-budget-approval`, `ci-budget-label-approval` and `ci-budget-reconcile` also publish a `Lint and Test` status, and hold it at pending unless every browser job succeeded. **Skipping browser tests before fixing this would block every docs pull request.**
 
 - Remove the budget approval steps from the `lint-and-test` job in `pr-checks.yml`, and make that job fail when the pull request is a draft.

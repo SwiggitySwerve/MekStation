@@ -18,7 +18,7 @@ import { useRouter } from 'next/router';
 import { useCallback, useMemo, useRef } from 'react';
 
 import { logger } from '@/utils/logger';
-import { isValidUnitId } from '@/utils/uuid';
+import { isValidUUID } from '@/utils/uuid';
 
 // =============================================================================
 // Types
@@ -149,7 +149,7 @@ function parseUnitId(rawUnitId: string | string[] | undefined): string | null {
   const unitId = Array.isArray(rawUnitId) ? rawUnitId[0] : rawUnitId;
 
   // Validate UUID format
-  if (isValidUnitId(unitId)) {
+  if (isValidUUID(unitId)) {
     return unitId;
   }
 
@@ -295,7 +295,7 @@ export function useCustomizerRouter(
 
   const navigateToUnit = useCallback(
     (unitId: string, tabId: CustomizerTabId = DEFAULT_TAB) => {
-      if (!isValidUnitId(unitId)) {
+      if (!isValidUUID(unitId)) {
         logger.warn('navigateToUnit: Invalid unit ID', unitId);
         return;
       }
@@ -313,9 +313,7 @@ export function useCustomizerRouter(
       // Use URL unit ID first, then fallback to provided unit ID (e.g., active tab)
       const effectiveUnitId =
         params.unitId ||
-        (fallbackUnitId && isValidUnitId(fallbackUnitId)
-          ? fallbackUnitId
-          : null);
+        (fallbackUnitId && isValidUUID(fallbackUnitId) ? fallbackUnitId : null);
 
       if (!effectiveUnitId) {
         logger.warn('navigateToTab: No current unit and no valid fallback');
@@ -348,7 +346,7 @@ export function useCustomizerRouter(
 
   const syncUrl = useCallback(
     (unitId: string, tabId: CustomizerTabId) => {
-      if (!isValidUnitId(unitId) || !isValidTabId(tabId)) {
+      if (!isValidUUID(unitId) || !isValidTabId(tabId)) {
         return;
       }
 

@@ -1,64 +1,47 @@
 name: Lint and Test Guard
 
-# `Lint and Test` is the only required check. If GitHub ever finishes a PR
-# Checks run without creating that job (run 41817202190), this posts a
-# failed `Lint and Test` commit status on the run's head, so a missing report
-# can never look mergeable, even to an admin merge. Cancelled and skipped
-# runs are ignored: they were superseded or never started.
-# scripts/ci/lint-and-test-guard.mjs holds the decision.
-#
-# `requested` lets the publisher hold `Lint and Test` pending on the head as
-# soon as a pull-request run starts, so an earlier run's green on the same head
-# never stands as the required result while a new run is in flight. A draft
-# run (E2E, Sim and Build Test skipped) never publishes green at all: the
-# publisher keeps it pending until a full run passes. Cost: one
-# short ubuntu job per pull-request PR Checks run; push and scheduled runs
-# start no job on `requested`.
+# `Lint and Test` is the only required check, and its own job in PR Checks
+# decides it. If GitHub ever finishes a PR Checks run without creating that
+# job (run 41817202190), this posts a failed `Lint and Test` commit status on
+# the run's head, so a missing report can never look mergeable, even to an
+# admin merge. A later push or pull-request run on the same head whose real
+# job passes clears that failure. Cancelled and skipped runs are ignored: they
+# were superseded or never started. scripts/ci/lint-and-test-guard.mjs holds
+# the decision.
 
 on:
   workflow_run:
     workflows: [PR Checks]
-    types: [requested, completed]
+    types: [completed]
 
 permissions:
   actions: read
-  checks: write
+  checks: read
   contents: read
   statuses: write
-  issues: write
-  pull-requests: write
 
 concurrency:
-  # A requested non-PR run starts no job; its own group keeps it from
-  # replacing a pending completed guard for the same branch.
-  group: ${{ github.event.action == 'requested' && github.event.workflow_run.event != 'pull_request' && format('ci-report-noop-{0}', github.run_id) || format('ci-report-{0}-{1}', github.repository, github.event.workflow_run.head_branch) }}
+  # A re-run's guard waits for the earlier attempt's, so it can clear it.
+  group: lint-and-test-guard-${{ github.repository }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   guard:
     name: Require a Lint and Test conclusion
-    if: github.event.action == 'completed' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - name: Checkout the guard script from the default branch
         uses: actions/checkout@v6
         with:
-          # workflow_run's github.sha is the trusted default-branch producer
-          # snapshot. Pin it so execution and producer metadata cannot drift.
+          # workflow_run's github.sha is the default branch, never the pull
+          # request, so only main's script runs with the write token.
           ref: ${{ github.sha }}
-          sparse-checkout: |
-            scripts/ci
-            scripts/lib
-            scripts/jest/test-file-durations.mjs
-            scripts/playwright/ci-e2e-plan.mjs
-            config/jest/shard-planner.js
-            config/ci
+          sparse-checkout: scripts/ci/lint-and-test-guard.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Report a failed Lint and Test when the run never created it
-        if: github.event.action == 'completed'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -68,69 +51,3 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: node scripts/ci/lint-and-test-guard.mjs --repo "$REPO" --run "$RUN_ID" --attempt "$RUN_ATTEMPT" --sha "$HEAD_SHA" --conclusion "$CONCLUSION" --event "$RUN_EVENT"
-
-      - name: Publish trusted budget approval status for associated PRs
-        if: github.event.workflow_run.event == 'pull_request'
-        uses: actions/github-script@v8
-        with:
-          script: |
-            // Statuses go only to the head this run evaluated. `Lint and Test`
-            // is the required context; `CI Budget Raise Approval` is a signal,
-            // and the gate for budget policy is the check inside the required
-            // aggregator job. A superseded head does not fail this job. On
-            // `requested` the source run is unfinished, so this writes pending.
-            const { checkBudgetPolicy, guardOutcome } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/budget-approval.mjs`);
-            const source = context.payload.workflow_run;
-            const pulls = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
-              ...context.repo, commit_sha: source.head_sha, per_page: 100,
-            });
-            for (const pull of pulls.filter(pr => pr.state === 'open' && pr.head.sha === source.head_sha && pr.base.repo.full_name === context.payload.repository.full_name)) {
-              const result = await checkBudgetPolicy({ github, ...context.repo, number: pull.number, sourceRunId: source.id, expectedHead: source.head_sha });
-              const outcome = guardOutcome(pull.number, result);
-              core.info(outcome.line);
-              core.info(JSON.stringify(result));
-              if (outcome.fail) core.setFailed(outcome.line);
-            }
-
-      - name: Download JSON-only reporting inputs from the completed source run
-        if: ${{ !cancelled() && github.event.workflow_run.event != 'pull_request' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
-          pattern: ci-budget-*
-          path: ${{ runner.temp }}/ci-budget-inputs/${{ github.event.workflow_run.id }}
-
-      - name: Read canonical main timing baselines as bounded JSON
-        if: ${{ !cancelled() && github.event.workflow_run.event != 'pull_request' }}
-        continue-on-error: true
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const fs = require('node:fs');
-            const { collectReportBaselines } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/budget-report.mjs`);
-            const inputs = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/ci-budget-inputs/${context.payload.workflow_run.id}/ci-budget-inputs/inputs.json`, 'utf8'));
-            const result = await collectReportBaselines(github, inputs);
-            fs.writeFileSync(`${process.env.RUNNER_TEMP}/ci-baselines.json`, JSON.stringify(result));
-
-      - name: Publish final canonical observation and advisory PR report
-        if: ${{ !cancelled() && github.event.workflow_run.event != 'pull_request' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          ARTIFACT_ROOT: ${{ runner.temp }}/ci-budget-inputs/${{ github.event.workflow_run.id }}
-          REPORT_OUTPUT: ${{ runner.temp }}/ci-report
-          BASELINE_OBSERVATIONS: ${{ runner.temp }}/ci-baselines.json
-        run: node scripts/ci/budget-report.mjs
-
-      - name: Upload canonical source observation with trusted producer provenance
-        if: ${{ !cancelled() && github.event.workflow_run.event != 'pull_request' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-observation-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}.json
-          path: ${{ runner.temp }}/ci-report/ci-observation-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}.json
-          if-no-files-found: warn
-          retention-days: 21

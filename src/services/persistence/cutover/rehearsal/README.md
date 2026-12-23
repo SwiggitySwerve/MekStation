@@ -18,7 +18,7 @@ Use [the offline command](../../../../../scripts/phase5/rehearse.ts) to check a 
 From the repository root, pipe one UTF-8 JSON object into `npm run --silent cutover:rehearse`. For example, a protected input file in PowerShell can be read with the following command.
 
 ```powershell
-Get-Content -LiteralPath 'C:\rehearsal\request.json' -Raw -Encoding UTF8 | npm.cmd run --silent cutover:rehearse
+Get-Content -LiteralPath 'C:\rehearsal\request.json' -Raw -Encoding UTF8 | npm run --silent cutover:rehearse
 $LASTEXITCODE
 ```
 

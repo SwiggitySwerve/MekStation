@@ -9,6 +9,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
+import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Request Body Types
@@ -108,7 +109,7 @@ export default async function handler(
       link: result.data.link,
     });
   } catch (error) {
-    console.error('Failed to redeem share link:', error);
+    logger.error('Failed to redeem share link:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to redeem share link',

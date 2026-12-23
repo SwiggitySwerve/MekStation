@@ -13,6 +13,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { rejectMissingQueryString } from '@/pages-modules/api/routeHelpers';
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
 import { normalizeVaultExpiry } from '@/services/vault/vaultExpiry';
+import { logger } from '@/utils/logger';
 
 // =============================================================================
 // Request Body Types
@@ -185,7 +186,7 @@ async function handleGet(
       remainingUses: service.getRemainingUses(link),
     });
   } catch (error) {
-    console.error('Failed to get share link:', error);
+    logger.error('Failed to get share link:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to get share link',
@@ -221,7 +222,7 @@ async function handlePatch(
       link: updatedLink,
     });
   } catch (error) {
-    console.error('Failed to update share link:', error);
+    logger.error('Failed to update share link:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to update share link',
@@ -247,7 +248,7 @@ async function handleDelete(
 
     return res.status(200).json({ success: true });
   } catch (error) {
-    console.error('Failed to delete share link:', error);
+    logger.error('Failed to delete share link:', error);
     return res.status(500).json({
       error:
         error instanceof Error ? error.message : 'Failed to delete share link',

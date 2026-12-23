@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { installNodeCanonicalUnitStatsResolver } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { logger } from '@/utils/logger';
 
 type JsonBody = Record<string, unknown>;
 
@@ -107,8 +108,7 @@ export function sendLoggedApiError(
   error: unknown,
 ): void {
   // API errors are intentionally logged for server-side diagnostics.
-  // eslint-disable-next-line no-console
-  console.error(label, error);
+  logger.error(label, error);
   res.status(500).json({
     error: apiErrorMessage(error, 'Internal server error'),
   });
@@ -120,8 +120,7 @@ export function sendLoggedMessageApiError(
   error: unknown,
 ): void {
   // API errors are intentionally logged for server-side diagnostics.
-  // eslint-disable-next-line no-console
-  console.error(label, error);
+  logger.error(label, error);
   res.status(500).json({ message: 'Internal server error' });
 }
 
@@ -131,8 +130,7 @@ export function sendLoggedSuccessApiError(
   error: unknown,
 ): void {
   // API errors are intentionally logged for server-side diagnostics.
-  // eslint-disable-next-line no-console
-  console.error(label, error);
+  logger.error(label, error);
   res.status(500).json({
     success: false,
     error: apiErrorMessage(error, 'Internal server error'),

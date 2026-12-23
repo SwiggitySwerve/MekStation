@@ -760,9 +760,7 @@ test('race: the new head reports success, then the stale run writes last; the ne
   assert.equal(finalState(statuses, OLD_HEAD, 'Lint and Test'), 'failure');
 });
 
-test('raise label removed after a success: the unlabeled re-evaluation fails that head', async () => {
-  // Re-evaluating event: pull_request_target `unlabeled` runs
-  // ci-budget-label-approval.yml, which calls checkBudgetPolicy for the current head.
+test('raise label removed after a success: the next evaluation fails that head', async () => {
   const f = approvedRaise();
   const args = { github: f.github, owner: 'o', repo: 'r', number: 1 };
   const before = await policy(args);
@@ -780,28 +778,10 @@ test('raise label removed after a success: the unlabeled re-evaluation fails tha
     'failure',
   );
   assert.equal(guardOutcome(1, after).fail, true);
-  const workflow = readFileSync(
-    '.github/workflows/ci-budget-label-approval.yml',
-    'utf8',
-  );
-  assert.match(workflow, /types: \[[^\]]*\bunlabeled\b/);
 });
 
-async function runBudgetWorkflow(github, context, file, job) {
-  const workflow = parse(readFileSync(`.github/workflows/${file}`, 'utf8'));
-  const script = workflow.jobs[job].steps[1].with.script.replace(
-    /^.*const \{ .* \} = await import.*;\n/m,
-    '',
-  );
-  const run = new (Object.getPrototypeOf(async function () {}).constructor)(
-    'github',
-    'context',
-    'core',
-    'checkBudgetPolicy',
-    'guardOutcome',
-    'reconcileBudgetStatuses',
-    script,
-  );
+/** Runs the reconciliation module against the real policy, recording output. */
+async function runReconciliation(github) {
   const failures = [],
     lines = [],
     results = [];
@@ -810,34 +790,34 @@ async function runBudgetWorkflow(github, context, file, job) {
     info: (line) => lines.push(line),
     setFailed: (line) => failures.push(line),
   };
-  const checkedPolicy = async (args) => {
-    const result = await checkBudgetPolicy(args);
-    results.push(result);
-    return result;
-  };
-  let reconciliation;
-  await run(github, context, core, checkedPolicy, guardOutcome, (args) =>
-    reconcileBudgetStatuses({ ...args, checkPolicy: checkedPolicy }).then(
-      (result) => {
-        reconciliation = result;
-        return result;
-      },
-    ),
-  );
+  const reconciliation = await reconcileBudgetStatuses({
+    github,
+    owner: 'o',
+    repo: 'r',
+    runNumber: 1,
+    core,
+    checkPolicy: async (args) => {
+      const result = await checkBudgetPolicy(args);
+      results.push(result);
+      return result;
+    },
+  });
   return { failures, lines, results, reconciliation, summary: core.summary };
 }
 
-async function runApprovalEvent(github, pull, action, changes) {
-  const { failures } = await runBudgetWorkflow(
-    github,
-    {
-      repo: { owner: 'o', repo: 'r' },
-      payload: { action, changes, pull_request: structuredClone(pull) },
-    },
-    'ci-budget-label-approval.yml',
-    'approval',
+/** Evaluates a pull request's current head; returns the failure lines. */
+async function evaluateHead(github, pull) {
+  const outcome = guardOutcome(
+    pull.number,
+    await checkBudgetPolicy({
+      github,
+      owner: 'o',
+      repo: 'r',
+      number: pull.number,
+      expectedHead: pull.head.sha,
+    }),
   );
-  return failures;
+  return outcome.fail ? [outcome.line] : [];
 }
 
 function reconciliationCensus(f, installTransport) {
@@ -874,13 +854,7 @@ function reconciliationCensus(f, installTransport) {
     );
   };
   installTransport?.(f.github);
-  return () =>
-    runBudgetWorkflow(
-      f.github,
-      { repo: { owner: 'o', repo: 'r' }, runNumber: 1 },
-      'ci-budget-reconcile.yml',
-      'reconcile',
-    );
+  return () => runReconciliation(f.github);
 }
 
 // Real checkBudgetPolicy and the production request hook, with only HTTP
@@ -1583,7 +1557,7 @@ test('API errors caught inside shared-head policy remain unreached rather than f
   assert.match(result.summary.text, /API unavailable/);
 });
 
-test('label workflow fails an unchanged budget head after main lowered the cap and the owner revoked approval', async () => {
+test('a label evaluation fails an unchanged budget head after main lowered the cap and the owner revoked approval', async () => {
   const f = approvedRaise();
   // No budget change on this branch: its budget remains the merge-base value.
   const mergeBaseBudget = structuredClone(f.budgets.base);
@@ -1592,13 +1566,13 @@ test('label workflow fails an unchanged budget head after main lowered the cap a
   assert.deepEqual(f.budgets.head, mergeBaseBudget);
   f.github.rest.pulls.listFiles = () =>
     assert.fail('File diffs must not gate label reevaluation');
-  const before = await runApprovalEvent(f.github, f.pull, 'labeled');
+  const before = await evaluateHead(f.github, f.pull);
   assert.equal(finalState(f.statuses, RUN_HEAD, 'Lint and Test'), 'success');
   assert.deepEqual(before, []);
   f.pull.labels = f.pull.labels.filter(
     (label) => label.name !== BUDGET_RAISE_LABEL,
   );
-  const failures = await runApprovalEvent(f.github, f.pull, 'unlabeled');
+  const failures = await evaluateHead(f.github, f.pull);
   for (const name of ['Lint and Test', 'CI Budget Raise Approval'])
     assert.equal(finalState(f.statuses, RUN_HEAD, name), 'failure');
   assert.equal(failures.length, 1);
@@ -1622,10 +1596,10 @@ test('a queued direct evaluation after close or merge still reads live labels an
   }
 });
 
-test('a budget raise with no label cannot obtain a successful required Lint and Test by any path', async () => {
+test('a budget raise with no label is refused with and without publishing', async () => {
   const f = approvedRaise();
   f.pull.labels = [{ name: OTHER_LABEL }];
-  // Path 1: the guard and approval workflows publish statuses.
+  // Publishing: no success status is written.
   const published = await policy({
     github: f.github,
     owner: 'o',
@@ -1638,7 +1612,7 @@ test('a budget raise with no label cannot obtain a successful required Lint and 
       (s) => s.context === 'Lint and Test' && s.state === 'success',
     ),
   );
-  // Path 2: the aggregator job evaluates without publishing and throws on refusal.
+  // Read-only, as runs older than this script's callers still use it.
   const gate = await policy({
     github: f.github,
     owner: 'o',
@@ -1647,18 +1621,6 @@ test('a budget raise with no label cannot obtain a successful required Lint and 
     publish: false,
   });
   assert.equal(gate.allowed, false);
-  const prChecks = readFileSync('.github/workflows/pr-checks.yml', 'utf8');
-  assert.match(
-    prChecks,
-    /publish: false,[\s\S]{0,120}\}\);[\s\S]{0,80}if \(!result\.allowed\) throw new Error/,
-  );
-  // The status publishers fail their job on every refusal except a superseded head.
-  for (const file of ['lint-and-test-guard.yml', 'ci-budget-approval.yml']) {
-    const text = readFileSync(`.github/workflows/${file}`, 'utf8');
-    assert.match(text, /guardOutcome\(/);
-    assert.match(text, /if \(outcome\.fail\) core\.setFailed\(outcome\.line\)/);
-    assert.doesNotMatch(text, /if \(!result\.allowed\) core\.setFailed/);
-  }
 });
 
 test('head change together with a label or base change is a refusal and fails the job', async () => {
@@ -1752,11 +1714,6 @@ test('the aggregator refuses when the PR head is no longer the head its run is f
   const stale = await policy({ ...args, expectedHead: OLD_HEAD });
   assert.equal(stale.allowed, false);
   assert.equal(stale.code, 'changed-context');
-  const prChecks = readFileSync('.github/workflows/pr-checks.yml', 'utf8');
-  assert.match(
-    prChecks,
-    /expectedHead: context\.payload\.pull_request\.head\.sha \}\);/,
-  );
 });
 
 // ---------------------------------------------------------------------------
@@ -2177,31 +2134,6 @@ test('sweep: an exempt job always means every read kept the base and labels and 
   assert.ok(exempt > 50, `exempt runs: ${exempt}`);
 });
 
-test('every status publisher binds its run to the head it is for', () => {
-  const guard = readFileSync(
-    '.github/workflows/lint-and-test-guard.yml',
-    'utf8',
-  );
-  assert.match(
-    guard,
-    /checkBudgetPolicy\(\{[^}]*expectedHead: source\.head_sha \}\)/,
-  );
-  assert.match(guard, /checkBudgetPolicy\(\{[^}]*sourceRunId: source\.id,/);
-  const approval = readFileSync(
-    '.github/workflows/ci-budget-approval.yml',
-    'utf8',
-  );
-  assert.match(approval, /checkBudgetPolicy\(\{[^}]*expectedHead: head \}\)/);
-  assert.match(approval, /head: signal\.head_sha/);
-  assert.match(approval, /head: context\.payload\.pull_request\.head\.sha/);
-  assert.match(approval, /targets = \[\{ number, head: pr\.head\.sha \}\]/);
-  for (const text of [guard, approval])
-    assert.doesNotMatch(
-      text,
-      /checkBudgetPolicy\(\{ github, [^}]*number(: pull\.number)? \}\)/,
-    );
-});
-
 test('every real success write is followed by a verify read in the complete read log', async () => {
   const f = approvedRaise();
   const served = [];
@@ -2381,7 +2313,7 @@ test('a peer retargeted out of main after association listing is skipped by the 
   assert.equal(finalState(f.statuses, RUN_HEAD, 'Lint and Test'), 'success');
 });
 
-test('a base-change event retargeting an unapproved same-head PR into main fails that head without a budget diff', async () => {
+test('an evaluation after retargeting an unapproved same-head PR into main fails that head without a budget diff', async () => {
   const f = sharedHeadApprovals();
   const target = f.fixtures[1].pull;
   target.base.ref = 'release';
@@ -2395,9 +2327,7 @@ test('a base-change event retargeting an unapproved same-head PR into main fails
   );
   assert.equal(finalState(f.statuses, RUN_HEAD, 'Lint and Test'), 'success');
   target.base.ref = 'main';
-  const failures = await runApprovalEvent(f.github, target, 'edited', {
-    base: { ref: { from: 'release' } },
-  });
+  const failures = await evaluateHead(f.github, target);
   assert.equal(failures.length, 1);
   for (const context of ['Lint and Test', 'CI Budget Raise Approval'])
     assert.equal(finalState(f.statuses, RUN_HEAD, context), 'failure');

@@ -23,9 +23,14 @@ import * as React from 'react';
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { TerrainArtLayer } from '../TerrainArtLayer';
 import { TerrainSymbolDefs } from '../TerrainSymbolDefs';
+
+// The logger is silent under Jest unless a test asks for its output.
+beforeAll(enableTestMode);
+afterAll(disableTestMode);
 
 /**
  * Helper: wrap a TerrainArtLayer in an <svg> so SVG children render

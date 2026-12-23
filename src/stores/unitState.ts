@@ -48,7 +48,7 @@ import {
 } from '@/utils/construction/armorCalculations';
 import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
-import { generateUnitId as generateUUID } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { AddEquipmentAtLocationResult } from './unit/catalogEquipmentPlacement';
 import type { UnitEquipmentActions } from './unit/useUnitEquipmentStore';
