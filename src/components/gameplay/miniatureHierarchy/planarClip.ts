@@ -53,6 +53,12 @@ export function planeFrame(point: FrameVec3, normal: FrameVec3): IPlaneFrame {
   };
 }
 
+/** A point in the coordinates of the plane frame. */
+export function planeUv({ origin, u, v }: IPlaneFrame, p: FrameVec3): Uv2 {
+  const [x, y, z] = [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]];
+  return [x * u[0] + y * u[1] + z * u[2], x * v[0] + y * v[1] + z * v[2]];
+}
+
 /** Signed area in the plane frame: positive is CCW about the normal. */
 export function loopArea(
   loop: readonly number[],

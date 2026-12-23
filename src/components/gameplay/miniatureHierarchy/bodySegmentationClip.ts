@@ -23,9 +23,9 @@ import {
   capLoops2D,
   liveEdges,
   planeFrame,
+  planeUv,
   traceLoops,
   type IPlaneFrame,
-  type Uv2,
 } from './planarClip';
 
 export { pointKey };
@@ -348,16 +348,7 @@ function clipPlane(
     const live = liveEdges(boundary, contours);
     // Copies of an edge can cancel out of the plain walk and still be open.
     if (live.edges.length >= 3 || measured) {
-      const [ox, oy, oz] = frame.origin;
-      const [ux, uy, uz] = frame.u;
-      const [vx, vy, vz] = frame.v;
-      const uv = (node: number): Uv2 => {
-        const p = planePts[node];
-        return [
-          (p[0] - ox) * ux + (p[1] - oy) * uy + (p[2] - oz) * uz,
-          (p[0] - ox) * vx + (p[1] - oy) * vy + (p[2] - oz) * vz,
-        ];
-      };
+      const uv = (node: number) => planeUv(frame, planePts[node]);
       const tris = capLoops2D(
         split?.snaps
           ? boundedContours(

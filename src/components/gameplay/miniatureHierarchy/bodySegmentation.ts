@@ -262,7 +262,7 @@ export function segmentBodySurfaces(
         step.plain && current !== surfaces
           ? applyClipAndCapCut(surfaces, cut, true)
           : step;
-      current = leaveScraps(step, cut, alone);
+      current = leaveScraps(current, step, cut, alone);
       removedTriangles += step.removedTriangles;
       capTriangles += step.capTriangles;
     }

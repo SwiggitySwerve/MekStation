@@ -11,6 +11,7 @@ import {
 import { segmentBodySurfaces } from '../bodySegmentation';
 import { leaveScraps } from '../cutScraps';
 import { type ISectionCut, SectionCutMode } from '../hardpoints';
+import { openInPlane } from '../openInPlane';
 import { SectionId } from '../sectionHierarchy';
 
 /** A closed box. `shift` moves the back wall, as a last-digit mismatch does. */
@@ -65,7 +66,7 @@ const leave = (
     removedTriangles: 0,
     capTriangles: 0,
   });
-  return leaveScraps(result(surfaces), by, result(alone));
+  return leaveScraps([], result(surfaces), by, result(alone));
 };
 const triangles = (mesh: readonly IMiniatureSurface[]) =>
   mesh.reduce((n, s) => n + s.indices.length / 3, 0);
@@ -149,12 +150,14 @@ it('measures along a tilted cut, wherever its point lies', () => {
 
 it('leaves the other half of the body alone', () => {
   const legs = box([0.5, 0, 0], [1, 4, 4], { group: G.Lower });
-  const scrap = box([0.5, 0, 0], [1, 4, 4]);
-  const mesh = [...legs, ...scrap];
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const far = box([0.5, 10, 0], [1, 14, 4]);
   expect(leave(legs, open(legs))).toEqual(legs);
-  expect(faces(leave(mesh, open(mesh)))).toEqual(
-    faces([...legs, ...open(scrap)]),
-  );
+  expect(
+    faces(
+      leave([...legs, ...hull, ...far], [...legs, ...open([...hull, ...far])]),
+    ),
+  ).toEqual(faces([...legs, ...hull, ...open(far)]));
 });
 
 it('finds a scrap in a surface that it shares, and drops unused points', () => {
@@ -235,6 +238,33 @@ it('loses nothing where a row of scraps leads to the hull', () => {
     sliver(1, 4, 0, 1, 4, 4, 1, 10, 0),
   ];
   expect(leave(mesh, plain)).toEqual(mesh);
+});
+
+it('keeps the plain cut where only the cap of a scrap was a gain', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const scrap = box([0.5, 10, 0], [1, 20, 10]);
+  // The repair closes the scrap, but opens the hull.
+  const plain = [...hull, ...open(scrap)];
+  expect(leave([...open(hull), ...scrap], plain)).toEqual(plain);
+});
+
+it('measures what a cut opens, not what was open before it', () => {
+  const mesh = box([-4, 0, 0], [1, 4, 4]);
+  expect(openInPlane(mesh, open(mesh), cut)).toBeCloseTo(16);
+  expect(openInPlane(open(mesh), open(mesh), cut)).toBe(0);
+  expect(openInPlane(open(mesh), mesh, cut)).toBe(0);
+  // A hole elsewhere, and one in the other half, are not of this cut.
+  const away = { ...cut, plane: { ...cut.plane, point: [0, 0, 0] as const } };
+  expect(openInPlane(mesh, open(mesh), away)).toBe(0);
+  const legs = box([-4, 0, 0], [1, 4, 4], { group: G.Lower });
+  expect(openInPlane(legs, open(legs), cut)).toBe(0);
+});
+
+it('leaves one surface of each material', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const scrap = box([0.5, 10, 0], [1, 14, 4]);
+  const mesh = [...hull, ...scrap];
+  expect(leave(mesh, open(mesh))).toHaveLength(1);
 });
 
 it('decides by what the cut leaves of the intact body', () => {

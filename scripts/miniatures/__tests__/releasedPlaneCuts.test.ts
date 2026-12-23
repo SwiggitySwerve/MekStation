@@ -8,6 +8,7 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import { UNREPAIRED } from '@/components/gameplay/battleMiniatures/omittedParts';
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   defaultBipedSectionCuts,
   segmentBodySurfaces,
@@ -178,5 +179,43 @@ describeWithModels('side-torso loss on released prints', () => {
     const { surfaces } = asInGame(body, [S.RIGHT_UPPER_ARM], cuts);
     const open = [...gapLengths(body, surfaces, G.Upper).values()];
     expect(open.reduce((sum, x) => sum + x, 0)).toBeLessThan(24.9);
+  });
+
+  it('does not count the cap of a scrap in favor of a repair', () => {
+    // The Notos A with a thin box at the plane. Its back wall misses the rest
+    // by a rounding step, so only the repair can close it, and that is undone.
+    const [print] = releasedModels('notos-a');
+    const cuts = defaultBipedSectionCuts(print.mesh(LEVELS[0]));
+    const plane = cuts.find((x) => x.section === S.RIGHT_UPPER_ARM)!.plane;
+    const [x0, x1] = [plane.point[0] - 0.5, plane.point[0] + 2];
+    const positions = Float32Array.from(
+      [32, 36].flatMap((z) => [x0, 1, z, x1, 1, z, x1, 5, z, x0, 5, z]),
+    );
+    const part = (indices: number[], shift = 0): IMiniatureSurface => ({
+      group: G.Upper,
+      material: MechPartMaterial.Armor,
+      positions: positions.map((v, n) => (n % 3 === 1 ? v + shift : v)),
+      normals: positions.map((_, n) => +(n % 3 === 2)),
+      indices: Uint32Array.from(indices),
+    });
+    const [ends, back] = [
+      [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4],
+      [2, 3, 7, 2, 7, 6],
+    ];
+    const sides = [1, 2, 6, 1, 6, 5, 3, 0, 4, 3, 4, 7];
+    const body = merge([
+      ...print.mesh(LEVELS[0]),
+      part([...ends, ...sides]),
+      part(back, 2 ** -21),
+    ]);
+    const open = (surfaces: readonly IMiniatureSurface[]) =>
+      [...gapLengths(body, surfaces, G.Upper).values()].reduce(
+        (sum, x) => sum + x,
+        0,
+      );
+    const lost = [S.RIGHT_UPPER_ARM];
+    const plain = segmentBodySurfaces(body, lost, cuts).surfaces;
+    const { surfaces } = asInGame(body, lost, cuts);
+    expect(open(surfaces)).toBeLessThanOrEqual(open(plain));
   });
 });

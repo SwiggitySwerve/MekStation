@@ -8,9 +8,12 @@ import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { IClipResult } from './boundedClip';
 import type { ISectionCut } from './hardpoints';
 
+import { merge } from '../miniatureAssets/surfaces';
 import { planeTolerance } from './bodySegmentationClip';
+import { SAME_LINE } from './capCoverage';
 import { pointKey } from './clipEdgeSplits';
 import { type IMeshShells, keepTriangles, shellsOf } from './meshShells';
+import { openInPlane } from './openInPlane';
 
 /** Mean thickness of a scrap, measured from its cut face, as a share of the
  * width of that face. A cube cut in half has 0.5. */
@@ -80,8 +83,10 @@ function sharedShells(
 
 /** The mesh after a repaired cut, with its scraps as they are without the
  * repair. What counts as a scrap is decided by `alone`, the same cut on the
- * intact body: an earlier cut can leave a shell open or thin. */
+ * intact body: an earlier cut can leave a shell open or thin. `before` is the
+ * mesh that was cut. */
 export function leaveScraps(
+  before: readonly IMiniatureSurface[],
   { surfaces, plain }: IClipResult,
   cut: ISectionCut,
   alone: IClipResult,
@@ -95,13 +100,13 @@ export function leaveScraps(
   const thin = thinShells(intact.pieces, intact.own, cut);
   if (!thin.size) return surfaces;
   const now = half(surfaces);
-  const before = half(plain);
+  const old = half(plain);
   const scraps = new Set<number>();
   for (const [shell, others] of sharedShells(now.pieces, now.own, intact.own))
     if (others.size && [...others].every((x) => thin.has(x))) scraps.add(shell);
   // Without the repair, a scrap can be one piece with the hull. Then it is
   // closed as a part of the hull.
-  const parts = sharedShells(before.pieces, before.own, now.own);
+  const parts = sharedShells(old.pieces, old.own, now.own);
   for (let size = -1; size !== scraps.size; ) {
     size = scraps.size;
     for (const [, others] of parts)
@@ -116,11 +121,17 @@ export function leaveScraps(
     pieces
       .map((s, n) => keepTriangles(s, (t) => keeps(own.shells[n][t])))
       .filter((s) => s.indices.length);
-  return [
+  const left = [
     ...surfaces.filter((s) => s.group !== cut.group),
-    ...pick(now, (shell) => !scraps.has(shell)),
-    ...pick(before, (shell) =>
-      [...parts.get(shell)!].every((x) => scraps.has(x)),
-    ),
+    ...merge([
+      ...pick(now, (shell) => !scraps.has(shell)),
+      ...pick(old, (shell) =>
+        [...parts.get(shell)!].every((x) => scraps.has(x)),
+      ),
+    ]),
   ];
+  // The cap of a scrap can be all that the repair had to its credit.
+  const open = (mesh: readonly IMiniatureSurface[]) =>
+    openInPlane(before, mesh, cut);
+  return open(left) < open(plain) - SAME_LINE ? left : plain;
 }
