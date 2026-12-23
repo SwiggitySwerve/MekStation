@@ -10,6 +10,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type {
+  IDamageAppliedPayload,
   IGameCreatedPayload,
   IGameSession,
   IGameState,
@@ -36,15 +37,24 @@ const report = derivePostBattleReport(finished);
 /** What the server supplies: the seeded opening folded before redaction. */
 const openingState = deriveState(finished.id, [battle.session.events[0]]);
 const total = finished.events.length;
-/** Without it, the unit keeps the armor or structure the final state lost. */
-const lastDamageEvent = finished.events.findLastIndex(
-  (event) => event.type === GameEventType.DamageApplied,
-);
 const seededAt = (index: number): IGameState =>
   deriveState(finished.id, [
     battle.session.events[0],
     ...finished.events.slice(1, index + 1),
   ]);
+/**
+ * The last hit that cost armor or structure. Without it, the unit keeps what
+ * the final state lost; a hit on a location already gone changes nothing.
+ */
+const lastDamageEvent = finished.events.findLastIndex((event, index) => {
+  if (event.type !== GameEventType.DamageApplied) return false;
+  const { unitId } = event.payload as IDamageAppliedPayload;
+  const [before, after] = [index - 1, index].map((at) => {
+    const { armor, structure } = seededAt(at).units[unitId];
+    return JSON.stringify([armor, structure]);
+  });
+  return before !== after;
+});
 
 /** The same check a JSON transport would see: no stamps, no undefineds. */
 const overWire = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
