@@ -81,18 +81,50 @@ describe('cluster weapons of a catalog unit in battle', () => {
     expect(applied).toMatchObject([{ location: 'left_torso', damage: 10 }]);
   });
 
-  // On the 20 column a 9 lands 16 slugs, a 7 lands 12 and a 2 lands 6: a roll
-  // of 7 counts as 9 at short range, and one of 4 as 2 beyond medium range.
+  // Cluster roll 7: nine rockets on the 15 column, twelve on the 20 column
+  // (Compute.java, clusterHitsTable). A Thunderbolt is one missile and does all
+  // its damage in one block (ThunderBoltWeaponHandler.java, usesClusterTable).
+  // It keeps it inside its minimum range of 5 under the Core Rules, MegaMek's
+  // default (CoreRulesWeapons.java:193-198); only Total Warfare halves it.
   it.each([
-    [6, SEVEN, [5, 5, 5, 1]],
-    [12, SEVEN, [5, 5, 2]],
-    [18, [1, 3], [5, 1]],
+    ['Anubis ABS-3R', 'Rocket Launcher 15', 3, SEVEN, [5, 4]],
+    ['Archer ARC-6W', 'Rocket Launcher 20', 3, SEVEN, [5, 5, 2]],
+    ['Avalanche AVL-1OB', 'Thunderbolt 5', 6, [], [5]],
+    ['Axman AXM-6X', 'Thunderbolt 15', 6, [], [15]],
+    ['Axman AXM-6X', 'Thunderbolt 15', 3, [], [15]],
+    ['Thunder Hawk TDK-7Z', 'Thunderbolt 20', 6, [], [20]],
   ])(
-    'shifts a Hyper-Assault Gauss rifle by its range at %i hexes',
-    (distance, cluster, groups) => {
-      const { shot, applied } = shoot('Balius A', 'HAG/20', distance, cluster);
+    'lands the damage of %s firing a %s at %i hexes',
+    (unit, weapon, distance, cluster, groups) => {
+      const { shot, applied, spent } = shoot(unit, weapon, distance, cluster);
+      expect(shot.hit).toBe(true);
       expect(applied.map((hit) => hit.damage)).toEqual(groups);
       expect(shot.damage).toBe(groups.reduce((sum, n) => sum + n, 0));
+      expect(spent).toBe(1);
+    },
+  );
+
+  // A roll of 7 counts as 9 at short range (up to 8 hexes) and as 7 up to 16;
+  // beyond that a 4 counts as 2 (HAGWeaponHandler.java, calcHits). Slugs for a
+  // 9, a 7 and a 2: HAG/20 16, 12, 6; HAG/30 24, 18, 10; HAG/40 32, 24, 12.
+  it.each([
+    ['Balius A', 'HAG/20', 6, SEVEN, [5, 5, 5, 1]],
+    ['Balius A', 'HAG/20', 12, SEVEN, [5, 5, 2]],
+    ['Balius A', 'HAG/20', 18, [1, 3], [5, 1]],
+    ['Gladiator P', 'HAG/30', 6, SEVEN, [5, 5, 5, 5, 4]],
+    ['Gladiator P', 'HAG/30', 12, SEVEN, [5, 5, 5, 3]],
+    ['Gladiator P', 'HAG/30', 18, [1, 3], [5, 5]],
+    ['Cygnus 2', 'HAG/40', 6, SEVEN, [5, 5, 5, 5, 5, 5, 2]],
+    ['Cygnus 2', 'HAG/40', 12, SEVEN, [5, 5, 5, 5, 4]],
+    ['Cygnus 2', 'HAG/40', 18, [1, 3], [5, 5, 2]],
+  ])(
+    'shifts the %s %s cluster roll by its range at %i hexes',
+    (unit, weapon, distance, cluster, groups) => {
+      const { shot, applied, spent } = shoot(unit, weapon, distance, cluster);
+      expect(shot.hit).toBe(true);
+      expect(applied.map((hit) => hit.damage)).toEqual(groups);
+      expect(shot.damage).toBe(groups.reduce((sum, n) => sum + n, 0));
+      expect(spent).toBe(1);
     },
   );
 

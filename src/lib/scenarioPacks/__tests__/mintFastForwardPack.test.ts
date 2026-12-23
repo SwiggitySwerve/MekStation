@@ -445,8 +445,8 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
   // whether a boundary falls inside one depends on their order: before T1,
   // damage from different battles piled onto shared session keys and made
   // a few large tickets, which a fixed "raise the longest job one slot"
-  // happened to split; with honest 0.5-2.5h tickets this seed's day ended
-  // exactly on a ticket boundary (8.0h). So the fixture now tries the
+  // happened to split; with honest tickets of an hour or two a day can end
+  // exactly on a ticket boundary. So the fixture now tries the
   // RepairBay Move Up control (the public action repair-bay.tsx:54 calls)
   // on each movable job, longest first, and keeps the first order a dry
   // run of the real `repairProgressProcessor` shows leaving a ticket
@@ -668,7 +668,6 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   it('drains every battle outcome from a pilot vault that starts unloaded, whatever ran before', async () => {
     usePilotStore.setState({ pilots: [], vaultLoaded: false, error: null });
 
-    // Keep the original eight-team run as the isolated drain control.
     const { afterDrain, captured } = await fightAndDrainMaintenanceFixture(8);
 
     expect(captured.length).toBeGreaterThan(0);
