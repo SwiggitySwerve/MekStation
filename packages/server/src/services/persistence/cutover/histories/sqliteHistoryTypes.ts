@@ -70,7 +70,7 @@ export enum SqliteHistoryIssueCode {
   RecordDigestMismatch = 'record-digest-mismatch',
   SequenceInvalid = 'sequence-invalid',
   ReplayRefused = 'replay-refused',
-  CommandReplayFailed = 'command-replay-failed',
+  CommandRecordInvalid = 'command-record-invalid',
   OutcomeUnderivable = 'outcome-underivable',
   SettlementMismatch = 'settlement-mismatch',
   DeploymentMismatch = 'deployment-mismatch',
