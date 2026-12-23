@@ -55,13 +55,14 @@ A schema keyword that `schema.ts` does not know is an error. Against Python's
 
 The Python result stays, because the committed files hold it.
 
-| Fact          | Here                                             | In the app                                                                                      |
-| ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Era of a year | `eraOfYear` in `tables.ts`                       | `mapEraFromYear` in `src/services/conversion/MTFParser.mapping.ts`, `src/types/temporal/Era.ts` |
-| Unit id       | `unitId` in `tables.ts`                          | `generateUnitId` in the same file                                                               |
-| Equipment id  | `equipmentId` in `tables.ts`                     | `normalizeEquipmentId` in the same file                                                         |
-| Weapon quirks | `appendWeaponQuirk`: an invalid line is an error | `src/utils/serialization/weaponQuirkParsing.ts` drops it                                        |
-| BLK blocks    | `parseBlkTags`: text                             | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                 |
+| Fact            | Here                                                         | In the app                                                                                      |
+| --------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Era of a year   | `eraOfYear` in `tables.ts`                                   | `mapEraFromYear` in `src/services/conversion/MTFParser.mapping.ts`, `src/types/temporal/Era.ts` |
+| Unit id         | `unitId` in `tables.ts`                                      | `generateUnitId` in the same file                                                               |
+| Equipment id    | `equipmentId` in `tables.ts`                                 | `normalizeEquipmentId` in the same file                                                         |
+| Weapon quirks   | `appendWeaponQuirk`: an invalid line is an error             | `src/utils/serialization/weaponQuirkParsing.ts` drops it                                        |
+| BLK blocks      | `parseBlkTags`: text                                         | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                 |
+| Infantry motion | `infantryMotion` in `families/infantry/motion.ts`: no `foot` | `lookupDeclaredInfantryMotion` in `src/utils/construction/infantry/infantryMotionFacts.ts`      |
 
 ## Porting a family
 
@@ -107,7 +108,7 @@ Rules that save time:
 | `blk_capital_converter.py`, `blk_capital_tables.py`                                                             | `families/capital.ts`                                                           |
 | `blk_vehicle_*.py`, `combat_vehicle_engine.py`                                                                  | `families/vehicle.ts` or a folder                                               |
 | `blk_aerospace_*.py`, `blk_small_craft_armor_weight.py`                                                         | `families/aerospace.ts` or a folder                                             |
-| `blk_infantry_*.py`                                                                                             | `families/infantry.ts` or a folder                                              |
+| `blk_infantry_*.py`                                                                                             | `families/infantry/`                                                            |
 | `mtf_converter.py`, `mtf_parser*.py`, `mtf_source_equipment.py`, `mtf_serialized_models.py`, `enum_mapping*.py` | `families/battlemech/`                                                          |
 
 Not carried over:
@@ -178,6 +179,7 @@ differences today.
 | `test_mixed_tech_sides.py` (22)                                                                                 | `blk-fields.test.ts`; the MTF cases go with BattleMechs                                                                                                |
 | `test_weapon_quirk_conversion.py` (6)                                                                           | `blk-fields.test.ts`, `protomech.test.ts`, `schema.test.ts`; other families with their family                                                          |
 | `test_unit_index.py` (35)                                                                                       | `catalog.test.ts`, `schema.test.ts`; the cases about options of the dropped index command have no counterpart, and the MTF index goes with BattleMechs |
+| `test_blk_infantry.py` (12)                                                                                     | `infantry.test.ts`, also the infantry cases of the Mixed chassis, Mixed sides and quirk tests                                                          |
 | `test_strict_family_export.py` (3), `test_export_vehicle_aero_json.py` (6)                                      | `catalog.test.ts`; the Windows drive cases tested Python path handling                                                                                 |
 | `test_technology_advancements_schema.py` (3), `test_patchwork_tech_base_schema.py` (6)                          | `schema.test.ts`                                                                                                                                       |
 | every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                      |

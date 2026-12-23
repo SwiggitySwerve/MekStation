@@ -1,9 +1,10 @@
 /** Every ported unit family. A new family needs its own file and one line here. */
 import type { Family } from '../catalog';
 
+import { infantryFamily } from './infantry';
 import { protomechFamily } from './protomech';
 
-export const FAMILIES: readonly Family[] = [protomechFamily];
+export const FAMILIES: readonly Family[] = [infantryFamily, protomechFamily];
 
 /** One family by its catalog name, or every family for `all`. */
 export function findFamilies(name: string): readonly Family[] {
