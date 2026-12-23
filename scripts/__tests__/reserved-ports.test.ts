@@ -123,7 +123,7 @@ const GUARDED: Record<string, RegExp> = {
   'scripts/server/validate-multiplayer-dev-socket.mjs':
     /assertPortNotReserved\(/,
   'scripts/server/validate-multiplayer-packaged-socket.mjs':
-    /avoidReservedPort\(3700[\s\S]*assertPortNotReserved\(/,
+    /avoidReservedPort\(4200[\s\S]*assertPortNotReserved\(/,
   'e2e/campaign-two-device-drive.spec.ts':
     /assertPortNotReserved\(\s*process\.env\.MEKSTATION_E2E_SECOND_PORT/,
   'e2e/helpers/campaignJournalTwoProcess.ts':
