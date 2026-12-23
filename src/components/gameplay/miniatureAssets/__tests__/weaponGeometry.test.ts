@@ -7,45 +7,25 @@ import type { IFrame } from '../../miniatureHierarchy/frames';
 import type { IMiniatureSurface } from '../format';
 import type { IMiniatureAsset, IMountBodyFiles } from '../pack';
 
-import { encodeMiniature } from '../../../../../scripts/miniatures/encode';
-import * as scriptGeometry from '../../../../../scripts/miniatures/mounts/geometry';
-import * as scriptWeapons from '../../../../../scripts/miniatures/mounts/weapons';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
+import { encodeMiniature } from '../encode';
 import { createModelLoader } from '../load';
 import { assetUrl, mountPartPath } from '../pack';
 import { encodePieceLibrary } from '../pieceLibrary';
 import { merge, surfaceDigest } from '../surfaces';
 import {
-  LEVELS,
   MountLevel,
-  SCULPT_DETAIL,
   sculpt,
   surfaces,
-  transform,
   transformByFrame,
 } from '../weaponGeometry';
-import {
-  isModuleStyle,
-  MODULE_REVISION,
-  MODULE_STYLES,
-  sculptModule,
-} from '../weapons';
+import { MODULE_STYLES, sculptModule } from '../weapons';
 
 describe('weaponGeometry single-owner exports and transformByFrame', () => {
-  it('re-exports identical functions from scripts/miniatures/mounts/geometry and mounts/weapons (Invariant 1)', () => {
-    expect(scriptGeometry.sculpt).toBe(sculpt);
-    expect(scriptGeometry.surfaces).toBe(surfaces);
-    expect(scriptGeometry.transform).toBe(transform);
-    expect(scriptGeometry.MountLevel).toBe(MountLevel);
-    expect(scriptGeometry.LEVELS).toBe(LEVELS);
-    expect(scriptGeometry.SCULPT_DETAIL).toBe(SCULPT_DETAIL);
-    expect(scriptWeapons.MODULE_STYLES).toBe(MODULE_STYLES);
-    expect(scriptWeapons.MODULE_REVISION).toBe(MODULE_REVISION);
-    expect(scriptWeapons.isModuleStyle).toBe(isModuleStyle);
-    expect(scriptWeapons.sculptModule).toBe(sculptModule);
+  it('has 122 module styles', () => {
     expect(MODULE_STYLES.length).toBe(122);
   });
 
