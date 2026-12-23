@@ -15,6 +15,7 @@ import {
   appendMeleeSpecialist,
   appendTMM,
   appendTargetEvasion,
+  appendTargetTerrain,
   jumpJetTargetObjectIsAutomaticSuccess,
 } from './toHitValidationCommon';
 
@@ -94,6 +95,7 @@ export function calculateJumpJetAttackToHit(
     }),
   );
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);

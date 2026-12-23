@@ -82,6 +82,28 @@ export function appendTMM(
   });
 }
 
+/**
+ * The target's hex, and -2 against a target that is bogged down
+ * (Compute.java:3184-3337, 48fcb2f64). A Death from Above and brushing off
+ * infantry ignore both.
+ */
+export function appendTargetTerrain(
+  modifiers: IPhysicalModifier[],
+  { terrainContext }: IPhysicalAttackInput,
+): void {
+  const terrain = terrainContext?.targetTerrainModifier ?? 0;
+  if (terrain !== 0) {
+    modifiers.push({
+      name: 'Target terrain',
+      value: terrain,
+      source: 'terrain',
+    });
+  }
+  if (terrainContext?.targetStuck) {
+    modifiers.push({ name: 'Target stuck', value: -2, source: 'terrain' });
+  }
+}
+
 export function appendTargetEvasion(
   modifiers: IPhysicalModifier[],
   input: IPhysicalAttackInput,

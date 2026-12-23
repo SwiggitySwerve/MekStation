@@ -412,6 +412,5 @@ function buildPilotEnvironmentFields(
     targetIlluminated: context.targetIlluminated,
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,
-    terrainContext: context.terrainContext,
   };
 }

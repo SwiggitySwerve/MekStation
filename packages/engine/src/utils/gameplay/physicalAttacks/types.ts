@@ -232,6 +232,10 @@ export interface IPhysicalAttackTerrainContext {
   readonly targetInBuilding: boolean;
   readonly attackerBuildingId?: string;
   readonly targetBuildingId?: string;
+  /** What the target's hex adds: woods, smoke, or a shared building. */
+  readonly targetTerrainModifier?: number;
+  /** The target is bogged down. */
+  readonly targetStuck?: boolean;
 }
 
 export interface IPhysicalToHitResult {

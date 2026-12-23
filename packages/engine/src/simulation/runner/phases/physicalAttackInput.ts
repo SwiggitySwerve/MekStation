@@ -17,6 +17,7 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
+import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import {
   calculateAttackerMovementModifier,
   calculateTMM,
@@ -223,6 +224,7 @@ export function buildPhysicalAttackInput(options: {
       pilotAbilities: unit.abilities,
       unitQuirks: unit.unitQuirks,
       elevationDifference,
+      terrainContext: grid && buildPhysicalTerrainContext(unit, target, grid),
     },
     effectiveLimb,
     targetHasINarcPods,

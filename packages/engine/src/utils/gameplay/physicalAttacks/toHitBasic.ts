@@ -35,6 +35,7 @@ import {
   appendMeleeSpecialist,
   appendTMM,
   appendTargetEvasion,
+  appendTargetTerrain,
   appendZweihanderOffArmActuatorModifiers,
   gunEmplacementAutomaticSuccess,
   hasPlaytest3Rule,
@@ -101,6 +102,7 @@ export function calculatePunchToHit(
 
   // Per task 4.3: target movement modifier (TMM) applies to punch to-hit.
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
@@ -170,6 +172,7 @@ export function calculateKickToHit(
 
   // Per task 5.3: target movement modifier (TMM) applies to kick to-hit.
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
@@ -219,6 +222,7 @@ export function calculateChargeToHit(
 
   // Per task 4.3 / 5.3 analog: charge also respects target TMM.
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
@@ -299,6 +303,7 @@ export function calculatePushToHit(
   const modifiers: IPhysicalModifier[] = [];
 
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
@@ -366,6 +371,7 @@ export function calculateTripToHit(
   }
 
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);

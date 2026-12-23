@@ -33,6 +33,7 @@ import {
   appendMeleeSpecialist,
   appendTMM,
   appendTargetEvasion,
+  appendTargetTerrain,
   appendZweihanderOffArmActuatorModifiers,
   attackerHasActiveTsm,
   attackerIsMekForGrapple,
@@ -153,6 +154,7 @@ export function calculateGrappleToHit(
   );
 
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
@@ -225,6 +227,7 @@ export function calculateBreakGrappleToHit(
   );
 
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
@@ -293,6 +296,7 @@ export function calculateMeleeWeaponToHit(
   ];
 
   appendTMM(modifiers, input.targetMovementModifier);
+  appendTargetTerrain(modifiers, input);
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
