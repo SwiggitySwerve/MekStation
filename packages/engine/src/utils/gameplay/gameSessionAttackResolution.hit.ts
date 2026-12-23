@@ -15,8 +15,9 @@ import {
   weaponClusterModifier,
 } from './clusterWeapons';
 import { resolveDamage as resolveDamagePipeline } from './damage';
+import { plasmaCannonDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
-import { type D6Roller, type DiceRoller } from './diceTypes';
+import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import {
@@ -104,6 +105,23 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     ...input.weaponData,
     damage: weaponDamage,
   };
+  const plasmaGroups = plasmaCannonDamageGroups(
+    { id: input.weaponId, name: input.weaponName },
+    input.targetState,
+    d6RollerFromDice(input.diceRoller),
+  );
+  if (plasmaGroups) {
+    const damage = plasmaGroups.reduce((sum, group) => sum + group, 0);
+    return {
+      session: currentSession,
+      prepared: {
+        weaponData: { ...resolvedWeaponData, damage },
+        damageGroups: plasmaGroups,
+        isClusterRack: false,
+        isIndirectFire: false,
+      },
+    };
+  }
   const guidance = input.weaponData.guidance;
   const isIndirectFire = isExplicitIndirectWeapon(
     input.payload,

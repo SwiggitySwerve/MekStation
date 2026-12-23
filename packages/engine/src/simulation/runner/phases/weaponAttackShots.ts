@@ -10,6 +10,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { plasmaCannonDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
@@ -258,7 +259,13 @@ export function runWeaponAttackShots(options: {
   // A burst puts each hit on its own location and spends a round for each. A
   // cluster shot spends one round and splits into groups. No weapon does both.
   const isBurst = shotsFired > 1;
-  const { damageGroups = [resolvedShot.weapon.damage] } = resolvedShot;
+  const {
+    damageGroups = plasmaCannonDamageGroups(
+      baseWeapon,
+      targetBefore,
+      d6Roller,
+    ) ?? [resolvedShot.weapon.damage],
+  } = resolvedShot;
   const hitDamages = isBurst
     ? Array.from(
         {
