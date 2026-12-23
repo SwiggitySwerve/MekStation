@@ -23,20 +23,25 @@ function penalizes({ precipitation, wind }: IPilotingWeather): boolean {
 }
 
 /**
- * Each unit knows the weather that changes its rolls. Returns the same units
- * when nothing does, so those battles keep the state they had.
+ * Each unit knows the weather that changes its rolls and the gravity that
+ * changes its MP. Returns the same units when nothing does, so those battles
+ * keep the state they had.
  */
-export function withPilotingWeather(
+export function withBattleConditions(
   units: Record<string, IUnitGameState>,
   conditions: IEnvironmentalConditions | undefined,
 ): Record<string, IUnitGameState> {
-  if (!conditions || !penalizes(conditions)) return units;
-  const { precipitation, wind } = conditions;
+  if (!conditions) return units;
+  const { gravity, precipitation, wind } = conditions;
+  const facts = {
+    ...(penalizes(conditions)
+      ? { pilotingWeather: { precipitation, wind } }
+      : {}),
+    ...(gravity !== 1 ? { gravity } : {}),
+  };
+  if (Object.keys(facts).length === 0) return units;
   return Object.fromEntries(
-    Object.entries(units).map(([id, unit]) => [
-      id,
-      { ...unit, pilotingWeather: { precipitation, wind } },
-    ]),
+    Object.entries(units).map(([id, unit]) => [id, { ...unit, ...facts }]),
   );
 }
 

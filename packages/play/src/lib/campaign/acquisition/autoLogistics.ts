@@ -1,48 +1,122 @@
 /**
- * Auto-Logistics Scanner
- *
- * Scans units for needed parts and auto-queues acquisition requests.
- *
- * @stub This is a stub implementation. Full functionality requires Plan 3 (Repair System)
- * to provide parts inventory and unit maintenance state.
- *
- * Deferred(plan-3-parts-scanning): wire to repair-system parts inventory once Plan 3 lands.
- * Unblocking dependencies (must exist before this stub becomes a real implementation):
- *   1. `IRepairJob.requiredParts: IPartId[]` — exposed by the repair store/service.
- *   2. `IPartsInventory` snapshot reachable from `ICampaign` (per-warehouse counts).
- *   3. `IPartCatalog.stockTargetPercent` — target stocking ratio per part type.
- * When those land, replace the stub body with: walk `campaign.forces` → collect open
- * repair jobs → diff `requiredParts` against `IPartsInventory` → emit
- * `IAcquisitionRequest` for the gap, deduped against `campaign.shoppingList`.
+ * Stores that restock themselves. Every Monday, with the option on, the
+ * campaign orders the parts its open repairs lack and tops its spare armor and
+ * ammunition up to a share of what its units carry. MekHQ e7adc2c6f does this
+ * on Mondays (CampaignNewDayManager.java:540-552) and keeps 100% of armor and
+ * ammunition (CampaignOption.java, AUTO_LOGISTICS_ARMOR and _AMMUNITION).
  */
-
-import type { IAcquisitionRequest } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-/**
- * Scans units for needed parts and generates acquisition requests.
- *
- * @stub This is a stub implementation. Full functionality requires Plan 3 (Repair System)
- * to provide parts inventory and unit maintenance state.
- *
- * Deferred(plan-3-parts-scanning): see file-level comment for the unblock checklist.
- * Returns `[]` until the repair-system inventory + parts catalog are wired up.
- *
- * @param campaign - Campaign to scan
- * @param options - Auto-logistics options (stock target, etc.)
- * @returns Array of acquisition requests (empty until Plan 3)
- */
-export function scanForNeededParts(
-  campaign: ICampaign,
-  options?: {
-    stockTargetPercent?: number;
-    skipQueuedParts?: boolean;
-  },
-): IAcquisitionRequest[] {
-  // Stub: Return empty array until Plan 3 provides parts data
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { getAllUnits } from '@/types/campaign/Campaign';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
-  void campaign;
+import {
+  DayPhase,
+  isMonday,
+  type IDayEvent,
+  type IDayProcessor,
+} from '../dayPipeline';
+import { partIdFor } from '../partIdentity';
+import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
+import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
+import { orderedPartPrice } from '../repair/supplyPrice';
+import {
+  addRequest,
+  createAcquisitionRequest,
+  normalizeShoppingList,
+} from './shoppingList';
 
-  void options;
-  return [];
+/** The spare armor and ammunition the campaign wants to keep in stores. */
+function stockLevels(campaign: ICampaign): readonly IPartNeed[] {
+  const share = (campaign.options.restockLevelPercent ?? 100) / 100;
+  return getAllUnits(campaign).flatMap((unitId) => {
+    const full = campaign.unitMaxStates?.[unitId];
+    if (!full) return [];
+    const armor = Object.values(full.maxArmorPerLocation);
+    return [
+      {
+        partId: partIdFor('standard-armor-pt'),
+        partName: 'Armor Points',
+        quantity: Math.ceil(share * armor.reduce((sum, one) => sum + one, 0)),
+        isConsumable: false,
+      },
+      ...Object.entries(full.maxAmmoPerBin).map(([bin, rounds]) => ({
+        partId: partIdFor(`ammo-${bin}`),
+        partName: `Ammo Rounds (${bin})`,
+        quantity: Math.ceil(share * rounds),
+        isConsumable: true,
+      })),
+    ].filter(({ quantity }) => quantity > 0);
+  });
 }
+
+export const restockProcessor: IDayProcessor = {
+  id: 'restock',
+  phase: DayPhase.EVENTS,
+  displayName: 'Restock Stores',
+
+  process(campaign, date) {
+    if (!campaign.options.restockParts || !isMonday(date))
+      return { events: [], campaign };
+    let finances = campaign.finances;
+    let shoppingList = normalizeShoppingList(
+      campaign.shoppingList,
+      date,
+      campaign.partsInventory,
+    ) ?? { items: [] };
+    const events: IDayEvent[] = [];
+    for (const need of partsNeeded(
+      campaign.repairQueue,
+      campaign.partsInventory,
+      shoppingList,
+      stockLevels(campaign),
+    )) {
+      // The same day run again finds its own order and does not pay twice.
+      const id = `req-restock-${date.toISOString().slice(0, 10)}-${need.partId}`;
+      if (shoppingList.items.some((order) => order.id === id)) continue;
+      const price = orderedPartPrice(
+        campaign.options,
+        need.partId,
+        need.quantity,
+      );
+      const refusal = orderPriceRefusal({ finances }, price);
+      const what = `${need.quantity} ${need.partName}`;
+      if (refusal) {
+        events.push({
+          type: 'restock',
+          description: `Could not restock ${what}. ${refusal}`,
+          severity: 'warning',
+        });
+        continue;
+      }
+      finances = payForOrder(
+        { finances, currentDate: date },
+        {
+          orderId: id,
+          price,
+          type: TransactionType.PartPurchase,
+          description: `Restocked ${what}`,
+        },
+      );
+      shoppingList = addRequest(shoppingList, {
+        ...createAcquisitionRequest({
+          ...need,
+          // The rating the order form starts with; parts have no other owner.
+          availability: AvailabilityRating.D,
+          ...(price > 0 ? { price } : {}),
+        }),
+        id,
+      });
+      events.push({
+        type: 'restock',
+        description: `Ordered ${what} for stores`,
+        severity: 'info',
+        data: { requestId: id, price },
+      });
+    }
+    return events.length === 0
+      ? { events, campaign }
+      : { events, campaign: { ...campaign, finances, shoppingList } };
+  },
+};

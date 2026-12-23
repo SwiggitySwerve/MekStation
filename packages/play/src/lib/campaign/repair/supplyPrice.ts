@@ -60,6 +60,16 @@ export function supplyPrice(
     : 0;
 }
 
+/** What the campaign pays for `quantity` of a part ordered for stores. */
+export function orderedPartPrice(
+  options: ICampaignOptions,
+  part: string,
+  quantity: number,
+): number {
+  const partId = partIdFor(part);
+  return supplyPrice(options, supplyKindOf(partId), partId, quantity);
+}
+
 /** Whole C-bills for a refit, from the fixed estimate of its order. */
 export function refitPrice(
   options: ICampaignOptions,

@@ -242,13 +242,15 @@ it('VDNI rolls neural feedback on internal structure damage and wounds on 8+', (
     roller,
   );
 
-  expect(neuralFeedbackPilotDamage).toMatchObject({
-    source: 'neural_feedback',
-    woundsInflicted: 1,
-    totalWounds: 1,
-    consciousnessCheckRequired: true,
-    conscious: true,
-  });
+  expect(neuralFeedbackPilotDamage).toMatchObject([
+    {
+      source: 'neural_feedback',
+      woundsInflicted: 1,
+      totalWounds: 1,
+      consciousnessCheckRequired: true,
+      conscious: true,
+    },
+  ]);
   expect(after.pilotWounds).toBe(1);
   expect(after.pilotConscious).toBe(true);
 });
@@ -274,11 +276,13 @@ it('BVDNI rolls neural feedback after a resolved critical hit and wounds on 8+',
   expect(
     criticalEvents?.some((event) => event.type === 'critical_hit_resolved'),
   ).toBe(true);
-  expect(neuralFeedbackPilotDamage).toMatchObject({
-    source: 'neural_feedback',
-    woundsInflicted: 1,
-    totalWounds: 1,
-  });
+  expect(neuralFeedbackPilotDamage).toMatchObject([
+    {
+      source: 'neural_feedback',
+      woundsInflicted: 1,
+      totalWounds: 1,
+    },
+  ]);
   expect(after.pilotWounds).toBe(1);
 });
 
@@ -296,6 +300,6 @@ it('does not infer VDNI neural feedback for Prototype DNI internal damage', () =
     roller,
   );
 
-  expect(neuralFeedbackPilotDamage).toBeUndefined();
+  expect(neuralFeedbackPilotDamage).toEqual([]);
   expect(after.pilotWounds).toBe(0);
 });

@@ -50,6 +50,11 @@ export interface ICampaignOptions {
   readonly payForSalaries: boolean;
   readonly payForAmmunition: boolean;
   readonly maintenanceCycleDays: number;
+  /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
+  readonly checkMaintenance?: boolean;
+  /** Days spent between solo missions cost pay, upkeep and loan repayment.
+   * Set when a solo campaign is created; absent in older ones, which stay free. */
+  readonly soloDailyCosts?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
@@ -88,9 +93,11 @@ export interface ICampaignOptions {
   readonly techLevel: number;
 
   readonly useAcquisitionSystem?: boolean;
-  readonly usePlanetaryModifiers?: boolean;
+  readonly planetAffectsParts?: boolean;
   readonly acquisitionTransitUnit?: 'day' | 'week' | 'month';
   readonly clanPartsPenalty?: boolean;
+  readonly restockParts?: boolean;
+  readonly restockLevelPercent?: number;
 
   readonly limitByYear: boolean;
   readonly allowClanEquipment: boolean;

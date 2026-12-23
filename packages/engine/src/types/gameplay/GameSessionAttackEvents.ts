@@ -172,6 +172,12 @@ export interface IAttackResolvedPayload {
    */
   readonly heat?: number;
   /**
+   * How often the attacker's weapon fired in this attack, on the first event
+   * of the attack. The fold adds them to `weaponsFiredThisTurn`. Written by the
+   * automatic runner; absent elsewhere and in older logs.
+   */
+  readonly shotsFired?: number;
+  /**
    * Firing arc used to select the hit-location table (per
    * `wire-firing-arc-resolution`). Exposed on the event so UI + replay
    * consumers can show "AC/20 hit rear CT" rather than assuming Front.

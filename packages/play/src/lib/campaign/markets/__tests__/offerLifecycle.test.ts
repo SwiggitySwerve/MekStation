@@ -61,7 +61,7 @@ describe('local offer recovery', () => {
             id: 'root',
             name: 'Root',
             subForceIds: [],
-            unitIds: ['owned'],
+            unitIds: ['bought-old-unit'],
             forceType: ForceRole.STANDARD,
             formationLevel: FormationLevel.LANCE,
             createdAt: '3025-01-01',
@@ -72,7 +72,7 @@ describe('local offer recovery', () => {
       unitMarket: [
         {
           id: 'old-unit',
-          unitId: 'owned',
+          unitId: 'locust-lct-1v',
           unitName: 'Owned',
           rarity: UnitMarketRarity.COMMON,
           marketType: UnitMarketType.OPEN,

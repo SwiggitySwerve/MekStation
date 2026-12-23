@@ -3,14 +3,13 @@ import {
   damageForProjectiles,
   isMissileClusterWeapon,
   isStreakLauncher,
-  lookupClusterHits,
   projectileDamageGroups,
   rollClusterParts,
   countClusterHits,
   missileRackSize,
   weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
-import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
+import { clusterRoundPellets } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -21,9 +20,7 @@ import {
   type IResolvedAMSInterception,
 } from './weaponAttackAMS';
 import {
-  lowProfileClusterModifier,
   missileClusterModifier,
-  pilotClusterModifier,
   type IMissileClusterModifierContext,
 } from './weaponAttackClusterModifiers';
 import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
@@ -59,14 +56,6 @@ function landedShot(
   };
 }
 
-function clusterSizeForLBX(weapon: IWeapon): number {
-  const match = weaponTypeText(weapon.id, weapon.name).match(/lb[\s-](\d+)-x/i);
-  if (match) {
-    return parseInt(match[1], 10);
-  }
-  return Math.max(1, Math.round(weapon.damage));
-}
-
 export function resolveClusterModeHit(options: {
   baseWeapon: IWeapon;
   shotWeapon: IWeapon;
@@ -79,14 +68,11 @@ export function resolveClusterModeHit(options: {
   if (!isClusterSlugMode(baseWeapon, selectedMode))
     return { weapon: shotWeapon };
 
-  const clusterRoll = d6Roller() + d6Roller();
-  const clusterModifier =
-    pilotClusterModifier(baseWeapon, clusterContext) +
-    lowProfileClusterModifier(clusterContext);
-  const projectileCount = lookupClusterHits(
-    clusterRoll + clusterModifier,
-    clusterSizeForLBX(baseWeapon),
-  );
+  const projectileCount = clusterRoundPellets({
+    weapon: baseWeapon,
+    d6Roller,
+    clusterContext,
+  });
 
   return {
     weapon: {
@@ -98,28 +84,6 @@ export function resolveClusterModeHit(options: {
     // which LBXHandler.java keeps).
     damageGroups: Array.from({ length: projectileCount }, () => 1),
   };
-}
-
-/**
- * Shots that hit when an Ultra, Rotary or rapid-fire autocannon hits: one shot
- * always lands, more roll on the cluster table (UltraWeaponHandler.java:92-111,
- * MegaMek's default; its two-roll Ultra rule is an option that is off).
- */
-export function rateOfFireHits(options: {
-  readonly weapon: IWeapon;
-  readonly shotsFired: number;
-  readonly d6Roller: () => number;
-  readonly clusterContext: IMissileClusterModifierContext;
-}): number {
-  const { clusterContext, d6Roller, shotsFired, weapon } = options;
-  if (shotsFired <= 1) return 1;
-  return lookupClusterHits(
-    d6Roller() +
-      d6Roller() +
-      pilotClusterModifier(weapon, clusterContext) +
-      lowProfileClusterModifier(clusterContext),
-    shotsFired,
-  );
 }
 
 function amsContextFromCluster(

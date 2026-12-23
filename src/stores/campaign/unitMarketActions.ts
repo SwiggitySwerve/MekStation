@@ -1,0 +1,175 @@
+/** Buying a unit from the market and selling one from the roster. */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { boughtUnitId } from '@/lib/campaign/markets/offerLifecycle';
+import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
+import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
+import {
+  sellUnitFromCampaign,
+  unitSaleRefusal,
+  unitSaleValue,
+  type IUnitSaleValue,
+} from '@/lib/campaign/markets/unitSale';
+import { unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import {
+  calculateMechCost,
+  type IMechCostUnit,
+} from '@/lib/unit-cost/mechCost';
+import { createEquipmentPriceLookup } from '@/lib/unit-cost/priceLookup';
+import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+
+import { campaignDayFor } from './campaignDayCommit';
+import { ensureCampaignUnitMaxStates } from './campaignUnitMaxStates';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from './useCampaignStore';
+
+export type UnitTradeResult =
+  | { readonly applied: true }
+  | { readonly applied: false; readonly reason: string };
+
+export type UnitSaleQuote =
+  | (IUnitSaleValue & {
+      readonly kind: 'price';
+      readonly newPrice: number;
+      /** Parts nobody knows a price for; the sale pays nothing for them. */
+      readonly unpriced: readonly string[];
+    })
+  | { readonly kind: 'refused'; readonly reason: string };
+
+const refuse = (reason: string) => ({ applied: false, reason }) as const;
+
+function log(event: 'purchase' | 'sale', id: string, message: string): void {
+  const store = getCampaignStore().getState();
+  const campaign = store.campaign;
+  if (!campaign) return;
+  store.appendActivityLogEntry({
+    id: `act-unit-${event}-${id}`,
+    campaignId: campaign.id,
+    category: 'acquisitions',
+    timestamp: new Date().toISOString(),
+    campaignDay: campaignDayFor(campaign),
+    message,
+    payload: { event: 'day-event', dayEventType: event, severity: 'info' },
+  });
+}
+
+/** Buy an offered unit. It joins the roster and the root force, paid once. */
+export async function buyUnit(offerId: string): Promise<UnitTradeResult> {
+  const { campaign, dayAdvanceInFlight, commitRosterEnrollment } =
+    getCampaignStore().getState();
+  if (!campaign) return refuse('No campaign loaded');
+  const offers = (campaign as ICampaignWithCommand).unitMarket ?? [];
+  const offer = offers.find(({ id }) => id === offerId);
+  const design = UNIT_MARKET_DESIGNS.find(({ id }) => id === offer?.unitId);
+  const bought = purchaseUnit(campaign, offerId, offers, dayAdvanceInFlight);
+  if (!bought.success || !bought.campaign || !design)
+    return refuse(bought.reason ?? 'This unit is no longer for sale.');
+  const unitId = boughtUnitId(offerId);
+  const result = await commitRosterEnrollment(
+    campaign,
+    {
+      unitId,
+      unitRef: design.id,
+      unitSource: 'canonical',
+      unitName: design.name,
+      chassisVariant: design.variant,
+      readiness: 'Ready',
+    },
+    bought.campaign,
+  );
+  if (!result.committed)
+    return refuse(result.reason ?? 'The campaign could not be saved.');
+  log('purchase', unitId, `Bought ${design.name}`);
+  // The server now stores the unit, so its armor and structure can be read.
+  await ensureCampaignUnitMaxStates(campaign.id);
+  return { applied: true };
+}
+
+function saleRefusal(unit: IRosterUnitProjection): string | undefined {
+  const { campaign, dayAdvanceInFlight, pendingBattleOutcomes } =
+    getCampaignStore().getState();
+  const roster = useCampaignRosterStore.getState();
+  if (!campaign || roster.campaignId !== campaign.id)
+    return 'No campaign loaded';
+  return unitSaleRefusal(campaign, unit.unitId, {
+    dayAdvanceInFlight,
+    deployedUnitIds: roster.getActiveMission()?.deployedUnitIds ?? [],
+    battlePending: pendingBattleOutcomes.length > 0,
+  });
+}
+
+/** What a unit sells for today, from the design the campaign stores for it. */
+export async function quoteUnitSale(unitId: string): Promise<UnitSaleQuote> {
+  const no = (reason: string) => ({ kind: 'refused', reason }) as const;
+  const unit = useCampaignRosterStore
+    .getState()
+    .units.find((one) => one.unitId === unitId);
+  if (!unit) return no('This unit is not on the roster.');
+  const refusal = saleRefusal(unit);
+  if (refusal) return no(refusal);
+  const id = getCampaignStore().getState().campaign!.id;
+  const assigned = await fetchAssignedDesign(id, unit);
+  if (assigned.kind !== 'bound')
+    return no('The design of this unit could not be read.');
+  const design = assigned.design as unknown as IMechCostUnit;
+  if (!design.gyro) return no("Only 'Mechs can be sold so far.");
+  const loader = getEquipmentLoader();
+  if (!loader.getIsLoaded()) await loader.loadOfficialEquipment();
+  if (!loader.getIsLoaded()) return no('The price list could not be read.');
+  const { total, unpriced } = calculateMechCost(
+    design,
+    createEquipmentPriceLookup([
+      ...loader.getAllWeapons(),
+      ...loader.getAllAmmunition(),
+      ...loader.getAllElectronics(),
+      ...loader.getAllMiscEquipment(),
+    ]),
+  );
+  const campaign = getCampaignStore().getState().campaign;
+  if (campaign?.id !== id) return no('No campaign loaded');
+  return {
+    kind: 'price',
+    newPrice: Math.round(total),
+    unpriced,
+    ...unitSaleValue(campaign, unitId, design, total),
+  };
+}
+
+/** Sell a unit at the quoted price. Its pilot stays without a unit. */
+export async function sellUnit(
+  unitId: string,
+  quotedPrice: number,
+): Promise<UnitTradeResult> {
+  const quote = await quoteUnitSale(unitId);
+  if (quote.kind === 'refused') return refuse(quote.reason);
+  if (quote.price !== quotedPrice)
+    return refuse('The price has changed. Look at it again.');
+  const { campaign, commitRosterChange } = getCampaignStore().getState();
+  const unit = useCampaignRosterStore
+    .getState()
+    .units.find((one) => one.unitId === unitId);
+  if (!campaign || !unit) return refuse('This unit is not on the roster.');
+  const refusal = saleRefusal(unit);
+  if (refusal) return refuse(refusal);
+  const result = await commitRosterChange(
+    campaign,
+    (roster) => {
+      if (!roster.units.some((one) => one.unitId === unitId)) return undefined;
+      const seated = roster.pilots.find(
+        (pilot) => pilot.assignedUnitId === unitId,
+      );
+      const free = seated ? unseatPilot(roster, seated.pilotId) : roster;
+      return {
+        units: free.units.filter((one) => one.unitId !== unitId),
+        pilots: free.pilots,
+      };
+    },
+    sellUnitFromCampaign(campaign, unit, quote.price),
+  );
+  if (!result.committed)
+    return refuse(result.reason ?? 'The campaign could not be saved.');
+  log('sale', unitId, `Sold ${unit.unitName}`);
+  return { applied: true };
+}

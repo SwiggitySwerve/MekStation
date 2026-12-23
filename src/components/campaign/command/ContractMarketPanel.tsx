@@ -3,7 +3,7 @@
  *
  * The Contract Market surface (CP2b — `add-campaign-command-ui`,
  * design D5). Renders the current contract-market offers — one card per
- * offer showing employer, pay, salvage rights, and duration — with
+ * offer showing employer, pay, salvage share, and duration — with
  * accept / decline actions per offer.
  *
  * The panel owns NO mutation: accept / decline are callbacks the page
@@ -19,6 +19,7 @@ import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { Badge } from '@/components/ui';
+import { contractSalvageShare } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 
 import { CommandEmpty } from './CommandStates';
@@ -63,7 +64,7 @@ interface OfferCardProps {
 }
 
 /**
- * One contract-market offer card — employer, pay, salvage rights, and
+ * One contract-market offer card — employer, pay, salvage share, and
  * duration, with accept / decline buttons.
  */
 export function OfferCard({
@@ -118,7 +119,7 @@ export function OfferCard({
             className="bg-sky-500/20 text-sky-400"
             data-testid={`offer-salvage-${offer.id}`}
           >
-            Salvage: {offer.salvageRights}
+            Salvage: {contractSalvageShare(offer)}
           </Badge>
           {inertReason && (
             <Badge

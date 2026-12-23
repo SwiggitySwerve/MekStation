@@ -45,6 +45,8 @@ export default function ForceDetailPage(): React.ReactElement {
   const assignUnit = useForceSelector((state) => state.assignUnit);
   const clearAssignment = useForceSelector((state) => state.clearAssignment);
   const swapAssignments = useForceSelector((state) => state.swapAssignments);
+  const cloneForce = useForceSelector((state) => state.cloneForce);
+  const promoteToLead = useForceSelector((state) => state.promoteToLead);
   const forceLoading = useForceSelector((state) => state.isLoading);
   const forceError = useForceSelector((state) => state.error);
   const clearForceError = useForceSelector((state) => state.clearError);
@@ -225,6 +227,39 @@ export default function ForceDetailPage(): React.ReactElement {
     [swapAssignments, forceId, loadForces, getForce, validateForce, showToast],
   );
 
+  const handleMakeLead = useCallback(
+    async (assignmentId: string) => {
+      await handleAssignmentResult(
+        () => promoteToLead(assignmentId),
+        () =>
+          refreshForceDetail({
+            forceId,
+            loadForces,
+            getForce,
+            validateForce,
+            setForce,
+            setValidation,
+          }),
+        showToast,
+        { success: 'Lead changed', error: 'Failed to make lead' },
+      );
+    },
+    [promoteToLead, forceId, loadForces, getForce, validateForce, showToast],
+  );
+
+  // The store's loading flag swaps the page out, so a second click has no
+  // button to land on.
+  const handleCopy = useCallback(async () => {
+    if (!force) return;
+    const copyId = await cloneForce(force.id, `${force.name} Copy`);
+    if (copyId) {
+      showToast({ message: 'Force copied', variant: 'success' });
+      await router.push(`/gameplay/forces/${copyId}`);
+    } else {
+      showToast({ message: 'Failed to copy force', variant: 'error' });
+    }
+  }, [cloneForce, force, router, showToast]);
+
   const handleDelete = useCallback(
     () =>
       deleteForceAndNavigate({
@@ -298,6 +333,7 @@ export default function ForceDetailPage(): React.ReactElement {
         <ForceHeaderActions
           onEdit={() => setIsEditModalOpen(true)}
           onDelete={() => setIsDeleteModalOpen(true)}
+          onCopy={handleCopy}
         />
       }
     >
@@ -314,6 +350,7 @@ export default function ForceDetailPage(): React.ReactElement {
         onSelectUnit={handleSelectUnit}
         onClearAssignment={handleClearAssignment}
         onSwapAssignments={handleSwapAssignments}
+        onMakeLead={handleMakeLead}
         onEditName={() => setIsEditModalOpen(true)}
       />
 

@@ -115,11 +115,11 @@ const cases: Case[] = [
     context: { movementTerrainProfile: 'infantry' },
   },
   {
-    name: 'night and optional rule context',
+    name: 'moonless night and optional rule context',
     grid: varied,
     context: {
       environmentalConditions: createEnvironmentalConditions({
-        light: 'night',
+        light: 'moonless',
       }),
       optionalRules: ['tacops_run_through_woods'],
       pilotAbilities: ['mountaineer'],

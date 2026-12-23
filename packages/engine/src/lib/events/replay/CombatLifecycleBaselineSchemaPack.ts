@@ -78,6 +78,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         })
         .optional(),
       units: z.array(gameUnitSchema),
+      directResolution: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),
@@ -270,7 +271,7 @@ export const COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaR
             schemaVersion: 1,
             schemaId:
               eventType === GameEventType.GameCreated
-                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1'
+                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1'
                 : `combat.${eventType}.v1`,
             parse: (payload: unknown) => schema.parse(payload),
           },

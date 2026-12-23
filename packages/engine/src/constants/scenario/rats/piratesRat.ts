@@ -16,6 +16,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 80,
       unitType: UnitTypeCategory.BattleMech,
       weight: 8,
+      introductionYear: 2665,
     },
     {
       sourceUnitId: 'marauder-mad-3r',
@@ -26,6 +27,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 75,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2819,
     },
     {
       sourceUnitId: 'warhammer-whm-6r',
@@ -36,6 +38,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 70,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2515,
     },
     {
       sourceUnitId: 'thunderbolt-tdr-5s',
@@ -46,6 +49,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 65,
       unitType: UnitTypeCategory.BattleMech,
       weight: 12,
+      introductionYear: 2505,
     },
     {
       sourceUnitId: 'wolverine-wvr-6r',
@@ -56,6 +60,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 55,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2575,
     },
     {
       sourceUnitId: 'shadow-hawk-shd-2h',
@@ -66,6 +71,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 55,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2550,
     },
     {
       sourceUnitId: 'phoenix-hawk-pxh-1',
@@ -76,6 +82,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 45,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2568,
     },
     {
       sourceUnitId: 'stinger-stg-3r',
@@ -86,6 +93,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 20,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2479,
     },
     {
       sourceUnitId: 'wasp-wsp-1a',
@@ -96,6 +104,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 20,
       unitType: UnitTypeCategory.BattleMech,
       weight: 18,
+      introductionYear: 2471,
     },
     {
       sourceUnitId: 'locust-lct-1v',
@@ -106,6 +115,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       tonnage: 20,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,
+      introductionYear: 2499,
     },
   ],
   totalWeight: 152,

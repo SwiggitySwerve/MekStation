@@ -42,7 +42,10 @@ import {
   planAuthoritativeAIMovement,
   type IAIMovementTurn,
 } from './aiMovementPlanning';
-import { diceRollerForResolvers } from './InteractiveSession.resolvers';
+import {
+  diceRollerForResolvers,
+  missingDiceRoller,
+} from './InteractiveSession.resolvers';
 
 function isGoProneMovementPayload(
   payload: IMovementDeclaredPayload | undefined,
@@ -228,6 +231,7 @@ function executeProneAIMovement(
       unitId,
       fromFacing: unit.facing,
       capability,
+      d6Roller: input.d6Roller ?? missingDiceRoller,
     });
     return lockMovement(session, unitId);
   }
@@ -399,6 +403,7 @@ export function executeAuthoritativeAIMovement(
       unitId,
       fromFacing: unit.facing,
       capability,
+      d6Roller: input.d6Roller ?? missingDiceRoller,
     });
   }
 

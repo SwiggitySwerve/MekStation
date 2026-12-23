@@ -67,6 +67,31 @@ export function applyPhaseChanged(
   };
 }
 
+/**
+ * A direct-resolution log names its phase only on each event. Keep the state on
+ * that phase, and zero the phase damage at the first event of a weapon,
+ * physical or heat phase, as `TWGameManager.resetEntityPhase` does at every
+ * phase (TWGameManager.java:1572-1573). The turn start zeroes the movement
+ * phase; the End phase keeps what the runner still holds.
+ */
+export function applyStampedPhase(
+  state: IGameState,
+  phase: GamePhase,
+): IGameState {
+  if (phase === state.phase) return state;
+  if (
+    phase !== GamePhase.WeaponAttack &&
+    phase !== GamePhase.PhysicalAttack &&
+    phase !== GamePhase.Heat
+  )
+    return { ...state, phase };
+  const units = { ...state.units };
+  for (const [unitId, unit] of Object.entries(units)) {
+    if (unit.damageThisPhase) units[unitId] = { ...unit, damageThisPhase: 0 };
+  }
+  return { ...state, phase, units };
+}
+
 export function applyTurnStarted(
   state: IGameState,
   event: IGameEvent,

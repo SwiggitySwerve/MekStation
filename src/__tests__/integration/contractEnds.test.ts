@@ -167,7 +167,9 @@ it('pays monthly, keeps running after a battle and settles once at its end', () 
   expect(
     useCampaignStore()
       .getState()
-      .activityLog.filter(({ message }) => message.includes('Raid for Davion'))
+      .activityLog.filter(({ message }) =>
+        /payment.*Raid for Davion|Raid for Davion.*payment/.test(message),
+      )
       .map(({ message }) => message.replace(/:.*/, ''))
       .sort(),
   ).toEqual([

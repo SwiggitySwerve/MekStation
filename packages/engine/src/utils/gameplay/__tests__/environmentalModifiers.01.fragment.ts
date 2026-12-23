@@ -11,8 +11,7 @@ import {
   calculateFogModifier,
   calculateBlowingSandModifier,
   calculateWindMissileModifier,
-  getWindJumpReduction,
-  scaleJumpDistance,
+  scaleMovementPoints,
   scaleFallDamage,
   getAtmosphereHeatModifier,
   getTemperatureHeatModifier,
@@ -113,17 +112,13 @@ describe('calculatePrecipitationModifier', () => {
     expect(calculatePrecipitationModifier('none')).toBeNull();
   });
 
-  it('should return +1 for light rain', () => {
-    const mod = calculatePrecipitationModifier('light_rain');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-    expect(mod!.source).toBe('environmental');
+  it('should return null for light rain, which troubles only infantry', () => {
+    expect(calculatePrecipitationModifier('light_rain')).toBeNull();
   });
 
-  it('should return +2 for heavy rain', () => {
+  it('should return +1 for heavy rain', () => {
     const mod = calculatePrecipitationModifier('heavy_rain');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(2);
+    expect(mod).toMatchObject({ value: 1, source: 'environmental' });
   });
 
   it('should return +1 for snow', () => {
@@ -139,20 +134,19 @@ describe('calculatePrecipitationModifier', () => {
 
 describe('calculateFogModifier', () => {
   it('should return null for no fog', () => {
-    expect(calculateFogModifier('none')).toBeNull();
+    expect(calculateFogModifier('none', true)).toBeNull();
   });
 
-  it('should return +1 for light fog', () => {
-    const mod = calculateFogModifier('light_fog');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-    expect(mod!.source).toBe('environmental');
+  it('should return null for light fog', () => {
+    expect(calculateFogModifier('light_fog', true)).toBeNull();
   });
 
-  it('should return +2 for heavy fog', () => {
-    const mod = calculateFogModifier('heavy_fog');
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(2);
+  it('should return +1 for heavy fog on energy weapons only', () => {
+    expect(calculateFogModifier('heavy_fog', true)).toMatchObject({
+      value: 1,
+      source: 'environmental',
+    });
+    expect(calculateFogModifier('heavy_fog', false)).toBeNull();
   });
 });
 
@@ -201,51 +195,37 @@ describe('calculateWindMissileModifier', () => {
   });
 });
 
-describe('getWindJumpReduction', () => {
-  it('should return 0 for no wind', () => {
-    expect(getWindJumpReduction('none')).toBe(0);
-  });
-
-  it('should return 0 for moderate wind', () => {
-    expect(getWindJumpReduction('moderate')).toBe(0);
-  });
-
-  it('should return 2 for strong wind', () => {
-    expect(getWindJumpReduction('strong')).toBe(2);
-  });
-});
-
 // =============================================================================
 // Gravity Effects
 // =============================================================================
 
-describe('scaleJumpDistance', () => {
-  it('should not change jump distance at 1.0g', () => {
-    expect(scaleJumpDistance(5, 1.0)).toBe(5);
+describe('scaleMovementPoints', () => {
+  it('should not change MP at 1.0g', () => {
+    expect(scaleMovementPoints(5, 1.0)).toBe(5);
   });
 
-  it('should increase jump distance at low gravity (0.5g)', () => {
-    expect(scaleJumpDistance(5, 0.5)).toBe(10);
+  it('should increase MP at low gravity (0.5g)', () => {
+    expect(scaleMovementPoints(5, 0.5)).toBe(10);
   });
 
-  it('should decrease jump distance at high gravity (2.0g)', () => {
-    expect(scaleJumpDistance(5, 2.0)).toBe(3);
+  it('should decrease MP at high gravity, a half rounding down', () => {
+    expect(scaleMovementPoints(5, 2.0)).toBe(2);
   });
 
   it('should round to nearest integer', () => {
-    expect(scaleJumpDistance(4, 0.3)).toBe(13);
+    expect(scaleMovementPoints(4, 0.3)).toBe(13);
   });
 
   it('should never go below 0', () => {
-    expect(scaleJumpDistance(0, 2.0)).toBe(0);
+    expect(scaleMovementPoints(0, 2.0)).toBe(0);
   });
 
   it('should handle zero gravity as standard (no change)', () => {
-    expect(scaleJumpDistance(5, 0)).toBe(5);
+    expect(scaleMovementPoints(5, 0)).toBe(5);
   });
 
   it('should handle negative gravity as standard (no change)', () => {
-    expect(scaleJumpDistance(5, -1)).toBe(5);
+    expect(scaleMovementPoints(5, -1)).toBe(5);
   });
 });
 

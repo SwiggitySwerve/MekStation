@@ -1,0 +1,84 @@
+/**
+ * The awards and battle records a pilot save has not confirmed yet, one
+ * localStorage entry per pilot. A save the browser cuts off (the page is left
+ * or reloaded right after a battle, the server is away) leaves its entry, and
+ * the next pilot list load puts it back and sends it again.
+ */
+
+import type { IPilot } from '@/types/pilot';
+
+type PilotRecords = Pick<IPilot, 'awards' | 'battleRecords'>;
+
+const PREFIX = 'mekstation:unsaved-pilot:';
+
+/** Calls `run` with localStorage; undefined where there is none or it refuses. */
+function withStorage<T>(run: (storage: Storage) => T): T | undefined {
+  try {
+    return typeof window === 'undefined' ? undefined : run(window.localStorage);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Keep what a save is about to send. The returned function drops it once the
+ * server has it, unless a later save (also from another tab) replaced it.
+ */
+export function keepUnsavedRecords(
+  id: string,
+  records: PilotRecords,
+): () => void {
+  const key = PREFIX + id;
+  const written = JSON.stringify(records);
+  withStorage((storage) => storage.setItem(key, written));
+  return () =>
+    withStorage((storage) => {
+      if (storage.getItem(key) === written) storage.removeItem(key);
+    });
+}
+
+/** The pilot with the kept records its server copy lacks; the same pilot when there are none. */
+function withUnsavedRecords(pilot: IPilot, kept: PilotRecords): IPilot {
+  const awards = [...(pilot.awards ?? [])];
+  for (const award of kept.awards ?? []) {
+    const at = awards.findIndex((held) => held.awardId === award.awardId);
+    if (at < 0) awards.push(award);
+    else if (awards[at].timesEarned < award.timesEarned) awards[at] = award;
+  }
+  const held = new Set(pilot.battleRecords?.map((record) => record.matchId));
+  const battleRecords = [
+    ...(pilot.battleRecords ?? []),
+    ...(kept.battleRecords ?? []).filter((record) => !held.has(record.matchId)),
+  ];
+  return { ...pilot, awards, battleRecords };
+}
+
+/**
+ * Put the kept records back into a fresh pilot list, skipping the pilots in
+ * `saving` (this page still holds and sends theirs). `restored` names the
+ * pilots to save again. The entry of a pilot who no longer exists is dropped.
+ */
+export function restoreUnsavedRecords(
+  pilots: readonly IPilot[],
+  saving: ReadonlySet<string>,
+): { readonly pilots: IPilot[]; readonly restored: readonly string[] } {
+  const kept = new Map<string, PilotRecords>();
+  withStorage((storage) => {
+    const known = new Set(pilots.map((pilot) => pilot.id));
+    for (const key of Object.keys(storage)) {
+      if (!key.startsWith(PREFIX)) continue;
+      const id = key.slice(PREFIX.length);
+      if (saving.has(id)) continue;
+      if (known.has(id)) {
+        kept.set(id, JSON.parse(storage.getItem(key) ?? '{}') as PilotRecords);
+      } else storage.removeItem(key);
+    }
+  });
+  return {
+    pilots: pilots.map((pilot) => {
+      const records = kept.get(pilot.id);
+      return records ? withUnsavedRecords(pilot, records) : pilot;
+    }),
+    restored: [...kept.keys()],
+  };
+}

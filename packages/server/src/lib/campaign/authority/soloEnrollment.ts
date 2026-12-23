@@ -226,8 +226,10 @@ export function buildSoloEnrollment(
     enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
-      // The Solo desk has no hiring.
+      // The Solo desk has no hiring and no unit market.
       personnelMarketStyle: PersonnelMarketStyle.DISABLED,
+      unitMarketMethod: 'none',
+      soloDailyCosts: true,
     },
     enrollment.campaignType,
   );

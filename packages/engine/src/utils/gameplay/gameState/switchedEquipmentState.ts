@@ -55,7 +55,7 @@ export function vibrobladeHeat(unit: Gear): number {
 
 /** PPCWeapon.java damage and heat of a charge (PPCHandler.java:105-107). */
 const CAPACITOR_DAMAGE = 5;
-const CAPACITOR_HEAT = 5;
+export const CAPACITOR_HEAT = 5;
 
 const isNamed = (entry: ICriticalSlotEntry, name: string): boolean =>
   entry.componentName
@@ -167,6 +167,17 @@ export function blueShieldActive(unit: Gear): boolean {
   );
 }
 
+/** Half of a PPC hit against an active Blue Shield, never less than 1. */
+export function damageThroughBlueShield(
+  damage: number,
+  weaponName: string,
+  shielded: boolean,
+): number {
+  return shielded && isPpcWeapon(weaponName)
+    ? Math.max(1, Math.floor(damage / 2))
+    : damage;
+}
+
 /**
  * What a PPC hit does: 5 more from a charge, then half against an active Blue
  * Shield, never less than 1 (PPCHandler.java:105-133).
@@ -179,9 +190,11 @@ export function ppcHitDamage(
 ): number {
   if (!isPpcWeapon(weaponName)) return damage;
   const full = damage + (charged ? CAPACITOR_DAMAGE : 0);
-  return target && blueShieldActive(target)
-    ? Math.max(1, Math.floor(full / 2))
-    : full;
+  return damageThroughBlueShield(
+    full,
+    weaponName,
+    target !== undefined && blueShieldActive(target),
+  );
 }
 
 function withoutCharge(entry: ICriticalSlotEntry): ICriticalSlotEntry {

@@ -1,9 +1,11 @@
 import {
   calculatePhysicalDamage,
+  isZweihanderPhysicalAttackType,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
+import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { IPhysicalAttackChoice, IPhysicalAttackOrder } from './IAIPlayer';
 import type { IAIUnitState } from './types';
@@ -28,25 +30,35 @@ const HIGHEST_ROLL = 12;
 /**
  * The attacks to try, in order. An order that is open to only some attacks
  * keeps them; otherwise `best`, then whichever of a kick and a punch it is
- * not, with the held weapons ahead of any that hits no harder.
+ * not, with the held weapons ahead of any that hits no harder. A Zweihander
+ * pilot may also swing with both hands, which comes ahead on the same terms.
  */
 export function openAttacks(
   best: PhysicalAttackType,
   { attackTypes, weapons = [] }: IPhysicalAttackChoice,
   attackerTonnage: number,
   pilotingSkill: number,
-): readonly PhysicalAttackType[] {
-  if (attackTypes) return attackTypes;
+  abilities: readonly string[] = [],
+): readonly IPhysicalAttackOrder[] {
+  const zweihander = hasSPA(abilities, 'zweihander');
+  const swings = (attackType: PhysicalAttackType): IPhysicalAttackOrder[] => [
+    ...(zweihander && isZweihanderPhysicalAttackType(attackType)
+      ? [{ attackType, twoHandedZweihander: true }]
+      : []),
+    { attackType },
+  ];
+  if (attackTypes) return attackTypes.flatMap(swings);
 
   const bare = [
     best,
     ...(['kick', 'punch'] as const).filter((attackType) => attackType !== best),
   ];
-  if (weapons.length === 0) return bare;
+  if (weapons.length === 0 && !zweihander) return bare.flatMap(swings);
 
-  const damage = (attackType: PhysicalAttackType) =>
+  const damage = (order: IPhysicalAttackOrder) =>
     calculatePhysicalDamage({
-      attackType,
+      ...order,
+      pilotAbilities: abilities,
       attackerTonnage,
       pilotingSkill,
       componentDamage: {
@@ -61,7 +73,9 @@ export function openAttacks(
         jumpJetsDestroyed: 0,
       },
     }).targetDamage;
-  return [...weapons, ...bare].sort((a, b) => damage(b) - damage(a));
+  return [...weapons, ...bare]
+    .flatMap(swings)
+    .sort((a, b) => damage(b) - damage(a));
 }
 
 /**
@@ -72,27 +86,30 @@ export function openAttacks(
 export function firstLegalAttack(
   preferred: IAIUnitState,
   targets: readonly IAIUnitState[],
-  attackTypes: readonly PhysicalAttackType[],
+  attacks: readonly IPhysicalAttackOrder[],
   toHitFor: IPhysicalAttackChoice['toHitFor'],
-): (IPhysicalAttackOrder & { readonly target: IAIUnitState }) | null {
-  if (!toHitFor) return { target: preferred, attackType: attackTypes[0] };
+): {
+  readonly order: IPhysicalAttackOrder;
+  readonly target: IAIUnitState;
+} | null {
+  if (!toHitFor) return { order: attacks[0], target: preferred };
 
   for (const target of [
     preferred,
     ...targets.filter((other) => other !== preferred),
   ]) {
-    for (const attackType of attackTypes) {
+    for (const attack of attacks) {
       let easiest = HIGHEST_ROLL + 1;
       let order: IPhysicalAttackOrder | undefined;
-      for (const limb of LIMBS[attackType] ?? [undefined]) {
-        const candidate = { attackType, ...(limb ? { limb } : {}) };
+      for (const limb of LIMBS[attack.attackType] ?? [undefined]) {
+        const candidate = { ...attack, ...(limb ? { limb } : {}) };
         const toHit = toHitFor(target.unitId, candidate);
         if (toHit !== null && toHit < easiest) {
           easiest = toHit;
           order = candidate;
         }
       }
-      if (order) return { ...order, target };
+      if (order) return { order, target };
     }
   }
   return null;
