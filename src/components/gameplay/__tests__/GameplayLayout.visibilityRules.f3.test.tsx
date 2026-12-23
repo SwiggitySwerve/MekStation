@@ -846,7 +846,7 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
         .getAllByTestId('event-row')
         .map((row) => row.textContent ?? '')
         .join('\n');
-      expect(dsRows).toMatch(/Heat \+3 \(total: 3\)/);
+      expect(dsRows).toMatch(/Heat \+3 from firing \(total: 3\)/);
       expect(dsRows).not.toMatch(/Heat \+8/);
       dsView.unmount();
     });
