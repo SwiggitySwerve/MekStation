@@ -34,3 +34,14 @@ export function resolveCatalogDamage(
   const missileCount = parseInt(idMatch[1], 10);
   return perMissile * missileCount;
 }
+
+/**
+ * The damage a catalog screen prints: the record's own value, or the weapon's
+ * size where the record says 0 because the handler computes it.
+ */
+export function displayCatalogDamage<T extends number | string>(
+  damage: T,
+  weaponId: string,
+): T | number {
+  return damage === 0 ? resolveCatalogDamage(0, weaponId) : damage;
+}

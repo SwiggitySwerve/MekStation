@@ -6,6 +6,7 @@ import Link from 'next/link';
 
 import { Badge, TechBaseBadge } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { displayCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
@@ -73,7 +74,9 @@ export function EquipmentGridView({
                 )}
                 {eq.damage !== undefined && (
                   <span>
-                    <span className="font-mono text-cyan-400">{eq.damage}</span>{' '}
+                    <span className="font-mono text-cyan-400">
+                      {displayCatalogDamage(eq.damage, eq.id)}
+                    </span>{' '}
                     dmg
                   </span>
                 )}
@@ -151,7 +154,9 @@ export function EquipmentListView({
                   <span className="font-mono">{eq.criticalSlots}sl</span>
                 )}
                 {eq.damage !== undefined && (
-                  <span className="font-mono text-cyan-500">{eq.damage}d</span>
+                  <span className="font-mono text-cyan-500">
+                    {displayCatalogDamage(eq.damage, eq.id)}d
+                  </span>
                 )}
                 {eq.heat !== undefined && (
                   <span className="text-accent font-mono">{eq.heat}h</span>
@@ -285,7 +290,7 @@ export function EquipmentTableView({
                     {eq.criticalSlots ?? '-'}
                   </td>
                   <td className="px-3 py-2 text-right font-mono text-cyan-400">
-                    {eq.damage ?? '-'}
+                    {displayCatalogDamage(eq.damage ?? '-', eq.id)}
                   </td>
                   <td className="text-accent px-3 py-2 text-right font-mono">
                     {eq.heat ?? '-'}

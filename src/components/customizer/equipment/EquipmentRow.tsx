@@ -7,6 +7,7 @@
 import React, { memo, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { displayCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { IEquipmentItem, IWeapon } from '@/types/equipment';
 import { getCategoryColorsLegacy } from '@/utils/colors/equipmentColors';
@@ -70,7 +71,7 @@ function formatDamage(weapon: IWeapon | null): string {
   }
 
   if (weapon.damage !== undefined && weapon.damage !== null) {
-    return String(weapon.damage);
+    return String(displayCatalogDamage(weapon.damage, weapon.id));
   }
   return '-';
 }
