@@ -111,7 +111,8 @@ Take an item off when it is built. Add one when you leave something undone.
 - **RISC laser pulse module.** Its laser has no pulse mode, so only a critical hit on the module matters (it takes the laser with it). It needs a `Pulse` fire mode on the linked laser: 2 easier to hit, 2 more heat, and the module blows up on an attack roll of 2 (`LaserWeapon.java`, `PulseLaserWeaponHandler.java`).
 - **Missile and ECM choices.** The player cannot choose which ammunition an MML fires indirectly, iATMs have no indirect fire or special rounds, and Angel ECM does not break missile locks.
 - **A 'Mech's Gauss rifle never explodes.** None of the Gauss weapon slots in the 'Mech catalog carries explosion damage in a battle, so a critical hit only destroys the gun. Vehicle Gauss rifles do explode. _Where:_ `packages/engine/src/utils/gameplay/gaussExplosion.ts`.
-- **Torpedo launchers are shown as LRMs and SRMs.**
+- **Torpedo launchers are shown as LRMs and SRMs.** A battle borrows the ordinary launcher's record, and the hit tables, pilot abilities and indirect fire read the missile family from its name. Teach those readers the names LRT and SRT first, then rename. _Where:_ `packages/engine/src/utils/gameplay/underwaterAttacks.ts`, `clusterWeapons/missileRack.ts` beside it.
+- **Weapons whose catalog page shows no damage.** Rocket launchers, Thunderbolts and the other one-shot and odd-sized torpedo launchers have 0 in the catalog. Battles work out the first two from the name; the torpedo launchers really deal none. Cruise missiles wait for artillery.
 - **TAG and Narc leftovers.** Semi-guided LRMs ignore terrain against a tagged target in MegaMek (`ComputeTerrainMods.java`), not here, and their to-hit preview cannot show the TAG relief that resolution applies; the catalog has no semi-guided ammunition. ECM cancels a TAG mark here, and no ECM check was found in MegaMek. Copperhead, homing Arrow IV and laser-guided bombs do not use TAG. iNarc ECM, haywire, nemesis and explosive pods cannot be fired, and only a 'Mech can brush an iNarc pod off. _Where:_ `packages/engine/src/utils/gameplay/designatorMarkers.ts`, `packages/engine/src/utils/gameplay/indirectFireSemiGuided.ts`.
 - **Melee and movement in the simulator resolve one unit at a time.** Only its weapon phase resolves together, as MegaMek does.
 - **Rules left out of the December combat fixes.** The melee modifier for large targets and ProtoMech arm criticals are missing.
@@ -141,7 +142,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - DropShips and other capital ships cannot be imported from a file, only read in the catalog.
   - Quirks are never printed on a record sheet.
   - 607 units with mixed technology are listed as Inner Sphere, and five DropShips lose the Mixed label.
-  - Seven torpedo launchers and the Orion ON1-H's primitive AC/10 use the ordinary launcher and gun records. So does the primitive PPC on four units.
+  - Seven torpedo launchers and the Orion ON1-H's primitive AC/10 use the ordinary launcher and gun records.
   - Some designs cannot be exported to MTF because the exporter does not know their armor (prototype ferro-fibrous, ballistic-reinforced, anti-penetrative ablation). Weapon quirks and some armor locations are lost on export. A ProtoMech's exported file loses its armor type and its electric discharge armor.
   - Fixed and pod equipment on OmniMechs is recorded for each unit, not for each mount, so 281 designs show pods as locked.
   - Weight rules still missing: the support hydrofoil 100-ton limit, support vehicles under 1 ton, five heat rows on fixed-wing support craft, and support armor slots. Vehicle armor rounding and trailer engines are not compared with MegaMekLab.

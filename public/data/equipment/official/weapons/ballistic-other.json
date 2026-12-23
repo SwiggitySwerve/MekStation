@@ -427,7 +427,7 @@
       "subType": "Gauss",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 20,
       "heat": 4,
       "ranges": {
         "minimum": 2,
@@ -467,7 +467,7 @@
       "subType": "Gauss",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 30,
       "heat": 6,
       "ranges": {
         "minimum": 2,
@@ -506,7 +506,7 @@
       "subType": "Gauss",
       "techBase": "CLAN",
       "rulesLevel": "UNOFFICIAL",
-      "damage": 0,
+      "damage": 40,
       "heat": 8,
       "ranges": {
         "minimum": 2,
