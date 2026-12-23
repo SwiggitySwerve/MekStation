@@ -137,7 +137,6 @@ scripts/**
 !scripts/verification/models/*.tla.ts.txt
 !scripts/verification/combat-reconnect/
 !scripts/verification/combat-reconnect/**
-!scripts/release/
 !scripts/ci/
 !scripts/ci/**
 !scripts/perf/
