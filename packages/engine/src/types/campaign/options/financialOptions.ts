@@ -79,11 +79,21 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.payForAmmunition,
   },
+  checkMaintenance: {
+    key: 'checkMaintenance',
+    group: OptionGroupId.Financial,
+    label: 'Maintenance Checks',
+    description:
+      'Every unit is checked regularly. Its quality rises or falls, and each check takes an hour of work.',
+    type: 'boolean',
+    defaultValue: false,
+  },
   maintenanceCycleDays: {
     key: 'maintenanceCycleDays',
     group: OptionGroupId.Financial,
-    label: 'Maintenance Cycle Days',
-    description: 'Days between maintenance cycles (0 = disabled)',
+    label: 'Days Between Maintenance Checks',
+    description:
+      'A day outside a combat contract counts for a quarter of a day. 0 means no checks.',
     type: 'number',
     min: 0,
     max: 365,

@@ -50,6 +50,8 @@ export interface ICampaignOptions {
   readonly payForSalaries: boolean;
   readonly payForAmmunition: boolean;
   readonly maintenanceCycleDays: number;
+  /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
+  readonly checkMaintenance?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;

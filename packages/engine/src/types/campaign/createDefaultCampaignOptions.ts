@@ -43,6 +43,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     payForSalaries: true,
     payForAmmunition: true,
     maintenanceCycleDays: 7,
+    checkMaintenance: false,
     useLoanSystem: true,
     useTaxes: true,
     taxRate: 10,

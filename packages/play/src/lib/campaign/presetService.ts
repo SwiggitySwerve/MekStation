@@ -64,6 +64,8 @@ export function applyPreset(
     // Only new campaigns hire from the start. The defaults keep hiring off,
     // because a save without the setting reads as off.
     personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+    // The same for maintenance: an older save has never kept a quality.
+    checkMaintenance: true,
     ...typeDefaults,
     ...presetDef.overrides,
   };

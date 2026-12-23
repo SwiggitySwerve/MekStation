@@ -79,7 +79,7 @@ describe('presetService', () => {
       );
       expect(options.useTurnover).toBe(false);
       expect(options.healingRateMultiplier).toBe(2.0);
-      expect(options.maintenanceCycleDays).toBe(0);
+      expect(options.checkMaintenance).toBe(false);
       expect(options.startingFunds).toBe(
         PRESET_STARTING_FUNDS[CampaignPreset.CASUAL],
       );
@@ -101,11 +101,12 @@ describe('presetService', () => {
         CampaignPreset.CUSTOM,
         CampaignType.MERCENARY,
       );
-      // Hiring is on in every new campaign; a save without the setting reads
-      // the default, which is off.
+      // Hiring and maintenance checks are on in every new campaign; a save
+      // without the settings reads the defaults, which are off.
       expect(options).toEqual({
         ...createDefaultCampaignOptions(),
         personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+        checkMaintenance: true,
       });
     });
 

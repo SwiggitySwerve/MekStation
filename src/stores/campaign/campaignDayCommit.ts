@@ -174,12 +174,12 @@ function emitDailyActivityEntries(
     timestamp: isoNow,
   });
   emitDailyCostEntry(append, report, dayNumber, dayId, isoNow);
-  appendDayEventActivityEntries(append, events, {
-    campaignId,
-    campaignDay: dayNumber,
-    dayId,
-    timestamp: isoNow,
-  });
+  appendDayEventActivityEntries(
+    append,
+    events,
+    { campaignId, campaignDay: dayNumber, dayId, timestamp: isoNow },
+    useCampaignRosterStore.getState().units,
+  );
 }
 
 function emitDailyCostEntry(

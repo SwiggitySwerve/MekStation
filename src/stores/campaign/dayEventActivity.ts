@@ -45,6 +45,16 @@ const CATEGORY_BY_TYPE: readonly (readonly [
   [/transaction|financ|loan|contract|cost|payment/, 'finances'],
 ];
 
+function named(
+  { description, data }: IDayEvent,
+  units: readonly { readonly unitId: string; readonly unitName: string }[],
+): string {
+  const unit = units.find(({ unitId }) => unitId === data?.unitId);
+  return unit
+    ? description.replaceAll(unit.unitId, unit.unitName)
+    : description;
+}
+
 /**
  * Append one entry per noteworthy event of a day. Ids come from the campaign,
  * the day and the event's own words, so running the day again replaces.
@@ -58,6 +68,8 @@ export function appendDayEventActivityEntries(
     readonly dayId: string;
     readonly timestamp: string;
   },
+  /** Day steps know a unit by its id only; the log calls it by its name. */
+  units: readonly { readonly unitId: string; readonly unitName: string }[] = [],
 ): void {
   const seen = new Map<string, number>();
   for (const event of events) {
@@ -76,7 +88,7 @@ export function appendDayEventActivityEntries(
         'personnel',
       timestamp: day.timestamp,
       campaignDay: day.campaignDay,
-      message: description,
+      message: named(event, units),
       payload: { event: 'day-event', dayEventType: type, severity },
     });
   }

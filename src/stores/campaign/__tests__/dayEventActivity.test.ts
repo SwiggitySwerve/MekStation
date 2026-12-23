@@ -66,3 +66,24 @@ it('keeps one id for a condition that lasts several days', () => {
   const blocked = [event('repair_blocked', 'Repair blocked for u1')];
   expect(log(blocked, '2')[0].id).toBe(log(blocked, '1')[0].id);
 });
+
+it('calls a unit by its name', () => {
+  const messages: string[] = [];
+  appendDayEventActivityEntries(
+    ({ message }) => messages.push(message),
+    [
+      {
+        ...event('repair_completed', 'Repair completed for u1'),
+        data: { unitId: 'u1' },
+      },
+    ],
+    {
+      campaignId: 'c1',
+      campaignDay: 1,
+      dayId: '1',
+      timestamp: '2026-01-01T00:00:00.000Z',
+    },
+    [{ unitId: 'u1', unitName: 'Atlas AS7-D' }],
+  );
+  expect(messages).toEqual(['Repair completed for Atlas AS7-D']);
+});

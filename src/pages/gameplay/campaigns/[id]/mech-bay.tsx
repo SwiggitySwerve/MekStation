@@ -205,6 +205,11 @@ export default function MechBayPage(): React.ReactElement {
             unitBattleValueById={unitBattleValueById}
             unresolvedUnitIds={unresolvedUnitIds}
             customBvAvailableIds={customBvAvailableIds}
+            maintenanceByUnitId={
+              campaign.options.checkMaintenance
+                ? (campaign.unitMaintenance ?? {})
+                : undefined
+            }
             repairBay={repairBay}
             campaignId={campaign.id}
             onLaunchRefit={(unitId) => {

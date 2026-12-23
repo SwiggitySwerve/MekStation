@@ -2,6 +2,7 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline } from '../dayPipeline';
+import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
 import { registerAcquisitionProcessor } from './acquisitionProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractMoraleProcessor } from './contractMoraleProcessor';
@@ -72,6 +73,8 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   pipeline.register(createPostBattleProcessor(stores));
   pipeline.register(salvageProcessor);
   pipeline.register(repairQueueBuilderProcessor);
+  // Maintenance takes its hours from the shift before repairs use the rest.
+  pipeline.register(createMaintenanceProcessor(stores));
   pipeline.register(repairProgressProcessor);
   pipeline.register(createHealingProcessor(stores));
   pipeline.register(contractProcessor);

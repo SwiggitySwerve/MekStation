@@ -54,6 +54,8 @@ const SECTIONS: readonly {
         key: 'maintenanceCostMultiplier',
         appliesWhen: (o) => o.payForMaintenance,
       },
+      { key: 'checkMaintenance' },
+      { key: 'maintenanceCycleDays', appliesWhen: (o) => !!o.checkMaintenance },
       { key: 'useRoleBasedSalaries' },
       {
         key: 'overheadPercent',

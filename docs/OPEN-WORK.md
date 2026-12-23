@@ -55,7 +55,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Turnover ignores most of its reasons.** Ten of nineteen modifiers count for nothing, and a payout assumes a salary of 1,000 C-bills. _Where:_ `packages/play/src/lib/campaign/turnover/modifiers/stubModifiers.ts`, `turnoverCheck.ts`.
 - **Contract events.** The monthly events of a contract are written but never happen. _Where:_ `packages/play/src/lib/campaign/contracts/contractEvents.ts`.
 - **Award messages.** Earning an award shows no message, and eleven automatic award categories never award anything. _Where:_ `src/components/award/AwardEarnedToast.tsx`, `packages/play/src/lib/campaign/awards/categoryCheckers.ts`.
-- **Timeline details.** The Timeline page shows what happened in the campaign, but some lines name a unit or person by its internal id, the date filter uses real dates instead of campaign dates, and an export holds only the rows on screen. _Where:_ `src/stores/campaign/dayEventActivity.ts`, `src/pages/audit/timeline.tsx`.
+- **Timeline details.** The Timeline page shows what happened in the campaign, but the date filter uses real dates instead of campaign dates, and an export holds only the rows on screen. _Where:_ `src/stores/campaign/dayEventActivity.ts`, `src/pages/audit/timeline.tsx`.
 - **Look closer at the timeline.** Nothing shows why an event happened, compares two moments or saves a search. _Where:_ `src/components/audit/timeline/`.
 - **Warn before the day advances.** The dashboard lists what needs attention, but advancing the day asks nothing. _Where:_ `src/lib/campaign/hooks/useCampaignDashboardSummary.ts`.
 - **Second jobs.** A second job is never paid. _Where:_ `packages/engine/src/lib/finances/salaryService.ts`.
@@ -64,7 +64,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Negotiate a contract.** The market works out negotiated clauses and throws them away (`_clauses` in `packages/play/src/lib/campaign/contractMarket.ts`). There is no negotiation screen. Outside solo campaigns, salvage rights are always none, because the rolled share is never copied to the contract.
 - **Faction standing matters.** No standing entry is ever created, and its effect on markets, recruits and pay is a stub that returns neutral values, and no screen shows it. _Where:_ `packages/play/src/lib/campaign/markets/marketStandingIntegration.ts`, `packages/play/src/lib/campaign/factionStanding/standingEffects.ts`.
 - **Buy units on the market.** The unit market is off in every campaign, and `purchaseUnit` has no caller and no screen.
-- **Regular maintenance.** `performMaintenanceCheck` is written and tested but no day step calls it, so neglected units never get worse. _Where:_ `packages/play/src/lib/campaign/maintenance/maintenanceCheck.ts`, `packages/engine/src/types/campaign/quality/`.
+- **Damage from bad maintenance.** Maintenance moves a unit's quality, but a very bad check does not damage a part as it does in MekHQ, and every technician counts as skill 7. _Where:_ `packages/play/src/lib/campaign/maintenance/`.
 - **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
 - **Prices for used and damaged equipment.** Used items should cost 0.5 and damaged items 0.33, multiplied with the Clan and mixed technology prices. The two settings exist, but the game never buys or sells a used or damaged item, so there is nothing to charge yet. _Where:_ `usedEquipmentMultiplier` and `damagedEquipmentMultiplier` in `createDefaultCampaignOptions.ts`; the price rule is `packages/engine/src/lib/finances/equipmentPrice.ts`.
 - **A fuller star map.** Travel works, but the map has 40 systems; the full Inner Sphere data set has 3,359. There is also no overview, keyboard zoom, contested systems, borders or jump lines, and the travel preview does not name the campaign systems a journey affects. _Where:_ the starmap seed used by `starmap.tsx`.
@@ -178,7 +178,7 @@ This work moves to its own repository. Until then its records stay where its scr
 - **Browser proof for thirteen campaign areas.** No browser test plays these through.
   - Needs a prepared campaign: medical bay (an injured pilot), salvage (candidates), repair (tickets), refit (a unit in the mech bay), contract morale.
   - Needs test hooks: the force tree and the turnover part of the day report.
-  - Has no screen yet: contract negotiation, faction reputation, random events, aging, rank and pay, and maintenance.
+  - Has no screen yet: contract negotiation, faction reputation, random events, aging, and rank and pay.
 
 ## Not checked yet
 
