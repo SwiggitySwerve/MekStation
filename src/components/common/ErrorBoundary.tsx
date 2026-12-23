@@ -45,11 +45,11 @@ export class ErrorBoundary extends Component<
     };
   }
 
-  componentDidMount(): void {
+  override componentDidMount(): void {
     this.mounted = true;
   }
 
-  componentWillUnmount(): void {
+  override componentWillUnmount(): void {
     this.mounted = false;
     this.invalidateReport();
   }
@@ -76,7 +76,7 @@ export class ErrorBoundary extends Component<
     };
   }
 
-  componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+  override componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     this.invalidateReport();
     // CRITICAL: Log error for debugging
     logger.error(
@@ -253,7 +253,7 @@ export class ErrorBoundary extends Component<
     }
   };
 
-  render(): ReactNode {
+  override render(): ReactNode {
     if (this.state.hasError) {
       // CRITICAL: Custom fallback UI if provided
       if (this.props.fallback) {

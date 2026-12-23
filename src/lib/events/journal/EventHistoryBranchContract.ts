@@ -166,7 +166,7 @@ export type EventHistoryBranchErrorCode =
 
 /** Every refusal in this module carries one of the codes above. */
 export class EventHistoryBranchError extends Error {
-  public readonly name = 'EventHistoryBranchError';
+  public override readonly name = 'EventHistoryBranchError';
   public constructor(
     public readonly code: EventHistoryBranchErrorCode,
     message: string,

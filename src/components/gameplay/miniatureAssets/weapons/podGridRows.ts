@@ -77,6 +77,7 @@ function separateRows({ wells, raisedStyle }: IPodProfile) {
   const top = Math.max(...lower.map((w) => w.z + w.radius));
   const bottom = Math.min(...upper.map((w) => w.z - w.radius));
   if (bottom >= top) return { lower, upper, top, bottom };
+  return undefined;
 }
 
 /** Reuse the lower openings when they alone fit the replacement. */
@@ -87,6 +88,7 @@ export function measuredBank(
   if (profile.wells?.length === n) return profile.wells;
   const rows = separateRows(profile);
   if (rows?.lower.length === n) return rows.lower;
+  return undefined;
 }
 
 /** A deep roof ledge stays behind the extended stock tubes. A flat
@@ -123,6 +125,7 @@ export function lowerShelf(
     )
   )
     return rim;
+  return undefined;
 }
 
 /** When several sites have equal edge clearance, sorting by radius can
@@ -173,6 +176,7 @@ export function rampRows(
   for (const c of cells)
     radius = Math.min(radius, rimClearance(outline, c.x, c.z));
   if (radius > 0) return cells.map((c) => ({ ...c, radius: radius * 0.98 }));
+  return undefined;
 }
 
 /** A round shoulder surrounding a center mouth and four outer wells can

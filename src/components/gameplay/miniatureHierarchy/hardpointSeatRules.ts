@@ -198,6 +198,7 @@ export function fixedHullBore(
       normal.every((n, i) => c.plane.normal[i] === n)
     )
       return { bounds: c.bounds, plane: c.plane };
+    return undefined;
   };
   const head = slice(SectionId.HEAD, [0, 1, 0]);
   if (!head) return false;
