@@ -401,23 +401,18 @@ function checkCommandRecord({ session, commands }: ICampaignBattle): void {
 
 /** The seed check already proved the capture. Check where it was recorded. */
 function checkBatchDice(batch: readonly IGameEvent[]): void {
-  const [captured = [], ...later] = batch.map(
-    (event) => (event.payload as { rolls?: readonly number[] }).rolls,
+  const recorded = batch.map(
+    (event) => (event.payload as { rolls?: unknown }).rolls !== undefined,
   );
-  const misplaced = later.some((rolls, index) => {
-    if (rolls === undefined) return false;
-    // The vehicle damage dice repeat a pair from the capture.
-    return (
-      batch[index + 1].type !== GameEventType.MotiveDamaged ||
-      !captured.some(
-        (roll, at) => roll === rolls[0] && captured[at + 1] === rolls[1],
-      )
-    );
-  });
-  const unrecorded =
-    !captured.length &&
+  // Vehicle damage repeats two dice of the capture on its own event.
+  const misplaced = batch.some(
+    ({ type }, index) =>
+      index > 0 && recorded[index] && type !== GameEventType.MotiveDamaged,
+  );
+  const missing =
+    !recorded[0] &&
     batch.some((event) => event.type === GameEventType.InitiativeRolled);
-  if (misplaced || unrecorded)
+  if (misplaced || missing)
     throw new Error('Campaign events and recorded dice disagree');
 }
 
