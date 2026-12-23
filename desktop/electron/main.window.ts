@@ -7,7 +7,7 @@ import type { EmbeddedServer } from './main.server';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
-import { prepareMatchStorage } from './main.matchStorage';
+import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
 import { getEmbeddedServer, SERVER_READY_TIMEOUT_MS } from './main.server';
 import { buildSecurityHeaders } from './securityPolicy';
 
@@ -258,7 +258,12 @@ function resolveMatchDatabase(
   matchDatabase ??= prepareMatchStorage(userDataPath, installedDataDir).then(
     ({ databasePath, olderMatches }) => {
       // Not awaited: the app keeps starting behind the message.
-      if (olderMatches.length > 0) void reportOlderMatches(olderMatches);
+      if (olderMatches.length > 0) {
+        void reportOlderMatches(
+          olderMatches,
+          path.join(userDataPath, MATCHES_DIR),
+        );
+      }
       return databasePath;
     },
     (error: unknown) => {
@@ -269,12 +274,15 @@ function resolveMatchDatabase(
   return matchDatabase;
 }
 
-async function reportOlderMatches(folders: readonly string[]): Promise<void> {
+async function reportOlderMatches(
+  folders: readonly string[],
+  matchesDir: string,
+): Promise<void> {
   const { response } = await dialog.showMessageBox({
     type: 'info',
     title: 'Older Multiplayer Matches',
     message: 'MekStation found older multiplayer matches.',
-    detail: `They were not added, because this version already has its own matches. Nothing was deleted. The older matches are kept in:\n\n${folders.join('\n')}`,
+    detail: `They were not added, because this version already has its own match file, which may still be empty. Nothing was deleted. The older matches are kept in:\n\n${folders.join('\n')}\n\nTo use them instead, quit MekStation, rename this folder and start MekStation again:\n\n${matchesDir}`,
     buttons: ['OK', 'Open Folder'],
     defaultId: 0,
     cancelId: 0,

@@ -32,10 +32,10 @@ export interface IMatchStorage {
 /**
  * Finds the match database for this run and adopts matches that an earlier
  * version saved. When there is no current database, the first saved one is
- * copied into place. An existing one is never touched, and saved ones are never
- * changed: those that were not adopted are returned once, in `olderMatches`.
- * If the copy fails, the saved database itself is used, so the matches stay
- * available and the next launch tries again. Call it only while no server runs.
+ * copied into place. An existing one is never touched, even when it holds
+ * no matches yet. Saved ones that were not adopted are returned once, in
+ * `olderMatches`. If the copy fails, the server opens the saved database itself,
+ * so the matches stay available and the next launch tries again. Call it only while no server runs.
  */
 export async function prepareMatchStorage(
   userDataPath: string,
