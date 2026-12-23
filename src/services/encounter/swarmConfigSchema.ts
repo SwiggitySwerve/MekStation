@@ -71,6 +71,39 @@ export function normalizeTerrainBiome(value: string): CanonicalBiome {
 }
 
 // =============================================================================
+// Field rules
+// =============================================================================
+
+/**
+ * A whole number of at least `min`. The message states the rule because the
+ * command line shows it to whoever typed the value.
+ */
+export function wholeNumber(min: 0 | 1): z.ZodNumber {
+  const error = `must be a whole number, ${min} or more`;
+  return z.number({ error }).int({ error }).min(min, { error });
+}
+
+/** One of `values`; the message lists them. */
+export function oneOf<const T extends readonly [string, ...string[]]>(
+  values: T,
+) {
+  return z.enum(values, { error: `must be one of ${values.join(', ')}` });
+}
+
+/** Text with at least one character; `what` names it in the message. */
+export function nonEmptyText(what: string): z.ZodString {
+  const error = `must be ${what}`;
+  return z.string({ error }).min(1, { error });
+}
+
+const AI_VARIANTS = [
+  'default',
+  'aggressive',
+  'defensive',
+  'skirmisher',
+] as const;
+
+// =============================================================================
 // Per-side configuration schema
 // =============================================================================
 
@@ -80,42 +113,49 @@ export function normalizeTerrainBiome(value: string): CanonicalBiome {
  */
 export const SwarmSideConfigSchema = z.object({
   /** Target total BV for the generated force */
-  bvBudget: z.number().int().positive(),
+  bvBudget: wholeNumber(1),
   /** Number of units to generate for this side */
-  unitCount: z.number().int().positive(),
+  unitCount: wholeNumber(1),
   /**
    * AI behavior variant key. Must match a registered AIVariantName from
-   * behaviorVariants.ts: 'default' | 'aggressive' | 'defensive' | 'skirmisher'.
+   * behaviorVariants.ts.
    */
-  aiVariant: z.enum(['default', 'aggressive', 'defensive', 'skirmisher']),
+  aiVariant: oneOf(AI_VARIANTS),
   /**
-   * Pilot generation strategy.
-   * - 'vault'     : sample from an externally-provided pilot vault (NYI in CLI)
-   * - 'template'  : synthesize fresh pilots from the skill band (default)
+   * Pilot generation strategy. Only 'template' (synthesize fresh pilots from
+   * the skill band) is accepted: the runner is handed no pilot vault, so a
+   * 'vault' run would give every pilot the 4/5 fallback.
    */
-  pilotStrategy: z.enum(['vault', 'template']).default('template'),
+  pilotStrategy: z
+    .enum(['template'], {
+      error: 'must be template (the runner has no pilot vault to sample)',
+    })
+    .default('template'),
   /** Minimum unit tonnage filter (inclusive). Omit to skip. */
-  tonnageMin: z.number().int().nonnegative().optional(),
+  tonnageMin: wholeNumber(0).optional(),
   /** Maximum unit tonnage filter (inclusive). Omit to skip. */
-  tonnageMax: z.number().int().positive().optional(),
+  tonnageMax: wholeNumber(1).optional(),
   /**
-   * Era year string (e.g. "3050"). Only units with entry.year <= this value
+   * Era year, as text (e.g. "3050"). Only units with entry.year <= this value
    * are eligible. Omit to allow all eras.
    */
-  era: z.string().optional(),
+  era: z
+    .string()
+    .regex(/^\d{4}$/, { error: 'must be a 4-digit year such as 3050' })
+    .optional(),
   /**
    * Tech base filter. "IS" = Inner Sphere only, "Clan" = Clan only,
    * "Mixed" (or omitted) = no filter applied.
    */
-  techBase: z.enum(['IS', 'Clan', 'Mixed']).optional(),
+  techBase: oneOf(['IS', 'Clan', 'Mixed']).optional(),
   /**
    * Pilot skill band for template-synthesis strategy.
    * Maps to SKILL_BAND_MAP in pilotSkillBands.ts.
    * Default: 'regular' (gunnery 4–5 / piloting 5–6).
    */
-  pilotSkillBand: z
-    .enum(['green', 'regular', 'veteran', 'elite'])
-    .default('regular'),
+  pilotSkillBand: oneOf(['green', 'regular', 'veteran', 'elite']).default(
+    'regular',
+  ),
 });
 
 export type SwarmSideConfig = z.infer<typeof SwarmSideConfigSchema>;
@@ -133,14 +173,14 @@ export type SwarmSideConfig = z.infer<typeof SwarmSideConfigSchema>;
  */
 export const SwarmConfigSchema = z.object({
   /** Total number of sequential simulations to run */
-  runs: z.number().int().positive(),
+  runs: wholeNumber(1),
   /**
    * Base RNG seed. Run i receives seed = seed + i, so all runs are
    * deterministically reproducible from this single value.
    */
-  seed: z.number().int().nonnegative(),
+  seed: wholeNumber(0),
   /** Hex-grid radius for the generated map. Default: 12. */
-  mapRadius: z.number().int().positive().default(12),
+  mapRadius: wholeNumber(1).default(12),
   /**
    * Terrain biome name. Per `replace-biome-none-placeholder` (closes
    * playtest gap #5): valid values are the four canonical variants
@@ -148,20 +188,30 @@ export const SwarmConfigSchema = z.object({
    * `'none'` is no longer accepted — the `terrainBiome` field passes
    * through `normalizeTerrainBiome` at the boundary which warns and
    * falls back to `'temperate'` for legacy `'none'` configs, and rejects
-   * any other unknown value with a migration-path error.
+   * any other unknown value as a validation issue that lists the biomes.
    *
    * Default: `'temperate'` (replaces the legacy `'none'` sentinel).
    */
   terrainBiome: z
     .string()
     .default('temperate')
-    .transform((value) => normalizeTerrainBiome(value)),
+    .transform((value, ctx) => {
+      try {
+        return normalizeTerrainBiome(value);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error instanceof Error ? error.message : String(error),
+        });
+        return z.NEVER;
+      }
+    }),
   /** Side A configuration (player side) */
   sideA: SwarmSideConfigSchema,
   /** Side B configuration (opponent side) */
   sideB: SwarmSideConfigSchema,
   /** Output file path for the results JSON. Default: './swarm-output.json'. */
-  output: z.string().default('./swarm-output.json'),
+  output: nonEmptyText('a file path').default('./swarm-output.json'),
 });
 
 export type SwarmConfig = z.infer<typeof SwarmConfigSchema>;
