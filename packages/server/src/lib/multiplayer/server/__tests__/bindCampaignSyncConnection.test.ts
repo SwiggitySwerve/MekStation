@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type {
@@ -1962,7 +1961,12 @@ describe('bindCampaignSyncConnection', () => {
 
     participate(guestSocket, choice);
     await flushAsyncHandlers();
-    const accepted = records()[0];
+    expect(records()[0]).toMatchObject({
+      playerId: 'pid_guest',
+      role: 'guest',
+      choice: 'deploy',
+      force: { id: 'force-guest' },
+    });
     participate(guestSocket, choice);
     await flushAsyncHandlers();
     expect(records()).toHaveLength(1);
@@ -1976,26 +1980,20 @@ describe('bindCampaignSyncConnection', () => {
       force: { id: 'force-guest', unitIds: ['unit-forged'] },
     });
     await flushAsyncHandlers();
-    const forgedIdentityRejected = sawError(guestSocket, 'BAD_ENVELOPE');
-    const fullForceRejected = forgedIdentityRejected && records().length === 1;
+    expect(sawError(guestSocket, 'BAD_ENVELOPE')).toBe(true);
+    expect(records()).toHaveLength(1);
 
     guestSocket.sent.length = 0;
     participate(guestSocket, { ...choice, forceId: 'foreign-force' });
     await flushAsyncHandlers();
-    const foreignForceRejected = sawError(
-      guestSocket,
-      'INVALID_INTENT',
-      'foreign-force',
-    );
+    expect(sawError(guestSocket, 'INVALID_INTENT', 'foreign-force')).toBe(true);
 
     registry.get('match-campaign')?.advanceRevision(1);
     guestSocket.sent.length = 0;
     participate(guestSocket, choice);
     await flushAsyncHandlers();
-    const staleRevisionRejected = sawError(
-      guestSocket,
-      'INVALID_INTENT',
-      'stale-revision',
+    expect(sawError(guestSocket, 'INVALID_INTENT', 'stale-revision')).toBe(
+      true,
     );
 
     expect(hostSocket.sent).toContainEqual(
@@ -2013,32 +2011,6 @@ describe('bindCampaignSyncConnection', () => {
         choice: 'deploy',
       }),
     ]);
-    const assertions = {
-      'authorizedChoiceAccepted===true':
-        accepted?.choice === 'deploy' && accepted.force.id === 'force-guest',
-      'foreignForceRejected===true': foreignForceRejected,
-      'forgedIdentityRejected===true': forgedIdentityRejected,
-      'fullForceRejected===true': fullForceRejected,
-      'serverPlayerDerived===true': accepted?.playerId === 'pid_guest',
-      'serverRoleDerived===true': accepted?.role === 'guest',
-      'staleRevisionRejected===true': staleRevisionRejected,
-    };
-    if (Object.values(assertions).some((value) => value !== true)) {
-      throw new Error(
-        `wave assertion checks failed: ${JSON.stringify(assertions)}`,
-      );
-    }
-    const artifactDir = process.env.CAMP01_ARTIFACT_DIR;
-    const runId = process.env.CAMP01_RUN_ID;
-    const wavePath =
-      artifactDir && runId ? path.join(artifactDir, 'wave-result.json') : null;
-    if (wavePath && !fs.existsSync(wavePath)) {
-      fs.writeFileSync(
-        wavePath,
-        `${JSON.stringify({ schema: 'camp01-wave-result/v1', wave: 'camp-01c', runId, status: 'passed', assertions })}\n`,
-        { flag: 'wx' },
-      );
-    }
   });
 
   describe('campaign progression requires convergence', () => {

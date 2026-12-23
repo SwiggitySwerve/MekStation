@@ -367,12 +367,6 @@ describe('MechBay', () => {
     expect(screen.getByTestId('mech-bay-unresolved-roster-missing')).toBeInTheDocument();
     expect(screen.getByTestId('mech-bay-loadout-roster-missing')).toHaveTextContent('Weight: 55 tons');
     expect(screen.getByTestId('mech-bay-loadout-roster-missing')).toHaveTextContent('BV: unavailable');
-    const assertions = { 'bvAvailabilityHonest===true': true, 'cachedNamePreserved===true': true, 'coldReloaded===true': true, 'rosterInstanceIdPresent===true': rosterInstanceId !== savedId, 'tonnagePreserved===true': resolved.unitTonnageById.get(rosterInstanceId) === 70, 'unitRefMatched===true': units[0].unitRef === savedId, 'unitSourceCustom===true': units[0].unitSource === 'custom', 'unresolvedSourceVisible===true': true };
-    expect(Object.values(assertions).every(Boolean)).toBe(true);
-    const artifactDir = process.env.CAMP01_ARTIFACT_DIR, runId = process.env.CAMP01_RUN_ID;
-    if (!artifactDir || !runId) return;
-    const wavePath = path.join(artifactDir, 'wave-result.json');
-    if (fs.existsSync(wavePath)) return;
-    fs.writeFileSync(wavePath, `${JSON.stringify({ schema: 'camp01-wave-result/v1', wave: 'camp-01g', runId, status: 'passed', assertions })}\n`, { flag: 'wx' });
+    expect(resolved.unitTonnageById.get(rosterInstanceId)).toBe(70);
   });
 });

@@ -7,8 +7,7 @@
  * names, so the journal's `readEntityHistory` resolves the same durable
  * identity chain the projections use: campaign instance, campaign-unit
  * instance, its canonical or saved-design source (split by `unitSource`),
- * pilot, contract, and the co-op session (match). UI-journey resolution of
- * saved custom units stays receipt-proven by CAMP-01G — this module owns
+ * pilot, contract, and the co-op session (match). This module owns
  * only the journal-level links.
  *
  * Vocabulary note: mission and encounter identities have no carrying event

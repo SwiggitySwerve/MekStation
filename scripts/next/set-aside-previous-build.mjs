@@ -29,16 +29,6 @@ function log(message) {
   console.log(`[set-aside] ${message}`);
 }
 
-// Mirrors the distDir choice in next.config.ts. A custom dist dir is left to
-// Next's clean unchanged.
-function customDistDir(env) {
-  const leased = /^[0-9a-f]{64}$/.test(env.CAMP01_RUNTIME_LEASE ?? '');
-  return (
-    env.CAMP01_NEXT_DIST_DIR ??
-    (leased ? env.MEKSTATION_NEXT_DIST_DIR : undefined)
-  );
-}
-
 // Next's own dist-dir lock, so this never moves the output of a `next build`
 // still running in the same tree. Undefined when another process holds it.
 async function acquireNextLock(distDir) {
@@ -113,11 +103,7 @@ function deleteAsides(asideRoot, ids) {
   }
 }
 
-async function setAside(root, env) {
-  if (customDistDir(env)) {
-    log('custom Next dist dir; next build cleans it');
-    return;
-  }
+async function setAside(root) {
   const distDir = path.join(root, '.next');
   const entries = (
     fs.existsSync(distDir) ? fs.readdirSync(distDir) : []
@@ -183,7 +169,7 @@ if (process.argv[2] === '--delete') {
   deleteAsides(process.argv[3], process.argv.slice(4));
 } else {
   try {
-    await setAside(process.cwd(), process.env);
+    await setAside(process.cwd());
   } catch (error) {
     log(
       `skipped (${error?.message ?? error}); next build cleans the previous build`,

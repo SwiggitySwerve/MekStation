@@ -2,7 +2,7 @@
  * Campaign source-instance genesis (task 1.1, journal half).
  *
  * Pins: the server-side projection derived from a stored envelope equals
- * the camp-01b-attested client wire builder's output for the same campaign
+ * the client wire builder's output for the same campaign
  * (the parity row — divergence between source and wire is a bug); the wire
  * builder's guard rules survive serialization (invalid source, missing
  * ref, absent/doubly-claimed force units); genesis appends exactly one

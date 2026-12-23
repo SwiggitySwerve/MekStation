@@ -30,12 +30,7 @@ const {
 const root = process.cwd();
 // `src`, and each package that exists yet.
 const sourceRoots = locateAll(root, 'src');
-const nextDir = path.resolve(
-  root,
-  /^[0-9a-f]{64}$/.test(process.env.CAMP01_RUNTIME_LEASE ?? '')
-    ? (process.env.MEKSTATION_NEXT_DIST_DIR ?? '.next')
-    : '.next',
-);
+const nextDir = path.join(root, '.next');
 const standaloneDir = path.join(nextDir, 'standalone');
 const generatedServerPath = path.join(standaloneDir, 'server.js');
 const standaloneConfigPath = path.join(
