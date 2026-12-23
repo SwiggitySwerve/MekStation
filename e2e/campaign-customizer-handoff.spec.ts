@@ -677,4 +677,100 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       await testInfo.attach('camp01-mech-bay-authority/v1', { body: JSON.stringify({ coldReloaded: true, persistedResolvedRosterInstanceId: roster, displayedResolvedRosterInstanceId: roster, persistedResolvedUnitRef: unitRef, authorityResolvedUnitRef: unitRef, resolvedUnitSource: 'custom', resolvedCachedNameDigest: name, resolvedDisplayedNameDigest: name, resolvedCachedTonnage: 70, resolvedDisplayedTonnage: 70, bvStatus: 'unavailable', bvAvailabilityHonest: true, persistedUnresolvedRosterInstanceId: roster, displayedUnresolvedRosterInstanceId: roster, persistedUnresolvedUnitRef: unitRef, displayedUnresolvedUnitRef: unitRef, unresolvedUnitSource: 'custom', unresolvedCachedNameDigest: name, unresolvedDisplayedNameDigest: name, unresolvedCachedTonnage: 70, unresolvedDisplayedTonnage: 70, unresolvedSourceVisible: true, stockSubstitutionAbsent: true }), contentType: 'application/json' });
     }
   });
+
+  test('fights with the refitted design once Advance Day finishes the refit', async ({
+    page,
+  }) => {
+    await page.goto('/gameplay/campaigns/create');
+    await page.getByTestId('campaign-name-input').fill('Refit Battle Co.');
+    await page.getByTestId('wizard-next-btn').click();
+    await page.getByTestId('wizard-next-btn').click();
+    await page.getByTestId('wizard-next-btn').click();
+    await page.getByTestId('add-unit-light-mech').click();
+    await page.getByTestId('add-pilot-btn').click();
+    await page.locator('select').first().selectOption({ index: 1 });
+    await page.getByTestId('wizard-next-btn').click();
+    await page.getByTestId('wizard-submit-btn').click();
+    await page.waitForURL(/\/gameplay\/campaigns\/(?!create)[^/]+$/);
+    const campaignId = new URL(page.url()).pathname.split('/').pop()!;
+    persistedCampaignIds.add(campaignId);
+    const path = `/api/campaigns/${campaignId}`;
+    const readOrder = async () => {
+      const record = (await (await page.request.get(path)).json()) as {
+        body: {
+          refitOrders?: {
+            status: string;
+            targetDesign?: { unitRef: string };
+          }[];
+        };
+      };
+      return record.body.refitOrders?.[0];
+    };
+
+    await page.goto(`/gameplay/campaigns/${campaignId}/mech-bay`);
+    await page.locator('[data-testid^="mech-bay-refit-"]').first().click();
+    // One more heat sink than the stock Locust's 10.
+    await makeOneCampaignRefitChange(page);
+    await page.getByTestId('campaign-refit-save').click();
+    await expect(page).toHaveURL(/\/mech-bay\?.*customizerResult=saved/);
+    await waitForCampaignStores(page);
+    await expect
+      .poll(async () => (await readOrder())?.status)
+      .toBe('in-progress');
+    const designRef = (await readOrder())?.targetDesign?.unitRef;
+    expect(designRef).toMatch(/^custom-/);
+
+    // Seeded so one day is enough: the order is left one tech-hour of work.
+    await page.evaluate(() => {
+      type Order = { estimatedHours: number; hoursCompleted: number };
+      type Campaign = {
+        getCampaign: () => { refitOrders: Order[] };
+        updateCampaign: (updates: { refitOrders: Order[] }) => void;
+      };
+      const stores = (
+        window as unknown as {
+          __ZUSTAND_STORES__: { campaign: { getState: () => Campaign } };
+        }
+      ).__ZUSTAND_STORES__;
+      const state = stores.campaign.getState();
+      state.updateCampaign({
+        refitOrders: state.getCampaign().refitOrders.map((order) => ({
+          ...order,
+          hoursCompleted: order.estimatedHours - 1,
+        })),
+      });
+    });
+    await persistCampaignThroughDashboard(page, campaignId);
+    await page.getByTestId('advance-day-btn').click();
+    await expect
+      .poll(async () => (await readOrder())?.status)
+      .toBe('completed');
+
+    await page.reload();
+    await page.getByTestId('generate-mission-btn').click();
+    await page.getByTestId('launch-encounter-btn').click();
+    await page.getByTestId('auto-resolve-btn').click();
+    await expect(page.getByTestId('game-completed')).toBeVisible({
+      timeout: 60_000,
+    });
+    const fielded = await page.evaluate(() => {
+      type Unit = { side: string; unitRef: string; heatSinks?: number };
+      type Gameplay = {
+        session: {
+          events: { type: string; payload: { units?: Unit[] } }[];
+        };
+      };
+      const stores = (
+        window as unknown as {
+          __ZUSTAND_STORES__: { gameplay: { getState: () => Gameplay } };
+        }
+      ).__ZUSTAND_STORES__;
+      return stores.gameplay
+        .getState()
+        .session.events.find((event) => event.type === 'game_created')
+        ?.payload.units?.filter((unit) => unit.side === 'player')
+        .map(({ unitRef, heatSinks }) => ({ unitRef, heatSinks }));
+    });
+    expect(fielded).toEqual([{ unitRef: designRef, heatSinks: 11 }]);
+  });
 });
