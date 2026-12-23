@@ -303,7 +303,7 @@ export interface IDamage {
   readonly taken: number;
   /** Of the taken triangles, how many are still drawn. */
   readonly stillDrawn: number;
-  /** Intact triangles no longer drawn as they were, on the model's left
+  /** Intact triangles whose place is no longer drawn, on the model's left
    * (x below 0) and on its right. */
   readonly goneLeft: number;
   readonly goneRight: number;
@@ -409,9 +409,12 @@ export function damageMeter(
         ),
     );
     const rim = openRim(drawnCorners, weld.points);
-    const gonePlaces = intact
-      .filter((_, i) => !paired.has(i))
-      .map((triangle) => centreOf(triangle)[0]);
+    // A boxed cut also splits triangles on its plane outside its box, on
+    // either side of the body. Their place is still drawn.
+    const missing = (i: number) => !paired.has(i) && !on(made, i);
+    const gonePlaces = intact.flatMap((triangle, i) =>
+      missing(i) ? [centreOf(triangle)[0]] : [],
+    );
     return {
       taken: taken.length,
       goneLeft: gonePlaces.filter((x) => x < 0).length,
@@ -419,7 +422,7 @@ export function damageMeter(
       stillDrawn: taken.filter(
         (i) => paired.has(i) || (on(open, i) && !on(staying, i)),
       ).length,
-      lost: untouched.filter((i) => !paired.has(i) && !on(made, i)).length,
+      lost: untouched.filter(missing).length,
       newRim: rim.reduce((sum, [a, b]) => {
         const middle: Point = [
           (a[0] + b[0]) / 2,

@@ -314,6 +314,7 @@
   "scripts/miniatures/__tests__/mountSource.test.ts": 780,
   "scripts/miniatures/__tests__/mountWeaponFrames.test.ts": 870,
   "scripts/miniatures/__tests__/pack.test.ts": 1250,
+  "scripts/miniatures/__tests__/preparedArmLoss.test.ts": 16000,
   "scripts/miniatures/__tests__/releasedPlaneCuts.test.ts": 15000,
   "scripts/miniatures/__tests__/reviewStock.test.ts": 860,
   "scripts/miniatures/__tests__/weaponSizeCheck.test.ts": 3700,

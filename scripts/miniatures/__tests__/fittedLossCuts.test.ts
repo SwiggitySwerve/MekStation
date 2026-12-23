@@ -380,7 +380,7 @@ describe('runFittedLossCuts', () => {
     });
 
     expect(() => runFittedLossCuts([folder], out, remade)).toThrow(
-      'alpha: the board mesh changed and its boxes did not',
+      'alpha: the board mesh changed and the boxes of head did not',
     );
     expect(readFileSync(out, 'utf8')).toBe(before);
 
@@ -391,6 +391,45 @@ describe('runFittedLossCuts', () => {
       '9'.repeat(16),
     );
   });
+
+  it.each([
+    ['one loss is refitted', 7, {}],
+    ['one loss is rejected', 8, { alpha: { head: 'looks worse' } }],
+  ])(
+    'does not give the old boxes of a print a new mesh when %s',
+    (_, headZ, rejected) => {
+      const fit = (head: number, leg: typeof leftLeg) =>
+        batch(
+          'b01',
+          { alpha: { head: box(head), ...leg } },
+          { alpha: { head: 'new', left_leg: 'new' } },
+        );
+      fit(8, leftLeg);
+      runFittedLossCuts([folder], out, models, {});
+      const before = readFileSync(out, 'utf8');
+      const remade = new Map(models).set('alpha', {
+        id: 'alpha',
+        board: { sha256: '9'.repeat(64) },
+      });
+      fit(headZ, leftLeg);
+
+      expect(() => runFittedLossCuts([folder], out, remade, rejected)).toThrow(
+        'alpha: the board mesh changed and the boxes of left-thigh, left-shin, left-foot did not',
+      );
+      expect(readFileSync(out, 'utf8')).toBe(before);
+
+      // Once every box that is taken was fitted again, the new mesh is given.
+      fit(headZ, {
+        'left-foot': box(2),
+        'left-thigh': box(8),
+        'left-shin': box(5),
+      });
+      runFittedLossCuts([folder], out, remade, rejected);
+      expect(JSON.parse(readFileSync(out, 'utf8')).alpha.mesh).toBe(
+        '9'.repeat(16),
+      );
+    },
+  );
 
   it('asks for the folder', () => {
     expect(() => runFittedLossCuts([], out, models)).toThrow('Usage');

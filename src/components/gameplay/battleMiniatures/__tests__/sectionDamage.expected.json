@@ -1,7 +1,7 @@
 {
   "panther-alley-cat-1": {
     "byCut": [
-      501, 2572, 3226, 2186, 2822, 632, 911, 306, 326, 3002, 2986, 1985, 1966,
+      501, 2572, 3226, 2186, 2822, 606, 884, 306, 326, 3002, 2986, 1985, 1966,
       888, 922
     ],
     "byState": {
@@ -10,8 +10,8 @@
       "right-torso": 3226,
       "left-upper-arm": 2186,
       "right-upper-arm": 2822,
-      "left-forearm": 632,
-      "right-forearm": 911,
+      "left-forearm": 606,
+      "right-forearm": 884,
       "left-hand": 306,
       "right-hand": 326,
       "left-thigh": 3002,
@@ -22,18 +22,18 @@
       "right-foot": 922,
       "left_torso": 2572,
       "right_torso": 3226,
-      "left_arm": 2212,
-      "right_arm": 2849,
+      "left_arm": 2186,
+      "right_arm": 2822,
       "left_leg": 3002,
       "right_leg": 2986,
-      "left_arm+right_arm": 5061,
+      "left_arm+right_arm": 5008,
       "left_torso+right_torso": 5798,
       "head+left_torso": 3073
     }
   },
   "trial-panther-new-kit": {
     "byCut": [
-      548, 2838, 4285, 2418, 3858, 719, 1299, 360, 354, 3240, 3306, 2119, 2158,
+      548, 2838, 4285, 2418, 3858, 689, 1271, 360, 354, 3240, 3306, 2119, 2158,
       982, 998
     ],
     "byState": {
@@ -42,8 +42,8 @@
       "right-torso": 4285,
       "left-upper-arm": 2418,
       "right-upper-arm": 3858,
-      "left-forearm": 719,
-      "right-forearm": 1299,
+      "left-forearm": 689,
+      "right-forearm": 1271,
       "left-hand": 360,
       "right-hand": 354,
       "left-thigh": 3240,
@@ -54,11 +54,11 @@
       "right-foot": 998,
       "left_torso": 2838,
       "right_torso": 4285,
-      "left_arm": 2448,
-      "right_arm": 3886,
+      "left_arm": 2418,
+      "right_arm": 3858,
       "left_leg": 3240,
       "right_leg": 3306,
-      "left_arm+right_arm": 6334,
+      "left_arm+right_arm": 6276,
       "left_torso+right_torso": 7123,
       "head+left_torso": 3386
     }

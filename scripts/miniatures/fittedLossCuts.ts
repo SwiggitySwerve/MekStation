@@ -12,8 +12,9 @@
  * batches or prints, and the data then holds those and nothing else.
  *
  * A loss in `fittedLossCutsRejected.json` is never taken, however the result
- * calls it. Remove its line once its box is fitted again and measured. Boxes
- * that are already in the data are not stamped with another mesh.
+ * calls it. Remove its line once its box is fitted again and measured. A box
+ * that is already in the data is not stamped with another mesh, even when
+ * other boxes of the print changed.
  *
  * `--check` validates the data against the manifest. With the fit folder at
  * hand it also compares the bytes, by default for the prints the data has.
@@ -206,17 +207,25 @@ export function committedFaults(
   });
 }
 
-/** Prints of the data whose old boxes would get the mark of a new mesh. */
+/** Prints of the data whose old boxes would get the mark of a new mesh. Each
+ * section counts for itself, so that one refitted or rejected loss does not
+ * carry the others along. */
 function restamped(outputFile: string, next: Prints): string[] {
   if (!existsSync(outputFile)) return [];
   const before = readJson<Prints>(outputFile);
-  return Object.entries(next).flatMap(([id, { mesh, cuts }]) =>
-    Object.hasOwn(before, id) &&
-    before[id].mesh !== mesh &&
-    JSON.stringify(before[id].cuts) === JSON.stringify(cuts)
-      ? [`${id}: the board mesh changed and its boxes did not; fit it again`]
-      : [],
-  );
+  return Object.entries(next).flatMap(([id, { mesh, cuts }]) => {
+    if (!Object.hasOwn(before, id) || before[id].mesh === mesh) return [];
+    const old = Object.keys(cuts).filter(
+      (section) =>
+        JSON.stringify(cuts[section]) ===
+        JSON.stringify(before[id].cuts[section]),
+    );
+    return old.length > 0
+      ? [
+          `${id}: the board mesh changed and the boxes of ${old.join(', ')} did not; fit them again, or delete the print's entry if the same boxes were fitted anew`,
+        ]
+      : [];
+  });
 }
 
 /** One line for each section, so that a changed fit reads as one line. The

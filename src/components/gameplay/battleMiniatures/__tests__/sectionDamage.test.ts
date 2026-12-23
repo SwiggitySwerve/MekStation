@@ -1,15 +1,16 @@
 /**
  * Battle damage on the released models, through the path the battle view
  * takes: `loadBattleParts` with a disclosed section loss, then
- * `omittedParts`. The result is measured against the calibrated cut table in
- * the app's data, read here directly: a cutter given no table falls back to
- * generic cuts and still removes something.
+ * `omittedParts`. The result is measured against the cuts the app has for
+ * that model: the calibrated cut table in its data, read here directly, else
+ * the boxes fitted to the print, else the generic cuts. A cutter given none
+ * falls back to generic cuts and still removes something.
  *
- * The table cannot vouch for itself, so what it takes from each released
- * model is also pinned in `sectionDamage.expected.json`: per loss, and per
- * cut the triangles no other cut of that section takes. A moved, renamed or
- * deleted cut changes those numbers. After a deliberate calibration, copy
- * the new ones from the failure.
+ * Neither a table nor a fit can vouch for itself, so what the cuts take from
+ * each released model is also pinned in `sectionDamage.expected.json`: per
+ * loss, and per cut the triangles no other cut of that section takes. A
+ * moved, renamed or deleted cut changes those numbers. After a deliberate
+ * calibration or a new fit, copy the new ones from the failure.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
@@ -18,6 +19,7 @@ import { join } from 'node:path';
 
 import { FiringArc } from '@/types/gameplay';
 
+import type { IMiniatureAsset } from '../../miniatureAssets/pack';
 import type { ISectionCut } from '../../miniatureHierarchy/hardpoints';
 
 import manifest from '../../../../../public/miniature-mounts/manifest.json';
@@ -25,6 +27,7 @@ import { describeWithModels } from '../../miniatureAssets/__tests__/modelFiles.t
 import { stockModel } from '../../miniatureAssets/catalog';
 import { defaultBipedSectionCuts } from '../../miniatureHierarchy/bodySegmentation';
 import tables from '../../miniatureHierarchy/data/preparedHardpoints.json';
+import { fittedLossCuts } from '../../miniatureHierarchy/fittedLossCuts';
 import { PREPARED_HARDPOINTS } from '../../miniatureHierarchy/preparedHardpointRegistry';
 import {
   omittedSectionsForLocations,
@@ -72,10 +75,10 @@ const MODELS = [
   ['trial-wasp-wsp-1w', 'wasp-wsp-1w', 20],
   ['catapult-cplt-c1', 'catapult-cplt-c1', 65],
   ['trial-c1-lrm', 'catapult-cplt-c1', 65],
-  // Prepared, but their tables carry no cuts: generic cuts.
+  // Prepared, but their tables carry no cuts: fitted boxes, else generic cuts.
   ['catapult-cplt-c3', 'catapult-cplt-c3', 65],
   ['catapult-cplt-k3', 'catapult-cplt-k3', 65],
-  // No table at all: generic cuts.
+  // No table at all: the same.
   ['atlas-r3', 'atlas-as7-d', 100],
 ] as const;
 
@@ -97,31 +100,21 @@ const LOCATIONS = [
  * a state is allowed over its figure. Intact, every model is closed except for
  * 13 edges of the Catapult K3. A loss of two locations is named with `+`.
  *
- * In 11 of these states the figure is all the rim the cut makes: no cap
+ * In 5 of these states the figure is all the rim the cut makes: no cap
  * closes any of it today, so this test cannot see capping lost there. They
- * are the arm losses of the Panther and its mount (each arm, and both), the
- * right hand of the Catapult C3, and on the Atlas the head, both forearms,
- * and the head with the left torso.
- *
- * Open app defect: a Panther that loses an arm shows that opening on the
- * board.
+ * are the right hand of the Catapult C3, and on the Atlas the head, both
+ * forearms, and the head with the left torso.
  */
 const OPEN_TODAY: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   'panther-alley-cat-1': {
-    'left-forearm': 47.62,
-    'right-forearm': 83.76,
+    'left-forearm': 24.78,
+    'right-forearm': 59.22,
     'right-hand': 34.47,
-    left_arm: 22.83,
-    right_arm: 24.54,
-    'left_arm+right_arm': 47.37,
   },
   'trial-panther-new-kit': {
-    'left-forearm': 50.85,
-    'right-forearm': 205.14,
+    'left-forearm': 23.97,
+    'right-forearm': 176.92,
     'right-hand': 58.67,
-    left_arm: 26.88,
-    right_arm: 28.22,
-    'left_arm+right_arm': 55.09,
   },
   'wasp-wsp-1l': { 'left-torso': 12.9 },
   'trial-wasp-srm': { 'left-torso': 12.87 },
@@ -232,6 +225,7 @@ async function loadIntact(asset: string, design: string, tonnage: number) {
   const recipe = workshopRoster.find(
     (r) => stockModel(design, mount?.id, tonnage, r.referenceId)?.id === asset,
   )!;
+  const shown = stockModel(design, mount?.id, tonnage, recipe.referenceId)!;
   jest.mocked(resolveBody).mockResolvedValue({ id: design, recipe, tonnage });
   jest.mocked(mountSignature).mockReturnValue(mount?.mountTrial.rosterHash);
   const parts = await loadBattleParts(
@@ -253,20 +247,27 @@ async function loadIntact(asset: string, design: string, tonnage: number) {
   );
   // A refused mount or a missing file would quietly show another model.
   expect([...new Set(parts?.map((part) => part.assetId))]).toEqual([asset]);
-  return parts!;
+  return { parts: parts!, shown };
 }
 
-/** The cuts the generic rule gives a body without a table of its own. */
-function genericCuts(intact: readonly ITriangle[]) {
-  return defaultBipedSectionCuts(
-    intact.map(({ group, points }) => ({
-      group: group as MechPartGroup,
-      material: MechPartMaterial.Armor,
-      positions: new Float32Array(points.flat()),
-      normals: new Float32Array(9),
-      indices: new Uint32Array([0, 1, 2]),
-    })),
-  );
+/** The cuts of a shown model, in the order the battle loader takes them: its
+ * base's table, else the boxes fitted to it, else the generic ones. The order
+ * is written out here, so a loader that takes other cuts fails. */
+function cutsInUse(
+  shown: IMiniatureAsset,
+  intact: readonly ITriangle[],
+): readonly ISectionCut[] {
+  const table = designs.find((t) => t.chassisId === baseOf(shown.id));
+  if (table?.sectionCuts) return table.sectionCuts;
+  // Only the bounds of the drawn triangles count here.
+  const drawn = intact.map(({ group, points }) => ({
+    group: group as MechPartGroup,
+    material: MechPartMaterial.Armor,
+    positions: new Float32Array(points.flat()),
+    normals: new Float32Array(9),
+    indices: new Uint32Array([0, 1, 2]),
+  }));
+  return fittedLossCuts(shown, drawn) ?? defaultBipedSectionCuts(drawn);
 }
 
 /** Each section the table cuts on its own, then each location the battle
@@ -289,11 +290,10 @@ describeWithModels('section damage on the released models', () => {
   it.each(MODELS)(
     'takes what the cuts name, and only that, from %s',
     async (asset, design, tonnage) => {
-      const parts = await loadIntact(asset, design, tonnage);
+      const { parts, shown } = await loadIntact(asset, design, tonnage);
       const scale = boardScaleFactor(tonnage);
       const intact = trianglesOf(parts, scale);
-      const table = designs.find((t) => t.chassisId === baseOf(asset));
-      const cuts = table?.sectionCuts ?? genericCuts(intact);
+      const cuts = cutsInUse(shown, intact);
       const { measure, own } = damageMeter(intact, cuts);
       const allowed = OPEN_TODAY[asset] ?? {};
       const problems: string[] = [];

@@ -128,6 +128,64 @@ Corrected section cuts on a reviewed body SHALL change only damaged states. A pr
 - **AND** that torso's laser housings SHALL leave with it, and the left torso SHALL take the whole tall antenna
 - **AND** every hip piece of a surviving leg SHALL remain
 
+#### Scenario: Arm loss on the Panther
+
+- **WHEN** a released Panther loses one arm or both
+- **THEN** the shoulder SHALL be closed, and nothing SHALL be left loose
+- **AND** the torso armor beside the arm SHALL remain
+
+### Requirement: Repair of a cut whose outline does not close
+
+When the game removes a lost section with a clip-and-cap cut that has no clipping box, such as a guessed plane, and the cap leaves part of the cut's outline open, the cutter SHALL try a repair that joins crossing points which differ only in their last digits and walks the whole outline. The repaired cut SHALL be taken only when less of the cut stays open than with the plain cut, not counting what was open before the cut. Where thin pieces are put back, this SHALL be judged on the finished mesh. Otherwise the plain cut SHALL stand. Only the game SHALL ask for the repair: gallery tools look for planes that close without help, so they SHALL cut without it. A cut with a clipping box, such as a [fitted loss cut](../../../artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md), is not changed by the repair.
+
+#### Scenario: Outline points differ in their last digits
+
+- **WHEN** a released print loses a section and the plain cap leaves the hull open where two neighboring faces computed one crossing point differently
+- **THEN** the game SHALL draw the repaired cut, which leaves less of it open
+
+#### Scenario: The repair gains nothing
+
+- **WHEN** the repaired cut leaves as much of the cut open as the plain cut or more, as on a print with holes of its own at that place
+- **THEN** the game SHALL draw the plain cut
+
+#### Scenario: A gallery tool cuts the same body
+
+- **WHEN** a gallery tool removes the same section
+- **THEN** it SHALL get the plain cut
+
+### Requirement: Thin leftovers of a repaired cut stay as they are
+
+A piece that is thin behind its face in the plane of a repaired cut, with a mean thickness under 0.35 of the width of that face, SHALL be neither closed nor removed: it SHALL stay as the plain cut leaves it. Which pieces are thin SHALL be decided by the same cut on the intact body. Where the plain cut joins such a piece to the rest of the body, it SHALL be closed as a part of the body. The finished mesh, with these pieces put back, is what the repair is judged on.
+
+#### Scenario: A lost part leaves a strip beside the hull
+
+- **WHEN** a repaired cut would close a thin strip of the lost part into a slab that hangs in the air
+- **THEN** the hull SHALL be closed as far as the repair can, and the strip SHALL stay as the plain cut leaves it
+
+#### Scenario: A plane slices a gun lengthwise
+
+- **WHEN** the cut of a lost arm leaves a thin length of a gun on the torso that stays
+- **THEN** that piece SHALL NOT be removed
+
+#### Scenario: Only the cap of a thin piece was gained
+
+- **WHEN** putting the thin pieces back leaves the repair no better than the plain cut
+- **THEN** the game SHALL draw the plain cut
+
+### Requirement: Sections that look worse repaired keep the plain cut
+
+The game SHALL cut without the repair each section that `UNREPAIRED` (`battleMiniatures/omittedParts.ts`) lists for a print. The list SHALL name only sections of released prints without a cut table whose repaired cut looks worse. A section that gets a cut of its own SHALL leave the list.
+
+#### Scenario: A listed print loses parts
+
+- **WHEN** a listed print loses a listed section, alone or with others
+- **THEN** that section SHALL get the plain cut, and the print's other lost sections SHALL still be repaired where that gains
+
+#### Scenario: A listed section gets a fitted box
+
+- **WHEN** a fitted box is committed for a listed section
+- **THEN** the section SHALL be removed from the list, and the tests SHALL fail until it is
+
 ### Requirement: One weapon size per weight class from one table
 
 A weapon SHALL have one size per weight class of the mech, taken from one table (`miniatureAssets/weaponSizes.json`, read only through `miniatureAssets/weaponSize.ts`). The classes are light, medium, heavy and assault; an ultralight mech SHALL use light and a mech above assault SHALL be one step larger again. Tonnage SHALL count as the next 5 t step up, and a mech without a tonnage SHALL get no size. Each class is one table step (1.15) larger than the class below, measured on the battle map, so the board scale of the mech is divided out. The printed barrel, the room, the pod plate, the seat's own scale and the number of guns SHALL NOT change a size, and nothing SHALL be shrunk to fit. Shapes MAY differ, including the artist's own cut-out gun. Small and medium lasers follow the same rule as every other gun. The machine gun array is its own, smaller, item. Both detail levels SHALL use the same factors. Hand-fitted stock hardware follows the table too.

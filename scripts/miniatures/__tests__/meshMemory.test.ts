@@ -78,6 +78,28 @@ describe('a kept cut', () => {
     expect(bits(segmentBodySurfaces(body, [section], [cut(0.5)]))).toBe(mark);
   });
 
+  it('never stands in for a cut with other bounds, clipped or not', () => {
+    const body = awkwardSurfaces();
+    const bounds = (hi: number) => ({
+      lo: [-9, -9, -9] as const,
+      hi: [hi, 9, 9] as const,
+    });
+    // One plane: the box decides which triangles it takes, and whether it
+    // also ends them at its walls.
+    const cuts = [
+      cut(0),
+      cut(0, { bounds: bounds(9) }),
+      cut(0, { bounds: bounds(0.75) }),
+      cut(0, { bounds: bounds(0.75), clipBounds: true }),
+    ];
+    const marks = cuts.map((own) => {
+      const kept = bits(segmentBodySurfaces(body, [section], [own]));
+      expect(kept).toBe(bits(segment(body, [section], [own])));
+      return kept;
+    });
+    expect(new Set(marks.slice(1)).size).toBe(3);
+  });
+
   it('never stands in for the same cut with or without the repair', () => {
     const body = awkwardSurfaces();
     const torso = SectionId.LEFT_TORSO;

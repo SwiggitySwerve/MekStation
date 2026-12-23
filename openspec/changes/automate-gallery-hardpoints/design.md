@@ -26,6 +26,7 @@ Measure the remaining gallery bodies without needing the artist's original files
 15. Connection points are measured per body into committed files under `scripts/miniatures/mounts/points/`, tied to the digests of the surfaces they were measured on. A file adds extra points and corrects the position of ordinary seats. What a gun takes is chosen from the seat as it was measured before a move, so a move never reshuffles a stock build.
 16. A thinner replacement can leave the cut face of the arm showing. The face is measured once from the body and stored with the seat, and the plate over it is drawn from that outline.
 17. The weapon size check reads the committed tables and, on request, the candidate records of a gallery run, and needs no model files. It keeps the known gaps in one committed list, so that a new missing gun fails while the listed ones wait for measured points. It has a package script, and CI runs it through the unit test `scripts/miniatures/__tests__/missingStockGuns.test.ts`.
+18. The game cuts most released prints with guessed planes, and some of their caps stay open. The repair for that is an option which only the game sets. With it on, the gallery tools kept simpler planes, which changed bodies they had already built. Closing every thin leftover turned it into a slab, and removing it took real parts which a plane slices lengthwise, so thin pieces stay as they were. Sections that still look worse are listed per print until they get cuts of their own.
 
 ## Risks / Trade-offs
 
