@@ -119,7 +119,7 @@ export const VIEWER_PROJECTION_MESSAGES = {
  * carries a raw event, payload fragment, or delivery identity.
  */
 export class ViewerProjectionError extends Error {
-  public readonly name = 'ViewerProjectionError';
+  public override readonly name = 'ViewerProjectionError';
   /**
    * Builds a typed refusal. `message` must be one of the constant
    * id-free strings; callers must not interpolate event payloads.

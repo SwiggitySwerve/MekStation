@@ -90,7 +90,7 @@ const REASON_SET: ReadonlySet<string> = new Set(PRIVATE_ACCESS_REASON_CODES);
 const ROLE_SET: ReadonlySet<string> = new Set(PRIVATE_RECORD_ACTOR_ROLES);
 
 export class PrivateRecordError extends Error {
-  public readonly name = 'PrivateRecordError';
+  public override readonly name = 'PrivateRecordError';
   public constructor(
     public readonly code: PrivateRecordErrorCode,
     message: string,

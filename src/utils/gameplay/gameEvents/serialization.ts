@@ -9,11 +9,11 @@ export type StoredGameEventFormat =
   | 'match-broadcast';
 
 export class UnreadableStoredEventError extends Error {
-  readonly name = 'UnreadableStoredEventError';
+  override readonly name = 'UnreadableStoredEventError';
   constructor(
     readonly eventId: string,
     readonly formatId: StoredGameEventFormat,
-    readonly cause: unknown,
+    override readonly cause: unknown,
   ) {
     super(
       `Stored game event ${eventId} is unreadable as ${formatId}: ${cause instanceof Error ? cause.message : String(cause)}`,
