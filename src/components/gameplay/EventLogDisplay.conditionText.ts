@@ -144,6 +144,7 @@ function flightText(p: IVTOLCrashCheckPayload): string {
 const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   ecm: 'ECM suite on ECM from next turn',
   eccm: 'ECM suite on ECCM from next turn',
+  'ecm-eccm': 'ECM suite on ECM & ECCM from next turn',
   'ecm-off': 'ECM suite off from next turn',
   'shut-down': 'Shut down',
   'start-up': 'Started up',

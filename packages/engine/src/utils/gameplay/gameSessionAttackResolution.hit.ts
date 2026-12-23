@@ -134,6 +134,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponId,
   );
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
+  const shot = rackSize
+    ? missileShotContext(
+        currentSession.currentState,
+        input.attackerId,
+        input.targetId,
+        input.attackRollTotal,
+        input.weaponToHitNumber,
+        input.ammoBinIdForResolved ?? undefined,
+      )
+    : undefined;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(
@@ -145,14 +155,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           hasApollo: isApolloGuided(units[input.attackerId], input.weaponId),
         },
         {
-          ...missileShotContext(
-            currentSession.currentState,
-            input.attackerId,
-            input.targetId,
-            input.attackRollTotal,
-            input.weaponToHitNumber,
-            input.ammoBinIdForResolved ?? undefined,
-          ),
+          ...shot,
           isIndirectFire,
         },
         getPilotClusterModifier({
@@ -169,6 +172,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
     clusterModifier,
+    streakLockBroken: shot?.streakLockBroken,
     session: currentSession,
     payload: input.payload,
     weaponId: input.weaponId,
@@ -190,6 +194,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   } else {
     const clusterDamage = resolveMissileClusterDamage({
       clusterModifier,
+      streakLockBroken: shot?.streakLockBroken,
       weaponId: input.weaponId,
       weaponName: input.weaponName,
       damage: weaponDamage,

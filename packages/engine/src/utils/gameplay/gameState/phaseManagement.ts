@@ -25,9 +25,15 @@ export function applyPhaseChanged(
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const unitId of Object.keys(units)) {
-    // A dodge lasts for the phase it was ordered in
-    // (TWGameManager.java:1578).
-    const { isDodging: _, ...unit } = units[unitId];
+    // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
+    // which shooting may split in two.
+    const { isDodging, ...rest } = units[unitId];
+    const unit =
+      isDodging &&
+      (payload.toPhase === GamePhase.WeaponAttack ||
+        payload.toPhase === GamePhase.PhysicalAttack)
+        ? { ...rest, isDodging }
+        : rest;
     units[unitId] = entersMovement
       ? clearPendingMovementCosts({
           ...unit,
