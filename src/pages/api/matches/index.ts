@@ -13,7 +13,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import {
   initializeApiDatabase,
   sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { persistMatchLog } from '@/services/matchLog/MatchLogService';
 import {
   POST_BATTLE_REPORT_VERSION,

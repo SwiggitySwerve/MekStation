@@ -5,7 +5,7 @@
 import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
-import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 
@@ -13,7 +13,6 @@ import { remainingStructure, soloUnitPresentation } from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
 export {
-  type BattleResult as SoloReviewOutcome,
   battleResultForSide as outcomeFor,
   BATTLE_RESULT_LABEL as OUTCOME_LABEL,
 } from '@/types/gameplay/BattleResult';

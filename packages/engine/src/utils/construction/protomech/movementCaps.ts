@@ -81,7 +81,7 @@ export function hasProtoPartialWing(
 // =============================================================================
 
 /** Normal ProtoMech engine mass below rating 40 (tons per rating point). */
-export const PROTO_ENGINE_WEIGHT_FACTOR = 0.025;
+const PROTO_ENGINE_WEIGHT_FACTOR = 0.025;
 
 /**
  * Pinned TestProtoMek.java:548-562 (MegaMek 48fcb2f6).

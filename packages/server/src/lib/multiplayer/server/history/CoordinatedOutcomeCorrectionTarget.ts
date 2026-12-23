@@ -75,9 +75,7 @@ import {
 export {
   CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE,
   coordinatedCorrectionConsequenceCommandId,
-  migrateCampaignCombatOutcomeReplacement,
   readReplacementReceipt,
-  type ICampaignCombatOutcomeReplacementReceipt,
 } from './CoordinatedOutcomeCorrectionTarget.steps';
 
 export interface ICoordinatedCorrectionTargetStores {

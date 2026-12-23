@@ -60,7 +60,7 @@ export function isProtoEDPArmorMount(equipmentId: string): boolean {
   ].includes(id);
 }
 
-export const PROTO_EDP_MOUNT = {
+const PROTO_EDP_MOUNT = {
   equipmentId: 'clan-electric-discharge-protomech',
   name: EDP.name,
   location: ProtoMechLocation.TORSO,

@@ -8,11 +8,11 @@ import {
 
 import { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
-} from '@/stores/unitSaveStateAdapters';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
+} from '@/unit-editor/unitSaveStateAdapters';
 
 import { UnitSaveDetails } from '../../shared/UnitSaveSummary';
 import { serializeCustomLibraryState } from '../unitLibrarySave';

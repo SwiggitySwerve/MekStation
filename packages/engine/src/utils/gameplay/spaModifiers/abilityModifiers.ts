@@ -234,6 +234,37 @@ export function calculateVdniRangedToHitModifier(
   };
 }
 
+/**
+ * Multi-modal sensory implants: -1 for a platoon, or for anyone with an active
+ * direct neural interface; the two never stack with each other
+ * (ComputeAttackerToHitMods.java:474-510).
+ */
+export function calculateSensoryImplantModifier(
+  abilities: readonly string[],
+  conventionalInfantry: boolean,
+  neuralInterfaceActive = true,
+): IToHitModifierDetail | null {
+  if (
+    !hasSPA(abilities, 'mm_implants') &&
+    !hasSPA(abilities, 'enh_mm_implants')
+  ) {
+    return null;
+  }
+  if (
+    !conventionalInfantry &&
+    !hasRepresentedActiveDNI(abilities, neuralInterfaceActive)
+  ) {
+    return null;
+  }
+
+  return {
+    name: 'Sensory implants',
+    value: -1,
+    source: 'spa',
+    description: 'Multi-modal implants: -1 ranged attack to-hit',
+  };
+}
+
 export interface INeuralInterfacePilotingModifier {
   readonly name: 'Prototype DNI' | 'VDNI';
   readonly value: number;
@@ -505,18 +536,6 @@ export function getHotDogHeatTargetNumberModifier(
   abilities: readonly string[],
 ): number {
   return hasSPA(abilities, 'hot_dog') ? -1 : 0;
-}
-
-/**
- * Cool Under Fire: reduce generated heat by 1 per turn, minimum 0.
- */
-export function getCoolUnderFireHeatReduction(
-  abilities: readonly string[],
-): number {
-  return hasSPA(abilities, 'cool_under_fire') ||
-    hasSPA(abilities, 'cool-under-fire')
-    ? 1
-    : 0;
 }
 
 /**

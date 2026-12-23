@@ -1,15 +1,15 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
 
-import {
-  createCalculatedEquipment,
-  recalculateTargetingComputers,
-} from '@/stores/unit/unitEquipmentAddition';
 import {
   getPlacementRule,
   getSplitEquipmentRule,
 } from '@/types/equipment/EquipmentPlacement';
+import {
+  createCalculatedEquipment,
+  recalculateTargetingComputers,
+} from '@/unit-editor/unitEquipmentAddition';
 import {
   singleLocationOptions,
   type IEquipmentPlacementOption,

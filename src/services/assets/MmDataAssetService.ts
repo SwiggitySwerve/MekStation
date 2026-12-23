@@ -1,8 +1,8 @@
-import { ServiceError } from '@/services/common/errors';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { ServiceError } from '@/services/core/errors';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { logger } from '@/utils/logger';
 import { getLocationsForConfigurationString } from '@/utils/mech/mechLocationRegistry';

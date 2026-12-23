@@ -66,10 +66,6 @@ import {
   type IWaypointPath,
   type IWaypointRouteTotal,
 } from './waypointBadge';
-export {
-  waypointRouteTotalLabel,
-  type IWaypointRouteTotal,
-} from './waypointBadge';
 
 export interface WaypointLayerProps extends IWaypointPath {
   /** Pop the final leg (fired when the last waypoint marker is clicked). */
@@ -433,5 +429,3 @@ export function WaypointLayer({
     </g>
   );
 }
-
-export default WaypointLayer;

@@ -16,8 +16,6 @@ import {
 import { bindVehicle } from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
 import { selectVehicleTemplate } from '@/services/printing/svgRecordSheetRenderer/vehicle/selectTemplate';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   AerospaceLocation,
   VehicleLocation,
@@ -26,6 +24,8 @@ import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { PaperSize } from '@/types/printing';
 import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { catalog, initializeEquipment } from './catalogRecordSheets.helpers';
 import { recordSheetAssets, serveRecordSheetSVG } from './recordSheetAssets';

@@ -1,10 +1,10 @@
-import type { VehicleStore } from '@/stores/vehicleState';
 import type { ITurretConfiguration } from '@/types/unit/VehicleInterfaces';
+import type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import * as actions from '@/stores/useVehicleStore.actions';
 import { Era } from '@/types/temporal/Era';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import * as actions from '@/unit-editor/vehicleActions';
 import { getSecondaryVehicleTurretConfiguration } from '@/utils/construction/vehicle/equipmentMounts';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 

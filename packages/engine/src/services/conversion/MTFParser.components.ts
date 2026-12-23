@@ -88,14 +88,6 @@ export function parseStructure(
   };
 }
 
-export function parseFrankenStructureTonnage(
-  lines: string[],
-  config: string,
-  structure: string,
-): Record<string, number> | undefined {
-  return parseStructure(lines, config, structure).locationTonnage;
-}
-
 /** Armor lines the pinned loader reads for every mek (MtfFile.java:474-532);
  * a missing one refuses the file. A quad may write a front slot with its leg
  * code or the biped code (MtfFile.java:1536-1551); a tripod adds CL. */

@@ -28,7 +28,6 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
   DayPhase,
-  getDayPipeline,
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
@@ -113,14 +112,4 @@ export function createInventoryProjectionProcessor(
       return { events: [], campaign: updated };
     },
   };
-}
-
-/**
- * Register the inventory projection processor with the day pipeline.
- * Used by `processorRegistration.ts`.
- */
-export function registerInventoryProjectionProcessor(
-  stores: ICampaignDayStores,
-): void {
-  getDayPipeline().register(createInventoryProjectionProcessor(stores));
 }

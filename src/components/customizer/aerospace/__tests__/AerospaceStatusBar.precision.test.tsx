@@ -18,13 +18,13 @@ import React from 'react';
 
 import type { AerospaceEditorMassResult } from '@/utils/construction/aerospace/editorMass';
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import * as editorMass from '@/utils/construction/aerospace/editorMass';
 
 import { AerospaceStatusBar } from '../AerospaceStatusBar';

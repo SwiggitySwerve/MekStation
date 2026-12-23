@@ -8,13 +8,13 @@ import type {
 import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { Faction } from '@/constants/scenario/rats';
-import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
   calculateGameOutcome,
   calculateCombatStats,
   calculateOutcomeFromEvents,
   type IGameOutcome,
-} from '@/services/game-resolution/GameOutcomeCalculator';
+} from '@/lib/battle-session/GameOutcomeCalculator';
+import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { ScenarioGeneratorService } from '@/services/generators/ScenarioGeneratorService';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -88,10 +88,10 @@ jest.mock('../GameEngine.phases', () => {
   };
 });
 
-jest.mock('@/services/game-resolution/GameOutcomeCalculator', () => {
+jest.mock('@/lib/battle-session/GameOutcomeCalculator', () => {
   const actual = jest.requireActual<
-    typeof import('@/services/game-resolution/GameOutcomeCalculator')
-  >('@/services/game-resolution/GameOutcomeCalculator');
+    typeof import('@/lib/battle-session/GameOutcomeCalculator')
+  >('@/lib/battle-session/GameOutcomeCalculator');
   return {
     ...actual,
     calculateGameOutcome: jest.fn(actual.calculateGameOutcome),
@@ -463,8 +463,8 @@ describe('GameEngine', () => {
       ['timeout', 'destruction'],
     ])('preserves the existing %s -> %s reason mapping', (reason, mapped) => {
       const actual = jest.requireActual<
-        typeof import('@/services/game-resolution/GameOutcomeCalculator')
-      >('@/services/game-resolution/GameOutcomeCalculator');
+        typeof import('@/lib/battle-session/GameOutcomeCalculator')
+      >('@/lib/battle-session/GameOutcomeCalculator');
       jest.mocked(calculateGameOutcome).mockImplementationOnce((input) => ({
         ...actual.calculateGameOutcome(input),
         reason,

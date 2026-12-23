@@ -48,6 +48,11 @@ import type {
   ReplicaSyncStatus,
 } from '@/lib/campaign/replica/CampaignReplicaSyncClient';
 
+import {
+  initializeApiDatabase,
+  queryStringParam,
+  sendCaughtApiError,
+} from '@/api-routes/routeHelpers';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
 import { CampaignReplicaSyncClient } from '@/lib/campaign/replica/CampaignReplicaSyncClient';
 import {
@@ -57,11 +62,6 @@ import {
 } from '@/lib/campaign/replica/campaignReplicaSyncRegistry';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { createCampaignReplicaStoreFromSqlite } from '@/lib/multiplayer/server/campaignGrantChannelDeps';
-import {
-  initializeApiDatabase,
-  queryStringParam,
-  sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 
 type SyncResponse = {
@@ -209,8 +209,7 @@ export default async function handler(
           ),
           // API routes are server-only, so a top-level ws import never
           // reaches a browser bundle.
-          socketFactory: (url) =>
-            new WebSocket(url) as unknown as IReplicaSyncSocket,
+          socketFactory: (url) => new WebSocket(url) as IReplicaSyncSocket,
           nowIso: () => new Date().toISOString(),
         });
         const registered = registerReplicaSyncClient(id, grantId, client);

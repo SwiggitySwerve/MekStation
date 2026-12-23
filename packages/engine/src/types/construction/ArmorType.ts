@@ -10,26 +10,14 @@ import { armorTagForEnumKey } from '../formats/ArmorIdentity';
 import { javaArmorIntroduction } from './ArmorIntroduction';
 
 export {
-  JAVA_APPROXIMATE_MARGIN,
   JAVA_DATE_ES,
-  JAVA_DATE_PS,
   JAVA_PATCHWORK_ARMOR_CODE,
-  JAVA_SV_BAR_MAX_CODE,
-  JAVA_SV_BAR_MIN_CODE,
   getJavaArmorTechProgression,
   javaArmorIntroduction,
-  javaArmorTypeIntroduction,
   javaPatchworkArmorIntroduction,
-  javaSupportVehicleBarArmorIntroduction,
   resolveTechProgressionIntroDate,
 } from './ArmorIntroduction';
-export type {
-  JavaArmorIntroductionResult,
-  JavaArmorTechBase,
-  JavaArmorTechProgression,
-  JavaPhaseDate,
-  JavaSideProgression,
-} from './ArmorIntroduction';
+export type { JavaSideProgression } from './ArmorIntroduction';
 
 // 48fcb2f64 ArmorType.java:487-510: prototype 3056, approximate by five years (3051).
 const HEAVY_FERRO_INTRODUCTION_YEAR =

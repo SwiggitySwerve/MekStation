@@ -16,15 +16,3 @@ export interface IEntity extends IIdentifiable {
    */
   readonly name: string;
 }
-
-/**
- * Type guard to check if an object implements IEntity
- */
-export function isEntity(obj: unknown): obj is IEntity {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    typeof (obj as IEntity).id === 'string' &&
-    typeof (obj as IEntity).name === 'string'
-  );
-}

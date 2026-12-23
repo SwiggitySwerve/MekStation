@@ -1,5 +1,10 @@
 import type { IPilotService } from '@/services/pilots/PilotService.types';
 
+import {
+  campaignSkillUpgradeCost,
+  type CampaignSkillTerms,
+} from '@/lib/campaign/progression/combatSkillUpgrade';
+import { spaOfferRefusal } from '@/lib/spa';
 import { pickRandomSPA } from '@/lib/spa/random';
 import {
   createSingleton,
@@ -133,33 +138,41 @@ export class PilotService implements IPilotService {
   listActivePilots = (): readonly IPilot[] => {
     return this.repo.listByStatus(PilotStatus.Active);
   };
-  canImproveGunnery = (
+  canImproveGunnery = (pilot: IPilot, terms?: CampaignSkillTerms) =>
+    this.canImprove('gunnery', pilot, terms);
+  canImprovePiloting = (pilot: IPilot, terms?: CampaignSkillTerms) =>
+    this.canImprove('piloting', pilot, terms);
+  improveGunnery = (
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ): IPilotOperationResult => this.improve('gunnery', pilotId, terms);
+  improvePiloting = (
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ): IPilotOperationResult => this.improve('piloting', pilotId, terms);
+  /** A pilot serving in a campaign (`terms`) pays the campaign's price. */
+  private canImprove(
+    skill: keyof IPilotSkills,
     pilot: IPilot,
-  ): {
-    canImprove: boolean;
-    cost: number | null;
-  } => {
-    const cost = getGunneryImprovementCost(pilot.skills.gunnery);
-    if (cost === null) {
-      return { canImprove: false, cost: null };
-    }
-    const hasXp = pilot.career && pilot.career.xp >= cost;
-    return { canImprove: hasXp || false, cost };
-  };
-  canImprovePiloting = (
-    pilot: IPilot,
-  ): {
-    canImprove: boolean;
-    cost: number | null;
-  } => {
-    const cost = getPilotingImprovementCost(pilot.skills.piloting);
-    if (cost === null) {
-      return { canImprove: false, cost: null };
-    }
-    const hasXp = pilot.career && pilot.career.xp >= cost;
-    return { canImprove: hasXp || false, cost };
-  };
-  improveGunnery = (pilotId: string): IPilotOperationResult => {
+    terms?: CampaignSkillTerms,
+  ): { canImprove: boolean; cost: number | null } {
+    const rating = pilot.skills[skill];
+    const cost = terms
+      ? (campaignSkillUpgradeCost(skill, rating, terms) ?? null)
+      : skill === 'gunnery'
+        ? getGunneryImprovementCost(rating)
+        : getPilotingImprovementCost(rating);
+    return {
+      canImprove: cost !== null && (pilot.career?.xp ?? 0) >= cost,
+      cost,
+    };
+  }
+  /** Take the experience, then lower the rating; a failed save gives it back. */
+  private improve(
+    skill: keyof IPilotSkills,
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ): IPilotOperationResult {
     const pilot = this.repo.getById(pilotId);
     if (!pilot) {
       return {
@@ -168,65 +181,29 @@ export class PilotService implements IPilotService {
         errorCode: PilotErrorCode.NotFound,
       };
     }
-    const { canImprove, cost } = this.canImproveGunnery(pilot);
-    if (!canImprove || cost === null) {
+    const { canImprove, cost } = this.canImprove(skill, pilot, terms);
+    if (cost === null) {
       return {
         success: false,
-        error:
-          cost === null
-            ? 'Gunnery is already at maximum (1)'
-            : `Insufficient XP. Need ${cost}, have ${pilot.career?.xp || 0}`,
-        errorCode:
-          cost === null
-            ? PilotErrorCode.ValidationError
-            : PilotErrorCode.InsufficientXp,
+        error: `${skill === 'gunnery' ? 'Gunnery' : 'Piloting'} is already at maximum (1)`,
+        errorCode: PilotErrorCode.ValidationError,
       };
     }
-    const spendResult = this.repo.spendXp(pilotId, cost);
-    if (!spendResult.success) {
-      return spendResult;
+    if (!canImprove) {
+      return {
+        success: false,
+        error: `Insufficient XP. Need ${cost}, have ${pilot.career?.xp || 0}`,
+        errorCode: PilotErrorCode.InsufficientXp,
+      };
     }
-    return this.repo.update(pilotId, {
-      skills: {
-        gunnery: pilot.skills.gunnery - 1,
-        piloting: pilot.skills.piloting,
-      },
+    const spent = this.repo.spendXp(pilotId, cost);
+    if (!spent.success) return spent;
+    const saved = this.repo.update(pilotId, {
+      skills: { ...pilot.skills, [skill]: pilot.skills[skill] - 1 },
     });
-  };
-  improvePiloting = (pilotId: string): IPilotOperationResult => {
-    const pilot = this.repo.getById(pilotId);
-    if (!pilot) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
-    const { canImprove, cost } = this.canImprovePiloting(pilot);
-    if (!canImprove || cost === null) {
-      return {
-        success: false,
-        error:
-          cost === null
-            ? 'Piloting is already at maximum (1)'
-            : `Insufficient XP. Need ${cost}, have ${pilot.career?.xp || 0}`,
-        errorCode:
-          cost === null
-            ? PilotErrorCode.ValidationError
-            : PilotErrorCode.InsufficientXp,
-      };
-    }
-    const spendResult = this.repo.spendXp(pilotId, cost);
-    if (!spendResult.success) {
-      return spendResult;
-    }
-    return this.repo.update(pilotId, {
-      skills: {
-        gunnery: pilot.skills.gunnery,
-        piloting: pilot.skills.piloting - 1,
-      },
-    });
-  };
+    if (!saved.success) this.repo.refundXp(pilotId, cost);
+    return saved;
+  }
   awardMissionXp = (
     pilotId: string,
     outcome: 'victory' | 'defeat' | 'draw',
@@ -338,6 +315,10 @@ export class PilotService implements IPilotService {
     const errors: string[] = [];
     if (!options.identity.name || options.identity.name.trim().length === 0) {
       errors.push('Pilot name is required');
+    }
+    for (const abilityId of options.abilityIds ?? []) {
+      const refusal = spaOfferRefusal(abilityId);
+      if (refusal) errors.push(refusal);
     }
     if (options.skills) {
       if (!isValidSkillValue(options.skills.gunnery)) {

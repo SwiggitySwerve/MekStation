@@ -17,15 +17,3 @@ export interface IIdentifiable {
    */
   readonly id: string;
 }
-
-/**
- * Type guard to check if an object implements IIdentifiable
- */
-export function isIdentifiable(value: unknown): value is IIdentifiable {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'id' in value &&
-    typeof (value as IIdentifiable).id === 'string'
-  );
-}

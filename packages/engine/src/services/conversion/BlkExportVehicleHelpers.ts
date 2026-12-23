@@ -3,7 +3,6 @@
  * BLK export (`BlkExportVehicle.ts`).
  */
 
-import type { VehicleState } from '@/stores/vehicleState';
 import type {
   ISupportVehicle,
   ITurretConfiguration,
@@ -11,6 +10,7 @@ import type {
   IVehicleMountedEquipment,
   IVTOL,
 } from '@/types/unit/VehicleInterfaces';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
   EngineType,

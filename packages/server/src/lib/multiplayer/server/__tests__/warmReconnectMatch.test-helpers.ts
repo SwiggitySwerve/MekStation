@@ -13,9 +13,9 @@ import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
+import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GamePhase } from '@/types/gameplay';
 import { readReplayFidelityVersion } from '@/types/gameplay/ReplayFidelityVersion';

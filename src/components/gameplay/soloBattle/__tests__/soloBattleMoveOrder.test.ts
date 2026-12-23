@@ -12,6 +12,7 @@ jest.mock('@/utils/gameplay/movement/occupancy', () => {
   };
 });
 
+import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import {
   open,
   playerId,
@@ -21,7 +22,6 @@ import {
   resolveCampaignAction,
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
-import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
 import {
   Facing,
   GameEventType,

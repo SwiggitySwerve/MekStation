@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import { fetchRunJobs, isUnacquiredMacJob } from './budget-aggregate.mjs';
+import { fetchRunJobs, isUnacquiredMacJob } from './required-check.mjs';
 
 // The last record of a job name across the run's attempts.
 function latest(jobs, name) {

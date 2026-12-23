@@ -16,7 +16,7 @@ export interface IEncounterSessionLinkOptions {
   readonly restart?: boolean;
 }
 
-export const ENCOUNTER_STATUS_TRANSITIONS: Readonly<
+const ENCOUNTER_STATUS_TRANSITIONS: Readonly<
   Record<EncounterStatus, readonly EncounterStatus[]>
 > = Object.freeze({
   [EncounterStatus.Draft]: Object.freeze([
@@ -34,7 +34,7 @@ export const ENCOUNTER_STATUS_TRANSITIONS: Readonly<
   [EncounterStatus.Completed]: Object.freeze([]),
 });
 
-export function canTransitionEncounterStatus(
+function canTransitionEncounterStatus(
   from: EncounterStatus,
   to: EncounterStatus,
 ): boolean {

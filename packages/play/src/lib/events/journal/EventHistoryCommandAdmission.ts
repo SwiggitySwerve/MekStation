@@ -55,7 +55,7 @@ import {
  */
 export const REBUILD_RETRY_ACTION = 'retry-after-rebuild' as const;
 
-export const PROJECTION_REBUILDING_CODE = 'PROJECTION_REBUILDING' as const;
+const PROJECTION_REBUILDING_CODE = 'PROJECTION_REBUILDING' as const;
 
 export type StreamCommandAdmission =
   | { readonly kind: 'admitted'; readonly activeHead: IActiveBranchHead }

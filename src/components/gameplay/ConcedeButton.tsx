@@ -230,5 +230,3 @@ export function ConcedeButton({
     </>
   );
 }
-
-export default ConcedeButton;

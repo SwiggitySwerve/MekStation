@@ -112,15 +112,6 @@ export function createMountedEquipment(
 }
 
 /**
- * Calculate total equipment weight
- */
-export function getTotalEquipmentWeight(
-  equipment: readonly IMountedEquipmentInstance[],
-): number {
-  return equipment.reduce((total, item) => total + item.weight, 0);
-}
-
-/**
  * Get equipment count by category
  */
 export function getEquipmentByCategory(

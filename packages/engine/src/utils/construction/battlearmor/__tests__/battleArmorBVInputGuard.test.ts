@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -18,6 +17,7 @@ import {
   ManipulatorType,
   type IBattleArmor,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';

@@ -11,7 +11,7 @@ import {
   applyQuickGameUnitSkills,
   computeQuickGameForceTotals,
   createQuickGameUnitRecord,
-} from '@/stores/quickGameBV';
+} from '@/lib/battle-session/quickGameBV';
 import { GameStatus, GamePhase, type IGameEvent } from '@/types/gameplay';
 import {
   IQuickGameUnitRequest,
@@ -32,8 +32,6 @@ import {
   getQuickGameCompletion,
 } from './useQuickGameStore.helpers';
 import { QuickGameStore, initialState } from './useQuickGameStore.types';
-
-export * from './useQuickGameStore.selectors';
 
 // =============================================================================
 // Store

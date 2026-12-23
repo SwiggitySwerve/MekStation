@@ -57,7 +57,7 @@ interface IReplacementRow {
   readonly recorded_at: string;
 }
 
-export function migrateCampaignCombatOutcomeReplacement(
+function migrateCampaignCombatOutcomeReplacement(
   campaignDb: Database.Database,
 ): void {
   campaignDb.exec(`

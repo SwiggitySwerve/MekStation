@@ -21,13 +21,13 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
-import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import {
   selectActiveContract,
   selectBillablePilotCount,
   selectDailyCostProjection,
-} from '@/stores/campaign/campaignCommandSelectors';
+} from '@/lib/campaign/campaignCommandSelectors';
+import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
+import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { getAllUnits } from '@/types/campaign/Force';

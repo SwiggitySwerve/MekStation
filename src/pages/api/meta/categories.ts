@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { respondToStaticGetRequest as respondToUnitCategoriesGet } from '@/pages-modules/api/routeHelpers';
+import { respondToStaticGetRequest as respondToUnitCategoriesGet } from '@/api-routes/routeHelpers';
 
 /**
  * Unit type categories - canonical list of unit types supported by the system.

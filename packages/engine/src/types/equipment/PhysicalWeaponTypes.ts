@@ -178,7 +178,7 @@ export const PHYSICAL_WEAPON_DEFINITIONS: readonly IPhysicalWeapon[] = [
 /**
  * Get physical weapon definition by type
  */
-export function getPhysicalWeaponDefinition(
+function getPhysicalWeaponDefinition(
   type: PhysicalWeaponType,
 ): IPhysicalWeapon | undefined {
   return PHYSICAL_WEAPON_DEFINITIONS.find((w) => w.type === type);
@@ -250,36 +250,4 @@ export function calculatePhysicalWeaponSlots(
   }
 
   return Math.ceil(mechTonnage / 15);
-}
-
-/**
- * Validate physical weapon placement
- */
-export function validatePhysicalWeaponPlacement(
-  type: PhysicalWeaponType,
-  location: string,
-  hasLowerArmActuator: boolean,
-  hasHandActuator: boolean,
-): { isValid: boolean; errors: string[] } {
-  const errors: string[] = [];
-  const def = getPhysicalWeaponDefinition(type);
-
-  if (!def) {
-    errors.push(`Unknown physical weapon type: ${type}`);
-    return { isValid: false, errors };
-  }
-
-  if (!def.validLocations.includes(location)) {
-    errors.push(`${def.name} cannot be mounted in ${location}`);
-  }
-
-  if (def.requiresLowerArm && !hasLowerArmActuator) {
-    errors.push(`${def.name} requires lower arm actuator`);
-  }
-
-  if (def.requiresHand && !hasHandActuator) {
-    errors.push(`${def.name} requires hand actuator`);
-  }
-
-  return { isValid: errors.length === 0, errors };
 }

@@ -4,14 +4,13 @@ import {
   createSealedChoiceReveal,
   declarationActorId,
   isSealedChoiceRevealPoint,
-} from '@/lib/gameplay/sealedChoices';
+} from '@/lib/battle-session/sealedChoices';
 import { type IGameEvent, type IGameState } from '@/types/gameplay';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 export {
-  MATCH_WIRE_SEALED_DECLARATION_TYPES,
   isMatchWireSealedDeclaration,
   sealedDeclarationsRevealedBy,
-} from '@/lib/gameplay/sealedChoices';
+} from '@/lib/battle-session/sealedChoices';
 
 import {
   canFogAudienceSeeUnit,

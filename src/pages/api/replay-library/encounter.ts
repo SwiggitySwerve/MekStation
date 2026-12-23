@@ -40,14 +40,14 @@ import {
   rejectUnexpectedMethod,
   initializeApiDatabase,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
-import { readReplayIndex } from '@/replay-library/index-reader';
+} from '@/api-routes/routeHelpers';
+import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import {
   buildEncounterManifestEntry,
   persistEncounterGame,
   type IPersistEncounterGameInput,
   type IPersistEncounterGameResult,
-} from '@/replay-library/persistEncounterGame';
+} from '@/lib/replay-library/persistEncounterGame';
 import {
   encounterSessionEvidenceError,
   encounterTransitionError,

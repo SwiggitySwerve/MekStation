@@ -17,7 +17,7 @@ import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   GameEventType,

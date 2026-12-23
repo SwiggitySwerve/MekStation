@@ -299,5 +299,3 @@ function FocusedTarget({
     </span>
   );
 }
-
-export default AttackIntentComposer;

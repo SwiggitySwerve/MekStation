@@ -13,11 +13,4 @@ export * from './EquipmentPlacement';
 export * from './VariableEquipment';
 export * from './EquipmentQuery';
 
-export type { IMountedEquipmentInstance } from './MountedEquipment';
-export {
-  createMountedEquipment,
-  getTotalEquipmentWeight,
-  getEquipmentByCategory,
-} from './MountedEquipment';
-
 export type { IEquipmentItem } from './EquipmentItem';

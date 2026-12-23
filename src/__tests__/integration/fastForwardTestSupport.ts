@@ -41,11 +41,11 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { runFastForwardBattle } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { resetEncounterService } from '@/services/encounter/EncounterService';
 import { resetForceRepository } from '@/services/forces/ForceRepository';

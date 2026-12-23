@@ -1,13 +1,13 @@
-/** React-free owner of editor construction selections and validation inputs. */
-import type { UnitState } from '@/stores/unitState';
-import type { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
+import type { IComponentSelections } from '@/unit-editor/multiUnitTabs';
+/** React-free owner of editor construction selections and validation inputs. */
+import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
-import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import { resolveEditorInstallation } from '@/utils/construction/editorMechWeight';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
@@ -86,7 +86,7 @@ export function projectMechBuildConfig(
   };
 }
 
-export function projectMechMetadata(
+function projectMechMetadata(
   state: Pick<
     UnitState,
     'id' | 'name' | 'unitType' | 'techBase' | 'rulesLevel' | 'year'
@@ -167,7 +167,7 @@ export function projectMechArmor(
   };
 }
 
-export function projectMechStructure(
+function projectMechStructure(
   selections: MechConstructionSelections,
 ): StructureValidationData {
   return {
@@ -187,7 +187,7 @@ export interface MechEquipmentDependencies {
   equipmentCatalog: NonNullable<IValidatableUnit['equipmentCatalog']>;
 }
 
-export function projectMechEquipment(
+function projectMechEquipment(
   state: Pick<
     UnitState,
     | 'equipment'

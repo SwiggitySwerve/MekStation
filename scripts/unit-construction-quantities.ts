@@ -24,7 +24,6 @@ import {
   type IRawSerializedUnit,
 } from '../packages/engine/src/services/units/unitLoaderService';
 import { getUnitTypeRegistry } from '../packages/engine/src/services/units/UnitTypeRegistry';
-import { getTotalAllocatedArmor } from '../packages/engine/src/stores/unitState';
 import {
   getLocationSlotCount,
   getLocationsForConfig,
@@ -38,6 +37,7 @@ import {
   type IVehicle,
   type IVTOL,
 } from '../packages/engine/src/types/unit/VehicleInterfaces';
+import { getTotalAllocatedArmor } from '../packages/engine/src/unit-editor/unitState';
 import {
   getProtoArmorPoints,
   PROTO_CRITICAL_SLOT_COUNT,
@@ -706,7 +706,7 @@ function captureBlkQuantities(
     stage = 'blk-handler-parser';
     const unit = handler.parse(document);
     if (!unit.success) throw new Error(JSON.stringify(unit.error));
-    const local = unit.data.unit as unknown as {
+    const local = unit.data.unit as {
       tonnage?: unknown;
       totalArmorPoints?: unknown;
     };

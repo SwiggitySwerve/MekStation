@@ -197,9 +197,3 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
     });
   },
 }));
-
-export function useNavigationSelector<T>(
-  selector: (state: NavigationStore) => T,
-): T {
-  return useNavigationStore(selector);
-}

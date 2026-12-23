@@ -8,7 +8,7 @@ import type {
 } from '@/types/gameplay';
 
 import { forecastByWeaponId } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.forecast';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,

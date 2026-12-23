@@ -9,7 +9,7 @@
  *   - reading maps the legacy value to the biped it always was (mass is kept as saved);
  *   - fingerprinting projects a biped above 9 t back to the legacy label, so a unit
  *     saved before keeps the exact bytes it was saved with (a reviewed loader shim, see
- *     stores/unitSaveState.rules.md; stored fingerprints are never rewritten).
+ *     unit-editor/unitSaveState.rules.md; stored fingerprints are never rewritten).
  *
  * The `ProtoChassis.ULTRAHEAVY` member stays for the replay schema and the source model.
  * Pure: no React or store imports.

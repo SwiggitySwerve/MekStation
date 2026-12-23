@@ -9,11 +9,6 @@
  * @see BlkParserService for the corresponding import/parser
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
-import type { BattleArmorState } from '@/stores/battleArmorState';
-import type { InfantryState } from '@/stores/infantryState';
-import type { ProtoMechState } from '@/stores/protoMechState';
-import type { VehicleState } from '@/stores/vehicleState';
 import type {
   IAerospace,
   IConventionalFighter,
@@ -29,6 +24,11 @@ import type {
   IVehicle,
   IVTOL,
 } from '@/types/unit/VehicleInterfaces';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
   createSingleton,
@@ -51,12 +51,7 @@ import {
 
 // Re-export leaf types so existing consumers (BlkExportService.ts shim,
 // exporters.ts file, and downstream importers) keep working unchanged.
-export type {
-  ExportableBlkUnit,
-  ExportableNativeUnit,
-  ExportableUnitState,
-  IBlkExportResult,
-} from './BlkExportServiceCore.types';
+export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
  * BLK Export Service
@@ -122,8 +117,4 @@ const blkExportServiceFactory: SingletonFactory<BlkExportService> =
 
 export function getBlkExportService(): BlkExportService {
   return blkExportServiceFactory.get();
-}
-
-export function resetBlkExportService(): void {
-  blkExportServiceFactory.reset();
 }

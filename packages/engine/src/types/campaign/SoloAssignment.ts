@@ -12,4 +12,3 @@ export const soloAssignmentSchema = z.strictObject({
   unitId: soloRequestIdSchema,
   pilotId: soloRequestIdSchema,
 });
-export type SoloAssignment = z.infer<typeof soloAssignmentSchema>;

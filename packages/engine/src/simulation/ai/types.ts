@@ -244,6 +244,8 @@ export interface IAIUnitState {
 
   /** Pilot SPA ids available to movement and combat decision helpers. */
   readonly abilities?: readonly string[];
+  /** Animal Mimicry applies to this mover's woods costs. */
+  readonly animalMimicGait?: boolean;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.2: fraction of

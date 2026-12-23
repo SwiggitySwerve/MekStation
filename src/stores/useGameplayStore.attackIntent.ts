@@ -266,7 +266,7 @@ export function finishCommit(
  * A refused group appends only `AttackInvalid`, with no declaration and no
  * lock, so it is not settled.
  */
-export function isVolleySettled(
+function isVolleySettled(
   before: IGameSession,
   after: IGameSession,
   attackerId: string,

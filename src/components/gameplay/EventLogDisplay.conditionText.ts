@@ -431,7 +431,7 @@ export function formatCondition(
 ): { readonly text: string; readonly unitId?: string } | undefined {
   const entry = CONDITIONS[event.type];
   if (!entry) return undefined;
-  const payload = (event.payload ?? {}) as unknown as Record<string, unknown>;
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
   const actor = entry.actor && payload[entry.actor];
   let text: unknown;
   try {

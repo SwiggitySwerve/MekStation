@@ -60,10 +60,6 @@ const STEALTH_ARMOR_TYPES: readonly BAArmorType[] = [
   BAArmorType.STEALTH_PROTOTYPE,
 ];
 
-import { isMechanicalJumpBoosterMount } from './propulsionSync';
-
-export { isMechanicalJumpBoosterMount };
-
 /**
  * Derive special armor booleans from typed BA armor.
  * Pinned MegaMek 48fcb2f64: BattleArmor.java:1289-1304, 1604-1638.

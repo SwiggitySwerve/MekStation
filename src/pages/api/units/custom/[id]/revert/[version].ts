@@ -10,7 +10,7 @@ import {
   initializeApiDatabase,
   rejectUnexpectedMethod,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { IUnitOperationResult } from '@/types/persistence/UnitPersistence';
 

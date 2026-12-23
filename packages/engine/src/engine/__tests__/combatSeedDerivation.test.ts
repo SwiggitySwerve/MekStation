@@ -19,8 +19,8 @@ jest.mock('../adapters/CompendiumAdapter', () => {
   };
 });
 
-import { createMirrorSession } from '@/lib/p2p/mirrorSession';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import {
@@ -189,7 +189,7 @@ describe('buildSeededGameSessionFromLobbyState', () => {
       'match-1',
     );
 
-    const mirror = createMirrorSession(host.config, host.units, {
+    const mirror = createGameSession(host.config, host.units, {
       id: host.id,
       createdAt: host.createdAt,
       hostPeerId: host.hostPeerId ?? 'peer-host',

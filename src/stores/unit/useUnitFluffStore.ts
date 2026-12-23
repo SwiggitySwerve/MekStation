@@ -1,6 +1,6 @@
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
-import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 
 import type { UnitSliceSetFn } from './unitSliceTypes';
 

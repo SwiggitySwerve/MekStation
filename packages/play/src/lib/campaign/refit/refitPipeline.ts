@@ -70,7 +70,7 @@ export function getConflictingRefitUnitIds(
   return conflicts;
 }
 
-/** No payment or reservation is recorded on an order, so nothing is credited. */
+/** Closes the order only; `campaignRefitActions.ts` returns its price. */
 export function cancelRefitOrder(order: IRefitOrder): IRefitOrder {
   return isOpenRefitOrder(order) ? { ...order, status: 'cancelled' } : order;
 }

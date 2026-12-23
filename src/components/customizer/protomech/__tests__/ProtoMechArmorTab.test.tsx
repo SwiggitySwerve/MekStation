@@ -16,7 +16,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { ProtoMechStructureTab } from '@/components/customizer/protomech/ProtoMechStructureTab';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   createProtoMechStore,
   createNewProtoMechStore,
@@ -24,6 +23,7 @@ import {
 } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechArmorTab } from '../ProtoMechArmorTab';
 

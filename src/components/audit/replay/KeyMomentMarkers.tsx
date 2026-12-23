@@ -158,5 +158,3 @@ function formatLabel(event: IGameEvent): string {
   })();
   return `${baseLabel} — Turn ${event.turn} (#${event.sequence})`;
 }
-
-export default KeyMomentMarkers;

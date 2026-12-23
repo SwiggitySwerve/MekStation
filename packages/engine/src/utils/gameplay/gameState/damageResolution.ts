@@ -135,6 +135,9 @@ export function applyDamageApplied(
     ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
     destroyedLocations: newDestroyedLocations,
+    ...(payload.edgePointsRemaining !== undefined
+      ? { edgePointsRemaining: payload.edgePointsRemaining }
+      : {}),
     destroyedEquipment: payload.criticals
       ? [...unit.destroyedEquipment, ...payload.criticals]
       : unit.destroyedEquipment,

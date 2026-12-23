@@ -30,7 +30,6 @@ import {
   getEffectiveWounds,
   getIronManModifier,
   getHotDogHeatTargetNumberModifier,
-  getCoolUnderFireHeatReduction,
   getSomeLikeItHotHeatPenaltyReduction,
   createEdgeState,
   canUseEdge,

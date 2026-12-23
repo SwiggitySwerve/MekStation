@@ -98,9 +98,7 @@ export {
   type IEjectIntentPayload,
   type IEndPhaseIntentPayload,
   type IGoProneIntentPayload,
-  type IRequestSpotIntentPayload,
   type IStandIntentPayload,
-  type ITorsoTwistIntentPayload,
   type IWithdrawIntentPayload,
 } from './intentTranslationPayloads';
 

@@ -1,12 +1,16 @@
 import { toast } from '@/components/shared/Toast';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import {
+  CampaignOutcomeEventTypes,
+  type IPendingOutcomeAddedPayload,
+} from '@/lib/campaign/campaignOutcomeEvents';
+import {
   serializeCampaign,
   deserializeCampaignBody,
 } from '@/lib/campaign/persistence';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
-import { getEventStore, resetEventStore } from '@/services/events';
+import { getEventStore, resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
@@ -23,10 +27,6 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { EventCategory } from '@/types/events';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  CampaignOutcomeEventTypes,
-  type IPendingOutcomeAddedPayload,
-} from '@/utils/events/campaignOutcomeEvents';
 import { resetSequence } from '@/utils/events/eventFactory';
 
 jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {

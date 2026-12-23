@@ -72,7 +72,29 @@ export type SPADesignationType =
   | 'target'
   | 'range_bracket'
   | 'skill'
-  | 'terrain';
+  | 'terrain'
+  | 'unit_type';
+
+/**
+ * A system an ability needs that no battle a player can start has, with the
+ * words that follow "the game has no".
+ */
+export const SPA_MISSING_SYSTEM_LABELS = {
+  infantry: 'infantry ability rules',
+  artillery: 'artillery fire',
+  bombing: 'bombing',
+  aircraft_maneuvers: 'aircraft maneuvers',
+  aircraft_criticals: 'aircraft lucky hits or fuel explosions',
+  sensors: 'sensor detection',
+  minefields: 'minefields',
+  lifting: 'lifting or carrying of objects',
+  target_choice: "way to choose the pilot's target in battle",
+  force_commander: 'force commander',
+  vehicle_terrain: 'terrain that keeps vehicles out',
+  weather_light: 'weather or light in battles where pilot abilities apply',
+} as const;
+
+export type SPAMissingSystem = keyof typeof SPA_MISSING_SYSTEM_LABELS;
 
 // =============================================================================
 // Unified SPA definition
@@ -118,6 +140,9 @@ export interface ISPADefinition {
   readonly requiresDesignation: boolean;
   /** What kind of designation is needed, when `requiresDesignation` is true. */
   readonly designationType?: SPADesignationType;
+  /** Set while the ability can do nothing in a player's battle. It is not
+   *  offered to anyone; a pilot who owns it keeps it. */
+  readonly missingSystem?: SPAMissingSystem;
 }
 
 /**
@@ -133,13 +158,3 @@ export interface ISPAIdAlias {
 // =============================================================================
 // Helper predicates
 // =============================================================================
-
-/** Narrowing helper — true iff the ability is purchasable. */
-export function isPurchasableSPA(spa: ISPADefinition): boolean {
-  return spa.xpCost !== null;
-}
-
-/** Narrowing helper — true iff the ability has any combat effect. */
-export function isCombatActiveSPA(spa: ISPADefinition): boolean {
-  return spa.pipelines.length > 0;
-}

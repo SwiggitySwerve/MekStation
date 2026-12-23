@@ -7,12 +7,8 @@
  * @module services/equipment/aliases
  */
 
-export {
-  addAmmunitionAliases,
-  addAmmunitionSlugAliases,
-  ammunitionAliasKey,
-} from './ammunition';
-export { parseLegacyMegaMekId, convertMegaMekNameToSlug } from './legacy';
+export { addAmmunitionAliases, ammunitionAliasKey } from './ammunition';
+export { parseLegacyMegaMekId } from './legacy';
 export { addMiscEquipmentAliases } from './misc';
 export { addStaticAliasMappings } from './static';
-export { addCommonWeaponAliases, addWeaponSlugAliases } from './weapon';
+export { addCommonWeaponAliases } from './weapon';

@@ -10,7 +10,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { IReplayManifestEntry } from '@/replay-library/types';
+import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import {
   ReplayBlockedHistoryPanel,
@@ -190,7 +190,7 @@ function useReplayViewer(): ReplayViewerController {
   return { viewer, handleBackToList, handleWatch };
 }
 
-export function ReplayLibraryPage(): React.ReactElement {
+function ReplayLibraryPage(): React.ReactElement {
   const router = useRouter();
   const [filter, setFilter] = useState<SourceFilter>('all');
   const { entries, loading, error } = useReplayManifestEntries();

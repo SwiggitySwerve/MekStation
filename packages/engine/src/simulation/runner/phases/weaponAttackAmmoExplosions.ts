@@ -24,6 +24,7 @@ import {
   buildDamageState,
 } from '../SimulationRunnerState';
 import { applyAmmoExplosionPilotDamage } from './ammoExplosionPilotDamage';
+import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { createGameEvent } from './utils';
 import {
   damagePerRoundForBin,
@@ -271,6 +272,17 @@ export function applyExplosion(
     critUnitDestroyed: false,
     critDestructionCause: undefined,
   }).currentState;
+
+  emitNeuralFeedbackPilotEvent({
+    events,
+    gameId,
+    turn: state.turn,
+    attackerId: unitId,
+    targetId,
+    damageResult: cascade,
+    target: currentState.units[targetId],
+    phase,
+  });
 
   return applyAmmoExplosionPilotDamage({
     currentState,

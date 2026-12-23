@@ -185,8 +185,8 @@ async function adaptBootstrapUnit(
     side,
     position: entry.startHex,
     facing: side === GameSide.Player ? Facing.North : Facing.South,
-    gunnery: entry.gunnery,
-    piloting: entry.piloting,
+    gunnery: record?.skills?.gunnery ?? entry.gunnery,
+    piloting: record?.skills?.piloting ?? entry.piloting,
   };
   const adapted = assigned
     ? await adaptAssignedDesign(entry.unitRef, assigned, options)
@@ -212,6 +212,7 @@ async function adaptBootstrapUnit(
       ? {
           ...gameUnit,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
+          ...record.skills,
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
       : gameUnit,

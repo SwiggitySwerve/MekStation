@@ -11,16 +11,16 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
-import { getEditableUnitSnapshot } from '@/stores/unit/unitEditSnapshot';
-import { withUnitLibraryReceipt } from '@/stores/unitDraftPersistence';
+import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
+import { withUnitLibraryReceipt } from '@/unit-editor/unitDraftPersistence';
+import { getEditableUnitSnapshot } from '@/unit-editor/unitEditSnapshot';
 import {
   UnitState,
   UnitStore,
   CreateUnitOptions,
   createDefaultUnitState,
-} from '@/stores/unitState';
-import { pickPersistedUnitIdentityWithClanName } from '@/stores/unitStoreIdentityActions';
-import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
+} from '@/unit-editor/unitState';
+import { pickPersistedUnitIdentityWithClanName } from '@/unit-editor/unitStoreIdentityActions';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 
 import { mergeUnitDraftState } from './mergeUnitDraftState';
@@ -31,8 +31,6 @@ import { createEquipmentSlice } from './useUnitEquipmentStore';
 import { createFluffSlice } from './useUnitFluffStore';
 import { createStructureSlice } from './useUnitStructureStore';
 import { createTechBaseSlice } from './useUnitTechBaseStore';
-
-export type { UnitStore } from '@/stores/unitState';
 
 function pickPersistedUnitState(state: UnitStore): UnitState {
   return {

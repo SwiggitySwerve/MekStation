@@ -1,6 +1,7 @@
 import type { IProtoMechRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
 import type { IPilotAbilityRef } from '@/types/pilot';
 
+import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { renderRecordSheetSVG } from '@/services/printing/svgRecordSheetRenderer/renderer';
 
@@ -59,5 +60,19 @@ describe('ProtoMech supplied pilot SPAs', () => {
     expect(legacy.specialAbilities).toBeUndefined();
     expect(renderRecordSheetSVG(empty)).toBe(renderRecordSheetSVG(legacy));
     expect(renderRecordSheetSVG(legacy)).not.toContain('Weapon Specialist');
+  });
+});
+
+describe('record sheet line for an ability no battle reads', () => {
+  it('says so instead of describing an effect, and keeps old abilities', () => {
+    const { entries } = buildSPASection([
+      { abilityId: 'golden_goose', acquiredDate: '2026-01-01' },
+      { abilityId: 'marksman', acquiredDate: '2026-01-01' },
+    ]);
+
+    expect(entries.map((e) => [e.headline, e.truncatedDescription])).toEqual([
+      ['Golden Goose', 'No effect in battle yet'],
+      ['Marksman', 'No effect in battle'],
+    ]);
   });
 });

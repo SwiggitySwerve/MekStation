@@ -14,7 +14,7 @@ import React from 'react';
 import type { IVehicleToken } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';

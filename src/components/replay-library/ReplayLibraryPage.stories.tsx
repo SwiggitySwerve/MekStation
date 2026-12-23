@@ -17,7 +17,7 @@ import type { Decorator, Meta, StoryObj } from '@storybook/react';
 
 import { useEffect } from 'react';
 
-import type { IReplayManifestEntry } from '@/replay-library/types';
+import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import { ScenarioTemplateType } from '@/types/encounter';
 import { GameSide, ReplaySource } from '@/types/gameplay';

@@ -18,7 +18,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';
+import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import {
   type ICombatOutcome,
   type IUnitCombatDelta,
@@ -188,5 +188,3 @@ export function CasualtyPanel({
     </Card>
   );
 }
-
-export default CasualtyPanel;

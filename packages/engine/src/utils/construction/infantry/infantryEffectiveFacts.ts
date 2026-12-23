@@ -10,7 +10,7 @@
  * - `InfantryBVCalculator.java:58-318`
  */
 
-import type { InfantryState } from '@/stores/infantryState';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
@@ -63,8 +63,6 @@ export {
   resolveEffectiveSpecializationMask,
   syncMountedInstallationsAntiMek,
   syncMountedInstallationsArmorKit,
-  type DeclaredInfantryMotion,
-  type EffectiveInfantryMotionResolution,
 } from './infantryMotionFacts';
 
 export interface EffectiveInfantryFacts {

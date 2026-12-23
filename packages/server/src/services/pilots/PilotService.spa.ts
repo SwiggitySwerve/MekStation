@@ -9,6 +9,7 @@ import {
   hasSPA,
   resolveSPAId,
   spaCreationRefusal,
+  spaOfferRefusal,
 } from '@/lib/spa';
 import {
   SPA_DESIGNATION_SCHEMA,
@@ -30,6 +31,9 @@ export function purchasePilotSPA(
 ): IPilotOperationResult {
   const pilot = repo.getById(pilotId);
   if (!pilot) return pilotNotFound(pilotId);
+
+  const notOffered = spaOfferRefusal(spaId);
+  if (notOffered) return validationError(notOffered);
 
   const spa = getSPADefinition(spaId);
   if (!spa) {

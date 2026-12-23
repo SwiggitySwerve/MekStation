@@ -478,5 +478,3 @@ export function PhysicalAttackPanel({
     </PhysicalAttackPlanView>
   );
 }
-
-export default PhysicalAttackPanel;

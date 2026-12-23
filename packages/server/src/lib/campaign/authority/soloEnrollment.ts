@@ -33,10 +33,11 @@ import {
   wizardPilotName,
   wizardPilotOptions,
 } from '@/lib/campaign/wizard/wizardEnrollment';
-import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
+import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createCampaign } from '@/types/campaign/Campaign';
+import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import {
   type SoloEnrollment,
@@ -223,7 +224,11 @@ export function buildSoloEnrollment(
     enrollment.name.trim(),
     // The wizard passes the campaign type as the faction id.
     enrollment.campaignType,
-    applyPreset(enrollment.selectedPreset, enrollment.campaignType),
+    {
+      ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
+      // The Solo desk has no hiring.
+      personnelMarketStyle: PersonnelMarketStyle.DISABLED,
+    },
     enrollment.campaignType,
   );
   const description = enrollment.description.trim();

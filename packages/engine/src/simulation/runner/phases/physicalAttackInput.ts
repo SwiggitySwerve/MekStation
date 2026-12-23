@@ -210,6 +210,7 @@ export function buildPhysicalAttackInput(options: {
         target.position,
       ),
       pilotAbilities: unit.abilities,
+      neuralInterfaceActive: unit.neuralInterfaceActive,
       unitQuirks: unit.unitQuirks,
       elevationDifference,
       terrainContext: grid && buildPhysicalTerrainContext(unit, target, grid),

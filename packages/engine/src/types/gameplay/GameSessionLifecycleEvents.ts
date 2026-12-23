@@ -21,7 +21,7 @@ import type { IHexTerrain } from './TerrainTypes';
  * encounter-row mutations (rename, force re-assignment, deletion) do
  * NOT alter historical replay rows.
  *
- * Read by `packages/server/src/replay-library/backfill-scan.ts` when rebuilding the
+ * Read by `packages/server/src/lib/replay-library/backfill-scan.ts` when rebuilding the
  * manifest from disk so an Encounter row can render its encounter
  * name + template + force summaries without resolving any external
  * references ("the manifest entry is a
@@ -180,13 +180,15 @@ export interface IInitiativeRolledPayload {
   /** Opponent roll plus modifier, when a modifier was applied. */
   readonly opponentTotal?: number;
   /**
-   * Side whose Tactical Genius SPA replaced its initial initiative roll.
+   * Side whose Tactical Genius SPA replaced its initiative roll first.
    * `playerRoll` / `opponentRoll` remain the final raw 2d6 values.
    */
   readonly tacticalGeniusRerollSide?: GameSide;
-  /** Initial player raw 2d6 before Tactical Genius replacement, when used. */
+  /** The other side, when it then replaced its own roll too. */
+  readonly tacticalGeniusSecondRerollSide?: GameSide;
+  /** Player raw 2d6 before the first Tactical Genius replacement, when used. */
   readonly playerOriginalRoll?: number;
-  /** Initial opponent raw 2d6 before Tactical Genius replacement, when used. */
+  /** Opponent raw 2d6 before the first Tactical Genius replacement, when used. */
   readonly opponentOriginalRoll?: number;
   /** Winner of initiative */
   readonly winner: GameSide;

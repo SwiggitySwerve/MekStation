@@ -30,7 +30,6 @@ import {
   getEffectiveWounds,
   getIronManModifier,
   getHotDogHeatTargetNumberModifier,
-  getCoolUnderFireHeatReduction,
   getSomeLikeItHotHeatPenaltyReduction,
   createEdgeState,
   canUseEdge,
@@ -216,11 +215,6 @@ describe('spaModifiers', () => {
   });
 
   describe('Heat SPAs', () => {
-    it('returns Cool Under Fire generated-heat reduction', () => {
-      expect(getCoolUnderFireHeatReduction(['cool-under-fire'])).toBe(1);
-      expect(getCoolUnderFireHeatReduction([])).toBe(0);
-    });
-
     it('returns Some Like It Hot heat to-hit reduction', () => {
       expect(getSomeLikeItHotHeatPenaltyReduction(['some-like-it-hot'])).toBe(
         1,

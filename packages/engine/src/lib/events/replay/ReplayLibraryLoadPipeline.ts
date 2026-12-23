@@ -50,10 +50,8 @@ import {
   type IReplaySurfaceReport,
 } from './ReplaySurfaceGate';
 
-export type { IReplayLibraryCensusState } from './ReplaySurfaceGate';
-
-export const REPLAY_LIBRARY_SOURCE_FORMAT_ID = 'simulation-report-jsonl';
-export const REPLAY_LIBRARY_SOURCE_FORMAT_VERSION = 1;
+const REPLAY_LIBRARY_SOURCE_FORMAT_ID = 'simulation-report-jsonl';
+const REPLAY_LIBRARY_SOURCE_FORMAT_VERSION = 1;
 
 export type ReplayLibraryBlockReason =
   | 'reload-required'

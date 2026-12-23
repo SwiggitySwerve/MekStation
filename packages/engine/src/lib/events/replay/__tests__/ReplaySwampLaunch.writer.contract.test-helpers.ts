@@ -29,7 +29,7 @@ import {
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
-import { persistEncounterGame } from '@/replay-library/persistEncounterGame';
+import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
 import {
   getSQLiteService,
   resetSQLiteService,

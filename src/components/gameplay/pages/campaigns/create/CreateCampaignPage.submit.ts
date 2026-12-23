@@ -14,7 +14,7 @@ import {
 import {
   isLibraryBackedEnrollment,
   pinSourceVersion,
-} from '@/lib/kernelPlugin/mekstation/mapRosterInstanceProvenance';
+} from '@/lib/game-plugin/mapRosterInstanceProvenance';
 import { ensureCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -33,8 +33,6 @@ import {
   resolvePilotAssignmentsForSubmit,
 } from './CreateCampaignPage.utils';
 import { customEnrollmentRefusal } from './customEnrollmentVersion';
-
-export { resolvePilotAssignmentsForSubmit };
 
 type ToastVariant = 'success' | 'error';
 

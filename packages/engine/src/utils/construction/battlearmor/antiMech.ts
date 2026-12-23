@@ -23,7 +23,7 @@ export interface AntiMechValidationResult {
  * Validate a single anti-mech equipment item against the squad weight class.
  * Items with restrictedToClass set may only be installed on that class.
  */
-export function validateAntiMechItem(
+function validateAntiMechItem(
   item: BAAntiMechEquipment,
   weightClass: BAWeightClass,
 ): AntiMechValidationResult {
@@ -45,31 +45,10 @@ export function validateAntiMechItem(
  * Look up a catalog entry by equipment ID.
  * Returns undefined if the item is not in the standard catalog.
  */
-export function findAntiMechEquipment(
+function findAntiMechEquipment(
   equipmentId: string,
 ): BAAntiMechEquipment | undefined {
   return BA_ANTI_MECH_EQUIPMENT.find((e) => e.id === equipmentId);
-}
-
-/**
- * Compute the total bonus jump MP granted by anti-mech equipment
- * installed on the squad (e.g. Mechanical Jump Boosters).
- */
-export function computeBonusJumpMP(installedIds: readonly string[]): number {
-  return installedIds.reduce((total, id) => {
-    const item = findAntiMechEquipment(id);
-    return total + (item?.bonusJumpMP ?? 0);
-  }, 0);
-}
-
-/**
- * Determine whether any installed equipment grants swarm attack eligibility.
- * Magnetic Clamps are the primary source.
- */
-export function hasSwarmCapability(installedIds: readonly string[]): boolean {
-  return installedIds.some(
-    (id) => findAntiMechEquipment(id)?.grantsSwarm === true,
-  );
 }
 
 /**

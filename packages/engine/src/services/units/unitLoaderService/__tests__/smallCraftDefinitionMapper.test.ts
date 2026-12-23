@@ -14,7 +14,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -22,6 +21,7 @@ import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import {
   mapAerospaceDefinitionToState,

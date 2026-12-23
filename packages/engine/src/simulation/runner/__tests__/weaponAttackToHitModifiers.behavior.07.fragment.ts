@@ -74,7 +74,8 @@ describe('runAttackPhase to-hit modifier integration', () => {
 
     expect(withoutSpecialist.toHitNumber).toBe(6);
     expect(withUnilluminatedTarget.toHitNumber).toBe(5);
-    expect(withoutIlluminationState.toHitNumber).toBe(6);
+    // Nothing lights the target, so it counts as unlit.
+    expect(withoutIlluminationState.toHitNumber).toBe(5);
     expect(illuminatedGlareTarget.toHitNumber).toBe(6);
     expect(illuminatedPitchBlackTarget.toHitNumber).toBe(7);
     expectModifier(withUnilluminatedTarget, {
@@ -87,11 +88,11 @@ describe('runAttackPhase to-hit modifier integration', () => {
       value: -1,
       source: 'spa',
     });
-    expect(
-      withoutIlluminationState.modifiers.some(
-        (modifier) => modifier.name === 'Environmental Specialist (Light)',
-      ),
-    ).toBe(false);
+    expectModifier(withoutIlluminationState, {
+      name: 'Environmental Specialist (Light)',
+      value: -1,
+      source: 'spa',
+    });
     expect(
       illuminatedGlareTarget.modifiers.some(
         (modifier) => modifier.name === 'Environmental Specialist (Light)',

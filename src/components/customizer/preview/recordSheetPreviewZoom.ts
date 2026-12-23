@@ -4,8 +4,8 @@ export type RecordSheetPreviewZoomMode =
   | 'fit-page'
   | 'actual';
 
-export const MIN_RECORD_SHEET_PREVIEW_ZOOM = 0.2;
-export const MAX_RECORD_SHEET_PREVIEW_ZOOM = 3;
+const MIN_RECORD_SHEET_PREVIEW_ZOOM = 0.2;
+const MAX_RECORD_SHEET_PREVIEW_ZOOM = 3;
 export const RECORD_SHEET_PREVIEW_ZOOM_STEP = 0.15;
 export const RECORD_SHEET_PREVIEW_VIEWPORT_PADDING = 48;
 /**
@@ -18,7 +18,7 @@ export const RECORD_SHEET_PREVIEW_MAX_FIT_WIDTH = 920;
 export const PHONE_SHEET_VIEWPORT_PADDING = 16;
 
 /** Zoom of the 100% (actual size) mode: one CSS pixel per paper point. */
-export const RECORD_SHEET_PREVIEW_ACTUAL_ZOOM = 1;
+const RECORD_SHEET_PREVIEW_ACTUAL_ZOOM = 1;
 
 /** The zoom as the readout shows it, e.g. "150%" (toolbar readout). */
 export function formatZoomPercent(zoom: number): string {

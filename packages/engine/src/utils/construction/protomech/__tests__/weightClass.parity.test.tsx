@@ -29,7 +29,6 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import { ProtoMechStructureTab } from '@/components/customizer/protomech/ProtoMechStructureTab';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
@@ -44,6 +43,7 @@ import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoWeightClass } from '@/types/unit/ProtoMechInterfaces';
 import { protoMechEditorSchema } from '@/types/unit/SmallUnitSerialization';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import {
   getProtoUnitWeightClass,
   getProtoWeightClass,

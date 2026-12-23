@@ -12,20 +12,16 @@ export {
   parseEngine,
   parseHeatSinks,
   parseArmor,
-  parseFrankenStructureTonnage,
 } from './MTFParser.components';
 export {
   mapEraFromYear,
   mapTechBase,
   mapRulesLevel,
   mapEngineType,
-  mapStructureType,
   mapArmorType,
   mapGyroType,
   mapCockpitType,
   mapHeatSinkType,
-  normalizeEquipmentId,
-  normalizeLocation,
   generateUnitId,
 } from './MTFParser.mapping';
 export { parseField } from './MTFParser.types';

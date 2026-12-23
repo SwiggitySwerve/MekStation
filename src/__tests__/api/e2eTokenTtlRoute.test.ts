@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import handler, {
   consumeE2ETokenTtlOverride,
-} from '@/pages-modules/api/e2eTokenTtlRoute';
+} from '@/api-routes/e2eTokenTtlRoute';
 
 const RUN_ID = 'token-ttl-suite-run';
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';

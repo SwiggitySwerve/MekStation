@@ -4,18 +4,18 @@
  * Export JSON and prepare JSON or native source files for unit import.
  */
 
-import { FileError } from '@/services/common/errors';
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import { FileError } from '@/services/core/errors';
 import {
   IImportResult,
   IValidationResult,
   validResult,
   invalidResult,
   ValidationSeverity,
-} from '@/services/common/types';
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
+} from '@/services/core/types';
 
 /**
  * File service interface
@@ -277,13 +277,4 @@ const fileServiceFactory: SingletonFactory<FileService> = createSingleton(
 
 export function getFileService(): FileService {
   return fileServiceFactory.get();
-}
-
-export function resetFileService(): void {
-  fileServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetFileService(): void {
-  fileServiceFactory.reset();
 }

@@ -30,7 +30,7 @@ import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
  * Per `camera-controls` spec "Keyboard zoom": 10% per keystroke.
  * Kept as a module constant so the hotkey layer and tests agree.
  */
-export const ZOOM_KEYSTROKE_FACTOR = 1.1;
+const ZOOM_KEYSTROKE_FACTOR = 1.1;
 
 /**
  * Per task 3.1: WASD / arrow keys pan "by one hex worth of pixels".
@@ -38,18 +38,6 @@ export const ZOOM_KEYSTROKE_FACTOR = 1.1;
  * hexagon orientation means one hex width is the canonical unit.
  */
 import { HEX_WIDTH } from '@/constants/hexMap';
-
-/**
- * Re-export for ergonomics — consumers that want the clamp bounds
- * (e.g., on-screen readouts) should not have to import from the
- * internal map hook.
- */
-export {
-  ZOOM_MIN,
-  ZOOM_MAX,
-  FOCUS_MIN_ZOOM,
-  FOCUS_BUMP_ZOOM,
-} from '@/components/gameplay/HexMapDisplay/useMapInteraction';
 
 export interface CameraControls {
   /** Read-only current zoom. */

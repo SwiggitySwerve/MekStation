@@ -18,12 +18,12 @@ import { legacyCriticalSlots } from '@/services/units/unitLoaderService/__tests_
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';
-import { getUnitDraftFingerprint } from '@/stores/unit/unitEditSnapshot';
 import {
   clearAllStores,
   createUnitFromFullState,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore, type TabInfo } from '@/stores/useTabManagerStore';
+import { getUnitDraftFingerprint } from '@/unit-editor/unitEditSnapshot';
 
 import markerOnly from '../../../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
 import primitive from '../../../../../public/data/units/battlemechs/1-age-of-war/experimental/Gladiator GLD-1R.json';

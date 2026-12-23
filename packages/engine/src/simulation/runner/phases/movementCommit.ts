@@ -30,6 +30,7 @@ import {
 } from '@/utils/gameplay/movement/conversionAccounting';
 import {
   movementCostContextForCapability,
+  pilotMovementFacts,
   type IMovementCostContext,
 } from '@/utils/gameplay/movement/costContext';
 import {
@@ -150,7 +151,7 @@ function resolveRunnerLegContext(options: {
     : movementCostContextForCapability(options.movementType, capability, {
         environmentalConditions: options.environmentalConditions,
         optionalRules: options.optionalRules,
-        pilotAbilities: options.unit.abilities,
+        ...pilotMovementFacts(options.unit),
         lateralShiftUnit,
       });
   return {

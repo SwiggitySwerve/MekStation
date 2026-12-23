@@ -36,9 +36,7 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { pickPersistedVehicleState } from '@/stores/unitDraftPersistence';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { clearAllVehicleStores } from '@/stores/vehicleStoreRegistry';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -49,6 +47,8 @@ import { Era } from '@/types/temporal/Era';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { pickPersistedVehicleState } from '@/unit-editor/unitDraftPersistence';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import smallSupportSources from '@/utils/construction/vehicle/__tests__/supportSmallVehicle.pinned.json';
 import {
   computeVehicleMountedWeightFigures,

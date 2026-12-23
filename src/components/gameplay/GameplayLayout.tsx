@@ -7,7 +7,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
-import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -24,6 +24,7 @@ import {
 } from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
@@ -681,7 +682,10 @@ export function GameplayLayout({
   const projectedToHit = commandPreviewInputs.combatInfo?.toHitNumber;
   const legacyHitChance =
     !attackComposerActive && activeTargetId && projectedToHit !== undefined
-      ? getTwoD6HitProbability(projectedToHit)
+      ? getTwoD6HitProbability(
+          projectedToHit,
+          hasGunneryAptitude(selectedUnitModel.selectedUnit?.abilities),
+        )
       : null;
 
   return (

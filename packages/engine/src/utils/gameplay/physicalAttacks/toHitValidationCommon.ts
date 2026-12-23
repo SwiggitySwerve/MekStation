@@ -1,3 +1,4 @@
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { calculateEnvironmentalSpecialistPhysicalToHitModifier } from '@/utils/gameplay/environmentalModifiers';
 import { getBattleFistPunchToHitModifier } from '@/utils/gameplay/quirkModifiers';
@@ -5,6 +6,7 @@ import {
   calculateFrogmanPhysicalToHitModifier,
   calculateMeleeSpecialistModifier,
 } from '@/utils/gameplay/spaModifiers';
+import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { calculateTargetEvasionModifier } from '@/utils/gameplay/toHit/movementModifiers';
 
 import {
@@ -14,11 +16,13 @@ import {
 } from './constants';
 import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
+import { legacyOrMekUnitType } from './restrictionValidationShared';
 import { appendBuildModifiers } from './toHitBuildModifiers';
 import {
   IPhysicalAttackInput,
   IPhysicalModifier,
   IPhysicalToHitResult,
+  PhysicalAttackType,
 } from './types';
 
 export const AUTOMATIC_SUCCESS_TO_HIT = 0;
@@ -154,17 +158,43 @@ function appendAttackerSpotting(
   });
 }
 
-export function appendMeleeSpecialist(
+/** Attacks that setCommonModifiers, and so Enhanced Imaging, leaves out. */
+const ENHANCED_IMAGING_EXCLUDED: ReadonlySet<PhysicalAttackType> = new Set([
+  'charge',
+  'dfa',
+  'push',
+  'brush-off',
+]);
+
+/**
+ * What the pilot brings to a physical attack: Melee Specialist in a Mek and
+ * Clan Pilot Training (Compute.java:2893-2905), and Enhanced Imaging
+ * (PhysicalAttackAction.java:201).
+ */
+export function appendPilotAdvantageModifiers(
   modifiers: IPhysicalModifier[],
-  abilities: readonly string[] | undefined,
+  input: IPhysicalAttackInput,
 ): void {
-  const modifier = calculateMeleeSpecialistModifier(abilities ?? []);
-  if (!modifier) return;
-  modifiers.push({
-    name: modifier.name,
-    value: modifier.value,
-    source: modifier.source,
-  });
+  const abilities = input.pilotAbilities ?? [];
+  const melee = legacyOrMekUnitType(input.attackerUnitType)
+    ? calculateMeleeSpecialistModifier(abilities)
+    : null;
+  if (melee) {
+    modifiers.push({
+      name: melee.name,
+      value: melee.value,
+      source: melee.source,
+    });
+  }
+  if (hasSPA(abilities, 'clan_pilot_training')) {
+    modifiers.push({ name: 'Clan Pilot Training', value: 1, source: 'spa' });
+  }
+  if (
+    !ENHANCED_IMAGING_EXCLUDED.has(input.attackType) &&
+    hasRepresentedActiveEI(abilities, input.neuralInterfaceActive)
+  ) {
+    modifiers.push({ name: 'Enhanced Imaging', value: -1, source: 'spa' });
+  }
 }
 
 export function appendFrogmanPhysicalModifier(

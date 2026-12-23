@@ -1,4 +1,5 @@
 import {
+  cleanup,
   act,
   fireEvent,
   render,
@@ -7,13 +8,16 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignEditorUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
-import { commitRefitOrder } from '@/stores/campaign/campaignRefitActions';
+import {
+  commitRefitOrder,
+  quoteRefit,
+} from '@/stores/campaign/campaignRefitActions';
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import { RefitClass } from '@/types/campaign/Refit';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -36,6 +40,7 @@ jest.mock('@/lib/campaign/customizer/campaignCustomizerNavigation', () => ({
 
 jest.mock('@/stores/campaign/campaignRefitActions', () => ({
   commitRefitOrder: jest.fn(),
+  quoteRefit: jest.fn(),
 }));
 
 const mockSaveCampaign = jest.fn();
@@ -119,6 +124,7 @@ describe('CampaignRefitCommandBar', () => {
     mockPush.mockReset();
     mockNavigateToCampaignCustomizerReturn.mockReset();
     mockSaveCampaign.mockReset().mockResolvedValue({ status: 'saved' });
+    jest.mocked(quoteRefit).mockReset().mockReturnValue({ price: 85_000 });
     mockCommitRefitOrder.mockReset().mockResolvedValue({
       applied: true,
       order: {
@@ -219,6 +225,21 @@ describe('CampaignRefitCommandBar', () => {
       'This unit already has an open refit order.',
     );
     expect(mockSaveCampaign).not.toHaveBeenCalled();
+  });
+
+  it('shows the price, and refuses a refit the campaign cannot pay for', () => {
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
+      'This refit costs 85,000 C-bills, paid when you order it.',
+    );
+    cleanup();
+    const refusal = 'This costs 85,000 C-bills and the campaign has 10.';
+    jest.mocked(quoteRefit).mockReturnValue({ price: 85_000, refusal });
+    renderCommandBar({ changed: true });
+    expect(screen.getByTestId('campaign-refit-price')).toHaveTextContent(
+      refusal,
+    );
+    expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
   });
 
   it('keeps no-delta refit saves disabled', () => {

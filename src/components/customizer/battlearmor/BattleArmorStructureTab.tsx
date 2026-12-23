@@ -299,5 +299,3 @@ export function BattleArmorStructureTab({
     </div>
   );
 }
-
-export default BattleArmorStructureTab;

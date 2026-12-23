@@ -22,5 +22,3 @@ export function AerospaceVelocityTab({
     </div>
   );
 }
-
-export default AerospaceVelocityTab;

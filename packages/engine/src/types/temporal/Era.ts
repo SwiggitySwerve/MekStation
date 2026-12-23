@@ -190,15 +190,6 @@ export const ERA_DEFINITIONS: readonly EraDefinition[] = [
 ] as const;
 
 /**
- * Era ranges derived from definitions
- */
-export const ERA_RANGES: readonly EraRange[] = ERA_DEFINITIONS.map((def) => ({
-  era: def.era,
-  startYear: def.startYear,
-  endYear: def.endYear,
-}));
-
-/**
  * Array of all Era values
  */
 export const ALL_ERAS: readonly Era[] = Object.freeze(
@@ -208,7 +199,7 @@ export const ALL_ERAS: readonly Era[] = Object.freeze(
 /**
  * Map for quick era lookup by enum value
  */
-export const ERA_MAP: ReadonlyMap<Era, EraDefinition> = new Map(
+const ERA_MAP: ReadonlyMap<Era, EraDefinition> = new Map(
   ERA_DEFINITIONS.map((def) => [def.era, def]),
 );
 
@@ -217,13 +208,6 @@ export const ERA_MAP: ReadonlyMap<Era, EraDefinition> = new Map(
  */
 export function getEraDefinition(era: Era): EraDefinition | undefined {
   return ERA_MAP.get(era);
-}
-
-/**
- * Get all era definitions
- */
-export function getAllEraDefinitions(): readonly EraDefinition[] {
-  return ERA_DEFINITIONS;
 }
 
 /**
@@ -242,7 +226,7 @@ export function getEraForYear(year: number): Era {
 /**
  * Get the date range for an era
  */
-export function getEraRange(era: Era): EraRange | undefined {
+function getEraRange(era: Era): EraRange | undefined {
   const def = ERA_MAP.get(era);
   if (!def) return undefined;
   return { era: def.era, startYear: def.startYear, endYear: def.endYear };

@@ -10,11 +10,11 @@ import React, { useCallback } from 'react';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
-import { MECH_DESIGN_YEAR } from '@/stores/unitTemplates';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { TECH_BASE_MODE_LABELS } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
+import { MECH_DESIGN_YEAR } from '@/unit-editor/unitTemplates';
 
 import type { OverviewBuildSummaryData } from './overview/useOverviewBuildSummary';
 

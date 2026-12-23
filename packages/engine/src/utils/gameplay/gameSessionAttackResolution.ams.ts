@@ -54,6 +54,7 @@ import { invalidateSameHexAttack } from './gameSessionAttackResolutionValidation
 import { appendEvent } from './gameSessionCore';
 import { missileHitModifier } from './missileGuidance';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
@@ -221,7 +222,10 @@ export function assignPhaseAMS(
         !isAMSInterceptable(weaponId, weapon.weaponName)
       )
         continue;
-      const roll = diceRoller();
+      const roll = rollSkillCheck(
+        diceRoller,
+        hasGunneryAptitude(attacker.abilities),
+      );
       attackRolls.set(weaponId, roll);
       const marked = markedToHitNumber(
         session,

@@ -41,6 +41,7 @@ import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
+import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { Era } from '@/types/temporal/Era';
 import {
   GroundMotionType,
@@ -143,7 +144,7 @@ export const encounterMetaSchema = z
 
 const c3UnitRoleSchema = z.enum(['master', 'slave', 'c3i', 'nova']);
 
-export const c3EquipmentMountStateSchema = z
+const c3EquipmentMountStateSchema = z
   .object({
     role: c3UnitRoleSchema,
     sourceEquipmentId: z.string(),
@@ -727,6 +728,8 @@ export const gameUnitSchema = z
     designatedTargetId: z.string().optional(),
     designatedRangeBracket: z.nativeEnum(RangeBracket).optional(),
     designatedEnvironment: z.string().optional(),
+    designatedClusterWeaponType: z.string().optional(),
+    designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),

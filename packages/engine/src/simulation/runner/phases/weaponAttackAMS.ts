@@ -20,6 +20,10 @@ import {
   countClusterHits,
   rollClusterParts,
 } from '@/utils/gameplay/clusterWeapons';
+import {
+  hasGunneryAptitude,
+  rollSkillDice,
+} from '@/utils/gameplay/naturalAptitude';
 
 import type { IWeapon } from '../../ai/types';
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
@@ -88,7 +92,13 @@ export function assignRunnerAMS(
     });
     return ready.length === 0
       ? shot
-      : { ...shot, attackRoll: shot.d6Roller() + shot.d6Roller() };
+      : {
+          ...shot,
+          attackRoll: rollSkillDice(
+            shot.d6Roller,
+            hasGunneryAptitude(state.units[shot.attackerId]?.abilities),
+          ).total,
+        };
   });
   const assigned = assignAMSToMissileHits({
     hits: rolled.flatMap((shot, index) =>

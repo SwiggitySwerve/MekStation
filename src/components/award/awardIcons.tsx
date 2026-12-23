@@ -31,31 +31,9 @@ import {
   AwardIcon,
 } from './awardIconComponents';
 
-export {
-  SwordsIcon,
-  TargetIcon,
-  ShieldIcon,
-  CrownIcon,
-  StarIcon,
-  TrophyIcon,
-  MedalIcon,
-  FlameIcon,
-  SkullIcon,
-  ZapIcon,
-  HeartIcon,
-  SparklesIcon,
-  FlagIcon,
-  ClockIcon,
-  UsersIcon,
-  GemIcon,
-  AwardIcon,
-};
-
 // =============================================================================
 // Types
 // =============================================================================
-
-export type { IconProps } from './awardIcons.types';
 
 type IconComponent = React.FC<IconProps>;
 
@@ -63,7 +41,7 @@ type IconComponent = React.FC<IconProps>;
 // Icon Mapping
 // =============================================================================
 
-export const AWARD_ICON_MAP: Record<string, IconComponent> = {
+const AWARD_ICON_MAP: Record<string, IconComponent> = {
   // Combat Awards
   'award-first-blood': SwordsIcon,
   'award-warrior': SwordsIcon,

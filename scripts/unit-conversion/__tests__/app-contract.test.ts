@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '../../../packages/engine/src/stores/vehicleState';
+import type { VehicleState } from '../../../packages/engine/src/unit-editor/vehicleState';
 
 import { getEquipmentLookupService } from '../../../packages/engine/src/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '../../../packages/engine/src/services/equipment/EquipmentRegistry';

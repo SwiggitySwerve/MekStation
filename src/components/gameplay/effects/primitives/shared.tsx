@@ -41,7 +41,7 @@ export type AttackEffectStyle = React.CSSProperties & {
   readonly '--attack-effect-travel-x'?: string;
 };
 
-export const DEFAULT_REDUCED_MOTION_DURATION_MS = 300;
+const DEFAULT_REDUCED_MOTION_DURATION_MS = 300;
 
 export function useEffectiveReducedMotion(
   override: boolean | undefined,

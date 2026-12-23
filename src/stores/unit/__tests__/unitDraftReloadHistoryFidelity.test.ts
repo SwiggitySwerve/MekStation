@@ -22,22 +22,12 @@ import {
   parseUnit,
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
-import {
-  getUnitValidationOrchestrator,
-  initializeUnitValidationRules,
-} from '@/services/validation';
+import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
+import { getUnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import {
   getUnitEditHistory,
   runUnitEditTransaction,
 } from '@/stores/unit/unitEditHistory';
-import {
-  getEditableUnitSnapshot,
-  getUnitDraftFingerprint,
-  getUnitEditFingerprint,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '@/stores/unit/unitEditSnapshot';
-import { type UnitState } from '@/stores/unitState';
 import {
   clearAllStores,
   createAndRegisterUnit,
@@ -50,6 +40,14 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import {
+  getEditableUnitSnapshot,
+  getUnitDraftFingerprint,
+  getUnitEditFingerprint,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/unit-editor/unitEditSnapshot';
+import { type UnitState } from '@/unit-editor/unitState';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { resolveValidationYears } from '@/utils/construction/validationYear';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';

@@ -24,18 +24,9 @@ import {
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
 import { unitStateBV } from '@/services/units/unitLoaderService/__tests__/unitStateBV.helpers';
-import {
-  getUnitValidationOrchestrator,
-  initializeUnitValidationRules,
-} from '@/services/validation';
+import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
+import { getUnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
-import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '@/stores/unit/unitEditSnapshot';
-import { getUnitSaveState } from '@/stores/unitSaveState';
-import { getTotalAllocatedArmor, type UnitState } from '@/stores/unitState';
 import {
   clearAllStores,
   createAndRegisterUnit,
@@ -61,6 +52,16 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/unit-editor/unitEditSnapshot';
+import { getUnitSaveState } from '@/unit-editor/unitSaveState';
+import {
+  getTotalAllocatedArmor,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';

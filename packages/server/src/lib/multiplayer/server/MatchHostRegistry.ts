@@ -11,6 +11,7 @@
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
+import { GameEventType } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import type {
@@ -163,8 +164,12 @@ export class MatchHostRegistry {
     generation: number,
   ): Promise<ServerMatchHost | null> => {
     let meta;
+    let opened: boolean;
     try {
       meta = await this.store.getMatchMeta(matchId);
+      opened = (await this.store.getEvents(matchId, 0)).some(
+        (event) => event.type === GameEventType.GameStarted,
+      );
     } catch {
       return null;
     }
@@ -172,7 +177,10 @@ export class MatchHostRegistry {
     if (meta.status === 'completed') return null;
 
     let host: ServerMatchHost;
-    if (meta.coopMission) {
+    // The opening is stored once, so after a restart a lobby opened before it
+    // is rebuilt from its events. A new host would be refused and close, which
+    // is right only for an opening that was cut off halfway.
+    if (meta.coopMission || opened) {
       await this.recoverActiveMatches(matchId);
       return generation === this.generation ? this.get(matchId) : null;
     }

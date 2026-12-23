@@ -38,7 +38,7 @@ import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { generateKeyPair } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
-import { assertPortNotReserved } from '../packages/play/src/lib/server/reservedPorts.js';
+import { assertPortNotReserved } from '../packages/server/src/lib/server/reservedPorts.js';
 
 /** The consuming device's server. Playwright's own webServer is the source. */
 interface ISecondServer {
@@ -206,7 +206,7 @@ async function issuerKeyPair(): Promise<{
   publicKey: string;
   privateKey: CryptoKey;
 }> {
-  const pair = (await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+  const pair = (await webcrypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
   ])) as CryptoKeyPair;

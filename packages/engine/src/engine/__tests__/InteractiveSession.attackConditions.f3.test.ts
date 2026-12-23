@@ -31,7 +31,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   GameEventType,
@@ -63,7 +63,6 @@ import {
   readEventPrefix,
   trackEventPrefix,
 } from '@/utils/gameplay/gameState/foldRevision';
-import { auditRangedAttackCalculation } from '@/utils/gameplay/toHit/calculationAudit';
 import {
   buildWeaponAttacks,
   inferWeaponCategory,
@@ -521,12 +520,6 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
           m.name.toLowerCase().includes('intervening'),
         ),
       ).toBe(false);
-      expect(
-        auditRangedAttackCalculation({
-          projection: standardProjection,
-          declared: standardDeclared,
-        }).summary.findings,
-      ).toBe(0);
 
       // TacOps LOS1 enabled: mid-path LightWoods DOES add +1.
       const tacOpsSession = buildWeaponAttackSession({
@@ -559,12 +552,6 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
           expect.objectContaining({ name: 'Intervening Terrain', value: 1 }),
         ]),
       );
-      expect(
-        auditRangedAttackCalculation({
-          projection: tacOpsProjection,
-          declared: tacOpsDeclared,
-        }).summary.findings,
-      ).toBe(0);
     });
 
     it('threads optionalRules into indirect-fire spotter LOS in combatProjection', () => {
@@ -740,12 +727,6 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
       expect(pt3Projection?.toHitNumber).toBe(6);
       expect(pt3Declared.range).toBe(RangeBracket.Medium);
       expect(pt3Declared.toHitNumber).toBe(6);
-      expect(
-        auditRangedAttackCalculation({
-          projection: pt3Projection,
-          declared: pt3Declared,
-        }).summary.findings,
-      ).toBe(0);
     });
   });
 
@@ -834,13 +815,6 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
           (m) => m.name === 'Blowing Sand' || m.name === 'Wind (Missiles)',
         ),
       ).toBe(false);
-
-      expect(
-        auditRangedAttackCalculation({
-          projection: committedProjection,
-          declared,
-        }).summary.findings,
-      ).toBe(0);
     });
 
     it('applies Environmental Specialist SPA per weapon (Fog -> energy only) and Light with represented target illumination', () => {
@@ -1135,12 +1109,6 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         expect(declared.modifiers.some((m) => m.name === 'Partial Cover')).toBe(
           false,
         );
-        expect(
-          auditRangedAttackCalculation({
-            projection: uiProjection,
-            declared,
-          }).summary.findings,
-        ).toBe(0);
       },
     );
   });

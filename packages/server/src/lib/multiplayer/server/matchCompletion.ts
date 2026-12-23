@@ -52,7 +52,7 @@ export async function markMatchCompleted(
  * matches; boot repair (`repairHostedEncounterCompletions`) and a hosted-link
  * retry finish it later.
  */
-export function completeLinkedEncounterForMatch(
+function completeLinkedEncounterForMatch(
   matchId: string,
   db?: Database.Database,
 ): void {
@@ -118,7 +118,7 @@ async function readMatchMeta(
  * closed AND its effective history holds a committed `GameEnded`. Host
  * teardown closes without one; a rewind can cut one away.
  */
-export async function hasEffectiveCommittedGameEnded(
+async function hasEffectiveCommittedGameEnded(
   store: IMatchStore,
   matchId: string,
 ): Promise<boolean> {

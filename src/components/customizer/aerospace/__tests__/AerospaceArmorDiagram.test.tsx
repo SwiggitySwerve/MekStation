@@ -18,7 +18,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import {
@@ -156,8 +156,8 @@ describe('AerospaceArmorDiagram app confirmation with the real store', () => {
     typeof import('@/stores/useAerospaceStore')
   >('@/stores/useAerospaceStore');
   const { createDefaultAerospaceState, createEmptyAerospaceArmorAllocation } =
-    jest.requireActual<typeof import('@/stores/aerospaceState')>(
-      '@/stores/aerospaceState',
+    jest.requireActual<typeof import('@/unit-editor/aerospaceState')>(
+      '@/unit-editor/aerospaceState',
     );
   const originalShow = Object.getOwnPropertyDescriptor(
     HTMLDialogElement.prototype,

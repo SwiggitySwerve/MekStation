@@ -37,7 +37,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   GameEventType,
@@ -72,7 +72,6 @@ import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import { auditRangedAttackCalculation } from '@/utils/gameplay/toHit/calculationAudit';
 import {
   buildSessionVisibilityState,
   canPlayerSeeUnit,
@@ -608,12 +607,6 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       (spotterSelected?.payload as { spotterId?: string } | undefined)
         ?.spotterId,
     ).toBe('s1');
-    expect(
-      auditRangedAttackCalculation({
-        projection: committedHex,
-        declared: declared!,
-      }).summary.findings,
-    ).toBe(0);
   });
 
   it('blocks indirect spotters whose sightline crosses a grounded DropShip and falls back to an unblocked spotter consistently', () => {
@@ -812,13 +805,6 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
         modifier: 1,
       }),
     ]);
-
-    expect(
-      auditRangedAttackCalculation({
-        projection: fallbackProjection,
-        declared: declared!,
-      }).summary.findings,
-    ).toBe(0);
   });
 
   it('enforces grounded DropShip blockers on PLAYTEST_3 C3 spotter LOS across preview, cache, and AttackDeclared', () => {
@@ -939,12 +925,6 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
     expect(pt3Cached?.toHitNumber).toBe(6);
     expect(pt3Declared?.range).toBe(RangeBracket.Medium);
     expect(pt3Declared?.toHitNumber).toBe(6);
-    expect(
-      auditRangedAttackCalculation({
-        projection: pt3Projection,
-        declared: pt3Declared!,
-      }).summary.findings,
-    ).toBe(0);
   });
 
   it('honors pinned MegaMek occupied line rules: endpoints, co-located units, elevation overlook, divided 30° bearing, non-blocking states, stale occupantId, and roster-only unitType', () => {

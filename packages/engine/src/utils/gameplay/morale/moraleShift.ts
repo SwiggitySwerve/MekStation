@@ -7,7 +7,7 @@
  * (per `add-combat-morale-and-withdrawal` design D2).
  *
  * This module writes NOTHING to campaign-layer morale
- * (`packages/play/src/lib/campaign/scenario/morale.ts`) — the two systems are
+ * (`packages/play/src/lib/campaign/scenario/contractMorale.ts`) — the two systems are
  * deliberately separate (D3).
  */
 

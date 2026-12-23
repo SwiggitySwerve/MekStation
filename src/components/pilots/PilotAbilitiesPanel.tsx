@@ -8,7 +8,7 @@
  * purchase.
  *
  * Architectural notes:
- *   - All catalog lookups go through `@/lib/spa.getSPADefinition()` —
+ *   - All catalog lookups go through `@/lib/spa.getOwnedSPADefinition()` —
  *     never duplicate the catalog or hardcode displayName/description.
  *   - State changes (purchase + remove) flow through `usePilotStore`
  *     so the rest of the app (roster, mech assignment) sees fresh data.
@@ -35,7 +35,7 @@ import {
 import { SPAPickerModal } from '@/components/spa/SPAPickerModal';
 import { Badge, Button, Card, CardSection } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { getSPADefinition } from '@/lib/spa';
+import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import { usePilotSelector } from '@/stores/usePilotStore';
 
 // =============================================================================
@@ -104,6 +104,7 @@ function OwnedAbilityRow({
 
   const colorSlug = SPA_CATEGORY_COLORS[spa.category] ?? 'slate';
   const categoryLabel = SPA_CATEGORY_LABELS[spa.category] ?? spa.category;
+  const noEffect = spaNoEffect(abilityRef.abilityId);
 
   return (
     <li
@@ -141,6 +142,9 @@ function OwnedAbilityRow({
         <p className="text-text-theme-secondary mt-1 text-sm">
           {spa.description}
         </p>
+        {noEffect && (
+          <p className="mt-1 text-sm text-amber-300">{noEffect.note}</p>
+        )}
       </div>
       <div className="flex flex-shrink-0 items-center gap-3">
         {abilityRef.xpSpent !== undefined && (
@@ -199,7 +203,7 @@ export function PilotAbilitiesPanel({
     () =>
       (pilot.abilities ?? []).map((abilityRef) => ({
         abilityRef,
-        spa: getSPADefinition(abilityRef.abilityId),
+        spa: getOwnedSPADefinition(abilityRef.abilityId),
       })),
     [pilot.abilities],
   );
@@ -254,7 +258,7 @@ export function PilotAbilitiesPanel({
 
   const handleRemove = useCallback(
     async (abilityRef: IPilotAbilityRef): Promise<void> => {
-      const spa = getSPADefinition(abilityRef.abilityId);
+      const spa = getOwnedSPADefinition(abilityRef.abilityId);
       const label = spa?.displayName ?? abilityRef.abilityId;
 
       setPendingId(abilityRef.abilityId);
@@ -350,5 +354,3 @@ export function PilotAbilitiesPanel({
     </Card>
   );
 }
-
-export default PilotAbilitiesPanel;

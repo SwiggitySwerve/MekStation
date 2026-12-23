@@ -1,10 +1,10 @@
 import { useCallback, useMemo, type ChangeEvent } from 'react';
 
-import type { InfantryFieldGunAssignment } from '@/stores/infantryState';
 import type {
   IFieldGunCatalogEntry,
   InfantryMotive,
 } from '@/types/unit/InfantryInterfaces';
+import type { InfantryFieldGunAssignment } from '@/unit-editor/infantryState';
 
 import {
   useInfantryStore,

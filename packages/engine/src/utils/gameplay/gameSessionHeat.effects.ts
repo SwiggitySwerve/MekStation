@@ -34,6 +34,7 @@ import { emitHeatCriticalEvents } from './gameSessionHeat.criticalEvents';
 import { createD6RollerFromDiceRoller } from './gameSessionHeat.helpers';
 import { appendHeatSourcesAndDissipation } from './gameSessionHeat.sources';
 import { resolveMaxTechHeatCriticalDamage } from './heatCriticalDamage';
+import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
 import {
   canAttemptHeatStartup,
@@ -59,7 +60,10 @@ function appendStartupAttemptIfEligible(
   );
   const autoRestart = startupTN === 0;
   const startupRoll = canRollHeatStartup(stateAfterDissipation, startupTN)
-    ? context.diceRoller()
+    ? rollSkillCheck(
+        context.diceRoller,
+        hasPilotingAptitude(stateAfterDissipation.abilities),
+      )
     : null;
   const startupSuccess = autoRestart
     ? true

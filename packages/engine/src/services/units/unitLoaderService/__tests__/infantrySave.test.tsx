@@ -18,11 +18,6 @@ import {
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import {
-  createDefaultInfantryState,
-  computeInfantryStateBV,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
@@ -32,6 +27,11 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultInfantryState,
+  computeInfantryStateBV,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
 import {

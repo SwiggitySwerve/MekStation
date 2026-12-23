@@ -6,7 +6,7 @@
  * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import {
   classifyCriticalSlotNoticeIdentity,

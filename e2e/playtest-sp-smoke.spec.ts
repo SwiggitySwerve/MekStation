@@ -166,8 +166,8 @@ async function startSetup(page: Page): Promise<void> {
 async function addUnitsAndProceed(page: Page): Promise<void> {
   // The Quick Game Available Units roster always seeds the Atlas + Marauder
   // demo units. Two heavies make for a deterministic-ish auto-resolve.
-  await page.getByRole('button', { name: /Atlas AS7-D/i }).click();
-  await page.getByRole('button', { name: /Marauder MAD-3R/i }).click();
+  await page.getByRole('button', { name: /^Atlas AS7-D \d/i }).click();
+  await page.getByRole('button', { name: /^Marauder MAD-3R \d/i }).click();
   await expect(page.getByTestId('next-step-btn')).toBeEnabled();
   await page.getByTestId('next-step-btn').click();
   await expect(

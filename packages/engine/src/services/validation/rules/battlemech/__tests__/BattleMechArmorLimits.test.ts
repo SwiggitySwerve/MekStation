@@ -7,7 +7,6 @@ import {
   resetUnitValidationRules,
 } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
@@ -16,13 +15,16 @@ import {
   type IValidatableUnit,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import {
   getMechConstructionSelections,
   projectMechValidation,
 } from '@/utils/validation/mechValidationProjection';
-import { ArmorMaximumRule } from '@/utils/validation/rules/StandardValidationRules.armor';
 
 import scorpionJson from '../../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Scorpion SCP-1N.json';
 import atlasJson from '../../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/Atlas AS7-A.json';
@@ -545,46 +547,6 @@ describe('BattleMech armor maximum and over-allocation validation (TestMek.corre
       const univArmor = result.results.find((r) => r.ruleId === 'VAL-UNIV-013');
       expect(univArmor?.passed).toBe(true);
       expect(univArmor?.warnings.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('StandardValidationRules.armor consolidation', () => {
-    it('enforces torso front+rear totals and superheavy head=12 via the same owner', () => {
-      const makeCtx = (unit: Record<string, unknown>) => ({
-        unit,
-        options: {},
-        cache: new Map<string, unknown>(),
-      });
-
-      // Torso front+rear sum exceeds 2*IS (15 + 10 = 25 > 20)
-      const torsoOverflow = ArmorMaximumRule.validate(
-        makeCtx({
-          armorAllocation: { centerTorso: 15, centerTorsoRear: 10 },
-          structure: { points: { centerTorso: 10 } },
-        }),
-      );
-      expect(torsoOverflow.passed).toBe(false);
-      expect(torsoOverflow.errors[0].message).toContain('exceeds maximum');
-
-      // Superheavy head=12 passes, head=13 fails
-      expect(
-        ArmorMaximumRule.validate(
-          makeCtx({
-            tonnage: 150,
-            armorAllocation: { head: 12 },
-            structure: { points: { head: 4 } },
-          }),
-        ).passed,
-      ).toBe(true);
-      expect(
-        ArmorMaximumRule.validate(
-          makeCtx({
-            tonnage: 150,
-            armorAllocation: { head: 13 },
-            structure: { points: { head: 4 } },
-          }),
-        ).passed,
-      ).toBe(false);
     });
   });
 });

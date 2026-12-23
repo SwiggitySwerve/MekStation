@@ -125,5 +125,3 @@ export function NetworkedGmRewindControls({
     </div>
   );
 }
-
-export default NetworkedGmRewindControls;

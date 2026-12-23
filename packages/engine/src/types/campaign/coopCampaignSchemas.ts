@@ -29,7 +29,7 @@ import { CampaignIntentSchema } from './campaignSyncSchemas';
  * fails the whole proposal parse — the proposal boundary is the single
  * boundary for both shapes.
  */
-export const GuestProposalSchema = z.object({
+const GuestProposalSchema = z.object({
   proposalId: z.string().min(1),
   campaignId: z.string().min(1),
   proposingPlayerId: z.string().min(1),
@@ -42,10 +42,7 @@ export const GuestProposalSchema = z.object({
  * strings; the schema keeps the boundary check uniform with the
  * proposal parse.
  */
-export const GmDecisionSchema = z.union([
-  z.literal('approve'),
-  z.literal('veto'),
-]);
+const GmDecisionSchema = z.union([z.literal('approve'), z.literal('veto')]);
 
 // =============================================================================
 // Boundary helpers

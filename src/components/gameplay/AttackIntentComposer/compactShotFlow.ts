@@ -6,6 +6,7 @@ import type {
 
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { isBaseModifier } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
@@ -56,15 +57,16 @@ export interface IRankedTarget {
  * On equal odds show closer enemies first, keeping the roster order on ties. */
 export function rankTargets(
   shooting: Pick<ICompactShooting, 'choices'> &
-    Partial<Pick<ICompactShooting, 'targetNumbers'>>,
+    Partial<Pick<ICompactShooting, 'targetNumbers' | 'context'>>,
 ): readonly IRankedTarget[] {
+  const aptitude = hasGunneryAptitude(shooting.context?.unit?.abilities);
   return Array.from(shooting.choices, ([id, { combat, option }]) => ({
     id,
     number: shooting.targetNumbers?.get(id),
     hex: combat.hex,
     distance: combat.distance,
     need: option.toHitNumber,
-    chance: getTwoD6HitProbability(option.toHitNumber),
+    chance: getTwoD6HitProbability(option.toHitNumber, aptitude),
   }))
     .filter((t) => t.chance > 0)
     .sort((a, b) => b.chance - a.chance || a.distance - b.distance);

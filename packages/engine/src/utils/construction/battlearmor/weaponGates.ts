@@ -23,7 +23,7 @@ import { battleArmorWeightClassToCode } from './weightClass';
  * least Medium class. PA(L) and Light cannot carry heavy weapons, even
  * with a Heavy / Battle Claw — the chassis frame cannot bear the load.
  */
-export const MIN_CLASS_FOR_HEAVY_WEAPON: BAWeightClass = BAWeightClass.MEDIUM;
+const MIN_CLASS_FOR_HEAVY_WEAPON: BAWeightClass = BAWeightClass.MEDIUM;
 
 export interface WeaponGateResult {
   readonly isValid: boolean;
@@ -85,7 +85,7 @@ export function validateAllHeavyWeaponClasses(
  * PA(L) relies on inherent pistols; Medium and heavier suits replace
  * the slot with heavier armament.
  */
-export const AP_WEAPON_SLOT_CLASS: BAWeightClass = BAWeightClass.LIGHT;
+const AP_WEAPON_SLOT_CLASS: BAWeightClass = BAWeightClass.LIGHT;
 
 /**
  * Validate that any AP-weapon-flagged mounts (`isAPWeapon: true`) are

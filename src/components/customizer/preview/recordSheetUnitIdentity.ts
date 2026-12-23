@@ -12,7 +12,7 @@ export interface RecordSheetUnitIdentityWithTonnageInput extends RecordSheetUnit
   tonnage: number;
 }
 
-export function buildRecordSheetNameParts(
+function buildRecordSheetNameParts(
   input: Pick<RecordSheetUnitIdentityInput, 'name' | 'chassis' | 'model'>,
 ): { chassis: string; model: string } {
   // Only legacy name-only inputs need splitting. A supplied chassis can

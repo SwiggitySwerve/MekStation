@@ -133,5 +133,3 @@ export function ProtoMechEquipmentTab({
     </div>
   );
 }
-
-export default ProtoMechEquipmentTab;

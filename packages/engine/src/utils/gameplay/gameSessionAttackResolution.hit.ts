@@ -15,6 +15,7 @@ import {
   projectileDamageGroups,
   weaponClusterModifier,
 } from './clusterWeapons';
+import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
@@ -50,6 +51,7 @@ import {
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 import { effectiveSessionGrid } from './sessionTerrain';
+import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponAttackGeometry } from './weaponAttackDistance';
 import { weaponTypeText } from './weaponTypeText';
@@ -153,6 +155,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           ),
           isIndirectFire,
         },
+        getPilotClusterModifier({
+          abilities: units[input.attackerId].abilities,
+          designatedClusterWeaponType:
+            units[input.attackerId].designatedClusterWeaponType,
+          weaponId: input.weaponId,
+          weaponName: input.weaponName,
+          range: distance,
+          shortRange: input.weaponData.shortRange,
+          mediumRange: input.weaponData.mediumRange,
+        }),
       )
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
@@ -284,6 +296,7 @@ function applyHitGroup(
     attackDirection: input.arcString,
     ammoBinId: input.ammoBinIdForResolved,
     targetState: input.targetState,
+    attackerState: currentSession.currentState.units[input.attackerId],
     grid: effectiveSessionGrid(currentSession, input.grid),
     diceRoller: input.diceRoller,
     // Preserve the draw sequence of established vehicle and aircraft paths.
@@ -393,6 +406,10 @@ function applyHitGroup(
       unitId: input.targetId,
       criticalHitModifier:
         glancing.criticalHitModifier +
+        humanTroCriticalModifier(
+          currentSession.currentState.units[input.attackerId],
+          targetForCritical,
+        ) +
         getPrototypeCriticalHitModifier(
           targetForCritical.unitQuirks,
           targetForCritical.unitType,

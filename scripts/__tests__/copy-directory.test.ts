@@ -39,6 +39,7 @@ function run(
        const root = ${JSON.stringify(root)};
        ${setup}
        const filter = ${filter};
+       // A filter makes every Node 24 keep the folders' permissions; without one only 24.24 and later do.
        async function copy(operation) {
          try { await operation(); return null; }
          catch (error) {
@@ -46,7 +47,7 @@ function run(
            return { code: error.code, syscall: error.syscall };
          }
        }
-       const expectedError = await copy(() => fs.cpSync(path.join(root, 'input'), path.join(root, 'expected'), { recursive: true, force: true, filter }));
+       const expectedError = await copy(() => fs.cpSync(path.join(root, 'input'), path.join(root, 'expected'), { recursive: true, force: true, filter: filter ?? (() => true) }));
        const actualError = await copy(() => copyDirectory(path.join(root, 'input'), path.join(root, 'actual'), { filter }));
        if (expectedError || actualError) {
          console.log(JSON.stringify({ expectedError, actualError }));
@@ -90,7 +91,7 @@ describe('standalone complete directory copying', () => {
       expect(result.status).toBe(0);
       const output = JSON.parse(result.stdout);
       if (output.expectedError || output.actualError) {
-        // Node 22's filtered cp uses symlinkSync without the junction type on
+        // Node's filtered cp uses symlinkSync without the junction type on
         // Windows. Without symlink privileges, preserve its permission failure.
         expect(linked).toBe(true);
         expect(process.platform).toBe('win32');

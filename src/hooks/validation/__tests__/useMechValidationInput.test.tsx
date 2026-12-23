@@ -2,11 +2,11 @@ import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import { useUnitValidation } from '../../useUnitValidation';
 import { useMechValidationInput } from '../useMechValidationInput';

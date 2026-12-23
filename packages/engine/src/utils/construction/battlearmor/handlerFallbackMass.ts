@@ -32,7 +32,7 @@ export interface BattleArmorHandlerMassTotals {
  * (`Trooper N`), indicating potentially unequal suits whose squad total
  * cannot be derived from a single `weightPerTrooper` scalar.
  */
-export function hasPerTrooperEquipmentMounts(
+function hasPerTrooperEquipmentMounts(
   equipment: readonly IBattleArmorMountedEquipment[] | undefined,
 ): boolean {
   return (equipment ?? []).some(

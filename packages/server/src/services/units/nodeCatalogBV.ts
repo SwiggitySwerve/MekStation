@@ -19,7 +19,7 @@
 
 import * as fs from 'fs';
 
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitFamily, UnitLookupOptions } from '@/types/unit/UnitIndex';
 
@@ -59,7 +59,7 @@ export interface NodeCatalogBVEnricherOptions {
   readonly yieldChunk?: ChunkYielder;
 }
 
-export const DEFAULT_BV_CHUNK_SIZE = 32;
+const DEFAULT_BV_CHUNK_SIZE = 32;
 // An entry can take much longer than its neighbors. Check elapsed time at
 // unit boundaries so unrelated requests get a turn during a cold catalog load.
 const ASYNC_BV_SLICE_MS = 8;

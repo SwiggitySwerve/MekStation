@@ -19,7 +19,6 @@ export {
   phaseDamageField,
   phaseDamageOf,
 } from './specialArmor';
-export { applyDamageWithTerrainEffects } from './terrain';
 export {
   createDamageState,
   getLocationDamageCapacity,

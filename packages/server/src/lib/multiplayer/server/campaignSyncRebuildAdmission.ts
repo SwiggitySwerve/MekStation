@@ -34,7 +34,7 @@ export interface ICampaignRebuildHead {
  * WHY: the lease refusal already resolved the head; repeating that
  * resolution here would let the two doors drift.
  */
-export function campaignRebuildHead(
+function campaignRebuildHead(
   rebuilding: StreamRebuildRefusal,
 ): ICampaignRebuildHead {
   return {
@@ -48,7 +48,7 @@ export function campaignRebuildHead(
  * WHY: CHANGE spec campaign-persistence lines 80-85 require the refusal
  * to return the active branch and revision and to append nothing.
  */
-export function campaignRebuildErrorFrame(
+function campaignRebuildErrorFrame(
   matchId: string,
   rebuilding: StreamRebuildRefusal,
   correlationId?: string,

@@ -41,9 +41,11 @@ import {
 } from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
+import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
 import {
+  calculateEnhancedImagingTerrainModifier,
   calculateInterveningTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
@@ -111,6 +113,7 @@ export function buildAttackContextModifiers({
   attackerUnit,
   targetUnit,
   targetTerrainModifier,
+  targetTerrainFeatures = [],
   interveningTerrainEffects,
   environmentalConditions,
   weapon,
@@ -118,6 +121,7 @@ export function buildAttackContextModifiers({
   readonly attackerUnit: IGameState['units'][string];
   readonly targetUnit: IGameState['units'][string];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
+  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly weapon?: Pick<IWeaponStatus, 'id' | 'name'>;
@@ -125,6 +129,13 @@ export function buildAttackContextModifiers({
   return [
     calculateInterveningTerrainModifier(interveningTerrainEffects),
     filterTargetTerrainModifierForTarget(targetTerrainModifier, targetUnit),
+    calculateEnhancedImagingTerrainModifier({
+      abilities: unitAbilityIds(attackerUnit),
+      neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
+      targetTerrain: targetTerrainFeatures,
+      target: targetUnit,
+      interveningEffects: interveningTerrainEffects,
+    }),
     calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
@@ -382,6 +393,9 @@ export function deriveToHitProjection(
       attackerUnit,
       targetUnit,
       targetTerrainModifier,
+      targetTerrainFeatures:
+        input.targetTerrainFeatures ??
+        terrainFeaturesAt(input.grid, targetUnit.position),
       interveningTerrainEffects,
       environmentalConditions: input.environmentalConditions,
       weapon: weapons[0],

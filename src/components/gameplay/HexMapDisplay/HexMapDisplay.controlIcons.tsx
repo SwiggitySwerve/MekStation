@@ -206,15 +206,6 @@ export function LayerNamesIcon(): React.ReactElement {
   );
 }
 
-export function CameraIcon(): React.ReactElement {
-  return (
-    <ControlIcon>
-      <path d="M3 7h4l2-3h6l2 3h4v13H3Z" />
-      <circle cx={12} cy={13} r={4} />
-    </ControlIcon>
-  );
-}
-
 export function OrbitIcon(): React.ReactElement {
   return (
     <ControlIcon>

@@ -508,5 +508,3 @@ export function CampaignCoopRouteSurface(
   void exhaustive;
   return null;
 }
-
-export default CampaignCoopRouteSurface;

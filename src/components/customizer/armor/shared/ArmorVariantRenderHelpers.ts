@@ -29,7 +29,7 @@ export const BIPED_ARMOR_LOCATIONS: readonly MechLocation[] = [
   MechLocation.RIGHT_LEG,
 ];
 
-export const QUAD_ARMOR_LOCATIONS: readonly MechLocation[] = [
+const QUAD_ARMOR_LOCATIONS: readonly MechLocation[] = [
   MechLocation.HEAD,
   MechLocation.CENTER_TORSO,
   MechLocation.LEFT_TORSO,
@@ -40,7 +40,7 @@ export const QUAD_ARMOR_LOCATIONS: readonly MechLocation[] = [
   MechLocation.REAR_RIGHT_LEG,
 ];
 
-export const TRIPOD_ARMOR_LOCATIONS: readonly MechLocation[] = [
+const TRIPOD_ARMOR_LOCATIONS: readonly MechLocation[] = [
   ...BIPED_ARMOR_LOCATIONS,
   MechLocation.CENTER_LEG,
 ];
@@ -52,12 +52,6 @@ export const FIGHTER_ARMOR_LOCATIONS: readonly MechLocation[] = [
   MechLocation.RIGHT_WING,
   MechLocation.AFT,
 ];
-
-export const SIX_SLOT_ARMOR_LOCATIONS = new Set<MechLocation>([
-  MechLocation.HEAD,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-]);
 
 export interface BaseArmorDiagramProps {
   armorData: LocationArmorData[];
@@ -100,7 +94,7 @@ export interface ArmorLocationRenderState {
   isHovered: boolean;
 }
 
-export function renderResolvedArmorLocations(
+function renderResolvedArmorLocations(
   locations: readonly MechLocation[],
   getPosition: (location: MechLocation) => ResolvedPosition | undefined,
   renderLocation: (
@@ -150,7 +144,7 @@ export function findArmorData(
   return armorData.find((data) => data.location === location);
 }
 
-export function getArmorLocationRenderState(
+function getArmorLocationRenderState(
   location: MechLocation,
   position: ResolvedPosition,
   armorData: readonly LocationArmorData[],

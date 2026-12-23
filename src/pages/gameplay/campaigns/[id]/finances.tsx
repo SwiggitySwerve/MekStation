@@ -10,6 +10,13 @@ import React, { useState } from 'react';
 
 import { FinancesPanel } from '@/components/campaign/command/FinancesPanel';
 import {
+  selectActiveLoans,
+  selectBalance,
+  selectBillablePilotCount,
+  selectDailyCostProjection,
+  selectTransactionLedger,
+} from '@/lib/campaign/campaignCommandSelectors';
+import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
   renderCampaignCommandFeedback,
@@ -18,13 +25,6 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { takeLoan } from '@/stores/campaign/campaignCommandActions';
-import {
-  selectActiveLoans,
-  selectBalance,
-  selectBillablePilotCount,
-  selectDailyCostProjection,
-  selectTransactionLedger,
-} from '@/stores/campaign/campaignCommandSelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const FINANCES_LOADING = {
@@ -87,6 +87,11 @@ export default function FinancesPage(): React.ReactElement {
           transactions={transactions}
           dailyCost={dailyCost}
           activeLoans={activeLoans}
+          loanRate={
+            campaign.options.useLoanSystem
+              ? campaign.options.defaultLoanRate
+              : null
+          }
           onTakeLoan={handleTakeLoan}
           isTakingLoan={isTakingLoan}
         />

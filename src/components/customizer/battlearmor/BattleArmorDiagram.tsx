@@ -25,5 +25,3 @@ export function BattleArmorDiagram({
 }: BattleArmorDiagramProps): React.ReactElement {
   return <BattleArmorPipGrid className={className} />;
 }
-
-export default BattleArmorDiagram;

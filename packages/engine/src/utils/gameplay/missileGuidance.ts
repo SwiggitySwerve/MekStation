@@ -8,7 +8,6 @@ import {
   resolveECMStatus,
 } from './electronicWarfare';
 import { hasLowProfile } from './quirkModifiers';
-import { getClusterHitterBonus } from './spaModifiers';
 import {
   calculateClusterModifiers,
   type IWeaponEquipmentFlags,
@@ -142,7 +141,8 @@ export function missileShotContext(
     targetLowProfile: hasLowProfile(target.unitQuirks ?? []),
     attackRoll,
     toHitNumber,
-    clusterHitterSPA: getClusterHitterBonus(attacker.abilities ?? []) > 0,
+    attackerAbilities: attacker.abilities,
+    designatedClusterWeaponType: attacker.designatedClusterWeaponType,
   };
 }
 
@@ -162,7 +162,8 @@ export interface IMissileShotContext {
   readonly attackRoll?: number;
   /** Final to-hit target number of the hit. */
   readonly toHitNumber?: number;
-  readonly clusterHitterSPA?: boolean;
+  readonly attackerAbilities?: readonly string[];
+  readonly designatedClusterWeaponType?: string;
   readonly ammoBinId?: string;
   readonly munition?: GuidedMunition;
 }
@@ -171,7 +172,7 @@ export function missileHitModifier(
   weaponType: string,
   weapon: IWeaponEquipmentFlags,
   context?: IMissileShotContext,
-  sandblaster = 0,
+  pilotBonus = 0,
 ): number {
   const takes = (wanted: GuidedMunition): boolean =>
     missileRoundsTake(context?.ammoBinId, context?.munition, wanted);
@@ -207,7 +208,6 @@ export function missileHitModifier(
       attackRoll: context?.attackRoll,
       toHitNumber: context?.toHitNumber,
     },
-    context?.clusterHitterSPA ?? false,
-    sandblaster,
+    pilotBonus,
   ).total;
 }

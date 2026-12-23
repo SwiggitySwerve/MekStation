@@ -46,16 +46,8 @@ import {
 } from './aerospaceVariableMass';
 
 export type {
-  AerospacePayloadContext,
-  AerospacePayloadDiagnostic,
-  AerospacePayloadDiagnosticCode,
-  AerospacePayloadFacts,
-  AerospacePayloadFamily,
-  AerospacePayloadMount,
   AerospacePayloadResult,
-  AerospacePayloadWeights,
   AerospaceRegistryMass,
-  AerospaceVerifierFamily,
 } from './aerospacePayloadTypes';
 
 import {

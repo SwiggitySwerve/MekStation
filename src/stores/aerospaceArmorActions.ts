@@ -1,11 +1,3 @@
-import {
-  createEmptyAerospaceArmorAllocation,
-  type AerospaceActions,
-  type AerospaceStore,
-  type AerospaceStoreSet,
-  type IAerospaceArmorAllocation,
-} from '@/stores/aerospaceState';
-import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
 /** Single store boundary for aerospace armor and support rating edits. */
 import {
   editSupportArmorType,
@@ -14,6 +6,14 @@ import {
 } from '@/types/construction/supportArmorEdit';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+import {
+  createEmptyAerospaceArmorAllocation,
+  type AerospaceActions,
+  type AerospaceStore,
+  type AerospaceStoreSet,
+  type IAerospaceArmorAllocation,
+} from '@/unit-editor/aerospaceState';
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { fighterArmor } from '@/utils/construction/aerospace/armorArcCalculations';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
@@ -30,7 +30,7 @@ import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sour
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
 
 /** Single-owner patchwork check shared across aerospace armor actions. */
-export function isPatchworkAerospaceArmor(
+function isPatchworkAerospaceArmor(
   state: Pick<AerospaceStore, 'armorType' | 'armorTypeByArc'>,
 ): boolean {
   return isFwsArmorStatePatchwork(state);
@@ -41,7 +41,7 @@ export function isPatchworkAerospaceArmor(
  * (`projectAerospaceEditorMassDocument` -> `resolveAerospaceSourceArmor`,
  * `TestAero.java:1105-1107`, `TestEntity.java:600-616`, `ASStructureTab.java:751-753`).
  */
-export function resolvePatchworkAerospaceArmorTonnage(
+function resolvePatchworkAerospaceArmorTonnage(
   state: AerospaceStore,
   armorAllocation: IAerospaceArmorAllocation,
 ): number | undefined {
@@ -61,7 +61,7 @@ export function resolvePatchworkAerospaceArmorTonnage(
  * Resolve uniform fighter/FWS maximum useful armor tonnage after an armor type
  * change (`ASStructureTab.java:481-484`, `SVArmorTab.java:141-144`).
  */
-export function resolveUniformAerospaceMaxArmorTonnage(
+function resolveUniformAerospaceMaxArmorTonnage(
   state: AerospaceStore,
 ): number | undefined {
   if (isPatchworkAerospaceArmor(state)) return undefined;

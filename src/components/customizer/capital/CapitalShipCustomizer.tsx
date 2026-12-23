@@ -107,7 +107,7 @@ function Rows({
 }
 
 /** BV with its scope: a defensive subtotal is never labelled the total. */
-export function CapitalBattleValue(): React.ReactElement | null {
+function CapitalBattleValue(): React.ReactElement | null {
   const view = useContext(CapitalShipViewContext);
   if (!view) return null;
   const { bv } = view;
@@ -201,7 +201,7 @@ export function CapitalArmorPanel(): React.ReactElement | null {
   );
 }
 
-export function CapitalStructurePanel({
+function CapitalStructurePanel({
   className = '',
 }: TabPanelBaseProps): React.ReactElement {
   const view = useContext(CapitalShipViewContext);

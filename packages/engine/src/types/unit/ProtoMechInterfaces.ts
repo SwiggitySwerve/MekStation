@@ -94,17 +94,6 @@ export interface IProtoArmorByLocation {
   [ProtoLocation.MAIN_GUN]: number;
 }
 
-/**
- * Legacy quad construction allocation. Combat requires a single Legs value.
- */
-export interface IProtoQuadArmorByLocation {
-  [ProtoLocation.HEAD]: number;
-  [ProtoLocation.TORSO]: number;
-  [ProtoLocation.FRONT_LEGS]: number;
-  [ProtoLocation.REAR_LEGS]: number;
-  [ProtoLocation.MAIN_GUN]: number;
-}
-
 // =============================================================================
 // Per-tonnage armor maximums (constant table)
 // =============================================================================

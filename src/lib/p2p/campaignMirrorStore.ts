@@ -1,21 +1,19 @@
 /**
  * Campaign Mirror Store — the guest's read-only campaign mirror (CO1).
  *
- * The campaign-tier analogue of `src/lib/p2p/mirrorSession.ts`. In a
+ * The campaign-tier analogue of a P2P guest's battle mirror. In a
  * shared co-op campaign the guest does NOT own campaign state — the host
  * does (design D1). The guest runs a strict read-only mirror, advanced
  * solely by host-broadcast `ICampaignEvent`s through the single
  * `applyCampaignEvent` reducer.
  *
- * The "guest cannot append" contract is enforced exactly like
- * `mirrorSession`'s `describeMirrorAppendRejection` /
- * `assertMirrorAppendForbidden`: any local code path that tries to
+ * The "guest cannot append" contract: any local code path that tries to
  * mutate campaign state on the guest fails loudly with a structured
  * rejection. A guest "spend" button must instead send an
  * `ICampaignIntent` to the host and wait for the resulting broadcast
  * event — CO1 ships the transport; CO2 wires the button.
  *
- * Mirror identification mirrors `isMirrorSession`: the campaign is a
+ * Mirror identification: the campaign is a
  * mirror when a host peer is recorded, a local guest peer is recorded,
  * and they differ. A solo campaign records no host peer and is never a
  * mirror — its local mutations proceed normally.
@@ -56,8 +54,6 @@ export interface ICampaignMirrorPeers {
  * peer is recorded, a guest peer is recorded, they differ, and the
  * local peer is the guest. A solo campaign (no peers recorded) returns
  * false, so this helper is safe to call on any campaign.
- *
- * The campaign-tier analogue of `isMirrorSession`.
  */
 export function isCampaignMirror(
   peers: ICampaignMirrorPeers | null | undefined,

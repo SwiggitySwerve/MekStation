@@ -7,13 +7,13 @@
 
 import { StoreApi } from 'zustand';
 
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   BattleArmorStore,
   BattleArmorState,
   createDefaultBattleArmorState,
   CreateBattleArmorOptions,
-} from '@/stores/battleArmorState';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+} from '@/unit-editor/battleArmorState';
 import { logger } from '@/utils/logger';
 
 import {
@@ -42,18 +42,6 @@ export function getBattleArmorStore(
   return battleArmorRegistry.get(battleArmorId);
 }
 
-export function hasBattleArmorStore(battleArmorId: string): boolean {
-  return battleArmorRegistry.has(battleArmorId);
-}
-
-export function getAllBattleArmorIds(): string[] {
-  return battleArmorRegistry.getAllIds();
-}
-
-export function getBattleArmorStoreCount(): number {
-  return battleArmorRegistry.getCount();
-}
-
 export function createAndRegisterBattleArmor(
   options: CreateBattleArmorOptions,
 ): StoreApi<BattleArmorStore> {
@@ -71,14 +59,6 @@ export function hydrateOrCreateBattleArmor(
   fallbackOptions: CreateBattleArmorOptions,
 ): StoreApi<BattleArmorStore> {
   return battleArmorRegistry.hydrateOrCreate(battleArmorId, fallbackOptions);
-}
-
-export function unregisterBattleArmorStore(battleArmorId: string): boolean {
-  return battleArmorRegistry.unregister(battleArmorId);
-}
-
-export function deleteBattleArmor(battleArmorId: string): boolean {
-  return battleArmorRegistry.delete(battleArmorId);
 }
 
 export function clearAllBattleArmorStores(clearStorage = false): void {

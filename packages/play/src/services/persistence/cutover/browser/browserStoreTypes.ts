@@ -133,8 +133,3 @@ export interface IBrowserRefusal {
 export type CaptureResult =
   | { readonly ok: true; readonly snapshot: IBrowserStoreSnapshot }
   | { readonly ok: false; readonly refusals: readonly IBrowserRefusal[] };
-
-export interface ICategoryCount {
-  readonly category: BrowserRecordCategory;
-  readonly count: number;
-}

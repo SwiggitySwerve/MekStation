@@ -31,31 +31,3 @@ export enum FormationLevel {
   /** Reinforced Regiment - 120+ mechs */
   REINFORCED_REGIMENT = 'Reinforced Regiment',
 }
-
-/**
- * Array of all valid FormationLevel values for iteration
- */
-export const ALL_FORMATION_LEVELS: readonly FormationLevel[] = Object.freeze([
-  FormationLevel.LANCE,
-  FormationLevel.COMPANY,
-  FormationLevel.BATTALION,
-  FormationLevel.REGIMENT,
-  FormationLevel.REINFORCED_LANCE,
-  FormationLevel.REINFORCED_COMPANY,
-  FormationLevel.REINFORCED_BATTALION,
-  FormationLevel.REINFORCED_REGIMENT,
-]);
-
-/**
- * Check if a value is a valid FormationLevel
- */
-export function isValidFormationLevel(value: unknown): value is FormationLevel {
-  return Object.values(FormationLevel).includes(value as FormationLevel);
-}
-
-/**
- * Display name for FormationLevel
- */
-export function displayFormationLevel(level: FormationLevel): string {
-  return level;
-}

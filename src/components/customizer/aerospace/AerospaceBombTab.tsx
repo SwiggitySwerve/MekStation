@@ -33,5 +33,3 @@ export function AerospaceBombTab({
     </div>
   );
 }
-
-export default AerospaceBombTab;

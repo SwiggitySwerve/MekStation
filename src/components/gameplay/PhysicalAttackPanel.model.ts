@@ -146,7 +146,7 @@ export function findPhysicalAttackTargetState(
  * Stand-in weight when the engine has no entry, matching the engine's own
  * attacker default (`buildEnginePhysicalContext`) and the commit store's.
  */
-export const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
+const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
 
 export interface IPhysicalAttackTonnages {
   readonly attackerTonnage: number;
@@ -277,6 +277,7 @@ export function buildPhysicalAttackForecastInput({
     attackerTonnage,
     targetTonnage,
     pilotingSkill: selected.unit.piloting,
+    pilotAbilities: selected.state.abilities,
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
     limb:
@@ -289,7 +290,6 @@ export function buildPhysicalAttackForecastInput({
     heat: selected.state.heat,
     hasTSM: selected.state.hasTSM,
     hasIndustrialTSM: selected.state.hasIndustrialTSM,
-    pilotAbilities: selected.state.abilities,
     unitQuirks: selected.state.unitQuirks,
     attackerIsQuad: selected.state.isQuad,
     attackerHeight: physicalAttackUnitHeight(selected.state),

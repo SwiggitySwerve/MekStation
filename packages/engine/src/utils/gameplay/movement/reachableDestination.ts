@@ -31,6 +31,7 @@ import {
   pendingConversionMovementCost,
   withPendingConversionProjection,
 } from './conversionAccounting';
+import { pilotMovementFacts } from './costContext';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
@@ -160,7 +161,7 @@ function buildDestinationProjectionContext(input: {
     {
       environmentalConditions: input.ruleOptions.environmentalConditions,
       optionalRules: input.ruleOptions.optionalRules,
-      pilotAbilities: input.unit.abilities,
+      ...pilotMovementFacts(input.unit),
     },
   );
   const { standingCost, startsAfterStanding, stoodEarlierInPhase } =

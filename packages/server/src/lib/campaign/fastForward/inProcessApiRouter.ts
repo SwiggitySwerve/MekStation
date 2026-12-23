@@ -86,11 +86,11 @@ function defineRoute(
   return { method, pattern, paramNames, handler };
 }
 
-import campaignLaunchAuthorityHandler from '@/pages-modules/api/campaignLaunchAuthorityRoute';
+import campaignLaunchAuthorityHandler from '@/api-routes/campaignLaunchAuthorityRoute';
 // Static method+path -> real handler module table (design D3). Order does
 // not matter for correctness — every pattern is anchored (`^…$`) and
 // method-scoped, so no two entries can both match the same request.
-import campaignHeadHandler from '@/pages-modules/api/campaignLaunchHeadRoute';
+import campaignHeadHandler from '@/api-routes/campaignLaunchHeadRoute';
 
 const ROUTES: readonly RouteDefinition[] = [
   defineRoute(
@@ -196,7 +196,7 @@ function matchRoute(
  * Initialize the real SQLite service at `:memory:` plus the canonical
  * unit-stats resolver the force/encounter handlers need at request time.
  * Mirrors the per-request bootstrap every handler already performs via
- * `routeHelpers.initializeApiDatabase` (`packages/server/src/pages-modules/api/routeHelpers.ts:24-40`)
+ * `routeHelpers.initializeApiDatabase` (`packages/server/src/api-routes/routeHelpers.ts:24-40`)
  * — called once up front here so fixture/test setup owns it explicitly,
  * the same shape as `forceMultiAssignment.real.test.ts`'s
  * `initializeTestDatabase`.

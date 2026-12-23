@@ -372,9 +372,7 @@ test('each packaging input turns the packaging gate on', () => {
     'scripts/hydrate-next-standalone-multiplayer-server.mjs',
     'scripts/mm-data/sync-browser-config.mjs',
     'config/mm-data-assets.json',
-    'scripts/ci/budget-artifacts.mjs',
-    'scripts/ci/budget-census.mjs',
-    'scripts/ci/zip.cjs',
+    'scripts/ci/package-contents.mjs',
     '.github/actions/setup-node-and-install/action.yml',
     '.github/workflows/pr-checks.yml',
   ]) {

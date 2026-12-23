@@ -30,11 +30,7 @@ type StageSize = {
 };
 
 export { FACTION_COLORS } from './StarmapDisplay.model';
-export type {
-  IStarSystem,
-  IStarmapSystemAnnotation,
-  StarmapDisplayProps,
-} from './StarmapDisplay.model';
+export type { IStarSystem } from './StarmapDisplay.model';
 
 export function StarmapDisplay({
   systems,
@@ -217,5 +213,3 @@ export function StarmapDisplay({
     </div>
   );
 }
-
-export default StarmapDisplay;

@@ -6,10 +6,6 @@ import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCal
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
-  createCalculatedEquipment,
-  recalculateTargetingComputers,
-} from '@/stores/unit/unitEquipmentAddition';
-import {
   LOCATION_SLOT_COUNTS,
   MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
@@ -23,6 +19,10 @@ import {
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
+import {
+  createCalculatedEquipment,
+  recalculateTargetingComputers,
+} from '@/unit-editor/unitEquipmentAddition';
 import {
   getEquipmentCritEntries,
   isSuperHeavy,
@@ -73,17 +73,7 @@ import {
   recoverDistributedEnhancement,
   sizeListedDistributedEnhancement,
 } from './distributedEnhancementRecovery';
-export type {
-  CriticalEntryEffect,
-  CriticalEntryKind,
-  CriticalSlotSystemContext,
-  ICriticalSlotRecognitionInput,
-  ICriticalSlotRecognitionResult,
-  ICriticalSlotRecoveryInput,
-  IRecognizedCriticalEntry,
-  ISourceOnlyCriticalSlot,
-  UnitCriticalSlots,
-} from './criticalSlotRecognitionTypes';
+export type { CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
 import {
   parseCriticalSlotToken,
   resolveEquipmentId,

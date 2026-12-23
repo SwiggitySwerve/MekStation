@@ -122,5 +122,3 @@ export function FacingPickerOverlay({
     </div>
   );
 }
-
-export default FacingPickerOverlay;

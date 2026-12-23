@@ -68,17 +68,14 @@ describe('artifact validation boundaries', () => {
     expect(dependencies(aggregator)).toContain('static-checks');
     expect(pr.jobs['static-checks'].if).toBeUndefined();
     expect(pr.jobs['static-checks']['continue-on-error']).toBeUndefined();
-    const assertion = command(
-      aggregator,
-      'node scripts/ci/budget-aggregate.mjs',
-    );
+    const assertion = command(aggregator, 'node scripts/ci/required-check.mjs');
     expect(assertion.env?.NEEDS_JSON).toBe('${{ toJSON(needs) }}');
     expect(assertion.env?.GATES_JSON).toBeDefined();
     expect(assertion.if).toBeUndefined();
     expect(assertion['continue-on-error']).toBeUndefined();
   });
 
-  it('sparse-checks-out every file the aggregator assertion reads', () => {
+  it('checks out the one file the aggregator assertion needs', () => {
     const checkout = pr.jobs['lint-and-test'].steps.find(
       (step) => step.name === 'Checkout aggregator contract',
     );
@@ -86,29 +83,19 @@ describe('artifact validation boundaries', () => {
       .split('\n')
       .filter(Boolean);
     const source = fs.readFileSync(
-      path.join(root, 'scripts/ci/budget-aggregate.mjs'),
+      path.join(root, 'scripts/ci/required-check.mjs'),
       'utf8',
     );
-    // Imports are Node built-ins only; every file read is in the checkout.
+    // Imports are Node built-ins only, and it reads no file.
     for (const [, specifier] of source.matchAll(
       /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*['"]([^'"]+)['"]/g,
     ))
       expect(specifier).toMatch(/^node:/);
     expect(source).not.toMatch(/createRequire|\bimport\s*\(\s*[^'"\s]/);
-    // Every read takes a literal path, so the sparse list can be checked.
-    for (const [, argument] of source.matchAll(
-      /\b(?:readFileSync|readFile|createReadStream|readdirSync|readdir)\(\s*([^,)]*)/g,
-    ))
-      expect(argument.trim()).toMatch(/^['"][^'"]+['"]$/);
-    const reads = [
-      ...source.matchAll(
-        /\b(?:readFileSync|readFile|createReadStream)\(\s*['"]([^'"]+)['"]/g,
-      ),
-    ].map(([, file]) => file);
-    expect(reads.length).toBeGreaterThan(0);
-    expect(sparse).toEqual(
-      expect.arrayContaining(['scripts/ci/budget-aggregate.mjs', ...reads]),
+    expect(source).not.toMatch(
+      /\b(?:readFileSync|readFile|createReadStream|readdirSync|readdir)\(/,
     );
+    expect(sparse).toEqual(['scripts/ci/required-check.mjs']);
     expect(checkout?.with?.['sparse-checkout-cone-mode']).toBe(false);
   });
 
@@ -297,7 +284,7 @@ describe('Electron download caches', () => {
 describe('Lint and Test aggregator', () => {
   const pr = workflow('pr-checks.yml');
   const aggregator = pr.jobs['lint-and-test'];
-  const assertion = command(aggregator, 'node scripts/ci/budget-aggregate.mjs');
+  const assertion = command(aggregator, 'node scripts/ci/required-check.mjs');
   const gates = JSON.parse(assertion.env?.GATES_JSON ?? 'null') as Record<
     string,
     string[]
@@ -444,16 +431,13 @@ describe('Lint and Test aggregator', () => {
     }
   });
 
-  it('fails a missing, unknown or empty result census instead of accepting omitted checks', () => {
-    for (const needs of [
-      {},
-      { ...passedNeeds(), ghost: { result: 'success' } },
-    ]) {
-      expect(invoke(needs).status).toBe(1);
+  it('fails when the result of any job is missing or empty', () => {
+    expect(invoke({}).status).toBe(1);
+    for (const id of dependencies(aggregator)) {
+      const missing = passedNeeds();
+      delete missing[id];
+      expect([id, invoke(missing).status]).toEqual([id, 1]);
     }
-    const missing = passedNeeds();
-    delete missing['static-checks'];
-    expect(invoke(missing).status).toBe(1);
     expect(status({ 'static-checks': {} })).toBe(1);
   });
 });

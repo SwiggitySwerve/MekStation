@@ -11,7 +11,10 @@ import {
   countRefitConfigurationChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import { commitRefitOrder } from '@/stores/campaign/campaignRefitActions';
+import {
+  commitRefitOrder,
+  quoteRefit,
+} from '@/stores/campaign/campaignRefitActions';
 import {
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
@@ -69,8 +72,13 @@ export function CampaignRefitCommandBar({
         : 0,
     [session, targetConfiguration],
   );
+  const quote =
+    session && validation.isValid && changeCount > 0 && pendingOrderId === null
+      ? quoteRefit(session.currentConfiguration, targetConfiguration)
+      : null;
   const canSaveRefit =
     (pendingOrderId !== null || (validation.isValid && changeCount > 0)) &&
+    !quote?.refusal &&
     !isSaving;
 
   // Single muted context string: campaign, plain campaign date (never raw ISO),
@@ -195,6 +203,17 @@ export function CampaignRefitCommandBar({
         >
           {changeCount} build field{changeCount === 1 ? '' : 's'} changed
         </p>
+        {quote ? (
+          <p
+            className={`mt-0.5 text-xs ${quote.refusal ? 'text-rose-200' : 'text-text-theme-primary'}`}
+            data-testid="campaign-refit-price"
+          >
+            {quote.refusal ??
+              (quote.price === 0
+                ? 'This refit is free.'
+                : `This refit costs ${quote.price.toLocaleString('en-US')} C-bills, paid when you order it.`)}
+          </p>
+        ) : null}
         <p
           className="text-text-theme-secondary mt-0.5 max-w-full truncate text-xs"
           data-testid="campaign-refit-context"

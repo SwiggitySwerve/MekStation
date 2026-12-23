@@ -18,7 +18,6 @@
  *   gram truncation before any overall two-decimal completed-allocation comparison.
  */
 
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
@@ -26,6 +25,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
 import { VehicleStructureType } from '../structure';

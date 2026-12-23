@@ -7,10 +7,6 @@ import { ProtoMechMovementSection } from '@/components/customizer/protomech/Prot
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
@@ -19,6 +15,10 @@ import {
   ProtoMechStoreContext,
 } from '@/stores/useProtoMechStore';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  createDefaultProtoMechState,
+  computeProtoMechBVFromState,
+} from '@/unit-editor/protoMechState';
 
 import { computeProtoEngineRating, computeRunMP } from '../index';
 import { calculateProtoMechBV } from '../protoMechBV';

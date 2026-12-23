@@ -1,13 +1,13 @@
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import { createDefaultInfantryState } from '@/stores/infantryState';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
-import { createDefaultUnitState } from '@/stores/unitState';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   serializeCustomUnitState,
   serializeCustomVehicleState,

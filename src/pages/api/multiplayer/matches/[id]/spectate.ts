@@ -20,6 +20,10 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
+import {
+  rejectMissingQueryString,
+  rejectUnexpectedMethod,
+} from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { usesRosterMembership } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
@@ -34,10 +38,6 @@ import {
   findSpectatorSeat,
   SpectatorSeatError,
 } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import {
-  rejectMissingQueryString,
-  rejectUnexpectedMethod,
-} from '@/pages-modules/api/routeHelpers';
 
 // =============================================================================
 // Response types

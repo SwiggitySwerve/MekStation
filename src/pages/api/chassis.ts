@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { rejectUnexpectedMethod } from '@/pages-modules/api/routeHelpers';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { loadChassisIndex } from '@/services/units/chassis/chassisIndex.server';
 import { logger } from '@/utils/logger';
 

@@ -1,0 +1,54 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
+import { GamePhase } from '@/types/gameplay';
+
+import type { AttackDamageResult } from './gameSessionAttackResolution.damageEvents';
+
+import { createPilotHitEvent } from './gameEvents';
+import { appendEvent } from './gameSessionCore';
+
+/**
+ * The implant feedback wounds `resolveDamage` rolled. The total counts wounds
+ * the pilot took since, as from ammunition the same hit set off.
+ */
+export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
+  readonly damageResult: AttackDamageResult;
+  readonly turn: number;
+  readonly targetId: string;
+  readonly phase?: GamePhase;
+}): Log {
+  let session = input.session;
+  for (const feedback of [
+    input.damageResult.neuralFeedbackPilotDamage,
+    input.damageResult.eiFeedbackPilotDamage,
+  ]) {
+    if (!feedback) continue;
+    const pilot = session.currentState.units[input.targetId];
+    session = appendEvent(
+      session,
+      createPilotHitEvent(
+        session.id,
+        session.events.length,
+        input.turn,
+        input.phase ?? GamePhase.WeaponAttack,
+        input.targetId,
+        feedback.woundsInflicted,
+        Math.max(
+          feedback.totalWounds,
+          (pilot?.pilotWounds ?? 0) + feedback.woundsInflicted,
+        ),
+        'neural_feedback',
+        feedback.consciousnessCheckRequired,
+        feedback.conscious && pilot?.pilotConscious,
+        {
+          edgeReroll: feedback.edgeReroll,
+          edgeSuperseded: feedback.edgeSuperseded,
+          edgeTrigger: feedback.edgeTrigger,
+          edgePointsRemaining: feedback.edgePointsRemaining,
+        },
+      ),
+    );
+  }
+  return session;
+}

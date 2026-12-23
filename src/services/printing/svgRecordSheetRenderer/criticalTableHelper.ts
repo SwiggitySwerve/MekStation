@@ -7,12 +7,12 @@
 export const CRIT_FONT_FAMILY = 'Times New Roman, Times, serif';
 export const SLOT_FONT_SIZE = 7;
 export const TITLE_FONT_SIZE = SLOT_FONT_SIZE * 1.25;
-export const MIN_SLOT_FONT_SIZE = 6;
-export const NUMBER_WIDTH = 12;
+const MIN_SLOT_FONT_SIZE = 6;
+const NUMBER_WIDTH = 12;
 export const BAR_WIDTH = 2;
-export const BAR_MARGIN = 1;
-export const NUMBER_INSET = 2;
-export const RIGHT_PAD = 2;
+const BAR_MARGIN = 1;
+const NUMBER_INSET = 2;
+const RIGHT_PAD = 2;
 export const HEADER_CLEARANCE = 7;
 export const ALT_FILL = '#f3f3f3';
 export const DIVIDER_STROKE = '#b3b3b3';
@@ -21,8 +21,8 @@ export const EMPTY_FILL = '#999999';
 export const BRACKET_ARM = 3;
 export const BRACKET_STROKE = 0.72;
 export const BRACKET_PAD_RATIO = 0.15;
-export const DEFAULT_CRIT_WIDTH = 94;
-export const DEFAULT_CRIT_HEIGHT = 103;
+const DEFAULT_CRIT_WIDTH = 94;
+const DEFAULT_CRIT_HEIGHT = 103;
 
 /** Adobe Times-Roman advances in thousandths of an em. */
 const TIMES_ADVANCE: Record<string, number> = {
@@ -173,7 +173,7 @@ export function contentMaxWidth(rect: CritRect): number {
   return Math.max(4, rect.x + rect.width - contentX(rect.x) - RIGHT_PAD);
 }
 
-export function slotGapOffset(
+function slotGapOffset(
   index: number,
   slotCount: number,
   gapHeight: number,
@@ -207,7 +207,7 @@ export function slotBaselineY(
   );
 }
 
-export function estimateTimesWidth(
+function estimateTimesWidth(
   text: string,
   fontSize: number,
   bold: boolean,

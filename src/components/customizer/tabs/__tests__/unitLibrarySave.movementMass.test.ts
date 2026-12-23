@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
@@ -13,7 +13,8 @@ import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
-import { validateConstruction } from '@/utils/construction/constructionRules';
+import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import {
   JumpJetType,
   calculateJumpJetWeight,
@@ -23,7 +24,6 @@ import {
   getMechConstructionSelections,
   projectMechWeight,
 } from '@/utils/validation/mechValidationProjection';
-import { calculateStructuralWeight as validationWeight } from '@/utils/validation/weightValidationUtils';
 
 import { clearSaveFamilies } from './saveStateFamilies.test-support';
 import { open, save } from './unitLibraryIdentity.test-support';
@@ -117,7 +117,15 @@ it.each([
       slots: step?.criticalSlots ?? 0,
     }).toEqual({ weight, slots });
     expect(
-      projectMechWeight(state, validationWeight(state)).allocatedWeight,
+      projectMechWeight(
+        state,
+        getEditorMechWeight(
+          state.tonnage,
+          getMechConstructionSelections(state),
+          state.armorTonnage,
+          state.configuration,
+        ).weights.totalStructuralWeight,
+      ).allocatedWeight,
     ).toBe(observe(state).total);
   },
 );

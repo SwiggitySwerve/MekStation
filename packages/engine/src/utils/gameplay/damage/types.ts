@@ -53,6 +53,8 @@ export interface IUnitDamageState {
   readonly armorTypeByLocation?: ArmorTypeByLocation;
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;
+  /** False when the pilot's neural interface is switched off. */
+  readonly neuralInterfaceActive?: boolean;
   readonly pilotAbilities?: readonly string[];
   /**
    * Source-backed RPG Toughness numeric crew value. Undefined preserves the
@@ -106,6 +108,8 @@ export interface IResolveDamageResult {
    * legacy head-hit consumers do not conflate the two pilot-wound sources.
    */
   neuralFeedbackPilotDamage?: IPilotDamageResult;
+  /** Enhanced imaging's wound from the same hit, taken after VDNI's. */
+  eiFeedbackPilotDamage?: IPilotDamageResult;
   /**
    * Per `add-combat-fidelity-suite` Phase 3: when `state.criticalContext`
    * was populated and at least one crit triggered, this carries the

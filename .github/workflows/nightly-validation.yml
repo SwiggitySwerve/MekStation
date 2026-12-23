@@ -51,8 +51,6 @@ jobs:
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
-        with:
-          node-version: '22'
 
   # ---------------------------------------------------------------
   # Full-size statistical + perf proofs (E-2/E-4/E-5/E-6).
@@ -79,8 +77,6 @@ jobs:
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
-        with:
-          node-version: '22'
 
       - name: Run full-size statistical and perf proof suites
         run: >-
@@ -95,7 +91,7 @@ jobs:
           packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts
           packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts
           src/__tests__/performance.test.tsx
-          packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts
+          packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts
         env:
           # E-2: force the perfIt wall-clock budget tests to execute in
           # CI. Without this lane the perf assertions ran nowhere: unit
@@ -167,7 +163,6 @@ jobs:
         id: setup
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           verify-native-modules: 'true'
           # The suite includes the customizer record-sheet specs, which
           # render real mm-data templates/pips. Without the assets on
@@ -294,7 +289,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           build-caches: 'false'
 
       - name: Download shard reports
@@ -349,8 +343,6 @@ jobs:
 
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
-        with:
-          node-version: '22'
 
       - name: Pick the Jest transform cache day
         id: jest-transform-day
@@ -425,7 +417,6 @@ jobs:
         id: setup
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           verify-native-modules: 'true'
 
       - name: Resolve Playwright version for browser cache key
@@ -495,7 +486,6 @@ jobs:
         id: setup
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           verify-native-modules: 'true'
 
       - name: Resolve Playwright version for browser cache key
@@ -559,7 +549,6 @@ jobs:
       - name: Setup Node + caches + install deps
         uses: ./.github/actions/setup-node-and-install
         with:
-          node-version: '22'
           build-caches: 'false'
 
       - name: Fetch the miniature model pack
@@ -644,7 +633,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
 
       - name: Plan the census matrix
         id: plan

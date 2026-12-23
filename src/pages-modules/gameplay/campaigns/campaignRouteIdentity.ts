@@ -3,7 +3,7 @@ import type { NextRouter } from 'next/router';
 type CampaignRouteValue = string | string[] | undefined;
 type CampaignRouteRouter = Pick<NextRouter, 'asPath' | 'query'>;
 
-export function campaignRouteIdFrom(value: CampaignRouteValue): string | null {
+function campaignRouteIdFrom(value: CampaignRouteValue): string | null {
   const candidate = Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
   const normalized = candidate?.trim() ?? '';
   return normalized.length > 0 && !/^\[[^\]]+\]$/.test(normalized)

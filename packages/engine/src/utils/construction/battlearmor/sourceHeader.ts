@@ -41,7 +41,6 @@ import {
 export {
   computeBattleArmorStructureWeightTons,
   computeBattleArmorTurretWeightTons,
-  type BattleArmorMotionMode,
 };
 
 /** Structural parsed-BLK input satisfied directly by `IBlkDocument`. */

@@ -59,6 +59,8 @@ interface IVehicleCriticalDispatchInput {
   readonly d6Roller: D6Roller;
   /** Records damage an exploding weapon does to its own location. */
   readonly emitDamage: (damage: IVehicleLocationDamage) => void;
+  /** The shooter's bonus to the critical roll (Human TRO). */
+  readonly rollBonus?: number;
 }
 
 interface IVehicleCriticalDispatchResult {
@@ -126,7 +128,9 @@ function resolveOneVehicleCritical(
     unit,
   );
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
-    rollModifier: hardenedCriticalModifier(hit, unit.armorTypeByLocation),
+    rollModifier:
+      hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
+      (input.rollBonus ?? 0),
     location: input.location,
     motionType: state.motionType,
     engineType,

@@ -2,7 +2,6 @@
  * SPAList — flex-wrapped list of `<SPABadge>` pills.
  *
  * Used by:
- *   - `<PilotSection>` on the pilot-mech card (compact variant, no header)
  *   - The pilot detail page's read-only Special Abilities summary
  *     (expanded variant, optional header + grouping by category)
  *
@@ -10,8 +9,8 @@
  * nothing — no empty container, no "No abilities" line. Surfaces that
  * want an explicit empty message render their own.
  *
- * Resolution: each ability ref is resolved through the canonical catalog
- * via `getSPADefinition`. Unknown ids are dropped silently — same rule as
+ * Resolution: each ability ref is resolved via `getOwnedSPADefinition`
+ * (catalog entries and removed abilities). Unknown ids are dropped silently — same rule as
  * the badge itself, applied here so we can compute the empty-state
  * decision before mounting any DOM nodes.
  */
@@ -21,7 +20,7 @@ import React, { useMemo } from 'react';
 import type { IPilotAbilityRef } from '@/types/pilot';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
-import { getSPADefinition } from '@/lib/spa';
+import { getOwnedSPADefinition } from '@/lib/spa';
 
 import { SPABadge, type SPABadgeVariant } from './SPABadge';
 
@@ -71,7 +70,7 @@ function resolveEntries(
 ): readonly ResolvedEntry[] {
   const out: ResolvedEntry[] = [];
   for (const entry of abilities) {
-    const spa = getSPADefinition(entry.abilityId);
+    const spa = getOwnedSPADefinition(entry.abilityId);
     if (spa) out.push({ entry, spa });
   }
   return out;
@@ -155,5 +154,3 @@ export function SPAList({
     </div>
   );
 }
-
-export default SPAList;

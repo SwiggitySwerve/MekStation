@@ -19,6 +19,7 @@ import type {
   INativeHitEventWriter,
 } from './nativeAttackHitEvents';
 
+import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -219,6 +220,9 @@ function strikeVehicle(
     targetState: unit,
     d6Roller: params.d6Roller,
     emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    rollBonus: physical
+      ? 0
+      : humanTroCriticalModifier(params.attackerState, unit),
   });
 }
 

@@ -17,10 +17,6 @@ import path from 'node:path';
 
 import { projectBattleArmorDefinition } from '@/services/units/unitLoaderService/battleArmorDefinitionProjection';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import {
-  createDefaultBattleArmorState,
-  type BattleArmorState,
-} from '@/stores/battleArmorState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
@@ -28,6 +24,10 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultBattleArmorState,
+  type BattleArmorState,
+} from '@/unit-editor/battleArmorState';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {

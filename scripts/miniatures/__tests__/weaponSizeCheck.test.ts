@@ -45,6 +45,8 @@ import {
   type IStockGap,
 } from '../weaponSizeCheck';
 
+const MANIFEST = join(__dirname, '../../../public/miniatures/manifest.json');
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -739,11 +741,15 @@ describe('the run over the released bodies', () => {
     expect(await run('--write-missing')).toBe(0);
     expect(lines()).toEqual(others);
     const candidates = mkdtempSync(join(directory, 'candidates-'));
+    const known = JSON.parse(readFileSync(MANIFEST, 'utf8')).bodies.find(
+      (b: { variantIds: string[] }) => b.variantIds.length > 2,
+    );
     const record = (gap: number, hangs?: object) =>
       writeFileSync(
         join(candidates, 'probe.json'),
         JSON.stringify({
           modelId: 'probe',
+          referenceId: known.referenceId,
           tonnage: 55,
           levels: { studio: { table }, board: { table } },
           variants: [
@@ -763,6 +769,15 @@ describe('the run over the released bodies', () => {
                     }
                   : undefined),
             },
+            ...known.variantIds.map((stockId: string) => ({
+              stockId,
+              weapons: [],
+              unresolved: [],
+              warnings: [],
+              studio: [],
+              board: [],
+              hanging: { studio: [], board: [] },
+            })),
           ],
         }),
       );
@@ -791,6 +806,35 @@ describe('the run over the released bodies', () => {
     record(0, { studio: [], board: [] });
     expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
     expect(lines()).toEqual(others);
+    // A run over some variants of a mech cannot tell which lines still hold.
+    record(0, { studio: [], board: [] });
+    const file = join(candidates, 'probe.json');
+    const whole = JSON.parse(readFileSync(file, 'utf8'));
+    const change = (more: object) =>
+      writeFileSync(file, JSON.stringify({ ...whole, ...more }));
+    const before = [list, hanging].map((path) => readFileSync(path, 'utf8'));
+    const refuses = async (why: string) => {
+      expect(await run('--candidates', candidates)).toBe(0);
+      await expect(
+        run('--candidates', candidates, '--write-missing'),
+      ).rejects.toThrow(why);
+      expect([list, hanging].map((path) => readFileSync(path, 'utf8'))).toEqual(
+        before,
+      );
+    };
+    change({
+      variants: whole.variants.filter(
+        (v: { stockId: string }) => v.stockId !== known.variantIds[0],
+      ),
+    });
+    await refuses(`probe was prepared without ${known.variantIds[0]}`);
+    // Nor can one whose mech is not known, whatever variants it has.
+    change({ referenceId: 'gone' });
+    await refuses('probe was prepared for gone, which the manifest lacks');
+    change({ referenceId: undefined });
+    await refuses('probe was prepared for no mech');
+    change({});
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
     // A record from before the backs were measured is no proof of anything.
     record(0);
     await expect(run('--candidates', candidates)).rejects.toThrow(

@@ -213,5 +213,3 @@ export function QueryBuilder({
     </form>
   );
 }
-
-export default QueryBuilder;

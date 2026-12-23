@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { LoadRequestCoordinator } from '@/services/units/unitLoaderService/LoadRequestCoordinator';

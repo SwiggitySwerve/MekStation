@@ -24,8 +24,6 @@ import {
   PilotStatus,
   PilotExperienceLevel,
   ICreatePilotOptions,
-  getAbility,
-  meetsPrerequisites,
 } from '@/types/pilot';
 
 // =============================================================================
@@ -35,20 +33,10 @@ import {
 jest.mock('@/services/persistence/SQLiteService');
 jest.mock('@/services/pilots');
 // No enrolled solo workspace here; soloWorkspaceLegacyIsolation covers one.
-jest.mock('@/pages-modules/api/legacySoloWorkspaceGuard', () => ({
-  ...jest.requireActual('@/pages-modules/api/legacySoloWorkspaceGuard'),
+jest.mock('@/api-routes/legacySoloWorkspaceGuard', () => ({
+  ...jest.requireActual('@/api-routes/legacySoloWorkspaceGuard'),
   pilotHeldBySoloWorkspace: () => false,
 }));
-jest.mock('@/types/pilot', () => {
-  const actual =
-    jest.requireActual<typeof import('@/types/pilot')>('@/types/pilot');
-  return {
-    ...actual,
-    getAbility: jest.fn(),
-    meetsPrerequisites: jest.fn(),
-  };
-});
-
 const mockSQLiteService = {
   initialize: jest.fn(),
   getDatabase: jest.fn(),
@@ -781,7 +769,10 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).toHaveBeenCalledWith('pilot-1');
+    expect(mockPilotService.improveGunnery).toHaveBeenCalledWith(
+      'pilot-1',
+      undefined,
+    );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -802,13 +793,16 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       canImprove: false,
       cost: null,
     });
+    mockPilotService.improveGunnery.mockReturnValue({
+      success: false,
+      error: 'Gunnery is already at maximum (1)',
+    });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -827,13 +821,16 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       canImprove: false,
       cost: 200,
     });
+    mockPilotService.improveGunnery.mockReturnValue({
+      success: false,
+      error: 'Insufficient XP. Need 200, have 50',
+    });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -910,7 +907,10 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
 
     await improvePilotingHandler(req, res);
 
-    expect(mockPilotService.improvePiloting).toHaveBeenCalledWith('pilot-1');
+    expect(mockPilotService.improvePiloting).toHaveBeenCalledWith(
+      'pilot-1',
+      undefined,
+    );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -931,13 +931,16 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
       canImprove: false,
       cost: null,
     });
+    mockPilotService.improvePiloting.mockReturnValue({
+      success: false,
+      error: 'Piloting is already at maximum (1)',
+    });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improvePilotingHandler(req, res);
 
-    expect(mockPilotService.improvePiloting).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
@@ -955,6 +958,10 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
     mockPilotService.canImprovePiloting.mockReturnValue({
       canImprove: false,
       cost: 75,
+    });
+    mockPilotService.improvePiloting.mockReturnValue({
+      success: false,
+      error: 'Insufficient XP. Need 75, have 20',
     });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
@@ -1002,69 +1009,13 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
 // Test Suite: POST /api/pilots/[id]/purchase-ability
 // =============================================================================
 
-const mockGetAbility = getAbility as jest.Mock;
-const mockMeetsPrerequisites = meetsPrerequisites as jest.Mock;
-
 describe('POST /api/pilots/[id]/purchase-ability - Purchase special ability', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSQLiteService.initialize.mockImplementation(() => {});
   });
 
-  it('should purchase ability successfully', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 3, piloting: 4 },
-      abilities: [],
-      career: { ...createMockPilot().career!, xp: 100 },
-    });
-
-    const updatedPilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 3, piloting: 4 },
-      abilities: [{ abilityId: 'marksman', acquiredDate: '2024-01-01' }],
-      career: { ...createMockPilot().career!, xp: 25 }, // 100 - 75
-    });
-
-    mockPilotService.getPilot
-      .mockReturnValueOnce(pilot)
-      .mockReturnValueOnce(updatedPilot);
-    mockGetAbility.mockReturnValue({
-      id: 'marksman',
-      name: 'Marksman',
-      xpCost: 75,
-    });
-    mockMeetsPrerequisites.mockReturnValue({ meets: true, missing: [] });
-    mockPilotRepository.spendXp.mockReturnValue({ success: true });
-    mockPilotRepository.addAbility.mockReturnValue({ success: true });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'marksman' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(mockPilotRepository.spendXp).toHaveBeenCalledWith('pilot-1', 75);
-    expect(mockPilotRepository.addAbility).toHaveBeenCalledWith(
-      'pilot-1',
-      'marksman',
-    );
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({
-      success: true,
-      abilityId: 'marksman',
-      xpSpent: 75,
-      xpRemaining: 25,
-    });
-  });
-
-  it('should reject purchase when missing abilityId / spaId', async () => {
-    // Phase 5 Wave 2a — the route now also accepts an `spaId` body field
-    // (unified SPA editor path), so the error message reflects both
-    // entry points.
+  it('should reject purchase when missing spaId', async () => {
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
@@ -1073,240 +1024,7 @@ describe('POST /api/pilots/[id]/purchase-ability - Purchase special ability', ()
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
       success: false,
-      error: 'Missing abilityId or spaId in body',
-    });
-  });
-
-  it('should reject unknown ability', async () => {
-    const pilot = createMockPilot({ id: 'pilot-1' });
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue(undefined); // Unknown ability
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'unknown-ability' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Unknown ability: unknown-ability',
-    });
-  });
-
-  it('should reject ability already owned', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 3, piloting: 4 },
-      abilities: [{ abilityId: 'marksman', acquiredDate: '2024-01-01' }],
-      career: { ...createMockPilot().career!, xp: 100 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue({
-      id: 'marksman',
-      name: 'Marksman',
-      xpCost: 75,
-    });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'marksman' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Pilot already has ability: Marksman',
-    });
-  });
-
-  it('should reject when prerequisites not met (missing prerequisite ability)', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 2, piloting: 3 }, // Skills are fine
-      abilities: [], // Missing 'weapon-specialist' and 'marksman'
-      career: { ...createMockPilot().career!, xp: 200 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue({
-      id: 'sniper',
-      name: 'Sniper',
-      xpCost: 100,
-    });
-    mockMeetsPrerequisites.mockReturnValue({
-      meets: false,
-      missing: ['weapon-specialist', 'marksman'],
-    });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'sniper' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: false,
-        error: expect.stringContaining('Prerequisites not met') as string,
-      }),
-    );
-  });
-
-  it('should reject when skill requirements not met', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 5, piloting: 5 }, // Gunnery too low (need 4 or better)
-      abilities: [],
-      career: { ...createMockPilot().career!, xp: 100 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue({
-      id: 'weapon-specialist',
-      name: 'Weapon Specialist',
-      xpCost: 50,
-    });
-    mockMeetsPrerequisites.mockReturnValue({
-      meets: false,
-      missing: ['Gunnery 4 or better'],
-    });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'weapon-specialist' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: false,
-        error: expect.stringContaining('Prerequisites not met') as string,
-      }),
-    );
-  });
-
-  it('should reject when insufficient XP', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 4, piloting: 5 },
-      abilities: [],
-      career: { ...createMockPilot().career!, xp: 25 }, // Not enough for weapon-specialist (50)
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue({
-      id: 'weapon-specialist',
-      name: 'Weapon Specialist',
-      xpCost: 50,
-    });
-    mockMeetsPrerequisites.mockReturnValue({ meets: true, missing: [] });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'weapon-specialist' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Insufficient XP. Need 50, have 25',
-    });
-  });
-
-  it('should refund XP when ability add fails', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 4, piloting: 5 },
-      abilities: [],
-      career: { ...createMockPilot().career!, xp: 100 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue({
-      id: 'weapon-specialist',
-      name: 'Weapon Specialist',
-      xpCost: 50,
-    });
-    mockMeetsPrerequisites.mockReturnValue({ meets: true, missing: [] });
-    mockPilotRepository.spendXp.mockReturnValue({ success: true });
-    mockPilotRepository.addAbility.mockReturnValue({
-      success: false,
-      error: 'Database error',
-    });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'weapon-specialist' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(mockPilotRepository.addXp).toHaveBeenCalledWith('pilot-1', 50); // Refund
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Database error',
-    });
-  });
-
-  it('should reject when XP spend fails', async () => {
-    const pilot = createMockPilot({
-      id: 'pilot-1',
-      skills: { gunnery: 4, piloting: 5 },
-      abilities: [],
-      career: { ...createMockPilot().career!, xp: 100 },
-    });
-
-    mockPilotService.getPilot.mockReturnValue(pilot);
-    mockGetAbility.mockReturnValue({
-      id: 'weapon-specialist',
-      name: 'Weapon Specialist',
-      xpCost: 50,
-    });
-    mockMeetsPrerequisites.mockReturnValue({ meets: true, missing: [] });
-    mockPilotRepository.spendXp.mockReturnValue({
-      success: false,
-      error: 'Failed to deduct XP',
-    });
-
-    const req = createMockRequest(
-      'POST',
-      { abilityId: 'weapon-specialist' },
-      { id: 'pilot-1' },
-    );
-    const res = createMockResponse();
-
-    await purchaseAbilityHandler(req, res);
-
-    expect(mockPilotRepository.addAbility).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'Failed to deduct XP',
+      error: 'Missing spaId in request body',
     });
   });
 

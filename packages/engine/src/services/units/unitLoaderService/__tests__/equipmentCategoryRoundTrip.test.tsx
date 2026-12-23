@@ -15,7 +15,6 @@ import {
   resetCanonicalUnitService,
 } from '@/services/units/CanonicalUnitService';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { UnitState } from '@/stores/unitState';
 import { clearAllStores, getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -26,6 +25,7 @@ import { EquipmentCategory } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UnitState } from '@/unit-editor/unitState';
 
 import { parseUnit, unitLoaderService } from '../../unitLoaderService';
 import { isDefinitionForFamily } from '../definitionTypes';

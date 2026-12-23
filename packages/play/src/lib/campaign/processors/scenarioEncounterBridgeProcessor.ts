@@ -38,7 +38,6 @@ import { isScenarioGeneratedPayload } from '@/lib/campaign/encounter/scenarioEve
 import {
   DayPhase,
   getDayEventsSoFar,
-  getDayPipeline,
   type IDayEvent,
   type IDayProcessor,
   type IDayProcessorResult,
@@ -80,7 +79,7 @@ export type ICampaignWithBridgeState = ICampaign & IBridgeCampaignExtensions;
  * `scenarioGenerationProcessor` (`DayPhase.EVENTS`), guaranteeing the
  * day's `scenario_generated` events exist when the bridge consumes them.
  */
-export const SCENARIO_ENCOUNTER_BRIDGE_PHASE: number = DayPhase.EVENTS + 10;
+const SCENARIO_ENCOUNTER_BRIDGE_PHASE: number = DayPhase.EVENTS + 10;
 
 // =============================================================================
 // Pure Bridge Application
@@ -179,11 +178,3 @@ export const scenarioEncounterBridgeProcessor: IDayProcessor = {
     );
   },
 };
-
-/**
- * Register the bridge processor with the day pipeline. Used by
- * `processorRegistration.ts`.
- */
-export function registerScenarioEncounterBridgeProcessor(): void {
-  getDayPipeline().register(scenarioEncounterBridgeProcessor);
-}

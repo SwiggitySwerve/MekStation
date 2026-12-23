@@ -1,13 +1,3 @@
-import type { AerospaceState } from '@/stores/aerospaceState';
-import type { BattleArmorState } from '@/stores/battleArmorState';
-import type { InfantryState } from '@/stores/infantryState';
-import type { ProtoMechState } from '@/stores/protoMechState';
-/**
- * Unit Loader Service - Type Definitions
- *
- * Types and interfaces for unit loading and serialization.
- */
-import type { VehicleState } from '@/stores/vehicleState';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type {
   ISerializedArmor,
@@ -15,8 +5,18 @@ import type {
   ISerializedFluff,
   ISerializedStructure,
 } from '@/types/unit/UnitSerialization';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
+/**
+ * Unit Loader Service - Type Definitions
+ *
+ * Types and interfaces for unit loading and serialization.
+ */
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
-import { UnitState } from '@/stores/unitState';
+import { UnitState } from '@/unit-editor/unitState';
 
 import type { ICapitalShipView } from './capitalShipView';
 import type {

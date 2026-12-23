@@ -109,18 +109,3 @@ export interface IMapPreset {
     readonly max: number;
   };
 }
-
-/**
- * Type guard for IBattleModifier.
- */
-export function isBattleModifier(obj: unknown): obj is IBattleModifier {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const modifier = obj as IBattleModifier;
-  return (
-    typeof modifier.id === 'string' &&
-    typeof modifier.name === 'string' &&
-    typeof modifier.effect === 'string' &&
-    typeof modifier.applicability === 'object' &&
-    typeof modifier.implementation === 'object'
-  );
-}

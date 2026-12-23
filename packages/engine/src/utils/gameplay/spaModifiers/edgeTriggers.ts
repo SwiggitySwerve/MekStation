@@ -9,6 +9,7 @@ export type EdgeBattleMechTriggerType =
   | 'edge_when_headhit'
   | 'edge_when_tac'
   | 'edge_when_ko'
+  | 'edge_when_aero_ko'
   | 'edge_when_explosion';
 
 export type RepresentedBattleMechEdgeTriggerType =
@@ -18,7 +19,6 @@ export type RepresentedBattleMechEdgeTriggerType =
 export type OutOfScopeAerospaceEdgeTriggerType =
   | 'edge_when_aero_alt_loss'
   | 'edge_when_aero_explosion'
-  | 'edge_when_aero_ko'
   | 'edge_when_aero_lucky_crit'
   | 'edge_when_aero_nuke_crit'
   | 'edge_when_aero_unit_cargo_lost';
@@ -114,13 +114,20 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
 export const OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS = [
   'edge_when_aero_alt_loss',
   'edge_when_aero_explosion',
-  'edge_when_aero_ko',
   'edge_when_aero_lucky_crit',
   'edge_when_aero_nuke_crit',
   'edge_when_aero_unit_cargo_lost',
 ] as const satisfies readonly OutOfScopeAerospaceEdgeTriggerType[];
 
-export const GENERIC_EDGE_POINT_PRODUCER_IDS = ['edge'] as const;
+/**
+ * The triggers whose roll a battle makes. Any crew's knock-out roll takes
+ * `edge_when_aero_ko` too (RulesPilot.java:108-109). The other aerospace
+ * triggers wait for rolls no battle makes.
+ */
+export const BATTLE_EDGE_TRIGGERS = [
+  ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
+  'edge_when_aero_ko',
+] as const;
 
 function normalizeEdgePointCount(
   value: number | undefined,
@@ -130,9 +137,8 @@ function normalizeEdgePointCount(
 }
 
 /**
- * Resolve the generic Edge point pool from explicit point state or legacy
- * generic Edge ability state. Trigger-specific Edge ids authorize use; they do
- * not create points by themselves.
+ * A pilot's Edge points for one battle: an explicit count when given, else one
+ * for each owned trigger that works. A point is only ever spent on a trigger the pilot owns.
  */
 export function deriveEdgePointCountFromPilotAbilities(
   pilotAbilities: readonly string[],
@@ -143,13 +149,10 @@ export function deriveEdgePointCountFromPilotAbilities(
     return normalizedExplicitPoints;
   }
 
-  return pilotAbilities.some((ability) =>
-    GENERIC_EDGE_POINT_PRODUCER_IDS.includes(
-      ability as (typeof GENERIC_EDGE_POINT_PRODUCER_IDS)[number],
-    ),
-  )
-    ? 1
-    : undefined;
+  const owned = BATTLE_EDGE_TRIGGERS.filter((trigger) =>
+    pilotAbilities.includes(trigger),
+  ).length;
+  return owned > 0 ? owned : undefined;
 }
 
 /**

@@ -34,7 +34,6 @@ import {
 } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import {
@@ -59,6 +58,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fixedWingSupportWeight';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/sourceMassAdapter';

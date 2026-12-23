@@ -428,5 +428,3 @@ export const FiringArcOverlay = React.memo(
   FiringArcOverlayComponent,
   areFiringArcOverlayPropsEqual,
 );
-
-export default FiringArcOverlay;

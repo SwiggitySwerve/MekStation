@@ -1,14 +1,14 @@
-import {
-  getEditableUnitSnapshot,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '@/stores/unit/unitEditSnapshot';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
+import {
+  getEditableUnitSnapshot,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/unit-editor/unitEditSnapshot';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getUnitEditHistory, runUnitEditTransaction } from '../unitEditHistory';

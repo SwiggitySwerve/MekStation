@@ -3,7 +3,7 @@ import type { ICombatRangeHex } from '@/types/gameplay';
 import { CoverLevel, RangeBracket } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
-export function formatRangeBracketLabel(bracket: RangeBracket): string {
+function formatRangeBracketLabel(bracket: RangeBracket): string {
   switch (bracket) {
     case RangeBracket.Short:
       return 'S';

@@ -4,8 +4,8 @@
  */
 import React, { useId } from 'react';
 
+import type { IWeaponOption } from '@/lib/battle-session/soloBattleWeaponForecast';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { IWeaponOption } from '@/lib/gameplay/soloBattleWeaponForecast';
 import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
@@ -249,7 +249,7 @@ export function WeaponControls(
   );
 }
 
-export function physicalOptionKey(option: IPhysicalAttackOption): string {
+function physicalOptionKey(option: IPhysicalAttackOption): string {
   return option.limb
     ? `${option.attackType}:${option.limb}`
     : option.attackType;

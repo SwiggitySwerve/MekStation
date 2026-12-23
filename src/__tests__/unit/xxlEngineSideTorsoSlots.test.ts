@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -28,7 +28,7 @@ import {
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
-import { calculateEngine } from '@/utils/construction/constructionRules';
+import { calculateEngine } from '@/utils/construction/constructionRules/components';
 import { getFixedSlotIndices } from '@/utils/construction/slotOperations';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';

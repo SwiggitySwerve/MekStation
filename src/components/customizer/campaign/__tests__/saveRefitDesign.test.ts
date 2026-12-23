@@ -71,3 +71,30 @@ it('reports why the library refused the design', async () => {
   await expect(saveRefitDesign(editorId)).rejects.toThrow('Disk full');
   expect(getUnitStore(editorId)?.getState().librarySave).toBeUndefined();
 });
+
+it('takes the next free name when another save took the suggested one', async () => {
+  jest
+    .spyOn(customUnitApiService, 'suggestCloneName')
+    .mockResolvedValueOnce({
+      chassis: 'Centurion',
+      variant: 'CN9-A',
+      suggestedVariant: 'CN9-A-Custom-1',
+    })
+    .mockResolvedValueOnce({
+      chassis: 'Centurion',
+      variant: 'CN9-A',
+      suggestedVariant: 'CN9-A-Custom-2',
+    });
+  jest
+    .spyOn(customUnitApiService, 'create')
+    .mockResolvedValueOnce({
+      success: false,
+      error: 'Unit "Centurion CN9-A-Custom-1" already exists',
+      requiresRename: true,
+    })
+    .mockResolvedValueOnce({ success: true, id: 'custom-10', version: 1 });
+  expect(await saveRefitDesign(editorId)).toMatchObject({
+    unitRef: 'custom-10',
+    variant: 'CN9-A-Custom-2',
+  });
+});

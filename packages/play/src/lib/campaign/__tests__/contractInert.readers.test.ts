@@ -10,7 +10,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { selectActiveContracts } from '@/stores/campaign/campaignCommandSelectors';
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { createMissionsStore } from '@/stores/campaign/useMissionsStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -88,7 +88,7 @@ function outcome(): ICombatOutcome {
 
 // Newer rules and an unreadable value are inert; absent and 1 are not.
 const INERT = [
-  ['newer rules (2)', 2],
+  ['newer rules (3)', 3],
   ['a far-future version', 9],
   ['an unreadable string', 'two'],
   ['an unreadable zero', 0],
@@ -198,8 +198,12 @@ const ALLOWED: Record<string, string> = {
   'lib/campaign/persistence/missionSerialization.ts':
     'carries the contract through load/save unchanged (S1 opaque handling)',
   'lib/campaign/contracts/contractCompletion.ts':
-    'pure owner with its own lifecycle policy; no production caller until S2',
+    'pure owner with its own lifecycle policy',
+  'lib/campaign/contracts/advanceContract.ts':
+    'one contract of the day step; contractProcessor asks the predicate first',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
+  'pages-modules/gameplay/campaigns/missionLaunchPage.launch.ts':
+    'asks the rules owner, which knows no rule of a newer contract',
 };
 
 function walk(dir: string, out: string[] = []): string[] {

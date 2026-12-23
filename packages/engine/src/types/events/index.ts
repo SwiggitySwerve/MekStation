@@ -10,35 +10,15 @@ export {
   type ICausedBy,
   type IBaseEvent,
   type ICreateEventParams,
-  type SequenceProvider,
   isBaseEvent,
-  isEventCategory,
-  isCausedBy,
-  isEventContext,
-  createEventContext,
 } from './BaseEventInterfaces';
 
 // Chunk and checkpoint types
-export {
-  type ISequenceRange,
-  type ITimeRange,
-  type IChunkSummary,
-  type IEventChunk,
-  type ICheckpoint,
-  type ICampaignManifest,
-  type ICreateChunkSummaryParams,
-  type ICreateChunkParams,
-  type ICreateCheckpointParams,
-  isSequenceRange,
-  isEventChunk,
-  isCheckpoint,
-} from './ChunkInterfaces';
+export { type IEventChunk } from './ChunkInterfaces';
 
 // Query types
 export {
   type IEventQueryFilters,
-  type IQueryPagination,
-  type IQuerySort,
   type IEventQueryOptions,
   type IEventQueryResult,
 } from './QueryInterfaces';

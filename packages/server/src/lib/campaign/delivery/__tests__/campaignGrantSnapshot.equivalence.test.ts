@@ -11,10 +11,6 @@ import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDel
 
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import {
-  verifyScopedSnapshotEquivalence,
-  verifyScopedSnapshotEquivalenceAtEveryCut,
-} from '../verifyScopedSnapshotEquivalence';
-import {
   buildInterleavedLedger,
   countInScope,
   SNAPSHOT_PILOT_ALICE,
@@ -29,6 +25,10 @@ import {
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
 } from './grantProjectionHarness';
+import {
+  verifyScopedSnapshotEquivalence,
+  verifyScopedSnapshotEquivalenceAtEveryCut,
+} from './verifyScopedSnapshotEquivalence.test-helpers';
 
 const NOW_ISO = '2026-08-22T16:30:00.000Z';
 

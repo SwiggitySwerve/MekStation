@@ -32,7 +32,7 @@ import { ArmorPipRing } from '@/components/gameplay/sprites/ArmorPipRing';
 import { MechSprite } from '@/components/gameplay/sprites/MechSprite';
 import { TabletopMech } from '@/components/gameplay/tabletop/TabletopMech';
 import { HEX_SIZE } from '@/constants/hexMap';
-import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
@@ -54,14 +54,14 @@ import {
  * existing consumers (CritHitOverlay, PilotWoundFlash) place their effects
  * without code changes.
  */
-export const MECH_TOKEN_RADIUS = HEX_SIZE * 0.5;
+const MECH_TOKEN_RADIUS = HEX_SIZE * 0.5;
 
 /**
  * Outer ring radius for selection / active-target highlights. Matches the
  * previous Phase-1 value so the active-target pulse in this file and the
  * selection halo in `MechSprite` sit at visually compatible radii.
  */
-export const MECH_RING_RADIUS = HEX_SIZE * 0.7;
+const MECH_RING_RADIUS = HEX_SIZE * 0.7;
 
 export interface MechTokenProps extends ITokenSharedProps {
   token: IMechToken;

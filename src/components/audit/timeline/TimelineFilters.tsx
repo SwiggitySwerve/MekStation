@@ -232,5 +232,3 @@ export function TimelineFilters({
     </div>
   );
 }
-
-export default TimelineFilters;

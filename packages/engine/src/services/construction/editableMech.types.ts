@@ -1,5 +1,5 @@
 /**
- * Editable mech shape read by CalculationService and ValidationService.
+ * Editable mech shape read by CalculationService.
  *
  * `editableMechProjection` builds it from editor state.
  */

@@ -10,8 +10,7 @@
 import React from 'react';
 
 /** Flat-top hex at the 200x200 symbol viewBox. */
-export const HEX_CLIP_POLYGON =
-  '200,100 150,186.6 50,186.6 0,100 50,13.4 150,13.4';
+const HEX_CLIP_POLYGON = '200,100 150,186.6 50,186.6 0,100 50,13.4 150,13.4';
 
 /** Shared ink and shadow tones. */
 export const ART_INK = '#2a2e24';

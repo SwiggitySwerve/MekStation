@@ -32,9 +32,6 @@ export const BUNDLE_VERSION = '1.0.0';
 /** File extension for bundle files */
 export const BUNDLE_FILE_EXTENSION = '.mekbundle';
 
-/** MIME type for bundle files */
-export const BUNDLE_MIME_TYPE = 'application/x-mekstation-bundle+json';
-
 // =============================================================================
 // Bundle Creation
 // =============================================================================
@@ -104,14 +101,6 @@ export function serializeBundle(bundle: IShareableBundle): string {
   return JSON.stringify(bundle, null, 2);
 }
 
-/**
- * Serialize a bundle to bytes (for binary export)
- */
-export function serializeBundleToBytes(bundle: IShareableBundle): Uint8Array {
-  const json = serializeBundle(bundle);
-  return new TextEncoder().encode(json);
-}
-
 // =============================================================================
 // Bundle Parsing
 // =============================================================================
@@ -167,14 +156,6 @@ function validateBundleStructure(obj: unknown): string | null {
   }
 
   return null;
-}
-
-/**
- * Parse a bundle from bytes
- */
-export function parseBundleFromBytes(data: Uint8Array): IShareableBundle {
-  const json = new TextDecoder().decode(data);
-  return parseBundle(json);
 }
 
 /**

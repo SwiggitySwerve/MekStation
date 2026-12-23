@@ -42,7 +42,7 @@ New hosted events carry the server match ID from the opening onward. The [histor
 | `pilot-career-unreadable` | A player pilot required by settlement has no readable career.                                            |
 | `pilot-career-credited`   | A career already credits an unsettled battle.                                                            |
 
-[Settlement inspection](soloSettlementEvidence.ts) compares a settled receipt to its own battle because the roster and careers can change later. For unsettled battles it calls the settlement owners for [designs](../../../../lib/campaign/battle/soloSettlementDesign.ts) and [deployment](../../../../../../play/src/lib/campaign/battle/planSoloSettlement.ts). [Career inspection](soloPilotCareers.ts) reads the pilots needed to credit that battle. Inspection does not play turns, write a result or guarantee a future write will succeed.
+[Settlement inspection](soloSettlementEvidence.ts) compares a settled receipt to its own battle because the roster and careers can change later. For unsettled battles it calls the settlement owners for [designs](../../../../lib/campaign/battle/soloSettlementDesign.ts) and [deployment](../../../../../../server/src/lib/campaign/battle/planSoloSettlement.ts). [Career inspection](soloPilotCareers.ts) reads the pilots needed to credit that battle. Inspection does not play turns, write a result or guarantee a future write will succeed.
 
 A review with no battle uses `solo-operation:campaign/<id>` in `issues` and `blocked`. It has no corresponding entry in `histories`.
 

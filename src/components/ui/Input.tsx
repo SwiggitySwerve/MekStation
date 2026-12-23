@@ -204,5 +204,3 @@ export function SearchInput({
     </div>
   );
 }
-
-export default Input;

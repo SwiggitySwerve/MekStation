@@ -24,6 +24,7 @@ import {
   type CampaignPageStore,
   launchMissionFromPage,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
+import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
@@ -39,7 +40,7 @@ import { createContract } from '@/types/campaign/Mission';
 
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
 }));
 
@@ -296,8 +297,31 @@ function seedRuntimeSequence(): void {
   } as ReturnType<typeof getCoopRuntimeSessionByMatch>);
 }
 
+jest.mock('@/stores/campaign/campaignPilotRecords', () => ({
+  syncCampaignPilotRecords: jest.fn(async () => true),
+}));
+
 describe('launchMissionFromPage', () => {
   const originalFetch = globalThis.fetch;
+
+  it('sends nobody out while a recruit has no pilot record', async () => {
+    jest.mocked(syncCampaignPilotRecords).mockResolvedValue(false);
+    try {
+      const input = coopInput();
+      await launchMissionFromPage(input);
+      const { coopSession: _shared, ...alone } = input.campaign;
+      await launchMissionFromPage({ ...input, campaign: alone });
+      expect(launchCoopMissionMock).not.toHaveBeenCalled();
+      expect(materializeMock).not.toHaveBeenCalled();
+      const refusal = expect.stringContaining('nobody was sent out');
+      expect(input.setLaunchError).toHaveBeenLastCalledWith(refusal);
+      expect(
+        input.setLaunchError.mock.calls.filter(([error]) => error),
+      ).toEqual([[refusal], [refusal]]);
+    } finally {
+      jest.mocked(syncCampaignPilotRecords).mockResolvedValue(true);
+    }
+  });
 
   beforeEach(() => {
     useCampaignRosterStore.setState({

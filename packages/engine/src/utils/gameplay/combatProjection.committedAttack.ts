@@ -17,7 +17,7 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';

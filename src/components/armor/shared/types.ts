@@ -26,7 +26,7 @@ export interface ArmorDiagramBaseProps {
 /**
  * Locations that have rear armor (torsos only)
  */
-export const TORSO_LOCATIONS: readonly MechLocation[] = [
+const TORSO_LOCATIONS: readonly MechLocation[] = [
   MechLocation.CENTER_TORSO,
   MechLocation.LEFT_TORSO,
   MechLocation.RIGHT_TORSO,
@@ -38,20 +38,6 @@ export const TORSO_LOCATIONS: readonly MechLocation[] = [
 export function hasRearArmor(location: MechLocation): boolean {
   return TORSO_LOCATIONS.includes(location);
 }
-
-/**
- * All mech locations in anatomical order (top to bottom, left to right)
- */
-export const MECH_LOCATIONS_ORDERED: readonly MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.LEFT_TORSO,
-  MechLocation.CENTER_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-] as const;
 
 /**
  * Short labels for locations (all configurations)

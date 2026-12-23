@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { createHash } from 'node:crypto';
 import * as path from 'path';
 
-import type { VehicleStore } from '@/stores/vehicleState';
+import type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import { exportVehicle } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -12,12 +12,12 @@ import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehi
 import { VehicleUnitHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { VTOLUnitHandler } from '@/services/units/handlers/VTOLUnitHandler';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { selectVehicleWeightClass } from '@/stores/useVehicleStore.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { Era, getEraForYear } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { selectVehicleWeightClass } from '@/unit-editor/vehicleSelectors';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 

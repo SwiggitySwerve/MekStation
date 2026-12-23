@@ -110,7 +110,7 @@ export class SqliteLinkReader {
     const db = this.db;
     return {
       prepare: (sql: string) => readOnlyStatement(db, sql),
-    } as unknown as Database.Database;
+    } as Database.Database;
   }
 
   has(name: string): boolean {

@@ -8,6 +8,8 @@
  * required piece is missing, so the UI can display the message verbatim.
  */
 
+import type { SPAUnitType } from '@/types/pilot/SPADesignation';
+
 import {
   GameSide,
   type IGameConfig,
@@ -77,6 +79,10 @@ export interface ISkirmishPilotSelection {
   readonly designatedTargetId?: string;
   readonly designatedRangeBracket?: RangeBracket;
   readonly designatedEnvironment?: string;
+  /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
+  readonly designatedClusterWeaponType?: string;
+  /** The kind of unit Human TRO was taken for. */
+  readonly designatedUnitType?: SPAUnitType;
 }
 
 /** Per-side roster collected by the UI. */

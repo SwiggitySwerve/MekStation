@@ -5,9 +5,9 @@ import {
   mapBattleArmorDefinitionToState,
   mapProtoMechDefinitionToState,
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 
 import { calculateBattleValueForUnit } from '../battleValueCalculations';
 import { calculateUnitBV } from '../bvAdapter';

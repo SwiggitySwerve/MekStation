@@ -1,3 +1,5 @@
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
 import { type FiringArc, type IINarcPodState } from '@/types/gameplay';
 import { CombatLocation } from '@/types/gameplay';
 
@@ -283,6 +285,8 @@ export interface IPhysicalAttackResult {
   readonly attackerPSR: boolean;
   readonly attackerPSRModifier: number;
   readonly hitLocation?: CombatLocation;
+  /** The Edge reroll that chose `hitLocation`. */
+  readonly hitLocationEdge?: IHitLocationEdgeSpend;
   readonly restrictionReasonCode?: PhysicalAttackInvalidReason;
   readonly targetDisplaced: boolean;
   readonly automaticHit?: boolean;

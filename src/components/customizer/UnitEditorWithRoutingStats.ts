@@ -22,7 +22,6 @@ import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { getCalculationService } from '@/services/construction/CalculationService';
 import { projectEditableMech } from '@/services/construction/editableMechProjection';
-import { getTotalAllocatedArmor } from '@/stores/unitState';
 import {
   getLocationsForConfig,
   getLocationSlotCount,
@@ -32,6 +31,7 @@ import {
   isEffectivelyMixed,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import {
   calculateMaxRunMPWithModifiers,

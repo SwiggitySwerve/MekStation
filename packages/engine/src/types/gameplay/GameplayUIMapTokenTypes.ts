@@ -348,7 +348,7 @@ export interface IAerospaceToken extends IUnitTokenBase {
   /**
    * Current altitude level (0–10). 0 = landed. Wired from
    * `IAerospaceCombatState.altitude` via the unified `unitStateToToken`
-   * adapter (`packages/engine/src/lib/gameplay/unitStateToToken.ts`). Per
+   * adapter (`packages/engine/src/lib/battle-session/unitStateToToken.ts`). Per
    * `wire-combat-behavior-dispatch` (Council #1 PR7).
    */
   readonly altitude: number;

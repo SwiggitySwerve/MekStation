@@ -268,7 +268,7 @@ describe('rollInitiative', () => {
     });
   });
 
-  it('replaces the requested side roll when active Tactical Genius is present', () => {
+  it('rolls the losing side again when it has Tactical Genius', () => {
     const config = createTestConfig();
     const units = [
       createTestUnit({
@@ -282,9 +282,7 @@ describe('rollInitiative', () => {
     session = startGame(session, GameSide.Player);
     const dice = [1, 1, 6, 1, 6, 6];
 
-    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1, {
-      tacticalGeniusRerollSide: GameSide.Player,
-    });
+    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);
     const event = rolled.events.find(
       (entry) => entry.type === GameEventType.InitiativeRolled,
     )!;
@@ -300,7 +298,7 @@ describe('rollInitiative', () => {
     });
   });
 
-  it('ignores a Tactical Genius reroll request for a side without the SPA', () => {
+  it('leaves the roll of a side without Tactical Genius', () => {
     const config = createTestConfig();
     const units = [
       createTestUnit({ id: 'player-1', side: GameSide.Player }),
@@ -310,9 +308,7 @@ describe('rollInitiative', () => {
     session = startGame(session, GameSide.Player);
     const dice = [1, 1, 6, 1, 6, 6];
 
-    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1, {
-      tacticalGeniusRerollSide: GameSide.Player,
-    });
+    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);
     const event = rolled.events.find(
       (entry) => entry.type === GameEventType.InitiativeRolled,
     )!;

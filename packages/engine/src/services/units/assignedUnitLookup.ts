@@ -21,8 +21,8 @@ import type {
 import type { IAssignment } from '@/types/force';
 
 import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdentity';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import {
   type IFullUnit,
   getCanonicalUnitService,
@@ -158,7 +158,7 @@ function normalizeLoadedUnit(
   bareId: string,
 ): IFullUnit {
   const hasId = typeof design.id === 'string' && design.id.trim().length > 0;
-  return (hasId ? design : { ...design, id: bareId }) as unknown as IFullUnit;
+  return (hasId ? design : { ...design, id: bareId }) as IFullUnit;
 }
 
 async function loadCanonicalUnitForFamily(

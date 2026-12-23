@@ -8,11 +8,11 @@
 
 import type { IPilotAbilityRef } from '@/types/pilot';
 
-import { ServiceError } from '@/services/common/errors';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { ServiceError } from '@/services/core/errors';
 import { blankMechCrew, getMechCrewType } from '@/types/pilot/MechCrewSeats';
 import {
   IRecordSheetData,
@@ -563,8 +563,4 @@ const recordSheetServiceFactory: SingletonFactory<RecordSheetService> =
 
 export function getRecordSheetService(): RecordSheetService {
   return recordSheetServiceFactory.get();
-}
-
-export function resetRecordSheetService(): void {
-  recordSheetServiceFactory.reset();
 }

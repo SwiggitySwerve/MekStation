@@ -21,10 +21,3 @@ export function isDoubleHeatSink(heatSinkType: HeatSinkType | string): boolean {
   }
   return false;
 }
-
-/**
- * Normalize BV type string
- */
-export function normalizeBVType(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, '-');
-}

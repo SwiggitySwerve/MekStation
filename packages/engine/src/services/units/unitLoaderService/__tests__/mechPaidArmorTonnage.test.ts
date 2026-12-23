@@ -20,14 +20,12 @@ import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getUnitFactory } from '@/services/units/UnitFactoryService';
 import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
 import { normalizeUnitConfiguration } from '@/services/units/unitLoaderService/normalizeUnitConfiguration';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
 import { createUnitStore } from '@/stores/useUnitStore';
 import {
   createEmptyArmorAllocation,
@@ -36,6 +34,7 @@ import {
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import {
   getEditorSaveEra,
@@ -163,17 +162,11 @@ describe('BattleMech portable uniform armor.paidTonnage', () => {
     ).toBe(243);
     expect(getUnitLibraryFingerprint(reopened)).toBe(fingerprintBeforeReopen);
 
-    // Live editor mass and serialized UnitFactoryService mass both charge paid 19 t (100 t total).
+    // Live editor mass charges paid 19 t (100 t total).
     const editorMass = measureEditorMass(reopened);
     expect(editorMass.armorWeight).toBe(19);
     expect(editorMass.totalWeight).toBe(100);
     expect(editorMass.isValid).toBe(true);
-
-    const factoryResult = getUnitFactory().createFromSerialized(
-      JSON.parse(JSON.stringify(saved)) as ISerializedUnit,
-    );
-    expect(factoryResult.success).toBe(true);
-    expect(factoryResult.unit?.totalWeight).toBe(100);
 
     // Restoring CT back to 47/14 (304 pts = 19 t) removes divergence -> paidTonnage omitted again.
     const reopenedStore = createUnitStore(reopened);
@@ -235,12 +228,6 @@ describe('BattleMech portable uniform armor.paidTonnage', () => {
     const editorMass = measureEditorMass(reopened);
     expect(editorMass.armorWeight).toBe(0);
     expect(editorMass.totalWeight).toBe(81);
-
-    const factoryResult = getUnitFactory().createFromSerialized(
-      JSON.parse(JSON.stringify(saved)) as ISerializedUnit,
-    );
-    expect(factoryResult.success).toBe(true);
-    expect(factoryResult.unit?.totalWeight).toBe(81);
 
     // Over-allocation validation (TestMek.java:705-709) MUST still fail for 304 pts > 0 available.
     const armorIssues = validateBattleMechArmorLimits({

@@ -16,7 +16,7 @@ import React from 'react';
 import type { IProtoMechToken } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 
@@ -29,8 +29,8 @@ import {
   tokenSideBodyColor,
 } from './tokenVisuals';
 
-export const PROTO_TOKEN_RADIUS = HEX_SIZE * 0.38;
-export const PROTO_RING_RADIUS = HEX_SIZE * 0.5;
+const PROTO_TOKEN_RADIUS = HEX_SIZE * 0.38;
+const PROTO_RING_RADIUS = HEX_SIZE * 0.5;
 
 // Radius of each individual proto silhouette pip.
 const PIP_R = 5.5;

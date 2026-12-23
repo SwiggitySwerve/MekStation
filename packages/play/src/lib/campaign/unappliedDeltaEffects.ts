@@ -23,7 +23,7 @@ import type {
 } from './battleUnitManifest';
 
 /** The payload flags for a battle's unapplied deltas. */
-export function unappliedDeltaFlags(
+function unappliedDeltaFlags(
   unapplied: readonly IUnappliedLegacyDelta[],
   matchId: string,
 ): ILegacyCombatStateFlag[] {
@@ -37,7 +37,7 @@ export function unappliedDeltaFlags(
 }
 
 /** `existing` plus each added flag not already present. */
-export function withLegacyCombatStateFlags(
+function withLegacyCombatStateFlags(
   existing: readonly ILegacyCombatStateFlag[] | undefined,
   added: readonly ILegacyCombatStateFlag[],
 ): readonly ILegacyCombatStateFlag[] {
@@ -49,7 +49,7 @@ export function withLegacyCombatStateFlags(
 }
 
 /** The quarantine records (each carrying its delta) for a battle's unapplied deltas. */
-export function unappliedDeltaRecords(
+function unappliedDeltaRecords(
   campaignId: string,
   matchId: string,
   unapplied: readonly IUnappliedLegacyDelta[],
@@ -66,7 +66,7 @@ export function unappliedDeltaRecords(
 }
 
 /** `existing` plus each added record not already pending. */
-export function withPendingQuarantineRecords(
+function withPendingQuarantineRecords(
   existing: readonly IUnappliedDeltaQuarantineRecord[] | undefined,
   added: readonly IUnappliedDeltaQuarantineRecord[],
 ): readonly IUnappliedDeltaQuarantineRecord[] {

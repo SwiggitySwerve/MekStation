@@ -403,6 +403,8 @@ export interface IPhysicalAttackInput {
    * restriction behavior.
    */
   readonly pilotAbilities?: readonly string[];
+  /** Explicit false switches the pilot's neural interface off. */
+  readonly neuralInterfaceActive?: boolean;
   readonly unitQuirks?: readonly string[];
   /**
    * Source-backed Environmental Specialist physical to-hit gate. MegaMek's

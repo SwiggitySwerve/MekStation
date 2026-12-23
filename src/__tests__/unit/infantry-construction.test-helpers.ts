@@ -9,10 +9,6 @@ import {
   INFANTRY_CONSTRUCTION_FIXTURES,
   FIELD_GUN_AC5_PLATOON,
 } from '@/__tests__/fixtures/infantry-construction-fixtures';
-import {
-  createDefaultInfantryState,
-  calculateInfantryTransportWeight,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
   InfantryMotive,
@@ -32,10 +28,9 @@ import {
 import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import {
-  canArmorKitDeployInVacuumOrUnderwater,
-  calculateArmorKitMassTons,
-  getInfantryArmorKitProfile,
-} from '@/utils/construction/infantry/armorKits';
+  createDefaultInfantryState,
+  calculateInfantryTransportWeight,
+} from '@/unit-editor/infantryState';
 import {
   FIELD_GUN_CATALOG,
   buildFieldGun,
@@ -236,31 +231,6 @@ describe('Environmental Sealing armor kit', () => {
       );
       expect(errors).toHaveLength(0);
     }
-  });
-
-  it('Environmental Sealing enables vacuum and underwater deployment', () => {
-    expect(
-      canArmorKitDeployInVacuumOrUnderwater(
-        InfantryArmorKitType.ENVIRONMENTAL_SEALING,
-      ),
-    ).toBe(true);
-  });
-});
-
-describe('Armor kit construction profiles', () => {
-  it('Flak has a per-trooper ballistic resistance modifier', () => {
-    const profile = getInfantryArmorKitProfile(InfantryArmorKitType.FLAK);
-    expect(profile.ballisticDamageDivisorModifier).toBe(1);
-  });
-
-  it('Camo applies a woods to-hit modifier', () => {
-    const profile = getInfantryArmorKitProfile(InfantryArmorKitType.CAMO);
-    expect(profile.woodsToHitModifier).toBe(-1);
-  });
-
-  it('armor kit mass is counted per trooper for transport weight', () => {
-    const mass = calculateArmorKitMassTons(InfantryArmorKitType.FLAK, 28);
-    expect(mass).toBeCloseTo(28 * 0.012, 5);
   });
 });
 

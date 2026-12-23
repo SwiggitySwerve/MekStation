@@ -3,7 +3,7 @@
  * Turn-by-turn game session with player and AI control.
  */
 
-import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
+import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -24,7 +24,7 @@ import type {
 } from '@/utils/gameplay/physicalAttacks';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
-import { type IDeriveCombatOutcomeOptions } from '@/lib/combat/outcome/combatOutcome';
+import { type IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/combatOutcome';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {

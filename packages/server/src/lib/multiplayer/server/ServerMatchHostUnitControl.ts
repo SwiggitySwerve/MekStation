@@ -69,7 +69,7 @@ function chooseStandIn(now: IUnitControlSituation): string | undefined {
  * The control changes due now. A returned owner waits for the next phase so
  * the stand-in's move in progress is not lost, unless the stand-in is gone.
  */
-export function planUnitControl(
+function planUnitControl(
   now: IUnitControlSituation,
 ): readonly IUnitControlChangedPayload[] {
   const standIn = chooseStandIn(now);

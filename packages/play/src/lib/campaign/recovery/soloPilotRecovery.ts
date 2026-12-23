@@ -32,7 +32,7 @@ import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
-import { getSkillImprovementCostWithTraits } from '../progression/skillCostTraits';
+import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
 import { awardVocationalXP } from '../progression/xpAwards';
 
 /** Provisional Solo price for one clinic or simulator day, in C-bills. */
@@ -184,30 +184,6 @@ function practiceOrder(
   };
 }
 
-/**
- * XP to lower `rating` by one. The campaign skill level is the catalog base
- * target number minus the vault rating. Trait modifiers come from the skill
- * owner; the campaign XP cost multiplier is applied on top, never below 1.
- */
-function trainingCost(
-  skill: TrainableSkill,
-  level: number,
-  entry: SerializedCampaignRosterEntry,
-  pilot: IPilot,
-  options: ICampaignOptions,
-): number | undefined {
-  const base = getSkillImprovementCostWithTraits(
-    skill,
-    level,
-    deserializeRosterEntry(entry),
-    pilot,
-    options,
-  );
-  const multiplier = options.xpCostMultiplier ?? 1;
-  if (!Number.isFinite(multiplier) || multiplier < 0) return undefined;
-  return storedCount(Math.max(1, Math.round(base * multiplier)));
-}
-
 function trainOrder(
   skill: TrainableSkill,
   entry: SerializedCampaignRosterEntry,
@@ -255,7 +231,10 @@ function trainOrder(
       blocked: `${name} ${rating} is outside the campaign skill table`,
     };
 
-  const cost = trainingCost(skill, level, entry, pilot, options);
+  const cost = campaignSkillUpgradeCost(skill, rating, {
+    traits: entry.traits,
+    xpCostMultiplier: options.xpCostMultiplier,
+  });
   if (cost === undefined)
     return {
       ...common,

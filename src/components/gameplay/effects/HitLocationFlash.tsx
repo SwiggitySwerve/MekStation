@@ -140,5 +140,3 @@ function damageFlashDelayMs(
   const effect = resolveAttackEventEffect(attackEvent);
   return effect ? attackImpactDelayMs(effect, reducedMotion) : 0;
 }
-
-export default HitLocationFlash;

@@ -164,20 +164,6 @@ export const ALL_CAMPAIGN_PERSONNEL_ROLES: readonly CampaignPersonnelRole[] =
     CampaignPersonnelRole.UNASSIGNED,
   ]);
 
-export function isValidCampaignPersonnelRole(
-  value: unknown,
-): value is CampaignPersonnelRole {
-  return Object.values(CampaignPersonnelRole).includes(
-    value as CampaignPersonnelRole,
-  );
-}
-
-export function displayCampaignPersonnelRole(
-  role: CampaignPersonnelRole,
-): string {
-  return role;
-}
-
 export function getRoleCategory(role: CampaignPersonnelRole): RoleCategory {
   if (COMBAT_ROLES.has(role)) {
     return 'combat';

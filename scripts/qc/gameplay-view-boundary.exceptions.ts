@@ -45,7 +45,7 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
       why: 'The session page lifecycle still drives combat resolution from the view tree until that orchestration moves to src/pages-modules/gameplay/.',
       imports: {
         [`${G}/pages/gameSession/GameSessionPage.lifecycle.ts`]: [
-          'packages/engine/src/lib/combat/combatResolution',
+          'src/lib/combat/combatResolution',
         ],
       },
     },

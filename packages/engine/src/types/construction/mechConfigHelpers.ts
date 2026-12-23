@@ -96,14 +96,6 @@ export const TRIPOD_LOCATIONS: MechLocation[] = [
   MechLocation.CENTER_LEG,
 ];
 
-export const LAM_FIGHTER_LOCATIONS: MechLocation[] = [
-  MechLocation.NOSE,
-  MechLocation.LEFT_WING,
-  MechLocation.RIGHT_WING,
-  MechLocation.AFT,
-  MechLocation.FUSELAGE,
-];
-
 /**
  * Get locations for a specific configuration
  *

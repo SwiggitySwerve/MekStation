@@ -83,7 +83,7 @@ const handle = app.getRequestHandler();
 
 /**
  * A standalone image carries the TypeScript this server loads prebuilt by
- * hydration (packages/play/src/lib/server/serverRuntimeBundles.js): compiling
+ * hydration (packages/server/src/lib/server/serverRuntimeBundles.js): compiling
  * about 1,100 modules through tsx at start held the first start in a fresh image past
  * its readiness window under CPU load. Returns null without one, as under
  * `npm run dev`, and the caller loads the sources through tsx.
@@ -93,7 +93,7 @@ function requirePrebuiltServerRuntime(name) {
   const {
     SERVER_RUNTIME_BUNDLE_DIR,
     SERVER_RUNTIME_BUNDLES,
-  } = require('./packages/play/src/lib/server/serverRuntimeBundles.js');
+  } = require('./packages/server/src/lib/server/serverRuntimeBundles.js');
   const file = path.join(
     __dirname,
     SERVER_RUNTIME_BUNDLE_DIR,
@@ -150,7 +150,7 @@ async function handleRequest(req, res, parsedUrl) {
   ) {
     return;
   }
-  await handle(req, res, parsedUrl);
+  await handle(req, res);
 }
 
 // The one upgrade path we pass through to Next.js instead of destroying: the

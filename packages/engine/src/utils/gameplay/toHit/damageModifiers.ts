@@ -281,9 +281,6 @@ export function calculateCalledShotModifier(
           : 0)
       : 0;
   const value = 3 - calledShotReduction;
-  const reductionName = calledShotInput.abilities?.includes('marksman')
-    ? 'Marksman'
-    : 'Sharpshooter';
 
   return {
     name: 'Called Shot',
@@ -291,7 +288,7 @@ export function calculateCalledShotModifier(
     source: 'other',
     description:
       calledShotReduction > 0
-        ? `Called shot (${reductionName}): +${value}`
+        ? `Called shot (Sharpshooter): +${value}`
         : `Called shot: +${value}`,
   };
 }

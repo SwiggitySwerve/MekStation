@@ -397,7 +397,7 @@ export enum GameSide {
  * persist their event log under `simulation-reports/encounter/<gameId>.jsonl`
  * so they appear alongside swarm / quick / pvp / campaign rows in the
  * Replay Library. The corresponding manifest shape is
- * `IEncounterReplayManifestEntry` in `packages/engine/src/replay-library/types.ts`.
+ * `IEncounterReplayManifestEntry` in `packages/engine/src/lib/replay-library/types.ts`.
  */
 export enum ReplaySource {
   Swarm = 'swarm',

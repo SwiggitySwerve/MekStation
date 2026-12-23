@@ -1,6 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ParsedUrlQuery } from 'node:querystring';
 import type { Duplex } from 'node:stream';
-import type { UrlWithParsedQuery } from 'node:url';
+
+/** The path and query of a request, as sent. */
+export interface IRequestUrl {
+  readonly pathname: string;
+  /** Starts with "?", or is empty. */
+  readonly search: string;
+  readonly query: ParsedUrlQuery;
+}
+
+export function parseRequestUrl(target?: string): IRequestUrl;
 
 export interface IListener {
   readonly hostname: string;
@@ -15,13 +25,13 @@ export interface IMultiplayerHttpServerOptions extends IListener {
   readonly handleRequest: (
     req: IncomingMessage,
     res: ServerResponse,
-    parsedUrl: UrlWithParsedQuery,
+    parsedUrl: IRequestUrl,
   ) => Promise<void>;
   readonly handleUpgrade?: (
     req: IncomingMessage,
     socket: Duplex,
     head: Buffer,
-    parsedUrl: UrlWithParsedQuery,
+    parsedUrl: IRequestUrl,
   ) => boolean;
 }
 

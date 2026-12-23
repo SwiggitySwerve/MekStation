@@ -11,7 +11,7 @@ import React, { useCallback, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
-import { getLocationShorthand } from '@/utils/locationUtils';
+import { getLocationShorthand } from '@/utils/mech/locationUtils';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
 import { GlobalLoadoutTrayPlacementStatus } from '../equipment/GlobalLoadoutTrayPlacementStatus';
@@ -429,5 +429,3 @@ export function MobileEquipmentRow({
     </div>
   );
 }
-
-export default MobileEquipmentRow;

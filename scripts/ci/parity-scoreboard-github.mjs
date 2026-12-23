@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 
-import { githubApi } from './ci-report-github.mjs';
+import { githubApi } from './github-api.mjs';
 import { verifyCompletion } from './parity-scoreboard-artifacts.mjs';
 import { buildSnapshot, writeReports } from './parity-scoreboard-diff.mjs';
 import { readJson, ROW_FILES } from './parity-scoreboard.mjs';

@@ -13,12 +13,8 @@ import {
   UITheme,
 } from '@/stores/useAppearanceStore';
 
-export type { SectionId, SectionConfig } from './SettingsShared.constants';
-export {
-  SECTIONS,
-  isValidSectionId,
-  UI_THEME_INFO,
-} from './SettingsShared.constants';
+export type { SectionId } from './SettingsShared.constants';
+export { isValidSectionId } from './SettingsShared.constants';
 
 import { SvgIcon } from '@/components/ui/SvgIcon';
 

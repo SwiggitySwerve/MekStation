@@ -33,7 +33,7 @@ export type SafeParseIssuesResult<T extends z.ZodType> =
   | { success: false; error: { readonly issues: z.core.$ZodIssue[] } };
 
 const parseWithIssuesOnly = z.core._safeParse(
-  ContractIssues as unknown as z.core.$ZodErrorClass,
+  ContractIssues as z.core.$ZodErrorClass,
 );
 
 export const safeParseIssues = <T extends z.ZodType>(

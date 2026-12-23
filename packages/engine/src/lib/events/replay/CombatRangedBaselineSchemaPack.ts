@@ -77,6 +77,8 @@ const weaponAttackDataSchema = z
     weaponName: z.string(),
     damage: finiteNumber,
     heat: finiteNumber,
+    shortRange: finiteNumber.optional(),
+    mediumRange: finiteNumber.optional(),
     mode: z.enum(['Direct', 'Indirect', 'Heat']).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),

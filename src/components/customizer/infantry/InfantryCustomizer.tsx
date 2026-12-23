@@ -19,14 +19,14 @@ import {
 import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
 import { useCustomizerTabs } from '@/hooks/useCustomizerTabs';
 import {
-  calculatePlatoonStrength,
-  computeInfantryStateCarryingWeight,
-} from '@/stores/infantryState';
-import {
   InfantryStoreContext,
   InfantryStore,
   useInfantryStore,
 } from '@/stores/useInfantryStore';
+import {
+  calculatePlatoonStrength,
+  computeInfantryStateCarryingWeight,
+} from '@/unit-editor/infantryState';
 import { formatTons } from '@/utils/formatting';
 
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
@@ -176,5 +176,3 @@ export function InfantryCustomizer({
     </InfantryStoreContext.Provider>
   );
 }
-
-export default InfantryCustomizer;

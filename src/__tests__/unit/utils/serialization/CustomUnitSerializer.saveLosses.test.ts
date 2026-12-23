@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { restoreLibraryVersionToDraft } from '@/components/customizer/tabs/restoreLibraryVersionToDraft';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -14,7 +14,6 @@ import {
 } from '@/services/units/unitLoaderService';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
-import { createLibrarySaveReceipt } from '@/stores/unit/unitEditSnapshot';
 import { clearAllStores, registerStore } from '@/stores/unitStoreRegistry';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -27,6 +26,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 import { getMountedRearSuffix } from '@/utils/serialization/CustomUnitSerializer.sourceCells';
 

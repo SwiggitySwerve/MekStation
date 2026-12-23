@@ -5,6 +5,8 @@
  * its `set` / `get` signatures against the same shared shape.
  */
 
+import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
+
 import {
   IPilot,
   IPilotStatblock,
@@ -98,20 +100,20 @@ export interface PilotStoreActions {
   selectPilot: (id: string | null) => void;
   /** Get selected pilot */
   getSelectedPilot: () => IPilot | null;
-  /** Improve gunnery skill */
-  improveGunnery: (pilotId: string) => Promise<boolean>;
-  /** Improve piloting skill */
-  improvePiloting: (pilotId: string) => Promise<boolean>;
+  /** Improve gunnery skill, at the price of a campaign when given its terms */
+  improveGunnery: (
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ) => Promise<boolean>;
+  /** Improve piloting skill, at the price of a campaign when given its terms */
+  improvePiloting: (
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ) => Promise<boolean>;
   /** Apply wound to pilot */
   applyWound: (pilotId: string) => Promise<boolean>;
   /** Heal pilot wounds */
   healWounds: (pilotId: string) => Promise<boolean>;
-  /** Purchase an ability for a pilot */
-  purchaseAbility: (
-    pilotId: string,
-    abilityId: string,
-    xpCost: number,
-  ) => Promise<boolean>;
   /**
    * Purchase a Phase 5 SPA. Hits the unified endpoint with `spaId`,
    * forwarding the designation; the server decides whether the pilot is

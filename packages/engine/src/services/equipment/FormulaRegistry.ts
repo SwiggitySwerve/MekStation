@@ -14,7 +14,7 @@ import {
 } from '@/types/equipment/VariableEquipment';
 import { logger } from '@/utils/logger';
 
-import { ValidationError, StorageError } from '../common/errors';
+import { ValidationError, StorageError } from '../core/errors';
 import { VARIABLE_EQUIPMENT_FORMULAS } from './variableEquipmentFormulas';
 
 /** Where custom formulas are kept between sessions. */

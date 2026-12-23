@@ -13,8 +13,8 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
-import { createSealedChoiceReveal } from '@/lib/gameplay/sealedChoices';
-import { filterSealedChoices } from '@/lib/gameplay/sealedChoices';
+import { createSealedChoiceReveal } from '@/lib/battle-session/sealedChoices';
+import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { readUnitOwners } from '@/lib/multiplayer/coopUnitControl';
 import {
   AuthorizedViewerResolver,
@@ -22,11 +22,9 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import {
-  MATCH_WIRE_PUBLICATION_BOUNDARY,
-  createMatchWireSealedChoiceAudienceContext,
-} from '@/lib/multiplayer/server/projection';
+import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { sealedDeclarationsRevealedBy } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import {
   handleGraceTimeout,

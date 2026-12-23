@@ -28,8 +28,8 @@ import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
 import { resetUnitRepository } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 function clean() {
   clearSaveFamilies();

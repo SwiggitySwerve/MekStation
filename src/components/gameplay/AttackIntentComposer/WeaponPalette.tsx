@@ -406,5 +406,3 @@ export function WeaponPalette({
     </div>
   );
 }
-
-export default WeaponPalette;

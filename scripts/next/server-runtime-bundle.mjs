@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} = require('../../packages/play/src/lib/server/serverRuntimeBundles.js');
+} = require('../../packages/server/src/lib/server/serverRuntimeBundles.js');
 
 /**
  * Prebuild each TypeScript entry server.js loads into one CommonJS file under
@@ -51,8 +51,8 @@ export async function bundleServerRuntime(
       bundle: true,
       platform: 'node',
       format: 'cjs',
-      // Node 22 is the floor for CI, the Docker image and Electron 43.
-      target: 'node22',
+      // CI, the Docker image and Electron 43 all run Node 24 (.nvmrc).
+      target: 'node24',
       packages: 'external',
       tsconfig: path.join(sourceDir, 'tsconfig.json'),
       // Sources are relative to outfile: ../src/... when sourceDir is the image.

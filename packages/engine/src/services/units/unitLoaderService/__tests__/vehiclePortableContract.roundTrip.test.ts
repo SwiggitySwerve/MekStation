@@ -23,7 +23,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
   calculateWeightBreakdown,
@@ -32,15 +32,15 @@ import {
 import { adaptVehicleConstruction } from '@/engine/adapters/CompendiumAdapter.vehicle';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createVehicleMountedEquipment } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { projectCustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
+import { createVehicleMountedEquipment } from '@/unit-editor/vehicleState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';

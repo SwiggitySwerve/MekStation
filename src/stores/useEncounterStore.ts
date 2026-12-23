@@ -9,7 +9,6 @@ import { create } from 'zustand';
 
 import { EncounterStatus } from '@/types/encounter';
 
-export type { RawForceIdsByEncounterId } from './useEncounterStoreTypes';
 import type { EncounterStore } from './useEncounterStoreTypes';
 
 import { createEncounterApiActions } from './useEncounterStore.apiActions';

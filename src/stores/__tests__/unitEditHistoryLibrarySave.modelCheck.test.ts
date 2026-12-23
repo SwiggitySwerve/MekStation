@@ -38,13 +38,6 @@ import {
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
-import { createDefaultUnitState, type UnitStore } from '@/stores/unitState';
-import {
   clearAllStores,
   createAndRegisterUnit,
   getUnitStore,
@@ -53,6 +46,16 @@ import {
 } from '@/stores/unitStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+} from '@/unit-editor/unitEditSnapshot';
+import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
+import {
+  createDefaultUnitState,
+  type UnitStore,
+} from '@/unit-editor/unitState';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { create: jest.fn(), save: jest.fn() },

@@ -3,6 +3,7 @@ import type { IToHitModifier } from '@/types/gameplay';
 import { MovementType, RangeBracket } from '@/types/gameplay';
 import { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
 
+import { bestTwoOfThreeProbability } from '../naturalAptitude';
 import { createBaseModifier } from './baseModifier';
 import { PROBABILITY_TABLE } from './constants';
 import { calculateHeatModifier } from './environmentModifiers';
@@ -46,10 +47,11 @@ export function modifiersEqual(
 
 export function aggregateModifiers(
   modifiers: readonly IToHitModifierDetail[],
+  aptitude = false,
 ): IToHitCalculation {
   const finalToHit = rangedTargetNumber(modifiers);
   const impossible = finalToHit > 12;
-  const probability = impossible ? 0 : getProbability(finalToHit);
+  const probability = impossible ? 0 : getProbability(finalToHit, aptitude);
 
   return {
     baseToHit: modifiers[0]?.value ?? 0,
@@ -60,7 +62,8 @@ export function aggregateModifiers(
   };
 }
 
-export function getProbability(target: number): number {
+export function getProbability(target: number, aptitude = false): number {
+  if (aptitude) return bestTwoOfThreeProbability(target);
   if (target <= 2) return 1.0;
   if (target > 12) return 0;
   return PROBABILITY_TABLE[target] ?? 0;

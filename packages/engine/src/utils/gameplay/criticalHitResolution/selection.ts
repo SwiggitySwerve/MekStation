@@ -111,13 +111,11 @@ export function selectCriticalSlotWithEdge(
     isCriticalSlotAvailable,
   );
   if (!firstSlot) return { slot: null };
-  if (!isExplosiveCriticalSlot(firstSlot)) {
-    return { slot: firstSlot };
-  }
-
-  const nonExplosiveAvailable = (slot: ICriticalSlotEntry) =>
-    isCriticalSlotAvailable(slot) && !isExplosiveCriticalSlot(slot);
-  if (!slots.some(nonExplosiveAvailable)) {
+  // TWGameManager.java:23522-23536: only with another slot the roll could find.
+  if (
+    !isExplosiveCriticalSlot(firstSlot) ||
+    slots.filter(isCriticalSlotAvailable).length < 2
+  ) {
     return { slot: firstSlot };
   }
 
@@ -139,10 +137,9 @@ export function selectCriticalSlotWithEdge(
     return { slot: firstSlot };
   }
 
+  // The new roll is among all the slots, so it can find the same one again.
   return {
-    slot:
-      selectSlotFromLocation(slots, diceRoller, nonExplosiveAvailable) ??
-      firstSlot,
+    slot: selectSlotFromLocation(slots, diceRoller, isCriticalSlotAvailable),
     edgePointsRemaining: edgeResolution.edgePointsRemaining,
   };
 }

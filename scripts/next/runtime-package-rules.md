@@ -4,7 +4,7 @@ The hydration script owns additions to Next's standalone image. Next owns its
 framework deployment. The custom `server.js` also loads the repository's
 TypeScript server modules. In a standalone image it loads them from two
 CommonJS bundles that hydration writes to `server-runtime/`; the entries and
-file names come from `packages/play/src/lib/server/serverRuntimeBundles.js`. Without those
+file names come from `packages/server/src/lib/server/serverRuntimeBundles.js`. Without those
 bundles, as under `npm run dev`, it compiles the same sources at start through
 `tsx/cjs`. The bundles keep every package external, so the server's CommonJS
 package requirements come from this package discovery either way and must not
@@ -28,10 +28,8 @@ sources use this preflight, including the copied runtime loader scope.
 All source, identity and destination preflights still finish before image writes.
 The hydration owner removes each validated destination before calling
 `copy-directory.mjs`. Physical trees copy every file with at most eight I/O
-workers into the fresh target, preserving file permissions. Directories use
-default creation permissions (0777 masked by the caller's umask), matching
-Node 22's no-filter `fs.cpSync` path rather than preserving source directory
-modes. The copier waits for all in-flight work before returning a failure.
+workers into the fresh target, preserving the permissions of files and
+directories. The copier waits for all in-flight work before returning a failure.
 Trees containing links or special entries use the original `fs.cpSync` behavior.
 
 The hydration owner preflights every destination and source/target identity

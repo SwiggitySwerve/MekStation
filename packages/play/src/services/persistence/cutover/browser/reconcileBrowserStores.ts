@@ -183,7 +183,7 @@ export function compareBrowserSnapshots(
 }
 
 /** Specs that accept exactly what the snapshot recorded. */
-export function specsFromSnapshot(
+function specsFromSnapshot(
   snapshot: IBrowserStoreSnapshot,
 ): readonly IDatabaseSpec[] {
   return snapshot.databases.map((db) => ({

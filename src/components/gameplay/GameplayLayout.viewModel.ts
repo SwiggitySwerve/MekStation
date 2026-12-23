@@ -9,7 +9,7 @@ import {
   unitStateToToken,
   type IFogProjection,
   type IUnitStateToTokenFlags,
-} from '@/lib/gameplay/unitStateToToken';
+} from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import {
@@ -18,12 +18,9 @@ import {
   type IViewerVisibility,
 } from '@/utils/gameplay/viewerVisibility';
 
-export { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
+export { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
 
-export {
-  buildUnitInfoLookup,
-  isUnitHiddenFromViewer,
-} from '@/utils/gameplay/viewerVisibility';
+export { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
 

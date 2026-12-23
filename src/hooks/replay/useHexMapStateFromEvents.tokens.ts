@@ -14,7 +14,7 @@ import type {
   ChassisArchetype,
 } from '@/types/gameplay/UnitSpriteTypes';
 
-import { mechWeightClass } from '@/lib/gameplay/unitStateToToken';
+import { mechWeightClass } from '@/lib/battle-session/unitStateToToken';
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -227,5 +227,3 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
     }
   }
 }
-
-export { applyComponentDestroyedToPips } from './useHexMapStateFromEvents.pips';

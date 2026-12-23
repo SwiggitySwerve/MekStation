@@ -1,6 +1,6 @@
 ﻿import { v4 as uuidv4 } from 'uuid';
 
-import { stampReplayBvTotal } from '@/replay-library/eventMetadata';
+import { stampReplayBvTotal } from '@/lib/replay-library/eventMetadata';
 import {
   GameEventType,
   GamePhase,
@@ -349,11 +349,7 @@ export function canAdvancePhase(session: IGameSession): boolean {
   return true;
 }
 
-export {
-  roll2d6,
-  rollInitiative,
-  type IInitiativeRollOptions,
-} from './turnSequence';
+export { roll2d6, rollInitiative } from './turnSequence';
 import { torsoResetEvents } from './gameSessionTorsoTwist';
 
 export function lockMovement(

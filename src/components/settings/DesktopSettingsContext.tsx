@@ -13,7 +13,6 @@
 import dynamic from 'next/dynamic';
 import React, {
   createContext,
-  useContext,
   useState,
   useEffect,
   useCallback,
@@ -100,23 +99,4 @@ export function DesktopSettingsProvider({
       <DesktopSettingsDialog isOpen={isSettingsOpen} onClose={closeSettings} />
     </DesktopSettingsContext.Provider>
   );
-}
-
-/**
- * Hook to access desktop settings dialog controls
- */
-export function useDesktopSettingsDialog(): DesktopSettingsContextType {
-  const context = useContext(DesktopSettingsContext);
-
-  if (!context) {
-    // Return a safe fallback for non-provider usage
-    return {
-      isSettingsOpen: false,
-      openSettings: () => {},
-      closeSettings: () => {},
-      isDesktop: false,
-    };
-  }
-
-  return context;
 }

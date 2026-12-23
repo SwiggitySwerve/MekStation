@@ -4,7 +4,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import {
   Facing,

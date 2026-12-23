@@ -2,8 +2,7 @@
  * The P2P peer-drop detector (umbrella 19.2, finding #63).
  *
  * `deriveLocalMatchStatusFromAwareness` has existed since the P2P work
- * landed, and its only caller was `useSyncRoom` - a hook nothing mounts.
- * So a peer vanishing MID-MATCH set no status at all, and the only
+ * landed, but no screen mounted a caller. So a peer vanishing MID-MATCH set no status at all, and the only
  * writer that ever ran was the reconnect timeout, which fires on a cold
  * reload into a match. A gate over that alone would be decorative.
  *
@@ -18,7 +17,6 @@ import type { IGameSessionAwarenessState } from '@/lib/p2p/gameSessionRoles';
 import { useP2PPeerPresence } from '@/hooks/useP2PPeerPresence';
 import * as sessionRoles from '@/lib/p2p/gameSessionRoles';
 import * as syncProvider from '@/lib/p2p/SyncProvider';
-import { useSyncRoom } from '@/lib/p2p/useSyncRoom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 
 let mockSyncRoom: {
@@ -171,28 +169,6 @@ describe('useP2PPeerPresence', () => {
       tick(1000);
       expect(useGameplayStore.getState()).toBe(aborted);
     }
-    unmount();
-  });
-
-  it('keeps abort through the exported sync-room awareness polling path', () => {
-    mockSyncRoom = { roomCode: 'ROOM01', webrtcProvider: { awareness: {} } };
-    let peers = [HOST, GUEST];
-    jest
-      .mocked(sessionRoles.getGameSessionAwarenessStates)
-      .mockImplementation(() => peers);
-    jest.mocked(syncProvider.getConnectedPeerCount).mockReturnValue(1);
-    const { unmount } = renderHook(() => useSyncRoom());
-    act(() =>
-      useGameplayStore
-        .getState()
-        .setLocalMatchStatus('aborted', { nowMs: 9_000 }),
-    );
-    peers = [GUEST];
-    tick(1000);
-    expect(useGameplayStore.getState().localMatchStatus).toBe('aborted');
-    peers = [HOST, GUEST];
-    tick(1000);
-    expect(useGameplayStore.getState().localMatchStatus).toBe('aborted');
     unmount();
   });
 

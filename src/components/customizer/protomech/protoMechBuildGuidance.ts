@@ -5,7 +5,7 @@
  * and placement rules, and the single-unit weight assessment).
  */
 
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -44,7 +44,7 @@ export type ProtoMechGuidanceInput = Pick<
 >;
 
 /** Controls in the ProtoMech tabs (`PROTOMECH_TABS`). */
-export const PROTO_FIELDS = {
+const PROTO_FIELDS = {
   tonnage: {
     tabId: 'structure',
     tabLabel: 'Structure',

@@ -29,7 +29,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
@@ -57,7 +57,6 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
-import { auditRangedAttackCalculation } from '@/utils/gameplay/toHit/calculationAudit';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
@@ -506,12 +505,6 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
               (m) => m.name === 'Partial Cover' || m.name === 'Hull-Down',
             ),
           ).toBe(false);
-
-          const audit = auditRangedAttackCalculation({
-            projection: committedProjection,
-            declared,
-          });
-          expect(audit.summary.findings).toBe(0);
         }
       },
     );
@@ -677,12 +670,6 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
       expect(declared.modifiers.some((m) => m.name === 'Partial Cover')).toBe(
         false,
       );
-
-      const audit = auditRangedAttackCalculation({
-        projection: uiProjection,
-        declared,
-      });
-      expect(audit.summary.findings).toBe(0);
     });
   });
 
@@ -816,12 +803,6 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
           expect.objectContaining({ name: 'Gunnery Specialist', value: 1 }),
         ]),
       );
-
-      const audit = auditRangedAttackCalculation({
-        projection: mixedProjection,
-        declared: mixedDeclared,
-      });
-      expect(audit.summary.findings).toBe(0);
     });
   });
 });

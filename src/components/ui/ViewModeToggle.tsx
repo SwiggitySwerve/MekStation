@@ -138,5 +138,3 @@ export function ViewModeToggle({
     </div>
   );
 }
-
-export default ViewModeToggle;

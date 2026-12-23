@@ -29,6 +29,7 @@ import {
   createPilotHitEvent,
   createTransferDamageEvent,
 } from './gameEvents';
+import { appendNeuralFeedbackEvents } from './gameSessionAttackResolution.neuralFeedback';
 import {
   appendUnitDestroyedEvent,
   buildDamageStateFromUnit,
@@ -200,6 +201,13 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
     criticalEvents,
     targetId: unitId,
     d6Roller,
+    phase,
+  });
+  currentSession = appendNeuralFeedbackEvents({
+    session: currentSession,
+    damageResult,
+    turn,
+    targetId: unitId,
     phase,
   });
 

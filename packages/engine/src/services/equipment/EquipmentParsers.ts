@@ -143,14 +143,12 @@ export function parseMiscEquipmentCategory(
     : MiscEquipmentCategory.UNKNOWN;
 }
 
-export function parseUnitType(value: string): UnitType | undefined {
+function parseUnitType(value: string): UnitType | undefined {
   const normalized = value.toUpperCase().replace(/-/g, '_').replace(/ /g, '_');
   return unitTypeMap[normalized];
 }
 
-export function parseBehaviorFlag(
-  value: string,
-): EquipmentBehaviorFlag | undefined {
+function parseBehaviorFlag(value: string): EquipmentBehaviorFlag | undefined {
   const normalized = value.toUpperCase().replace(/-/g, '_');
   const flagValues = Object.values(EquipmentBehaviorFlag);
   if (flagValues.includes(normalized as EquipmentBehaviorFlag)) {

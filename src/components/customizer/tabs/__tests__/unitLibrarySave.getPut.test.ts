@@ -9,12 +9,10 @@ import { join } from 'node:path';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentNameMapper } from '@/services/equipment/EquipmentNameMapper';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { findEra } from '@/services/units/EnumParserRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
 import {
   clearAllStores,
   createUnitFromFullState,
@@ -24,6 +22,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { Era } from '@/types/temporal/Era';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 import { serializeCustomLibraryState } from '../unitLibrarySave';
@@ -253,7 +252,7 @@ describe('an unedited save keeps installed movement equipment', () => {
       })
       .sort();
 
-  const tsmId = () => getEquipmentNameMapper().mapName(TSM_TOKEN).equipmentId;
+  const tsmId = () => 'tsm';
 
   /** The editor's view of one Triple Strength Myomer system. */
   const tsm = (state: State) => ({

@@ -439,5 +439,3 @@ export function TacticalActionDock({
     </div>
   );
 }
-
-export default TacticalActionDock;

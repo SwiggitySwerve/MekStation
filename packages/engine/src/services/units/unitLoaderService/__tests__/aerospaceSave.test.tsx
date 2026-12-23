@@ -24,10 +24,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import {
-  aerospaceEngineRatingForDesign,
-  createDefaultAerospaceState,
-} from '@/stores/aerospaceState';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import {
   AerospaceStoreContext,
@@ -46,6 +42,10 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import {
+  aerospaceEngineRatingForDesign,
+  createDefaultAerospaceState,
+} from '@/unit-editor/aerospaceState';
 import {
   getEditorSaveEra,
   serializeCustomAerospaceState,

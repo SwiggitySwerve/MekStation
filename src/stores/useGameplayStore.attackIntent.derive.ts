@@ -45,10 +45,6 @@ import {
   weaponAttackGeometry,
   type IWeaponRangeEndpoint,
 } from '@/utils/gameplay/weaponAttackDistance';
-export {
-  SAME_HEX_ATTACK_DETAILS,
-  ZERO_RANGE_ATTACK_DETAILS,
-} from '@/utils/gameplay/weaponAttackDistance';
 import {
   attackerArcContextFromUnitState,
   resolveAttackerTorsoFacing,

@@ -10,19 +10,17 @@
  * admits the closed id-free safe_reason_code set.
  */
 
-export const ACTION_AUDIT_ACTOR_ROLES = ['gm', 'player'] as const;
+const ACTION_AUDIT_ACTOR_ROLES = ['gm', 'player'] as const;
 export type ActionAuditActorRole = (typeof ACTION_AUDIT_ACTOR_ROLES)[number];
 
-export const ACTION_AUDIT_INSERT_STATES = [
+const ACTION_AUDIT_INSERT_STATES = [
   'accepted',
   'rejected',
   'vetoed',
   'timed-out',
 ] as const;
-export type ActionAuditInsertState =
-  (typeof ACTION_AUDIT_INSERT_STATES)[number];
 
-export const ACTION_AUDIT_LIFECYCLE_STATES = [
+const ACTION_AUDIT_LIFECYCLE_STATES = [
   ...ACTION_AUDIT_INSERT_STATES,
   'published',
 ] as const;
@@ -33,7 +31,7 @@ export type ActionAuditLifecycleState =
  * Closed id-free reason codes. Keep in lockstep with the v11 SQL CHECK.
  * Rejected codes match PR 3 gate refusals plus a generic command reject.
  */
-export const ACTION_AUDIT_SAFE_REASON_CODES = [
+const ACTION_AUDIT_SAFE_REASON_CODES = [
   'invalid-request',
   'no-viewer',
   'scope-escalation',

@@ -54,7 +54,7 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     line: 'const result = await customUnitApiService.save(overwriteId, unitData);',
   },
   'retired-mtf-importer': {
-    file: 'packages/engine/src/services/conversion/index.ts',
+    file: 'packages/engine/src/services/conversion/MTFParserService.ts',
     line: "export { MTFImportService } from './MTFImportService';",
   },
   'pause-frames-transport-only': {
@@ -75,21 +75,21 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     line: 'const small = unit.tonnage <= 5;',
   },
   'vehicle-crew-formula': {
-    file: 'packages/engine/src/stores/vehicleCrewDerivation.ts',
+    file: 'packages/engine/src/unit-editor/vehicleCrewDerivation.ts',
     line: 'const crew = Math.ceil(state.tonnage / 15);',
   },
   'aerospace-weight-class-owner': {
-    file: 'packages/engine/src/stores/aerospaceState.ts',
+    file: 'packages/engine/src/unit-editor/aerospaceState.ts',
     // The store copy this rule retired (Mek-like 19/39/69 bands with Assault).
     line: 'function getAerospaceWeightClass(tonnage: number): WeightClass {',
   },
   'vehicle-weight-class-owner': {
-    file: 'packages/engine/src/stores/vehicleState.ts',
+    file: 'packages/engine/src/unit-editor/vehicleState.ts',
     // The store copy this rule retired (≤19 Light / ≤39 Medium bands).
     line: 'function getVehicleWeightClass(tonnage: number): WeightClass {',
   },
   'vehicle-weight-class-bands': {
-    file: 'packages/engine/src/stores/vehicleState.ts',
+    file: 'packages/engine/src/unit-editor/vehicleState.ts',
     // A renamed copy of the owner's bands (review r1 probe P1).
     line: 'if (tonnage <= 39) return WeightClass.LIGHT;',
   },
@@ -156,7 +156,7 @@ describe('check-domain-ownership', () => {
   it.each([
     [
       'renamed function',
-      'packages/engine/src/stores/vehicleState.ts',
+      'packages/engine/src/unit-editor/vehicleState.ts',
       [
         'export function vehicleClassForTonnage(tonnage: number): string {',
         "  if (tonnage <= 39) return 'Light';",
@@ -173,7 +173,7 @@ describe('check-domain-ownership', () => {
     ],
     [
       'arrow function',
-      'packages/engine/src/stores/vehicleState.ts',
+      'packages/engine/src/unit-editor/vehicleState.ts',
       [
         "export const getVehicleWeightClass = (t: number) => t <= 39 ? 'Light' : t <= 59 ? 'Medium' : t <= 79 ? 'Heavy' : 'Assault';",
       ],
@@ -181,7 +181,7 @@ describe('check-domain-ownership', () => {
     ],
     [
       'arrow alias without bands',
-      'packages/engine/src/stores/vehicleState.ts',
+      'packages/engine/src/unit-editor/vehicleState.ts',
       ['export const getVehicleWeightClass = classify;'],
       ['vehicle-weight-class-owner'],
     ],
@@ -209,13 +209,13 @@ describe('check-domain-ownership', () => {
     ],
     [
       'short tonnage name',
-      'packages/engine/src/stores/vehicleState.ts',
+      'packages/engine/src/unit-editor/vehicleState.ts',
       ["const light = t <= 39 ? 'Light' : null;"],
       ['vehicle-weight-class-bands'],
     ],
     [
       'property and suffixed tonnage names',
-      'packages/engine/src/stores/vehicleState.ts',
+      'packages/engine/src/unit-editor/vehicleState.ts',
       [
         "if (unit.tonnage <= 59) return 'Medium';",
         "if (maxTonnage <= 79) return 'Heavy';",
@@ -765,7 +765,7 @@ describe('gameplay-view-model-boundary', () => {
       "import { useGameplayStore } from '@/stores/useGameplayStore';",
       "import { projectX } from '@/utils/gameplay/tacticalMapProjection';",
       "import { hexDistance } from '@/utils/gameplay/hexMath';",
-      "import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';",
+      "import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';",
       "import { Sibling } from './Sibling';",
     ].join('\n');
     expect(boundaryHits({ [view]: source })).toEqual([]);

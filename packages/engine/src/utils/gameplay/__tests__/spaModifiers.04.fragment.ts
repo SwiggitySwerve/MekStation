@@ -30,7 +30,6 @@ import {
   getEffectiveWounds,
   getIronManModifier,
   getHotDogHeatTargetNumberModifier,
-  getCoolUnderFireHeatReduction,
   getSomeLikeItHotHeatPenaltyReduction,
   createEdgeState,
   canUseEdge,
@@ -169,10 +168,6 @@ describe('spaModifiers', () => {
   });
 
   describe('Sharpshooter', () => {
-    it('returns -1 bonus for canonical Marksman', () => {
-      expect(getSharpshooterBonus(['marksman'])).toBe(-1);
-    });
-
     it('returns -1 bonus', () => {
       expect(getSharpshooterBonus(['sharpshooter'])).toBe(-1);
     });

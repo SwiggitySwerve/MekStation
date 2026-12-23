@@ -1,5 +1,4 @@
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -7,6 +6,7 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   computeFlankMP,
   validateVehicleEngine,

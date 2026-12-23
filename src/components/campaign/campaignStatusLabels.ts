@@ -36,9 +36,7 @@ export const REPAIR_KIND_LABEL: Readonly<Record<RepairTicketKind, string>> = {
  * Compact kind badges in the post-battle repair preview. Deliberately
  * different copy from `REPAIR_KIND_LABEL` ("Ammo", "Heat recovery").
  */
-export const REPAIR_KIND_SHORT_LABEL: Readonly<
-  Record<RepairTicketKind, string>
-> = {
+const REPAIR_KIND_SHORT_LABEL: Readonly<Record<RepairTicketKind, string>> = {
   armor: 'Armor',
   structure: 'Structure',
   component: 'Component',
@@ -46,14 +44,13 @@ export const REPAIR_KIND_SHORT_LABEL: Readonly<
   'heat-recovery': 'Heat recovery',
 };
 
-export const REPAIR_STATUS_LABEL: Readonly<Record<RepairTicketStatus, string>> =
-  {
-    queued: 'Queued',
-    'in-progress': 'In Progress',
-    'parts-needed': 'Parts Needed',
-    completed: 'Completed',
-    cancelled: 'Cancelled',
-  };
+const REPAIR_STATUS_LABEL: Readonly<Record<RepairTicketStatus, string>> = {
+  queued: 'Queued',
+  'in-progress': 'In Progress',
+  'parts-needed': 'Parts Needed',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
 
 /** Unknown saved values fall back to the raw value. */
 export function pilotStatusDisplayLabel(status: CampaignPilotStatus): string {

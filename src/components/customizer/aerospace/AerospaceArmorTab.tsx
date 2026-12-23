@@ -7,7 +7,6 @@
 
 import React, { useCallback, useId, useMemo } from 'react';
 
-import { getTotalAerospaceArmor } from '@/stores/aerospaceState';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import {
   ArmorTypeEnum,
@@ -15,6 +14,7 @@ import {
 } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+import { getTotalAerospaceArmor } from '@/unit-editor/aerospaceState';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import {
   fighterArmor,
@@ -385,5 +385,3 @@ export function AerospaceArmorTab({
     </div>
   );
 }
-
-export default AerospaceArmorTab;

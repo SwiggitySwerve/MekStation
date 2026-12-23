@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { IComponentSelections } from '@/stores/useMultiUnitStore.types';
+import type { IComponentSelections } from '@/unit-editor/multiUnitTabs';
 import type { MechWeightBreakdown } from '@/utils/construction/constructionRules/tonnage';
 import type { EditorWeightSelections } from '@/utils/construction/editorMechWeight';
 

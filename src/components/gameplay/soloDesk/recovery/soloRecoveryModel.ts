@@ -12,7 +12,7 @@ import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import { pilotNameFor } from '../deployment/soloDeploymentModel';
 
-export const RECOVERY_KIND_LABEL: Readonly<
+const RECOVERY_KIND_LABEL: Readonly<
   Record<ISoloRecoveryQuote['kind'], string>
 > = Object.freeze({
   repair: 'Repairs',

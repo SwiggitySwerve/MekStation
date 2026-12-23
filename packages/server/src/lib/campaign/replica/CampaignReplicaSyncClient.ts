@@ -234,8 +234,7 @@ export class CampaignReplicaSyncClient {
         // over the event union, and a JSON round-trip cannot carry that
         // discriminant through. One narrow cast at the validated
         // boundary, rather than loosening the store's type for everyone.
-        items:
-          delivery.items as unknown as readonly ICampaignGrantDeliveryItem[],
+        items: delivery.items as readonly ICampaignGrantDeliveryItem[],
       },
     );
     if (!this.isCurrentSocket(socket, generation)) return;

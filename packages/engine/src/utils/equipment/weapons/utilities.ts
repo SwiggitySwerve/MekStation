@@ -13,13 +13,12 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
  */
 import { TechBase } from '@/types/enums/TechBase';
 import { IWeapon, WeaponCategory } from '@/types/equipment/weapons/interfaces';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 /**
  * Get all standard weapons (excluding artillery and capital weapons)
  * Uses JSON-loaded data from EquipmentLoaderService
  */
-export function getAllStandardWeapons(): IWeapon[] {
+function getAllStandardWeapons(): IWeapon[] {
   const loader = getEquipmentLoader();
   if (loader.getIsLoaded()) {
     return loader
@@ -59,18 +58,4 @@ export function getWeaponsByCategory(category: WeaponCategory): IWeapon[] {
  */
 export function getWeaponsByTechBase(techBase: TechBase): IWeapon[] {
   return getAllStandardWeapons().filter((w) => w.techBase === techBase);
-}
-
-/**
- * Get weapons by sub-type
- */
-export function getWeaponsBySubType(subType: string): IWeapon[] {
-  return getAllStandardWeapons().filter((w) => w.subType === subType);
-}
-
-/**
- * Get weapons available by year
- */
-export function getWeaponsAvailableByYear(year: number): IWeapon[] {
-  return getAllStandardWeapons().filter((w) => isAvailableInYear(w, year));
 }

@@ -20,7 +20,6 @@ import {
   createAndRegisterUnit,
   duplicateUnit,
 } from '@/stores/unitStoreRegistry';
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
 import {
   useTabManagerStore,
   UNIT_TEMPLATES,
@@ -36,6 +35,7 @@ import {
   TechBaseComponent,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
 
 import {
   setupMockLocalStorage,

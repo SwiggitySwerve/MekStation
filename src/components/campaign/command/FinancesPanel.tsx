@@ -14,13 +14,14 @@
 
 import React, { useState } from 'react';
 
-import type { IDailyCostProjection } from '@/stores/campaign/campaignCommandSelectors';
+import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelectors';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { Badge, Card } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
+import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { CommandEmpty } from './CommandStates';
@@ -114,7 +115,8 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
               {tx.description}
             </p>
             <p className="text-text-theme-secondary mt-0.5 text-xs">
-              {formatCampaignDate(new Date(tx.date))} · {tx.type}
+              {formatCampaignDate(new Date(tx.date))} ·{' '}
+              {displayTransactionType(tx.type)}
             </p>
           </div>
           <span className="text-text-theme-primary font-mono text-sm">
@@ -180,6 +182,8 @@ function OutstandingLoans({
 // =============================================================================
 
 interface TakeLoanFormProps {
+  /** The interest rate, in percent, the form starts with. */
+  readonly defaultRate: number;
   /** Take-loan callback — invoked with principal, rate, and term. */
   readonly onTakeLoan: (params: {
     principal: number;
@@ -196,11 +200,12 @@ interface TakeLoanFormProps {
  * the loan record uses (design D4).
  */
 function TakeLoanForm({
+  defaultRate,
   onTakeLoan,
   isSubmitting,
 }: TakeLoanFormProps): React.ReactElement {
   const [principal, setPrincipal] = useState('1000000');
-  const [interestPercent, setInterestPercent] = useState('10');
+  const [interestPercent, setInterestPercent] = useState(String(defaultRate));
   const [termDays, setTermDays] = useState('365');
 
   const principalNum = Number(principal) || 0;
@@ -307,6 +312,8 @@ export interface FinancesPanelProps {
   readonly dailyCost: IDailyCostProjection;
   /** The campaign's active loans. */
   readonly activeLoans: readonly ICampaignLoan[];
+  /** Interest rate, in percent, a new loan starts with; null when loans are off. */
+  readonly loanRate: number | null;
   /** Take-loan callback. */
   readonly onTakeLoan: (params: {
     principal: number;
@@ -326,6 +333,7 @@ export function FinancesPanel({
   transactions,
   dailyCost,
   activeLoans,
+  loanRate,
   onTakeLoan,
   isTakingLoan = false,
 }: FinancesPanelProps): React.ReactElement {
@@ -347,11 +355,15 @@ export function FinancesPanel({
         <OutstandingLoans loans={activeLoans} />
       </section>
 
-      <section>
-        <TakeLoanForm onTakeLoan={onTakeLoan} isSubmitting={isTakingLoan} />
-      </section>
+      {loanRate === null ? null : (
+        <section>
+          <TakeLoanForm
+            defaultRate={loanRate}
+            onTakeLoan={onTakeLoan}
+            isSubmitting={isTakingLoan}
+          />
+        </section>
+      )}
     </div>
   );
 }
-
-export default FinancesPanel;

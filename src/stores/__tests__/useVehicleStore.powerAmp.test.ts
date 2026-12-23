@@ -4,16 +4,16 @@
 
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { derivePowerAmpWeightLogic } from '@/stores/useVehicleStore.actions';
-import {
-  createDefaultVehicleState,
-  type VehicleStore,
-} from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { derivePowerAmpWeightLogic } from '@/unit-editor/vehicleActions';
+import {
+  createDefaultVehicleState,
+  type VehicleStore,
+} from '@/unit-editor/vehicleState';
 
 function energyItem(
   id: string,

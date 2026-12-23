@@ -31,7 +31,7 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { vehicleTurretFacings } from '@/lib/gameplay/unitStateToToken';
+import { vehicleTurretFacings } from '@/lib/battle-session/unitStateToToken';
 import {
   GameEventType,
   GameSide,

@@ -15,7 +15,6 @@ import { isSupportBarRating } from '@/types/construction/SupportArmorCodes';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import blkArmorCodes from '@/types/formats/blk-armor-codes.json';
 
 import { formatTechType } from './BlkExportServiceCore.formatters';
 import { tag, writeLicenseHeader } from './BlkExportServiceCore.writers';
@@ -149,29 +148,6 @@ export function writeBlkCommonHeader(
     lines.push(tag('role', identity.role || 'Undefined'));
   }
   lines.push('');
-}
-
-/**
- * Look up a BLK `armor_type` integer code from the single-owner
- * `blk-armor-codes.json` table (`EquipmentType.java:84-136`).
- */
-export function findBlkArmorCodeByTag(
-  armorTag: string,
-  preferredRange?: readonly [number, number],
-): number | undefined {
-  const entries = Object.entries(blkArmorCodes).filter(
-    ([, tagName]) => tagName === armorTag,
-  );
-  if (entries.length === 0) return undefined;
-  if (preferredRange) {
-    const [min, max] = preferredRange;
-    const match = entries.find(([code]) => {
-      const n = Number(code);
-      return n >= min && n <= max;
-    });
-    if (match) return Number(match[0]);
-  }
-  return Number(entries[0][0]);
 }
 
 /**

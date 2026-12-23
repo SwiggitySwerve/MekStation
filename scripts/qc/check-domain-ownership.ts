@@ -246,6 +246,7 @@ export const RULES: readonly IOwnershipRule[] = [
       'packages/engine/src/utils/construction/aerospace/',
       'src/services/units/',
       'src/stores/',
+      'packages/engine/src/unit-editor/',
       'src/components/customizer/vehicle/',
     ],
     pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
@@ -310,7 +311,7 @@ export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
   {
     id: 'gameplay-view-model-boundary',
-    why: 'Gameplay views render the view-model (packages/engine/src/types/**, src/stores/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
+    why: 'Gameplay views render the view-model (packages/engine/src/types/**, src/stores/**, packages/engine/src/unit-editor/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
     scope: ['src/components/gameplay/'],
     forbidden: [
       'packages/engine/src/engine',
@@ -319,10 +320,10 @@ export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
       'packages/engine/src/utils/gameplay/gameState',
       'packages/engine/src/utils/gameplay/gameEvents',
       'packages/engine/src/utils/gameplay/gamePhaseTransitions',
-      'packages/engine/src/lib/combat/combatResolution',
+      'src/lib/combat/combatResolution',
       'src/lib/combat/acar',
-      'packages/engine/src/lib/combat/baCombat',
-      'packages/engine/src/lib/combat/outcome/combatOutcome',
+      'packages/engine/src/utils/gameplay/battlearmor/baCombat',
+      'packages/engine/src/lib/battle-session/outcome/combatOutcome',
     ],
     exceptions: GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
   },

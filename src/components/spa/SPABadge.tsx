@@ -2,7 +2,7 @@
  * SPABadge — single SPA pill rendered on the pilot mech card, the pilot
  * detail page, and any other surface that lists a pilot's owned SPAs.
  *
- * The badge resolves the canonical SPA via `getSPADefinition()` so callers
+ * The badge resolves the owned SPA via `getOwnedSPADefinition()` so callers
  * only need to pass the `spaId`. When the id can't be resolved (legacy
  * alias drift) the badge renders nothing — keeping the unit card clean
  * rather than surfacing data-quality issues to the player.
@@ -24,7 +24,7 @@ import {
   SPA_CATEGORY_COLORS,
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
-import { getSPADefinition } from '@/lib/spa';
+import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 
 import { formatDesignation } from './formatDesignation';
 import { SPATooltip } from './SPATooltip';
@@ -36,7 +36,7 @@ import { SPATooltip } from './SPATooltip';
 export type SPABadgeVariant = 'compact' | 'expanded';
 
 export interface SPABadgeProps {
-  /** Canonical (or legacy) SPA id; resolved via `getSPADefinition`. */
+  /** Stored SPA id; resolved via `getOwnedSPADefinition`. */
   spaId: string;
   /** Optional typed designation captured at purchase. */
   designation?: ISPADesignation | null;
@@ -70,12 +70,13 @@ export function SPABadge({
   // Resolve once per render. The catalog is a frozen map so the lookup
   // is O(1); memoising guards against deep prop trees re-running the
   // function unnecessarily.
-  const spa = useMemo(() => getSPADefinition(spaId), [spaId]);
+  const spa = useMemo(() => getOwnedSPADefinition(spaId), [spaId]);
   if (!spa) return null;
 
   const colorSlug = SPA_CATEGORY_COLORS[spa.category] ?? 'slate';
   const categoryLabel = SPA_CATEGORY_LABELS[spa.category] ?? spa.category;
   const designationLabel = formatDesignation(designation);
+  const noEffect = spaNoEffect(spaId);
 
   // Compose the pill body. The category accent dot uses the same Tailwind
   // color slug as the SPAPicker for visual continuity.
@@ -94,6 +95,7 @@ export function SPABadge({
       {designationLabel && (
         <span className="text-text-theme-secondary">({designationLabel})</span>
       )}
+      {noEffect && <span className="text-amber-300">· {noEffect.mark}</span>}
       {xpSpent !== undefined && variant === 'expanded' && (
         <span className="text-text-theme-muted ml-1 tabular-nums">
           {xpSpent >= 0 ? `${xpSpent} XP` : `+${-xpSpent} XP`}
@@ -119,6 +121,9 @@ export function SPABadge({
       <p className="text-text-theme-secondary mb-2 leading-snug">
         {spa.description}
       </p>
+      {noEffect && (
+        <p className="mb-2 leading-snug text-amber-300">{noEffect.note}</p>
+      )}
       <p className="text-text-theme-muted text-[10px] tracking-wide uppercase">
         Source: {spa.source}
         {xpSpent !== undefined && (
@@ -133,5 +138,3 @@ export function SPABadge({
 
   return <SPATooltip content={tooltipBody}>{pill}</SPATooltip>;
 }
-
-export default SPABadge;

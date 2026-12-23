@@ -1,3 +1,4 @@
+import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 import type { IPilotOperationResult } from '@/services/pilots/PilotRepository';
 import type {
   IPilot,
@@ -27,13 +28,25 @@ export interface IPilotService {
   getPilot(id: string): IPilot | null;
   listPilots(): readonly IPilot[];
   listActivePilots(): readonly IPilot[];
-  improveGunnery(pilotId: string): IPilotOperationResult;
-  improvePiloting(pilotId: string): IPilotOperationResult;
-  canImproveGunnery(pilot: IPilot): {
+  improveGunnery(
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ): IPilotOperationResult;
+  improvePiloting(
+    pilotId: string,
+    terms?: CampaignSkillTerms,
+  ): IPilotOperationResult;
+  canImproveGunnery(
+    pilot: IPilot,
+    terms?: CampaignSkillTerms,
+  ): {
     canImprove: boolean;
     cost: number | null;
   };
-  canImprovePiloting(pilot: IPilot): {
+  canImprovePiloting(
+    pilot: IPilot,
+    terms?: CampaignSkillTerms,
+  ): {
     canImprove: boolean;
     cost: number | null;
   };

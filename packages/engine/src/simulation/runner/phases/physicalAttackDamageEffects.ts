@@ -109,6 +109,7 @@ function applyTargetPhysicalDamage(
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
     firstHitLocation: options.result.hitLocation,
+    firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
   });
   return applyLancePierce({ ...options, state });
@@ -220,6 +221,7 @@ function applyMissSelfDamage(
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,
     firstHitLocation: options.result.hitLocation,
+    firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
   });
 }

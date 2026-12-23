@@ -2,7 +2,7 @@
  */
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 
-import { abbreviateBattleWeapon } from '@/utils/equipmentNameAbbreviations';
+import { abbreviateBattleWeapon } from '@/utils/equipment/equipmentNameAbbreviations';
 
 import type { IDemoPlayback, IDemoScenario, IDemoStep } from './types';
 

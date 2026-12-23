@@ -2,7 +2,7 @@
  * Skill / wound / ability action helpers for `usePilotStore`.
  *
  * Covers the five "mutate-by-effect" endpoints (improveGunnery,
- * improvePiloting, applyWound, healWounds, purchaseAbility) plus the
+ * improvePiloting, applyWound, healWounds) plus the
  * SPA-specific purchase / remove pair. Each function takes the same
  * `(set, get)` pair as the api slice so consumers can compose them as
  * thin pass-throughs.
@@ -10,8 +10,14 @@
  * Mutations succeed only after their subsequent list reload succeeds.
  */
 
+import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
+
 import { canTransitionPilotStatus } from '@/services/pilots/pilotStatus';
-import { IPilotAbilityDesignation, PilotStatus } from '@/types/pilot';
+import {
+  type IPilotAbilityDesignation,
+  type IPilotSkills,
+  PilotStatus,
+} from '@/types/pilot';
 
 import type {
   PilotGetFn,
@@ -57,29 +63,27 @@ async function postWithSuccess(
   }
 }
 
-export function improveGunneryLogic(
+/**
+ * Spend experience on one step of a skill. `terms` are those of the campaign
+ * the pilot serves in; without them the general price applies.
+ */
+export function improveSkillLogic(
+  skill: keyof IPilotSkills,
   pilotId: string,
+  terms: CampaignSkillTerms | undefined,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
   return postWithSuccess(
-    `/api/pilots/${pilotId}/improve-gunnery`,
-    { method: 'POST' },
-    'Failed to improve gunnery',
-    set,
-    get,
-  );
-}
-
-export function improvePilotingLogic(
-  pilotId: string,
-  set: PilotSetFn,
-  get: PilotGetFn,
-): Promise<boolean> {
-  return postWithSuccess(
-    `/api/pilots/${pilotId}/improve-piloting`,
-    { method: 'POST' },
-    'Failed to improve piloting',
+    `/api/pilots/${pilotId}/improve-${skill}`,
+    terms
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ campaign: terms }),
+        }
+      : { method: 'POST' },
+    `Failed to improve ${skill}`,
     set,
     get,
   );
@@ -159,26 +163,6 @@ export async function healWoundsLogic(
     set({ error: message });
     return false;
   }
-}
-
-export function purchaseAbilityLogic(
-  pilotId: string,
-  abilityId: string,
-  _xpCost: number,
-  set: PilotSetFn,
-  get: PilotGetFn,
-): Promise<boolean> {
-  return postWithSuccess(
-    `/api/pilots/${pilotId}/purchase-ability`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ abilityId }),
-    },
-    'Failed to purchase ability',
-    set,
-    get,
-  );
 }
 
 export function purchaseSPALogic(

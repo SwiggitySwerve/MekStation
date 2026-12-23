@@ -52,7 +52,7 @@ function asNumber(value: unknown): number | undefined {
 }
 
 /** `'medium-laser'` -> `'Medium Laser'` readable fallback for unknown ids. */
-export function humanizeEquipmentId(id: string): string {
+function humanizeEquipmentId(id: string): string {
   return id
     .split(/[-_\s]+/)
     .filter(Boolean)

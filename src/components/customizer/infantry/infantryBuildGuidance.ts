@@ -4,10 +4,10 @@
  * armor-kit check is the one the Specialization tab already shows.
  */
 
-import type { InfantryState } from '@/stores/infantryState';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
-import { calculatePlatoonStrength } from '@/stores/infantryState';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
+import { calculatePlatoonStrength } from '@/unit-editor/infantryState';
 import {
   validateAntiMechTraining,
   validateFieldGuns,
@@ -46,7 +46,7 @@ const field = (
 });
 
 /** Controls in the infantry tabs (`INFANTRY_TABS`). */
-export const INFANTRY_FIELDS = {
+const INFANTRY_FIELDS = {
   motive: field('platoon', 'Platoon', 'Motive Type', 'inf-motive'),
   squads: field('platoon', 'Platoon', 'Squads', 'inf-squads'),
   troopersPerSquad: field(

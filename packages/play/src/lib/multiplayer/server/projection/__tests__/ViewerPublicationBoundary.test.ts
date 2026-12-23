@@ -12,6 +12,7 @@ import type { IGameEvent, IGameState, IGameUnit } from '@/types/gameplay';
 import type { IEventMessage, IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '@/lib/battle-session/sealedChoices';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import {
   ServerMatchHost,
@@ -34,19 +35,20 @@ import { MatchSeatMembershipSource } from '../../authorization/MatchSeatMembersh
 import { streamReplay } from '../../reconnection/replayStream';
 import {
   MATCH_WIRE_PROJECTOR_VERSION,
-  MATCH_WIRE_PUBLICATION_BOUNDARY,
-  MATCH_WIRE_SEALED_DECLARATION_TYPES,
   MATCH_WIRE_V2_DECISIONS,
-  ViewerPublicationBoundary,
-  createMatchWireSealedChoiceAudienceContext,
   listedMatchWireEventTypes,
-} from '../index';
+} from '../MatchWireAudienceCatalog';
+import { createMatchWireSealedChoiceAudienceContext } from '../MatchWireSealedChoices';
 import { ViewerAudienceProjector } from '../ViewerAudienceProjector';
 import {
   VIEWER_PROJECTION_MESSAGES,
   ViewerProjectionError,
   type JsonValue,
 } from '../ViewerProjectionTypes';
+import {
+  MATCH_WIRE_PUBLICATION_BOUNDARY,
+  ViewerPublicationBoundary,
+} from '../ViewerPublicationBoundary';
 
 const HIDDEN_MARKER = 'HIDDEN-PAYLOAD-MARKER';
 const SECRET_FRAGMENT = 'SECRET-FRAGMENT';

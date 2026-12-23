@@ -19,13 +19,8 @@ import type { IAttackResolvedPayload } from '@/types/gameplay/GameSessionAttackE
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
-} from '@/types/gameplay';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
+import { GameEventType, GameSide, MovementType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   forecastAcceptedMove,
@@ -44,11 +39,10 @@ import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { soloUnitPresentation, unitNames } from '../soloUnitDisplay';
 import { attackSentence } from '../turnSequence/shotSummary';
 export { unitNames } from '../soloUnitDisplay';
-import { deriveValidPhysicalTargetIds } from '../GameplayLayout.physicalAttacks';
 
 export type SoloActivationOwner = 'player' | 'opponent' | 'none';
 
-export const SOLO_MOVEMENT_TYPES = [
+const SOLO_MOVEMENT_TYPES = [
   MovementType.Walk,
   MovementType.Run,
   MovementType.Jump,
@@ -279,9 +273,7 @@ export {
   physicalOptionsByTarget,
 } from '../GameplayLayout.physicalAttacks';
 
-export { deriveValidPhysicalTargetIds };
-
-export { filterSealedChoices as publicEvents } from '@/lib/gameplay/sealedChoices';
+export { filterSealedChoices as publicEvents } from '@/lib/battle-session/sealedChoices';
 
 const LEADING_GLYPH = /^[✓✕⚠]\s+/u;
 
@@ -362,9 +354,3 @@ export const CONCEDE_ACTION: CampaignAction = {
   kind: 'Concede',
   side: 'player',
 };
-
-export const ACTIVATION_PHASES: ReadonlySet<GamePhase> = new Set([
-  GamePhase.Movement,
-  GamePhase.WeaponAttack,
-  GamePhase.PhysicalAttack,
-]);

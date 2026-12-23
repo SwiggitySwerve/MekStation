@@ -21,10 +21,7 @@ import {
   equipmentHasPropChassisMod,
 } from './fixedWingSupportFuel';
 
-export {
-  computeFixedWingSupportFuelTonnage,
-  type FixedWingSupportFuelInput,
-} from './fixedWingSupportFuel';
+export { computeFixedWingSupportFuelTonnage } from './fixedWingSupportFuel';
 
 /**
  * The 13 native TestSupportVehicle additive weight terms

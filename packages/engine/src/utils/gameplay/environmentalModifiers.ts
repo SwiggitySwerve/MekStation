@@ -15,6 +15,8 @@ import type {
   WindCondition,
 } from '@/types/gameplay/EnvironmentalConditions';
 
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
+
 import { hasSPA } from './spaModifiers/canonicalize';
 
 export type {
@@ -340,11 +342,10 @@ export interface IEnvironmentalModifierOptions {
   readonly pilotAbilities?: readonly string[];
   /** Explicit Environmental Specialist selection copied from SPA designation state. */
   readonly designatedEnvironment?: string;
-  /**
-   * Explicit target illumination state for Environmental Specialist (Light).
-   * Undefined means no represented illumination state was hydrated.
-   */
+  /** Target illumination state; a target nothing lights leaves it unset. */
   readonly targetIlluminated?: boolean;
+  /** Explicit false switches the pilot's neural interface off. */
+  readonly neuralInterfaceActive?: boolean;
 }
 
 function normalizedDesignation(value: string | undefined): string | undefined {
@@ -369,8 +370,7 @@ export function calculateEnvironmentalSpecialistRangedToHitModifier(
   const designation = normalizedDesignation(options.designatedEnvironment);
 
   if (designation === 'light') {
-    const targetIlluminated = options.targetIlluminated;
-    if (targetIlluminated === undefined) return null;
+    const targetIlluminated = options.targetIlluminated ?? false;
     const appliesToUnilluminated =
       !targetIlluminated &&
       RANGED_LIGHT_SPECIALIST_UNILLUMINATED_CONDITIONS.has(conditions.light);
@@ -489,9 +489,26 @@ export function calculateEnvironmentalModifiers(
 ): readonly IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
 
-  // Light
-  const lightMod = calculateLightModifier(conditions.light);
-  if (lightMod) modifiers.push(lightMod);
+  // Light. Enhanced imaging ignores darkness and Blind Fighter takes one off
+  // it (AbstractAttackAction.java:137,243).
+  const abilities = options.pilotAbilities ?? [];
+  const lightMod = hasRepresentedActiveEI(
+    abilities,
+    options.neuralInterfaceActive,
+  )
+    ? null
+    : calculateLightModifier(conditions.light);
+  if (lightMod) {
+    modifiers.push(lightMod);
+    if (hasSPA(abilities, 'blind_fighter')) {
+      modifiers.push({
+        name: 'Blind Fighter',
+        value: -1,
+        source: 'spa',
+        description: 'Blind Fighter: -1 in darkness',
+      });
+    }
+  }
 
   // Precipitation
   const precipMod = calculatePrecipitationModifier(conditions.precipitation);
@@ -518,6 +535,20 @@ export function calculateEnvironmentalModifiers(
   if (options.isMissileWeapon) {
     const windMod = calculateWindMissileModifier(conditions.wind);
     if (windMod) modifiers.push(windMod);
+  }
+
+  // Weathered takes one off weather that adds anything
+  // (ComputeEnvironmentalToHitMods.java:129-132).
+  const weather = modifiers
+    .filter((mod) => mod.source === 'environmental' && mod !== lightMod)
+    .reduce((total, { value }) => total + value, 0);
+  if (weather > 0 && hasSPA(abilities, 'weathered')) {
+    modifiers.push({
+      name: 'Weathered',
+      value: -1,
+      source: 'spa',
+      description: 'Weathered: -1 in weather',
+    });
   }
 
   return modifiers;

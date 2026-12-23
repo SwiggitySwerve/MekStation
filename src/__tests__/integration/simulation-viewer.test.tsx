@@ -26,8 +26,6 @@ import type { ICampaignDashboardMetrics } from '@/types/simulation-viewer';
 import { AnalysisBugs } from '@/components/simulation-viewer/pages/AnalysisBugs';
 import { CampaignDashboard } from '@/components/simulation-viewer/pages/CampaignDashboard';
 import { EncounterHistory } from '@/components/simulation-viewer/pages/EncounterHistory';
-import { useFilterStore } from '@/stores/simulation-viewer/useFilterStore';
-import { useTabNavigationStore } from '@/stores/simulation-viewer/useTabNavigationStore';
 
 /* ========================================================================== */
 /*  Mocks for virtualised components (react-window doesn't work in jsdom)     */
@@ -456,9 +454,6 @@ const allBattles: IBattle[] = [victoryBattle, defeatBattle, drawBattle];
 
 describe('Simulation Viewer Integration Tests', () => {
   beforeEach(() => {
-    // Reset Zustand stores to initial state
-    useTabNavigationStore.getState().reset();
-    useFilterStore.getState().clearAllFilters();
     jest.clearAllMocks();
   });
 
@@ -501,16 +496,6 @@ describe('Simulation Viewer Integration Tests', () => {
         section: 'roster',
       });
 
-      // Simulate tab navigation as the parent container would
-      act(() => {
-        useTabNavigationStore.getState().setActiveTab('encounter-history');
-      });
-
-      // Verify the tab store reflects the navigation
-      expect(useTabNavigationStore.getState().activeTab).toBe(
-        'encounter-history',
-      );
-
       // Now render EncounterHistory to simulate the tab switch
       const { unmount } = render(
         <EncounterHistory campaignId="test-campaign" battles={allBattles} />,
@@ -549,15 +534,6 @@ describe('Simulation Viewer Integration Tests', () => {
       expect(onDrillDown).toHaveBeenCalledWith('encounter-history', {
         section: 'progression',
       });
-
-      // Verify tab store is updated via parent
-      act(() => {
-        useTabNavigationStore.getState().setActiveTab('encounter-history');
-      });
-      expect(useTabNavigationStore.getState().activeTab).toBe(
-        'encounter-history',
-      );
-      expect(useTabNavigationStore.getState().canGoBack()).toBe(true);
     });
 
     it('should navigate from dashboard to encounter history via performer drill-down', async () => {
@@ -650,20 +626,6 @@ describe('Simulation Viewer Integration Tests', () => {
       await user.click(killsSortBtn);
       expect(killsSortBtn).toHaveAttribute('aria-pressed', 'true');
       expect(durationSortBtn).toHaveAttribute('aria-pressed', 'false');
-
-      // Persist filter state in the filter store
-      act(() => {
-        useFilterStore.getState().setEncounterHistoryFilters({
-          outcome: 'victory',
-          sortBy: 'kills',
-          sortOrder: 'asc',
-        });
-      });
-
-      expect(useFilterStore.getState().encounterHistory.outcome).toBe(
-        'victory',
-      );
-      expect(useFilterStore.getState().encounterHistory.sortBy).toBe('kills');
     });
 
     it('should show empty state when filter matches nothing', async () => {
@@ -916,12 +878,6 @@ describe('Simulation Viewer Integration Tests', () => {
         expect.objectContaining({ warningTarget: expect.any(String) }),
       );
 
-      // Simulate navigation to analysis-bugs
-      act(() => {
-        useTabNavigationStore.getState().setActiveTab('analysis-bugs');
-      });
-      expect(useTabNavigationStore.getState().activeTab).toBe('analysis-bugs');
-
       unmountDashboard();
 
       // 2. Render Analysis & Bugs with anomalies
@@ -1144,115 +1100,6 @@ describe('Simulation Viewer Integration Tests', () => {
       expect(screen.getByTestId('warnings-empty')).toBeInTheDocument();
       expect(screen.getByTestId('warnings-empty')).toHaveTextContent(
         'all systems nominal',
-      );
-    });
-  });
-
-  /* ====================================================================== */
-  /*  Workflow 6: Switch tabs, verify state preservation                    */
-  /* ====================================================================== */
-  describe('Workflow 6: Switch tabs, verify state preservation', () => {
-    it('should exercise tab navigation URL hooks via component rendering', () => {
-      const { useInitTabFromURL, useSyncTabWithURL } = jest.requireActual<
-        typeof import('@/stores/simulation-viewer/useTabNavigationStore')
-      >('@/stores/simulation-viewer/useTabNavigationStore');
-
-      // Clean URL params from previous tests
-      window.history.replaceState({}, '', window.location.pathname);
-      useTabNavigationStore.getState().reset();
-
-      const TestURLSyncComponent: React.FC = () => {
-        useInitTabFromURL();
-        useSyncTabWithURL();
-        const { activeTab } = useTabNavigationStore();
-        return <div data-testid="url-sync-test">{activeTab}</div>;
-      };
-
-      render(<TestURLSyncComponent />);
-      expect(screen.getByTestId('url-sync-test')).toHaveTextContent(
-        'campaign-dashboard',
-      );
-
-      act(() => {
-        useTabNavigationStore.getState().setActiveTab('encounter-history');
-      });
-      expect(screen.getByTestId('url-sync-test')).toHaveTextContent(
-        'encounter-history',
-      );
-
-      act(() => {
-        useTabNavigationStore.getState().setActiveTab('analysis-bugs');
-      });
-      expect(screen.getByTestId('url-sync-test')).toHaveTextContent(
-        'analysis-bugs',
-      );
-
-      act(() => {
-        useTabNavigationStore.getState().goBack();
-      });
-      expect(screen.getByTestId('url-sync-test')).toHaveTextContent(
-        'encounter-history',
-      );
-
-      // Clean URL after test
-      window.history.replaceState({}, '', window.location.pathname);
-    });
-
-    it('should render component on correct tab and switch without state loss', async () => {
-      const user = userEvent.setup();
-
-      // Render encounter history, apply filter
-      const { unmount: unmountEH } = render(
-        <EncounterHistory campaignId="test-campaign" battles={allBattles} />,
-      );
-
-      // Apply victory filter
-      const filterPanel = screen.getByTestId('battle-list-filter');
-      const victoryCheckbox = within(filterPanel).getByTestId(
-        'checkbox-outcome-victory',
-      );
-      await user.click(victoryCheckbox);
-
-      // Verify filter applied
-      expect(screen.getByTestId('battle-card-b1')).toBeInTheDocument();
-      expect(screen.queryByTestId('battle-card-b2')).not.toBeInTheDocument();
-
-      // Save filter state to store for persistence
-      act(() => {
-        useFilterStore
-          .getState()
-          .setEncounterHistoryFilters({ outcome: 'victory' });
-        useTabNavigationStore.getState().setActiveTab('analysis-bugs');
-      });
-
-      unmountEH();
-
-      // Render Analysis & Bugs
-      const { unmount: unmountAB } = render(
-        <AnalysisBugs
-          campaignId="test-campaign"
-          invariants={createMockInvariants()}
-          anomalies={[createMockAnomaly('a1', 'heat-suicide', 'critical')]}
-          violations={createMockViolations()}
-          thresholds={DEFAULT_THRESHOLDS}
-        />,
-      );
-
-      expect(screen.getByTestId('analysis-bugs-page')).toBeInTheDocument();
-
-      unmountAB();
-
-      // Switch back to encounter history
-      act(() => {
-        useTabNavigationStore.getState().setActiveTab('encounter-history');
-      });
-
-      // Filter state preserved in store
-      expect(useFilterStore.getState().encounterHistory.outcome).toBe(
-        'victory',
-      );
-      expect(useTabNavigationStore.getState().activeTab).toBe(
-        'encounter-history',
       );
     });
   });

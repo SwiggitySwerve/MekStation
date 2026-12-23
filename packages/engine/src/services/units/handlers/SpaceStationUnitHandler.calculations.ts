@@ -7,23 +7,6 @@
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
 
 /**
- * Calculate Space Station BV
- */
-export function calculateSpaceStationBV(unit: ISpaceStation): number {
-  let bv = 0;
-
-  bv += unit.totalArmorPoints * 2;
-  bv += unit.structuralIntegrity * 25;
-  bv += unit.dockingCollars * 40;
-
-  for (const bay of unit.transportBays) {
-    bv += bay.capacity * 3;
-  }
-
-  return Math.round(bv);
-}
-
-/**
  * Validate Space Station-specific rules
  */
 export function validateSpaceStation(unit: ISpaceStation): {

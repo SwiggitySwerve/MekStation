@@ -4,7 +4,7 @@ import { AerospaceLocation, SmallCraftLocation } from './UnitLocation';
  * The four armor arcs in display order, as persisted store keys. Labels never
  * change what is saved.
  */
-export const AEROSPACE_ARMOR_ARC_KEYS = [
+const AEROSPACE_ARMOR_ARC_KEYS = [
   AerospaceLocation.NOSE,
   AerospaceLocation.LEFT_WING,
   AerospaceLocation.RIGHT_WING,
@@ -36,7 +36,7 @@ export interface IAerospaceArmorArc {
  * This is the single owner for the customizer's arc labels and the record
  * sheet's: both import it, so neither restates the strings.
  */
-export function getAerospaceArcLabel(
+function getAerospaceArcLabel(
   arc: AerospaceArmorArcKey,
   smallCraft: boolean,
 ): AerospaceArcLabel {

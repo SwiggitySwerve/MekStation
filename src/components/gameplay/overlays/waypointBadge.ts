@@ -51,7 +51,7 @@ export function waypointRouteDescription(total: IWaypointRouteTotal): string {
 }
 
 export const LAST_WAYPOINT_RADIUS = 11;
-export const COST_CHIP_MIN_ZOOM = 0.75;
+const COST_CHIP_MIN_ZOOM = 0.75;
 
 export interface IWaypointPath {
   readonly legs: readonly ILocomotionLeg[];

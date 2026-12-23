@@ -24,7 +24,7 @@ function label(max: number) {
     .refine((value) => value.trim() === value, 'Remove surrounding spaces');
 }
 
-export const soloEnrollmentUnitSchema = z.strictObject({
+const soloEnrollmentUnitSchema = z.strictObject({
   id: enrollmentIdSchema,
   unitRef: label(256),
   unitSource: z.enum(['canonical', 'custom']).optional(),
@@ -33,7 +33,7 @@ export const soloEnrollmentUnitSchema = z.strictObject({
   tonnage: z.number().positive(),
 });
 
-export const soloEnrollmentPilotSchema = z.strictObject({
+const soloEnrollmentPilotSchema = z.strictObject({
   id: enrollmentIdSchema,
   name: label(120),
 });
@@ -53,5 +53,5 @@ export const soloEnrollmentSchema = z.strictObject({
 });
 
 export type SoloEnrollmentUnit = z.infer<typeof soloEnrollmentUnitSchema>;
-export type SoloEnrollmentPilot = z.infer<typeof soloEnrollmentPilotSchema>;
+
 export type SoloEnrollment = z.infer<typeof soloEnrollmentSchema>;

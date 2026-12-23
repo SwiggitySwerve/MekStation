@@ -8,13 +8,13 @@ import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IForce } from '@/types/force';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
@@ -32,7 +32,10 @@ import {
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
 import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
-import { commitRefitOrder } from '@/stores/campaign/campaignRefitActions';
+import {
+  cancelCampaignRefitOrder,
+  commitRefitOrder,
+} from '@/stores/campaign/campaignRefitActions';
 import { ensureCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -41,6 +44,7 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { Money } from '@/types/campaign/Money';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
   COMBAT_OUTCOME_VERSION,
@@ -68,6 +72,8 @@ const current: MechBuildConfig = {
   totalArmorPoints: 304,
 };
 const target: MechBuildConfig = { ...current, totalArmorPoints: 300 };
+
+const FUNDS = 1_000_000;
 
 const live = () => campaignStore().getState().campaign!;
 const roster = () => useCampaignRosterStore.getState();
@@ -174,7 +180,10 @@ beforeEach(() => {
   forces.getState().updateForce(live().rootForceId, { unitIds: [UNIT] });
   campaignStore()
     .getState()
-    .updateCampaign({ forces: new Map(forces.getState().forces) });
+    .updateCampaign({
+      forces: new Map(forces.getState().forces),
+      finances: { transactions: [], balance: new Money(FUNDS) },
+    });
   roster().initRoster(live().id);
   roster().addUnit(atlasUnit);
 });
@@ -206,6 +215,55 @@ it('sends the refitted unit into the next battle', async () => {
     unitName: 'Atlas AS7-D Refit',
   });
   save(3);
+});
+
+it('pays for a refit once when it is ordered', async () => {
+  const { order } = await orderRefit();
+  const price = order!.estimatedCost;
+  expect(price).toBeGreaterThan(0);
+  expect(live().finances.balance.amount).toBe(FUNDS - price);
+  await workRefit();
+  expect(
+    live().finances.transactions.filter(({ type }) => type === 'repair'),
+  ).toHaveLength(1);
+});
+
+it('refuses a refit the campaign cannot pay for before saving its design', async () => {
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      finances: { transactions: [], balance: new Money(100) },
+    });
+  const saveDesign = jest.fn();
+  const result = await commitRefitOrder({
+    unitId: UNIT,
+    currentConfiguration: current,
+    targetConfiguration: target,
+    saveDesign,
+  });
+  expect(result).toMatchObject({
+    applied: false,
+    reason: expect.stringMatching(/^This costs [\d,]+ C-bills/),
+  });
+  expect(saveDesign).not.toHaveBeenCalled();
+  expect(live().refitOrders ?? []).toEqual([]);
+  expect(live().finances.balance.amount).toBe(100);
+});
+
+it.each([
+  ['returns the price of a refit cancelled before work starts', 0],
+  ['keeps the price once work has started', 1],
+])('%s', async (_name, days) => {
+  const { order } = await orderRefit();
+  for (let day = 0; day < days; day += 1)
+    await campaignStore().getState().advanceDay();
+  const before = live().finances.balance.amount;
+  expect(await cancelCampaignRefitOrder(live().id, order!.id)).toMatchObject({
+    applied: true,
+  });
+  expect(live().finances.balance.amount - before).toBe(
+    days === 0 ? order!.estimatedCost : 0,
+  );
 });
 
 it('finishes with the ordered design after the library loses it', async () => {

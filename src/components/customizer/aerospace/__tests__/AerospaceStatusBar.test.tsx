@@ -5,7 +5,6 @@ import React from 'react';
 
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
@@ -16,6 +15,7 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import { AerospaceStatusBar } from '../AerospaceStatusBar';
 

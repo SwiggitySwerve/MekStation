@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import {
   SnapshotManager,
   ISnapshot,
-} from '@/simulation/snapshot/SnapshotManager';
+} from '@/lib/simulation-files/SnapshotManager';
 import {
   GamePhase,
   GameEventType,
@@ -245,14 +245,6 @@ describe('Snapshot Replay Integration', () => {
 
       expect(session1.id).toContain('11111');
       expect(session2.id).toContain('22222');
-    });
-  });
-
-  describe('Cleanup Utility', () => {
-    it('should export cleanup function', async () => {
-      const snapshotModule = await import('@/simulation/snapshot');
-
-      expect(typeof snapshotModule.cleanupOldSnapshots).toBe('function');
     });
   });
 });

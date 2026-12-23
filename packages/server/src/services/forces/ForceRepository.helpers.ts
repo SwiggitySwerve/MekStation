@@ -42,7 +42,7 @@ export interface AssignmentRow {
   campaign_id?: string | null;
 }
 
-export function rowToAssignment(row: AssignmentRow): IAssignment {
+function rowToAssignment(row: AssignmentRow): IAssignment {
   return {
     id: row.id,
     pilotId: row.pilot_id,
@@ -372,7 +372,7 @@ export function hydrateForce(
   };
 }
 
-export function getAssignments(forceId: string): IAssignment[] {
+function getAssignments(forceId: string): IAssignment[] {
   const db = getSQLiteService().getDatabase();
   const rows = db
     .prepare('SELECT * FROM force_assignments WHERE force_id = ? ORDER BY slot')

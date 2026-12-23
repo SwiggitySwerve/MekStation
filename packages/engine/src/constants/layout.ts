@@ -9,45 +9,9 @@
 // Sidebar Dimensions
 // =============================================================================
 
-export const SIDEBAR = {
-  /** Collapsed sidebar width in pixels (Tailwind: w-16) */
-  COLLAPSED_WIDTH: 64,
-  /** Expanded sidebar width in pixels (Tailwind: w-56) */
-  EXPANDED_WIDTH: 224,
-  /** Collapsed sidebar margin class */
-  MARGIN_COLLAPSED: 'lg:ml-16',
-  /** Expanded sidebar margin class */
-  MARGIN_EXPANDED: 'lg:ml-56',
-  /** Collapsed sidebar width class */
-  WIDTH_COLLAPSED: 'w-16',
-  /** Expanded sidebar width class */
-  WIDTH_EXPANDED: 'w-56',
-} as const;
-
 // =============================================================================
 // Z-Index Layers
 // =============================================================================
-
-export const Z_INDEX = {
-  /** Base content layer */
-  BASE: 0,
-  /** Floating elements, dropdowns */
-  DROPDOWN: 10,
-  /** Sticky headers */
-  STICKY: 20,
-  /** Desktop sidebar */
-  SIDEBAR_DESKTOP: 30,
-  /** Mobile navigation overlay */
-  MOBILE_NAV: 40,
-  /** Mobile sidebar drawer */
-  SIDEBAR_MOBILE: 50,
-  /** Modals and dialogs */
-  MODAL: 60,
-  /** Tooltips and popovers */
-  TOOLTIP: 70,
-  /** Toast notifications */
-  TOAST: 80,
-} as const;
 
 // =============================================================================
 // Breakpoints (matches Tailwind defaults)
@@ -87,15 +51,6 @@ export const TOUCH = {
 // =============================================================================
 // Animation Durations (in ms)
 // =============================================================================
-
-export const ANIMATION = {
-  /** Fast micro-interactions */
-  FAST: 150,
-  /** Standard transitions */
-  NORMAL: 300,
-  /** Slower animations for emphasis */
-  SLOW: 500,
-} as const;
 
 // =============================================================================
 // Header Heights
