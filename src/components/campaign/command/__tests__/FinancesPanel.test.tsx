@@ -9,13 +9,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { Money } from '@/types/campaign/Money';
-
 import {
   SAMPLE_DAILY_COST,
   SAMPLE_LOANS,
   SAMPLE_TRANSACTIONS,
-} from '../__fixtures__/commandFixtures';
+} from '@/stores/campaign/__fixtures__/commandFixtures';
+import { Money } from '@/types/campaign/Money';
+
 import { FinancesPanel } from '../FinancesPanel';
 
 const EMPTY_DAILY = {

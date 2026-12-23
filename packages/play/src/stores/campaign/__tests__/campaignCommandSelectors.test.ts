@@ -11,7 +11,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
-} from '@/components/campaign/command/__fixtures__/commandFixtures';
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';

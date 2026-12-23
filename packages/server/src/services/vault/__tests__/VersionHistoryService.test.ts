@@ -6,15 +6,14 @@
  */
 
 import {
-  MockVersionHistoryRepository,
-  mockUnitContent,
-  mockUnitContentV2,
-} from '@/__tests__/helpers/vault/versionHistory.test-helpers';
-
-import {
   VersionHistoryService,
   type ApplyContentFn,
 } from '../VersionHistoryService';
+import {
+  MockVersionHistoryRepository,
+  mockUnitContent,
+  mockUnitContentV2,
+} from './versionHistory.test-helpers';
 
 // =============================================================================
 // Tests

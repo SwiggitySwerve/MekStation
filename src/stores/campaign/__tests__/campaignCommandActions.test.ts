@@ -12,11 +12,11 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ILoan } from '@/types/campaign/Loan';
 
+import { createLoan } from '@/lib/finances/loanService';
 import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
-} from '@/components/campaign/command/__fixtures__/commandFixtures';
-import { createLoan } from '@/lib/finances/loanService';
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import {
   selectActiveLoans,
   selectBalance,

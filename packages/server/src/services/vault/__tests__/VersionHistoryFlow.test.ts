@@ -9,11 +9,12 @@
  * - Prune old versions
  */
 
-import { MockVersionHistoryRepository } from '@/__tests__/helpers/vault/versionHistory.test-helpers';
 import {
   VersionHistoryService,
   type ApplyContentFn,
 } from '@/services/vault/VersionHistoryService';
+
+import { MockVersionHistoryRepository } from './versionHistory.test-helpers';
 
 // =============================================================================
 // Test Fixtures

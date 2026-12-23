@@ -834,11 +834,11 @@ const B14_SEAM_ALLOWLIST: Readonly<Record<string, B14SeamOwner>> = {
     'B14-0B',
   'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts':
     'B14-0B',
-  'packages/play/src/lib/multiplayer/__tests__/clientAgainstFogServer.integration.test.ts':
+  'src/__tests__/integration/clientAgainstFogServer.integration.test.ts':
     'B14-0B',
   'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameAuthorityFieldLeak.test.ts':
     'B14-0B',
-  'packages/play/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts':
+  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts':
     'B14-0B',
   'packages/server/src/lib/multiplayer/server/__tests__/viewerSequenceConcealmentLeak.test.ts':
     'B14-0B',

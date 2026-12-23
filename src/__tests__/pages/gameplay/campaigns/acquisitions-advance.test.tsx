@@ -13,10 +13,6 @@ import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import {
-  SAMPLE_CANDIDATES,
-  SAMPLE_OFFERS,
-} from '@/components/campaign/command/__fixtures__/commandFixtures';
-import {
   COOP_DECLINE_REFUSAL,
   COOP_GUEST_MARKET_REFUSAL,
 } from '@/lib/campaign/markets/offerLifecycle';
@@ -24,6 +20,10 @@ import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarke
 import AcquisitionsPage from '@/pages/gameplay/campaigns/[id]/acquisitions';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
+import {
+  SAMPLE_CANDIDATES,
+  SAMPLE_OFFERS,
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,

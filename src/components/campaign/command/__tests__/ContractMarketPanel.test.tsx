@@ -9,7 +9,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { SAMPLE_OFFERS } from '../__fixtures__/commandFixtures';
+import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
+
 import { ContractMarketPanel } from '../ContractMarketPanel';
 
 describe('ContractMarketPanel', () => {

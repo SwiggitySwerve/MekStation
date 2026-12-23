@@ -26,8 +26,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { SAMPLE_CANDIDATES } from '@/components/campaign/command/__fixtures__/commandFixtures';
-import { SAMPLE_OFFERS } from '@/components/campaign/command/__fixtures__/commandFixtures';
 import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
@@ -40,6 +38,8 @@ import {
 } from '@/lib/campaign/markets/offerLifecycle';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
+import { SAMPLE_CANDIDATES } from '@/stores/campaign/__fixtures__/commandFixtures';
+import { SAMPLE_OFFERS } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 
