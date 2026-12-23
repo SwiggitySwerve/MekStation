@@ -5,6 +5,7 @@
     "lib": ["es2023", "dom"],
     "types": ["node"],
     "allowJs": false,
+    "allowImportingTsExtensions": true,
     "incremental": false,
     "plugins": []
   },
