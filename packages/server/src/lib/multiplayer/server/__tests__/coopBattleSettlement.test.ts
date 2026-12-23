@@ -8,6 +8,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
@@ -176,6 +177,18 @@ it('counts the battle as soon as it ends, and tells everyone what it earned', as
   expect(fixture.entry.host.getState().balance).toBe(
     after.body.finances.balance,
   );
+});
+
+it('leaves a campaign log whose rules can still be read and reviewed', async () => {
+  await finish();
+
+  const { campaignId, matchId, host } = fixture.entry;
+  const source = readSharedRuleSource(getSQLiteService().getDatabase(), {
+    campaignId,
+    matchId,
+  });
+  expect(source.record.body.processedBattleIds).toEqual([missionMatch]);
+  expect(source.journalState).toEqual(host.getState());
 });
 
 it('counts it once however often, and however many at a time, it is asked for', async () => {

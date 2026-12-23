@@ -100,7 +100,7 @@ function battleResultEvents(
  * checkpoint appends at the stream's next
  * sequence; a genesis at sequence 0, and a committed genesis also writes
  * the journal-native marker on the same handle. A co-op record that counts
- * new battles appends their results behind the snapshot. A genesis refused by the
+ * new battles appends their results ahead of the snapshot. A genesis refused by the
  * revision or command-identity guard keeps the row and writes no marker
  * (what such a create did before); any other append that does not commit
  * throws, and a throw rolls back the row, the append and the marker.
@@ -151,10 +151,16 @@ export async function saveCampaignRecordThroughJournal(
       const record = pin
         ? withNewCampaignRules(plan.record)
         : withJournalHouseRules(plan.record, journalState);
+      // Results go first: the log stamps the state's digest on the batch's
+      // last event, and a reader accepts a snapshot only with its digest.
+      const next = genesis ? 0 : campaignRootRevision(db, campaignId);
+      const results = genesis
+        ? []
+        : battleResultEvents(record, next, input.occurredAt);
       const snapshot = campaignSnapshotCommand({
         envelope: record,
         purpose: input.purpose,
-        sequence: genesis ? 0 : campaignRootRevision(db, campaignId),
+        sequence: next + results.length,
         occurredAt: input.occurredAt,
         journalState: pin
           ? { ...journalState, houseRules: record.body.houseRules }
@@ -168,14 +174,7 @@ export async function saveCampaignRecordThroughJournal(
         context: { record, pin },
         raw: toJournalBatch({
           ...snapshot,
-          events: [
-            ...snapshot.events,
-            ...battleResultEvents(
-              record,
-              snapshot.events.length + (snapshot.events[0]?.sequence ?? 0),
-              input.occurredAt,
-            ),
-          ],
+          events: [...results, ...snapshot.events],
         }),
       };
     },

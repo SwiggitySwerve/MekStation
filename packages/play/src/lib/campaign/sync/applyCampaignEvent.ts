@@ -98,7 +98,7 @@ const CAMPAIGN_EVENT_REDUCERS: CampaignEventReducerMap = {
   CampaignMissionLaunched: (state) => state,
   // Read by `foldMissionForces`, beside the ledger.
   MissionForceChosen: (state) => state,
-  // Pay is in the snapshot it follows; experience is on the roster, not here.
+  // Pay is in the snapshot behind it; experience is on the roster, not here.
   BattleResultRecorded: (state) => state,
 };
 
