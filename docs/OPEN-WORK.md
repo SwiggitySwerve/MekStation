@@ -50,7 +50,7 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 
 - **Contracts end properly.** The monthly morale check never runs in a campaign, so morale cannot reach "routed", and nothing would then end the contract early, pay it out or send reinforcements. _Where:_ `contractMoraleProcessor.ts`, `scenarioGenerationProcessor.ts` and `src/lib/campaign/contracts/RULES.md`, which carries the design. The first two steps are on main and switched off.
 - **Negotiate a contract.** The market works out negotiated clauses and throws them away (`_clauses` in `src/lib/campaign/contractMarket.ts`). There is no negotiation screen. Outside solo campaigns, salvage rights are always none, because the rolled share is never copied to the contract.
-- **Faction standing matters.** No standing entry is ever created, its effect on markets, recruits and pay is a stub that returns neutral values, and no screen shows it. _Where:_ `src/lib/campaign/markets/marketStandingIntegration.ts`.
+- **Faction standing matters.** No standing entry is ever created, and its effect on markets, recruits and pay is a stub that returns neutral values, and no screen shows it. _Where:_ `src/lib/campaign/markets/marketStandingIntegration.ts`.
 - **Buy units on the market.** `purchaseUnit` in the unit market has no caller and no screen.
 - **Regular maintenance.** `performMaintenanceCheck` is written and tested but no day step calls it, so neglected units never get worse.
 - **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
