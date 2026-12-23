@@ -19,6 +19,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -159,7 +160,59 @@ function c3Shot(targetFile: string) {
   };
 }
 
+/**
+ * Fire the shooter's laser at a target ten hexes away while the C3 spotter
+ * stands two hexes from it and an enemy stands halfway between the two, four
+ * hexes from each.
+ */
+function c3ShotPast(enemyFile: string): number | undefined {
+  const units = (
+    [
+      [C3_SHOOTER, GameSide.Player, 'shooter'],
+      [C3_SPOTTER, GameSide.Player, 'spotter'],
+      [enemyFile, GameSide.Opponent, 'between'],
+      [NO_ECM, GameSide.Opponent, 'target'],
+    ] as const
+  ).map(([file, side, id]) => ({
+    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
+    id,
+  }));
+  const { session, state, reach, walk } = battle(units);
+  for (const [spotterStep, enemyStep] of [
+    [-3, 3],
+    [-3, 3],
+    [-2, 0],
+  ]) {
+    reach(GamePhase.Movement);
+    walk('spotter', spotterStep, Facing.North);
+    if (enemyStep) walk('between', enemyStep, Facing.South);
+    session.advancePhase();
+  }
+  reach(GamePhase.WeaponAttack);
+  const at = (id: string) => state().units[id].position;
+  expect([
+    hexDistance(at('shooter'), at('target')),
+    hexDistance(at('spotter'), at('target')),
+    hexDistance(at('between'), at('shooter')) > 3,
+    hexDistance(at('between'), at('spotter')) > 3,
+  ]).toEqual([10, 2, true, true]);
+  session.applyAttack('shooter', 'target', [
+    'centurion-cn9-d5-er-medium-laser-1',
+  ]);
+  const declared = session
+    .getSession()
+    .events.find((event) => event.type === GameEventType.AttackDeclared);
+  return (declared?.payload as IAttackDeclaredPayload).toHitNumber;
+}
+
 describe('ECM in a player battle', () => {
+  it('cuts a C3 line that only passes through the bubble', () => {
+    // The spotter's range is short; the shooter's own is long (+4) and loses
+    // its Improved Targeting quirk (-1).
+    expect(c3ShotPast(NO_ECM)).toBe(2);
+    expect(c3ShotPast(EW_RAVEN)).toBe(7);
+  });
+
   it('records one mounted suite and probe however many slots they fill', () => {
     const { session, attacker } = catalogBattle(ECM_RAVEN, 10);
     const unit = session.getSession().currentState.units[attacker.id];
