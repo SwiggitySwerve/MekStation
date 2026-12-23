@@ -24,6 +24,7 @@ import {
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { recordFinishedCoopMissions } from '@/stores/campaign/coopMissionOutcomes';
 import {
   type CampaignPersistenceSaveResult,
   useCampaignPersistenceStore,
@@ -182,7 +183,11 @@ async function launchCoopMissionFromPage(
   const outcome = await runCoopMissionLaunch({
     owner: store,
     key: [campaign.id, matchId, missionKey],
-    prepare: () => prepareCoopMission(input),
+    prepare: async () => {
+      // The server starts each unit from its saved record.
+      await recordFinishedCoopMissions(missionKey);
+      return prepareCoopMission(input);
+    },
     setIsLaunching,
     checkpoint: async (receipt, resync) => {
       if (!receipt.encounterId)

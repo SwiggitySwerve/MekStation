@@ -9,8 +9,10 @@ import type {
   RepairTicketKind,
   RepairTicketStatus,
 } from '@/types/campaign/RepairTicket';
+import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { getLocationDisplayName } from '@/utils/gameplay/hitLocation';
 
 export const PILOT_STATUS_LABEL: Readonly<Record<CampaignPilotStatus, string>> =
   {
@@ -75,4 +77,9 @@ export function repairKindShortLabel(kind: RepairTicketKind): string {
 /** Unknown saved values fall back to the raw value. */
 export function repairStatusDisplayLabel(status: RepairTicketStatus): string {
   return REPAIR_STATUS_LABEL[status] ?? status;
+}
+
+/** Saved keys are combat locations; other unit types keep their own codes. */
+export function unitLocationDisplayLabel(location: string): string {
+  return getLocationDisplayName(location as CombatLocation) ?? location;
 }

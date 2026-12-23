@@ -12,6 +12,7 @@ import {
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
+import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
 /**
@@ -29,12 +30,16 @@ export function applyGameCreated(
 
   payload.units.forEach((unit, index) => {
     const { position, facing } = placements[index];
-    units[unit.id] = createInitialUnitState(
-      unit,
-      position,
-      facing,
-      payload.config?.neuralInterfaceMode,
-      campaignDeployment ? unit.campaignCondition : undefined,
+    const condition = campaignDeployment ? unit.campaignCondition : undefined;
+    units[unit.id] = applyCarriedDamage(
+      createInitialUnitState(
+        unit,
+        position,
+        facing,
+        payload.config?.neuralInterfaceMode,
+        condition,
+      ),
+      condition,
     );
   });
 

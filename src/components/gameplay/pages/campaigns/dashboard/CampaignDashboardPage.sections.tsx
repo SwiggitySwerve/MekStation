@@ -3,8 +3,10 @@ import { useStore } from 'zustand';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 
+import { computeDamagePercent } from '@/components/campaign/RosterStateCards';
 import { Badge, Button, Card, EmptyState, PageLayout } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { UnitReadinessReasons } from '@/pages-modules/gameplay/campaigns/missionLaunchReadinessPanel';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -14,10 +16,7 @@ import type {
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
 
-import {
-  computeDashboardDamagePercent,
-  getReadinessBadge,
-} from './CampaignDashboardPage.utils';
+import { getReadinessBadge } from './CampaignDashboardPage.utils';
 
 interface StatCardProps {
   label: string;
@@ -126,7 +125,7 @@ export function CampaignHeaderContent({
       <div className="text-right">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-lg font-semibold">
-          {currentDate.toLocaleDateString()}
+          {formatCampaignDate(currentDate)}
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -307,13 +306,7 @@ interface CampaignRosterCardProps {
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
 }
 
-/**
- * Per `canonicalize-unit-combat-state` PR-B: damage-bar width is read
- * from canonical `useCampaignStore.campaign.unitCombatStates[unitId]`
- * via a memoized selector (`computeDashboardDamagePercent`). Replaces
- * the legacy `getDamagePercent(unit.armorDamage)` read against the
- * deleted projection field.
- */
+/** The share of armor and structure this unit has lost, as on its roster card. */
 function DashboardRosterUnitDamageBar({
   unitId,
 }: {
@@ -323,10 +316,12 @@ function DashboardRosterUnitDamageBar({
   // The selector returns a single number — re-renders fire only when
   // the percent value changes, not on every unrelated campaign-store
   // write.
-  const percent = useStore(storeApi, (state) =>
-    computeDashboardDamagePercent(state.campaign?.unitCombatStates[unitId]),
-  );
-  if (percent === 0) return null;
+  const percent = useStore(storeApi, ({ campaign }) => {
+    const record = campaign?.unitCombatStates[unitId];
+    const limits = campaign?.unitMaxStates?.[unitId];
+    return record && limits ? computeDamagePercent(record, limits) : null;
+  });
+  if (!percent) return null;
   return (
     <div className="mt-2">
       <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">

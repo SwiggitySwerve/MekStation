@@ -158,7 +158,9 @@ export class SessionDamageInvariantError extends Error {
 }
 
 /** Sum a location-keyed record — the same shape `sumLocations` uses in `campaignMissionEncounterLaunchIntegrity.test.ts:64-66`. */
-function sumLocations(values: Record<string, number> | undefined): number {
+function sumLocations(
+  values: Readonly<Record<string, number>> | undefined,
+): number {
   return Object.values(values ?? {}).reduce((sum, value) => sum + value, 0);
 }
 
@@ -198,10 +200,12 @@ function buildDiagnosticTable(
       unitId: unit.id,
       unitRef: unit.unitRef,
       startingArmor: sumLocations(
-        unit.armorByLocation as Record<string, number> | undefined,
+        unit.campaignCondition?.armor ??
+          (unit.armorByLocation as Record<string, number> | undefined),
       ),
       startingStructure: sumLocations(
-        unit.structureByLocation as Record<string, number> | undefined,
+        unit.campaignCondition?.structure ??
+          (unit.structureByLocation as Record<string, number> | undefined),
       ),
       remainingArmor: sumLocations(
         delta.armorRemaining as Record<string, number>,

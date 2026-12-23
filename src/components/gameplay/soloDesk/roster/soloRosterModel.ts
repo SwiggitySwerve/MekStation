@@ -11,16 +11,16 @@ import type {
   ISoloOperationDesk,
   ISoloRosterUnit,
 } from '@/types/campaign/SoloOperations';
-import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 
 import {
   pilotStatusDisplayLabel,
   repairKindDisplayLabel,
   repairStatusDisplayLabel,
+  unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { plural } from '@/utils/formatting/plural';
-import { getLocationDisplayName } from '@/utils/gameplay/hitLocation';
 
 export interface IConditionMeasure {
   readonly key: string;
@@ -85,11 +85,6 @@ export function variantSuffix(
 }
 
 export { plural };
-
-/** Saved keys are combat locations; other unit types keep their own codes. */
-export function locationLabel(key: string): string {
-  return getLocationDisplayName(key as CombatLocation) ?? key;
-}
 
 function measures(
   current: Readonly<Record<string, number>>,
@@ -156,7 +151,7 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
       measures(
         state.currentArmorPerLocation,
         limits?.maxArmorPerLocation,
-        locationLabel,
+        unitLocationDisplayLabel,
       ),
       'location',
       recorded,
@@ -165,7 +160,7 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
       measures(
         state.currentStructurePerLocation,
         limits?.maxStructurePerLocation,
-        locationLabel,
+        unitLocationDisplayLabel,
       ),
       'location',
       recorded,
@@ -175,9 +170,9 @@ function condition(unit: ISoloRosterUnit): RosterCondition {
       'bin',
       recorded,
     ),
-    destroyedLocations: state.destroyedLocations.map(locationLabel),
+    destroyedLocations: state.destroyedLocations.map(unitLocationDisplayLabel),
     destroyedComponents: state.destroyedComponents.map(
-      (c) => `${c.name} (${locationLabel(c.location)})`,
+      (c) => `${c.name} (${unitLocationDisplayLabel(c.location)})`,
     ),
     heatEnd: state.heatEnd,
   };
@@ -194,7 +189,7 @@ export function repairStatusLabel(ticket: IRepairTicket): string {
 export function repairTarget(ticket: IRepairTicket): string {
   const parts: string[] = [];
   if (ticket.componentName) parts.push(ticket.componentName);
-  if (ticket.location) parts.push(locationLabel(ticket.location));
+  if (ticket.location) parts.push(unitLocationDisplayLabel(ticket.location));
   if (ticket.ammoBinId) parts.push(`Bin ${ticket.ammoBinId}`);
   if (ticket.pointsToRestore !== undefined)
     parts.push(plural(ticket.pointsToRestore, 'point'));
@@ -203,7 +198,7 @@ export function repairTarget(ticket: IRepairTicket): string {
 
 export function repairHours(ticket: IRepairTicket): string {
   const left = ticket.remainingHours ?? ticket.expectedHours;
-  return `${left} of ${ticket.expectedHours} h left`;
+  return `${formatTechHours(left)} of ${formatTechHours(ticket.expectedHours)} h left`;
 }
 
 export function unmatchedParts(ticket: IRepairTicket): number {

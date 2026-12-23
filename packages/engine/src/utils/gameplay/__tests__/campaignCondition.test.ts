@@ -82,6 +82,40 @@ it('reconstructs pilot wounds, heat, armor, internals and ammunition from the op
   expect(recovered.currentState).toEqual(session.currentState);
 });
 
+it('starts with the locations and parts the unit had already lost', () => {
+  const hit = (componentType: string, slotIndex: number) => ({
+    location: 'head',
+    slotIndex,
+    componentType,
+    componentName: componentType,
+    effect: 'hit',
+    destroyed: true,
+  });
+  const damaged: IGameUnit = {
+    ...unit,
+    armorByLocation: { head: 9, left_arm: 8 },
+    structureByLocation: { head: 3, left_arm: 6 },
+    campaignCondition: {
+      ...condition,
+      armor: { head: 5, left_arm: 0 },
+      structure: { head: 2, left_arm: 0 },
+      destroyedLocations: ['left_arm'],
+      criticalHits: [hit('engine', 0), hit('engine', 1), hit('gyro', 3)],
+    },
+  };
+  const session = open(damaged);
+  const recovered = hydrateGameSessionFromEvents(
+    session.id,
+    JSON.parse(JSON.stringify(session.events)),
+  );
+  expect(recovered.currentState).toEqual(session.currentState);
+  expect(recovered.currentState.units[unit.id]).toMatchObject({
+    destroyed: false,
+    destroyedLocations: ['left_arm'],
+    componentDamage: { engineHits: 2, gyroHits: 1 },
+  });
+});
+
 const vehicle = baseGameUnit({
   unitType: UnitType.VEHICLE,
   vehicleInit: SAMPLE_VEHICLE_INIT,
@@ -200,6 +234,7 @@ it('rejects an unsupported producer, omitted locations, extra bins and condition
     { heat: 0.5 },
     { pilotWounds: 6 },
     { pilotWounds: -1 },
+    { destroyedLocations: ['tail'] },
   ];
   for (const patch of invalid) {
     const modified = { ...unit, campaignCondition: { ...condition, ...patch } };

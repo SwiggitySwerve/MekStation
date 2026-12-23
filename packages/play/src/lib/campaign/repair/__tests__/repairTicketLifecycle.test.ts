@@ -83,6 +83,21 @@ describe('applyCompletedRepair characterization', () => {
       lastUpdated: updatedAt,
     });
   });
+  it('does not bring back a unit that could not fight by rebuilding an arm', () => {
+    const armless = { ...state, destroyedLocations: ['LT'] };
+    const rebuild = ticket({ kind: 'structure', location: 'LT' });
+    expect(
+      applyCompletedRepair(armless, rebuild, maxState, updatedAt).combatReady,
+    ).toBe(false);
+    expect(
+      applyCompletedRepair(
+        { ...armless, combatReady: true },
+        rebuild,
+        maxState,
+        updatedAt,
+      ).combatReady,
+    ).toBe(true);
+  });
   it('caps ammo and replaces only a component at the specified location', () => {
     expect(
       applyCompletedRepair(

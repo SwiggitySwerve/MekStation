@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
-import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
-import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
-import { PageLayout } from '@/components/ui';
 import { loadInnerSphereSeed } from '@/lib/starmap/loadInnerSphereSeed';
 import {
   buildStarmapSystemLenses,
@@ -11,6 +8,7 @@ import {
 } from '@/lib/starmap/starmapTravelLenses';
 import { type IStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import {
+  CampaignPageFrameFromShell,
   getLoadedCampaign,
   renderPendingCampaignPage,
   useCampaignPageShell,
@@ -119,18 +117,15 @@ export default function CampaignStarmapPage(): React.ReactElement {
       : null;
 
   return (
-    <PageLayout
-      title="Starmap"
-      subtitle={loadedCampaign.name}
-      maxWidth="wide"
-      breadcrumbs={shell.breadcrumbs}
+    <CampaignPageFrameFromShell
+      shell={shell}
+      frame={{
+        title: 'Starmap',
+        subtitle: loadedCampaign.name,
+        currentPage: 'starmap',
+        coopRouteId: 'starmap',
+      }}
     >
-      <CampaignNavigation
-        campaignId={loadedCampaign.id}
-        currentPage="starmap"
-        coopSession={loadedCampaign.coopSession}
-      />
-
       <div
         className="border-border-theme bg-surface-theme mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
         data-testid="starmap-travel-controls"
@@ -266,11 +261,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
         Map tags show jump distance, active contracts, deadlines, and risk in
         words.
       </div>
-      <CampaignAvailabilityFooter
-        campaignId={loadedCampaign.id}
-        coopSession={loadedCampaign.coopSession}
-      />
-    </PageLayout>
+    </CampaignPageFrameFromShell>
   );
 }
 

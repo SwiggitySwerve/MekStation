@@ -13,6 +13,7 @@ import {
   consumeRequiredParts,
   hasRequiredParts,
 } from '@/lib/campaign/partsInventory';
+import { isCenterTorso } from '@/types/campaign/UnitCombatState';
 
 import { withoutReplacedComponent } from './repairQueueBuilder';
 
@@ -133,11 +134,15 @@ function repairStructure(
   const destroyedLocations = location
     ? repaired.destroyedLocations.filter((loc) => loc !== location)
     : repaired.destroyedLocations;
-  const ct = repaired.currentStructurePerLocation.CT;
   return {
     ...repaired,
     destroyedLocations,
-    combatReady: ct === undefined || ct > 0,
+    // Only a rebuilt center torso brings back a unit that could not fight.
+    combatReady:
+      state.combatReady ||
+      (location !== undefined &&
+        isCenterTorso(location) &&
+        repaired.currentStructurePerLocation[location] > 0),
   };
 }
 

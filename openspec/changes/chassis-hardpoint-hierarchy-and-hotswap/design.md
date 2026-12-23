@@ -106,7 +106,7 @@ Known limitation: if the procedural path itself fails, the views draw their buil
 
 ### 9. Workshop downloads for assembled mounts
 
-`ModelSource` hides the Board GLB and Studio GLB links for an assembled mount and says the model is assembled in the app from shared parts. Credits stay. Generating a GLB in the browser would need `encode.ts` and `srgbLinear.ts` moved into `src`, which is not justified yet. **Ruled by the coordinator on 19 December 2026 (board message 14): hide.** Browser-side GLB generation is a later follow-up.
+`ModelSource` hides the Board GLB and Studio GLB links for an assembled mount and says the model is assembled in the app from shared parts. Credits stay. `encode.ts` and `srgbLinear.ts` are now in `src/components/gameplay/miniatureAssets` for tests and the model builders. No app screen uses them, and the ruling below to hide the download links stands. **Ruled by the coordinator on 19 December 2026 (board message 14): hide.** Browser-side GLB generation is a later follow-up.
 
 ### 10. Pilot pairs
 

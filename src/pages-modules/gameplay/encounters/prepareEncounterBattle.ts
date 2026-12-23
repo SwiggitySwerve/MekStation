@@ -11,11 +11,15 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IPilot } from '@/types/pilot';
 
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
+import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import {
   buildPreparedBattleData,
   getAssignedUnitIds,
 } from '@/lib/gameplay/preBattleSessionBuilder';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
 
@@ -66,7 +70,10 @@ export async function prepareEncounterBattle({
   // Validate the selection before any asynchronous catalog or roster reads.
   const { campaignId } = resolved;
   const houseRules = campaignId ? reviewedRules(campaignId) : undefined;
+  // A linked roster means that campaign is the live one, so its records say
+  // what each unit has left, once its finished battles are on them.
   const roster = await linkedCampaignRoster(resolved, playerForce);
+  if (roster) await settleQueuedBattles();
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
@@ -79,10 +86,19 @@ export async function prepareEncounterBattle({
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');
 
+  // The forecast starts from the same damage as the battle.
+  const gameUnits = roster
+    ? withCampaignConditions(
+        prepared,
+        getCampaignStore().getState().campaign?.unitCombatStates,
+        useCampaignRosterStore.getState().pilots,
+      )
+    : prepared.gameUnits;
+
   const mapRadius = gameConfig?.mapRadius ?? mapConfig?.radius ?? 7;
   return {
     roster,
-    prepared,
+    prepared: { ...prepared, gameUnits },
     engineConfig: {
       ...(houseRules ? { houseRules } : {}),
       mapRadius,

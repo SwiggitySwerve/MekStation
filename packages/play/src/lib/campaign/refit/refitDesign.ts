@@ -10,6 +10,8 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { damagedPartsAfterRefit } from './refitDamagedParts';
+
 export function refitDesignName(design: IRefitTargetDesign): string {
   return `${design.chassis} ${design.variant}`.trim();
 }
@@ -72,16 +74,21 @@ function lessMissing(
 }
 
 /**
- * A refit repairs nothing: points missing before it are still missing after.
- * Places only the new design has start full, places it dropped are forgotten.
+ * A refit repairs nothing: points missing before it are still missing after,
+ * and a damaged part it keeps stays damaged. Places only the new design has
+ * start full; places and parts it dropped are forgotten.
  */
 export function refittedCombatState(
   state: IUnitCombatState,
   before: IUnitMaxState | undefined,
-  after: IUnitMaxState,
+  { limits: after, parts }: Pick<IRefitTargetDesign, 'limits' | 'parts'>,
 ): IUnitCombatState {
   return {
     ...state,
+    destroyedComponents: damagedPartsAfterRefit(
+      state.destroyedComponents,
+      parts,
+    ),
     currentArmorPerLocation: lessMissing(
       state.currentArmorPerLocation,
       before?.maxArmorPerLocation,

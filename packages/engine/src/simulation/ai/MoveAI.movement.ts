@@ -30,7 +30,6 @@ import {
 } from '@/utils/gameplay/movement/pathfinding';
 import { TurnAwareGroundSearch } from '@/utils/gameplay/movement/turnAwareGroundSearch';
 
-import type { IScoreMoveContext } from './MoveAI.scoring';
 import type { IBotBehavior, IMove } from './types';
 
 import { findAllPaths } from './AITerrainPathfinder';
@@ -40,6 +39,7 @@ import {
   resolveObjectiveParameters,
   resolveTierParameters,
 } from './AITierRegistry';
+import { damageShareByArc, type IScoreMoveContext } from './MoveAI.scoring';
 
 export interface IAIMoveTurnOptions extends IGroundTurnOptions {
   /**
@@ -244,9 +244,11 @@ export function enrichScoreContext(
   const tierObjective = resolveObjectiveParameters(tierParams);
   const tierAdvanced = resolveAdvancedParameters(tierParams);
 
+  const shares = damageShareByArc(ctx.attacker);
   if (!tierMovement.pathfinderEnabled) {
     return {
       ...ctx,
+      damageShareByArc: shares,
       tierMovement,
       tierCoordination,
       tierObjective,
@@ -265,6 +267,7 @@ export function enrichScoreContext(
 
   return {
     ...ctx,
+    damageShareByArc: shares,
     tierMovement,
     tierCoordination,
     tierObjective,

@@ -53,6 +53,7 @@ import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpec
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IGameSession } from '@/types/gameplay';
@@ -63,6 +64,7 @@ import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
   ownedForcesFromAuthority,
@@ -521,7 +523,11 @@ export async function runFastForwardBattle(
   const session = engine.runToCompletion(
     prepared.playerAdapted,
     prepared.opponentAdapted,
-    prepared.gameUnits,
+    withCampaignConditions(
+      prepared,
+      campaign.unitCombatStates,
+      stores.getRoster().pilots,
+    ),
     linkage,
   );
 
@@ -567,7 +573,12 @@ export async function runFastForwardBattle(
     );
   }
 
-  const delivered = publishCombatOutcome({ matchId: outcome.matchId, outcome });
+  // No page saves this battle's match log, so the campaign holds the only copy.
+  const published: IAppliedCombatOutcome = { ...outcome, onlyLogCopy: true };
+  const delivered = publishCombatOutcome({
+    matchId: outcome.matchId,
+    outcome: published,
+  });
   if (!delivered) {
     throw new Error(
       `fastForwardCombatRunner: publishCombatOutcome for match ${outcome.matchId} reached no subscriber — the campaign store's bus subscription must be live before any battle (design D5 rule 1)`,

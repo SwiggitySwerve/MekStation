@@ -304,8 +304,8 @@ describe('Engine AI movement planning & resolution pending conversion reserves',
       unit,
       capability,
       botPlayer: scriptedBot(moveEvent),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     expect(movementDeclaredForCurrentTurn(after)).toEqual([]);
@@ -364,8 +364,8 @@ describe('Engine AI movement planning & resolution pending conversion reserves',
       unit,
       capability,
       botPlayer: scriptedBot(moveEvent),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [declared] = movementDeclaredForCurrentTurn(after);
@@ -415,8 +415,8 @@ describe('Engine AI movement planning & resolution pending conversion reserves',
       unit,
       capability,
       botPlayer: scriptedBot(moveEvent),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [declared] = movementDeclaredForCurrentTurn(after);
@@ -494,8 +494,8 @@ describe('Engine AI movement planning & resolution pending altitude-control rese
       unit,
       capability,
       botPlayer: scriptedBot(exactMove),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [declared] = movementDeclaredForCurrentTurn(after);
@@ -573,8 +573,8 @@ describe('Engine AI movement planning & resolution pending altitude-control rese
       unit,
       capability: walk4,
       botPlayer: scriptedBot(lateralMove),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [declared] = movementDeclaredForCurrentTurn(afterLateral);
@@ -693,8 +693,8 @@ describe('Engine AI movement planning & resolution no double-charge, Stationary,
       unit: proneUnit,
       capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
       botPlayer: scriptedBot(proneMove),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [proneDeclared] = movementDeclaredForCurrentTurn(proneAfter);
@@ -738,8 +738,8 @@ describe('Engine AI movement planning & resolution no double-charge, Stationary,
       botPlayer: scriptedBot(
         scriptedMoveEvent(combinedUnit, n1, Facing.North, MovementType.Walk),
       ),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [combinedDeclared] = movementDeclaredForCurrentTurn(exact);
@@ -789,8 +789,8 @@ describe('Engine AI movement planning & resolution no double-charge, Stationary,
           MovementType.Stationary,
         ),
       ),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [stationaryDeclared] =
@@ -822,8 +822,8 @@ describe('Engine AI movement planning & resolution no double-charge, Stationary,
           MovementType.Walk,
         ),
       ),
-      weapons: [],
-      gunnery: 4,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
       d6Roller: () => 6,
     });
     const [ordinaryDeclared] = movementDeclaredForCurrentTurn(ordinaryAfter);

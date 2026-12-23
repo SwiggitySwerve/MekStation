@@ -17,9 +17,16 @@
 import React from 'react';
 
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import {
+  repairKindDisplayLabel,
+  repairStatusDisplayLabel,
+  unitLocationDisplayLabel,
+} from '@/components/campaign/campaignStatusLabels';
 import { Badge, Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { groupRepairBayByUnit } from '@/stores/campaign/campaignBaySelectors';
 
 import { BayEmpty } from './BayStates';
@@ -84,17 +91,19 @@ export function RepairTicketRow({
       ? 'Parts in stores'
       : 'Parts in stores, fitted when work starts'
     : ticket.partsReady
-      ? 'Parts ready'
-      : 'Parts needed';
+      ? 'Parts Ready'
+      : 'Parts Needed';
 
   return (
     <Card className="p-3" data-testid={`repair-ticket-${ticket.ticketId}`}>
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <Badge className="bg-accent/20 text-accent">{ticket.kind}</Badge>
+          <Badge className="bg-accent/20 text-accent">
+            {repairKindDisplayLabel(ticket.kind)}
+          </Badge>
           {ticket.location && (
-            <span className="text-text-theme-secondary font-mono text-xs">
-              {ticket.location}
+            <span className="text-text-theme-secondary text-xs">
+              {unitLocationDisplayLabel(ticket.location)}
             </span>
           )}
         </div>
@@ -104,7 +113,7 @@ export function RepairTicketRow({
             className="text-text-theme-secondary"
             data-testid={`repair-ticket-hours-${ticket.ticketId}`}
           >
-            {ticket.expectedHours}h
+            {formatTechHours(ticket.expectedHours)}h
           </span>
 
           <span
@@ -118,7 +127,9 @@ export function RepairTicketRow({
             {partsText}
           </span>
 
-          <Badge className={statusClasses(status)}>{status}</Badge>
+          <Badge className={statusClasses(status)}>
+            {repairStatusDisplayLabel(status === 'done' ? 'completed' : status)}
+          </Badge>
 
           {/* Priority reorder controls — the only mutation (design D3). */}
           <div className="flex items-center gap-1">
@@ -154,8 +165,10 @@ export function RepairTicketRow({
 // =============================================================================
 
 interface RepairUnitGroupProps {
-  /** The unit id heading this group. */
+  /** The unit this group belongs to. */
   readonly unitId: string;
+  /** The unit's name; a unit that has left the roster shows its id. */
+  readonly unitName?: string;
   /** The tickets for this unit, in current work order. */
   readonly tickets: readonly IRepairBayItem[];
   /** Ids of the tickets the campaign's stores can fill. */
@@ -173,6 +186,7 @@ interface RepairUnitGroupProps {
  */
 export function RepairUnitGroup({
   unitId,
+  unitName,
   tickets,
   inStores,
   onReorder,
@@ -190,7 +204,7 @@ export function RepairUnitGroup({
   return (
     <div className="space-y-2" data-testid={`repair-unit-group-${unitId}`}>
       <h3 className="text-text-theme-primary text-sm font-semibold">
-        {unitId}
+        {unitName ?? unitId}
         <span className="text-text-theme-muted ml-2 text-xs font-normal">
           {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}
         </span>
@@ -217,6 +231,8 @@ export function RepairUnitGroup({
 export interface RepairBayProps {
   /** The repair-bay line items from the campaign inventory. */
   readonly repairBay: readonly IRepairBayItem[];
+  /** The campaign's roster, for each unit's name. */
+  readonly units: readonly Pick<IRosterUnitProjection, 'unitId' | 'unitName'>[];
   /** Ids of the tickets the campaign's stores can fill. */
   readonly inStores?: ReadonlySet<string>;
   /**
@@ -238,6 +254,7 @@ export interface RepairBayProps {
  */
 export function RepairBay({
   repairBay,
+  units,
   inStores,
   onReorder,
   focusUnitId,
@@ -245,7 +262,7 @@ export function RepairBay({
   if (repairBay.length === 0) {
     return (
       <BayEmpty
-        title="No repair tickets"
+        title="No Repair Tickets"
         message="Repair tickets appear here after a battle damages a unit."
       />
     );
@@ -266,6 +283,7 @@ export function RepairBay({
         <RepairUnitGroup
           key={unitId}
           unitId={unitId}
+          unitName={units.find((unit) => unit.unitId === unitId)?.unitName}
           tickets={grouped.get(unitId) ?? []}
           inStores={inStores}
           onReorder={onReorder}
