@@ -43,6 +43,7 @@ export class MoveAI {
     capability: IMovementCapability,
     movementContext?: IMovementCostContext,
     turnOptions?: IAIMoveTurnOptions,
+    currentHeat?: number,
   ): readonly IMove[] {
     return getValidMoveCandidates(
       grid,
@@ -51,6 +52,7 @@ export class MoveAI {
       capability,
       movementContext,
       turnOptions,
+      currentHeat,
     );
   }
 

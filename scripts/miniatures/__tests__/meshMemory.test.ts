@@ -206,6 +206,66 @@ it('draws a seat again for every input that changes its gun', () => {
   expect(new Set(marks).size).toBe(drawn.length);
 });
 
+// Every pair differs in one thing alone, which changes the gun's length.
+const lengthFit = { width: 1, height: 1, front: 3 };
+const estimatedFit = { ...lengthFit, estimated: true as const };
+type LengthInput = readonly [Partial<ISeatHardpoint>, twinReach?: number];
+it.each<[string, LengthInput, LengthInput]>([
+  ['its twin', [{}], [{}, 5]],
+  ['the length of its twin', [{}, 5], [{}, 7]],
+  ['its muzzle', [{ muzzle: 5 }], [{ muzzle: 7 }]],
+  [
+    'its printed barrel',
+    [{ barrelFit: lengthFit }],
+    [{ barrelFit: { ...lengthFit, front: 4 } }],
+  ],
+  [
+    'its estimated barrel',
+    [{ barrelFit: estimatedFit }],
+    [{ barrelFit: { ...estimatedFit, front: 4 } }],
+  ],
+  [
+    'whether its barrel is an estimate',
+    [{ barrelFit: lengthFit, coveredLengths: ['arm'] }],
+    [{ barrelFit: estimatedFit, coveredLengths: ['arm'] }],
+  ],
+  [
+    'whether a length is covered',
+    [{ barrelFit: estimatedFit }],
+    [{ barrelFit: estimatedFit, coveredLengths: ['arm'] }],
+  ],
+  [
+    'whose length is covered',
+    [{ barrelFit: estimatedFit, coveredLengths: ['leg'] }],
+    [{ barrelFit: estimatedFit, coveredLengths: ['arm'] }],
+  ],
+])('never gives a gun the drawing of one that differs in %s', (_, a, b) => {
+  const seat: ISeatHardpoint = {
+    id: 'arm',
+    section,
+    location: MechLocation.LEFT_ARM,
+    facing: HardpointFacing.FRONT,
+    group: G.Upper,
+    anchor: {
+      kind: HardpointAnchorKind.SEAT,
+      seatId: 'arm',
+      rest: { ...IDENTITY_FRAME, origin: [5, 2, 30] as const, scale: 2 },
+    },
+  };
+  const [first, second] = [a, b].map(([more, twinReach]) => {
+    const args: Parameters<typeof drawSeat> = [
+      { ...seat, ...more },
+      ['laser.s2'],
+      LEVELS[0],
+      twinReach === undefined ? { tonnage: 55 } : { tonnage: 55, twinReach },
+    ];
+    const kept = bits(seatHardware(...args));
+    expect(kept).toBe(bits(drawSeat(...args)));
+    return kept;
+  });
+  expect(second).not.toBe(first);
+});
+
 it('keeps a gun length that belongs to one mech with that mech', () => {
   const [style, chassisId, wideId] = [
     'laser.s2',

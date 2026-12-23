@@ -32,6 +32,27 @@ function createReport(
 }
 
 describe('DayReportPanel', () => {
+  it('says which battles were not fought, for one day and for several', () => {
+    const sentence = 'Nobody in Alpha Lance could deploy.';
+    const report = createReport('2025-01-01T00:00:00.000Z', {
+      battlesNotFought: [sentence],
+    });
+    const { rerender } = render(
+      <DayReportPanel reports={[report]} onDismiss={jest.fn()} />,
+    );
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByText('Nothing notable happened.')).toBeNull();
+
+    rerender(
+      <DayReportPanel
+        reports={[report, createReport('2025-01-02T00:00:00.000Z')]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    // Once in the summary and once in that day's own row.
+    expect(screen.getAllByText(sentence)).toHaveLength(2);
+  });
+
   it('keeps the aggregate and shows only event days in collapsed per-day rows', () => {
     const firstReport = createReport('2025-01-01T00:00:00.000Z', {
       healedPersonnel: [

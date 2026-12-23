@@ -28,6 +28,9 @@ type Tree = ReturnType<typeof meshTree>;
 interface IHardware {
   readonly seat: ISeatHardpoint;
   readonly styles: readonly ModuleStyle[];
+  /** The size of a gun which follows another one of its loadout. Without
+   * it the guns are drawn as if they were alone on the mech. */
+  readonly sizing?: IGunSizing;
 }
 
 interface IPart {
@@ -171,7 +174,7 @@ export const indices = (mesh: readonly IMiniatureSurface[]): number =>
   mesh.reduce((sum, s) => sum + s.indices.length, 0);
 
 function checkSeat(
-  { seat, styles }: IHardware,
+  { seat, styles }: Pick<IHardware, 'seat' | 'styles'>,
   level: MountLevel,
   hull: Tree,
   other: Tree,
@@ -280,7 +283,8 @@ export function createClearanceCheck(
   function inspect(input: IHardware): ICheckedSeat {
     let fits = cache.get(input.seat);
     if (!fits) cache.set(input.seat, (fits = new Map()));
-    const key = JSON.stringify(input.styles);
+    const size = input.sizing ?? sizing;
+    const key = JSON.stringify([input.styles, size]);
     const previous = fits.get(key);
     if (previous) return previous;
     const high = input.seat.group === G.Upper;
@@ -290,7 +294,7 @@ export function createClearanceCheck(
       high ? top : bottom,
       high ? bottom : top,
       resolveHardware,
-      sizing,
+      size,
     );
     fits.set(key, result);
     return result;

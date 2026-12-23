@@ -102,9 +102,9 @@ function artist(
   return { input, stock: recoverStockPieces(input)! };
 }
 
-/** Where a point of the printed piece stands at table size: its length
- * becomes the table's about the seat, and one factor across the bore, about
- * its middle, gives it the table's width times height. */
+/** Where a point of the printed piece stands at table size: its muzzle ends
+ * at the estimated barrel's, and one factor across the bore, about its
+ * middle, gives it the table's width times height. */
 function atTable(
   seat: ISeatHardpoint,
   level: (typeof LEVELS)[number],
@@ -120,7 +120,8 @@ function atTable(
   const across = Math.sqrt(
     (table.width / (hi[0] - lo[0])) * (table.height / (hi[2] - lo[2])),
   );
-  const factors = [across, table.length / (hi[1] - lo[1]), across];
+  const muzzle = seat.barrelFit!.front * seat.anchor.rest.scale;
+  const factors = [across, muzzle / hi[1], across];
   const size = factors.map((factor, i) => (hi[i] - lo[i]) * factor);
   const middle = [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2];
   const map = (p: FrameVec3): FrameVec3 =>
@@ -188,7 +189,7 @@ itWithModels(
         expect(fitted.surfaceHash).toBe(piece.surfaceHash);
         const { factors, size, table } = atTable(seat, level, job.body.tonnage);
         expect(hi[0] - lo[0]).toBeCloseTo(size[0], 4);
-        expect(hi[1] - lo[1]).toBeCloseTo(table.length, 4);
+        expect(hi[1] - lo[1]).toBeCloseTo(size[1], 4);
         expect(hi[2] - lo[2]).toBeCloseTo(size[2], 4);
         expect((hi[0] - lo[0]) * (hi[2] - lo[2])).toBeCloseTo(
           table.width * table.height,

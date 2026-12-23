@@ -31,6 +31,7 @@ import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import { partsFromSurfaces } from './decode';
 import { holds, refit, type ISeatRequest } from './extraPointFit';
 import { isKnownTonnage } from './knownTonnage';
+import { loadoutSizing } from './loadoutSizing';
 import { customMountSeats, seatHardware } from './seatHardware';
 import { isMeasuredBore, spaceLauncherPair } from './spaceLauncherPair';
 import { groupBounds, merge } from './surfaces';
@@ -411,6 +412,11 @@ export function assembleCustomMount(
     chassisId: input.table.chassisId,
   };
   const { placed, leftOff } = assignSeats(eligibleSeats, input.loadout, sizing);
+  // Every gun of the intact mech counts, so losing one never changes another.
+  const intact = new Map<ISeatHardpoint, ModuleStyle[]>();
+  for (const { seat, style } of placed)
+    intact.set(seat, [...(intact.get(seat) ?? []), style]);
+  const sizingAt = loadoutSizing(intact, sizing);
   for (const { mount, style, seat } of placed) {
     if (!mount.location) continue;
 
@@ -435,7 +441,7 @@ export function assembleCustomMount(
     const styles = occupants.get(seat) ?? [];
     if (!styles.length && !needsEmptyCover(seat)) continue;
     if (!styles.length) emptyCovers.push(seat.id);
-    const hardware = resolveHardware(seat, styles, mountLevel, sizing);
+    const hardware = resolveHardware(seat, styles, mountLevel, sizingAt(seat));
     placedSurfaces.push(...hardware.supports, ...hardware.weapons.flat());
   }
 

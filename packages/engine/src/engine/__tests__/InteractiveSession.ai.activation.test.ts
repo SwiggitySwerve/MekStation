@@ -245,12 +245,14 @@ describe('runInteractiveSessionAITurn unit scoping', () => {
       { attackerTonnage: 65, pilotingSkill: 5 },
     );
     session = hydrateGameSessionFromEvents(session.id, session.events);
-    const playPhysicalAttackPhase = jest.fn(() => ({
+    const playPhysicalAttackPhase = jest.fn<
+      BotPlayer['playPhysicalAttackPhase']
+    >((_attacker, _targets, options) => ({
       type: GameEventType.PhysicalAttackDeclared,
       payload: {
         attackerId: 'opponent-1',
         targetId: 'player-1',
-        attackType: 'punch' as const,
+        attackType: options?.attackTypes?.[0] ?? 'punch',
       },
     }));
     const context = createAIContext(

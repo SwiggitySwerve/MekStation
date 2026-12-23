@@ -7,7 +7,10 @@ import {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
-import { resolvePhysicalAttack } from '@/utils/gameplay/physicalAttacks';
+import {
+  calculatePhysicalToHit,
+  resolvePhysicalAttack,
+} from '@/utils/gameplay/physicalAttacks';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -56,6 +59,19 @@ export function runPhysicalAttackForUnit(options: {
     grid: options.grid,
     movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
     optionalRules: options.optionalRules,
+    toHitFor: (candidate) => {
+      if (isPronePhysicalAttackBlocked(unit, candidate.attackType)) return null;
+      const { allowed, finalToHit } = calculatePhysicalToHit(
+        buildPhysicalAttackInput({
+          state: options.currentState,
+          grid: options.grid,
+          unit,
+          selection: candidate,
+          optionalRules: options.optionalRules,
+        }).attackInput,
+      );
+      return allowed ? finalToHit : null;
+    },
   });
   if (!selection) {
     return { state: options.currentState, grid: options.grid };

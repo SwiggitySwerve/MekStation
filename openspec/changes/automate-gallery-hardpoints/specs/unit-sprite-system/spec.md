@@ -205,24 +205,67 @@ A weapon SHALL have one size per weight class of the mech, taken from one table 
 - **WHEN** a Light Blazer or a RISC Hyper Laser is classified, under any of its ids or by name
 - **THEN** it SHALL be drawn with the module the table names for it
 
-### Requirement: Artist's length on a measured barrel
+### Requirement: Artist's length on a printed barrel
 
-A gun alone on an ordinary seat whose printed barrel was measured (a `barrelFit` that is not estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. Every other gun, and every gun on an extra point, SHALL have the table's length. An estimated barrel gives no length unless it is a flush lens: a face that stands out less than half the smaller of its width and height SHALL keep that front. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes.
+A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured or estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes. An estimated length which leaves the muzzle covered gives none (see Covered lengths). Every gun on an extra point or in a shared bracket SHALL have the table's length, and so SHALL every other gun, unless it follows a twin.
 
-#### Scenario: A measured barrel
+#### Scenario: A printed barrel
 
-- **WHEN** one gun is drawn on a seat with a measured barrel
+- **WHEN** one gun is drawn on a seat with a measured or an estimated barrel
 - **THEN** its muzzle SHALL lie in the artist's muzzle plane at both detail levels
+
+#### Scenario: An estimate inside a hand
+
+- **WHEN** a gun at the estimated length ends with its muzzle behind the hand of the mech and at the table's length it does not
+- **THEN** the gun SHALL have the table's length at both detail levels
 
 #### Scenario: A print without a cut-out barrel
 
 - **WHEN** the Panther's right forearm, which has no `barrelFit`, takes one gun
 - **THEN** the gun SHALL reach the muzzle recorded on that seat as data, with no special case in code
 
-#### Scenario: An estimated barrel or an extra point
+#### Scenario: An extra point
 
-- **WHEN** a gun sits on a seat with an estimated barrel or on an extra point
-- **THEN** it SHALL have the table's length
+- **WHEN** a gun sits on an extra point
+- **THEN** it SHALL have the table's length, with which the point was measured
+
+### Requirement: One length for one weapon on one mech
+
+Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one length, except where the prints have barrels of different lengths: two measured or two estimated barrels each keep their own. A gun on a seat without a barrel, or on a face of ports, SHALL be as long as its twin on a measured barrel is from its seat to its muzzle, else as its twin on an estimated one. The artist's own cut-out gun on a face of ports and a closed pod SHALL take no length from a twin. The length counts from where the gun stands, so that a gun on the plate of a rack or in a collar is not shortened by the plate's or the collar's depth. A gun on an estimated barrel SHALL take the length of a twin on a measured one. A measured barrel, a flush lens and a recorded muzzle SHALL keep their own length. A lens, which stands out less than half the smaller of its width and height, and a recorded muzzle SHALL NOT give theirs to a twin. Of several twins one at the same location gives the length, else one at the mirrored location, else one on the same side, else any, by seat id; no measured distance decides, so that both detail levels choose the same twin. The rule SHALL read the guns of the intact mech, so that losing a part never changes a gun which remains.
+
+#### Scenario: A twin without a measured barrel
+
+- **WHEN** a mech carries the same weapon on a measured barrel in one arm and on an estimated barrel or a plain seat in the other
+- **THEN** both guns SHALL have the measured length
+
+#### Scenario: Two measured barrels
+
+- **WHEN** the artist printed two barrels of the same weapon with different lengths
+- **THEN** each gun SHALL keep the length of its own barrel
+
+#### Scenario: A twin on a rack
+
+- **WHEN** a gun without a barrel stands on the plate of a rack or in a collar
+- **THEN** its length from there SHALL be its twin's
+
+#### Scenario: A lost arm
+
+- **WHEN** the arm with the measured barrel is destroyed
+- **THEN** the other gun SHALL keep the length it had
+
+### Requirement: Covered lengths
+
+Offline preparation SHALL place the seats with the lengths which belong to a place alone: a measured barrel, a flush lens and the table. The length of an estimated barrel or of a twin SHALL then be tried at that place and SHALL NOT move the gun. Where it leaves the muzzle covered, and the table's length does not, the gun SHALL take the length of its next twin, and at last the table's, provided the change adds no other fault. Barrels whose lengths differ by no more than the size check's tolerance count as one length. The studio seat SHALL name the seats whose length it does not take (`coveredLengths`), and the board SHALL take that list over, so that both levels take the length of the same barrel. Each level measures that barrel on its own mesh.
+
+#### Scenario: A chest gun behind a ridge
+
+- **WHEN** a gun on the centre line takes the length of a short stub on one arm, a ridge covers its muzzle there, and the other arm has a longer barrel of the same weapon
+- **THEN** the gun SHALL stay on the centre line and take the longer length
+
+#### Scenario: No length shows the muzzle
+
+- **WHEN** the table's length leaves the muzzle covered too
+- **THEN** the gun SHALL keep the length of its barrel or twin, and the fault SHALL be listed
 
 ### Requirement: One gun per connection point
 
@@ -269,7 +312,7 @@ An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height 
 
 ### Requirement: Moved connection points
 
-Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
+Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and the length of an estimated stub, a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
 
 #### Scenario: A seat is centred
 

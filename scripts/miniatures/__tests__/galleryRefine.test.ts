@@ -7,9 +7,15 @@ import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/mo
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
-import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
+import {
+  IDENTITY_FRAME,
+  invertFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   ChassisSource,
   HardpointAnchorKind,
@@ -22,6 +28,8 @@ import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type * as Rosters from '../gallery/rosters';
+
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import {
@@ -32,11 +40,20 @@ import {
   seatPlaces,
 } from '../gallery/refine';
 import { detailComparison } from '../gallery/registration';
+import { readGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+
+jest.mock('../gallery/rosters', () => {
+  const actual = jest.requireActual<typeof Rosters>('../gallery/rosters');
+  return {
+    ...actual,
+    readGalleryRoster: jest.fn(actual.readGalleryRoster),
+  };
+});
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
@@ -205,6 +222,97 @@ describe('automatic placement retries', () => {
         registration: true,
         sections: true,
       });
+    },
+    180000,
+  );
+  // The chest laser takes the length of its longer twin on the left arm.
+  itWithModels(
+    'keeps the chest laser of the Tenshi on the centre line',
+    async () => {
+      const {
+        jobs: [job],
+        recipes,
+        directory,
+      } = readGalleryJobs(['tenshi-tn-10-o']);
+      const { record } = await prepareBody(job, recipes, directory, false);
+      const variant = record.variants.find(
+        (v) => v.stockId === 'tenshi-tn-10-or',
+      )!;
+      const roster = await readGalleryRoster(
+        variant.stockId,
+        MechConfiguration.BIPED,
+      );
+      for (const level of LEVELS) {
+        const { table: seats } = record.levels[level];
+        const length: Record<string, number> = {};
+        const { placements } = assembleCustomMount(
+          {
+            assetId: record.modelId,
+            level,
+            bodySurfaces: [],
+            table: seats,
+            loadout: roster.loadout,
+            tonnage: record.tonnage,
+          },
+          (seat, ...drawn) => {
+            const built = seatHardware(seat, ...drawn);
+            const { rest } = seat.anchor;
+            if (seat.id === 'ct-front')
+              expect(Math.abs(rest.origin[0])).toBeLessThan(0.5);
+            const [gun, second] = built.weapons;
+            if (gun && !second)
+              length[seat.id] = groupBounds(
+                transformByFrame(gun, invertFrame({ ...rest, scale: 1 })),
+                seat.group,
+              ).hi[1];
+            return built;
+          },
+        );
+        const styleAt = (id: string) =>
+          placements.find((p) => p.hardpointId === id)?.style;
+        expect(styleAt('ct-front')).toBe(styleAt('la-front'));
+        expect(length['ct-front']).toBeCloseTo(length['la-front'], 2);
+        expect(length['ct-front']).toBeGreaterThan(length['ra-front-2'] * 1.5);
+        expect(variant[level]).not.toContain('blocked:ct-front[0]');
+      }
+    },
+    180000,
+  );
+  // The stubs on the right arm are so short that the ridge above the cockpit
+  // would cover a chest laser of their length. Without the left arm's twin
+  // that must not send the laser aside: it takes the table's length.
+  itWithModels(
+    'keeps the chest laser of the Tenshi in place when its only twins are too short',
+    async () => {
+      const actual = jest.requireActual<typeof Rosters>('../gallery/rosters');
+      const read = jest.mocked(readGalleryRoster);
+      read.mockImplementation(async (...unit) => {
+        const roster = await actual.readGalleryRoster(...unit);
+        const loadout = roster.loadout.filter((m) => m.location !== L.LEFT_ARM);
+        return { ...roster, loadout };
+      });
+      const {
+        jobs: [job],
+        recipes,
+        directory,
+      } = readGalleryJobs(['tenshi-tn-10-o']);
+      const { record } = await prepareBody(
+        job,
+        recipes,
+        directory,
+        false,
+      ).finally(() => read.mockImplementation(actual.readGalleryRoster));
+      const variant = record.variants.find(
+        (v) => v.stockId === 'tenshi-tn-10-or',
+      )!;
+      for (const level of LEVELS) {
+        const chest = record.levels[level].table.hardpoints.find(
+          (s) => s.id === 'ct-front',
+        )!;
+        expect(Math.abs(chest.anchor.rest.origin[0])).toBeLessThan(0.5);
+        expect(chest.coveredLengths).toContain('ra-front-2');
+        expect(variant[level]).not.toContain('blocked:ct-front[0]');
+      }
     },
     180000,
   );

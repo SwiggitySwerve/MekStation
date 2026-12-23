@@ -12,6 +12,7 @@ import type {
 import {
   contractProcessor,
   createDailyCostsProcessor,
+  createFinancialProcessor,
   repairProgressProcessor,
   unitMarketProcessor,
   personnelMarketProcessor,
@@ -48,6 +49,11 @@ export interface IGmTimeCascadeProjectedEffectFailure {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The steps of an ordinary day that a jump repeats, in the order the day runs
+ * them. Both cost steps are here because each covers one salary mode and skips
+ * the other, so a day is charged once whichever mode the campaign uses.
+ */
 const timeCascadeProcessors = (
   stores: ICampaignDayStores,
 ): readonly IDayProcessor[] =>
@@ -55,6 +61,7 @@ const timeCascadeProcessors = (
     repairProgressProcessor,
     contractProcessor,
     createDailyCostsProcessor(stores),
+    createFinancialProcessor(stores),
     unitMarketProcessor,
     personnelMarketProcessor,
     contractMarketProcessor,

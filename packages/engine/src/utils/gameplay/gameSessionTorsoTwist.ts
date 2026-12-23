@@ -119,7 +119,9 @@ function isBattleMechLike(unitType: string | undefined): boolean {
   );
 }
 
-function isAlreadyTwisted(unit: IUnitGameState): boolean {
+export function isAlreadyTwisted(
+  unit: Pick<IUnitGameState, 'facing' | 'secondaryFacing' | 'torsoTwist'>,
+): boolean {
   if (unit.torsoTwist !== undefined) return true;
   return (
     unit.secondaryFacing !== undefined &&

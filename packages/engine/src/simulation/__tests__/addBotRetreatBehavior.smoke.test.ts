@@ -8,7 +8,7 @@
  * - resolveEdge('nearest') picks the closest edge by axial distance
  *   with deterministic tie-break (north → east → south → west)
  * - scoreRetreatMove rewards progress toward edge + facing alignment
- * - effectiveSafeHeatThreshold drops by 2 when retreating
+ * - heatBudgetBeforeSinks drops by 2 when retreating
  * - retreatMovementType prefers Run, falls back to Walk, never Jump
  *
  * @spec openspec/changes/add-bot-retreat-behavior/tasks.md § 2-6
@@ -19,7 +19,7 @@ import { describe, it, expect } from '@jest/globals';
 import type { IAIUnitState, IBotBehavior } from '@/simulation/ai/types';
 
 import {
-  effectiveSafeHeatThreshold,
+  heatBudgetBeforeSinks,
   resolveEdge,
   retreatMovementType,
   scoreRetreatMove,
@@ -163,9 +163,9 @@ describe('add-bot-retreat-behavior — smoke test', () => {
     });
   });
 
-  describe('effectiveSafeHeatThreshold (task 6.1)', () => {
-    it('returns the baseline value when not retreating', () => {
-      expect(effectiveSafeHeatThreshold(stationaryUnit, baseBehavior)).toBe(13);
+  describe('heatBudgetBeforeSinks (task 6.1)', () => {
+    it('adds what the ten default sinks remove', () => {
+      expect(heatBudgetBeforeSinks(stationaryUnit, baseBehavior)).toBe(23);
     });
 
     it('drops the threshold by 2 when retreating', () => {
@@ -173,7 +173,7 @@ describe('add-bot-retreat-behavior — smoke test', () => {
         ...stationaryUnit,
         isRetreating: true,
       };
-      expect(effectiveSafeHeatThreshold(retreating, baseBehavior)).toBe(11);
+      expect(heatBudgetBeforeSinks(retreating, baseBehavior)).toBe(21);
     });
 
     it('floors at 0', () => {
@@ -183,9 +183,10 @@ describe('add-bot-retreat-behavior — smoke test', () => {
       };
       const retreating: IAIUnitState = {
         ...stationaryUnit,
+        heatDissipation: -5,
         isRetreating: true,
       };
-      expect(effectiveSafeHeatThreshold(retreating, lowThreshold)).toBe(0);
+      expect(heatBudgetBeforeSinks(retreating, lowThreshold)).toBe(0);
     });
   });
 
