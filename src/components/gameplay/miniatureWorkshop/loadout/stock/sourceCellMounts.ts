@@ -45,6 +45,7 @@ function jetType(lookupToken: string): JumpJetType | undefined {
     return JumpJetType.STANDARD;
   if (subkind === CriticalSlotEntrySubkind.IMPROVED_JETS)
     return JumpJetType.IMPROVED;
+  return undefined;
 }
 /** Single-cell weapon add-ons, drawn inside the body by mount style. */
 const ADD_ONS = new Set(['ppc-capacitor', 'laserinsulator']);
