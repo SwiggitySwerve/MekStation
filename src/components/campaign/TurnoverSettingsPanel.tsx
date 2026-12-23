@@ -196,36 +196,6 @@ export const TurnoverSettingsPanel = memo(function TurnoverSettingsPanel({
           }
           disabled={turnoverDisabled}
         />
-
-        <ToggleRow
-          id="turnover-skill-modifiers"
-          label="Use Skill Modifiers"
-          checked={options.turnoverUseSkillModifiers}
-          onChange={(checked) =>
-            updateOption('turnoverUseSkillModifiers', checked)
-          }
-          disabled={turnoverDisabled}
-        />
-
-        <ToggleRow
-          id="turnover-age-modifiers"
-          label="Use Age Modifiers"
-          checked={options.turnoverUseAgeModifiers}
-          onChange={(checked) =>
-            updateOption('turnoverUseAgeModifiers', checked)
-          }
-          disabled={turnoverDisabled}
-        />
-
-        <ToggleRow
-          id="turnover-mission-modifiers"
-          label="Use Mission Status Modifiers"
-          checked={options.turnoverUseMissionStatusModifiers}
-          onChange={(checked) =>
-            updateOption('turnoverUseMissionStatusModifiers', checked)
-          }
-          disabled={turnoverDisabled}
-        />
       </div>
     </Card>
   );

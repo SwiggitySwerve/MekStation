@@ -106,9 +106,6 @@ export interface ICampaignOptions {
   readonly turnoverCheckFrequency: TurnoverFrequency;
   readonly turnoverCommanderImmune: boolean;
   readonly turnoverPayoutMultiplier: number;
-  readonly turnoverUseSkillModifiers: boolean;
-  readonly turnoverUseAgeModifiers: boolean;
-  readonly turnoverUseMissionStatusModifiers: boolean;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;
