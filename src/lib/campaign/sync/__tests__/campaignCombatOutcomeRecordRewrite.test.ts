@@ -20,12 +20,12 @@
  * - (a) A snapshot-authority campaign's record is untouched by an outcome.
  */
 
-import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {

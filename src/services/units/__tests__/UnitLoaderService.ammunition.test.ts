@@ -2,6 +2,8 @@ import { renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { UnitData } from '@/utils/construction/validate-bv-types';
+
 import {
   getMovementProfile,
   buildBattleMechPreviewProjection,
@@ -29,8 +31,6 @@ import { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { countEquipmentSlots } from '@/utils/construction/slotOperations/placement';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
-
-import type { UnitData } from '../../../../scripts/validate-bv-types';
 
 import { parseUnit } from '../unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '../unitLoaderService/unitLoader';

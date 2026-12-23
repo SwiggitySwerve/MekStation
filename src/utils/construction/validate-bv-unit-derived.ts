@@ -1,12 +1,13 @@
-import type { CockpitType } from '../src/utils/construction/battleValueCalculations';
+import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
+import { EngineType } from '@/types/construction/EngineType';
+import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureType';
+import { isArmLocation } from '@/types/construction/mechConfigHelpers';
+import { MechConfiguration } from '@/types/construction/MechConfigTypes';
+
+import type { CockpitType } from './battleValueCalculations';
 import type { UnitData } from './validate-bv-types';
 
-import { mapMechLocation } from '../src/services/units/unitLoaderService/componentMappers';
-import { EngineType } from '../src/types/construction/EngineType';
-import { STRUCTURE_POINTS_TABLE } from '../src/types/construction/InternalStructureType';
-import { isArmLocation } from '../src/types/construction/mechConfigHelpers';
-import { MechConfiguration } from '../src/types/construction/MechConfigTypes';
-import { calculateFrankenStructurePoints } from '../src/utils/construction/structureCalculations';
+import { calculateFrankenStructurePoints } from './structureCalculations';
 import { normalizeCritName, normalizeEquipId } from './validate-bv-normalizers';
 
 export function mapEngineType(s: string, tb: string): EngineType {

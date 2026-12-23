@@ -2,9 +2,9 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
+import { hasClanChassis } from '@/utils/construction/validate-bv-chassis';
 import { isClanCaseSourceId } from '@/utils/construction/vehicle/equipmentMounts';
 
-import { hasClanChassis } from '../../../scripts/validate-bv-chassis';
 import {
   criticalSlotsFromFullUnit,
   equipmentSignalsFromFullUnit,

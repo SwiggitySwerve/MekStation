@@ -6,6 +6,7 @@
  */
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import '@/lib/p2p/localBattleHost';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {

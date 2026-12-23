@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
 
 import type { IGameEvent, IGameSession } from '@/types/gameplay';

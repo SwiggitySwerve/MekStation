@@ -10,10 +10,10 @@ import {
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
 import {
-  createUnitStorePersistOptions,
   createUnitIdentityActions,
   modificationPatch,
 } from '@/stores/unitStoreIdentityActions';
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {

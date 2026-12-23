@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import Database from 'better-sqlite3';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { mkdtempSync, rmSync } from 'node:fs';

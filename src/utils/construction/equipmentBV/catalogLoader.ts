@@ -7,7 +7,7 @@ import type { EquipmentCatalogEntry, RawCatalogFile } from './types';
  * Provides initialization and reset functions for testing and browser contexts.
  */
 
-import capitalBVFacts from '../../../../scripts/equipment-catalog/capital-bv.json';
+import capitalBVFacts from '../capital-bv.json';
 import { isNativeMegaMekMiscAmmoId } from '../catalogWeight';
 import { resolveRegistryId } from '../equipmentBVCatalogData';
 import {

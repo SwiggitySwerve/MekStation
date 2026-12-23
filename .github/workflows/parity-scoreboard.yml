@@ -22,7 +22,6 @@ on:
       - 'scripts/ci/ci-report-github.mjs'
       - 'scripts/ci/import-closure.cjs'
       - 'scripts/ci/markdown.mjs'
-      - 'scripts/equipment-catalog/capital-bv.json'
       - 'scripts/java-reference/**'
       - 'scripts/unit-conversion/**'
       - 'src/constants/**'

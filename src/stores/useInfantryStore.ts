@@ -10,10 +10,8 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import {
-  createUnitStorePersistOptions,
-  createUnitIdentityActions,
-} from '@/stores/unitStoreIdentityActions';
+import { createUnitIdentityActions } from '@/stores/unitStoreIdentityActions';
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import {
   InfantryMotive,
   IPlatoonComposition,

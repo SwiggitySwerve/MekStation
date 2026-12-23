@@ -14,6 +14,7 @@
  * - `megamek/src/megamek/common/Entity.java:9083-9089`
  */
 
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, jest } from '@jest/globals';
 import { IDBFactory } from 'fake-indexeddb';

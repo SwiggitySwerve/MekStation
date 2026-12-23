@@ -32,12 +32,12 @@
 
 import { EventEmitter } from 'node:events';
 
-import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
+import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 import type {
   IClientMessage,
   IServerMessage,

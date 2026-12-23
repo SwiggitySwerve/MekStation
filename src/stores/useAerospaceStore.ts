@@ -20,11 +20,11 @@ import {
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
 import {
-  createUnitStorePersistOptions,
   createUnitIdentityActions,
   modificationPatch,
   modifiedPatch,
 } from '@/stores/unitStoreIdentityActions';
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import {

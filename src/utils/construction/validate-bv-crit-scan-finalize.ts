@@ -1,4 +1,4 @@
-import type { MechLocation } from '../src/utils/construction/battleValueCalculations';
+import type { MechLocation } from './battleValueCalculations';
 import type { CritScan } from './validate-bv-crit-scan-types';
 import type { UnitData } from './validate-bv-types';
 

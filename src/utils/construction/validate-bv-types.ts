@@ -1,6 +1,7 @@
-import type { EquipmentCategory } from '../src/types/equipment/EquipmentCategory';
-import type { ISerializedUnit } from '../src/types/unit/UnitSerialization';
-import type { AmmoBVPools } from '../src/utils/construction/battleValueOffensiveTypes';
+import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+
+import type { AmmoBVPools } from './battleValueOffensiveTypes';
 import type { CritScan } from './validate-bv-crit-scan-types';
 
 interface ArmorAllocation {

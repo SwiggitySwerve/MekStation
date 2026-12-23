@@ -1,4 +1,5 @@
 /** @spec openspec/specs/multiplayer-server/spec.md */
+import '@/lib/p2p/localBattleHost';
 import {
   describe,
   expect,

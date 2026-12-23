@@ -24,6 +24,7 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (5.3)
  */
 
+import '@/lib/p2p/localBattleHost';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededRandom } from '@/simulation/core/SeededRandom';

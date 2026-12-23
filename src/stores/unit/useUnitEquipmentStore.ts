@@ -31,43 +31,14 @@ import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
 import type { UnitState } from '../unitState';
+import type { UnitEquipmentActions } from './unitEquipmentTypes';
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
-import {
-  previewCatalogEquipmentPlacement,
-  type AddEquipmentAtLocationResult,
-} from './catalogEquipmentPlacement';
+import { previewCatalogEquipmentPlacement } from './catalogEquipmentPlacement';
 import {
   createCalculatedEquipment,
   recalculateTargetingComputers,
 } from './unitEquipmentAddition';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-export interface UnitEquipmentActions {
-  addEquipment: (item: IEquipmentItem) => string;
-  addEquipmentAtLocation: (
-    item: IEquipmentItem,
-    location: MechLocation,
-  ) => AddEquipmentAtLocationResult;
-  removeEquipment: (instanceId: string) => void;
-  updateEquipmentLocation: (
-    instanceId: string,
-    location: MechLocation,
-    slots: readonly number[],
-    splitSlots?: ICriticalSlotPart,
-  ) => void;
-  bulkUpdateEquipmentLocations: (updates: readonly SlotAssignment[]) => void;
-  clearEquipmentLocation: (instanceId: string) => void;
-  setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) => void;
-  linkAmmo: (
-    weaponInstanceId: string,
-    ammoInstanceId: string | undefined,
-  ) => void;
-  clearAllEquipment: () => void;
-}
 
 function conflictsWithFixedMount(
   state: UnitState,

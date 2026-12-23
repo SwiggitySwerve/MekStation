@@ -14,6 +14,9 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { findEra } from '@/services/units/EnumParserRegistry';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
+import { scanCrits } from '@/utils/construction/validate-bv-crit-scan';
+import { deriveBvHeatAndMovement } from '@/utils/construction/validate-bv-movement-derived';
+import { mapArmorType } from '@/utils/construction/validate-bv-unit-derived';
 import {
   getSaveEra,
   serializeCustomUnitState,
@@ -21,9 +24,6 @@ import {
 
 import type { IRawSerializedUnit } from '../types';
 
-import { scanCrits } from '../../../../../scripts/validate-bv-crit-scan';
-import { deriveBvHeatAndMovement } from '../../../../../scripts/validate-bv-movement-derived';
-import { mapArmorType } from '../../../../../scripts/validate-bv-unit-derived';
 import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
 import { groupCriticalSlotNoticeEntries } from '../criticalSlotNoticeGroups';
 import { parseUnit } from '../unitContractAdapter';

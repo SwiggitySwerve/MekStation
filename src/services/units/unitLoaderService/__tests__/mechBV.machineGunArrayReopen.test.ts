@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { UnitState } from '@/stores/unitState';
+import type { WeaponEntry } from '@/utils/construction/validate-bv-calculator-weapons';
+import type { UnitData } from '@/utils/construction/validate-bv-types';
 
 import {
   buildEditableMechBVInput,
@@ -19,9 +21,6 @@ import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { applyMechMachineGunArrays } from '@/utils/construction/mechBV/machineGunArrays';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
-
-import type { WeaponEntry } from '../../../../../scripts/validate-bv-calculator-weapons';
-import type { UnitData } from '../../../../../scripts/validate-bv-types';
 
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';

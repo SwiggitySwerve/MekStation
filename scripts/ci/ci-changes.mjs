@@ -194,6 +194,7 @@ export const CLOSURE_GATES = {
       /^scripts\/unit-conversion\//,
       /^scripts\/equipment-catalog\//,
       /^scripts\/validate-bv-[^/]*\.ts$/,
+      /^src\/utils\/construction\/(validate-bv-[^/]*\.ts|capital-bv\.json)$/,
       /^config\/jest\//,
     ],
   },

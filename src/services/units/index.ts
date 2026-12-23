@@ -21,28 +21,6 @@ export {
 } from './CanonicalUnitService';
 
 export {
-  CustomUnitService,
-  getCustomUnitService,
-  _resetCustomUnitService,
-  type ICustomUnitService,
-  type IUnitNameEntry,
-} from './CustomUnitService';
-
-export {
-  UnitRepository,
-  getUnitRepository,
-  resetUnitRepository,
-  type IUnitRepository,
-} from './UnitRepository';
-
-export {
-  VersionRepository,
-  getVersionRepository,
-  resetVersionRepository,
-  type IVersionRepository,
-} from './VersionRepository';
-
-export {
   UnitSearchService,
   unitSearchService,
   type IUnitSearchService,

@@ -14,6 +14,7 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { setImmediate as drainMicrotasks } from 'node:timers/promises';

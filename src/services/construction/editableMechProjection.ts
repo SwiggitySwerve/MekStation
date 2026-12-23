@@ -11,6 +11,7 @@ import type {
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import type { Era } from '@/types/temporal/Era';
+import type { UnitData } from '@/utils/construction/validate-bv-types';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
@@ -29,16 +30,15 @@ import {
   joinPairedSlotTexts,
   pairedSlotTexts,
 } from '@/utils/construction/superheavyAmmoPairs';
+import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
+import { toMechLoc } from '@/utils/construction/validate-bv-normalizers';
 
-import type { UnitData } from '../../../scripts/validate-bv-types';
 import type {
   IEditableMech,
   IArmorAllocation as IEditableArmorAllocation,
   IEquipmentSlot,
 } from './editableMech.types';
 
-import { deriveEffectiveConfiguration } from '../../../scripts/validate-bv-calculator-setup';
-import { toMechLoc } from '../../../scripts/validate-bv-normalizers';
 import { extractJumpMP } from './CalculationService.calculations';
 
 export function buildEditableArmorAllocation(

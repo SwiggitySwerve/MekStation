@@ -14,6 +14,7 @@
  * - `megamek/src/megamek/common/compute/Compute.java:3055-3060,3099-3146`
  */
 
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, jest } from '@jest/globals';
 import { IDBFactory } from 'fake-indexeddb';

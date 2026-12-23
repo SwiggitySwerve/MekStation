@@ -1,11 +1,11 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
-import { scanCrits } from '../validate-bv-crit-scan';
+import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
 import {
   calculatePhysicalBVTotal,
   calculatePhysicalWeaponBV,
   classifyPhysicalWeapon,
-} from '../validate-bv-physical-weapons';
+} from '../../src/utils/construction/validate-bv-physical-weapons';
 
 function scanPhysical(criticalSlots: UnitData['criticalSlots']) {
   return scanCrits({

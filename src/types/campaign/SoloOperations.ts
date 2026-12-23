@@ -5,7 +5,6 @@
  */
 import { z } from 'zod';
 
-import type { IUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
 import { TerrainPreset } from '@/types/encounter';
@@ -25,6 +24,7 @@ import type { SoloLaunch } from './SoloEncounter';
 import type { ISoloRecoveryQuote } from './SoloRecovery';
 import type { SoloSettlementReceipt } from './SoloSettlement';
 import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
+import type { IUnitReadiness } from './UnitReadiness';
 
 import {
   soloHeadSchema,

@@ -1,10 +1,10 @@
 import {
   extractWeaponTypeFromAmmoId,
   normalizeWeaponKey,
-} from '../src/utils/construction/battleValueAmmo';
-export { normalizeWeaponKey } from '../src/utils/construction/battleValueAmmo';
-import { AMMUNITION_CATALOG_FILES } from '../src/utils/construction/equipmentBVCatalogData';
-import { normalizeEquipmentId } from '../src/utils/construction/equipmentBVResolver';
+} from './battleValueAmmo';
+export { normalizeWeaponKey } from './battleValueAmmo';
+import { AMMUNITION_CATALOG_FILES } from './equipmentBVCatalogData';
+import { normalizeEquipmentId } from './equipmentBVResolver';
 import {
   AMMO_BV_FALLBACKS,
   AMMO_BV_FORCE_OVERRIDES,

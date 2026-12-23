@@ -4,8 +4,8 @@ import {
   isRegistryEquipment,
   techRouteId,
   WEAPON_CATALOG_FILES,
-} from '../src/utils/construction/equipmentBVCatalogData';
-import { getEquipmentEntry } from '../src/utils/construction/equipmentBVResolver';
+} from './equipmentBVCatalogData';
+import { getEquipmentEntry } from './equipmentBVResolver';
 import { normalizeCritName } from './validate-bv-normalizers';
 
 export interface CritWeaponMountCounts {

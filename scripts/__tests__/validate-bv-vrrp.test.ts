@@ -1,10 +1,10 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../src/utils/construction/validate-bv-types';
 
 import { UnitContract } from '../../src/types/contracts/generated/unit.zod';
 import { getCockpitModifier } from '../../src/utils/construction/battleValueTotals';
+import { mapCockpitType } from '../../src/utils/construction/validate-bv-unit-derived';
 import { mtfUnit } from '../unit-conversion/__tests__/helpers';
 import { calculateUnitBV } from '../validate-bv-calculator';
-import { mapCockpitType } from '../validate-bv-unit-derived';
 
 // MekBVCalculator.java:469-473 (48fcb2f64): VRRP summary multiplier is 1.4.
 it.each(['VRRP', 'Virtual Reality Piloting Pod'])(

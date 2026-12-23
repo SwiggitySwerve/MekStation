@@ -1,9 +1,9 @@
 import type { CritScan } from './validate-bv-crit-scan';
 import type { UnitData } from './validate-bv-types';
 
-import { applyWeaponBVModifiers } from '../src/utils/construction/battleValueHeatTracking';
-import { getWeaponLinkBVMultiplier } from '../src/utils/construction/equipmentBV/resolution';
-import { applyMechMachineGunArrays } from '../src/utils/construction/mechBV/machineGunArrays';
+import { applyWeaponBVModifiers } from './battleValueHeatTracking';
+import { getWeaponLinkBVMultiplier } from './equipmentBV/resolution';
+import { applyMechMachineGunArrays } from './mechBV/machineGunArrays';
 import { toMechLoc } from './validate-bv-normalizers';
 import { isArmLoc } from './validate-bv-unit-derived';
 

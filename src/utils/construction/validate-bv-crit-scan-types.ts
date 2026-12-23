@@ -1,7 +1,7 @@
 import type {
   ExplosiveEquipmentEntry,
   MechLocation,
-} from '../src/utils/construction/battleValueCalculations';
+} from './battleValueCalculations';
 
 export interface CritScan {
   hasTC: boolean;

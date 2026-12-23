@@ -4,6 +4,7 @@
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/replay-library/spec.md
  */
+import '@/lib/p2p/localBattleHost';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
