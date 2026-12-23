@@ -62,7 +62,9 @@ describe('test groups a pull request leaves to main', () => {
   it.each(Object.entries(deferred.GROUPS))(
     'brings %s back when one of its tests changes',
     (name, { tests }) => {
-      const own = testFiles.find((file) => tests.some((p) => p.test(file)));
+      const own = testFiles.find((file) =>
+        tests.some((p) => p.test(srcPath(file))),
+      );
       expect(own).toBeDefined();
       expect(deferred.deferredGroups([own!])).not.toContain(name);
     },

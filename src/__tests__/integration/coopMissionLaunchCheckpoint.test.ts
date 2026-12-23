@@ -32,6 +32,7 @@ import createEncounterHandler from '@/pages/api/encounters';
 import encounterHandler from '@/pages/api/encounters/[id]';
 import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
 import playerForceHandler from '@/pages/api/encounters/[id]/player-force';
+import matchHandler from '@/pages/api/multiplayer/matches/[id]';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   getEncounterRepository,
@@ -137,6 +138,7 @@ describe('K15 durable mission launch checkpoint', () => {
           | typeof encounterHandler
           | typeof createEncounterHandler
           | typeof hostedLinkHandler
+          | typeof matchHandler
           | typeof playerForceHandler,
         init?: RequestInit,
         encounterId?: string,
@@ -177,6 +179,13 @@ describe('K15 durable mission launch checkpoint', () => {
           }
           return json(response.status, response.body);
         }
+        // A launch first asks for the result of every other hosted mission.
+        if (url.startsWith('/api/multiplayer/matches/'))
+          return encounterRequest(
+            matchHandler,
+            init,
+            decodeURIComponent(url.slice('/api/multiplayer/matches/'.length)),
+          );
         if (url.endsWith('/head'))
           return json(
             200,

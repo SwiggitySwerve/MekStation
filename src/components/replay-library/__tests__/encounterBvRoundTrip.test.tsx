@@ -77,6 +77,19 @@ function force(id: string, bv: number): IForce {
     updatedAt: '',
   };
 }
+const LOCATIONS = [
+  'head',
+  'center_torso',
+  'center_torso_rear',
+  'left_torso',
+  'left_torso_rear',
+  'right_torso',
+  'right_torso_rear',
+  'left_arm',
+  'right_arm',
+  'left_leg',
+  'right_leg',
+];
 function adapted(id: string, side: GameSide): IAdaptedUnit {
   return {
     id,
@@ -88,8 +101,8 @@ function adapted(id: string, side: GameSide): IAdaptedUnit {
     hexesMovedThisTurn: 0,
     heatSinks: 10,
     heatSinkType: 'single',
-    armor: { center_torso: 20 },
-    structure: { center_torso: 10 },
+    armor: Object.fromEntries(LOCATIONS.map((at) => [at, 20])),
+    structure: Object.fromEntries(LOCATIONS.map((at) => [at, 10])),
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
