@@ -67,6 +67,21 @@ const WALL_RISE_MATCH = 0.01;
 const CLEAR = 0.04;
 const FAR = 100;
 
+/** The pelvis and both legs are one casting. This is what is left of the legs
+ * after losing the left one, the right one and both, as measured and tested. */
+const MEASURED_LEGS: Readonly<Record<MountLevel, ReadonlySet<string>>> = {
+  board: new Set([
+    'c2e238ade908e5a2d15fa747282b0765113cdee9548d617ef484dd9831ec8b3b',
+    '2f4609e7bb915dec9efdd143f75aa7e1116f3ea5cfd9cecd36a6e4b220263cdd',
+    'abca9fa57b305d1701b9d058c062fbf26708bec104ad2ad423eb142c615b56a0',
+  ]),
+  studio: new Set([
+    '0476d678f93d0bbdfec69b555325e97f4fcb13e5f1291c6ad311baf815a7cc92',
+    '00d91de83eef6bdf9389c7b27da953c22886f4fc7c79de2ee6b073cdbfccebb7',
+    '1d0d41f4b21f8a8d5296be73f174021e76ad9b68ef1427a37f4c098f6603397c',
+  ]),
+};
+
 /** A side wall of the plate: its distance from centre at height z is
  * offset + rise * z. */
 export interface IWall {
@@ -378,5 +393,6 @@ export function dervishHipArmour(
     cuts,
     `${modelId} ${level}`,
     () => cuts,
+    MEASURED_LEGS[level],
   ).body;
 }

@@ -102,6 +102,44 @@ function astray(face: Triangle, onto: readonly Triangle[]) {
   );
 }
 
+/** The legs must stay whole down to here: the hip armour needs as much below
+ * it as it is tall. */
+function armourFoot(strip: Surfaces) {
+  const freed = freeHipArmour(strip);
+  return Math.min(
+    ...sideShellsOnWaist(freed, stripMesh(freed, G.Upper)).map(
+      ({ lo, hi }) => 2 * lo[2] - hi[2],
+    ),
+  );
+}
+
+/** Points where a loss changes the legs above their foot or outside the lost
+ * legs. They must still draw every old face there, and no new face may open
+ * inside them. */
+function strayDamage(
+  lost: readonly S[],
+  foot: number,
+  body: Surfaces,
+  after: Surfaces,
+) {
+  const [before, left] = [body, after].map((s) =>
+    s.filter(({ group }) => group === G.Lower),
+  );
+  const signs = BODY_SIDES.filter((s) => lost.includes(s.thigh));
+  const outside = (from: readonly Triangle[], onto: readonly Triangle[]) =>
+    from.flatMap((face) => {
+      const own = signs.some(({ sign }) =>
+        [face.a, face.b, face.c].every((p) => p.x * sign > 0),
+      );
+      return own && Math.max(face.a.z, face.b.z, face.c.z) <= foot
+        ? []
+        : astray(face, onto).filter((p) => !own || p.z > foot);
+    });
+  const gone = changed(before, left),
+    made = changed(left, before);
+  return [...outside(gone, made), ...outside(made, gone)];
+}
+
 for (const level of LEVELS) {
   itWithModels(
     'hands the Dervish hip armour to the legs at ' + level,
@@ -144,6 +182,7 @@ for (const level of LEVELS) {
     async () => {
       const { strip, body, cuts, configuration } = await loadDervish(level);
       const faces = armour(strip).flatMap((t) => t.shapes);
+      const foot = armourFoot(strip);
       const intact = surfaceDigest(body);
       const loose = newlyLoose(body);
       for (const lost of LOSSES) {
@@ -161,7 +200,8 @@ for (const level of LEVELS) {
           open: countOpenSeams(body, after, selected),
           loose: loose(after),
           cut: faces.filter((f) => !lower.has(f)).length,
-        }).toEqual({ lost, open: 0, loose: [], cut: 0 });
+          stray: strayDamage(lost, foot, body, after),
+        }).toEqual({ lost, open: 0, loose: [], cut: 0, stray: [] });
       }
       expect(surfaceDigest(body)).toBe(intact);
     },
@@ -266,6 +306,26 @@ for (const level of LEVELS) {
           }
           return { ...s, indices: Uint32Array.from(indices) };
         });
+      // A leg cut that is not the measured one, on the measured body.
+      const higher = cuts.map((c) =>
+        c.group === G.Lower && c.plane
+          ? {
+              ...c,
+              plane: {
+                ...c.plane,
+                point: [
+                  c.plane.point[0],
+                  c.plane.point[1],
+                  c.plane.point[2] + 0.01,
+                ] as const,
+              },
+            }
+          : c,
+      );
+      expect(() => dervishHipArmour(DERVISH, level, strip, higher)).toThrow(
+        /centre: losing left-thigh cuts .* leaves unlisted legs \w{64}$/,
+      );
+
       const [{ offset, rise }] = plate.walls;
       const wall = offset + rise * plate.above;
 
