@@ -20,7 +20,7 @@ import { stockModel } from '../miniatureAssets/catalog';
 import { liveStockBody } from '../miniatureAssets/liveBody';
 import { ModelSource } from '../miniatureAssets/ModelSource';
 import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
-import { useLiveModel } from '../miniatureAssets/useLiveModel';
+import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
 import { MechPosture } from '../tabletop/mechMesh';
 import { useMiniatureCanvas } from '../tabletop/miniatureRendering/miniatureImage';
@@ -148,25 +148,25 @@ export function ModelComparison({
       ? liveStockBody(variant.id, choice, item.tonnage, item.model.referenceId)
       : undefined;
   const equipment = stock.status === 'ready' ? mounts : undefined;
-  const liveStudio = useLiveModel(live, 'studio', equipment, item.tonnage);
-  const printStudio = useSelectedModel(live ? undefined : active, 'studio');
-  const studio = live ? liveStudio : printStudio;
+  const studio = useBodyOrPrint(
+    live,
+    active,
+    'studio',
+    equipment,
+    item.tonnage,
+  );
   const original = useSelectedModel(
     compareOriginal ? base : undefined,
     'studio',
   );
   const onMap = compareMap || silhouette;
-  const liveBoard = useLiveModel(
+  const board = useBodyOrPrint(
     onMap ? live : undefined,
+    onMap ? active : undefined,
     'board',
     equipment,
     item.tonnage,
   );
-  const printBoard = useSelectedModel(
-    onMap && !live ? active : undefined,
-    'board',
-  );
-  const board = live ? liveBoard : printBoard;
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette };

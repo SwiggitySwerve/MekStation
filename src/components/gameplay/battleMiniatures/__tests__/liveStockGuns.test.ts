@@ -4,38 +4,27 @@
  * own, and every custom one, from that single body. Synthetic bodies, no
  * model files.
  */
-import { sha256 } from 'js-sha256';
-
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FiringArc } from '@/types/gameplay';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
-import type { MiniatureLevel } from '../../miniatureAssets/format';
-import type { IMountBodyFiles } from '../../miniatureAssets/pack';
 import type { IChassisHardpointTable } from '../../miniatureHierarchy/hardpoints';
 import type { IBodyRequest } from '../requests';
 
-import { mountBodyForBase } from '../../miniatureAssets/catalog';
-import { encodeMiniature } from '../../miniatureAssets/encode';
+import {
+  DAMAGE,
+  id,
+  packed,
+  print,
+  serve,
+  table,
+} from '../../miniatureAssets/__tests__/packedBody.test-support';
 import { loadLiveBody } from '../../miniatureAssets/liveBody';
-import { loadModel } from '../../miniatureAssets/load';
-import { surfaceDigest } from '../../miniatureAssets/surfaces';
+import { loadAssetSurfaces, loadModel } from '../../miniatureAssets/load';
 import {
   MountLevel,
   sculpt,
   surfaces,
 } from '../../miniatureAssets/weaponGeometry';
-import { IDENTITY_FRAME } from '../../miniatureHierarchy/frames';
-import {
-  ChassisSource,
-  HardpointAnchorKind,
-  HardpointFacing,
-} from '../../miniatureHierarchy/hardpoints';
-import {
-  SECTION_TREE,
-  SectionId,
-} from '../../miniatureHierarchy/sectionHierarchy';
 import { workshopRoster } from '../../miniatureWorkshop/catalog';
 import { MechPartGroup, MechPartMaterial } from '../../tabletop/mechKitParts';
 import { loadBattleParts } from '../loadBattleParts';
@@ -55,104 +44,12 @@ jest.mock('../../miniatureAssets/load', () => {
   >('../../miniatureAssets/load');
   return {
     ...actual,
+    loadAssetSurfaces: jest.fn(),
     loadModel: jest.fn(async () => [
       { id: 'print', center: [0, 0, 0], size: [1, 1, 1] },
     ]),
   };
 });
-
-const print = 'orion-on1-k';
-const id = print + '-bare';
-
-/** One seat per side torso, at a height that differs by detail level. */
-function table(level: MiniatureLevel): IChassisHardpointTable {
-  const z = level === 'board' ? 36 : 37;
-  const seat = (
-    seatId: string,
-    location: MechLocation,
-    section: SectionId,
-    x: number,
-  ) => ({
-    id: seatId,
-    location,
-    section,
-    group: MechPartGroup.Upper,
-    facing: HardpointFacing.FRONT,
-    anchor: {
-      kind: HardpointAnchorKind.SEAT as const,
-      seatId,
-      rest: { ...IDENTITY_FRAME, origin: [x, 4, z] as const, scale: 1 },
-    },
-  });
-  return {
-    version: 1,
-    chassisId: print,
-    configuration: MechConfiguration.BIPED,
-    source: ChassisSource.GALLERY_CANDIDATE,
-    sections: SECTION_TREE.map((s) => s.id),
-    joints: [],
-    hardpoints: [
-      seat('lt-front', MechLocation.LEFT_TORSO, SectionId.LEFT_TORSO, -5),
-      seat('rt-front', MechLocation.RIGHT_TORSO, SectionId.RIGHT_TORSO, 5),
-    ],
-  };
-}
-
-const block = (name: MountLevel, group: MechPartGroup, z: number) =>
-  surfaces(
-    sculpt(name, (f) => {
-      f.block('b', MechPartMaterial.Armor, [0, 0, z], [16, 8, 12], 0.4, 0.1);
-    }),
-    group,
-  );
-
-/** The two files of a gallery body, as the pack tool writes them. */
-function packed(change?: (t: IChassisHardpointTable) => unknown) {
-  const files = new Map<string, Buffer>();
-  const level = (name: MountLevel) => {
-    const body = [
-      ...block(name, MechPartGroup.Lower, 10),
-      ...block(name, MechPartGroup.Upper, 36),
-    ];
-    const sourceHash = surfaceDigest(body);
-    const points = change ? change(table(name)) : table(name);
-    const bytes = encodeMiniature(body, {
-      id,
-      level: name,
-      sourceHash,
-      credit: 'test',
-      points: points as IChassisHardpointTable,
-    });
-    files.set(id + '.' + name + '.glb', bytes);
-    return {
-      sha256: sha256(bytes),
-      bytes: bytes.length,
-      surfaceHash: sourceHash,
-    };
-  };
-  const body: IMountBodyFiles = {
-    id,
-    baseId: print,
-    board: level(MountLevel.Board),
-    studio: level(MountLevel.Studio),
-    points: true,
-  };
-  return { body, files };
-}
-
-/** The browser's fetch, answered from the staged files. */
-function serve({ body, files }: ReturnType<typeof packed>) {
-  jest
-    .mocked(mountBodyForBase)
-    .mockImplementation((base) => (base === print ? body : undefined));
-  global.fetch = jest.fn(async (url: string) => {
-    const file = files.get(url.split('/').pop()!.split('?')[0]);
-    return {
-      ok: !!file,
-      arrayBuffer: async () => new Uint8Array(file!).buffer,
-    };
-  }) as unknown as typeof fetch;
-}
 
 const recipe = workshopRoster.find((r) => r.referenceId === print)!;
 const stock = (
@@ -195,9 +92,27 @@ const triangles = (parts: Awaited<ReturnType<typeof drawn>>) =>
     0,
   );
 
+/** The print's own surfaces, for the cuts of a damaged or custom mech. */
+const printSurfaces = surfaces(
+  sculpt(MountLevel.Board, (f) => {
+    f.block('p', MechPartMaterial.Armor, [0, 0, 30], [16, 8, 20], 0.4, 0.1);
+  }),
+  MechPartGroup.Upper,
+);
+const custom: IBodyRequest = {
+  reference: 'mine',
+  custom: {
+    chassis: 'Orion',
+    tonnage: 75,
+    configuration: 'Biped',
+    equipment: [{ id: 'gauss-rifle', location: 'RIGHT_TORSO' }] as never,
+  },
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(resolveCustomBody).mockResolvedValue(recipe);
+  jest.mocked(loadAssetSurfaces).mockResolvedValue(printSurfaces);
 });
 
 it('reads the connection points of each level from its own file', async () => {
@@ -248,16 +163,14 @@ it('keeps the artist print of its own version, and a chosen one', async () => {
 
 it('draws a custom loadout from the same body', async () => {
   serve(packed());
-  const parts = await drawn({
-    reference: 'mine',
-    custom: {
-      chassis: 'Orion',
-      tonnage: 75,
-      configuration: 'Biped',
-      equipment: [{ id: 'gauss-rifle', location: 'RIGHT_TORSO' }] as never,
-    },
-  });
+  expect(assetOf(await drawn(custom))).toBe(id);
+});
+
+it('draws a damaged stock version with its own guns, not the cut print', async () => {
+  serve(packed());
+  const parts = await drawn(stock('orion-on1-m', { sectionLoss: true }));
   expect(assetOf(parts)).toBe(id);
+  expect(loadAssetSurfaces).not.toHaveBeenCalled();
 });
 
 it('falls back to the print when the body cannot be loaded', async () => {
@@ -267,4 +180,26 @@ it('falls back to the print when the body cannot be loaded', async () => {
   const parts = await drawn(stock('orion-on1-m'));
   expect(parts[0].id).toBe('print');
   warn.mockRestore();
+});
+
+describe.each(Object.keys(DAMAGE))('with a %s body file', (name) => {
+  const unavailable = jest.fn();
+  /** Draws from a pack whose files are bad, and checks a retry is offered. */
+  async function withBadBody(request: IBodyRequest) {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    serve(packed(undefined, name), DAMAGE[name]);
+    const parts = await loadBattleParts(request, signal, unavailable);
+    expect(global.fetch).toHaveBeenCalled();
+    expect(unavailable).toHaveBeenCalled();
+    warn.mockRestore();
+    return parts && assetOf(parts);
+  }
+
+  it('draws the print for a custom build', async () => {
+    expect(await withBadBody(custom)).toBe(print);
+  });
+
+  it('draws the cut print for the damaged version the artist printed', async () => {
+    expect(await withBadBody(stock(print, { sectionLoss: true }))).toBe(print);
+  });
 });

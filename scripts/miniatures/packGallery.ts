@@ -86,9 +86,18 @@ export function galleryBodyProblems(
   for (const key of ['removals', 'custom', 'registration'] as const)
     if (!checks[key]) problems.push('failed check: ' + key);
   for (const row of variants) {
+    // A roster alone can keep a version from being clear, with every gun
+    // of its level lists placed.
     if (!row.clear)
       problems.push(
-        row.stockId + ': ' + [...row.studio, ...row.board].join(', '),
+        row.stockId +
+          ': ' +
+          [
+            ...row.studio,
+            ...row.board,
+            ...row.unresolved.map((gun) => 'unresolved:' + gun),
+            ...row.warnings,
+          ].join(', '),
       );
     const fitted = Object.entries(row).filter(
       ([key, value]) => !PLAIN[key] && value !== undefined,

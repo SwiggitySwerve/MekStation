@@ -115,7 +115,6 @@ async function loadBareBodyAssembly(
   tonnage: number,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
-  warning = 'Could not load the bare artist body. Using the tactical token.',
 ): Promise<IBattleMiniature['parts'] | undefined> {
   try {
     const live = await loadLiveBody(bareBody, 'board', signal);
@@ -143,7 +142,9 @@ async function loadBareBodyAssembly(
   } catch {
     if (signal.aborted) return;
     onModelUnavailable?.();
-    logger.warn(warning);
+    logger.warn(
+      'Could not load the bare artist body. Using the stock miniature.',
+    );
     return;
   }
 }
@@ -245,14 +246,16 @@ async function loadCustomBattleParts(
   );
   const bareBody = body && liveBody(body);
 
+  // A body which cannot be loaded leaves what shows without it: the print.
   if (bareBody) {
-    return loadBareBodyAssembly(
+    const parts = await loadBareBodyAssembly(
       bareBody,
       snapshotMounts(custom),
       custom.tonnage,
       signal,
       onModelUnavailable,
     );
+    if (signal.aborted || parts) return parts;
   }
   if (defaultAsset && !defaultAsset.mountTrial) {
     return loadSegmentedAsset(
@@ -334,7 +337,7 @@ export async function loadBattleParts(
   const galleryAsset =
     automaticAsset && !automaticAsset.mountTrial ? automaticAsset : undefined;
 
-  const loadLive = async (bareBody: IMountBodyFiles, warning?: string) => {
+  const loadLive = async (bareBody: IMountBodyFiles) => {
     const loadout = await disclosedStockLoadout(
       request,
       match,
@@ -350,7 +353,6 @@ export async function loadBattleParts(
       tonnage,
       signal,
       onModelUnavailable,
-      warning,
     );
   };
 
@@ -365,10 +367,7 @@ export async function loadBattleParts(
         recipe.referenceId,
       );
   if (stockBody) {
-    const parts = await loadLive(
-      stockBody,
-      'Could not load the bare artist body. Using the stock miniature.',
-    );
+    const parts = await loadLive(stockBody);
     if (signal.aborted || parts) return parts;
   }
 
@@ -409,7 +408,10 @@ export async function loadBattleParts(
   const target = acceptedMount ?? galleryAsset;
   if (!target) return;
   const bareBody = liveBodyOfPrint(target.mountTrial?.baseId ?? target.id);
-  if (bareBody && bareBody !== stockBody) return loadLive(bareBody);
+  if (bareBody && bareBody !== stockBody) {
+    const parts = await loadLive(bareBody);
+    if (signal.aborted || parts) return parts;
+  }
 
   if (acceptedMount) {
     const mountParts = await loadSegmentedAsset(

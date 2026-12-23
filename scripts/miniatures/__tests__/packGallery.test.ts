@@ -10,6 +10,8 @@ import type { IBodyRequest } from '@/components/gameplay/battleMiniatures/reques
 import type { IMountManifest } from '@/components/gameplay/miniatureAssets/pack';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { decodeBody } from '@/components/gameplay/miniatureAssets/decode';
+import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   MountLevel,
   sculpt,
@@ -35,17 +37,46 @@ import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitS
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import { verifyGalleryResult } from '../gallery/results';
+import { readGalleryRoster } from '../gallery/rosters';
 import {
   encodeGalleryBody,
   galleryBodyProblems,
   packGallery,
+  packGalleryBody,
   undrawnGuns,
   withGalleryBodies,
 } from '../packGallery';
+import { readGlbCopyright, readVerifiedAsset } from '../readAsset';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+jest.mock('../gallery/results', () => {
+  const actual =
+    jest.requireActual<typeof import('../gallery/results')>(
+      '../gallery/results',
+    );
+  return {
+    ...actual,
+    verifyGalleryResult: jest.fn(actual.verifyGalleryResult),
+  };
+});
+jest.mock('../gallery/rosters', () => {
+  const actual =
+    jest.requireActual<typeof import('../gallery/rosters')>(
+      '../gallery/rosters',
+    );
+  return { ...actual, readGalleryRoster: jest.fn(actual.readGalleryRoster) };
+});
+jest.mock('../readAsset', () => {
+  const actual =
+    jest.requireActual<typeof import('../readAsset')>('../readAsset');
+  return {
+    readGlbCopyright: jest.fn(actual.readGlbCopyright),
+    readVerifiedAsset: jest.fn(actual.readVerifiedAsset),
+  };
+});
 
 const tmp = mkdtempSync(join(tmpdir(), 'mek-pack-gallery-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -77,6 +108,16 @@ describe('which bodies may go in', () => {
     const gap = { clear: false, board: ['missing:mount:Left Arm:lrm-20:0'] };
     expect(problems([row('a'), row('b', gap)])).toEqual([
       'b: missing:mount:Left Arm:lrm-20:0',
+    ]);
+  });
+  it('gives the reason a roster itself is not clear', () => {
+    const lost = {
+      clear: false,
+      unresolved: ['lrm-20-1'],
+      warnings: ['category-style:ppc-2'],
+    };
+    expect(problems([row('a', lost)])).toEqual([
+      'a: unresolved:lrm-20-1, category-style:ppc-2',
     ]);
   });
   it('refuses a fitting which only the gallery draws, unless the print stays', () => {
@@ -160,6 +201,60 @@ describe('the files of a body', () => {
     expect(
       undrawnGuns(packed, [seated, gun('two', MechLocation.RIGHT_TORSO)], 75),
     ).toEqual(['board:two', 'studio:two']);
+  });
+  it('puts the points of each level into the file of that level', async () => {
+    const [seat] = table.hardpoints;
+    const finer: IChassisHardpointTable = {
+      ...table,
+      hardpoints: [
+        {
+          ...seat,
+          anchor: {
+            kind: HardpointAnchorKind.SEAT,
+            seatId: 'lt-front',
+            rest: { ...IDENTITY_FRAME, origin: [-5, 4, 37], scale: 1 },
+          },
+        },
+      ],
+    };
+    const level = (name: MountLevel, points: IChassisHardpointTable) => ({
+      table: points,
+      surfaceHash: surfaceDigest(input.surfaces[name]),
+    });
+    const job = {
+      body: { tonnage: 75, models: [{ id: 'made-up' }] },
+    } as unknown as Parameters<typeof packGalleryBody>[0];
+    const result = {
+      record: {
+        modelId: 'made-up',
+        checks: good,
+        variants: [row('a')],
+        levels: {
+          board: level(MountLevel.Board, table),
+          studio: level(MountLevel.Studio, finer),
+        },
+      },
+      surfaces: input.surfaces,
+    } as unknown as Parameters<typeof packGalleryBody>[1];
+    jest.mocked(verifyGalleryResult).mockImplementationOnce(() => undefined);
+    jest.mocked(readVerifiedAsset).mockReturnValueOnce(Buffer.alloc(0));
+    jest.mocked(readGlbCopyright).mockReturnValueOnce(input.credit);
+    jest
+      .mocked(readGalleryRoster)
+      .mockResolvedValueOnce({ loadout: [], warnings: [], unresolved: [] });
+    const files = new Map<string, Buffer>();
+    const packed = await packGalleryBody(job, result, tmp, (name, data) => {
+      files.set(name, data as Buffer);
+    });
+    if (!('body' in packed)) throw Error(packed.problems.join(', '));
+    const points = (name: MountLevel) =>
+      decodeBody(files.get('made-up-bare.' + name + '.glb')!, {
+        id: packed.body.id,
+        level: name,
+        sourceHash: packed.body[name].surfaceHash,
+      }).points;
+    expect(points(MountLevel.Board)).toEqual(table);
+    expect(points(MountLevel.Studio)).toEqual(finer);
   });
   it('refuses the points of another print', () => {
     expect(() => encodeGalleryBody({ ...input, baseId: 'other' })).toThrow(

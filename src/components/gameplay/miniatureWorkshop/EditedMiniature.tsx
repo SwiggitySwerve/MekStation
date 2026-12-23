@@ -14,8 +14,7 @@ import type { IEditedMiniatureProps } from './loadout/types';
 
 import { modelBody, stockModel } from '../miniatureAssets/catalog';
 import { liveBody } from '../miniatureAssets/liveBody';
-import { useLiveModel } from '../miniatureAssets/useLiveModel';
-import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
+import { useBodyOrPrint } from '../miniatureAssets/useLiveModel';
 import {
   indexWorkshop,
   modelConfiguration,
@@ -77,11 +76,12 @@ export function EditedMiniature({
     return { item, defaultAsset, bareBody: body && liveBody(body) };
   }, [index, chassis, tonnage, configuration]);
 
-  const bareBody = matched?.bareBody;
-  const bare = useLiveModel(bareBody, 'studio', loadout.equipment, tonnage);
-  const studio = useSelectedModel(
-    bareBody ? undefined : matched?.defaultAsset,
+  const { parts: fixed, loading } = useBodyOrPrint(
+    matched?.bareBody,
+    matched?.defaultAsset,
     'studio',
+    loadout.equipment,
+    tonnage,
   );
 
   if (index === undefined) {
@@ -91,8 +91,6 @@ export function EditedMiniature({
       </span>
     );
   }
-
-  const { parts: fixed, loading } = bareBody ? bare : studio;
 
   return (
     <figure
