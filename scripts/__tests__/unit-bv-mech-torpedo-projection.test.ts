@@ -67,7 +67,7 @@ test('keeps mixed missile and torpedo diagnostics separate without altering cap 
     'ammo.cap.SRM_TORPEDO:6': 59,
   });
   const ordinary = calculateUnitBV(source(['srm-6', 'srm-6']));
-  expect(calculateUnitBV(input).calculatedBV).toBe(ordinary.calculatedBV);
+  expect(calculateUnitBV(input).bv).toBe(ordinary.bv);
 });
 
 test('retains quantity expansion and mount order in the pre-modifier snapshot', () => {

@@ -396,8 +396,11 @@ describe('unit-numeric-provenance classification', () => {
     expect(() => assertReportProvenanceInvariants(mkValid())).not.toThrow();
 
     // Mutate independentCoverage to include the reference-only-java stage -> must throw!
-    const leaked = mkValid();
-    leaked.independentCoverage.stages = 3;
+    const valid = mkValid();
+    const leaked: IProvenanceReportShape = {
+      ...valid,
+      independentCoverage: { ...valid.independentCoverage, stages: 3 },
+    };
     expect(() => assertReportProvenanceInvariants(leaked)).toThrow(
       /independentCoverage/i,
     );
@@ -408,8 +411,16 @@ describe('unit-numeric-provenance classification', () => {
     expect(() => assertReportProvenanceInvariants(dropped)).toThrow(/sum/i);
 
     // Term coverage provenance mismatch -> must throw!
-    const badTerms = mkValid();
-    badTerms.construction.termCoverage.comparedAuditOnly = 1;
+    const badTerms: IProvenanceReportShape = {
+      ...valid,
+      construction: {
+        ...valid.construction,
+        termCoverage: {
+          ...valid.construction.termCoverage,
+          comparedAuditOnly: 1,
+        },
+      },
+    };
     expect(() => assertReportProvenanceInvariants(badTerms)).toThrow(
       /termCoverage/i,
     );

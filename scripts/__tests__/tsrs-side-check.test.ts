@@ -126,9 +126,11 @@ describe('advisory tsrs side-check', () => {
           expect(result.summary).not.toContain('FULL_OUTPUT_END');
           expect(result.stdout).toContain(text);
         } else {
-          expect(result.timeouts).toEqual([180000, 180000, 180000, 180000]);
+          // Two compilers for each of the three projects.
+          expect(result.timeouts).toEqual(Array(6).fill(180000));
           expect(result.summary).toContain('root parity: **TIMEOUT**');
           expect(result.summary).toContain('scripts parity: **TIMEOUT**');
+          expect(result.summary).toContain('script tests parity: **TIMEOUT**');
           expect(result.summary).toContain('TIMEOUT after 180s');
         }
       } finally {

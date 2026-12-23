@@ -63,10 +63,11 @@ it('keeps ordinary heavy lasers nonexplosive and retains neighboring ammo', () =
 });
 
 it('retains local CASE II and transferred arm CASE protection', () => {
-  for (const criticalSlots of [
+  const layouts: NonNullable<UnitData['criticalSlots']>[] = [
     { CENTER_TORSO: ['CLImprovedHeavyLargeLaser', 'ISCASEII'] },
     { LEFT_ARM: ['CLImprovedHeavyLargeLaser'], LEFT_TORSO: ['ISCASE'] },
-  ]) {
+  ];
+  for (const criticalSlots of layouts) {
     expect(
       calculateUnitBV({ ...unit, criticalSlots }).breakdown?.explosivePenalty,
     ).toBe(0);

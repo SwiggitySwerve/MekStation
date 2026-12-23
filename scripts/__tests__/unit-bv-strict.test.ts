@@ -106,6 +106,13 @@ const computed = (family = 'vehicles'): IComputedRow => ({
   sha256,
   figure: figure(),
 });
+/** The errors of a completed validation; a staged failure has none to read. */
+const validityErrors = (
+  fact: IComputedRow['constructionValidity'],
+): readonly string[] => {
+  if (!fact || 'failure' in fact) throw new Error('Expected a validation');
+  return fact.errors;
+};
 const report = (ours: IComputedRow[], refs = [java()]) =>
   buildDeltaReport(ours, refs, ['vehicles']);
 
@@ -623,7 +630,7 @@ describe('opt-in BLK validity uses actual pinned bytes and the public handler', 
       const fact = calculateSources([input], root, true)[0]
         .constructionValidity;
       expect(fact).toMatchObject({ isValid: false });
-      expect((fact as { errors: string[] }).errors).toContainEqual(
+      expect(validityErrors(fact)).toContainEqual(
         expect.stringMatching(/^Total weight \(\d+\.\d\dt\) exceeds tonnage/),
       );
     },
@@ -866,7 +873,7 @@ describe('opt-in MTF validity uses the converted mech through the editor project
   test('records an overweight mech as invalid with the universal weight rule', () => {
     const result = fact({ ...blackHawk, tonnage: 20 });
     expect(result).toMatchObject({ isValid: false });
-    expect((result as { errors: string[] }).errors).toContainEqual(
+    expect(validityErrors(result)).toContainEqual(
       expect.stringContaining('VAL-UNIV-014'),
     );
     expect(result).not.toHaveProperty('failure');

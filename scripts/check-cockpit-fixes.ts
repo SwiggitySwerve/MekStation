@@ -8,10 +8,8 @@ const report = bvAnalysis.loadBvValidationReport();
 const idx = bvAnalysis.loadBattleMechIndex();
 const loadUnit = bvAnalysis.createBattleMechUnitLoader(idx);
 
-const valid = report.allResults.filter(
-  (x: any) => x.status !== 'error' && x.percentDiff !== null,
-);
-const outside1 = valid.filter((x: any) => Math.abs(x.percentDiff) > 1);
+const valid = report.allResults.filter(bvAnalysis.hasBvPercentDiff);
+const outside1 = valid.filter((x) => Math.abs(x.percentDiff) > 1);
 
 // Find overcalculated units fixed by 0.95 cockpit
 console.log('=== OVERCALCULATED UNITS FIXED BY 0.95 COCKPIT ===\n');
