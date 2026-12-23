@@ -15,6 +15,14 @@ MekStation is one app in four parts. Each part may import only the parts listed 
 - `npm run qc:boundaries` checks the table above. [`exceptions.json`](../scripts/qc/boundaries/exceptions.json) lists the imports that still break it. Remove lines from it; never add one.
 - The packages have no version, install or build step of their own. The app is built as a whole.
 
+## The server on its own
+
+`npm run start:server` serves every route in `src/pages/api` and the multiplayer WebSocket from `server/src`, without Next, React or any page. It listens where the app does (127.0.0.1:3600, or `PORT`), keeps the app's refusals, and stores in `./data` unless `DATABASE_PATH` and `MULTIPLAYER_DB_PATH` say otherwise.
+
+- `server.js` and this server both run on [`multiplayerHttpServer.js`](./server/src/lib/server/multiplayerHttpServer.js). Change the address, same-host, credential or socket rules only there.
+- A route file is written for Next and served by both. [`nextApiAdapter.ts`](./server/src/lib/server/nextApiAdapter.ts) gives handlers `query`, `body`, `cookies`, `status` and `json`; anything else throws there.
+- `node scripts/server/compare-servers.mjs` compares it with a built app, request by request.
+
 ## Where new code goes
 
 Put it in the lowest part that can hold it. A rule or a type that a battle needs goes in the engine, even if only one screen shows it today. When a lower part needs something from a higher one, the caller passes it in.
