@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { require as tsxRequire } from 'tsx/cjs/api';
 
-const schemaPath = 'public/data/equipment/_schema/misc-equipment-schema.json';
 const catalog = JSON.parse(
   readFileSync(
     'public/data/equipment/official/miscellaneous/other.json',
@@ -43,21 +41,12 @@ const cases = [
 ];
 
 test('misc JSON Schema admits HarJel negative BV only, down to -2', () => {
-  const actual = JSON.parse(
-    execFileSync(
-      'python',
-      [
-        '-B',
-        '-c',
-        'import json,sys; from jsonschema import Draft7Validator; v=Draft7Validator(json.load(open(sys.argv[1]))); print(json.dumps([v.is_valid(x) for x in json.loads(sys.argv[2])]))',
-        schemaPath,
-        JSON.stringify(cases.map(({ item }) => item)),
-      ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000 },
-    ),
+  const { validate } = tsxRequire(
+    '../unit-conversion/schema.ts',
+    import.meta.url,
   );
   assert.deepEqual(
-    actual,
+    cases.map(({ item }) => validate('misc_equipment', item).length === 0),
     cases.map(({ valid }) => valid),
   );
 });

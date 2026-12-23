@@ -6,6 +6,10 @@ Decisions about battle rules have their own page: [Campaign house rules](CAMPAIG
 
 Sources were deleted on 22 December 2026. Read one with `git show 718d1917c:<path>`.
 
+## Who plays
+
+22 December 2026: "This will be primarily for local games where people know each other, lets save all online functionality to connect with random people for later". Playing together, reconnecting and keeping progress still matter. Existing server checks stay. Features for meeting or hosting strangers are listed under [Later](OPEN-WORK.md#later).
+
 ## Rules and direction, 12 December 2026
 
 Kept word for word from `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`.
@@ -33,7 +37,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 
 ## Desktop app and windows
 
-- **No backups in the desktop app.** 25 October 2026: "I would guess that we don't need to be making backups and just have things saved properly the first time inside the app ecosystem". A plain "Export data" is on the backlog. _Source:_ `PROGRESS.md` and `units.json`, `DESKTOP-DATA-OWN-2`, `DESKTOP-DATA-EXPORT-1`.
+- **No backups in the desktop app.** 25 October 2026: "I would guess that we don't need to be making backups and just have things saved properly the first time inside the app ecosystem". On 22 December 2026 the owner chose "Remove, add export": remove the feature, add a plain "Export Data", and leave existing backup files alone. _Source:_ `PROGRESS.md` and `units.json`, `DESKTOP-DATA-OWN-2`, `DESKTOP-DATA-EXPORT-1`.
 - **Several windows, one state.** 25 October 2026: "We should be able to open multiple windows and have the same state registered and available at all times to interact with different sections if needed. Not blocking". Until it is built, a save from a window without the session token is refused with a clear reason and unsaved changes are kept. _Source:_ `units.json`, `ownerRuling20261025ReleaseBlockingSet`, decision 6.
 
 ## Miniatures
@@ -51,3 +55,9 @@ The owner's answers of 22 December 2026 are in the [split plan](repository-split
 
 - 22 December 2026: "go ahead and remove the old files of stuff, I'm sure there's a few things we haven't implemented yet tha we still need to consider, keep those and cleanup the reswt".
 - The same day: "keep the core game logic as the documentation, whatever important rules you need to keep from openspec do so".
+
+## Battle rules follow MegaMek
+
+- 22 December 2026: "fix whatever you have to, we don't need to keep existing recordings, just recreate them afterwards". Ultra and rotary autocannons make one attack roll, initiative ties are rolled again and moving spotters follow MegaMek. Finished replays must still show what happened.
+- **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
+- **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".

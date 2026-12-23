@@ -78,7 +78,7 @@ Per-trooper fields, existing arithmetic, aggregates, totals and source inputs ar
 unchanged.
 
 Authority: MegaMek 48fcb2f64 InfantryBVCalculator.java:128-237 and
-BVCalculator.java:803-827; `java_bv_terms.py`'s `finishInfantryWeapons` records
+BVCalculator.java:803-827; `scripts/java-reference/bv-terms.ts`'s `finishInfantryWeapons` records
 the raw returns and remainder subtraction.
 
 ## Per-weapon diagnostics
@@ -96,7 +96,7 @@ indices and names. Missing source facts remain absent. Replay accepts only
 optional finite values at these diagnostic keys and still rejects unknown keys.
 
 Authority: pinned `InfantryBVCalculator.java:128-157,233-237`,
-`BVCalculator.java:803-827` and `java_bv_terms.py`'s `terms.merge` hook.
+`BVCalculator.java:803-827` and `scripts/java-reference/bv-terms.ts`'s `terms.merge` hook.
 
 ## Ammunition pool diagnostics
 
@@ -120,7 +120,7 @@ Authority: MegaMek 48fcb2f64 `InfantryBVCalculator.java:233-240` and
 
 ## Legacy infantry and native kit identity
 
-The Python converter and editor share `armorKitDefinitions.json`. Resolve
+The catalog converter and editor share `armorKitDefinitions.json`. Resolve
 aliases to the native kit, its flags and registry divisor before applying
 augmentations or beast effects. The generic editor preset and a named native
 kit can have different divisors. A native Ablative, Standard kit has divisor

@@ -2,8 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { BlkFamily, Unit } from '../catalog';
 import type { BlkFile } from '../source';
 
+import { convertMtf } from '../families/battlemech/unit';
+import { writeJson } from '../json';
+import { validate } from '../schema';
 import { readBlkFile } from '../source';
 
 /** A BLK file as a converter receives it. */
@@ -38,4 +42,24 @@ export function withFiles<T>(
   } finally {
     rmSync(folder, { recursive: true });
   }
+}
+
+/** Converts a BLK text into the unit that the catalog would hold; it must pass the schema. */
+export function blkUnit(family: BlkFamily, text: string): Unit {
+  const unit = family.convert(blkFile(text), () => undefined);
+  if (!unit) throw new Error('The converter gave no unit');
+  const errors = validate('unit', unit);
+  if (errors.length > 0) throw new Error(errors.join('\n'));
+  return JSON.parse(writeJson(unit)) as Unit;
+}
+
+/** Converts the lines of an MTF file; `warn` receives the warnings. */
+export function mtfUnit(
+  lines: readonly string[],
+  warn: (message: string) => void = () => undefined,
+): Unit {
+  const unit = convertMtf(lines, warn);
+  if (!unit) throw new Error('The converter gave no unit');
+  // As written: without the unset fields, and with objects in place of maps.
+  return JSON.parse(writeJson(unit)) as Unit;
 }

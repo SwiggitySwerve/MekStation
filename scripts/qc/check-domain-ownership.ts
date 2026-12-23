@@ -203,14 +203,14 @@ export const RULES: readonly IOwnershipRule[] = [
   },
   {
     id: 'aerospace-weight-class-owner',
-    why: 'Aerospace and capital weight class derivation has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_aerospace_converter.py and pinned by weightClass.parity.test.ts).',
+    why: 'Aerospace and capital weight class derivation has one owner, which the catalog converter calls too.',
     scope: ['src/'],
     pattern: /\bfunction\s+getAerospaceWeightClass\b/,
     allow: ['src/utils/construction/aerospace/weightClass.ts'],
   },
   {
     id: 'vehicle-weight-class-owner',
-    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_vehicle_converter.py and pinned by vehicle weightClass.parity.test.ts).',
+    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one owner, which the catalog converter calls too.',
     scope: ['src/', 'scripts/'],
     pattern:
       /\bfunction\s+getVehicleWeightClass\b|\b(?:const|let|var)\s+getVehicleWeightClass\s*[=:]/,
@@ -218,7 +218,7 @@ export const RULES: readonly IOwnershipRule[] = [
   },
   {
     id: 'vehicle-weight-class-bands',
-    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map or switch belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
+    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map or switch belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here.',
     scope: ['src/', 'scripts/'],
     pattern: VEHICLE_BAND_PATTERN,
     filePattern: {

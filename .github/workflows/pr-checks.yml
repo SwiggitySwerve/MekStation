@@ -150,18 +150,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-
 
-      - name: Setup Python for Schema Bridge
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      # Exact versions and wheel hashes for jsonschema's whole closure; no
-      # live resolution (--no-deps: the file lists every dependency).
-      - name: Install Python schema-bridge deps
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        run: python -m pip install --require-hashes --no-deps -r scripts/ci/schema-bridge-requirements.txt
-
       # Parallelize independent read-only checks into 3 background lanes on the
       # 4-vCPU runner while the foreground steps run on the remaining core.
       # Each check still reports as its own step, with its own output and exit
@@ -175,10 +163,6 @@ jobs:
           EQUIPMENT: ${{ needs.detect-changes.outputs.equipment }}
           STORYBOOK: ${{ needs.detect-changes.outputs.storybook }}
         run: |
-          if [ "$CODE" = true ]; then
-            node scripts/ci/background-step.mjs start python-conversion -- npm run test:conversion:python
-          fi
-
           lane2=""
           if [ "$CODE" = true ] && [ "$EQUIPMENT" = true ]; then
             node scripts/ci/background-step.mjs start equipment-catalog -- node --test scripts/equipment-catalog/*.test.mjs
@@ -233,7 +217,7 @@ jobs:
         run: |
           # Drift in any of weapon / ammunition / electronics /
           # misc_equipment / physical_weapon / unit fails the build.
-          node scripts/ci/background-step.mjs start corpus-validation --after python-conversion -- python scripts/megameklab-conversion/run_schema_validation_only.py --shape all --strict
+          node scripts/ci/background-step.mjs start corpus-validation -- npm run units:validate
 
       - name: Lint
         if: ${{ !cancelled() }}
@@ -316,11 +300,11 @@ jobs:
         if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
         run: npm run validate:bv
 
-      # Schema Bridge (folded in, CI-SPEED round 2): the cross-language
-      # schema contract on code changes. Generated Zod must match the
-      # canonical JSON Schema, and the Python validator passes the whole
-      # corpus strictly. The TypeScript round-trip contract suites
-      # (src/types/contracts) run in the unit shards; the equipment catalog
+      # Schema Bridge (folded in, CI-SPEED round 2): the schema contract on
+      # code changes. Generated Zod must match the canonical JSON Schema, and
+      # the whole corpus must pass the JSON Schemas (`units:validate`). The
+      # converter, source and round-trip contract suites (scripts/unit-*,
+      # src/types/contracts) run in the unit shards; the equipment catalog
       # guard runs when a changed file is in its inputs (`equipment`).
       - name: Verify generated Zod matches JSON Schema
         if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
@@ -356,11 +340,6 @@ jobs:
         if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.equipment == 'true' }}
         timeout-minutes: 10
         run: node scripts/ci/background-step.mjs wait equipment-catalog
-
-      - name: Test source inventory and Python conversion boundaries
-        if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait python-conversion
 
       - name: Validate full corpus (all 6 shapes, strict)
         if: ${{ !cancelled() && needs.detect-changes.outputs.code == 'true' }}

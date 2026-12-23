@@ -411,7 +411,7 @@ Enforcement: `aerospaceBV.typeParity.test.ts` checks Sabre defense 347.4,
 Boeing defense 63.8, Boomerang support defense 8, each classification and
 Saroyan's stealth contribution, plus synthetic stealth/patchwork inputs.
 The converter preserves vehicle stealth code 22 as STEALTH, matching code 8;
-`test_blk_aerospace_qualifiers.py` enforces both identities. Twelve aircraft
+`aerospace.test.ts` of the converter enforces both identities. Twelve aircraft
 in the pinned 620-row corpus use code 22. UL-19-type's comparison asserts every breakdown field other
 than `defensive` and `final` is unchanged for all 620 sources.
 

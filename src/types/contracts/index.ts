@@ -1,10 +1,10 @@
 /**
- * Cross-language schema contracts.
+ * Schema contracts.
  *
  * The Zod schemas under `./generated/*.zod.ts` are generated from the
  * canonical JSON Schemas at `public/data/equipment/_schema/*.json` via
- * `npm run schema:gen`. Python writers validate the same shapes using
- * `jsonschema.Draft7Validator` (see `scripts/megameklab-conversion/schema_gate.py`).
+ * `npm run schema:gen`. The catalog converters validate the same
+ * JSON Schemas with `scripts/unit-conversion/schema.ts`.
  *
  * PR-A1 shipped only the weapon shape through this barrel. PR-A2 wires
  * all 6 shapes (weapon + unit + ammunition + electronics + misc-equipment

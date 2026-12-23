@@ -46,6 +46,8 @@ import {
   type AerospaceCapitalChassisFamily,
   type AerospaceFighterChassisFamily,
   type AerospaceSmallCraftChassisFamily,
+  DEFAULT_JUMP_RANGE,
+  hasSailByDefault,
   resolveAerospaceChassisFamily,
   isAerospaceSourcePrimitive,
   resolveCapitalDriveCoreType,
@@ -314,15 +316,16 @@ export function computeAerospaceSourceChassis(
 
   // TestAdvancedAerospace: jumpShip, warShip, spaceStation
   const driveCoreType = resolveCapitalDriveCoreType(family, source.rawTags);
-  // Jumpship.java:118; BLKWarshipFile.java:171-173
+  // BLKWarshipFile.java:171-173
   const jumpRange =
     family === 'warShip'
-      ? (readBlkInteger(source.rawTags, 'jump_range').value ?? 30)
-      : 30;
-  // Jumpship.java:116; SpaceStation.java:71; BLK*File sail loading
+      ? (readBlkInteger(source.rawTags, 'jump_range').value ??
+        DEFAULT_JUMP_RANGE)
+      : DEFAULT_JUMP_RANGE;
+  // BLK*File sail loading
   const sailTag = readBlkInteger(source.rawTags, 'sail').value;
   const hasSail =
-    sailTag !== undefined ? sailTag !== 0 : family !== 'spaceStation';
+    sailTag !== undefined ? sailTag !== 0 : hasSailByDefault(family);
   // BLKJumpshipFile.java:162-164; BLKWarshipFile.java:175-177 (SpaceStation ignores tag)
   const hasLF =
     family !== 'spaceStation' &&

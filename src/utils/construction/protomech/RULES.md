@@ -50,7 +50,7 @@ for both weapon abbreviations and native location numbers
 quad-only and unrepresented Body locations remain unprojected with facts
 retained. Neither equipment admission nor handler location policy changes.
 
-The existing native trace hook in `java_bv_terms.py` records
+The existing native trace hook in `scripts/java-reference/bv-terms.ts` records
 `equipment.native.<locationNumber>.<internalName>` from
 `BVCalculator.offensiveEquipmentBV` (`BVCalculator.java:978-1042`). Its number
 is a location, never an equipment index. Local facts retain actual source ids

@@ -265,8 +265,7 @@ describe('VehicleUnitHandler', () => {
     });
 
     // Audit 2026-06-09 C-14: flank MP rounds UP — MegaMek Entity.getRunMP is
-    // ceil(walk MP * 1.5) (Tank inherits it) and the project's own BLK Python
-    // converter (blk_vehicle_converter.py) uses math.ceil.
+    // ceil(walk MP * 1.5) (Tank inherits it).
     it('should round flank MP up for odd cruise values', () => {
       const doc = createMockBlkDocument({ cruiseMP: 5 });
       const result = handler.parse(doc);

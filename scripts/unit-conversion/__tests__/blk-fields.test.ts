@@ -1,7 +1,5 @@
 /**
- * Rules that several BLK families share. Port of test_blk_armor_codes.py and of
- * the family-independent cases of test_blk_engine_codes.py,
- * test_mixed_tech_sides.py and test_weapon_quirk_conversion.py.
+ * Rules that several BLK families share.
  */
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 

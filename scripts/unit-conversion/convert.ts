@@ -11,6 +11,7 @@
  * --check         write nothing; exit 1 when the files in --out differ
  * --generated-at  the time in index.json; default now, with --check the committed one
  * --reports       the folder for the parity report and run log
+ * --preserve-ids-from  a folder like --out; BattleMechs that it holds keep their ids
  */
 import {
   existsSync,
@@ -80,6 +81,7 @@ interface CatalogRun {
   readonly out: string;
   readonly reports: string;
   readonly generatedAt: string | undefined;
+  readonly preserveIdsFrom: string | undefined;
   readonly check: boolean;
 }
 
@@ -96,6 +98,8 @@ function runCatalog(families: readonly Family[], run: CatalogRun): string[] {
       mekfiles,
       output,
       generatedAt,
+      preserveIdsFrom:
+        run.preserveIdsFrom && path.join(run.preserveIdsFrom, family.name),
       warn,
     });
     return { family, output, catalog };
@@ -139,6 +143,7 @@ export function main(args: readonly string[]): number {
       form: { type: 'string', default: 'catalog' },
       check: { type: 'boolean', default: false },
       'generated-at': { type: 'string' },
+      'preserve-ids-from': { type: 'string' },
       reports: {
         type: 'string',
         default: path.join(REPO, 'validation-output'),
@@ -157,6 +162,7 @@ export function main(args: readonly string[]): number {
         out,
         reports: values.reports,
         generatedAt: values['generated-at'],
+        preserveIdsFrom: values['preserve-ids-from'],
         check: values.check,
       }),
     );

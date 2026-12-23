@@ -46,7 +46,6 @@ const codeExts = new Set([
   '.jsx',
   '.mjs',
   '.cjs',
-  '.py',
   '.html',
 ]);
 const scriptExts = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
@@ -118,7 +117,6 @@ function isEphemeralScriptTooling(file) {
   if (r.startsWith('scripts/qc/') || r.startsWith('scripts/maintenance/')) {
     return false;
   }
-  if (r.startsWith('scripts/megameklab-conversion/')) return false;
   if (
     r.startsWith('scripts/analysis/') ||
     r.startsWith('scripts/data-migration/')
@@ -230,13 +228,12 @@ function isLowSignalDuplicateBlock(lines) {
   );
 }
 
-function countLoc(text, ext) {
+function countLoc(text) {
   let inBlock = false;
   let count = 0;
   for (const raw of text.split('\n')) {
     let line = raw.trim();
     if (!line) continue;
-    if (ext === '.py' && /^(#|"""|''')/.test(line)) continue;
     if (inBlock) {
       if (line.includes('*/')) inBlock = false;
       continue;
@@ -263,11 +260,8 @@ function add(category, severity, file, line, message, meta = {}) {
   });
 }
 
-function bloatProfile(file, text, ext) {
+function bloatProfile(file, text) {
   const name = path.basename(file).toLowerCase();
-  if (ext === '.py') {
-    return { category: 'python', thresholds: [200, 300, 500, 800] };
-  }
   if (
     /d3|@d3/.test(text) ||
     text.includes('<canvas') ||
@@ -290,12 +284,12 @@ function bloatProfile(file, text, ext) {
 function classifyBloat(file, text) {
   const ext = path.extname(file);
   if (
-    !['.ts', '.tsx', '.py', '.html'].includes(ext) ||
+    !['.ts', '.tsx', '.html'].includes(ext) ||
     isExcludedBloatFile(file, text)
   )
     return;
-  const { category, thresholds } = bloatProfile(file, text, ext);
-  const loc = countLoc(text, ext);
+  const { category, thresholds } = bloatProfile(file, text);
+  const loc = countLoc(text);
   const severity =
     loc >= thresholds[3]
       ? 'critical'
@@ -428,18 +422,6 @@ function todoAge(file, lineNumber) {
   }
 }
 
-function pythonCommentFragments(text) {
-  const fragments = [];
-  text.split('\n').forEach((line, index) => {
-    const lineNumber = index + 1;
-    const hashIndex = line.indexOf('#');
-    if (hashIndex >= 0) {
-      fragments.push({ lineNumber, text: line.slice(hashIndex) });
-    }
-  });
-  return fragments;
-}
-
 function collectHtmlCommentFragments(line, lineNumber, state, fragments) {
   let cursor = 0;
   while (cursor < line.length) {
@@ -531,7 +513,6 @@ function scriptCommentFragments(text) {
 
 function commentFragments(file, text) {
   const ext = path.extname(file);
-  if (ext === '.py') return pythonCommentFragments(text);
   if (ext === '.html') return htmlCommentFragments(text);
   return scriptCommentFragments(text);
 }

@@ -1,7 +1,5 @@
 /**
- * Index, manifest, reports and the convert command. Port of test_unit_index.py,
- * test_strict_family_export.py, test_export_vehicle_aero_json.py and the batch
- * case of test_blk_engine_codes.py, as far as they do not need another family.
+ * Index, manifest, reports and the convert command.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -2,7 +2,7 @@ import type { IDeltaRow } from './unit-bv-parity';
 
 /**
  * Opt-in Battle Value numeric audit adapter.
- * Builds an ordered reconstruction from scripts/megameklab-conversion/java-reference/bv-stages.json
+ * Builds an ordered reconstruction from scripts/java-reference/bv-stages.json
  * without duplicating stage tables or combat formulas (MegaMek 48fcb2f64
  * BVCalculator.java:161-168, 274-291, 1159-1183, 1252-1284).
  */
@@ -95,7 +95,7 @@ export function auditBattleValue(row: IDeltaRow): readonly ICalculationStage[] {
 
   // 2. Offensive stages & aggregate (BVCalculator.java:283-291)
   // TraceLargeAeroBVCalculator subtracts arcAmmo from offensiveValue - old
-  // (java_bv_terms.py:31-34), so weaponBV inherits the weaponBV + ammoBV scale.
+  // (scripts/java-reference/bv-terms.ts), so weaponBV inherits the weaponBV + ammoBV scale.
   const hasArcAmmo =
     javaTerms !== undefined &&
     Object.keys(javaTerms).some((key) => key.startsWith('ammo.arc.'));

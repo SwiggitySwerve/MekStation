@@ -8,6 +8,20 @@ Take an item off when it is built. Add one when you leave something undone.
 
 **See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Repository split plan](repository-split/2026-12-22-repository-split.md) · [Reusable miniature weapon connections](../openspec/planning/miniature-weapon-mounts.md)
 
+## Agreed next
+
+The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`; the number is its item.
+
+- **Step through automatic phases to the next choice.** A setting that can be switched off. It stops for a decision, a new injury or a reveal, and every skipped event can still be read. Campaign and skirmish share the order summary and side panel. The log matches stepping by hand. _Source:_ playthrough, 4.
+- **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
+- **Damage taken, armor lost and excess damage shown separately,** with one rule for who gets a kill in the summary and the saved report. Say plainly when the killer is unknown. Older battles stay readable. _Source:_ playthrough, 6.
+- **A clearer crowded map.** Lighter overlays, a short key for them and a strong front marker. Changes to unit shapes belong to the miniature work. _Source:_ playthrough, 7.
+- **Catalog matches before Battle Value has loaded.** Mark the value as pending. A Battle Value filter must not count a pending value as zero. _Source:_ playthrough, 8.
+- **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
+- **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
+- **Re-run a simulated battle from its saved result** (`--reproduce`), for developers. _Source:_ `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`.
+- **Remove backups from the desktop app and add "Export Data".** Leave existing backup files alone. _Where:_ `enableBackups` in `desktop/electron/main.config.ts`, `BackupService`.
+
 ## Playing together
 
 - **Each player brings their own force.** Both seats of a co-op mission still send the campaign's root force, so the second player is refused with `foreign-force`. Two people cannot start a shared battle with separate forces. The game master (GM) should assign distinct forces, or each seat should choose one; which of the two is an owner decision. _Where:_ `rootForceForCampaign` in `src/pages/gameplay/campaigns/[id]/missions/[missionId]/launch.tsx`, `authorizeCampaignParticipation.ts`. _Source:_ `docs/audits/2026-12-16-mekstation-playthrough.md`, item 3.
@@ -20,14 +34,6 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Guests see the hiring market.** The host now decides the hire and its price, but guests cannot see the offers and the host cannot decline one. _Where:_ the open change `add-coop-hire-offer-authority`, tasks 14 and 15.
 - **Several windows showing the same campaign.** The owner asked for this and said it blocks nothing; see [Owner decisions](OWNER-DECISIONS.md#desktop-app-and-windows). Today only the window holding the session token can save.
 - **The HOST badge can appear on a campaign the profile does not host.** _Source:_ roadmap ledger, `ownerRuling20261025ReleaseBlockingSet`, item 2.
-
-### Before anyone hosts this for other people
-
-- **Accounts and ownership.** Campaign records have no owner column, and some routes trust the caller because the server answers only on this machine.
-- **Private lobbies.** The lobby list shows co-op campaign lobbies, with room code, to any signed-in player (`joinableLobbies.ts`).
-- **Rate limits that last.** Limits on wrong codes live in memory and reset on restart.
-
-_Source for all three:_ roadmap ledger, `OB-2`, `PRIV-1` and `b15Registration20261018`.
 
 ## Campaign
 
@@ -62,8 +68,6 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 ## Desktop app and data
 
 - **Matches are saved in the wrong folder.** The desktop app sets a user-data path for the main database but not for matches (`MULTIPLAYER_DB_PATH`), so match history goes to `./data` beside the program. An update or a read-only install folder can lose it. _Where:_ `desktop/electron/main.window.ts`. _Source:_ `openspec/council-decisions/2026-12-22-repository-split.md`.
-- **Stop making backups.** The owner ruled them out, but the desktop app still makes them (`enableBackups: true` in `desktop/electron/main.config.ts`, `BackupService`).
-- **A plain "Export data".** On the owner's backlog. _Source:_ roadmap ledger, `DESKTOP-DATA-EXPORT-1`.
 - **Refuse a match database from a newer version.** The main database already does this with a clear message (`SQLiteService.ts`). The match database has no such check (`DurableMatchStore.ts`). _Source:_ roadmap ledger, `DESKTOP-GUARDS-1`.
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../src/services/persistence/cutover/RULES.md).
 - **Finish or remove the "applied view" receipts.** `installApplicationReceipts` in `CampaignHostRegistry.ts` has no production caller. The old roadmap marks this work done, but no player reaches it.
@@ -84,25 +88,23 @@ This work moves to its own repository. Until then its records stay where its scr
 - **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
 - **Browser proof for thirteen campaign areas.** `docs/qc/mekstation-subsystem-coverage.json` lists each with what it lacks: a seeded campaign, a test hook or the screen itself. Aging, random events and ranks with pay have no screen at all.
 
-## Maybe still wanted
+## Later
 
-I could not settle these from the code. Each needs a yes or no from the owner.
+The owner agreed to these on 22 December 2026, but not yet.
 
-| Idea                                                                                                  | Date        | Source                                                                   |
-| ----------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| Step through the automatic phases to the next choice, with the same controls in campaign and skirmish | 16 Dec 2026 | playthrough, item 4                                                      |
-| Offer a different opponent without rebuilding the force                                               | 16 Dec 2026 | playthrough, item 5                                                      |
-| Show damage taken, armor lost and excess damage separately, and use one rule for who gets a kill      | 16 Dec 2026 | playthrough, item 6                                                      |
-| Make light units easier to tell apart, and add a short key for map overlays                           | 16 Dec 2026 | playthrough, item 7                                                      |
-| Show catalog matches before Battle Value has loaded                                                   | 16 Dec 2026 | playthrough, item 8                                                      |
-| Move a surviving pilot from a destroyed unit into another. Today only reserves can take another seat  | 19 Dec 2026 | `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4               |
-| Fight against ProtoMechs in a skirmish                                                                | 12 Dec 2026 | `docs/audits/2026-12-12-mekstation-direction.md`                         |
-| Share a replay with someone. Today a replay file can be opened but there is no button to save one     | Jan 2026    | `openspec/changes/archive/2026-01-20-add-audit-timeline`                 |
-| Chat during a match                                                                                   | Feb 2026    | `openspec/changes/archive/2026-02-13-add-multiplayer-support`            |
-| Re-run a simulated battle from its seed (`--reproduce`)                                               | May 2026    | `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`        |
-| Choose how much you know about the opponent. Only a test page has this                                | May 2026    | `openspec/changes/archive/2026-05-21-add-configurable-opponent-intel-ui` |
+- **Fight against ProtoMechs in a skirmish.** After the current rule fixes. _Source:_ `docs/audits/2026-12-12-mekstation-direction.md`.
+- **Choose how much you know about the opponent:** exact details, rough condition, last known position or nothing. Only a test page has this. Build it together with hidden information in shared battles. _Source:_ `openspec/changes/archive/2026-05-21-add-configurable-opponent-intel-ui`.
 
-"Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`.
+### Playing online with people you do not know
+
+MekStation is mainly for local games between people who know each other, so everything here waits; see [Owner decisions](OWNER-DECISIONS.md#who-plays). All of it is needed before anyone hosts the app for strangers.
+
+- **Accounts and ownership.** Campaign records have no owner column, and some routes trust the caller because the server answers only on this machine.
+- **Private lobbies.** The lobby list shows co-op campaign lobbies, with room code, to any signed-in player (`joinableLobbies.ts`).
+- **Rate limits that last.** Limits on wrong codes live in memory and reset on restart.
+- **Quick chat messages.** Five fixed messages: Good Game, Nice Shot, Thinking, Ready and Rematch. The owner does not want free typing. _Source:_ `openspec/changes/archive/2026-02-13-add-multiplayer-support`, DD-8.
+
+_Source for the first three:_ roadmap ledger, `OB-2`, `PRIV-1` and `b15Registration20261018`.
 
 ## Open changes
 
