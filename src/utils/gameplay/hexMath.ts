@@ -360,10 +360,6 @@ export function facingToAngle(facing: Facing): number {
  * MegaMek board range. Out-of-range columns wrap modulo 100 to keep
  * the output exactly 4 chars (matching what the inverse parser would
  * accept on read-back from `.board` files).
- *
- * Mirrors the Python `coord_to_board_label` helper added in PR A so
- * the readable-companion formatter (PR D) renders identical labels
- * for the same axial coordinate regardless of language.
  */
 export function coordToBoardLabel(coord: IHexCoordinate): string {
   const col = coord.q + 1;

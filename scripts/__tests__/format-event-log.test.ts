@@ -4,7 +4,14 @@ import * as os from 'os';
 import * as path from 'path';
 
 const repoRoot = process.cwd();
-const PYTHON = process.platform === 'win32' ? 'python' : 'python3';
+
+function format(sourcePath: string) {
+  return spawnSync(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/format-event-log.ts', sourcePath],
+    { cwd: repoRoot, encoding: 'utf-8' },
+  );
+}
 
 function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -17,7 +24,7 @@ function writeJsonLines(filePath: string, events: unknown[]): void {
   );
 }
 
-describe('format-event-log.py', () => {
+describe('format-event-log', () => {
   let tempDir: string;
 
   beforeEach(() => {
@@ -74,16 +81,21 @@ describe('format-event-log.py', () => {
           breakdown: { weapons: 4, movement: 2, terrain: 0 },
         },
       },
+      {
+        sequence: 4,
+        turn: 2,
+        phase: 'weapon_attack',
+        actorId: 'player-atlas-1',
+        type: 'attack_declared',
+        payload: {
+          targetId: 'opponent-locust-1',
+          weapons: ['ac-20-1', 'medium-laser-2'],
+          toHitNumber: 7,
+        },
+      },
     ]);
 
-    const result = spawnSync(
-      PYTHON,
-      [path.join(repoRoot, 'scripts/format-event-log.py'), sourcePath],
-      {
-        cwd: repoRoot,
-        encoding: 'utf-8',
-      },
-    );
+    const result = format(sourcePath);
 
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
@@ -92,7 +104,7 @@ describe('format-event-log.py', () => {
     expect(result.stdout).toContain(`Written: ${readablePath}`);
 
     const output = fs.readFileSync(readablePath, 'utf-8');
-    expect(output).toContain('=== sample-game.jsonl - 3 events, turns 1-2 ===');
+    expect(output).toContain('=== sample-game.jsonl - 4 events, turns 1-2 ===');
     expect(output).toContain('----- TURN 1 -----');
     expect(output).toContain(
       's00001 t01 movement player    player-atlas-1 movement_declared',
@@ -109,20 +121,16 @@ describe('format-event-log.py', () => {
       's00003 t02 end      system                 - heat_generated',
     );
     expect(output).toContain('gen=+6 total=8 (w=4 m=2 t=0)');
+    expect(output).toContain(
+      '->opponent-locust-1 weapons=ac-20-1,medium-laser-2 TN=7 count=2',
+    );
   });
 
   it('fails loudly for an empty log', () => {
     const sourcePath = path.join(tempDir, 'empty.jsonl');
     fs.writeFileSync(sourcePath, '');
 
-    const result = spawnSync(
-      PYTHON,
-      [path.join(repoRoot, 'scripts/format-event-log.py'), sourcePath],
-      {
-        cwd: repoRoot,
-        encoding: 'utf-8',
-      },
-    );
+    const result = format(sourcePath);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(`No events found in ${sourcePath}`);
