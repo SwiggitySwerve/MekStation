@@ -113,5 +113,7 @@ export function damagePerRoundForBin(
   bin: IAmmoSlotState,
   unitWeapons: readonly IWeapon[] | undefined,
 ): number {
-  return explosionDamagePerRound(bin, unitWeapons ?? []) ?? 1;
+  return (
+    bin.damagePerRound ?? explosionDamagePerRound(bin, unitWeapons ?? []) ?? 1
+  );
 }

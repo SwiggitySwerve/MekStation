@@ -1,3 +1,4 @@
+import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDamageApplication';
 /**
  * Version-4 physical damage records every critical, pilot and destruction
  * outcome it rolls, in the physical phase, with the injected dice.
@@ -247,6 +248,113 @@ describe('version-4 physical critical determinations', () => {
     const restored = cold(after);
     expect(restored.currentState.units.o.componentDamage?.engineHits).toBe(3);
     expect(restored.currentState.units.o.destroyed).toBe(true);
+  });
+
+  it('sets off ammunition that a critical hits, as the simulation runner does', () => {
+    const magazine: Partial<IGameUnit> = {
+      ammoConstruction: [
+        {
+          binId: 'bin',
+          weaponType: 'LRM 10',
+          location: 'center_torso',
+          maxRounds: 2,
+          damagePerRound: 1,
+          isExplosive: true,
+        },
+      ],
+      criticalSlotManifest: {
+        center_torso: [
+          {
+            slotIndex: 0,
+            componentType: 'ammo',
+            componentName: 'LRM 10 Ammo',
+            ammoBinId: 'bin',
+            destroyed: false,
+          },
+        ],
+      },
+    };
+    // One critical on the only slot; the blast scores none of its own; the
+    // pilot stays awake through both wounds.
+    const blast = [4, 4, 1, 1, 1, 1, 6, 6, 6, 6];
+    const { d6, after, added } = punch([...CT_PUNCH, ...blast], magazine);
+
+    expect(d6).toHaveBeenCalledTimes(CT_PUNCH.length + blast.length);
+    expect(ofType(added, Event.AmmoExplosion)).toMatchObject([
+      {
+        phase: Phase.PhysicalAttack,
+        payload: { unitId: 'o', location: 'center_torso', damage: 2 },
+      },
+    ]);
+    const { o } = cold(after).currentState.units;
+    // Five points from the punch, two from the bin.
+    expect(o.structure.center_torso).toBe(9);
+    expect(o.pilotWounds).toBe(2);
+
+    const { currentState: state } = physicalWindow('o', magazine);
+    const events: IGameEvent[] = [];
+    const runner = applyPhysicalDamage({
+      state,
+      events,
+      gameId: state.gameId,
+      unitId: 'o',
+      sourceUnitId: 'p',
+      hitLocation: 'center_torso',
+      damage: 5,
+      d6Roller: script(blast),
+      manifestsByUnit: new Map([['o', state.units.o.criticalSlotManifest!]]),
+    }).units.o;
+    expect(ofType(events, Event.AmmoExplosion)).toMatchObject([
+      {
+        phase: Phase.PhysicalAttack,
+        payload: { unitId: 'o', location: 'center_torso', damage: 2 },
+      },
+    ]);
+    expect(runner.structure.center_torso).toBe(o.structure.center_torso);
+    expect(runner.pilotWounds).toBe(2);
+    expect(runner.ammoState?.bin.remainingRounds).toBe(0);
+  });
+
+  it('records one destruction when a physical critical blows the unit up', () => {
+    const { currentState: state } = physicalWindow('o', {
+      ammoConstruction: [
+        {
+          binId: 'bin',
+          weaponType: 'LRM 10',
+          location: 'center_torso',
+          maxRounds: 12,
+          damagePerRound: 10,
+          isExplosive: true,
+        },
+      ],
+    });
+    const events: IGameEvent[] = [];
+    const manifest = {
+      center_torso: [
+        {
+          slotIndex: 0,
+          componentType: 'ammo' as const,
+          componentName: 'LRM 10 Ammo',
+          ammoBinId: 'bin',
+          destroyed: false,
+        },
+      ],
+    };
+    const unit = applyPhysicalDamage({
+      state,
+      events,
+      gameId: state.gameId,
+      unitId: 'o',
+      sourceUnitId: 'p',
+      hitLocation: 'center_torso',
+      damage: 5,
+      d6Roller: script([4, 4, 1, 1, 6, 6, 6, 6]),
+      manifestsByUnit: new Map([['o', manifest]]),
+    }).units.o;
+    expect(unit.destroyed).toBe(true);
+    expect(ofType(events, Event.UnitDestroyed)).toMatchObject([
+      { payload: { unitId: 'o', cause: 'ammo_explosion' } },
+    ]);
   });
 
   it('records VDNI feedback rolled by the damage pipeline before the critical determination', () => {

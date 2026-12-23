@@ -3,6 +3,7 @@ import { explicitQuadVeeConversionModeFromUnitData } from '@/engine/adapters/Com
 import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { IUnitGameState, LockState, MovementType } from '@/types/gameplay';
 import { startingArmorForCaseII } from '@/utils/gameplay/ammoTracking';
+import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
@@ -54,10 +55,18 @@ export function createHydratedUnitState(
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const targetingComputerEquipment =
     hydrateTargetingComputerEquipmentFromFullUnit(fullUnit);
-  const ammoState = {
-    ...hydrateAmmoStateFromFullUnit(fullUnit),
-    ...oneShotAmmoState(hydrated.aiWeapons),
-  };
+  const ammoState = Object.fromEntries(
+    Object.entries({
+      ...hydrateAmmoStateFromFullUnit(fullUnit),
+      ...oneShotAmmoState(hydrated.aiWeapons),
+    }).map(([binId, bin]) => [
+      binId,
+      {
+        ...bin,
+        damagePerRound: explosionDamagePerRound(bin, hydrated.aiWeapons) ?? 1,
+      },
+    ]),
+  );
   const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
   const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
