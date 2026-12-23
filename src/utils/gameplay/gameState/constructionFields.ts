@@ -16,6 +16,7 @@ export const CONSTRUCTION_FIELDS = [
   'criticalSlotManifest',
   'gyroType',
   'hasDNICockpitMod',
+  'hasIndustrialTSM',
   'hasMASC',
   'hasStealthArmor',
   'hasSupercharger',

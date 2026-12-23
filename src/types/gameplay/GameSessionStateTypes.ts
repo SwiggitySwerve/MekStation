@@ -430,6 +430,11 @@ export interface IUnitGameState {
   readonly heatSinkType?: 'single' | 'double';
   /** Triple-strength myomer installed; active physical damage doubles at heat 9+. */
   readonly hasTSM?: boolean;
+  /**
+   * Industrial triple-strength myomer: double melee damage at any heat, and
+   * never faster (MegaMek 48fcb2f64 Mek.java:1591-1612).
+   */
+  readonly hasIndustrialTSM?: boolean;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */

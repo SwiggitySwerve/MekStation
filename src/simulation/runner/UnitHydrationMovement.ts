@@ -12,8 +12,8 @@ import type {
 import {
   criticalSlotsFromFullUnit,
   equipmentSignalsFromFullUnit,
-  locationSlotTexts,
 } from './UnitHydrationEquipment';
+import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentSignalKey,
@@ -82,19 +82,29 @@ export function hydrateEdgePointsFromFullUnit(
   return deriveEdgePointCountFromPilotAbilities(abilities, explicitEdgePoints);
 }
 
-export function hydrateHasTSMFromFullUnit(fullUnit: IFullUnit): boolean {
-  const movement = (
-    fullUnit as {
-      movement?: { enhancements?: readonly unknown[]; hasTSM?: boolean };
-    }
-  ).movement;
-  if (movement?.hasTSM === true) return true;
+/** The names of standard myomer (MegaMek 48fcb2f64 MiscType.java:10038-10042);
+ * industrial myomer is its own item (MiscType.java:10073-10076). */
+const TSM_KEYS = ['tsm', 'triplestrengthmyomer'];
+const INDUSTRIAL_TSM_KEYS = ['industrialtsm', 'industrialtriplestrengthmyomer'];
+
+function hasMountedItem(fullUnit: IFullUnit, keys: readonly string[]): boolean {
+  const isItem = (id: string) =>
+    keys.includes(normalizedWithoutTechPrefix(normalizeEquipmentSignalKey(id)));
   return (
-    movement?.enhancements?.some(
-      (enhancement) =>
-        typeof enhancement === 'string' && enhancement.toLowerCase() === 'tsm',
-    ) ?? false
+    movementEnhancementsContainSignal(fullUnit, isItem) ||
+    equipmentSignalsFromFullUnit(fullUnit).some(({ id }) => isItem(id))
   );
+}
+
+export function hydrateHasTSMFromFullUnit(fullUnit: IFullUnit): boolean {
+  const movement = (fullUnit as { movement?: { hasTSM?: boolean } }).movement;
+  return movement?.hasTSM === true || hasMountedItem(fullUnit, TSM_KEYS);
+}
+
+export function hydrateHasIndustrialTSMFromFullUnit(
+  fullUnit: IFullUnit,
+): boolean {
+  return hasMountedItem(fullUnit, INDUSTRIAL_TSM_KEYS);
 }
 
 function movementEnhancementsContainSignal(
@@ -238,50 +248,43 @@ export function hydrateHasStealthArmorFromFullUnit(
   });
 }
 
-function hasTalonCriticalSlot(slots: readonly string[]): boolean {
-  return slots.some((slot) =>
-    normalizeCriticalSlotText(slot).includes('talons'),
+/** The limbs with the item in a critical slot. A quad's front legs are its
+ * arms (MegaMek 48fcb2f64 QuadMek.java:66-70). */
+function limbsWith(
+  fullUnit: IFullUnit,
+  isItem: (key: string) => boolean,
+): ReadonlySet<string | undefined> {
+  return new Set(
+    Object.entries(criticalSlotsFromFullUnit(fullUnit))
+      .filter(([, slots]) =>
+        slots.some((slot) => slot && isItem(normalizeEquipmentSignalKey(slot))),
+      )
+      .map(([location]) => runnerCriticalLocationFromCatalogLocation(location)),
   );
-}
-
-function hasClawCriticalSlot(slots: readonly string[]): boolean {
-  return slots.some((slot) => {
-    const normalized = normalizeCriticalSlotText(slot);
-    return normalized === 'isclaw' || normalized === 'claw';
-  });
 }
 
 export function hydrateTalonStateFromFullUnit(
   fullUnit: IFullUnit,
 ): IHydratedTalonState {
-  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
+  const limbs = limbsWith(fullUnit, (key) => key.includes('talons'));
   return {
-    leftLegHasTalons: hasTalonCriticalSlot(
-      locationSlotTexts(criticalSlots, 'LEFT_LEG'),
-    ),
-    rightLegHasTalons: hasTalonCriticalSlot(
-      locationSlotTexts(criticalSlots, 'RIGHT_LEG'),
-    ),
-    leftArmHasTalons: hasTalonCriticalSlot(
-      locationSlotTexts(criticalSlots, 'LEFT_ARM'),
-    ),
-    rightArmHasTalons: hasTalonCriticalSlot(
-      locationSlotTexts(criticalSlots, 'RIGHT_ARM'),
-    ),
+    leftLegHasTalons: limbs.has('left_leg'),
+    rightLegHasTalons: limbs.has('right_leg'),
+    leftArmHasTalons: limbs.has('left_arm'),
+    rightArmHasTalons: limbs.has('right_arm'),
   };
 }
 
 export function hydrateClawStateFromFullUnit(
   fullUnit: IFullUnit,
 ): IHydratedClawState {
-  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
+  const limbs = limbsWith(
+    fullUnit,
+    (key) => key === 'isclaw' || key === 'claw',
+  );
   return {
-    leftArmHasClaw: hasClawCriticalSlot(
-      locationSlotTexts(criticalSlots, 'LEFT_ARM'),
-    ),
-    rightArmHasClaw: hasClawCriticalSlot(
-      locationSlotTexts(criticalSlots, 'RIGHT_ARM'),
-    ),
+    leftArmHasClaw: limbs.has('left_arm'),
+    rightArmHasClaw: limbs.has('right_arm'),
   };
 }
 

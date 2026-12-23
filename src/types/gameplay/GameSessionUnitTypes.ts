@@ -210,6 +210,7 @@ export interface IGameUnit {
    * helpers double effective weight once the unit reaches heat 9+.
    */
   readonly hasTSM?: boolean;
+  readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */

@@ -8,6 +8,7 @@ import { hydrateCASEProtectionFromFullUnit } from '@/simulation/runner/UnitHydra
 import { runnerCriticalLocationFromCatalogLocation } from '@/simulation/runner/UnitHydrationLocations';
 import {
   hydrateClawStateFromFullUnit,
+  hydrateHasIndustrialTSMFromFullUnit,
   hydrateHasMASCFromFullUnit,
   hydrateHasStealthArmorFromFullUnit,
   hydrateHasSuperchargerFromFullUnit,
@@ -53,6 +54,7 @@ export function mekEquipment(
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     hasSupercharger: hydrateHasSuperchargerFromFullUnit(fullUnit),
     hasTSM: hydrateHasTSMFromFullUnit(fullUnit),
+    hasIndustrialTSM: hydrateHasIndustrialTSMFromFullUnit(fullUnit),
     partialWingJumpBonus: hydratePartialWingJumpBonusFromFullUnit(fullUnit),
     weaponQuirks: weaponQuirksById(fullUnit, manifest),
     ...hydrateClawStateFromFullUnit(fullUnit),

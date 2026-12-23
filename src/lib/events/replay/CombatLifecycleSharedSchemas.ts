@@ -666,6 +666,7 @@ export const gameUnitSchema = z
     heatSinks: finiteNumber.optional(),
     heatSinkType: z.enum(['single', 'double']).optional(),
     hasTSM: z.boolean().optional(),
+    hasIndustrialTSM: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
     hasDroneOS: z.boolean().optional(),
