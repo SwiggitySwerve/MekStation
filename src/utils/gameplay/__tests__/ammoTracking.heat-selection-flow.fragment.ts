@@ -8,9 +8,7 @@ import {
   hasAmmoForWeapon,
   getFireableWeapons,
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
   selectRandomAmmoBin,
@@ -271,8 +269,6 @@ describe('ammo explosion integration with CASE', () => {
 
     const result = resolveAmmoExplosion(ammoState, 'lrm-1', 1, caseLevel);
     expect(result!.totalDamage).toBe(6);
-    expect(result!.transferDamage).toBe(0);
-    expect(result!.pilotDamage).toBe(0);
   });
 
   it('IS mech without CASE suffers full explosion effects', () => {
@@ -290,8 +286,6 @@ describe('ammo explosion integration with CASE', () => {
 
     const result = resolveAmmoExplosion(ammoState, 'ac20-1', 20, caseLevel);
     expect(result!.totalDamage).toBe(100);
-    expect(result!.transferDamage).toBe(100);
-    expect(result!.pilotDamage).toBe(2);
   });
 });
 
@@ -338,18 +332,29 @@ describe('resolveBattleMechAmmoExplosionPilotDamage', () => {
     ).toBe(0);
   });
 
-  it('suppresses ammo-explosion pilot damage when CASE or CASE II protects the location', () => {
-    expect(
+  it('gives the pilot both hits when CASE or CASE II protects the location', () => {
+    for (const caseProtection of ['case', 'case_ii'] as const) {
+      expect(
+        resolveBattleMechAmmoExplosionPilotDamage({
+          totalDamage: 100,
+          caseProtection,
+        }),
+      ).toBe(2);
+    }
+  });
+
+  it('gives one hit with CASE only under the optional CASE pilot rule', () => {
+    const pilotHits = (caseProtection: 'none' | 'case' | 'case_ii') =>
       resolveBattleMechAmmoExplosionPilotDamage({
         totalDamage: 100,
-        caseProtection: 'case',
-      }),
-    ).toBe(0);
-    expect(
-      resolveBattleMechAmmoExplosionPilotDamage({
-        totalDamage: 100,
-        caseProtection: 'case_ii',
-      }),
-    ).toBe(0);
+        caseProtection,
+        advancedCasePilotDamage: true,
+      });
+
+    expect([
+      pilotHits('none'),
+      pilotHits('case'),
+      pilotHits('case_ii'),
+    ]).toEqual([2, 1, 1]);
   });
 });

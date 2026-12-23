@@ -18,9 +18,7 @@ export {
 } from './ammoTracking/state';
 export {
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
 } from './ammoTracking/explosions';
@@ -40,5 +38,4 @@ export type {
   IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,
-  IGaussExplosionResult,
 } from './ammoTracking/types';

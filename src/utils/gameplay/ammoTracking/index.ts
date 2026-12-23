@@ -10,9 +10,7 @@ export {
 } from './state';
 export {
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
 } from './explosions';
@@ -32,5 +30,4 @@ export type {
   IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,
-  IGaussExplosionResult,
 } from './types';
