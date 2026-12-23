@@ -3,9 +3,12 @@
  * same answer in the same order as the plain versions of those rules.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { Vector3 } from 'three';
+
 import {
   awkwardSurfaces,
   bits,
+  numbers,
 } from '@/components/gameplay/miniatureHierarchy/__tests__/awkwardSurfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
@@ -19,8 +22,13 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { stripMesh } from '../gallery/stripMesh';
+import { section, type Face } from '../gallery/barrelSections';
+import { sliceHardware } from '../gallery/stripCandidates';
+import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { shellTree } from '../gallery/stripShellGeometry';
+import { attached } from '../gallery/verifyFragments';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { crosses, meshTree } from '../mounts/checks';
 import { enumerateShells } from '../mounts/source';
 
 /** Each point is known by its text, and each vertex by the first of its kind. */
@@ -102,6 +110,77 @@ it.each([G.Upper, G.Lower])('welds the %s body as its text says', (group) => {
   expect(shells.length).toBeGreaterThan(20);
   expect(mesh.shells).toEqual(shells);
   expect(enumerateShells(expected.positions, expected.indices)).toEqual(shells);
+});
+
+it('takes whole shells off as it did before', () => {
+  const body = awkwardSurfaces();
+  const mesh = stripMesh(body, G.Upper);
+  const edits = new StripEdits(mesh);
+  const gone = mesh.shells.filter(
+    ({ id, triangles }) => id % 3 === 0 && edits.remove(triangles),
+  );
+  expect(gone.length).toBeGreaterThan(5);
+  expect([bits(edits.apply(body)), bits(edits.removed(body))]).toEqual([
+    '2c040fe0005cca36',
+    'ded1f7af59d11820',
+  ]);
+});
+
+it('finds the pieces in front of a plane as it did before', () => {
+  const mesh = stripMesh(awkwardSurfaces(), G.Upper);
+  const eligible = Uint8Array.from(mesh.shells, ({ id }) => id % 4);
+  const pieces = [-1, 1].flatMap((sign) =>
+    [-3, 0, 0.5, 1, 2, 9].map((depth) =>
+      sliceHardware(mesh, depth, sign, eligible),
+    ),
+  );
+  expect(pieces.map((p) => p.length)).toEqual([
+    68, 12, 10, 8, 4, 0, 69, 60, 24, 11, 8, 0,
+  ]);
+  expect(bits(pieces)).toBe('4871f94f9e160bfe');
+});
+
+it('finds what an attachment touches as face by face', () => {
+  const hull = awkwardSurfaces();
+  const faces = hull
+    .filter((s) => s.group === G.Lower)
+    .flatMap(({ positions, indices }) =>
+      Array.from({ length: indices.length / 3 }, (_, t) =>
+        meshTree([{ positions, indices: indices.subarray(3 * t, 3 * t + 3) }]),
+      ),
+    );
+  const shells = stripMesh(hull, G.Upper);
+  const touching = shells.shells.map(({ id }) => {
+    const tree = shellTree(shells, id);
+    return [tree, faces.some((face) => crosses(tree, face))] as const;
+  });
+  expect(new Set(touching.map(([, touches]) => touches)).size).toBe(2);
+  for (const [tree, touches] of touching)
+    expect(attached(tree, G.Lower, hull)).toBe(touches);
+});
+
+it('measures the section of a barrel as it did before', () => {
+  const next = numbers(41);
+  const corner = () => new Vector3(next() * 4 - 2, next() * 4 - 2, next());
+  const faces = Array.from({ length: 200 }, (_, i): Face => {
+    const [a, b] = [corner(), corner()];
+    // Every fourth face has no area, and every fifth touches the plane.
+    if (i % 5 === 0) a.y = 0.25;
+    return [a, b, i % 4 ? corner() : a];
+  });
+  const contour: [number, number][] = [];
+  const found = [0.25, -0, 9].map((depth) =>
+    section(
+      faces,
+      new Vector3(0, 1, 0),
+      depth,
+      new Vector3(1, 0, 0),
+      new Vector3(0, 0, 1),
+      contour,
+    ),
+  );
+  expect(found[2]).toBeUndefined();
+  expect(bits([found, contour])).toBe('c362f11f672a7377');
 });
 
 describe('open seams', () => {

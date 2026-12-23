@@ -1,3 +1,5 @@
+import { seatHardware as drawSeat } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 /**
  * A kept result may only stand in for one that would come out bit for bit
  * the same, and it may not outlive a change to its input or to itself.
@@ -8,17 +10,23 @@ import {
   bits,
 } from '@/components/gameplay/miniatureHierarchy/__tests__/awkwardSurfaces';
 import { segmentBodySurfaces as segment } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
+  HardpointAnchorKind,
+  HardpointFacing,
   SectionCutMode,
+  type ISeatHardpoint,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import {
   facesKey,
   MeshMemory,
   meshKey,
+  seatHardware,
   segmentBodySurfaces,
   valueKey,
 } from '../meshMemory';
@@ -60,6 +68,40 @@ describe('a kept cut', () => {
     before.surfaces[1].positions[0] += 1;
     expect(bits(segmentBodySurfaces(body, [section], [cut(0.5)]))).toBe(mark);
   });
+});
+
+it('draws every seat as the app does, wherever the gun stood before', () => {
+  const seat = (x: number, more: Partial<ISeatHardpoint> = {}) => ({
+    id: 'arm',
+    section,
+    location: MechLocation.LEFT_ARM,
+    facing: HardpointFacing.FRONT,
+    group: G.Upper,
+    anchor: {
+      kind: HardpointAnchorKind.SEAT,
+      seatId: 'arm',
+      rest: { ...IDENTITY_FRAME, origin: [x, 2, 30] as const, scale: 2 },
+    },
+    ...more,
+  });
+  const styles = ['laser.s2', 'missile.lrm.s2.r10'] as const;
+  for (const level of LEVELS)
+    for (const style of styles)
+      for (const at of [
+        seat(4),
+        seat(-4),
+        seat(4),
+        seat(4, { collarFront: 3 }),
+      ])
+        expect(bits(seatHardware(at, [style], level, { tonnage: 55 }))).toBe(
+          bits(drawSeat(at, [style], level, { tonnage: 55 })),
+        );
+  // A caller may add to the lists it gets.
+  const first = seatHardware(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 });
+  first.weapons[0].push(...first.supports, first.weapons[0][0]);
+  expect(
+    bits(seatHardware(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })),
+  ).toBe(bits(drawSeat(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })));
 });
 
 it('names a mesh by every one of its words', () => {

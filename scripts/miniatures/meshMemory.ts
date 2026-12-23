@@ -10,7 +10,10 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { assembleCustomMount as assembleMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware as drawSeat } from '@/components/gameplay/miniatureAssets/seatHardware';
+import {
+  drawGun,
+  seatHardware as drawSeat,
+} from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   applySectionCut,
   segmentBodySurfaces as segment,
@@ -153,11 +156,18 @@ export const segmentBodySurfaces = (
   ...[surfaces, omitted, cuts]: Parameters<typeof segment>
 ): ReturnType<typeof segment> => segment(surfaces, omitted, cuts, applyCut);
 
+/** The app's gun drawing. Seats that differ only in place share it. */
+const drawing: typeof drawGun = (gun) =>
+  memory.recall('gun:' + valueKey(gun), () => drawGun(gun));
+
 /** The app's seat drawing, kept for each seat, gun, level and size. */
-export const seatHardware: typeof drawSeat = (...args) => {
+export const seatHardware: typeof drawSeat = (
+  ...[seat, styles, level, sizing]
+) => {
+  const args = [seat, styles, level, sizing] as const;
   const { supports, weapons, ...rest } = memory.recall(
     'seat:' + valueKey(args),
-    () => drawSeat(...args),
+    () => drawSeat(...args, drawing),
   );
   return {
     ...rest,

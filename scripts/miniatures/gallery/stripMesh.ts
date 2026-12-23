@@ -275,16 +275,16 @@ export class StripEdits {
       const indices: number[] = [],
         positions: number[] = [],
         normals: number[] = [];
-      const mapped = new Map<number, number>();
+      const mapped = new Int32Array(s.positions.length / 3).fill(-1);
       for (let t = start; t < offset; t++) {
         const i = (t - start) * 3;
         if (whole(t)) {
           for (let j = i; j < i + 3; j++) {
             const v = s.indices[j];
-            let id = mapped.get(v);
-            if (id === undefined) {
+            let id = mapped[v];
+            if (id < 0) {
               id = positions.length / 3;
-              mapped.set(v, id);
+              mapped[v] = id;
               positions.push(
                 s.positions[3 * v],
                 s.positions[3 * v + 1],
