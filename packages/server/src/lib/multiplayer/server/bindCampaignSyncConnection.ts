@@ -217,6 +217,8 @@ const UNKNOWN_CAMPAIGN_MATCH = {
   reason: 'unknown-campaign-match',
 } as const;
 
+/** Each socket's latest join; it resolves once the join has been answered. */
+const joinsBySocket = new WeakMap<object, Promise<void>>();
 const socketsByMatch = new Map<string, Set<IWireCampaignSocket>>();
 const timeoutOutcomeArmed = new WeakSet<ICampaignHostRegistryEntry>();
 const campaignSocketLifecycles = new WeakMap<
@@ -476,6 +478,20 @@ async function handleInbound({
     return;
   }
 
+  let joinSettled = (): void => undefined;
+  if (envelope.kind === 'CampaignJoin') {
+    joinsBySocket.set(
+      socket,
+      new Promise((resolve) => {
+        joinSettled = resolve;
+      }),
+    );
+  }
+  // A page sends its opening pick right behind its join, and only a settled
+  // join has seated the player.
+  if (envelope.kind === 'CampaignParticipation')
+    await joinsBySocket.get(socket);
+
   try {
     if (
       membership &&
@@ -527,6 +543,8 @@ async function handleInbound({
       code: 'INTERNAL_ERROR',
       reason: 'dispatch-failed',
     });
+  } finally {
+    joinSettled();
   }
 }
 

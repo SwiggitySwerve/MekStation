@@ -16,7 +16,6 @@ import {
   resolveCampaignLaunchHead,
 } from '@/lib/campaign/authority/campaignLaunchHead';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { getCoopRuntimeSessionByMatch } from '@/lib/campaign/coop/coopRuntimeSession';
 import { resolveMissingUnitMaxStates } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
@@ -30,7 +29,6 @@ import assignedDesignHandler from '@/pages/api/campaigns/[id]/assigned-design';
 import createEncounterHandler from '@/pages/api/encounters';
 import encounterHandler from '@/pages/api/encounters/[id]';
 import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
-import playerForceHandler from '@/pages/api/encounters/[id]/player-force';
 import matchHandler from '@/pages/api/multiplayer/matches/[id]';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
@@ -52,12 +50,6 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
-jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/campaign/coop/coopRuntimeSession')
-  >('@/lib/campaign/coop/coopRuntimeSession'),
-  getCoopRuntimeSessionByMatch: jest.fn(),
-}));
 jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => ({
   ...jest.requireActual<
     typeof import('@/lib/campaign/readiness/canonicalCatalogAdmission')
@@ -90,11 +82,6 @@ describe('K15 durable mission launch checkpoint', () => {
       resetEncounterService();
       resetEncounterRepository();
       const repository = getEncounterRepository();
-      // The fixture's forces belong to the campaign. There is no vault force
-      // in this database. Keep the original force-selection seam only.
-      jest
-        .spyOn(getEncounterService(), 'setPlayerForce')
-        .mockImplementation((id) => ({ success: true, id }));
       const linked = jest.fn(hostedLinkHandler);
       const ordinaryLaunch = jest.fn();
       const acceptedMatches = new Set<string>();
@@ -110,16 +97,6 @@ describe('K15 durable mission launch checkpoint', () => {
         ...fixture.host,
         displayName: 'Host',
       });
-      const runtime = {
-        campaignId: id,
-        matchId: fixture.entry.matchId,
-        host: fixture.entry.host,
-      };
-      jest
-        .mocked(getCoopRuntimeSessionByMatch)
-        .mockReturnValue(
-          runtime as ReturnType<typeof getCoopRuntimeSessionByMatch>,
-        );
 
       async function campaignRequest(method: 'GET' | 'PUT', body?: unknown) {
         _resetRateLimitBucketsForTests();
@@ -137,8 +114,7 @@ describe('K15 durable mission launch checkpoint', () => {
           | typeof encounterHandler
           | typeof createEncounterHandler
           | typeof hostedLinkHandler
-          | typeof matchHandler
-          | typeof playerForceHandler,
+          | typeof matchHandler,
         init?: RequestInit,
         encounterId?: string,
       ) {
@@ -221,13 +197,7 @@ describe('K15 durable mission launch checkpoint', () => {
             }
             return response;
           }
-          return encounterRequest(
-            operation === 'player-force'
-              ? playerForceHandler
-              : encounterHandler,
-            init,
-            encounterId,
-          );
+          return encounterRequest(encounterHandler, init, encounterId);
         }
         if (url === `/api/campaigns/${id}`) {
           if (init?.method === 'PUT') {

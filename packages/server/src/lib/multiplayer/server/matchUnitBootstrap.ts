@@ -26,6 +26,7 @@ import {
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
@@ -211,13 +212,25 @@ async function adaptBootstrapUnit(
     gameUnit: record
       ? {
           ...gameUnit,
+          name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
           ...record.pilotAbilities,
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
-      : gameUnit,
+      : { ...gameUnit, name: entry.name ?? opponentName(entry, gameUnit) },
   };
+}
+
+/** A co-op mission's opponents are stock designs stored without a name. */
+function opponentName(
+  { unitRef }: IMatchUnitBootstrapEntry,
+  { name }: IGameUnit,
+): string {
+  return (
+    WIZARD_REPRESENTATIVE_UNITS.find((design) => design.unitRef === unitRef)
+      ?.unitName ?? name
+  );
 }
 
 function buildHostBootstrapLinkage(meta: IMatchMeta): IBattleLaunchLinkage {

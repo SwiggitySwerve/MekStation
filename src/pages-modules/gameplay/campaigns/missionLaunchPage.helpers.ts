@@ -1,12 +1,10 @@
 import type { NextRouter } from 'next/router';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IForce } from '@/types/campaign/Force';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IEncounter } from '@/types/encounter';
 
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
 export function routeParam(
@@ -83,42 +81,16 @@ export function campaignEncounterHref({
   return buildEncounterDetailHref(encounterId, { campaignId, missionId });
 }
 
-function fallbackRootForce(campaign: ICampaign): IForce {
-  return {
-    id: campaign.rootForceId,
-    name: `${campaign.name} Command`,
-    subForceIds: [],
-    unitIds: [],
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.REGIMENT,
-    createdAt: campaign.createdAt,
-    updatedAt: campaign.updatedAt,
-  };
-}
-
-export function rootForceForCampaign(campaign: ICampaign): IForce {
-  return (
-    campaign.forces.get(campaign.rootForceId) ?? fallbackRootForce(campaign)
-  );
-}
-
 export function buildLaunchEncounter(
   campaign: ICampaign,
   missionId: string,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
-  const rootForce = rootForceForCampaign(campaign);
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,
-    description: mission?.description ?? `Co-op campaign mission ${missionId}.`,
+    description: mission?.description ?? 'Co-op campaign mission.',
     status: EncounterStatus.Ready,
-    playerForce: {
-      forceId: rootForce.id,
-      forceName: rootForce.name,
-      totalBV: 0,
-      unitCount: rootForce.unitIds.length,
-    },
     mapConfig: {
       radius: 8,
       terrain: TerrainPreset.Clear,

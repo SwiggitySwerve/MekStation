@@ -153,7 +153,7 @@ async function seedCampaign(
       ...(unit.sourceVersion === undefined
         ? {}
         : { sourceVersion: unit.sourceVersion }),
-      unitName: unit.unitId,
+      unitName: unit.unitId.replace('unit-', 'Mech '),
       pilotId: `pilot-${unit.unitId}`,
       chassisVariant: 'Fixture',
       readiness: 'Ready',

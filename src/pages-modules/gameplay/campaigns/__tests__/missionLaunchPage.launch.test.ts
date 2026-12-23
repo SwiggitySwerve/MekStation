@@ -17,7 +17,6 @@ import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IEncounter } from '@/types/encounter';
 
-import { getCoopRuntimeSessionByMatch } from '@/lib/campaign/coop/coopRuntimeSession';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
@@ -50,16 +49,6 @@ jest.mock('@/lib/campaign/coop/launchCoopMission', () => ({
   ),
   launchCoopMission: jest.fn(),
 }));
-
-jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => {
-  const actual = jest.requireActual<
-    typeof import('@/lib/campaign/coop/coopRuntimeSession')
-  >('@/lib/campaign/coop/coopRuntimeSession');
-  return {
-    ...actual,
-    getCoopRuntimeSessionByMatch: jest.fn(),
-  };
-});
 
 jest.mock(
   '@/lib/campaign/encounter/materializeCampaignMissionEncounter',
@@ -98,9 +87,6 @@ const ACTIVE = { branchId: 'root', revision: 9, effectiveGeneration: 1 };
 
 const launchCoopMissionMock = launchCoopMission as jest.MockedFunction<
   typeof launchCoopMission
->;
-const getRuntimeMock = getCoopRuntimeSessionByMatch as jest.MockedFunction<
-  typeof getCoopRuntimeSessionByMatch
 >;
 const materializeMock =
   materializeCampaignMissionEncounter as jest.MockedFunction<
@@ -274,25 +260,6 @@ function okCoopLaunch(): LaunchCoopMissionResult {
   };
 }
 
-/**
- * Seed the in-memory runtime so nextSequence-1 is one below the server.
- *
- * Why: that off-by-one is the defect. If the page still sent the
- * sequence-derived revision, these rows would accept it.
- */
-function seedRuntimeSequence(): void {
-  getRuntimeMock.mockReturnValue({
-    campaignId: 'campaign-1',
-    matchId: 'match-1',
-    host: {
-      getEventLog: () => ({
-        nextSequence: async () => SEQUENCE_NEXT,
-      }),
-      getState: () => ({ rosterUnits: {} }),
-    },
-  } as ReturnType<typeof getCoopRuntimeSessionByMatch>);
-}
-
 jest.mock('@/stores/campaign/campaignPilotRecords', () => ({
   syncCampaignPilotRecords: jest.fn(async () => true),
 }));
@@ -361,8 +328,6 @@ describe('launchMissionFromPage', () => {
       reused: false,
       missionScenarioIds: [],
     });
-    getRuntimeMock.mockReset();
-    seedRuntimeSequence();
   });
 
   afterEach(() => {

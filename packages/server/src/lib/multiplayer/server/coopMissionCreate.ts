@@ -19,6 +19,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { hashState } from '@/utils/events/hashUtils';
@@ -57,9 +58,7 @@ async function readMission(
   try {
     return await store.getMatchMeta(matchId);
   } catch (error) {
-    // REST and server.js load separate class graphs around the shared store.
-    if (error instanceof Error && error.name === 'MatchNotFoundError')
-      return null;
+    if (isMatchNotFound(error)) return null;
     throw error;
   }
 }

@@ -4,10 +4,7 @@ import type {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
-import {
-  getCoopMatchId,
-  getCoopRuntimeSessionByMatch,
-} from '@/lib/campaign/coop/coopRuntimeSession';
+import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -98,22 +95,16 @@ export async function prepareCoopMission(
   const { launchCoopMission, prepareCoopMissionLaunch } =
     await import('@/lib/campaign/coop/launchCoopMission');
   useCampaignPersistenceStore.getState().clearLaunchConflict();
-  const runtime = getCoopRuntimeSessionByMatch(matchId);
+  // The browser's co-op session knows no design references; the roster does.
+  const roster = useCampaignRosterStore.getState();
   return prepareCoopMissionLaunch({
     campaign,
     missionKey,
     matchId,
     encounter: buildLaunchEncounter(campaign, missionKey),
     contributions,
-    selectedUnits: Object.values(
-      runtime?.host.getState().rosterUnits ?? {},
-    ).map((unit) => ({
-      unitId: unit.unitId,
-      unitName: unit.designation,
-      unitRef: unit.unitRef,
-      unitSource: unit.unitSource,
-    })),
-    roster: useCampaignRosterStore.getState(),
+    selectedUnits: roster.units,
+    roster,
     launch: launchCoopMission,
     beforeLaunch: () => {
       if (store.getState().dayAdvanceInFlight)

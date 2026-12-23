@@ -29,6 +29,7 @@ import {
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
+  isMatchNotFound,
   MatchNotFoundError,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
@@ -123,7 +124,7 @@ export default async function handler(
       });
       return;
     } catch (e) {
-      if (e instanceof MatchNotFoundError) {
+      if (isMatchNotFound(e)) {
         res.status(404).json({ error: e.message });
         return;
       }
@@ -144,7 +145,7 @@ export default async function handler(
     try {
       meta = await store.getMatchMeta(id);
     } catch (e) {
-      if (e instanceof MatchNotFoundError) {
+      if (isMatchNotFound(e)) {
         res.status(404).json({ error: e.message });
         return;
       }

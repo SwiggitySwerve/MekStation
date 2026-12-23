@@ -885,6 +885,7 @@ const signedResponse = z.object({
 async function signedWorld(
   hostChoice: 'deploy' | 'command-hq' = 'deploy',
   guestChoice: 'deploy' | 'command-hq' = 'deploy',
+  cursors = true,
 ) {
   const fixture = await openRouteFixture();
   try {
@@ -909,7 +910,7 @@ async function signedWorld(
       ...fixture.request.coopCampaign,
       expectedHead: missionRequest(entry).coopCampaign.expectedHead,
     };
-    for (const identity of [fixture.host, fixture.guest]) {
+    for (const identity of cursors ? [fixture.host, fixture.guest] : []) {
       seedCursor(
         mission.campaignId,
         identity.playerId,
@@ -974,6 +975,49 @@ function captureClassifierEvidence(name: string, value: unknown) {
 }
 
 describe('launch preflight with real signed campaign claims (P2A)', () => {
+  // A browser acknowledges to the live session, which writes no cursor row.
+  it('launches once the connected guest has acknowledged every event', async () => {
+    const world = await signedWorld('command-hq', 'deploy', false);
+    try {
+      const { syncSession, host } = world.entry;
+      const guestId = world.guest.playerId;
+      const unseen = await callSignedPreflight(world);
+      expect(unseen.statusCode).toBe(409);
+      expect(unseen.body).toMatchObject({
+        code: 'CAMPAIGN_NOT_CONVERGED',
+        behind: [{ participantId: guestId }],
+      });
+
+      syncSession.noteGmConnected();
+      const joined = await syncSession.joinMember(() => undefined, guestId);
+      expect(joined.ok).toBe(true);
+      expect(await callSignedPreflight(world)).toMatchObject({
+        statusCode: 200,
+      });
+
+      // The next pick reaches the guest, who has not acknowledged it yet.
+      await acceptFixtureParticipation(world.entry, world.contributors);
+      const expectedHead = missionRequest(world.entry).coopCampaign
+        .expectedHead;
+      joined.disconnect();
+      const behind = await callSignedPreflight(world, { expectedHead });
+      expect(behind.body).toMatchObject({
+        code: 'CAMPAIGN_NOT_CONVERGED',
+        behind: [{ participantId: guestId }],
+      });
+
+      const head = (await host.getEventLog().nextSequence()) - 1;
+      expect(syncSession.noteParticipantAcknowledged(guestId, head)).toBe(
+        'applied',
+      );
+      expect(await callSignedPreflight(world, { expectedHead })).toMatchObject({
+        statusCode: 200,
+      });
+    } finally {
+      await world.close();
+    }
+  });
+
   it.each([
     { host: 'missing', revoked: 'none', missionPlaceholders: false },
     { host: 'missing', revoked: 'guest', missionPlaceholders: false },

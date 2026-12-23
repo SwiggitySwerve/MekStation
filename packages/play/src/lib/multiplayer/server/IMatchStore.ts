@@ -502,6 +502,15 @@ export class MatchNotFoundError extends Error {
   }
 }
 
+/**
+ * Whether a store threw because the match does not exist. It goes by name:
+ * server.js and the routes load separate copies of the class around one
+ * shared store, so `instanceof` misses the other copy's errors.
+ */
+export function isMatchNotFound(error: unknown): error is MatchNotFoundError {
+  return error instanceof Error && error.name === 'MatchNotFoundError';
+}
+
 // =============================================================================
 // Interface
 // =============================================================================

@@ -41,7 +41,7 @@ import type {
 } from './AuthorizedViewer';
 
 import {
-  MatchNotFoundError,
+  isMatchNotFound,
   type IMatchMeta,
   type IMatchStore,
 } from '../IMatchStore';
@@ -203,7 +203,7 @@ export class MatchSeatMembershipSource implements IMembershipSource {
     } catch (error) {
       // Unknown match is "no membership"; anything else is an
       // infrastructure failure and MUST NOT read as revocation.
-      if (error instanceof MatchNotFoundError) return null;
+      if (isMatchNotFound(error)) return null;
       throw new MembershipSourceUnavailableError(
         `Membership read failed for ${matchId}`,
         error,

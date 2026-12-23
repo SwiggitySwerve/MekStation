@@ -97,17 +97,6 @@ jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => {
   };
 });
 
-// The co-op runtime roster is where the launch page reads each selected
-// unit's persisted source identity from, so it has to be controllable.
-const mockGetCoopRuntimeSessionByMatch = jest.fn();
-jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/campaign/coop/coopRuntimeSession')
-  >('@/lib/campaign/coop/coopRuntimeSession'),
-  getCoopRuntimeSessionByMatch: (matchId: string) =>
-    mockGetCoopRuntimeSessionByMatch(matchId),
-}));
-
 jest.mock('@/components/campaign/CampaignNavigation', () => ({
   CampaignNavigation: () => <nav data-testid="campaign-navigation" />,
 }));
@@ -277,7 +266,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ];
     mockCanonicalUnitRefs = ['atlas-as7-d'];
     mockCustomCombatRefs = undefined;
-    mockGetCoopRuntimeSessionByMatch.mockReset().mockReturnValue(undefined);
     _resetCoopRuntimeSessions();
   });
 
@@ -722,30 +710,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
 // fallback.
 // =============================================================================
 
-interface ICoopRosterUnitFixture {
-  readonly unitId: string;
-  readonly designation: string;
-  readonly unitRef: string;
-  readonly unitSource: string;
-}
-
-/** A co-op runtime whose host projection carries the given roster rows. */
-function coopRuntimeWithRoster(units: readonly ICoopRosterUnitFixture[]) {
-  mockRosterUnits = units.map((unit) => ({
-    unitId: unit.unitId,
-    unitRef: unit.unitRef,
-    unitName: unit.designation,
-    chassisVariant: 'Fixture',
-    readiness: 'Ready',
-    pilotId: `pilot-${unit.unitId}`,
-    unitSource: unit.unitSource as IRosterUnitProjection['unitSource'],
-  }));
-  const rosterUnits = Object.fromEntries(
-    units.map((unit) => [unit.unitId, unit]),
-  );
-  return { host: { getState: () => ({ rosterUnits }) } };
-}
-
 /**
  * An encounter launcher that records whether composition ever reached
  * the repository. A denied launch must leave every counter at zero.
@@ -793,16 +757,29 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
   const GUEST_UNIT = 'u-guest-1';
   const CUSTOM_REF = 'custom-coop-atlas';
 
-  function customRoster(unitRef: string, unitSource = 'custom') {
-    return coopRuntimeWithRoster([
-      { unitId: HOST_UNIT, designation: 'Saved Atlas', unitRef, unitSource },
+  function customRoster(
+    unitRef: string,
+    unitSource: 'custom' | 'canonical' = 'custom',
+  ): void {
+    const common = { chassisVariant: 'AS7-D', readiness: 'Ready' as const };
+    mockRosterUnits = [
       {
+        ...common,
+        unitId: HOST_UNIT,
+        unitName: 'Saved Atlas',
+        unitRef,
+        unitSource,
+        pilotId: 'pilot-host',
+      },
+      {
+        ...common,
         unitId: GUEST_UNIT,
-        designation: 'Atlas',
+        unitName: 'Atlas',
         unitRef: 'atlas-as7-d',
         unitSource: 'canonical',
+        pilotId: 'pilot-guest',
       },
-    ]);
+    ];
   }
 
   async function renderAndLaunchCoop(): Promise<void> {
@@ -851,7 +828,6 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     mockLaunchCoopMission.mockReset();
     mockCanonicalUnitRefs = ['atlas-as7-d'];
     mockCustomCombatRefs = [];
-    mockGetCoopRuntimeSessionByMatch.mockReset();
     _resetCoopRuntimeSessions();
   });
 
@@ -859,7 +835,7 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     const spy = spyLauncherService();
     useRealCoopLaunch(spy.service);
     mockCustomCombatRefs = [];
-    mockGetCoopRuntimeSessionByMatch.mockReturnValue(customRoster(CUSTOM_REF));
+    customRoster(CUSTOM_REF);
 
     await renderAndLaunchCoop();
 
@@ -880,7 +856,7 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     const spy = spyLauncherService();
     useRealCoopLaunch(spy.service);
     mockCustomCombatRefs = ['custom-other-owner'];
-    mockGetCoopRuntimeSessionByMatch.mockReturnValue(customRoster(CUSTOM_REF));
+    customRoster(CUSTOM_REF);
 
     await renderAndLaunchCoop();
 
@@ -896,9 +872,7 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     const spy = spyLauncherService();
     useRealCoopLaunch(spy.service);
     mockCustomCombatRefs = [CUSTOM_REF];
-    mockGetCoopRuntimeSessionByMatch.mockReturnValue(
-      customRoster(CUSTOM_REF, 'canonical'),
-    );
+    customRoster(CUSTOM_REF, 'canonical');
 
     await renderAndLaunchCoop();
 
@@ -914,7 +888,7 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
     const spy = spyLauncherService();
     useRealCoopLaunch(spy.service);
     mockCustomCombatRefs = [CUSTOM_REF];
-    mockGetCoopRuntimeSessionByMatch.mockReturnValue(customRoster(CUSTOM_REF));
+    customRoster(CUSTOM_REF);
 
     await renderAndLaunchCoop();
 
@@ -1048,7 +1022,6 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     mockCampaignStoreApi = { ...mockCampaignStoreApi };
     sockets.length = 0;
     mockGetCampaign.mockReset();
-    mockGetCoopRuntimeSessionByMatch.mockReset().mockReturnValue(undefined);
     _resetCoopRuntimeSessions();
     window.sessionStorage.clear();
     // The seat's playerId comes from this stored token, never the page's

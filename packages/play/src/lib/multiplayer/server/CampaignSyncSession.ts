@@ -941,6 +941,29 @@ export class CampaignSyncSession {
   };
 
   /**
+   * The participants who have applied everything, for a caller outside
+   * the socket: the GM, whose own commands are never waited for, and every
+   * retained participant at the head, after the same wait for
+   * acknowledgements in flight.
+   */
+  convergedParticipants = async (): Promise<ReadonlySet<string>> => {
+    const gate = await this.evaluateProgression(
+      this.evaluateScenarioLaunch,
+      (verdict) =>
+        verdict.ok ? null : verdict.behind.map((row) => row.participantId),
+      false,
+    );
+    const converged = new Set([
+      this.host.getHostPlayerId(),
+      ...Array.from(this.retained.keys()),
+    ]);
+    if (!gate.ok) {
+      for (const row of gate.behind) converged.delete(row.participantId);
+    }
+    return converged;
+  };
+
+  /**
    * The highest sequence the host has committed — the campaign's current
    * revision. `nextSequence` is the NEXT number to be handed out, so the
    * committed head is one below it, floored at 0 for a log that has not

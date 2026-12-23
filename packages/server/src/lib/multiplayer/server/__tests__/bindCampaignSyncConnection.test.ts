@@ -527,6 +527,40 @@ describe('bindCampaignSyncConnection', () => {
     );
   });
 
+  it('takes a pick sent right behind the join that seats its player', async () => {
+    const registry = await makeRegistry();
+    const socket = new MockWireSocket();
+    await bindCampaignSyncConnection({
+      socket,
+      registry,
+      matchId: 'match-campaign',
+      verifiedPlayerId: 'pid_guest',
+      logger: quietLogger,
+      replicaStore: null,
+      membership: fakeMembership({ active: ['pid_guest'] }),
+    });
+    socket.inbound({
+      kind: 'CampaignJoin',
+      matchId: 'match-campaign',
+      ts: nowIso(),
+      playerId: 'pid_guest',
+      role: 'guest',
+      roomCode: 'ABC234',
+    });
+    participate(socket, {
+      missionId: 'mission-alpha',
+      forceId: 'force-guest',
+      choice: 'deploy',
+    });
+    await flushAsyncHandlers();
+    expect(sawError(socket, 'AUTH_REJECTED')).toBe(false);
+    expect(
+      registry.get('match-campaign')?.getParticipationRecords('mission-alpha'),
+    ).toMatchObject([
+      { playerId: 'pid_guest', choice: 'deploy', force: { id: 'force-guest' } },
+    ]);
+  });
+
   it('admits a returning member whose room code is now wrong', async () => {
     // Durable routing, not invite routing: a rotated or expired code
     // must not lock out someone already admitted.
