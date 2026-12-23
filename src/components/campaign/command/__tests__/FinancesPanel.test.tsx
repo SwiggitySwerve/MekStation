@@ -6,7 +6,7 @@
  * the take-loan form behaviour.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import {
@@ -14,6 +14,7 @@ import {
   SAMPLE_LOANS,
   SAMPLE_TRANSACTIONS,
 } from '@/stores/campaign/__fixtures__/commandFixtures';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { FinancesPanel } from '../FinancesPanel';
@@ -25,10 +26,13 @@ const EMPTY_DAILY = {
   total: 0,
 };
 
+const CURRENT_DATE = new Date('3025-02-10T00:00:00.000Z');
+
 describe('FinancesPanel', () => {
   it('shows the campaign balance', () => {
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(2_450_000)}
         transactions={SAMPLE_TRANSACTIONS}
         dailyCost={SAMPLE_DAILY_COST}
@@ -45,6 +49,7 @@ describe('FinancesPanel', () => {
   it('lists the transaction ledger', () => {
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(0)}
         transactions={SAMPLE_TRANSACTIONS}
         dailyCost={SAMPLE_DAILY_COST}
@@ -61,6 +66,7 @@ describe('FinancesPanel', () => {
   it('shows a daily-cost projection including loan repayment', () => {
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(0)}
         transactions={[]}
         dailyCost={SAMPLE_DAILY_COST}
@@ -78,6 +84,7 @@ describe('FinancesPanel', () => {
   it('lists outstanding loans with their repayment schedule', () => {
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(0)}
         transactions={[]}
         dailyCost={SAMPLE_DAILY_COST}
@@ -94,6 +101,7 @@ describe('FinancesPanel', () => {
   it('shows an empty ledger state when there are no transactions', () => {
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(0)}
         transactions={[]}
         dailyCost={EMPTY_DAILY}
@@ -110,6 +118,7 @@ describe('FinancesPanel', () => {
     const onTakeLoan = jest.fn();
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(0)}
         transactions={[]}
         dailyCost={EMPTY_DAILY}
@@ -139,6 +148,7 @@ describe('FinancesPanel', () => {
   it('shows a live daily-repayment preview in the take-loan form', () => {
     render(
       <FinancesPanel
+        currentDate={CURRENT_DATE}
         balance={new Money(0)}
         transactions={[]}
         dailyCost={EMPTY_DAILY}
@@ -148,5 +158,67 @@ describe('FinancesPanel', () => {
       />,
     );
     expect(screen.getByTestId('loan-daily-preview')).toBeInTheDocument();
+  });
+
+  it('summarizes the period the player picks', () => {
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(5000)}
+        transactions={[
+          {
+            id: 'jan',
+            type: TransactionType.Salary,
+            amount: new Money(300),
+            date: new Date('3025-01-31T00:00:00.000Z'),
+            description: 'January pay',
+          },
+          {
+            id: 'feb',
+            type: TransactionType.Income,
+            amount: new Money(1000),
+            date: new Date('3025-02-01T00:00:00.000Z'),
+            description: 'February payout',
+          },
+        ]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />,
+    );
+    const summary = screen.getByTestId('finance-summary');
+    const period = within(summary).getByLabelText('Period');
+    const net = () => within(summary).getByTestId('finance-summary-net');
+
+    expect(period).toHaveValue('this-month');
+    expect(net()).toHaveTextContent('1,000.00 C-bills');
+
+    fireEvent.change(period, { target: { value: 'last-month' } });
+    expect(net()).toHaveTextContent('-300.00 C-bills');
+    expect(within(summary).getByText('Salary')).toBeInTheDocument();
+
+    fireEvent.change(period, { target: { value: 'all-time' } });
+    expect(net()).toHaveTextContent('700.00 C-bills');
+    expect(
+      within(summary).getByTestId('finance-summary-opening'),
+    ).toHaveTextContent('4,300.00 C-bills');
+  });
+
+  it('says so when the period has no transactions', () => {
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('finance-summary')).toHaveTextContent(
+      'No transactions in this period.',
+    );
   });
 });

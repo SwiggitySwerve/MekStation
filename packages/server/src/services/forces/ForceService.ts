@@ -285,6 +285,11 @@ export class ForceService implements IForceService {
       };
     }
 
+    // A force has one lead, so taking the position also gives it up elsewhere.
+    if (position === ForcePosition.Lead) {
+      return this.promoteToLead(assignmentId);
+    }
+
     return this.repository.updateAssignment(assignmentId, { position });
   };
 
@@ -297,10 +302,10 @@ export class ForceService implements IForceService {
       };
     }
 
-    const currentLead = force.assignments.find(
+    const otherLeads = force.assignments.filter(
       (a) => a.position === ForcePosition.Lead && a.id !== assignmentId,
     );
-    if (currentLead) {
+    for (const currentLead of otherLeads) {
       const demoteResult = this.repository.updateAssignment(currentLead.id, {
         position: ForcePosition.Member,
       });
@@ -338,12 +343,18 @@ export class ForceService implements IForceService {
       };
     }
 
-    const result = this.repository.createForce({
-      name: newName,
-      forceType: force.forceType,
-      affiliation: force.affiliation,
-      description: force.description ? `Cloned from ${force.name}` : undefined,
-    });
+    // As many slots as the source, which may differ from its type's usual size.
+    const result = this.repository.createForce(
+      {
+        name: newName,
+        forceType: force.forceType,
+        affiliation: force.affiliation,
+        description: force.description
+          ? `Cloned from ${force.name}`
+          : undefined,
+      },
+      force.assignments.length,
+    );
 
     if (!result.success || !result.id) {
       return result;
@@ -355,18 +366,17 @@ export class ForceService implements IForceService {
         const sourceAssignment = force.assignments[i];
         const targetAssignment = newForce.assignments[i];
 
-        if (sourceAssignment.pilotId || sourceAssignment.unitId) {
-          this.repository.updateAssignment(targetAssignment.id, {
-            pilotId: sourceAssignment.pilotId,
-            unitId: sourceAssignment.unitId,
-            // The clone keeps the same unit in the slot, so its roster link
-            // (T1) still names the same campaign roster unit.
-            rosterUnitId: sourceAssignment.rosterUnitId,
-            campaignId: sourceAssignment.campaignId,
-            position: sourceAssignment.position,
-            notes: sourceAssignment.notes,
-          });
-        }
+        // Empty slots too: their positions say which slot leads.
+        this.repository.updateAssignment(targetAssignment.id, {
+          pilotId: sourceAssignment.pilotId,
+          unitId: sourceAssignment.unitId,
+          // The clone keeps the same unit in the slot, so its roster link
+          // (T1) still names the same campaign roster unit.
+          rosterUnitId: sourceAssignment.rosterUnitId,
+          campaignId: sourceAssignment.campaignId,
+          position: sourceAssignment.position,
+          notes: sourceAssignment.notes,
+        });
       }
     }
 

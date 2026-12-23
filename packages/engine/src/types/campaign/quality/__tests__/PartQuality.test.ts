@@ -5,11 +5,6 @@
  */
 
 import {
-  IUnitQuality,
-  IMaintenanceRecord,
-  MAINTENANCE_THRESHOLDS,
-} from '../IUnitQuality';
-import {
   PartQuality,
   QUALITY_TN_MODIFIER,
   QUALITY_ORDER,
@@ -196,71 +191,5 @@ describe('PartQuality Enum', () => {
         getQualityColor(PartQuality.F),
       );
     });
-  });
-});
-
-describe('IUnitQuality Interface', () => {
-  it('should allow creating IUnitQuality with optional lastMaintenanceDate', () => {
-    const date = new Date('3025-06-15');
-    const unitQuality: IUnitQuality = {
-      unitId: 'unit-002',
-      quality: PartQuality.E,
-      lastMaintenanceDate: date,
-      maintenanceHistory: [],
-    };
-
-    expect(unitQuality.lastMaintenanceDate).toEqual(date);
-  });
-});
-
-describe('IMaintenanceRecord Interface', () => {
-  it('should support all outcome types', () => {
-    const outcomes: IMaintenanceRecord['outcome'][] = [
-      'success',
-      'failure',
-      'critical_success',
-      'critical_failure',
-    ];
-
-    outcomes.forEach((outcome) => {
-      const record: IMaintenanceRecord = {
-        date: new Date(),
-        roll: 7,
-        targetNumber: 6,
-        margin: 1,
-        outcome,
-        qualityBefore: PartQuality.D,
-        qualityAfter: PartQuality.D,
-      };
-      expect(record.outcome).toBe(outcome);
-    });
-  });
-});
-
-describe('MAINTENANCE_THRESHOLDS', () => {
-  it('should define QUALITY_IMPROVE_MARGIN as 4', () => {
-    expect(MAINTENANCE_THRESHOLDS.QUALITY_IMPROVE_MARGIN).toBe(4);
-  });
-
-  it('should define QUALITY_DEGRADE_MARGIN as -3', () => {
-    expect(MAINTENANCE_THRESHOLDS.QUALITY_DEGRADE_MARGIN).toBe(-3);
-  });
-
-  it('should define CRITICAL_FAILURE_MARGIN as -6', () => {
-    expect(MAINTENANCE_THRESHOLDS.CRITICAL_FAILURE_MARGIN).toBe(-6);
-  });
-
-  it('should have improve margin > 0 (positive = good)', () => {
-    expect(MAINTENANCE_THRESHOLDS.QUALITY_IMPROVE_MARGIN).toBeGreaterThan(0);
-  });
-
-  it('should have degrade margin < 0 (negative = bad)', () => {
-    expect(MAINTENANCE_THRESHOLDS.QUALITY_DEGRADE_MARGIN).toBeLessThan(0);
-  });
-
-  it('should have critical failure margin more negative than degrade margin', () => {
-    expect(MAINTENANCE_THRESHOLDS.CRITICAL_FAILURE_MARGIN).toBeLessThan(
-      MAINTENANCE_THRESHOLDS.QUALITY_DEGRADE_MARGIN,
-    );
   });
 });

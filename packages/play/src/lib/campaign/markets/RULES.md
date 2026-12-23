@@ -25,6 +25,8 @@ still initialize it on first open.
 - A hire checks funds, records payment and consumes the offer before adding the
   pilot. A synchronous enrollment failure restores campaign and roster state.
   Reentrant/repeated attempts see the consumed offer. Finance loan fields survive.
+- A unit offer names a design; the bought unit's roster id is `bought-<offer id>`,
+  so two offers of one design are two units.
 - A unit purchase returns finances, force enrollment and consumed market together.
   It records a transaction through the existing finance service. Missing root
   force, existing enrollment, stale offers and insufficient funds cannot charge.
@@ -58,6 +60,14 @@ below are relative to `MekHQ/src/mekhq/`):
   defaults the personnel market to disabled. MekStation differs on purpose:
   `applyPreset` opens it for every new campaign except Solo, which has no hiring
   screen. A save without the setting still reads as disabled.
+
+## Selling a unit
+
+`unitSale.ts` owns the price and what leaves the campaign with the unit;
+`src/stores/campaign/unitMarketActions.ts` values the design the server stores
+for it and commits roster, force and money in one save. The price is asked for
+first and checked again at the sale. `calculateMechCost` owns the new price, so
+only 'Mechs can be sold.
 
 ## Recruits
 

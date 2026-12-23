@@ -25,6 +25,7 @@ import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { CommandEmpty } from './CommandStates';
+import { FinanceSummarySection } from './FinanceSummarySection';
 
 // =============================================================================
 // Balance + Daily Cost
@@ -310,6 +311,8 @@ export interface FinancesPanelProps {
   readonly transactions: readonly Transaction[];
   /** Daily-cost projection. */
   readonly dailyCost: IDailyCostProjection;
+  /** The campaign's current date. */
+  readonly currentDate: Date;
   /** The campaign's active loans. */
   readonly activeLoans: readonly ICampaignLoan[];
   /** Interest rate, in percent, a new loan starts with; null when loans are off. */
@@ -326,12 +329,13 @@ export interface FinancesPanelProps {
 
 /**
  * The Finances & Loans panel — balance + daily cost header, transaction
- * ledger, outstanding loans, and the take-loan form.
+ * finance summary, ledger, outstanding loans, and the take-loan form.
  */
 export function FinancesPanel({
   balance,
   transactions,
   dailyCost,
+  currentDate,
   activeLoans,
   loanRate,
   onTakeLoan,
@@ -340,6 +344,12 @@ export function FinancesPanel({
   return (
     <div className="space-y-6" data-testid="finances-panel">
       <BalanceSummary balance={balance} dailyCost={dailyCost} />
+
+      <FinanceSummarySection
+        balance={balance}
+        transactions={transactions}
+        currentDate={currentDate}
+      />
 
       <section>
         <h2 className="text-text-theme-primary mb-3 text-lg font-semibold">

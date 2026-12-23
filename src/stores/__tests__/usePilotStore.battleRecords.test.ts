@@ -37,6 +37,7 @@ import {
 } from './heldPilotRequests.test-helpers';
 
 function resetWorld(): void {
+  localStorage.clear();
   jest.restoreAllMocks();
   usePilotStore.setState({ pilots: [], error: null, isLoading: false });
   resetPilotService();
@@ -126,6 +127,27 @@ describe('battle records on the pilot award save chain', () => {
       vault: ['server-only'],
       sqlite: ['server-only'],
     });
+  });
+
+  it('a save the page cut off is put back and sent again by the next page', async () => {
+    const { held, pilotId } = buildWorld();
+    record(pilotId, 'match-1');
+    void usePilotStore.getState().savePilotAwards(pilotId);
+    await flush();
+    openPut(held, pilotId).done = true; // The page is gone: never answered.
+    usePilotStore.setState({ pilots: [] });
+    resetPilotRequestsForTests();
+    // The server got another record meanwhile, from another device.
+    getPilotRepository().update(pilotId, { battleRecords: [battle('other')] });
+
+    void usePilotStore.getState().loadPilots();
+    await drain(held);
+
+    expect(ids(pilotId)).toEqual({
+      vault: ['other', 'match-1'],
+      sqlite: ['other', 'match-1'],
+    });
+    expect(localStorage).toHaveLength(0);
   });
 
   it('T7: a queued save carries the records the vault held when it was asked for', async () => {

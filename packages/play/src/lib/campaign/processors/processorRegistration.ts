@@ -1,6 +1,8 @@
 import type { ICampaignDayStores } from '../campaignDayStores';
 
+import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline } from '../dayPipeline';
+import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
 import { registerAcquisitionProcessor } from './acquisitionProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractEventsProcessor } from './contractEventsProcessor';
@@ -73,6 +75,8 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   pipeline.register(createPostBattleProcessor(stores));
   pipeline.register(salvageProcessor);
   pipeline.register(repairQueueBuilderProcessor);
+  // Maintenance takes its hours from the shift before repairs use the rest.
+  pipeline.register(createMaintenanceProcessor(stores));
   pipeline.register(repairProgressProcessor);
   pipeline.register(createHealingProcessor(stores));
   pipeline.register(contractProcessor);
@@ -98,6 +102,8 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   // work, and turnover payouts must debit the balance before the
   // FINANCES phase settles the day's books.
   pipeline.register(createTurnoverProcessor(stores));
+  // Orders for stores are placed before the day's orders are looked for.
+  pipeline.register(restockProcessor);
   registerAcquisitionProcessor();
   // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
   // processor runs in DayPhase.UNITS (alongside maintenance/repair work);

@@ -162,7 +162,8 @@
         "/gameplay/campaigns/[id]/repair-bay",
         "/gameplay/campaigns/[id]/salvage",
         "/gameplay/campaigns/[id]/standing",
-        "/gameplay/campaigns/[id]/starmap"
+        "/gameplay/campaigns/[id]/starmap",
+        "/gameplay/campaigns/[id]/unit-market"
       ],
       "proofTests": [
         "e2e/campaign-flow.spec.ts",

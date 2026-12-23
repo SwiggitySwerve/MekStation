@@ -52,6 +52,7 @@ export type CampaignPageId =
   | 'finances'
   | 'contract-market'
   | 'standing'
+  | 'unit-market'
   | 'acquisitions'
   | 'prestige-morale'
   | 'options'
@@ -159,6 +160,11 @@ export function CampaignNavigation({
       id: 'standing',
       label: 'Faction Standing',
       href: `/gameplay/campaigns/${campaignId}/standing`,
+    },
+    {
+      id: 'unit-market',
+      label: 'Unit Market',
+      href: `/gameplay/campaigns/${campaignId}/unit-market`,
     },
     {
       id: 'acquisitions',

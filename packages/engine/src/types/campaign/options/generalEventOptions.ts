@@ -40,13 +40,14 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.useAcquisitionSystem,
   },
-  usePlanetaryModifiers: {
-    key: 'usePlanetaryModifiers',
+  planetAffectsParts: {
+    key: 'planetAffectsParts',
     group: OptionGroupId.General,
-    label: 'Use Planetary Modifiers',
-    description: 'Whether to apply planetary availability modifiers',
+    label: 'Planet Affects Finding Parts',
+    description:
+      'The technology and output of the planet change the chance of finding a part.',
     type: 'boolean',
-    defaultValue: defaults.usePlanetaryModifiers,
+    defaultValue: defaults.planetAffectsParts,
   },
   acquisitionTransitUnit: {
     key: 'acquisitionTransitUnit',
@@ -61,9 +62,31 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'clanPartsPenalty',
     group: OptionGroupId.General,
     label: 'Clan Parts Penalty',
-    description: 'Whether to apply penalty for Clan parts in IS factions',
+    description:
+      'Clan parts are harder to find on a planet that no Clan holds.',
     type: 'boolean',
     defaultValue: defaults.clanPartsPenalty,
+  },
+  restockParts: {
+    key: 'restockParts',
+    group: OptionGroupId.General,
+    label: 'Restock Stores',
+    description:
+      'Every Monday, order the parts repairs need and top up spare armor and ammunition.',
+    type: 'boolean',
+    defaultValue: defaults.restockParts,
+  },
+  restockLevelPercent: {
+    key: 'restockLevelPercent',
+    group: OptionGroupId.General,
+    label: 'Restock Level (%)',
+    description:
+      'Spare armor and ammunition to keep, as a share of what the units carry.',
+    type: 'number',
+    min: 0,
+    max: 1000,
+    step: 5,
+    defaultValue: defaults.restockLevelPercent,
   },
   limitByYear: {
     key: 'limitByYear',

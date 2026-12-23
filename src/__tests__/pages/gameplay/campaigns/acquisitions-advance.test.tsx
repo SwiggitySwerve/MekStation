@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import {
@@ -314,4 +315,43 @@ describe('market pages local admission (K14a)', () => {
         expect(button).toBeEnabled();
     },
   );
+});
+
+describe('the roll an order needs', () => {
+  const order = (planetAffectsParts: boolean, availability: string) => {
+    useCampaignStore().setState({
+      campaign: {
+        ...createCampaign('Orders', 'mercenary', {
+          useAcquisitionSystem: true,
+          planetAffectsParts,
+        }),
+        shoppingList: {
+          items: [
+            {
+              id: 'order',
+              partId: 'medium-laser',
+              partName: 'Medium Laser',
+              quantity: 1,
+              availability: availability as AvailabilityRating,
+              isConsumable: false,
+              status: 'pending',
+              attempts: 0,
+            },
+          ],
+        },
+      },
+    });
+    render(<AcquisitionsPage />);
+    return screen.getByTestId('acquisition-roll-order').textContent;
+  };
+
+  afterEach(() => resetCampaignStore());
+
+  it.each([
+    [false, 'D', 'Found on a roll of 8 or more on two dice.'],
+    [true, 'D', 'Found on a roll of 10 or more on two dice.'],
+    [true, 'F', 'This part cannot be found on this planet.'],
+  ])('planet counts: %s, availability %s: %s', (planet, rating, text) => {
+    expect(order(planet, rating)).toBe(text);
+  });
 });

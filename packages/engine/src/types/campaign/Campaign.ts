@@ -28,6 +28,7 @@ import type {
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IMoraleTransition, IUnitPrestige, MoraleState } from './Prestige';
 import type { IPrisoner, IPrisonerRansomOffer } from './Prisoner';
+import type { IUnitMaintenance } from './quality/IUnitQuality';
 import type { IRefitOrder } from './Refit';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageAllocation, ISalvageReport } from './Salvage';
@@ -259,6 +260,9 @@ export interface ICampaign {
    * Optional — absent on pre-change campaigns; defaults to an empty list.
    */
   readonly unitPrestige?: readonly IUnitPrestige[];
+
+  /** How well each unit is kept, by unit id. Absent means standard quality. */
+  readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
 
   /**
    * Company morale state (`add-campaign-refit-and-prestige`, design D8).

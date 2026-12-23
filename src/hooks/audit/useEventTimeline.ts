@@ -46,6 +46,11 @@ export interface ITimelineFilters {
   searchQuery?: string;
   /** Show only root events (no causedBy) */
   rootEventsOnly?: boolean;
+  /** Filter by sequence number range */
+  sequenceRange?: {
+    from: number;
+    to: number;
+  };
 }
 
 /**
@@ -143,6 +148,7 @@ function toQueryFilters(filters: ITimelineFilters): IEventQueryFilters {
     context: filters.context,
     timeRange: filters.timeRange,
     rootEventsOnly: filters.rootEventsOnly,
+    sequenceRange: filters.sequenceRange,
   };
 }
 
@@ -262,10 +268,13 @@ export function useEventTimeline(
         // Build query options
         const queryOptions: IEventQueryOptions = {
           filters: toQueryFilters(currentFilters),
-          pagination: {
-            offset: currentPage * currentPageSize,
-            limit: currentPageSize,
-          },
+          // A search reads every match, not only the current page's.
+          pagination: currentFilters.searchQuery
+            ? undefined
+            : {
+                offset: currentPage * currentPageSize,
+                limit: currentPageSize,
+              },
           sort: {
             field: 'sequence',
             direction: 'desc', // Most recent first
