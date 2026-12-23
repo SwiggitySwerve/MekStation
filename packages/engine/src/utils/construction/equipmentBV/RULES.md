@@ -131,7 +131,7 @@ earns no native ammo parity credit.
 Contextual loader lookup, exact mount semantics, full equipment/ammunition,
 complete source BV and production import/save/browser workflows remain open.
 
-After adding catalog records, run `node scripts/sync-equipment-index.mjs --write`
+After adding catalog records, run `node scripts/equipment-catalog/sync-equipment-index.mjs --write`
 and `--check` to regenerate and verify category counts. The existing weapon
 total counts ranged entries; physical weapons remain separately counted by the
 combat catalog contract. The generator preserves file paths and provenance.

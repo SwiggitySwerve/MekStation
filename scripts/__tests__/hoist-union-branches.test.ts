@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { hoistUnionBranches, ONCE_DECLARATION } =
-  require('../hoist-union-branches.js') as {
+  require('../schema/hoist-union-branches.js') as {
     hoistUnionBranches: (
       body: string,
       prefix?: string,

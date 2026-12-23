@@ -1,5 +1,5 @@
 /**
- * `scripts/validate-multiplayer-packaged-socket.mjs` is a THIRD copy of
+ * `scripts/server/validate-multiplayer-packaged-socket.mjs` is a THIRD copy of
  * the socket credential wiring, after `packages/play/src/lib/multiplayer/client.ts`
  * (the canonical consumer) and `server.js` (pinned by
  * `packages/play/src/lib/multiplayer/__tests__/serverCredentialMirror.test.ts`).
@@ -31,6 +31,7 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 const validatorPath = path.join(
   repoRoot,
   'scripts',
+  'server',
   'validate-multiplayer-packaged-socket.mjs',
 );
 // Line endings are normalised: the repo checks out CRLF on Windows and

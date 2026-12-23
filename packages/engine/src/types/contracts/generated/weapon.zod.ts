@@ -1,6 +1,6 @@
 // @generated — do not edit; run `npm run schema:gen` to regenerate.
 // Source: public/data/equipment/_schema/weapon-schema.json
-// Regeneration: `node scripts/generate-zod-schemas.mjs` (see `scripts/generate-zod-schemas.mjs`).
+// Regeneration: `node scripts/schema/generate-zod-schemas.mjs` (see `scripts/schema/generate-zod-schemas.mjs`).
 //
 // PR-A1 ships only the weapon shape through round-trip tests + loader
 // validation; PR-A2 wires the rest. The schema-bridge CI job verifies

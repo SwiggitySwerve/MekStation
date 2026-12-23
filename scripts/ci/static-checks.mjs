@@ -104,7 +104,7 @@ export const STATIC_CHECKS = [
   {
     name: 'Test BV converted-input provenance gate',
     run: [
-      'npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts',
+      'npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/unit-parity/__tests__/unit-bv-provenance.test.ts scripts/unit-parity/__tests__/unit-bv-cache-provenance.test.ts',
     ],
     seconds: 25,
   },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { routeSafeParseIssues } from '../route-safe-parse-issues.mjs';
+import { routeSafeParseIssues } from '../schema/route-safe-parse-issues.mjs';
 
 test('routes oneOf branches, named and inline receivers, nested not refinements', () => {
   const source = [

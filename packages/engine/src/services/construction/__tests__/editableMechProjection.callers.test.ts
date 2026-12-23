@@ -118,7 +118,7 @@ const ALLOWED_INPUT_TYPE_FILES: Record<string, string> = {
 const ALLOWED_STATS_HOOK_CALLERS: Record<string, string> = {
   'src/components/customizer/tabs/overview/useOverviewBuildSummary.ts':
     'the shared editor and overview pass the unit store fields, including bvContext',
-  'scripts/lib/runtime-parity/status-observer.js':
+  'scripts/runtime-parity/shared/status-observer.js':
     'the parity observer spreads the whole unit store state',
 };
 
@@ -543,7 +543,7 @@ describe('one owner of projectEditableMech’s input', () => {
     ).toBe(1);
     expect(
       resolved(
-        'scripts/lib/runtime-parity/status-observer.js',
+        'scripts/runtime-parity/shared/status-observer.js',
         'useUnitEditorRoutingStats',
       ),
     ).toBe(1);

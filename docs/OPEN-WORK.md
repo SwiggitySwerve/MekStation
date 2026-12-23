@@ -177,7 +177,7 @@ This work moves to its own repository. Until then its records stay where its scr
 ## Building MekStation
 
 - **Start the installed app before a release.** Every check stops at "the installer exists and holds the right server files". Nothing automatic opens the packaged app. _Where:_ `.github/workflows/release.yml`, `desktop-packs.yml`. _Source:_ roadmap ledger, `L2-GUI-SMOKE`.
-- **Finished code that only a test page or a script runs.** The simulation viewer (`src/components/simulation-viewer/`) is shown only by `src/pages/e2e/simulation-viewer.tsx`. The MegaMek board parser (`packages/engine/src/lib/parsers/megaMekBoard.ts`) is used only by `scripts/audit-megamek-board-import.ts`. Give each a screen or remove it with its page or script.
+- **Finished code that only a test page or a script runs.** The simulation viewer (`src/components/simulation-viewer/`) is shown only by `src/pages/e2e/simulation-viewer.tsx`. The MegaMek board parser (`packages/engine/src/lib/parsers/megaMekBoard.ts`) is used only by `scripts/mm-data/audit-megamek-board-import.ts`. Give each a screen or remove it with its page or script.
 - **Put the v2.2 warnings in the release notes.** The notes are generated from commits, so the "one machine only" and "do not expose the port" text will not appear unless someone adds it. _Where:_ `docs/releases/v2.2.0-topology.md`, "Generate release notes" in `.github/workflows/release.yml`.
 - **Use less memory.** `equipmentBVCatalogData.ts` loads 38 files at start, and `CanonicalUnitService` never drops a unit it has loaded.
 - **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.

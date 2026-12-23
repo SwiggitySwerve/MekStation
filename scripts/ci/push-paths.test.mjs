@@ -103,8 +103,8 @@ test('the parity scoreboard runs for every file its census imports', () => {
   const files = [
     ...importClosure(root, [
       'scripts/ci/parity-scoreboard.mjs',
-      'scripts/unit-bv-pipeline.ts',
-      'scripts/vehicle-aero-bv-delta-cli.ts',
+      'scripts/unit-parity/unit-bv-pipeline.ts',
+      'scripts/unit-parity/vehicle-aero-bv-delta-cli.ts',
     ]),
     'scripts/ci/parity-scoreboard-github.mjs',
     'scripts/ci/github-api.mjs',

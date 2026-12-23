@@ -1020,6 +1020,7 @@ describe('packaged-socket validator same-host rows', () => {
   const validator = path.join(
     repoRoot,
     'scripts',
+    'server',
     'validate-multiplayer-packaged-socket.mjs',
   );
   const harness = `import http from 'node:http';

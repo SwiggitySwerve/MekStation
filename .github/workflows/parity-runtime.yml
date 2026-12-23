@@ -104,8 +104,8 @@ jobs:
           MEASURE: ${{ inputs.measure }}
         run: |
           case "$MEASURE" in
-            load) entry=scripts/runtime-path-bv/run.mjs ;;
-            reopen) entry=scripts/runtime-roundtrip/run.mjs ;;
+            load) entry=scripts/runtime-parity/path-bv/run.mjs ;;
+            reopen) entry=scripts/runtime-parity/roundtrip/run.mjs ;;
             *) echo "::error::unknown measure '$MEASURE'"; exit 2 ;;
           esac
           if [ ! -f "$entry" ]; then
@@ -153,7 +153,7 @@ jobs:
             args+=(--last-green "$PARITY_RUNTIME_OUTPUT/previous/last-green.json")
           fi
           # The gate reads the family's own baseline and fails closed on any other family's run or facts.
-          node scripts/lib/runtime-parity/gate.mjs --family "$FAMILY" --measure "$MEASURE" --run-dir "$PARITY_RUNTIME_OUTPUT" "${args[@]}"
+          node scripts/runtime-parity/shared/gate.mjs --family "$FAMILY" --measure "$MEASURE" --run-dir "$PARITY_RUNTIME_OUTPUT" "${args[@]}"
 
       - name: Summarize runtime gate
         if: ${{ !cancelled() }}

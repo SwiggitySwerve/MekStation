@@ -8,7 +8,7 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 const NODE = process.execPath;
 const SCRIPT_PATH = path.resolve(
   repoRoot,
-  'scripts/hydrate-next-standalone-multiplayer-server.mjs',
+  'scripts/next/hydrate-next-standalone-multiplayer-server.mjs',
 );
 
 function writeFile(filePath: string, contents = ''): void {

@@ -699,7 +699,7 @@ async function runSimulations(
     const seed = args.seed + 5000 + perSide;
     const picks = pickUnits(pool, perSide * 2, seed, configurationsFor(args));
     // The hydration map the swarm CLI builds (buildSwarmHydration in
-    // scripts/run-simulation-swarm.ts): runner ids player-N / opponent-N,
+    // scripts/simulation/run-simulation-swarm.ts): runner ids player-N / opponent-N,
     // catalog unit, AI weapons from the catalog lookup. Not imported because
     // that file is outside the scripts typecheck and fails it today.
     const hydration: UnitHydrationMap = new Map(

@@ -11,7 +11,7 @@
  *
  * This module is the pure derivation function. Side effects (writing
  * the JSONL, calling `appendManifestEntry`) live at the call site in
- * `scripts/run-simulation.ts`. Keeping the derivation pure means we
+ * `scripts/simulation/run-simulation.ts`. Keeping the derivation pure means we
  * can unit-test it without spinning up filesystem fixtures.
  *
  * `bvTotal` resolution (Momus MUST RESOLVE #1 from the design Council):

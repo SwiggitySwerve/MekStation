@@ -12,7 +12,7 @@ import atlas from '../../../../../../public/data/units/battlemechs/2-star-league
 import {
   generatePortableUnitExamples,
   PORTABLE_EXAMPLE_SOURCES,
-} from '../../../../../../scripts/generate-portable-unit-examples';
+} from '../../../../../../scripts/unit-conversion/generate-portable-unit-examples';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string, base: string) =>

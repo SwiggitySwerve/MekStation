@@ -9,7 +9,7 @@
  * Every module that reaches the campaign journal - the genesis append,
  * the migration state machine - imports it, so a spec cannot load them at
  * all. `npx tsx` compiles them without complaint, which is the runner
- * this repo already uses for TypeScript CLIs (`scripts/validate-parity.ts`
+ * this repo already uses for TypeScript CLIs (`scripts/validate-units/validate-parity.ts`
  * and the rest of the `npx tsx` package scripts). The relative `../../src`
  * imports below follow that same precedent rather than the `@/` alias.
  *

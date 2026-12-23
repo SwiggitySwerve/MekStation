@@ -1708,17 +1708,24 @@ describe('BV term tests key narrowly', () => {
     'unit-bv-terms',
     'unit-bv-vehicle-terms',
     'unit-construction-quantities-d3',
-  ])('scripts/__tests__/%s.test.ts is not keyed repo-wide', (name) => {
-    const result = keyer.keyFor(`scripts/__tests__/${name}.test.ts`);
-    expect({ repoWide: result.repoWide, why: result.why }).toEqual({
-      repoWide: false,
-      why: [],
-    });
-  });
+  ])(
+    'scripts/unit-parity/__tests__/%s.test.ts is not keyed repo-wide',
+    (name) => {
+      const result = keyer.keyFor(
+        `scripts/unit-parity/__tests__/${name}.test.ts`,
+      );
+      expect({ repoWide: result.repoWide, why: result.why }).toEqual({
+        repoWide: false,
+        why: [],
+      });
+    },
+  );
 
   it('keys the module that starts processes repo-wide', () => {
-    expect(keyer.keyFor('scripts/unit-bv-family-worker.ts').why).toContain(
-      'child process in scripts/unit-bv-family-worker.ts',
+    expect(
+      keyer.keyFor('scripts/unit-parity/unit-bv-family-worker.ts').why,
+    ).toContain(
+      'child process in scripts/unit-parity/unit-bv-family-worker.ts',
     );
   });
 });

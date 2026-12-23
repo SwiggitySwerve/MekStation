@@ -731,7 +731,7 @@ jobs:
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
       # Combat equipment data and behavior tests
-      # (scripts/validate-combat-suite.mjs).
+      # (scripts/qc/validate-combat-suite.mjs).
       - name: Validate Combat Suite
         if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
         run: npm run validate:combat
