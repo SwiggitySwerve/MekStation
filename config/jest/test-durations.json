@@ -90,6 +90,7 @@
   "scripts/miniatures/__tests__/galleryCatapultK2.test.ts": 3150,
   "scripts/miniatures/__tests__/galleryCatapultK3.test.ts": 1070,
   "scripts/miniatures/__tests__/galleryCatapultK5.test.ts": 2030,
+  "scripts/miniatures/__tests__/galleryCenterLens.test.ts": 5000,
   "scripts/miniatures/__tests__/galleryCenterRoof.test.ts": 2740,
   "scripts/miniatures/__tests__/galleryCheekBank.test.ts": 1520,
   "scripts/miniatures/__tests__/galleryChestBanks.test.ts": 1780,

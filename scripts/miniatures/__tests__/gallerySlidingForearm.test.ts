@@ -297,6 +297,7 @@ itWithModels(
       }
     }
     await expectListedGaps(record);
+    expect(record.review).toEqual([]);
   },
   180000,
 );

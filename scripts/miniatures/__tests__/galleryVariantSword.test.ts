@@ -68,6 +68,7 @@ for (const { carrier, id, slots, count, scale, paired, requested } of pairs) {
       }
       expect(v.warnings).not.toContain('missing-style:' + instance);
       await expectListedGaps(record);
+      if (paired === requested) expect(record.review).toEqual([]);
       expect(row.clear).toBe(job.body.variantIds.length - listed.length);
       expect(record.variants.filter((x) => x.sword || x.heldTool)).toEqual([v]);
       if (id === 'beowulf-beo-14') {

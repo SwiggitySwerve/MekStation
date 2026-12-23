@@ -783,6 +783,27 @@ describe('hardpoints', () => {
       },
     );
 
+    it('accepts a round socket only as the circle around its square bore', () => {
+      const round = {
+        width: 1.4,
+        height: 1.4,
+        front: 0.96,
+        socketRadius: 1.4 * Math.SQRT1_2,
+      };
+      expect(errors({ ...seat, barrelFit: round })).toEqual([]);
+      for (const change of [
+        { socketRadius: 0 },
+        { socketRadius: NaN },
+        { socketRadius: 1.3 },
+        { height: 1.5 },
+        { estimated: true },
+        { sleeveWells: 3 },
+      ])
+        expect(errors({ ...seat, barrelFit: { ...round, ...change } })).toEqual(
+          dedicated,
+        );
+    });
+
     it('keeps rejecting invalid covers and non-candidate barrel seats', () => {
       for (const emptyCover of [
         { ...cover, width: 0 },

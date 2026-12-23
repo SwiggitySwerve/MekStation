@@ -72,8 +72,7 @@ describe.each(LEVELS)('paired torso inserts on %s', (level) => {
       const tube = gunFactors(style, SIZING).mouth!;
       const pitch = tube / 0.96;
       expect(hi[0] - lo[0]).toBeGreaterThan(5 * pitch - 0.01);
-      expect(hi[2] - lo[2]).toBeGreaterThan(tube);
-      expect(hi[2] - lo[2]).toBeLessThan(tube + 0.5);
+      expect(hi[2] - lo[2]).toBeCloseTo(pitch, 3);
       // A dark recessed floor at each opening distinguishes real sleeves
       // from a blank face plate with the same outer bounds.
       const floor = mesh.filter((s) => s.material === MechPartMaterial.Frame);

@@ -167,7 +167,10 @@ for (const sample of cases) {
             const { anchor, barrelFit } = table.hardpoints.find(
               (s) => s.id === row.seat,
             )!;
-            expect(barrelFit!.width * anchor.rest.scale).toBeCloseTo(width, 1);
+            expect(barrelFit!.width * anchor.rest.scale).toBeCloseTo(
+              width,
+              sample.primary === 'AC/5' && row === main ? 2 : 1,
+            );
           }
           // Each gun has its table thickness, whatever the sleeve.
           for (const row of [main, side]) {

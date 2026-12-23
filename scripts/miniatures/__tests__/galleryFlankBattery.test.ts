@@ -148,6 +148,10 @@ itWithModels(
           expect(entry.height).toBeCloseTo(gun.height, 4);
           expect(entry.depth).toBeCloseTo(gun.length - HEEL_INSET * scale, 3);
           const printed = distance(tip, seatContact(s));
+          expect((s.barrelFit.front - HEEL_INSET) * scale).toBeCloseTo(
+            printed,
+            4,
+          );
           expect(entry.issue).not.toContain('No matching socket');
           if (tip[2] < 35) {
             expect(entry.pitch).toBeGreaterThan(-26);

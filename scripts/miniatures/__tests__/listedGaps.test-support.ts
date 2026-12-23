@@ -17,6 +17,33 @@ import {
 
 const listed = readMissingList(list);
 
+/** Mechs where a custom trial gun at table size meets armor or another part.
+ * On every other mech all custom trials fit. The list is exact both ways. */
+const CUSTOM_BLOCKED: ReadonlySet<string> = new Set([
+  'ares-ars-v1b-hades',
+  'celerity-clr-03-oc',
+  'cossack-standing',
+  'crimson-hawk-3',
+  'excalibur-standard',
+  'falconer-flc-8r',
+  'fire-falcon-prime',
+  'hatamoto-kaeru-htm-35k',
+  'hauptmann-ha1-of',
+  'juggernaut-build-1',
+  'lightray-lgh-4y',
+  'mongoose-ii-mon-266',
+  'penetrator-ptr-4d',
+  'shootist-st-9c',
+  'silver-fox-svr-5y',
+  'super-wasp-standard',
+  'titan-ti-1aj',
+  'tundra-wolf-4',
+  'ursa-ura-2a',
+  'viking-vkg-2g',
+]);
+/** The one print whose torso seats have no collar match between its meshes. */
+const UNREGISTERED = 'vulture-twin-pods';
+
 type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
 
 /** The entries for the variants of this record. A test may prepare a mech
@@ -49,8 +76,18 @@ export async function expectListedGaps(record: GalleryRecord): Promise<void> {
       .map((v) => v.stockId)
       .sort(),
   ).toEqual(wanted);
+  // State each flag here: read from the record alone, a broken one would only
+  // lower what is expected of `geometry`.
+  const { modelId, checks, review } = record;
+  expect(checks).toMatchObject({
+    sections: true,
+    custom: !CUSTOM_BLOCKED.has(modelId),
+    registration: modelId !== UNREGISTERED,
+  });
+  if (checks.removals)
+    expect(review.filter((note) => note.startsWith('strip-'))).toEqual([]);
   // Nothing but the listed gaps may keep the mech from being clear.
-  const { removals, sections, custom, registration, geometry } = record.checks;
+  const { removals, sections, custom, registration, geometry } = checks;
   const sound = removals && sections && custom && registration;
-  expect(geometry).toBe(sound && !record.review.length && !wanted.length);
+  expect(geometry).toBe(sound && !review.length && !wanted.length);
 }

@@ -249,6 +249,7 @@ itWithModels(
       }
     }
     await expectListedGaps(record);
+    expect(record.review).toEqual([]);
     expect(result.row.clear).toBe(
       record.variants.length - listedVariants(record).length,
     );

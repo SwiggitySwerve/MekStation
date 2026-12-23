@@ -21,6 +21,8 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { pairedSteppedForearm } from '../gallery/steppedForearm';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { frontFace } from '../gallery/stripCandidates';
+import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
@@ -146,6 +148,16 @@ itWithModels(
         lower.barrelFit!.front * lower.anchor.rest.scale,
         4,
       );
+      // The pilot jet extends beyond the main bell. Probe the center and
+      // both lips separately so a buried nozzle cannot pass on tip length.
+      const mesh = stripMesh(nozzle, G.Upper);
+      const front = (x: number) => frontFace(mesh, undefined, x, 0, 1).depth;
+      const center = front(0);
+      for (const sign of [-1, 1]) {
+        const lip = front(sign * table.width * 0.36);
+        expect(lip).toBeGreaterThan(center);
+        expect(lip).toBeLessThan(hi[1]);
+      }
       // The lower laser stands behind its own rim at both levels.
       expect(r.customIssues).toEqual(['blocked:ra-front[0]']);
       expect(r.probeIssues).toEqual(['blocked:ra-front[0]']);

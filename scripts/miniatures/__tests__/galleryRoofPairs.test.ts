@@ -60,6 +60,7 @@ itWithModels(
       custom: false,
     });
     await expectListedGaps(record);
+    expect(record.review).toEqual([]);
     expect(row.clear).toBe(row.variants - listedVariants(record).length);
     for (const level of ['studio', 'board'] as const) {
       // Only custom racks lack a place under the right wrist.
