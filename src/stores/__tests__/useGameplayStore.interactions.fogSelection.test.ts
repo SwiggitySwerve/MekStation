@@ -10,14 +10,13 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import type { IGameSession } from '@/types/gameplay';
 
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
-
-import type { IAttackPlan } from '../useGameplayStore.combatFlows';
 
 import { InteractivePhase } from '../useGameplayStore.helpers';
 import { handleInteractiveHexClickLogic } from '../useGameplayStore.interactions';

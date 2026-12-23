@@ -1,12 +1,11 @@
+import type {
+  IMovementBandCell,
+  MovementBandEdgeKind,
+} from '@/lib/battle-session/planning/movementBands';
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
-
-import type {
-  IMovementBandCell,
-  MovementBandEdgeKind,
-} from '../../turnSequence/movementBands';
 
 import {
   BAND_CONTOUR_LIFT,

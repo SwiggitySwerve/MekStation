@@ -29,7 +29,6 @@ import type {
   PlayerId,
 } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
 import { assertNoLeakedSecrets } from '@/lib/battle-session/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
@@ -40,6 +39,7 @@ import {
 } from '@/utils/construction/vehicle/weightClass';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
+import { mapWeightClass } from '@/utils/unit/unitClassNames';
 
 import {
   buildLastKnownProjection,

@@ -21,7 +21,7 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 import { TacticalSettingsPersistedSchema } from '@/stores/utils/persistedStoreSchemas';
 import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
@@ -218,6 +218,7 @@ export const useTacticalSettingsStore = create<TacticalSettingsState>()(
     }),
     {
       name: STORE_KEY,
+      storage: createJSONStorage(() => window.localStorage),
       // Validate the rehydrated localStorage payload against the Zod schema.
       // A corrupt or outdated payload is discarded; the store keeps defaults.
       merge: createZodPersistMerge<TacticalSettingsState>(

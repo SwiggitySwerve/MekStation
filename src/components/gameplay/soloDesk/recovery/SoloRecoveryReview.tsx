@@ -46,6 +46,9 @@ export function SoloRecoveryReview({
   const to = dayOf(quote.endsOn);
   const facts: readonly [string, string][] = [
     ['Cost', costLabel(quote.cost)],
+    ...(quote.upkeep > 0
+      ? [['Pay and upkeep', costLabel(quote.upkeep)] as [string, string]]
+      : []),
     ['Balance after', formatCostFull(quote.balanceAfter)],
     ['Time', daysLabel(quote.days)],
     ['Date', from === to ? `${from} (unchanged)` : `${from} → ${to}`],

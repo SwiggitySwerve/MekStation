@@ -6,12 +6,12 @@ import type {
   IPageAnomaly,
   IViolation,
   IThresholds,
-} from '@/components/simulation-viewer/pages/AnalysisBugs';
+} from '@/pages-modules/simulation-viewer/AnalysisBugs';
 
 import {
   AnalysisBugs,
   formatTimestamp,
-} from '@/components/simulation-viewer/pages/AnalysisBugs';
+} from '@/pages-modules/simulation-viewer/AnalysisBugs';
 
 /* ---- Mock VirtualizedViolationLog ---- */
 /* react-window does not render rows in jsdom, so we mock the component

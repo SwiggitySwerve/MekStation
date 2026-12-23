@@ -1,7 +1,6 @@
 import { describe, it, expect } from '@jest/globals';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -10,7 +9,6 @@ import {
   IRankSystem,
   createRanks,
 } from '@/types/campaign/ranks/rankTypes';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   mapRoleToProfession,
@@ -18,8 +16,8 @@ import {
   getRankNameByIndex,
   isOfficer,
   isOfficerByIndex,
-  promoteToRank,
-  demoteToRank,
+  namedRankIndexes,
+  rankChange,
   getTimeInRank,
   isRecentlyPromoted,
 } from '../rankService';
@@ -79,21 +77,6 @@ function makeEntry(
     hireDate: new Date('3025-01-01'),
     primaryRole: CampaignPersonnelRole.PILOT,
     rankIndex: 0,
-    ...overrides,
-  };
-}
-
-function makePilot(overrides: Partial<IPilot> = {}): IPilot {
-  return {
-    id: 'pilot-001',
-    name: 'Test Person',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    createdAt: '3025-01-01T00:00:00Z',
-    updatedAt: '3025-01-01T00:00:00Z',
     ...overrides,
   };
 }
@@ -306,8 +289,7 @@ describe('getRankName', () => {
       rankIndex: 1,
       primaryRole: CampaignPersonnelRole.PILOT,
     });
-    const pilot = makePilot();
-    expect(getRankName(entry, pilot, mockRankSystem)).toBe('Private');
+    expect(getRankName(entry, mockRankSystem)).toBe('Private');
   });
 
   it('returns aerospace-specific name for AEROSPACE_PILOT at rank 1', () => {
@@ -315,8 +297,7 @@ describe('getRankName', () => {
       rankIndex: 1,
       primaryRole: CampaignPersonnelRole.AEROSPACE_PILOT,
     });
-    const pilot = makePilot();
-    expect(getRankName(entry, pilot, mockRankSystem)).toBe('Airman');
+    expect(getRankName(entry, mockRankSystem)).toBe('Airman');
   });
 
   it('returns tech-specific name for TECH at rank 1', () => {
@@ -324,8 +305,7 @@ describe('getRankName', () => {
       rankIndex: 1,
       primaryRole: CampaignPersonnelRole.TECH,
     });
-    const pilot = makePilot();
-    expect(getRankName(entry, pilot, mockRankSystem)).toBe('Tech');
+    expect(getRankName(entry, mockRankSystem)).toBe('Tech');
   });
 
   it('falls back to mekwarrior name when profession name is missing', () => {
@@ -333,8 +313,7 @@ describe('getRankName', () => {
       rankIndex: 5,
       primaryRole: CampaignPersonnelRole.AEROSPACE_PILOT,
     });
-    const pilot = makePilot();
-    expect(getRankName(entry, pilot, mockRankSystem)).toBe('Sergeant');
+    expect(getRankName(entry, mockRankSystem)).toBe('Sergeant');
   });
 
   it('returns None for empty rank (no names defined)', () => {
@@ -342,8 +321,7 @@ describe('getRankName', () => {
       rankIndex: 10,
       primaryRole: CampaignPersonnelRole.PILOT,
     });
-    const pilot = makePilot();
-    expect(getRankName(entry, pilot, mockRankSystem)).toBe('None');
+    expect(getRankName(entry, mockRankSystem)).toBe('None');
   });
 
   it('returns officer rank name at index 31', () => {
@@ -351,13 +329,7 @@ describe('getRankName', () => {
       rankIndex: 31,
       primaryRole: CampaignPersonnelRole.PILOT,
     });
-    const pilot = makePilot();
-    expect(getRankName(entry, pilot, mockRankSystem)).toBe('Lieutenant');
-  });
-
-  it('returns empty string for NPC (null pilot)', () => {
-    const entry = makeEntry({ rankIndex: 31 });
-    expect(getRankName(entry, null, mockRankSystem)).toBe('');
+    expect(getRankName(entry, mockRankSystem)).toBe('Lieutenant');
   });
 });
 
@@ -402,31 +374,22 @@ describe('getRankNameByIndex', () => {
 describe('isOfficer', () => {
   it('returns false for enlisted rank (index 0)', () => {
     const entry = makeEntry({ rankIndex: 0 });
-    const pilot = makePilot();
-    expect(isOfficer(entry, pilot, mockRankSystem)).toBe(false);
+    expect(isOfficer(entry, mockRankSystem)).toBe(false);
   });
 
   it('returns false for rank just below officer cut (index 30)', () => {
     const entry = makeEntry({ rankIndex: 30 });
-    const pilot = makePilot();
-    expect(isOfficer(entry, pilot, mockRankSystem)).toBe(false);
+    expect(isOfficer(entry, mockRankSystem)).toBe(false);
   });
 
   it('returns true at exactly officer cut (index 31)', () => {
     const entry = makeEntry({ rankIndex: 31 });
-    const pilot = makePilot();
-    expect(isOfficer(entry, pilot, mockRankSystem)).toBe(true);
+    expect(isOfficer(entry, mockRankSystem)).toBe(true);
   });
 
   it('returns true for rank above officer cut (index 40)', () => {
     const entry = makeEntry({ rankIndex: 40 });
-    const pilot = makePilot();
-    expect(isOfficer(entry, pilot, mockRankSystem)).toBe(true);
-  });
-
-  it('returns false for NPC (null pilot)', () => {
-    const entry = makeEntry({ rankIndex: 40 });
-    expect(isOfficer(entry, null, mockRankSystem)).toBe(false);
+    expect(isOfficer(entry, mockRankSystem)).toBe(true);
   });
 });
 
@@ -453,225 +416,45 @@ describe('isOfficerByIndex', () => {
 });
 
 // =============================================================================
-// promoteToRank
+// rankChange
 // =============================================================================
 
-describe('promoteToRank', () => {
-  it('promotes from rank 0 to rank 1 successfully', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    const pilot = makePilot();
-    const result = promoteToRank(entry, pilot, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(true);
-    expect(result.reason).toBeUndefined();
-    expect(result.roster?.rankIndex).toBe(1);
-    expect(result.vault?.rankUpdate.rank).toBe('Private');
-    expect(result.roster?.lastPromotionDate).toEqual(new Date('3025-06-15'));
-  });
-
-  it('promotes from enlisted to officer rank', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = promoteToRank(
-      entry,
-      pilot,
-      31,
-      '3025-06-15',
-      mockRankSystem,
-    );
-
-    expect(result.valid).toBe(true);
-    expect(result.roster?.rankIndex).toBe(31);
-    expect(result.vault?.rankUpdate.rank).toBe('Lieutenant');
-  });
-
-  it('rejects invalid rank index (-1)', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    const pilot = makePilot();
-    const result = promoteToRank(
-      entry,
-      pilot,
-      -1,
-      '3025-06-15',
-      mockRankSystem,
-    );
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('Rank index out of range (0-50)');
-    expect(result.vault).toBeNull();
-    expect(result.roster).toBeNull();
-  });
-
-  it('rejects invalid rank index (51)', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    const pilot = makePilot();
-    const result = promoteToRank(
-      entry,
-      pilot,
-      51,
-      '3025-06-15',
-      mockRankSystem,
-    );
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('Rank index out of range (0-50)');
-  });
-
-  it('rejects non-integer rank index', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    const pilot = makePilot();
-    const result = promoteToRank(
-      entry,
-      pilot,
-      1.5,
-      '3025-06-15',
-      mockRankSystem,
-    );
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('Rank index out of range (0-50)');
-  });
-
-  it('rejects promotion to same rank', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = promoteToRank(entry, pilot, 5, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('New rank must be higher than current rank');
-    expect(result.vault).toBeNull();
-    expect(result.roster).toBeNull();
-  });
-
-  it('rejects promotion to lower rank', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = promoteToRank(entry, pilot, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('New rank must be higher than current rank');
-  });
-
-  it('uses correct profession name for aerospace pilot promotion', () => {
-    const entry = makeEntry({
-      rankIndex: 0,
-      primaryRole: CampaignPersonnelRole.AEROSPACE_PILOT,
-    });
-    const pilot = makePilot();
-    const result = promoteToRank(entry, pilot, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(true);
-    expect(result.vault?.rankUpdate.rank).toBe('Airman');
-  });
-
-  it('returns invalid delta for NPC (null pilot)', () => {
-    const entry = makeEntry({ rankIndex: 0 });
-    const result = promoteToRank(entry, null, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('NPC entries do not hold vault ranks');
-    expect(result.vault).toBeNull();
-    expect(result.roster).toBeNull();
+describe('namedRankIndexes', () => {
+  it('lists the ranks with a name for the profession or a MekWarrior one', () => {
+    expect(
+      namedRankIndexes(CampaignPersonnelRole.DOCTOR, mockRankSystem),
+    ).toEqual([0, 1, 5, 31, 40]);
   });
 });
 
-// =============================================================================
-// demoteToRank
-// =============================================================================
+describe('rankChange', () => {
+  const date = new Date('3025-06-15');
+  const change = (
+    overrides: Partial<ICampaignRosterEntry>,
+    rankIndex: number,
+  ) => rankChange(makeEntry(overrides), rankIndex, date, mockRankSystem);
 
-describe('demoteToRank', () => {
-  it('demotes from rank 5 to rank 1 successfully', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(true);
-    expect(result.reason).toBeUndefined();
-    expect(result.roster?.rankIndex).toBe(1);
-    expect(result.vault?.rankUpdate.rank).toBe('Private');
-  });
-
-  it('does NOT include lastPromotionDate in roster delta on demotion', () => {
-    const entry = makeEntry({
-      rankIndex: 5,
-      lastPromotionDate: new Date('3025-03-01'),
+  it('dates a promotion, straight to any named rank', () => {
+    expect(change({ rankIndex: 0 }, 31)).toEqual({
+      rankIndex: 31,
+      lastPromotionDate: date,
     });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(true);
-    // roster delta should not carry lastPromotionDate — demotion does not update promotion history
-    expect(result.roster?.lastPromotionDate).toBeUndefined();
   });
 
-  it('demotes from officer to enlisted', () => {
-    const entry = makeEntry({ rankIndex: 31 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 5, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(true);
-    expect(result.roster?.rankIndex).toBe(5);
-    expect(result.vault?.rankUpdate.rank).toBe('Sergeant');
+  it('leaves the promotion date alone on a demotion', () => {
+    expect(change({ rankIndex: 5 }, 0)).toEqual({ rankIndex: 0 });
   });
 
-  it('rejects invalid rank index (-1)', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, -1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('Rank index out of range (0-50)');
-    expect(result.vault).toBeNull();
-    expect(result.roster).toBeNull();
+  it.each([5, 10, -1, 51, 1.5])('refuses rank %s', (rankIndex) => {
+    expect(typeof change({ rankIndex: 5 }, rankIndex)).toBe('string');
   });
 
-  it('rejects invalid rank index (51)', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 51, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('Rank index out of range (0-50)');
-  });
-
-  it('rejects demotion to same rank', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 5, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('New rank must be lower than current rank');
-    expect(result.vault).toBeNull();
-    expect(result.roster).toBeNull();
-  });
-
-  it('rejects demotion to higher rank', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 31, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('New rank must be lower than current rank');
-  });
-
-  it('can demote to rank 0', () => {
-    const entry = makeEntry({ rankIndex: 1 });
-    const pilot = makePilot();
-    const result = demoteToRank(entry, pilot, 0, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(true);
-    expect(result.roster?.rankIndex).toBe(0);
-    expect(result.vault?.rankUpdate.rank).toBe('None');
-  });
-
-  it('returns invalid delta for NPC (null pilot)', () => {
-    const entry = makeEntry({ rankIndex: 5 });
-    const result = demoteToRank(entry, null, 1, '3025-06-15', mockRankSystem);
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe('NPC entries do not hold vault ranks');
-    expect(result.vault).toBeNull();
-    expect(result.roster).toBeNull();
+  it.each([
+    CampaignPilotStatus.KIA,
+    CampaignPilotStatus.Retired,
+    CampaignPilotStatus.Deserted,
+  ])('refuses someone who is %s', (status) => {
+    expect(typeof change({ status }, 1)).toBe('string');
   });
 });
 
@@ -682,8 +465,7 @@ describe('demoteToRank', () => {
 describe('getTimeInRank', () => {
   it('calculates days for short duration', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-06-01') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-06-15');
+    const result = getTimeInRank(entry, '3025-06-15');
 
     expect(result.days).toBe(14);
     expect(result.months).toBe(0);
@@ -693,8 +475,7 @@ describe('getTimeInRank', () => {
 
   it('calculates months and days', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-01-15') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-04-15');
+    const result = getTimeInRank(entry, '3025-04-15');
 
     expect(result.months).toBe(3);
     expect(result.years).toBe(0);
@@ -703,8 +484,7 @@ describe('getTimeInRank', () => {
 
   it('calculates years and months', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3023-06-01') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-09-01');
+    const result = getTimeInRank(entry, '3025-09-01');
 
     expect(result.years).toBe(2);
     expect(result.months).toBe(3);
@@ -717,8 +497,7 @@ describe('getTimeInRank', () => {
       hireDate: new Date('3025-01-01'),
       lastPromotionDate: undefined,
     });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-01-11');
+    const result = getTimeInRank(entry, '3025-01-11');
 
     expect(result.days).toBe(10);
     expect(result.display).toBe('10 days');
@@ -726,8 +505,7 @@ describe('getTimeInRank', () => {
 
   it('handles exactly 1 year', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3024-06-01') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-06-01');
+    const result = getTimeInRank(entry, '3025-06-01');
 
     expect(result.years).toBe(1);
     expect(result.months).toBe(0);
@@ -736,8 +514,7 @@ describe('getTimeInRank', () => {
 
   it('handles exactly 1 day', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-06-01') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-06-02');
+    const result = getTimeInRank(entry, '3025-06-02');
 
     expect(result.days).toBe(1);
     expect(result.display).toBe('1 day');
@@ -745,8 +522,7 @@ describe('getTimeInRank', () => {
 
   it('handles 0 days (same date)', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-06-01') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-06-01');
+    const result = getTimeInRank(entry, '3025-06-01');
 
     expect(result.days).toBe(0);
     expect(result.display).toBe('0 days');
@@ -754,20 +530,19 @@ describe('getTimeInRank', () => {
 
   it('handles exactly 1 month', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-06-01') });
-    const pilot = makePilot();
-    const result = getTimeInRank(entry, pilot, '3025-07-01');
+    const result = getTimeInRank(entry, '3025-07-01');
 
     expect(result.months).toBe(1);
     expect(result.years).toBe(0);
     expect(result.display).toBe('1 month, 0 days');
   });
 
-  it('PROCESS: works for NPC (null pilot) using hireDate', () => {
+  it('uses hireDate when never promoted, days included', () => {
     const entry = makeEntry({
       hireDate: new Date('3025-01-01'),
       lastPromotionDate: undefined,
     });
-    const result = getTimeInRank(entry, null, '3025-01-11');
+    const result = getTimeInRank(entry, '3025-01-11');
 
     expect(result.days).toBe(10);
   });
@@ -780,42 +555,31 @@ describe('getTimeInRank', () => {
 describe('isRecentlyPromoted', () => {
   it('returns true when promoted within default 6-month threshold', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    const pilot = makePilot();
-    expect(isRecentlyPromoted(entry, pilot, '3025-06-15')).toBe(true);
+    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(true);
   });
 
   it('returns false when promoted more than 6 months ago', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3024-01-01') });
-    const pilot = makePilot();
-    expect(isRecentlyPromoted(entry, pilot, '3025-06-15')).toBe(false);
+    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
   });
 
   it('returns false when lastPromotionDate is undefined', () => {
     const entry = makeEntry({ lastPromotionDate: undefined });
-    const pilot = makePilot();
-    expect(isRecentlyPromoted(entry, pilot, '3025-06-15')).toBe(false);
+    expect(isRecentlyPromoted(entry, '3025-06-15')).toBe(false);
   });
 
   it('respects custom monthsThreshold', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    const pilot = makePilot();
-    expect(isRecentlyPromoted(entry, pilot, '3025-06-15', 3)).toBe(true);
+    expect(isRecentlyPromoted(entry, '3025-06-15', 3)).toBe(true);
   });
 
   it('returns false when outside custom threshold', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-01-01') });
-    const pilot = makePilot();
-    expect(isRecentlyPromoted(entry, pilot, '3025-06-15', 3)).toBe(false);
+    expect(isRecentlyPromoted(entry, '3025-06-15', 3)).toBe(false);
   });
 
   it('returns true at exactly the threshold boundary', () => {
     const entry = makeEntry({ lastPromotionDate: new Date('3025-01-15') });
-    const pilot = makePilot();
-    expect(isRecentlyPromoted(entry, pilot, '3025-07-15', 6)).toBe(true);
-  });
-
-  it('PROCESS: works for NPC (null pilot)', () => {
-    const entry = makeEntry({ lastPromotionDate: new Date('3025-04-01') });
-    expect(isRecentlyPromoted(entry, null, '3025-06-15')).toBe(true);
+    expect(isRecentlyPromoted(entry, '3025-07-15', 6)).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { MatchLogSummary } from '@/services/matchLog/MatchLogService';
+import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 
 const mockRouterPush = jest.fn();
 jest.mock('next/router', () => ({
@@ -27,91 +27,60 @@ jest.mock('@/lib/p2p', () => ({
     }),
 }));
 
-const mockListMatchLogs = jest.fn<readonly MatchLogSummary[], [number?]>();
-jest.mock('@/services/matchLog/MatchLogService', () => ({
-  listMatchLogs: (limit?: number) => mockListMatchLogs(limit),
-}));
+import GamesListPage from '@/pages/gameplay/games';
 
-import GamesListPage, { getServerSideProps } from '@/pages/gameplay/games';
+const summary: MatchLogSummary = {
+  id: 'match-real-1',
+  version: 1,
+  winner: 'player',
+  reason: 'Enemy force destroyed',
+  turnCount: 4,
+  createdAt: Date.parse('2026-06-21T12:00:00.000Z'),
+};
+
+const originalFetch = global.fetch;
+const mockFetch = jest.fn();
+
+/** A response carrying only what the page reads. */
+function response(ok: boolean, body: unknown) {
+  return { ok, status: ok ? 200 : 500, json: async () => body };
+}
 
 describe('GamesListPage real match history', () => {
   beforeEach(() => {
     mockRouterPush.mockReset();
-    mockListMatchLogs.mockReset();
+    mockFetch.mockReset();
+    global.fetch = mockFetch as unknown as typeof fetch;
   });
 
-  it('sources the list from match-log summaries instead of demo data', async () => {
-    const summary: MatchLogSummary = {
-      id: 'match-real-1',
-      version: 1,
-      winner: 'player',
-      reason: 'Enemy force destroyed',
-      turnCount: 4,
-      createdAt: Date.parse('2026-06-21T12:00:00.000Z'),
-    };
-    mockListMatchLogs.mockReturnValue([summary]);
+  afterAll(() => {
+    global.fetch = originalFetch;
+  });
 
-    expect(typeof getServerSideProps).toBe('function');
-    const result = await getServerSideProps({} as never);
+  it('shows loading, then match-log rows instead of demo data', async () => {
+    mockFetch.mockResolvedValue(response(true, { matches: [summary] }));
 
-    expect(mockListMatchLogs).toHaveBeenCalledWith(50);
-    expect(result).toEqual({
-      props: {
-        games: [
-          expect.objectContaining({
-            id: 'match-real-1',
-            name: 'Match match-real-1',
-            status: 'completed',
-            turn: 4,
-          }),
-        ],
-      },
-    });
+    render(<GamesListPage />);
 
-    render(
-      React.createElement(
-        GamesListPage as React.ComponentType<{
-          games: readonly {
-            id: string;
-            name: string;
-            status: 'active' | 'completed' | 'abandoned';
-            turn: number;
-            playerForce: string;
-            opponentForce: string;
-            createdAt: string;
-            updatedAt: string;
-          }[];
-        }>,
-        {
-          games: [
-            {
-              id: 'match-real-1',
-              name: 'Match match-real-1',
-              status: 'completed',
-              turn: 4,
-              playerForce: 'Winner: player',
-              opponentForce: 'Enemy force destroyed',
-              createdAt: new Date(summary.createdAt).toISOString(),
-              updatedAt: new Date(summary.createdAt).toISOString(),
-            },
-          ],
-        },
-      ),
-    );
+    expect(screen.getByText('Loading games...')).toBeInTheDocument();
+    expect(screen.getByTestId('new-game-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('games-empty-state')).not.toBeInTheDocument();
 
-    expect(screen.getByTestId('game-card-match-real-1')).toBeInTheDocument();
+    const card = await screen.findByTestId('game-card-match-real-1');
+    expect(mockFetch).toHaveBeenCalledWith('/api/matches');
+    expect(card).toHaveTextContent('Match match-real-1');
+    expect(card).toHaveTextContent('completed');
+    expect(card).toHaveTextContent('Turn: 4');
+    expect(screen.queryByText('Loading games...')).not.toBeInTheDocument();
     expect(screen.queryByTestId('game-card-demo')).not.toBeInTheDocument();
   });
 
-  it('renders a real empty state when no match logs exist', () => {
-    render(
-      React.createElement(
-        GamesListPage as React.ComponentType<{ games: readonly [] }>,
-        { games: [] },
-      ),
-    );
+  it('renders a real empty state when no match logs exist', async () => {
+    mockFetch.mockResolvedValue(response(true, { matches: [] }));
 
-    expect(screen.getByTestId('games-empty-state')).toBeInTheDocument();
+    render(<GamesListPage />);
+
+    expect(await screen.findByTestId('games-empty-state')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Guided Battle' })).toHaveAttribute(
       'href',
       '/gameplay/demo',
@@ -122,5 +91,25 @@ describe('GamesListPage real match history', () => {
     ).toHaveAttribute('href', '/gameplay/games/demo/replay');
     fireEvent.click(screen.getByTestId('new-game-btn'));
     expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/games/demo');
+  });
+
+  it('shows an error, not the empty state, when the request fails', async () => {
+    const json = jest.fn(async () => ({ error: 'database unavailable' }));
+    mockFetch.mockResolvedValue({ ok: false, status: 500, json });
+
+    render(<GamesListPage />);
+
+    expect(await screen.findByText('Failed to load games')).toBeInTheDocument();
+    expect(json).toHaveBeenCalled();
+    expect(screen.queryByTestId('games-empty-state')).not.toBeInTheDocument();
+    expect(screen.getByTestId('new-game-btn')).toBeInTheDocument();
+  });
+
+  it('shows the error when the request never gets an answer', async () => {
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    render(<GamesListPage />);
+
+    expect(await screen.findByText('Failed to load games')).toBeInTheDocument();
   });
 });

@@ -28,6 +28,8 @@ import React, {
 
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
+import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   boundCampaignSyncTransport,
@@ -51,6 +53,7 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
+  battleKeyFromRouter,
   customizerResultFromRouter,
   missionKeyFromRouter,
   rootForceForCampaign,
@@ -71,7 +74,6 @@ import {
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
-import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 function launchSeat(
@@ -89,6 +91,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const shell = useCampaignPageShell('Mission Launch');
   const campaignKey = shell.routeCampaignId;
   const missionKey = missionKeyFromRouter(router);
+  const battleKey = battleKeyFromRouter(router);
   const customizerResult = customizerResultFromRouter(router);
 
   const store = shell.store;
@@ -327,6 +330,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       localPlayerId,
       matchId,
       missionKey,
+      battleKey,
       otherRecord,
       readinessProjection,
       router,
@@ -342,6 +346,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     localPlayerId,
     matchId,
     missionKey,
+    battleKey,
     otherRecord,
     readinessProjection,
     router,
@@ -361,6 +366,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     return (
       <SinglePlayerMissionLaunchSurface
         breadcrumbs={shell.breadcrumbs}
+        battle={battleToFight(mission, battleKey)}
         customizerResult={customizerResult}
         isLaunching={isLaunching}
         launchError={launchError}
@@ -376,6 +382,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   return (
     <CoopMissionLaunchSurface
+      battle={battleToFight(mission, battleKey)}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}

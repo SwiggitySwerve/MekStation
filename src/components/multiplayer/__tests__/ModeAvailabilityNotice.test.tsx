@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 
-import { ModeSelection } from '@/components/gameplay/pages/ModeSelection';
 import {
   modeAvailability,
   type MultiplayerMode,
 } from '@/lib/multiplayer/modeAvailability';
+import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
 
 import { JoinMatchForm } from '../JoinMatchForm';
 import { MatchBrowser } from '../MatchBrowser';

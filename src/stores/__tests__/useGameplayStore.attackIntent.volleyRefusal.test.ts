@@ -24,11 +24,11 @@ import {
   makeMediumLaser,
 } from '@/engine/__tests__/attackSessionFixtures';
 import { applyInteractiveSessionVolley } from '@/engine/InteractiveSession.actions.attack';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
 
 import { useGameplayStore } from '../useGameplayStore';
-import { INITIAL_ATTACK_INTENT_STATE } from '../useGameplayStore.attackIntent';
 import { InteractivePhase } from '../useGameplayStore.helpers';
 
 // Long range 4: e1 two hexes out is in range, e2 six hexes out is not.

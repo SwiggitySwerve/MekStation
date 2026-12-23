@@ -17,10 +17,6 @@ import {
   SAMPLE_REPAIR_BAY,
   SAMPLE_SALVAGE_BAY,
 } from '@/components/campaign/bays/__fixtures__/bayFixtures';
-import { createCampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { DamageLevel } from '@/types/campaign/Salvage';
-
 import {
   computeAcceptedSalvageValue,
   groupRepairBayByUnit,
@@ -30,7 +26,10 @@ import {
   selectRepairBay,
   selectRepairTicketCountForUnit,
   selectSalvageBay,
-} from '../campaignBaySelectors';
+} from '@/lib/campaign/bays/campaignBaySelectors';
+import { createCampaign } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { DamageLevel } from '@/types/campaign/Salvage';
 
 function makeInventory(): ICampaignInventory {
   return {

@@ -358,7 +358,10 @@ export function finalizeDamageResolution(options: {
   const feedback = resolveNeuralFeedback({
     state: currentState,
     locationDamages,
-    criticalEvents: criticalDamage.criticalEvents,
+    // Engine slots lost with a side torso are no critical hit on their own.
+    criticalEvents: criticalDamage.criticalHits.length
+      ? criticalDamage.criticalEvents
+      : [],
     roller,
   });
   currentState = feedback.state;

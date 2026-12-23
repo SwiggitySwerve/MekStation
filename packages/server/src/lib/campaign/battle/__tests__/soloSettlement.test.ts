@@ -181,7 +181,7 @@ it('does not charge pre-existing wounds again on a concession without injury', a
   const { access, selection, pilotId } = setupSolo('snapshot');
   soloDatabase()
     .prepare(
-      "UPDATE campaigns SET payload=json_set(payload,'$.body.options.autoAwardConfig',json(?)) WHERE id=?",
+      "UPDATE campaigns SET payload=json_set(payload,'$.body.options.autoAwardConfig',json(?),'$.body.options.automaticAwards',json('true')) WHERE id=?",
     )
     .run(JSON.stringify(createDefaultAutoAwardConfig()), access.campaignId);
   const { session } = await launchSoloEncounter(access, {
@@ -192,7 +192,13 @@ it('does not charge pre-existing wounds again on a concession without injury', a
     kind: 'Concede',
     side: GameSide.Player,
   });
-  expect(applySoloBattle(access, session.id).result).toBe('defeat');
+  const receipt = applySoloBattle(access, session.id);
+  expect(receipt.result).toBe('defeat');
+  // The receipt names the awards, for the message on screen.
+  expect(receipt.awards).toContainEqual({
+    awardId: 'campaign-initiate',
+    personName: getPilotRepository().getById(pilotId)!.name,
+  });
   const { record } = readSoloSource(soloDatabase(), access);
   expect(record.body.rosterProjection!.pilots[0]).toMatchObject({
     wounds: 2,

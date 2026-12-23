@@ -527,7 +527,7 @@ describe('AI movement hull-down exit and prone stand-up', () => {
     '%s uses the session weather for both AI planning and movement admission',
     (_name, run) => {
       const night = createMovementSession({
-        conditions: createEnvironmentalConditions({ light: 'night' }),
+        conditions: createEnvironmentalConditions({ light: 'moonless' }),
       });
       const from = night.currentState.units['unit-player'].position;
       const to = hexNeighbor(from, Facing.North);

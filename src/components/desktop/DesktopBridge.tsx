@@ -11,11 +11,11 @@ import {
   loadUnitIntoTab,
 } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
 import { useToast } from '@/components/shared/Toast';
-import { findLibraryEntry } from '@/pages-modules/units/findLibraryEntry';
+import { findLibraryEntry } from '@/components/units/findLibraryEntry';
 import {
   UNIT_IMPORTED_EVENT,
   UnitImportDialog,
-} from '@/pages-modules/units/UnitImportDialog';
+} from '@/components/units/UnitImportDialog';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { logger } from '@/utils/logger';
 

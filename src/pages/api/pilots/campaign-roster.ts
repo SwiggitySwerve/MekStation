@@ -1,8 +1,9 @@
 /**
  * POST /api/pilots/campaign-roster - Bring the pilot records up to date with
  * a campaign's roster: recruits get a record, earned experience joins the
- * pilot's total. Sending the same roster again changes nothing. Answers with
- * the pilots that changed.
+ * pilot's total, bought implants become abilities. Sending the same roster
+ * again changes nothing. Answers with the pilots that changed and those sent
+ * with implants.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

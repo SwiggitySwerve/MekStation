@@ -39,12 +39,12 @@ import {
   createDemoWeapons,
 } from '@/__fixtures__/gameplay';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   addPostureActionReducer,
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GamePhase,
@@ -244,8 +244,8 @@ describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
     useGameplayStore.getState().reset();
   });
 
-  it('forwards live session environmentalConditions into budget chips and resolver (high gravity 2.0g & strong wind zeroing Jump)', () => {
-    // 4-hex composed leg: at 1.0g Jump (5 MP) fits; at 2.0g Jump scales 5 -> 3 MP (over by 1, omitted from resolver).
+  it('forwards live session environmentalConditions into budget chips and resolver (high gravity, and gravity zeroing Jump)', () => {
+    // 4-hex composed leg: at 1.0g Jump (5 MP) fits; at 1.5g Jump scales 5 -> 3 MP (over by 1, omitted from resolver).
     useGameplayStore.setState({
       movementIntent: appendWaypointReducer(
         INITIAL_MOVEMENT_INTENT_STATE,
@@ -255,7 +255,7 @@ describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
     });
 
     const highGravSession = makeSession({
-      environmentalConditions: createEnvironmentalConditions({ gravity: 2.0 }),
+      environmentalConditions: createEnvironmentalConditions({ gravity: 1.5 }),
     });
     const { rerender } = renderGameplayLayoutWithComposer({
       session: highGravSession,
@@ -274,22 +274,23 @@ describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
       'Jump 3 (over by 1)',
     );
     expect(screen.queryByTestId('budget-option-jump')).not.toBeInTheDocument();
-    expect(screen.getByTestId('budget-option-walk')).toBeInTheDocument();
+    // Gravity slows walking too: the same leg now takes a run.
+    expect(screen.queryByTestId('budget-option-walk')).not.toBeInTheDocument();
     expect(screen.getByTestId('budget-option-run')).toBeInTheDocument();
 
-    // Strong wind reducing jumpMP 2 -> 0 omits Jump chip and Jump option completely.
+    // Gravity reducing jumpMP 2 -> 0 omits Jump chip and Jump option completely.
     const weakJumper: IMovementCapability = {
       ...jumperCapability,
       jumpMP: 2,
     };
-    const strongWindSession = makeSession({
+    const crushingSession = makeSession({
       environmentalConditions: createEnvironmentalConditions({
-        wind: 'strong',
+        gravity: 4,
       }),
     });
     rerender(
       <GameplayLayout
-        session={strongWindSession}
+        session={crushingSession}
         selectedUnitId="unit-a"
         onUnitSelect={jest.fn()}
         onAction={jest.fn()}
@@ -303,7 +304,7 @@ describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
         playerSide={GameSide.Player}
         interactiveSession={makeInteractiveSessionPort(
           weakJumper,
-          strongWindSession,
+          crushingSession,
         )}
         intentComposer={{
           composerActive: true,
@@ -599,12 +600,12 @@ describe('MovementIntentComposer user-boundary invariants', () => {
     fireEvent.click(screen.getByTestId('budget-option-jump'));
     expect(screen.getByTestId('movement-lock-in-btn')).toBeEnabled();
 
-    // High gravity 2.0g drops Jump to 3 MP < 4 MP: Jump option vanishes, Lock-In disables immediately.
+    // High gravity 1.5g drops Jump to 3 MP < 4 MP: Jump option vanishes, Lock-In disables immediately.
     rerender(
       <MovementIntentComposer
         context={composerContext({
           environmentalConditions: createEnvironmentalConditions({
-            gravity: 2.0,
+            gravity: 1.5,
           }),
         })}
       />,

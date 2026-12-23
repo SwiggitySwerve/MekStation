@@ -1,8 +1,6 @@
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore';
-import type {
-  ICommitPhysicalAttackArgs,
-  IPhysicalAttackPlan,
-} from '@/stores/useGameplayStore.combatFlows';
+import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
+import type { ICommitPhysicalAttackArgs } from '@/stores/useGameplayStore.combatFlows';
 import type {
   IPhysicalAttackInput,
   IPhysicalAttackOption,
@@ -10,7 +8,7 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { selectPhysicalWeaponUsage } from '@/stores/selectPhysicalWeaponUsage';
+import { selectPhysicalWeaponUsage } from '@/lib/battle-session/planning/selectPhysicalWeaponUsage';
 import {
   MovementType,
   type IGameSession,

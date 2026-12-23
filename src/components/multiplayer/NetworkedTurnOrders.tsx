@@ -1,9 +1,5 @@
 import React, { useId } from 'react';
 
-import {
-  legalPhysicalOptions,
-  physicalOptionsByTarget,
-} from '@/components/gameplay/GameplayLayout.physicalAttacks';
 import { attackTypeLabel } from '@/components/gameplay/PhysicalAttackPanel.helpers';
 import {
   advanceLabel,
@@ -13,6 +9,10 @@ import {
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { InitiativeDecision } from '@/components/gameplay/turnSequence/TurnReadout';
 import { Button, disabledButtonClasses } from '@/components/ui/Button';
+import {
+  legalPhysicalOptions,
+  physicalOptionsByTarget,
+} from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   ALL_AVAILABLE_WEAPONS,
   declareAttackIntent,

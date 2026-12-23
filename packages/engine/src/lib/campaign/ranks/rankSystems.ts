@@ -265,3 +265,8 @@ export function getRankSystem(code: string): IRankSystem | undefined {
 export function getDefaultRankSystem(): IRankSystem {
   return RANK_SYSTEM_MERCENARY;
 }
+
+/** The campaign's rank system; an absent or unknown code uses the default. */
+export function campaignRankSystem(code: string | undefined): IRankSystem {
+  return getRankSystem(code ?? '') ?? getDefaultRankSystem();
+}

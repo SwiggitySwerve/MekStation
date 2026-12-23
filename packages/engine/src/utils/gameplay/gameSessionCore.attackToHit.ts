@@ -21,11 +21,7 @@ import {
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
-import { boardINarcHomingModifiers } from './designatorMarkers';
-import {
-  getECMProtectedFlag,
-  electronicWarfareFromUnits,
-} from './electronicWarfare';
+import { boardINarcPodModifiers } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
@@ -49,6 +45,7 @@ import {
   calculateEnhancedImagingTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
+import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
 export function normalizeIndirectFireResolution(
@@ -66,16 +63,6 @@ function buildSemiGuidedTagContext(
   indirectFireResolution: IIndirectFireResolution | undefined,
 ) {
   if (!primaryWeapon) return undefined;
-  const targetEcmProtected = getECMProtectedFlag(
-    participants.attackerUnit.position,
-    participants.attackerUnit.side as string,
-    context.attackerId,
-    participants.targetUnit.position,
-    participants.targetUnit.side as string,
-    context.targetId,
-    electronicWarfareFromUnits(context.session.currentState.units),
-  );
-
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
@@ -84,7 +71,6 @@ function buildSemiGuidedTagContext(
         name: primaryWeapon.weaponName,
       }),
     targetTagDesignated: participants.targetUnit.tagDesignated,
-    targetEcmProtected,
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
@@ -111,6 +97,7 @@ function buildBaseToHit(
           name: primaryWeapon.weaponName,
           category: primaryWeapon.category,
           location: primaryWeapon.location,
+          mode: primaryWeapon.mode,
         }
       : undefined,
     context.targetId,
@@ -147,7 +134,7 @@ function buildBaseToHit(
   const shotModifiers = [
     ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
     ...(primaryWeapon
-      ? boardINarcHomingModifiers(
+      ? boardINarcPodModifiers(
           context.session.currentState.units,
           context.attackerId,
           context.targetId,
@@ -302,10 +289,19 @@ function buildAttackToHit(
   }));
   addTerrainModifiers(modifiers, context, participants);
   addIndirectFireModifier(modifiers, indirectFireResolution);
-  return {
-    finalToHit: rangedTargetNumber(modifiers),
-    indirectFireResolution,
+  const marked: readonly IToHitModifier[] = applySemiGuidedTag(
+    buildSemiGuidedTagContext(
+      context,
+      participants,
+      context.weapons[0],
+      indirectFireResolution,
+    ),
     modifiers,
+  );
+  return {
+    finalToHit: rangedTargetNumber(marked),
+    indirectFireResolution,
+    modifiers: marked,
   };
 }
 

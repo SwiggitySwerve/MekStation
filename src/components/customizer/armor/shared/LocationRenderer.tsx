@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { lightenColor, darkenColor } from './ArmorFills';
+import { lightenColor, darkenColor } from '@/utils/armor/armorColors';
 
 export function ProgressRing({
   cx,

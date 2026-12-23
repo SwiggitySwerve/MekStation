@@ -1,3 +1,4 @@
+import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 /**
  * Placement of the +N evasion marks on the movement band thresholds. Each
  * mark looks for a spot along a threshold side it labels that leaves every
@@ -11,8 +12,6 @@ import type {
 
 import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
-
-import type { IMovementBandCell } from './movementBands';
 
 import { compactMovementChip } from '../HexMapDisplay/HexCell.compactMovementChip';
 import { projectMapPoint } from '../HexMapDisplay/projection';

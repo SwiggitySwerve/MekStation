@@ -14,6 +14,7 @@ import type {
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
+import { networkedMoverContext } from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GameSide, MovementType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
@@ -21,7 +22,6 @@ import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveFore
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 import { NetworkedMoveForecast } from '../NetworkedGameSurface.moveForecast';
-import { networkedMoverContext } from '../NetworkedGameSurface.movementPlan';
 import {
   hostedMovementSession,
   SEATS,

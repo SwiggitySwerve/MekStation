@@ -17,7 +17,7 @@ import React from 'react';
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { Button } from '@/components/ui';
-import { buildEncounterQuickSimHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import { buildEncounterQuickSimHref } from '@/lib/encounters/encounterRouteIdentity';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 // =============================================================================

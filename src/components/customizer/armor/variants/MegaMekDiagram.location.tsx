@@ -1,10 +1,6 @@
 import React from 'react';
 
 import { MechLocation } from '@/types/construction';
-
-import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
-import type { ResolvedPosition } from '../shared/layout';
-
 import {
   getMegaMekStatusColor,
   getMegaMekFrontStatusColor,
@@ -12,7 +8,11 @@ import {
   lightenColor,
   SELECTED_COLOR,
   MEGAMEK_COLORS,
-} from '../shared/ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
+import type { ResolvedPosition } from '../shared/layout';
+
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
 import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
 

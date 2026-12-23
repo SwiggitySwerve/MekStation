@@ -7,7 +7,7 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
 import {
   MAX_SPECTATOR_RE_REGISTRATIONS,

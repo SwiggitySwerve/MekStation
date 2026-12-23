@@ -118,20 +118,26 @@ describe('recoverPilotOverTime', () => {
     });
   });
 
-  it('keeps a healable injury from being bypassed by rest or a clinic order', () => {
-    for (const status of [
-      CampaignPilotStatus.Wounded,
-      CampaignPilotStatus.Critical,
-    ]) {
-      const patient = wounded({ status, injuries: [injury] });
-      const out = recoverPilotOverTime(patient, 14);
-      expect(out.status).toBe(status);
-      expect(out.injuries).toEqual([injury]);
-      expect(out.wounds).toBe(patient.wounds);
-      const [care] = soloPilotOrders(patient, pilot, options);
-      expect(care.blocked).toMatch(/injur/i);
-      expect(care.pilot).toBeUndefined();
-    }
+  it('heals injuries with rest, one after another, and with clinic care', () => {
+    const lasting = { ...injury, id: 'old', permanent: true };
+    const patient = wounded({
+      recoveryTime: 6,
+      injuries: [lasting, injury, { ...injury, id: 'arm' }],
+    });
+    expect(recoverPilotOverTime(patient, 4)).toMatchObject({
+      status: CampaignPilotStatus.Wounded,
+      wounds: 1,
+      recoveryTime: 2,
+      injuries: [lasting, { id: 'arm', daysToHeal: 2 }],
+    });
+    const back = { status: CampaignPilotStatus.Active, wounds: 0 };
+    const rested = recoverPilotOverTime(patient, 6);
+    expect(rested).toMatchObject(back);
+    expect(rested.injuries).toEqual([lasting]);
+    const [care] = soloPilotOrders(patient, pilot, options);
+    expect(care.blocked).toBeUndefined();
+    expect(care.pilot).toMatchObject(back);
+    expect(care.pilot?.injuries).toEqual([lasting]);
   });
 
   it('clears residual wounds after a completed recovery clock, preserving permanent injuries', () => {

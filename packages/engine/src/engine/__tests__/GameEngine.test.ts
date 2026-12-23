@@ -618,6 +618,12 @@ describe('GameEngine', () => {
           strippedEvents[0].payload,
           'replayFidelityVersion',
         );
+        // The crippled-unit rule reads each weapon's firepower from the opening.
+        for (const unit of (strippedEvents[0].payload as IGameCreatedPayload)
+          .units) {
+          expect(unit).toHaveProperty('weaponFirepowerById');
+          Reflect.deleteProperty(unit, 'weaponFirepowerById');
+        }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
             ? '6966b29db2eb087a6800db022208ca515d24a089e923b36ea5fa7f7c94b3f57a'
@@ -638,33 +644,35 @@ describe('GameEngine', () => {
         // enemy, and a kick counts how far both 'Mechs moved.
         // Seed 42 once more: a location a fall destroys says whether damage
         // moved into it (`viaTransfer`). Nothing else in the battle changed.
+        // Both again: the opening lists each weapon's firepower for the
+        // crippled-unit rule. Nothing else in either battle changed.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 49,
               events:
-                '7bc0bcc634ff9056e6462ecae125ce55f99cfe792de5d3223b880531d5269832',
+                '79a3b48a8514992839af29bf3ba65bba161a322df197d155cea808ce4ce68c43',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
                 turns: 16,
               },
               units:
-                'ef1bd99d519af3cd98eb89bef0d026993a40277047b935184560a6db7f6378bf',
+                '198db3b245fef311a7bc0444b46b0a1fd4c884ac8b06e3a6272d439c3deb90b9',
             },
             '111': {
               seed: 111,
               declarations: 8,
               events:
-                '4c3b0a42638073ebe004852521edfb063b1f17b874ac6b56c8aee7bebbd5a74d',
+                'f2dc02759feae2673ee4c1f33b03c4c7f69105c8edb39bb534edf2251d12c690',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
                 turns: 4,
               },
               units:
-                '5c75e40790043cdf1826c6b8fba13adfd873439970212bc72d5c681b300fde27',
+                '404a42f141ca08adcb6d26c899545275d0a8c1a6d04aee2d82319d06d085e1f1',
             },
           }[seed],
         );

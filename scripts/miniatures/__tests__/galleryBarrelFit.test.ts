@@ -255,6 +255,23 @@ describe('artist barrel fit', () => {
           [placement],
         ),
       ).toHaveLength(1);
+      // A points file may move the seat a little. The print is held against
+      // the seat as measured, the new place against the armor left there.
+      const at = (up: number) => ({
+        ...fit,
+        anchor: {
+          ...fit.anchor,
+          rest: { ...fit.anchor.rest, origin: applyFrame(bore, [0, 0, up]) },
+        },
+      });
+      const moved = (up: number, was = fit) => ({
+        ...at(up),
+        moved: { from: fit.anchor.rest.origin, why: 'test', was },
+      });
+      expect(checkRegistration([root], [at(0.1)], [placement])).toHaveLength(1);
+      expect(checkRegistration([root], [moved(0.1)], [placement])).toEqual([]);
+      for (const wrong of [moved(9), moved(0.1, at(0.1))])
+        expect(checkRegistration([root], [wrong], [placement])).toHaveLength(1);
       const shallow = {
         ...fit,
         barrelFit: { ...fit.barrelFit!, front: fit.barrelFit!.front / 2 },

@@ -1,12 +1,12 @@
 import React from 'react';
 
-import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
-
 import type {
   IMovementBandCell,
   IMovementBandEdge,
   MovementBandEdgeKind,
-} from './movementBands';
+} from '@/lib/battle-session/planning/movementBands';
+
+import { HEX_COLORS, HEX_SIZE } from '@/constants/hexMap';
 
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {

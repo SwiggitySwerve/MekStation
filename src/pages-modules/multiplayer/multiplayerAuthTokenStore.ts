@@ -13,7 +13,7 @@
  * already accepted.
  */
 
-import type { MultiplayerTokenState } from './multiplayerPage.helpers';
+import type { MultiplayerTokenState } from '../../lib/multiplayer/client/playerToken';
 
 const STORAGE_PREFIX = 'mekstation.multiplayer.token.';
 

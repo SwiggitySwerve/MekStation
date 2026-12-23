@@ -4,6 +4,9 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+// Benign module cycle (same shape as useGameplayStore.helpers): the
+// attackIntent module never touches this file during module evaluation.
+import { focusTargetReducer } from '@/lib/battle-session/planning/attackIntent';
 import {
   Facing,
   GamePhase,
@@ -46,9 +49,6 @@ import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycl
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 import { logger } from '@/utils/logger';
 
-// Benign module cycle (same shape as useGameplayStore.helpers): the
-// attackIntent module never touches this file during module evaluation.
-import { focusTargetReducer } from './useGameplayStore.attackIntent';
 import { InteractivePhase } from './useGameplayStore.helpers';
 import {
   allowAttackIntentInPhase,

@@ -79,10 +79,21 @@ const weaponAttackDataSchema = z
     heat: finiteNumber,
     shortRange: finiteNumber.optional(),
     mediumRange: finiteNumber.optional(),
-    mode: z.enum(['Direct', 'Indirect', 'Heat']).optional(),
+    mode: z.enum(['Direct', 'Indirect', 'Heat', 'Pulse']).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
+    nemesisShots: z
+      .array(
+        z
+          .object({
+            targetId: z.string(),
+            toHitNumber: finiteNumber,
+            modifiers: z.array(toHitModifierSchema),
+          })
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 
@@ -116,6 +127,7 @@ const attackResolvedPublicSchema = z
     damage: finiteNumber.optional(),
     targetHeat: finiteNumber.optional(),
     heat: finiteNumber.optional(),
+    shotsFired: finiteNumber.optional(),
     attackerArc: arcLiteralSchema.optional(),
     ammoBinId: z.string().nullable().optional(),
     visualCategory: z

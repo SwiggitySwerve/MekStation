@@ -1,4 +1,4 @@
-import type { IPlannedMovement } from '@/stores/useGameplayStore.combatFlows';
+import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
 import type {
   IHex,
   IMovementCapability,

@@ -10,12 +10,12 @@ import type {
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
+import { selectSalvageBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { hasRequiredParts } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import { computeSalvage } from '@/lib/campaign/salvage/salvageEngine';
 import { setSalvageItemStatus } from '@/stores/campaign/campaignBayActions';
-import { selectSalvageBay } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   resetCampaignStore,

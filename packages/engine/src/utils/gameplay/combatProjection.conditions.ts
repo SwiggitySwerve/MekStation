@@ -22,7 +22,10 @@ import { calculateEnvironmentalModifiers } from './environmentalModifiers';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { recordedSessionGrid } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
-import { isMissileWeapon } from './specialWeaponMechanics';
+import {
+  isDirectFireBallisticWeapon,
+  isMissileWeapon,
+} from './specialWeaponMechanics';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -50,7 +53,10 @@ export function buildEnvironmentalAttackModifiers({
     | 'designatedEnvironment'
     | 'neuralInterfaceActive'
   >;
-  readonly targetUnit: Pick<IGameState['units'][string], 'isIlluminated'>;
+  readonly targetUnit: Pick<
+    IGameState['units'][string],
+    'heat' | 'isIlluminated'
+  >;
 }): readonly IToHitModifierDetail[] {
   if (!environmentalConditions) return [];
 
@@ -59,6 +65,10 @@ export function buildEnvironmentalAttackModifiers({
     isMissileWeapon: weapon
       ? isMissileWeapon(weaponTypeText(weapon.id, weapon.name))
       : false,
+    isBallisticWeapon: weapon
+      ? isDirectFireBallisticWeapon(weaponTypeText(weapon.id, weapon.name))
+      : false,
+    targetHeat: targetUnit.heat,
     pilotAbilities: unitAbilityIds(attackerUnit),
     designatedEnvironment: attackerUnit.designatedEnvironment,
     targetIlluminated: targetUnit.isIlluminated,

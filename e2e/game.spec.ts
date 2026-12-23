@@ -94,6 +94,14 @@ test.describe('Game List Page @smoke @game', () => {
   });
 
   test('shows games or empty state correctly', async ({ page }) => {
+    // The list loads after the page.
+    await expect(
+      page
+        .locator(
+          '[data-testid^="game-card-"], [data-testid="games-empty-state"]',
+        )
+        .first(),
+    ).toBeVisible();
     const cardCount = await listReadPage.getCardCount();
     if (cardCount === 0) {
       await expect(page.getByTestId('games-empty-state')).toBeVisible();

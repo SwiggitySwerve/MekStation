@@ -146,7 +146,7 @@ export function adaptUnitFromData(
       ...aerospace,
       ...nativeHardware,
       ...unitEquipment(fullUnit),
-      ...vehicleOrFighterEquipment(fullUnit),
+      ...vehicleOrFighterEquipment(fullUnit, aerospace.weapons),
     };
   const side = options.side ?? GameSide.Player;
   const position = options.position ?? { q: 0, r: 0 };
@@ -236,7 +236,7 @@ export function adaptUnitFromData(
     ...(cockpitType ? { cockpitType } : {}),
     ...unitEquipment(fullUnit),
     ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
-    ...(vehicle ? vehicleOrFighterEquipment(fullUnit) : {}),
+    ...(vehicle ? vehicleOrFighterEquipment(fullUnit, weapons) : {}),
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),

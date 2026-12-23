@@ -14,6 +14,7 @@ import {
   type IPhysicalAttackResult,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { CHAIN_WHIP_SNARE_PSR } from './physicalAttacks/chainWhip';
 import { createDominoEffectPSR } from './pilotingSkillRolls';
 
 interface IPhysicalPsrDescriptor {
@@ -34,6 +35,7 @@ interface IAppendPhysicalAttackPsrEventsOptions {
   readonly impossibleDisplacementDestroyedUnitId?: string;
   readonly chargeHitDisplacementBlocked: boolean;
   readonly dfaMissFallApplies: boolean;
+  readonly targetSnared?: boolean;
 }
 
 const TARGET_HIT_PSR_BY_ATTACK_TYPE: Partial<
@@ -231,6 +233,15 @@ export function appendPhysicalAttackPsrEvents(
       turn: options.turn,
       unitId: payload.targetId,
       descriptor: targetHitPsrDescriptor(payload.attackType),
+      basePilotingSkill: options.targetBasePilotingSkill,
+    });
+  }
+
+  if (options.targetSnared) {
+    currentSession = appendPhysicalPsrEvent(currentSession, {
+      turn: options.turn,
+      unitId: payload.targetId,
+      descriptor: CHAIN_WHIP_SNARE_PSR,
       basePilotingSkill: options.targetBasePilotingSkill,
     });
   }

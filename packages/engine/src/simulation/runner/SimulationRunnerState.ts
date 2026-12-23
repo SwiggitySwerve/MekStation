@@ -17,11 +17,13 @@ import {
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
+import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
+import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
@@ -137,9 +139,13 @@ export function synthesizeGameUnits(
   return result;
 }
 
-export function resetTurnState(state: IGameState): IGameState {
+export function resetTurnState(
+  state: IGameState,
+  sweptINarcPods?: readonly string[],
+): IGameState {
   const updatedUnits: Record<string, IUnitGameState> = {};
-  for (const [id, unit] of Object.entries(state.units)) {
+  const swept = sweepINarcPods(state, sweptINarcPods).units;
+  for (const [id, unit] of Object.entries(swept)) {
     // damageThisPhase stays here: the runner zeroes it per turn, the reducer per
     // phase (C7 D1). 'sparse' keeps the runner's serialized shape unchanged.
     // advanceVehicleCrewStun (C14) is its own once-per-round step.
@@ -368,6 +374,7 @@ export function isGameOver(state: IGameState, turnLimit = 0): boolean {
 export function determineWinner(
   state: IGameState,
   turnLimit = 0,
+  halted = false,
 ): 'player' | 'opponent' | 'draw' | null {
   // Per `add-scenario-objective-engine` (task 5): an objective outcome
   // takes precedence over the destruction comparison below.
@@ -386,5 +393,9 @@ export function determineWinner(
   if (!playerAlive && !opponentAlive) return 'draw';
   if (!playerAlive) return 'opponent';
   if (!opponentAlive) return 'player';
-  return null;
+  // Both still standing: the turn limit, unless the run was halted. Where the
+  // opening lets damage decide it, the result names the GameEnded winner.
+  return !halted && state.pointsAtOpening
+    ? `${resolveTurnLimitWinner(state)}`
+    : null;
 }

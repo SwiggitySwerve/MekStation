@@ -15,6 +15,7 @@
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  */
 
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type {
   Facing,
   IAttackIntentState,
@@ -26,16 +27,20 @@ import type {
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
+  projectComposerAssignments,
+  projectFocusedTargetPreview,
+} from '@/lib/battle-session/planning/attackForecast';
+import {
   selectPrimaryTargetId,
   selectVolleyGroups,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveVolleyLedgerTotals,
   deriveWeaponLegalityForTarget,
   intentWeaponGeometry,
   type IVolleyLedgerTotals,
-} from '@/stores/useGameplayStore.attackIntent.derive';
+} from '@/lib/battle-session/planning/attackIntent.derive';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
@@ -43,29 +48,25 @@ import { standingHeat } from '@/utils/gameplay/heat';
 import {
   isMultiMissileLauncher,
   loadedStatus,
+  mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
+import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
   turretMayTurn,
   type VehicleTurret,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
-  IAttackComposerContext,
   IListedWeaponStats,
   IResolverGroupLine,
   IThresholdChip,
   IWeaponPaletteRow,
 } from './composer.types';
-
-import { viewerKnownCombatState } from '../fogVisibility';
-import {
-  projectComposerAssignments,
-  projectFocusedTargetPreview,
-} from './AttackIntentComposer.forecast';
 
 function unitName(
   context: IAttackComposerContext,
@@ -196,6 +197,12 @@ function buildWeaponPaletteRow(
       ? rowContext.preview.get(weapon.id)
       : undefined;
 
+  const mode =
+    assignment?.mode ??
+    (rowContext.projection.indirect.has(weapon.id)
+      ? 'Indirect'
+      : (weapon.mode ?? 'Direct'));
+  const { ammoState } = context.unit!;
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
@@ -235,13 +242,17 @@ function buildWeaponPaletteRow(
       weapon,
       rowContext.turrets,
     ),
-    mode:
-      assignment?.mode ??
-      (rowContext.projection.indirect.has(weapon.id)
-        ? 'Indirect'
-        : (weapon.mode ?? 'Direct')),
-    fireModes: weaponFireModes(weapon.id, weapon.name),
-    listedStats: listedWeaponStats(weapon),
+    mode,
+    fireModes: mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
+      ? []
+      : weaponFireModes(weapon.id, weapon.name, context.unit!),
+    // The figures of this shot: a Pulse shot's heat, an MML's loaded missiles.
+    listedStats: listedWeaponStats(
+      loadedStatus(
+        { ...weapon, mode, heat: riscPulseShotHeat(weapon.heat, mode) },
+        ammoState,
+      ),
+    ),
   };
 }
 
@@ -285,7 +296,11 @@ export function buildWeaponPaletteRows(
       : [];
   // An MML fired indirectly reaches farther than with the missiles it has now.
   const lobbed = context.weapons
-    .filter((weapon) => isMultiMissileLauncher(weapon.id, weapon.name))
+    .filter(
+      (weapon) =>
+        isMultiMissileLauncher(weapon.id, weapon.name) &&
+        !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
+    )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
   const legalityByWeaponId = new Map(
     [

@@ -8,14 +8,14 @@ The Simulation Viewer provides a comprehensive after-action analysis interface f
 
 ## Overview
 
-| Aspect            | Detail                                                   |
-| ----------------- | -------------------------------------------------------- |
-| **Location**      | `src/components/simulation-viewer/`                      |
-| **Pages**         | Campaign Dashboard, Encounter History, Analysis & Bugs   |
-| **State**         | Kept in the page that shows it                           |
-| **Accessibility** | WCAG 2.1 AA — keyboard nav, ARIA roles, focus management |
-| **Dark Mode**     | Full support via Tailwind `dark:` classes                |
-| **Responsive**    | Mobile (480px), Tablet (768px), Desktop (1920px)         |
+| Aspect            | Detail                                                                      |
+| ----------------- | --------------------------------------------------------------------------- |
+| **Location**      | `src/pages-modules/simulation-viewer/`, `src/components/simulation-viewer/` |
+| **Pages**         | Campaign Dashboard, Encounter History, Analysis & Bugs                      |
+| **State**         | Kept in the page that shows it                                              |
+| **Accessibility** | WCAG 2.1 AA — keyboard nav, ARIA roles, focus management                    |
+| **Dark Mode**     | Full support via Tailwind `dark:` classes                                   |
+| **Responsive**    | Mobile (480px), Tablet (768px), Desktop (1920px)                            |
 
 ---
 
@@ -24,19 +24,19 @@ The Simulation Viewer provides a comprehensive after-action analysis interface f
 ```
 src/
 ├── components/simulation-viewer/
-│   ├── pages/
-│   │   ├── CampaignDashboard.tsx    # Tab 1: KPIs, trends, drill-downs
-│   │   ├── EncounterHistory.tsx     # Tab 2: Battle list, detail, VCR
-│   │   └── AnalysisBugs.tsx         # Tab 3: Invariants, anomalies, thresholds
 │   ├── KPICard.tsx                  # Metric card with trend indicator
 │   ├── TrendChart.tsx               # Pure SVG line/area chart
 │   ├── AnomalyAlertCard.tsx         # Dismissible anomaly alert
 │   ├── TabNavigation.tsx            # Accessible tab bar
 │   ├── DrillDownLink.tsx            # Navigation link with context
 │   ├── FilterPanel.tsx              # Multi-facet filter UI
-│   ├── VirtualizedTimeline.tsx      # react-window event timeline
 │   ├── VirtualizedViolationLog.tsx  # react-window violation table
 │   ├── types/                       # Component prop interfaces
+├── pages-modules/simulation-viewer/
+│   ├── CampaignDashboard.tsx        # Tab 1: KPIs, trends, drill-downs
+│   ├── EncounterHistory.tsx         # Tab 2: Battle list, detail, VCR
+│   ├── encounter-history/           # Tab 2's sections and its event timeline
+│   └── AnalysisBugs.tsx             # Tab 3: Invariants, anomalies, thresholds
 ├── types/simulation-viewer/
 │   ├── IKeyMoment.ts                # Key moment types (18 types, 3 tiers)
 │   ├── IAnomaly.ts                  # Anomaly types (9 types)
@@ -379,7 +379,7 @@ Per-detector test suites in `packages/engine/src/simulation/detectors/__tests__/
 
 ```bash
 # Unit and page tests
-npx jest src/components/simulation-viewer/ src/__tests__/pages/simulation-viewer/
+npx jest src/components/simulation-viewer/ src/pages-modules/simulation-viewer/ src/__tests__/pages/simulation-viewer/
 
 # E2E tests
 npx playwright test e2e/simulation-viewer.spec.ts --project=chromium

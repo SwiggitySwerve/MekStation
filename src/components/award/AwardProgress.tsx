@@ -7,7 +7,7 @@ import React, { useMemo } from 'react';
 
 import { Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { getCriteriaValue } from '@/stores/awardStoreUtils';
+import { getCriteriaValue } from '@/lib/campaign/awards/awardCriteria';
 import {
   IAward,
   IPilotAward,

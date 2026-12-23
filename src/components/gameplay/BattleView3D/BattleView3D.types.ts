@@ -1,3 +1,4 @@
+import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 import type {
   IHexCoordinate,
   IHexTerrain,
@@ -5,7 +6,6 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import type { IMovementBandCell } from '../turnSequence/movementBands';
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 
 /**

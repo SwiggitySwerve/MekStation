@@ -6,7 +6,7 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 import { CustomizerSettingsPersistedSchema } from '@/stores/utils/persistedStoreSchemas';
 import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
@@ -187,6 +187,7 @@ export const useCustomizerSettingsStore = create<CustomizerSettingsState>()(
     }),
     {
       name: 'mekstation-customizer-settings',
+      storage: createJSONStorage(() => window.localStorage),
       // Validate the rehydrated `localStorage` payload against a Zod schema;
       // a corrupt payload is discarded and the store keeps its default state.
       merge: (persistedState, currentState) => {

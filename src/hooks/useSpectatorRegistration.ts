@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
 /** Extra registrations allowed between two successful binds. */
 export const MAX_SPECTATOR_RE_REGISTRATIONS = 1;

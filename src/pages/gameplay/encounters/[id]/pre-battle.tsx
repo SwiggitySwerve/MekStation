@@ -15,15 +15,23 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
+import { useToast } from '@/components/shared/Toast';
+import { PageLayout } from '@/components/ui';
+import {
+  buildPreBattleLaunchLinkage,
+  resolveLaunchCampaign,
+} from '@/lib/campaign/encounter/preBattleLaunchLinkage';
+import {
+  buildEncounterBreadcrumbs,
+  buildEncounterDetailHref,
+  encounterRouteIdentityFromRouter,
+} from '@/lib/encounters/encounterRouteIdentity';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
+import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import {
   EncounterBattleRules,
   useEncounterBattleRules,
-} from '@/components/gameplay/pages/preBattle/EncounterBattleRules';
-import {
-  PreBattleLoadError,
-  PreBattleLoading,
-  PreBattleNotFound,
-} from '@/components/gameplay/pages/preBattle/PreBattlePageStates';
+} from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
 import {
   BattlefieldCard,
   BVComparison,
@@ -33,20 +41,12 @@ import {
   ScenarioRulesEditor,
   ScenarioTemplateCard,
   SkirmishLauncher,
-} from '@/components/gameplay/pages/PreBattlePage.sections';
-import { useToast } from '@/components/shared/Toast';
-import { PageLayout } from '@/components/ui';
-import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
-import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
+} from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
 import {
-  buildEncounterBreadcrumbs,
-  buildEncounterDetailHref,
-  encounterRouteIdentityFromRouter,
-} from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
-import {
-  buildPreBattleLaunchLinkage,
-  resolveLaunchCampaign,
-} from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+  PreBattleLoadError,
+  PreBattleLoading,
+  PreBattleNotFound,
+} from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
 import {
   usePreBattleLaunch,
   type ILaunchRetry,

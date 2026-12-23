@@ -278,12 +278,6 @@
   right: 0;
   bottom: calc(144px + var(--turret-rise, 0px));
 }
-.shooting:has(.turret + .turret):has(
-    [data-testid='attack-weapon-palette'][data-expanded='true']
-  )
-  .queue {
-  display: none;
-}
 .queue:empty {
   display: none;
 }
@@ -300,7 +294,7 @@
   bottom: 46px;
   gap: 1px;
 }
-/* Six turret facings in two rows, one group a turret. */
+/* Six turret facings in two rows. */
 .shooting .turrets {
   flex-direction: column;
   align-items: flex-end;
@@ -326,9 +320,27 @@
   --turret-rise: 60px;
   --turret-width: 138px;
 }
-.shooting:has(.turret + .turret) {
-  --turret-rise: 170px;
-  --turret-width: 276px;
+.shooting:has(.turretChoice) {
+  --turret-rise: 92px;
+}
+.turretChoice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 134px;
+}
+.shooting .turretChoice button {
+  height: 28px;
+  font-size: 12px;
+}
+.shooting .turretChoice button[aria-pressed='true'] {
+  background: var(--tactical-primary);
+  color: var(--tactical-surface);
+  text-shadow: none;
+}
+/* The switch already names the turret. */
+.turretChoice + .turret > span {
+  display: none;
 }
 :is(.torso, .turret) button {
   width: 44px;
@@ -392,9 +404,6 @@
     top: var(--shot-top);
     bottom: calc(48px + var(--systems-space, 0px));
     max-height: var(--limit);
-  }
-  .shooting .turrets {
-    flex-direction: row;
   }
   .shooting:has(.turret) .ledger {
     right: calc(105px + var(--turret-width));

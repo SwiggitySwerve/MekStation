@@ -39,7 +39,7 @@ export const PRESET_CASUAL: IPresetDefinition = {
     trackFactionStanding: false,
     useRandomEvents: false,
     healingRateMultiplier: 2.0,
-    maintenanceCycleDays: 0,
+    checkMaintenance: false,
     payForMaintenance: false,
     startingFunds: PRESET_STARTING_FUNDS[CampaignPreset.CASUAL],
   },

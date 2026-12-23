@@ -11,6 +11,8 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 
+import { shouldUseMockSync } from '@/lib/p2p/MockSyncProvider';
+import { ConnectionState, type SyncEvent } from '@/lib/p2p/types';
 import {
   ConnectionSection,
   EventLogSection,
@@ -18,13 +20,11 @@ import {
   RoomControlsSection,
   SyncedItemsSection,
   type TestItem,
-} from '@/components/pages/e2e/SyncTestPage.components';
-import { shouldUseMockSync } from '@/lib/p2p/MockSyncProvider';
-import { ConnectionState, type SyncEvent } from '@/lib/p2p/types';
+} from '@/pages-modules/test-pages/SyncTestPage.components';
 import {
   createSyncTestProviders,
   readSyncedTestItems,
-} from '@/pages-modules/e2e/syncTestPage.helpers';
+} from '@/pages-modules/test-pages/syncTestPage.helpers';
 
 const isTestEnv =
   process.env.NODE_ENV === 'development' ||

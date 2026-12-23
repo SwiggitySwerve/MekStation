@@ -18,6 +18,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { calculateAge } from '@/lib/campaign/events/eventProbability';
+import { birthDateOf } from '@/lib/campaign/progression/aging';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -55,10 +57,8 @@ function roll2d6(random: RandomFn): number {
  * NPC behavior: SKIP if pilot===null (progression domain, vault-only per
  * Council #2 NPC domain matrix).
  *
- * Must be: ACTIVE, not a DEPENDENT, pilot must be resolved (non-null).
- * Birth-date child check is deferred — ICampaignRosterEntry does not carry
- * birthDate; the vault pilot does. With pilot===null for NPCs, children
- * are implicitly excluded via the null guard.
+ * Must be: ACTIVE, not a DEPENDENT, at least 13 when a birth date is known,
+ * pilot must be resolved (non-null).
  */
 function isEligibleForVocational(
   entry: ICampaignRosterEntry,
@@ -78,16 +78,10 @@ function isEligibleForVocational(
     return false;
   }
 
-  // Child check via vault pilot birth date
-  if (pilot.birthDate) {
-    const birthDate =
-      pilot.birthDate instanceof Date
-        ? pilot.birthDate
-        : new Date(pilot.birthDate as string);
-    const age = campaignDate.getUTCFullYear() - birthDate.getUTCFullYear();
-    if (age < 13) {
-      return false;
-    }
+  // Children under 13 do not train
+  const birthDate = birthDateOf(entry, pilot);
+  if (birthDate && calculateAge(birthDate, campaignDate.toISOString()) < 13) {
+    return false;
   }
 
   return true;

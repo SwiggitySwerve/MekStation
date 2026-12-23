@@ -3,22 +3,22 @@ import type { IEncounter, IEncounterValidationResult } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
 import { GenerateScenarioModal } from '@/components/gameplay/GenerateScenarioModal';
+import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
+import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
+import { useToast } from '@/components/shared/Toast';
+import { Badge, Button } from '@/components/ui';
 import {
   DeleteEncounterConfirmDialog,
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
   EncounterWatchReplayButton,
-} from '@/components/gameplay/pages/EncounterDetailPage.actions';
-import { EncounterRepairBanner } from '@/components/gameplay/pages/EncounterDetailPage.repairBanner';
+} from '@/pages-modules/gameplay/encounters/EncounterDetailPage.actions';
+import { EncounterRepairBanner } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.repairBanner';
 import {
   EncounterBattleSettingsCard,
   EncounterForcesCard,
   EncounterValidationCard,
-} from '@/components/gameplay/pages/EncounterDetailPage.sections';
-import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
-import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
-import { useToast } from '@/components/shared/Toast';
-import { Badge, Button } from '@/components/ui';
+} from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
 import { encounterBrokenRefs } from '@/services/encounter/encounterBrokenRefs';
 import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
 import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
@@ -33,7 +33,7 @@ export { useQuickResolveEncounterPrep };
 export {
   buildEncounterBreadcrumbs,
   buildEncounterQuickSimHref,
-} from './encounterRouteIdentity';
+} from '../../../lib/encounters/encounterRouteIdentity';
 
 type RawForceIds = {
   readonly playerForceId: string | null;

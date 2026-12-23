@@ -6,13 +6,16 @@ import type { IToHitModifier } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import {
+  readShotCover,
+  ShotCoverKind,
+} from '@/lib/battle-session/planning/shotCover';
 import { canonicalModifierKey } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
 
 import {
   CoverIcon,
   TerrainIcon,
 } from '../HexMapDisplay/HexMapDisplay.controlIcons';
-import { readShotCover, ShotCoverKind } from '../shotCover';
 import { shotSymbols, type ShotSymbol } from './shotSymbolCatalog';
 
 export function ShotIcon({

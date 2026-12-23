@@ -8,7 +8,7 @@ import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { AssignmentSlot } from '@/components/force/AssignmentSlot';
 import { ForceBuilder } from '@/components/force/ForceBuilder';
-import { buildUnitMap } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.helpers';
+import { buildUnitMap } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';

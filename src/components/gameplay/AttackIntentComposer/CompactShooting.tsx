@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { Facing } from '@/types/gameplay';
 import type {
   IAttackIntentState,
@@ -20,11 +21,7 @@ import type {
   ILedgerModel,
   ITurretControl,
 } from './AttackIntentComposer.model';
-import type {
-  IAttackComposerContext,
-  IResolverGroupLine,
-  IWeaponPaletteRow,
-} from './composer.types';
+import type { IResolverGroupLine, IWeaponPaletteRow } from './composer.types';
 import type { TwistControlProps } from './TwistControl';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
@@ -105,6 +102,47 @@ function useStagedMounts(
     arm(id);
   };
   return { waiting, toggle, aim };
+}
+
+/** One turret's dial at a time: two would cover the tank on a phone. */
+function CompactTurrets({
+  unit,
+  turrets,
+  onSetTurret,
+}: Pick<ICompactShootingProps, 'unit' | 'onSetTurret'> & {
+  readonly turrets: readonly ITurretControl[];
+}): React.ReactElement {
+  const [chosen, setChosen] = useState<VehicleTurret>();
+  const shown = turrets.find(({ turret }) => turret === chosen) ?? turrets[0];
+  return (
+    <div className={styles.turrets} data-map-fit-inset>
+      {turrets.length > 1 && (
+        <div className={styles.turretChoice} role="group" aria-label="Turret">
+          {turrets.map(({ turret, label, testId }) => (
+            <button
+              key={turret}
+              type="button"
+              aria-label={label}
+              aria-pressed={turret === shown.turret}
+              data-testid={`show-${testId}`}
+              onClick={() => setChosen(turret)}
+            >
+              {label.replace(' Turret', '')}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown && (
+        <CompactTorsoControl
+          key={shown.turret}
+          unit={unit}
+          turret={shown}
+          options={shown.options}
+          onSetTwist={(facing) => onSetTurret(facing, shown.turret)}
+        />
+      )}
+    </div>
+  );
 }
 
 export function CompactShooting(
@@ -217,17 +255,11 @@ export function CompactShooting(
       />
 
       {turrets ? (
-        <div className={styles.turrets} data-map-fit-inset>
-          {turrets.map((turret) => (
-            <CompactTorsoControl
-              key={turret.turret}
-              unit={unit}
-              turret={turret}
-              options={turret.options}
-              onSetTwist={(facing) => onSetTurret(facing, turret.turret)}
-            />
-          ))}
-        </div>
+        <CompactTurrets
+          unit={unit}
+          turrets={turrets}
+          onSetTurret={onSetTurret}
+        />
       ) : (
         <CompactTorsoControl
           unit={unit}

@@ -13,8 +13,7 @@ import React from 'react';
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-
-import { getArmorStatusColor } from './shared/ArmorFills';
+import { getArmorStatusColor } from '@/utils/armor/armorColors';
 
 export interface IArmorLocationTableRow {
   readonly location: MechLocation;

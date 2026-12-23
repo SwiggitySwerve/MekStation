@@ -1,3 +1,4 @@
+import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
 import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';
@@ -13,11 +14,7 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 
-import type {
-  GetFn,
-  IPlannedMovement,
-  SetFn,
-} from './useGameplayStore.combatFlowTypes';
+import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
 import { useAnimationQueue } from './useAnimationQueue';
 import { InteractivePhase } from './useGameplayStore.helpers';

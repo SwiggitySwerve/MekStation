@@ -687,12 +687,12 @@ describe('F2: applyInteractiveSessionMovement forwards real environmentalConditi
     );
   });
 
-  it('charges night low-light movement penalty (+2 MP/hex) in applyInteractiveSessionMovement matching preview', () => {
+  it('charges moonless low-light movement penalty (+2 MP/hex) in applyInteractiveSessionMovement matching preview', () => {
     const base = createHumanMovementSession({
       walkMP: 4,
       runMP: 6,
     });
-    const night = createEnvironmentalConditions({ light: 'night' });
+    const night = createEnvironmentalConditions({ light: 'moonless' });
     const session = sessionWithEnvironment(base, night);
     const unit = session.currentState.units.p0;
     const n1 = stepNorth(unit.position, 1);
@@ -700,7 +700,7 @@ describe('F2: applyInteractiveSessionMovement forwards real environmentalConditi
     const cap = base.getMovementCapability('p0')!;
     const grid = base.getGrid();
 
-    // 1 clear hex at night costs 1 + 2 = 3 MP; 2 hexes costs 6 MP (> Walk 4).
+    // 1 clear hex on a moonless night costs 1 + 2 = 3 MP; 2 hexes costs 6 MP (> Walk 4).
     const previewN1 = deriveMovementRangeHexForDestination(
       unit,
       MovementType.Walk,
@@ -747,18 +747,14 @@ describe('F2: applyInteractiveSessionMovement forwards real environmentalConditi
     );
   });
 
-  it('scales Jump MP under high gravity and strong wind identically across preview, validateCommittedMovement, and applyInteractiveSessionMovement', () => {
+  it('scales Jump MP under high gravity identically across preview, validateCommittedMovement, and applyInteractiveSessionMovement', () => {
     const base = createHumanMovementSession({
       walkMP: 5,
       runMP: 8,
       jumpMP: 5,
     });
-    // gravity 2.0: scaleJumpDistance(5, 2.0) = Math.round(5 / 2.0) = 3 MP.
-    // strong wind: 5 - 2 = 3 MP.
-    const conditions = [
-      createEnvironmentalConditions({ gravity: 2.0 }),
-      createEnvironmentalConditions({ wind: 'strong' }),
-    ];
+    // 5 jump MP at 1.5 G: 5 / 1.5 rounds to 3.
+    const conditions = [createEnvironmentalConditions({ gravity: 1.5 })];
 
     for (const env of conditions) {
       const session = sessionWithEnvironment(base, env);

@@ -10,11 +10,6 @@ export {
   setPlannedWeaponModeLogic,
   togglePlannedWeaponLogic,
 } from './useGameplayStore.attackPlan';
-export type {
-  IAttackPlan,
-  IPhysicalAttackPlan,
-  IPlannedMovement,
-} from './useGameplayStore.combatFlowTypes';
 export { getAttackPlanFor } from './useGameplayStore.combatFlowSelectors';
 export {
   applyRuntimeMovementStateForSelectedUnitLogic,

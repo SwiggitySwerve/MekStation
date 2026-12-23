@@ -6,11 +6,11 @@
  */
 import React from 'react';
 
+import type { NetworkedMovePreview } from '@/lib/multiplayer/hostedMovementPlan';
+
 import { MOVEMENT_TYPE_LABEL } from '@/components/gameplay/movementTypeLabels';
 import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
 import { MovementType } from '@/types/gameplay';
-
-import type { NetworkedMovePreview } from './NetworkedGameSurface.movementPlan';
 
 const signed = (n: number): string => (n > 0 ? '+' + n : String(n));
 

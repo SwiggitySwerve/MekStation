@@ -15,7 +15,6 @@ import { Money } from '@/types/campaign/Money';
 
 import {
   generateFollowupContract,
-  generateContractsWithStanding,
   generateContracts,
   generateAtBContracts,
   calculateAtBBasePayment,
@@ -264,58 +263,7 @@ describe('Contract Market Enhancements', () => {
     });
   });
 
-  describe('generateContractsWithStanding', () => {
-    it('should generate the requested number of contracts', () => {
-      const campaign = createMockCampaign();
-      const contracts = generateContractsWithStanding(
-        campaign,
-        3,
-        createSeededRandom(42),
-      );
-      expect(contracts).toHaveLength(3);
-    });
-
-    it('should default to 5 contracts', () => {
-      const campaign = createMockCampaign();
-      const contracts = generateContractsWithStanding(
-        campaign,
-        undefined,
-        createSeededRandom(42),
-      );
-      expect(contracts).toHaveLength(5);
-    });
-
-    it('should generate contracts with AtB types', () => {
-      const campaign = createMockCampaign();
-      const contracts = generateContractsWithStanding(
-        campaign,
-        5,
-        createSeededRandom(42),
-      );
-      contracts.forEach((c) => {
-        expect(c.atbContractType).toBeDefined();
-        expect(Object.values(AtBContractType)).toContain(c.atbContractType);
-      });
-    });
-
-    it('should generate contracts with valid structure', () => {
-      const campaign = createMockCampaign();
-      const contracts = generateContractsWithStanding(
-        campaign,
-        3,
-        createSeededRandom(99),
-      );
-      contracts.forEach((c) => {
-        expect(c.type).toBe('contract');
-        expect(c.status).toBe(MissionStatus.PENDING);
-        expect(typeof c.employerId).toBe('string');
-        expect(typeof c.targetId).toBe('string');
-        expect(c.employerId).not.toBe(c.targetId);
-        expect(c.paymentTerms).toBeDefined();
-        expect(c.paymentTerms.basePayment.amount).toBeGreaterThan(0);
-      });
-    });
-
+  describe('AtB base pay', () => {
     it('calculates positive deterministic base pay for all 19 AtB contract types', () => {
       const contractTypes = Object.values(AtBContractType);
       expect(contractTypes).toHaveLength(19);
@@ -344,46 +292,6 @@ describe('Contract Market Enhancements', () => {
       contracts.forEach((contract) => {
         expect(contract.paymentTerms.basePayment.amount).toBeGreaterThan(0);
       });
-    });
-
-    it('should apply standing modifiers (stubs return neutral values)', () => {
-      const campaign = createMockCampaign();
-      const rng1 = createSeededRandom(42);
-      const rng2 = createSeededRandom(42);
-
-      const withStanding = generateContractsWithStanding(campaign, 3, rng1);
-      const withoutStanding = generateAtBContracts(campaign, 3, 0, 0, rng2);
-
-      // With neutral stubs (multiplier=1.0, mod=0), results should match
-      for (let i = 0; i < 3; i++) {
-        expect(withStanding[i].paymentTerms.basePayment.amount).toBeCloseTo(
-          withoutStanding[i].paymentTerms.basePayment.amount,
-          0,
-        );
-      }
-    });
-
-    it('should produce deterministic results with seeded random', () => {
-      const campaign = createMockCampaign();
-      const contracts1 = generateContractsWithStanding(
-        campaign,
-        3,
-        createSeededRandom(77),
-      );
-      const contracts2 = generateContractsWithStanding(
-        campaign,
-        3,
-        createSeededRandom(77),
-      );
-
-      for (let i = 0; i < 3; i++) {
-        expect(contracts1[i].employerId).toBe(contracts2[i].employerId);
-        expect(contracts1[i].targetId).toBe(contracts2[i].targetId);
-        expect(contracts1[i].systemId).toBe(contracts2[i].systemId);
-        expect(contracts1[i].atbContractType).toBe(
-          contracts2[i].atbContractType,
-        );
-      }
     });
   });
 

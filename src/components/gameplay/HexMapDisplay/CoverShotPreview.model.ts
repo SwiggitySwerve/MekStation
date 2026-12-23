@@ -14,7 +14,11 @@ import type {
   IToHitModifier,
 } from '@/types/gameplay';
 
-import { readShotCover, ShotCoverKind } from '../shotCover';
+import {
+  readShotCover,
+  ShotCoverKind,
+} from '@/lib/battle-session/planning/shotCover';
+
 import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
 
 export type CoverShotCoverKind = 'partial' | 'hull-down' | 'partial+hull-down';

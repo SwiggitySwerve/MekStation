@@ -163,7 +163,7 @@ describe('physicalAttacks', () => {
       expect(result.modifiers).toEqual(
         expect.arrayContaining([
           {
-            name: 'hatchet modifier',
+            name: 'Hatchet modifier',
             value: -1,
             source: 'weapon',
           },

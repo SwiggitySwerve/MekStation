@@ -107,7 +107,7 @@ export interface IResolveDamageResult {
    * this damage application. Kept outside `IDamageResult.pilotDamage` so
    * legacy head-hit consumers do not conflate the two pilot-wound sources.
    */
-  neuralFeedbackPilotDamage?: IPilotDamageResult;
+  neuralFeedbackPilotDamage?: readonly IPilotDamageResult[];
   /** Enhanced imaging's wound from the same hit, taken after VDNI's. */
   eiFeedbackPilotDamage?: IPilotDamageResult;
   /**

@@ -17,17 +17,6 @@ import {
   checkSkillAwards,
   checkRankAwards,
   checkInjuryAwards,
-  checkContractAwards,
-  checkFactionHunterAwards,
-  checkTheatreOfWarAwards,
-  checkTrainingAwards,
-  checkScenarioKillAwards,
-  checkMiscAwards,
-  checkCombatAwards,
-  checkSurvivalAwards,
-  checkServiceAwards,
-  checkCampaignAwards,
-  checkSpecialAwards,
   checkAwardsForCategory,
   ICheckerContext,
 } from '../categoryCheckers';
@@ -214,7 +203,10 @@ describe('categoryCheckers', () => {
     it('grants award when years of service >= threshold', () => {
       const entry = makeEntry({ hireDate: new Date('3020-01-01') });
       const pilot = makePilot();
-      const context: ICheckerContext = { currentDate: '3025-06-15' };
+      const context: ICheckerContext = {
+        currentDate: '3025-06-15',
+        battles: [],
+      };
       const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
 
       const result = checkTimeAwards(entry, pilot, awards, context);
@@ -225,7 +217,10 @@ describe('categoryCheckers', () => {
     it('does not grant award when service < threshold', () => {
       const entry = makeEntry({ hireDate: new Date('3024-01-01') });
       const pilot = makePilot();
-      const context: ICheckerContext = { currentDate: '3025-06-15' };
+      const context: ICheckerContext = {
+        currentDate: '3025-06-15',
+        battles: [],
+      };
       const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
 
       const result = checkTimeAwards(entry, pilot, awards, context);
@@ -236,7 +231,10 @@ describe('categoryCheckers', () => {
     it('calculates years correctly with fractional years', () => {
       const entry = makeEntry({ hireDate: new Date('3020-01-01') });
       const pilot = makePilot();
-      const context: ICheckerContext = { currentDate: '3025-06-15' };
+      const context: ICheckerContext = {
+        currentDate: '3025-06-15',
+        battles: [],
+      };
       const awards = [
         createMockAward(AutoAwardCategory.TIME, 5, 'years'),
         createMockAward(AutoAwardCategory.TIME, 6, 'years'),
@@ -250,7 +248,10 @@ describe('categoryCheckers', () => {
     it('handles hire date as Date object', () => {
       const entry = makeEntry({ hireDate: new Date('3020-01-01') });
       const pilot = makePilot();
-      const context: ICheckerContext = { currentDate: '3025-06-15' };
+      const context: ICheckerContext = {
+        currentDate: '3025-06-15',
+        battles: [],
+      };
       const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
 
       const result = checkTimeAwards(entry, pilot, awards, context);
@@ -260,7 +261,10 @@ describe('categoryCheckers', () => {
 
     it('returns empty when pilot is null (NPC SKIP)', () => {
       const entry = makeEntry({ hireDate: new Date('3000-01-01') });
-      const context: ICheckerContext = { currentDate: '3025-06-15' };
+      const context: ICheckerContext = {
+        currentDate: '3025-06-15',
+        battles: [],
+      };
       const awards = [createMockAward(AutoAwardCategory.TIME, 1, 'years')];
 
       expect(checkTimeAwards(entry, null, awards, context)).toHaveLength(0);
@@ -658,76 +662,15 @@ describe('categoryCheckers', () => {
     });
   });
 
-  describe('stubbed categories', () => {
-    const entry = makeEntry();
-    const pilot = makePilot();
-    const awards = [createMockAward(AutoAwardCategory.CONTRACT, 1, 'test')];
-
-    it('checkContractAwards returns empty array', () => {
-      expect(checkContractAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkFactionHunterAwards returns empty array', () => {
-      expect(checkFactionHunterAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkTheatreOfWarAwards returns empty array', () => {
-      expect(checkTheatreOfWarAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkTrainingAwards returns empty array', () => {
-      expect(checkTrainingAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkScenarioKillAwards returns empty array', () => {
-      expect(checkScenarioKillAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkMiscAwards returns empty array', () => {
-      expect(checkMiscAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkCombatAwards returns empty array', () => {
-      expect(checkCombatAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkSurvivalAwards returns empty array', () => {
-      expect(checkSurvivalAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkServiceAwards returns empty array', () => {
-      expect(checkServiceAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkCampaignAwards returns empty array', () => {
-      expect(checkCampaignAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('checkSpecialAwards returns empty array', () => {
-      expect(checkSpecialAwards(entry, pilot, awards)).toEqual([]);
-    });
-
-    it('all stubs return empty when pilot is null (NPC SKIP)', () => {
-      expect(checkContractAwards(entry, null, awards)).toEqual([]);
-      expect(checkFactionHunterAwards(entry, null, awards)).toEqual([]);
-      expect(checkTheatreOfWarAwards(entry, null, awards)).toEqual([]);
-      expect(checkTrainingAwards(entry, null, awards)).toEqual([]);
-      expect(checkScenarioKillAwards(entry, null, awards)).toEqual([]);
-      expect(checkMiscAwards(entry, null, awards)).toEqual([]);
-      expect(checkCombatAwards(entry, null, awards)).toEqual([]);
-      expect(checkSurvivalAwards(entry, null, awards)).toEqual([]);
-      expect(checkServiceAwards(entry, null, awards)).toEqual([]);
-      expect(checkCampaignAwards(entry, null, awards)).toEqual([]);
-      expect(checkSpecialAwards(entry, null, awards)).toEqual([]);
-    });
-  });
-
   describe('checkAwardsForCategory dispatcher', () => {
     it('routes KILL category to checkKillAwards', () => {
       const entry = makeEntry({ campaignKills: 10 });
       const pilot = makePilot();
       const awards = [createMockAward(AutoAwardCategory.KILL, 5, 'kills')];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
+      const context: ICheckerContext = {
+        currentDate: '3025-01-01',
+        battles: [],
+      };
 
       const result = checkAwardsForCategory(
         AutoAwardCategory.KILL,
@@ -746,7 +689,10 @@ describe('categoryCheckers', () => {
       const awards = [
         createMockAward(AutoAwardCategory.SCENARIO, 10, 'missions'),
       ];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
+      const context: ICheckerContext = {
+        currentDate: '3025-01-01',
+        battles: [],
+      };
 
       const result = checkAwardsForCategory(
         AutoAwardCategory.SCENARIO,
@@ -763,7 +709,10 @@ describe('categoryCheckers', () => {
       const entry = makeEntry({ hireDate: new Date('3020-01-01') });
       const pilot = makePilot();
       const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
-      const context: ICheckerContext = { currentDate: '3025-06-15' };
+      const context: ICheckerContext = {
+        currentDate: '3025-06-15',
+        battles: [],
+      };
 
       const result = checkAwardsForCategory(
         AutoAwardCategory.TIME,
@@ -782,7 +731,10 @@ describe('categoryCheckers', () => {
       const awards = [
         createMockAward(AutoAwardCategory.SKILL, 4, 'skill_level'),
       ];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
+      const context: ICheckerContext = {
+        currentDate: '3025-01-01',
+        battles: [],
+      };
 
       const result = checkAwardsForCategory(
         AutoAwardCategory.SKILL,
@@ -809,7 +761,10 @@ describe('categoryCheckers', () => {
           },
         }),
       ];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
+      const context: ICheckerContext = {
+        currentDate: '3025-01-01',
+        battles: [],
+      };
 
       const result = checkAwardsForCategory(
         AutoAwardCategory.RANK,
@@ -838,7 +793,10 @@ describe('categoryCheckers', () => {
       });
       const pilot = makePilot();
       const awards = [createMockAward(AutoAwardCategory.INJURY, 1, 'injuries')];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
+      const context: ICheckerContext = {
+        currentDate: '3025-01-01',
+        battles: [],
+      };
 
       const result = checkAwardsForCategory(
         AutoAwardCategory.INJURY,
@@ -851,109 +809,14 @@ describe('categoryCheckers', () => {
       expect(result).toHaveLength(1);
     });
 
-    it('routes stubbed categories to their respective functions', () => {
-      const entry = makeEntry();
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.CONTRACT, 1, 'test')];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
-
+    it('gives nothing for a category a saved config names but no longer exists', () => {
       expect(
         checkAwardsForCategory(
-          AutoAwardCategory.CONTRACT,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.FACTION_HUNTER,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.THEATRE_OF_WAR,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.TRAINING,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.SCENARIO_KILL,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.MISC,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.COMBAT,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.SURVIVAL,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.SERVICE,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.CAMPAIGN,
-          entry,
-          pilot,
-          awards,
-          context,
-        ),
-      ).toEqual([]);
-      expect(
-        checkAwardsForCategory(
-          AutoAwardCategory.SPECIAL,
-          entry,
-          pilot,
-          awards,
-          context,
+          'training' as AutoAwardCategory,
+          makeEntry(),
+          makePilot(),
+          [createMockAward(AutoAwardCategory.KILL, 1, 'kills')],
+          { currentDate: '3025-01-01', battles: [] },
         ),
       ).toEqual([]);
     });
@@ -965,7 +828,10 @@ describe('categoryCheckers', () => {
         rankIndex: 10,
       });
       const awards = [createMockAward(AutoAwardCategory.KILL, 1, 'kills')];
-      const context: ICheckerContext = { currentDate: '3025-01-01' };
+      const context: ICheckerContext = {
+        currentDate: '3025-01-01',
+        battles: [],
+      };
 
       for (const category of Object.values(AutoAwardCategory)) {
         expect(

@@ -19,7 +19,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import postMatches from '@/pages/api/matches';
+import matchesHandler from '@/pages/api/matches';
 import getMatchesById from '@/pages/api/matches/[id]';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameSide } from '@/types/gameplay';
@@ -124,7 +124,7 @@ describe('POST /api/matches', () => {
   it('persists a versioned report and returns 201 with matchId', async () => {
     const report = makeReport({ matchId: 'm-create-ok' });
     const { req, res, result } = mockReqRes({ method: 'POST', body: report });
-    await postMatches(req, res);
+    await matchesHandler(req, res);
     expect(result.statusCode).toBe(201);
     expect(result.body).toEqual({ matchId: 'm-create-ok' });
   });
@@ -136,7 +136,7 @@ describe('POST /api/matches', () => {
     const report = makeReport({ matchId: 'm-bad-no-version' });
     delete (report as any).version;
     const { req, res, result } = mockReqRes({ method: 'POST', body: report });
-    await postMatches(req, res);
+    await matchesHandler(req, res);
     expect(result.statusCode).toBe(400);
     expect(result.body).toEqual({ error: 'unversioned report' });
   });
@@ -145,18 +145,48 @@ describe('POST /api/matches', () => {
     const report = makeReport({ matchId: 'm-bad-version' });
     (report as any).version = 99;
     const { req, res, result } = mockReqRes({ method: 'POST', body: report });
-    await postMatches(req, res);
+    await matchesHandler(req, res);
     expect(result.statusCode).toBe(400);
     expect(result.body).toEqual({
       error: `unsupported report version 99, this build supports ${POST_BATTLE_REPORT_VERSION}`,
     });
   });
 
-  it('rejects non-POST methods with 405', async () => {
-    const { req, res, result } = mockReqRes({ method: 'GET' });
-    await postMatches(req, res);
+  it('rejects methods other than GET and POST with 405', async () => {
+    const { req, res, result } = mockReqRes({ method: 'PUT' });
+    await matchesHandler(req, res);
     expect(result.statusCode).toBe(405);
-    expect(result.headers.Allow).toBe('POST');
+    expect(result.headers.Allow).toBe('GET, POST');
+  });
+});
+
+describe('GET /api/matches', () => {
+  it('returns at most 50 summaries, newest first, without payloads', async () => {
+    const db = getSQLiteService().getDatabase();
+    db.prepare('DELETE FROM match_logs').run();
+    const insert = db.prepare(
+      `INSERT INTO match_logs
+         (id, version, winner, reason, turn_count, payload, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (let i = 1; i <= 51; i += 1) {
+      insert.run(`m-list-${i}`, 1, 'player', 'destruction', i, '{}', i);
+    }
+
+    const { req, res, result } = mockReqRes({ method: 'GET' });
+    await matchesHandler(req, res);
+
+    expect(result.statusCode).toBe(200);
+    const { matches } = result.body as { matches: unknown[] };
+    expect(matches).toHaveLength(50);
+    expect(matches[0]).toEqual({
+      id: 'm-list-51',
+      version: 1,
+      winner: 'player',
+      reason: 'destruction',
+      turnCount: 51,
+      createdAt: 51,
+    });
   });
 });
 
@@ -165,7 +195,7 @@ describe('GET /api/matches/[id]', () => {
     // Spec scenario: "Reload reads persisted report".
     const report = makeReport({ matchId: 'm-roundtrip', turnCount: 7 });
     const post = mockReqRes({ method: 'POST', body: report });
-    await postMatches(post.req, post.res);
+    await matchesHandler(post.req, post.res);
     expect(post.result.statusCode).toBe(201);
 
     const get = mockReqRes({

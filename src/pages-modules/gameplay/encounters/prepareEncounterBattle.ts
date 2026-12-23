@@ -1,3 +1,4 @@
+import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 /**
  * Inputs shared by an actual launch and its Quick Resolve forecast. Only
  * launch may attach campaign identifiers, commit or publish the result.
@@ -19,13 +20,15 @@ import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 
-import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
-
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 
 export type EncounterBattleConfig = Pick<
   IGameConfig,
-  'mapRadius' | 'turnLimit' | 'victoryConditions' | 'optionalRules'
+  | 'mapRadius'
+  | 'turnLimit'
+  | 'victoryConditions'
+  | 'optionalRules'
+  | 'environmentalConditions'
 >;
 
 interface IEncounterBattleInput {
@@ -107,6 +110,7 @@ export async function prepareEncounterBattle({
       optionalRules:
         gameConfig?.optionalRules &&
         Object.freeze([...gameConfig.optionalRules]),
+      environmentalConditions: gameConfig?.environmentalConditions,
       grid: createGridFromTerrainPreset(mapRadius, mapConfig?.terrain),
     },
   };

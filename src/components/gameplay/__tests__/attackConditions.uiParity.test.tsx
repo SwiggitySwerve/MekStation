@@ -8,7 +8,7 @@
  * - `GameplayLayout.tacticalProjection` (`buildGameplayTacticalProjectionFrame`)
  * - `GameplayLayout.commandPreview` (`buildCommandPreviewInputs`)
  * - `HexMapDisplay` (local fallback + `LineOfSightOverlay` hover)
- * - `CombatPlanningPanel.model` (`combatProjectionForAttackTarget`, `forecastOptionsForAttackPlan`)
+ * - `combatPlan` (`combatProjectionForAttackTarget`, `forecastOptionsForAttackPlan`)
  * - `AttackIntentComposer` (primary, secondary, C3 PLAYTEST_3, indirect, F3 cover/category, no-grid)
  * - `GameplayLayout` live render wiring
  *
@@ -29,8 +29,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type { IWeapon } from '@/simulation/ai/types';
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
 import type {
   IAttackDeclaredPayload,
   IAttackIntentState,
@@ -46,6 +46,10 @@ import type {
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
+import {
+  combatProjectionForAttackTarget,
+  forecastOptionsForAttackPlan,
+} from '@/lib/battle-session/planning/combatPlan';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
@@ -70,13 +74,10 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
+import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer/AttackIntentComposer.model';
-import {
-  combatProjectionForAttackTarget,
-  forecastOptionsForAttackPlan,
-} from '../CombatPlanningPanel.model';
 import { GameplayLayout } from '../GameplayLayout';
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
@@ -84,7 +85,6 @@ import {
   buildGameplayTokenProjection,
   buildGameplayVisibilityState,
 } from '../GameplayLayout.tokens';
-import { buildUnitInfoLookup } from '../GameplayLayout.viewModel';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   areLineOfSightOverlayPropsEqual,
@@ -632,7 +632,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
     });
   });
 
-  describe('PLAYTEST_3 C3 spotter LOS & environmentalConditions across HexMapDisplay, CombatPlanningPanel.model, commandPreview, tacticalProjection & AttackIntentComposer', () => {
+  describe('PLAYTEST_3 C3 spotter LOS & environmentalConditions across HexMapDisplay, combatPlan, commandPreview, tacticalProjection & AttackIntentComposer', () => {
     it('matches committed PLAYTEST_3 C3 spotter LOS gating across all UI preview consumers', () => {
       // Attacker (0,0) C3 Slave -> Target (6,0) distance 6 (Medium +2 for Medium Laser, clear LOS).
       // Spotter (4,2) C3 Master -> Target (6,0) distance 2 (Short +0), blocked by elev-3 hill at (5,1).
@@ -723,7 +723,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         });
         expect(preview.combatInfo?.toHitNumber).toBe(committed.toHitNumber);
 
-        // 3. CombatPlanningPanel.model
+        // 3. combatPlan
         const panelProjection = combatProjectionForAttackTarget({
           selected: selectedFromSession(session),
           targetUnitId: 't1',
@@ -773,9 +773,9 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       const committedByWeaponId = new Map(
         (committed.weaponAttacks ?? []).map((w) => [w.weaponId, w.toHitNumber]),
       );
-      // Base 4 + Dusk (+1) + Blowing Sand (+1 energy only) / Strong Wind (+2 missile only)
+      // Base 4 + Dusk (+1) + Blowing Sand (+1 energy only) / Strong Wind (+2 missile, +1 ballistic)
       expect(committedByWeaponId.get(MEDIUM_LASER.id)).toBe(6);
-      expect(committedByWeaponId.get(AC_5.id)).toBe(5);
+      expect(committedByWeaponId.get(AC_5.id)).toBe(6);
       expect(committedByWeaponId.get(LRM_10.id)).toBe(7);
 
       const tokens = buildTokens(session);
@@ -818,7 +818,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         ),
       );
       expect(envFrameByWeapon.get(MEDIUM_LASER.id)).toBe(6);
-      expect(envFrameByWeapon.get(AC_5.id)).toBe(5);
+      expect(envFrameByWeapon.get(AC_5.id)).toBe(6);
       expect(envFrameByWeapon.get(LRM_10.id)).toBe(7);
 
       // 2. GameplayLayout.commandPreview (fallback without frame)
@@ -842,10 +842,10 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         ]),
       );
       expect(previewByWeapon.get(MEDIUM_LASER.id)).toBe(6);
-      expect(previewByWeapon.get(AC_5.id)).toBe(5);
+      expect(previewByWeapon.get(AC_5.id)).toBe(6);
       expect(previewByWeapon.get(LRM_10.id)).toBe(7);
 
-      // 3. CombatPlanningPanel.model (projection AND forecastOptionsForAttackPlan)
+      // 3. combatPlan (projection AND forecastOptionsForAttackPlan)
       const panelProjection = combatProjectionForAttackTarget({
         selected: selectedFromSession(session),
         targetUnitId: 't1',
@@ -860,7 +860,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         ]),
       );
       expect(panelByWeapon.get(MEDIUM_LASER.id)).toBe(6);
-      expect(panelByWeapon.get(AC_5.id)).toBe(5);
+      expect(panelByWeapon.get(AC_5.id)).toBe(6);
       expect(panelByWeapon.get(LRM_10.id)).toBe(7);
 
       const forecastOpts = forecastOptionsForAttackPlan({
@@ -899,7 +899,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(
         modalRows.find((r) => r.weaponId === MEDIUM_LASER.id)?.finalToHit,
       ).toBe(6);
-      expect(modalRows.find((r) => r.weaponId === AC_5.id)?.finalToHit).toBe(5);
+      expect(modalRows.find((r) => r.weaponId === AC_5.id)?.finalToHit).toBe(6);
       expect(modalRows.find((r) => r.weaponId === LRM_10.id)?.finalToHit).toBe(
         7,
       );
@@ -927,7 +927,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         primaryRows.find((r) => r.weaponId === MEDIUM_LASER.id)?.finalToHit,
       ).toBe(6);
       expect(primaryRows.find((r) => r.weaponId === AC_5.id)?.finalToHit).toBe(
-        5,
+        6,
       );
       expect(
         primaryRows.find((r) => r.weaponId === LRM_10.id)?.finalToHit,
@@ -953,7 +953,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       );
       expect(
         multiTargetRows.find((r) => r.weaponId === AC_5.id)?.finalToHit,
-      ).toBe(5);
+      ).toBe(6);
       // Secondary target t2 in front arc adds +1 to each weapon's per-weapon env TN
       expect(
         multiTargetRows.find((r) => r.weaponId === MEDIUM_LASER.id)?.finalToHit,
@@ -1001,7 +1001,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         committedNoGridByWeapon.get(LRM_10.id),
       );
 
-      // 5. Environmental Specialist SPA (heavy_fog +2 reduced to +1)
+      // 5. Environmental Specialist SPA (heavy_fog +1 reduced to 0)
       const fogEnv = createEnvironmentalConditions({ fog: 'heavy_fog' });
       const envSpecSession = buildWeaponAttackSession({
         optionalRules: [],
@@ -1018,8 +1018,8 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         grid,
         weapons: [MEDIUM_LASER],
       });
-      // Base 4 + Heavy Fog (+2) - Env Specialist (-1) = 5
-      expect(envSpecCommitted.toHitNumber).toBe(5);
+      // Base 4 + Heavy Fog (+1) - Env Specialist (-1) = 4
+      expect(envSpecCommitted.toHitNumber).toBe(4);
       const envSpecPanel = combatProjectionForAttackTarget({
         selected: selectedFromSession(envSpecSession),
         targetUnitId: 't1',

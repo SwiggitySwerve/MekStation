@@ -61,6 +61,7 @@ import {
   type IVTOLCrashCheckPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
+import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
 
 import { humanLocation } from './damageFeedback';
@@ -143,6 +144,7 @@ function flightText(p: IVTOLCrashCheckPayload): string {
 const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   ecm: 'ECM suite on ECM from next turn',
   eccm: 'ECM suite on ECCM from next turn',
+  'ecm-eccm': 'ECM suite on ECM & ECCM from next turn',
   'ecm-off': 'ECM suite off from next turn',
   'shut-down': 'Shut down',
   'start-up': 'Started up',
@@ -165,9 +167,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
     (p, name) =>
-      p.weaponId
-        ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-        : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+      vibrobladeOrderArm(p.weaponId)
+        ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
+        : p.weaponId
+          ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',
@@ -270,7 +274,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
     (p) =>
-      p.operation === 'detonate' && p.hex
+      (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
+      p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : 'Minefield changed',
   ),

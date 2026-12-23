@@ -1,9 +1,12 @@
 /**
- * The one reading of which hand weapons a 'Mech holds, in which arm, and
- * whether they still work: its critical slots, which battle state keeps
- * current. A unit without a slot manifest holds nothing.
+ * The one reading of which hand weapons and industrial tools a 'Mech mounts,
+ * where, and whether they still work: its critical slots, which battle state
+ * keeps current. A unit without a slot manifest holds nothing.
  */
-import type { CriticalSlotManifest } from '../criticalHitResolution';
+import type {
+  CriticalSlotManifest,
+  ICriticalSlotEntry,
+} from '../criticalHitResolution/types';
 
 import {
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
@@ -20,27 +23,129 @@ const ATTACK_TYPE_BY_SLOT_NAME: Readonly<Record<string, PhysicalAttackType>> = {
   retractableblade: 'retractable-blade',
   flail: 'flail',
   wreckingball: 'wrecking-ball',
+  backhoe: 'backhoe',
+  chainsaw: 'chainsaw',
+  dualsaw: 'dual-saw',
+  combine: 'combine',
+  miningdrill: 'mining-drill',
+  heavydutypiledriver: 'pile-driver',
+  rockcutter: 'rock-cutter',
+  spotwelder: 'spot-welder',
+  chainwhip: 'chain-whip',
   // An inactive vibroblade hits, rolls and strengthens as a sword does
-  // (ClubAttackAction.java:132-144, 244-250). Switching it on is not built.
+  // (ClubAttackAction.java:132-144, 244-250).
   smallvibroblade: 'sword',
   mediumvibroblade: 'sword',
   largevibroblade: 'sword',
 };
+
+/**
+ * Industrial tools strike without a hand actuator
+ * (ClubAttackAction.java:362-379).
+ */
+const INDUSTRIAL_TOOLS: ReadonlySet<PhysicalAttackType> = new Set([
+  'backhoe',
+  'chainsaw',
+  'dual-saw',
+  'combine',
+  'mining-drill',
+  'pile-driver',
+  'rock-cutter',
+  'spot-welder',
+]);
+
+export function isIndustrialTool(attackType: PhysicalAttackType): boolean {
+  return INDUSTRIAL_TOOLS.has(attackType);
+}
+
+/** Where a weapon can be, the right arm's first. */
+const MOUNTS = [
+  ['rightArm', 'right_arm'],
+  ['leftArm', 'left_arm'],
+  ['leftTorso', 'left_torso'],
+  ['rightTorso', 'right_torso'],
+  ['centerTorso', 'center_torso'],
+] as const;
+
+export type PhysicalWeaponLocation = (typeof MOUNTS)[number][1];
+
+/** The critical slot location a weapon limb names; none for a leg. */
+export function weaponLocationOfLimb(
+  limb: PhysicalAttackLimb | null | undefined,
+): PhysicalWeaponLocation | undefined {
+  return MOUNTS.find(([candidate]) => candidate === limb)?.[1];
+}
+
+export function isTorsoLimb(
+  limb: PhysicalAttackLimb | null | undefined,
+): boolean {
+  return (
+    limb === 'leftTorso' || limb === 'rightTorso' || limb === 'centerTorso'
+  );
+}
 
 export interface ICarriedPhysicalWeapon {
   readonly attackType: PhysicalAttackType;
   readonly limb: PhysicalAttackLimb;
   /** Any of its slots destroyed, breached or gone (ClubAttackAction.java:470). */
   readonly damaged: boolean;
+  /** A torso mount that faces backwards (ClubAttackAction.java:498-501). */
+  readonly rear: boolean;
 }
 
-function attackTypeOfSlot(name: string): PhysicalAttackType | undefined {
-  const key = name
+function slotKey(name: string): string {
+  return name
     .toLowerCase()
     .replace(/\([^)]*\)/g, '')
     .replace(/[^a-z]/g, '')
     .replace(/^(is|clan|cl)/, '');
-  return ATTACK_TYPE_BY_SLOT_NAME[key];
+}
+
+function slotBroken(slot: ICriticalSlotEntry): boolean {
+  return slot.destroyed || slot.missing === true || slot.breached === true;
+}
+
+/** Active damage and heat of each vibroblade size, by slot name. */
+const VIBROBLADES: Readonly<
+  Record<string, { readonly damage: number; readonly heat: number }>
+> = {
+  // ClubAttackAction.java:133-140, MekWithArms.java:258-265.
+  smallvibroblade: { damage: 7, heat: 3 },
+  mediumvibroblade: { damage: 10, heat: 5 },
+  largevibroblade: { damage: 14, heat: 7 },
+};
+
+/** The vibroblade in an arm, if it still works. */
+export function vibrobladeIn(
+  manifest: CriticalSlotManifest | undefined,
+  location: string | undefined,
+):
+  | { readonly damage: number; readonly heat: number; readonly active: boolean }
+  | undefined {
+  const slots = (manifest?.[location ?? ''] ?? []).filter(
+    (slot) => VIBROBLADES[slotKey(slot.componentName)],
+  );
+  if (slots.length === 0 || slots.some(slotBroken)) return undefined;
+  return {
+    ...VIBROBLADES[slotKey(slots[0].componentName)],
+    active: slots[0].vibrobladeActive === true,
+  };
+}
+
+/** The manifest with the vibroblade of one arm switched. */
+export function withVibrobladeSwitched(
+  manifest: CriticalSlotManifest,
+  location: string,
+  on: boolean,
+): CriticalSlotManifest {
+  return {
+    ...manifest,
+    [location]: (manifest[location] ?? []).map((slot) =>
+      VIBROBLADES[slotKey(slot.componentName)]
+        ? { ...slot, vibrobladeActive: on }
+        : slot,
+    ),
+  };
 }
 
 export function isPhysicalWeaponAttack(
@@ -51,36 +156,38 @@ export function isPhysicalWeaponAttack(
   ).includes(attackType);
 }
 
-/** Every hand weapon in the arms, the right arm's first. */
+/** Every weapon in the arms and every torso tool, the right arm's first. */
 export function carriedPhysicalWeapons(
   manifest: CriticalSlotManifest | undefined,
 ): readonly ICarriedPhysicalWeapon[] {
-  const arms = [
-    ['rightArm', manifest?.right_arm],
-    ['leftArm', manifest?.left_arm],
-  ] as const;
-  return arms.flatMap(([limb, slots = []]) => {
-    const damaged = new Map<PhysicalAttackType, boolean>();
-    for (const slot of slots) {
-      const attackType = attackTypeOfSlot(slot.componentName);
+  return MOUNTS.flatMap(([limb, location]) => {
+    const found = new Map<PhysicalAttackType, ICarriedPhysicalWeapon>();
+    for (const slot of manifest?.[location] ?? []) {
+      const attackType =
+        slot.vibrobladeActive === true
+          ? 'vibroblade'
+          : ATTACK_TYPE_BY_SLOT_NAME[slotKey(slot.componentName)];
       if (!attackType) continue;
-      damaged.set(
+      // Only tools and wrecking balls strike from a torso.
+      if (
+        isTorsoLimb(limb) &&
+        !isIndustrialTool(attackType) &&
+        attackType !== 'wrecking-ball'
+      ) {
+        continue;
+      }
+      found.set(attackType, {
         attackType,
-        damaged.get(attackType) === true ||
-          slot.destroyed ||
-          slot.missing === true ||
-          slot.breached === true,
-      );
+        limb,
+        damaged: found.get(attackType)?.damaged === true || slotBroken(slot),
+        rear: /\(r\)/i.test(slot.componentName),
+      });
     }
-    return Array.from(damaged, ([attackType, isDamaged]) => ({
-      attackType,
-      limb,
-      damaged: isDamaged,
-    }));
+    return Array.from(found.values());
   });
 }
 
-/** The arm an order that names none swings with: a working one if it can. */
+/** The mount an order that names none swings with: a working one if it can. */
 export function carriedWeaponLimb(
   manifest: CriticalSlotManifest | undefined,
   attackType: PhysicalAttackType,

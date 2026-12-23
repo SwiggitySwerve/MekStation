@@ -7,7 +7,8 @@
  * `designation` carries the choice the picker confirmed (Weapon Specialist,
  * Range Master and so on).
  *
- * Flaws, origin-only SPAs and removal are for a pilot still being created.
+ * Flaws, origin-only SPAs, SPAs without an XP price and removal are for a
+ * pilot still being created.
  * The repository decides that from the stored records
  * (PilotRepository.isInCreation); the body has no say in it.
  */

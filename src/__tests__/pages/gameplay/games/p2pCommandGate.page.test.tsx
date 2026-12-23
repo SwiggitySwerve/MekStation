@@ -55,16 +55,13 @@ jest.mock('@/hooks/gameplay', () => ({
 
 // The lifecycle hook redirects/loads sessions and mounts the peer
 // detector; neither is what these rows are about.
-jest.mock(
-  '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle',
-  () => ({
-    resolveGameSessionRouteId: jest.fn(() => mockRoute.id),
-    useGameSessionLifecycle: jest.fn(),
-  }),
-);
+jest.mock('@/pages-modules/gameplay/games/GameSessionPage.lifecycle', () => ({
+  resolveGameSessionRouteId: jest.fn(() => mockRoute.id),
+  useGameSessionLifecycle: jest.fn(),
+}));
 
 jest.mock(
-  '@/components/gameplay/pages/gameSession/GameSessionPage.movement',
+  '@/components/gameplay/battleMovement/useGameMovementPlanning',
   () => ({
     useGameMovementPlanning: () => ({
       isPlayerControlled: false,

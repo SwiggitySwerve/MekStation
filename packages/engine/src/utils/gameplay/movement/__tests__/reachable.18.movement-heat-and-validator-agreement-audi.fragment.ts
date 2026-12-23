@@ -152,7 +152,7 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
 
     expect(blockedWalk).toMatchObject({
       reachable: false,
-      mpCost: 3,
+      mpCost: 2,
       movementInvalidReason: 'InsufficientMP',
     });
     expect(allowedNightwalkerWalk).toMatchObject({

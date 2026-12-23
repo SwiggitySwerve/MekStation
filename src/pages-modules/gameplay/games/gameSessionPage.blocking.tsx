@@ -2,12 +2,12 @@ import React from 'react';
 
 import type { useGameplayStore } from '@/stores/useGameplayStore';
 
-import { shouldBlockForSpectatorRecovery } from '@/components/gameplay/pages/gameSession/GameSessionPage.spectator';
+import { SpectatorView } from '@/components/gameplay/SpectatorView';
+import { shouldBlockForSpectatorRecovery } from '@/pages-modules/gameplay/games/GameSessionPage.spectator';
 import {
   GameError,
   GameLoading,
-} from '@/components/gameplay/pages/GameSessionPage.states';
-import { SpectatorView } from '@/components/gameplay/SpectatorView';
+} from '@/pages-modules/gameplay/games/GameSessionPage.states';
 
 import {
   completedInteractiveElement,

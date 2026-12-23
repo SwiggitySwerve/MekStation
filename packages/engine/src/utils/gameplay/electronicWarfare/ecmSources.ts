@@ -5,7 +5,7 @@ import { ECM_RADIUS } from './constants';
 import { IECMSuite, IElectronicWarfareState } from './types';
 
 /** Whether `position` lies within the suite's own reach. */
-function reaches(ecm: IECMSuite, position: IHexCoordinate): boolean {
+export function reaches(ecm: IECMSuite, position: IHexCoordinate): boolean {
   return hexDistance(position, ecm.position) <= (ecm.range ?? ECM_RADIUS);
 }
 

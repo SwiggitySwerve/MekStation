@@ -21,10 +21,11 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 
+import { deriveTargetArcUnderIntent } from '@/lib/battle-session/planning/attackIntent.derive';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { deriveTargetArcUnderIntent } from '@/stores/useGameplayStore.attackIntent.derive';
 import {
   GameEventType,
   Facing,
@@ -39,8 +40,6 @@ import {
   type IWeaponStatus,
 } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
-
-import type { IAttackComposerContext } from '../composer.types';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
@@ -281,7 +280,20 @@ describe('AttackIntentComposer', () => {
       side,
       pilotConscious: true,
     });
-    const unit = { ...at(5, GameSide.Player), facing: Facing.North };
+    const unit = {
+      ...at(5, GameSide.Player),
+      facing: Facing.North,
+      ammoState: {
+        lrm: {
+          binId: 'lrm',
+          weaponType: 'mml-9-lrm',
+          location: 'left_torso',
+          remainingRounds: 13,
+          maxRounds: 13,
+          isExplosive: true,
+        },
+      },
+    };
     const session = makeSession();
     session.currentState.units.a1 = unit;
     session.currentState.units.t1 = at(-7, GameSide.Opponent);

@@ -21,7 +21,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { EncounterRepairBanner } from '@/components/gameplay/pages/EncounterDetailPage.repairBanner';
+import { EncounterRepairBanner } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.repairBanner';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 
 // =============================================================================

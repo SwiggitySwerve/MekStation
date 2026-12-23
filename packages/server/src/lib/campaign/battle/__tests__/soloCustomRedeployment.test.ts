@@ -69,6 +69,7 @@ import {
   enrollSeededCompany,
   freshAccess,
   operationSettings,
+  orderRows,
 } from './soloOperationsFixture';
 
 const settings = {
@@ -166,14 +167,16 @@ function takeOrder(
   restartWithLibrary();
   recoverSoloCampaign(access, command);
   const after = soloOperationDesk(access);
-  expect(after.balance).toBe(before.balance - offer.cost);
+  expect(after.balance).toBe(before.balance - offer.cost - offer.upkeep);
   expect(after.currentDate).toBe(offer.endsOn);
   expect(after.repairs).toEqual(
     kind === 'reload'
       ? before.repairs.filter((row) => row.kind !== 'ammo')
       : [],
   );
-  expect(after.transactions).toHaveLength(before.transactions.length + 1);
+  expect(orderRows(after.transactions)).toHaveLength(
+    orderRows(before.transactions).length + 1,
+  );
   expect(after.pilots).toEqual(before.pilots);
   const { journalState } = readSoloSource(soloDatabase(), access);
   if (before.head.kind === 'head') {

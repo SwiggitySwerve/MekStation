@@ -1,22 +1,19 @@
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
+import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import {
   BackToMultiplayerLink,
   LobbyMatchFrame,
   LobbyMatchHeader,
   sessionErrorNotice,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
-import {
-  buildWsUrl,
-  mintToken,
-} from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 
 function SpectatorAuthPrompt({
   password,

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { HEX_COLORS } from '@/constants/hexMap';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
 import {
   MovementType,
   type IHexTerrain,
@@ -23,7 +24,6 @@ import {
 } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { placeThresholdMarks } from '../movementBandMarks';
-import { buildMovementBands } from '../movementBands';
 import { MovementBands } from '../MovementBandsLayer';
 
 const origin = { q: 0, r: 0 };

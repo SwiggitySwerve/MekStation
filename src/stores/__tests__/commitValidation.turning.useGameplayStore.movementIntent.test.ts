@@ -4,7 +4,7 @@ import {
   resetCompositionReducer,
   selectBudgetOptions,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { type ILocomotionLeg } from '@/types/gameplay';
 import { hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import {

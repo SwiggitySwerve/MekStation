@@ -1,14 +1,14 @@
 import React from 'react';
 
-import type { LocationContentProps } from './LocationTypes';
-
 import {
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
   lightenColor,
   SELECTED_COLOR,
-} from './ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { LocationContentProps } from './LocationTypes';
 
 export function MegaMekLocationContent({
   pos,

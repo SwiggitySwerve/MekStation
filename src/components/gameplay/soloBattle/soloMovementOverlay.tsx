@@ -14,12 +14,12 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
-import { GameSide, MovementType } from '@/types/gameplay';
-
 import {
   buildMovementBands,
   type IMovementBandCell,
-} from '../turnSequence/movementBands';
+} from '@/lib/battle-session/planning/movementBands';
+import { GameSide, MovementType } from '@/types/gameplay';
+
 import { MovementBands } from '../turnSequence/MovementBandsLayer';
 import { visibleMovementTraces } from '../turnSequence/movementTraceModel';
 import { MovementTraces } from '../turnSequence/MovementTraces';

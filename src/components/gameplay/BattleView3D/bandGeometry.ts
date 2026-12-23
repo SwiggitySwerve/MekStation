@@ -15,15 +15,15 @@
  *   edges of one cell meet without overlapping.
  */
 
+import type {
+  IMovementBandCell,
+  IMovementBandEdge,
+} from '@/lib/battle-session/planning/movementBands';
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import type {
-  IMovementBandCell,
-  IMovementBandEdge,
-} from '../turnSequence/movementBands';
 import type { IBoard3D, IBoardHex3D } from './battleView3d.model';
 
 import { hexToWorld } from './battleView3d.model';

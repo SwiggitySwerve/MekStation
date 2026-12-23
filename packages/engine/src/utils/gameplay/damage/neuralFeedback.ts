@@ -24,17 +24,19 @@ function tookInternalStructureDamage(
   return locationDamages.some((locDamage) => locDamage.structureDamage > 0);
 }
 
-function resolvedCriticalSlotHit(
-  criticalEvents: readonly CriticalHitEvent[],
-): boolean {
-  return criticalEvents.some((event) => event.type === 'critical_hit_resolved');
+function criticalSlotHits(criticalEvents: readonly CriticalHitEvent[]): number {
+  return criticalEvents.filter(({ type }) => type === 'critical_hit_resolved')
+    .length;
 }
 
 /**
  * The pilot wounds an implant passes on from one hit, and the unit afterwards.
- * VDNI rolls first: structure damage, or a critical slot for the buffered kind,
- * wounds on 8+ (MegaMek 48fcb2f64 TWDamageManager.java:424-445). Enhanced
- * imaging then rolls for structure damage and wounds under 7
+ * VDNI rolls first and wounds on 8+: the plain kind for structure damage
+ * (MegaMek 48fcb2f64 TWDamageManager.java:424-445), the buffered kind once for
+ * each critical slot hit among `criticalEvents` (TWGameManager.java:20830-20855).
+ * A caller that rolls criticals itself passes them with no `locationDamages`,
+ * so only the buffered kind can roll. Enhanced imaging rolls for structure
+ * damage and wounds under 7
  * (TWDamageManager.java:447-449,521-558). A pain shunt stops both, and a pilot
  * with neither implant draws no die.
  */
@@ -45,7 +47,8 @@ export function resolveNeuralFeedback(options: {
   readonly roller?: D6Roller;
 }): {
   readonly state: IUnitDamageState;
-  readonly vdni?: IPilotDamageResult;
+  /** One for each roll that wounded. */
+  readonly vdni: readonly IPilotDamageResult[];
   readonly ei?: IPilotDamageResult;
 } {
   const { criticalEvents, locationDamages, roller } = options;
@@ -54,7 +57,7 @@ export function resolveNeuralFeedback(options: {
     hasPilotAbility(state, ARTIFICIAL_PAIN_SHUNT_PILOT_ABILITY_ID) ||
     state.neuralInterfaceActive === false
   ) {
-    return { state };
+    return { state, vdni: [] };
   }
   const structureHit = tookInternalStructureDamage(locationDamages);
   const rollFeedback = (wounds: (total: number) => boolean) => {
@@ -65,11 +68,15 @@ export function resolveNeuralFeedback(options: {
   };
 
   const vdniRolls = hasPilotAbility(state, BUFFERED_VDNI_PILOT_ABILITY_ID)
-    ? resolvedCriticalSlotHit(criticalEvents)
-    : hasPilotAbility(state, VDNI_PILOT_ABILITY_ID) && structureHit;
-  const vdni = vdniRolls
-    ? rollFeedback((total) => total >= NEURAL_FEEDBACK_TARGET_NUMBER)
-    : undefined;
+    ? criticalSlotHits(criticalEvents)
+    : Number(hasPilotAbility(state, VDNI_PILOT_ABILITY_ID) && structureHit);
+  const vdni: IPilotDamageResult[] = [];
+  for (let roll = 0; roll < vdniRolls; roll++) {
+    const wound = rollFeedback(
+      (total) => total >= NEURAL_FEEDBACK_TARGET_NUMBER,
+    );
+    if (wound) vdni.push(wound);
+  }
   const ei =
     structureHit &&
     hasRepresentedActiveEI(

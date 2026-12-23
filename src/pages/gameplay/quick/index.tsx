@@ -10,11 +10,11 @@ import { useEffect } from 'react';
 import {
   QuickGameSetup,
   QuickGameReview,
-  QuickGamePlay,
   QuickGameResults,
 } from '@/components/quickgame';
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { QuickGamePlay } from '@/pages-modules/gameplay/quick/QuickGamePlay';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { QuickGameStep } from '@/types/quickgame';
 

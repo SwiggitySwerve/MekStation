@@ -1,4 +1,10 @@
 import {
+  normalizedCommandConversionMode,
+  runtimeLamAirMekAutomaticLandingPatch,
+  runtimeConversionActionUnavailableReason,
+  runtimeConversionCommandMetadata,
+} from '@/lib/battle-session/planning/runtimeConversionRules';
+import {
   GamePhase,
   type ITacticalCommand,
   type ITacticalCommandContext,
@@ -6,12 +12,6 @@ import {
 } from '@/types/gameplay';
 
 import { buildRuntimeAltitudeCommands } from './runtimeAltitudeCommands';
-import {
-  normalizedCommandConversionMode,
-  runtimeLamAirMekAutomaticLandingPatch,
-  runtimeConversionActionUnavailableReason,
-  runtimeConversionCommandMetadata,
-} from './runtimeConversionRules';
 import { runtimeStateUnavailableReason } from './runtimeMovementStateAvailability';
 
 export function buildRuntimeMovementStateCommands(

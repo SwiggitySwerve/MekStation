@@ -78,7 +78,7 @@ export function applySoloBattle(
         designs,
         new Date().toISOString(),
       );
-      const { plan, receipt } = settled;
+      const { plan } = settled;
       const credited = pilots.map((pilot) => {
         const record = plan.battleRecords.get(pilot.id);
         if (!record) throw new Error('Missing pilot result');
@@ -97,11 +97,21 @@ export function applySoloBattle(
           roster: settled.updatedRoster,
           pilots: credited,
         });
+      // A held award is never granted again, so the new ids are the grants.
+      const granted = credited.flatMap((pilot) => {
+        const held = new Set(pilot.awards?.map((award) => award.awardId));
+        return (awards?.get(pilot.id) ?? [])
+          .filter((award) => !held.has(award.awardId))
+          .map(({ awardId }) => ({ awardId, personName: pilot.name }));
+      });
+      const receipt = granted.length
+        ? { ...settled.receipt, awards: granted }
+        : settled.receipt;
       for (const pilot of credited) {
-        const granted = awards?.get(pilot.id);
+        const updatedAwards = awards?.get(pilot.id);
         const update = repository.update(pilot.id, {
           battleRecords: pilot.battleRecords,
-          ...(granted && { awards: [...granted] }),
+          ...(updatedAwards && { awards: [...updatedAwards] }),
         });
         if (!update.success)
           throw new Error(update.error ?? 'Failed to credit pilot');

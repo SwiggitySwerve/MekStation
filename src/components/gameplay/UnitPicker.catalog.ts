@@ -2,13 +2,13 @@
  */
 import type { IUnitIndexEntry } from '@/services/core/types';
 
-import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
 import {
   isSkirmishFamily,
   type ISkirmishUnitSelection,
 } from '@/utils/gameplay/preBattleSessionBuilder';
+import { mapWeightClass } from '@/utils/unit/unitClassNames';
 
 import { modelBody } from './miniatureAssets/catalog';
 

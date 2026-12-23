@@ -38,7 +38,6 @@ import {
 } from '@/utils/gameplay/combatProjection.targeting';
 import {
   deriveIndirectFireProjection,
-  deriveIndirectFireUnavailableReason,
   deriveToHitProjection,
 } from '@/utils/gameplay/combatProjection.toHit';
 import { deriveCombatWeaponRangeOptions } from '@/utils/gameplay/combatProjection.weaponOptions';
@@ -220,14 +219,6 @@ function buildCombatRangeHex(
     directLosBlocked: los.state === 'blocked',
     grid,
   });
-  const indirectFireUnavailableReason =
-    los.state === 'blocked' && indirectFire?.available !== true
-      ? deriveIndirectFireUnavailableReason({
-          combatState,
-          targetUnitId: targetState.projectedTargetUnitId,
-          indirectWeapons: availableWeaponState.availableWeapons,
-        })
-      : undefined;
   const attackInvalidState = deriveAttackInvalidState({
     hasTarget:
       targetState.shouldProjectSelectedTarget ||
@@ -255,7 +246,6 @@ function buildCombatRangeHex(
       attackerIsRepresentedVehicle,
     }),
     indirectFirePermitted: indirectFire?.available === true,
-    indirectFireUnavailableReason,
     attackerId: attacker.unitId,
     attackerIsEvading: attackerUnit?.isEvading === true,
     attackerSprintedThisTurn: attackerUnit?.sprintedThisTurn === true,
@@ -393,7 +383,6 @@ function buildCombatRangeHex(
     indirectFireForwardObserver: indirectFire?.forwardObserverApplied,
     indirectFirePenaltyCancelled: indirectFire?.penaltyCancelled,
     indirectFireReason: indirectFire?.reason,
-    indirectFireUnavailableReason,
   };
 }
 

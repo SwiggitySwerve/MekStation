@@ -67,57 +67,6 @@ export interface IXPAwardEvent {
 }
 
 // =============================================================================
-// Aging Milestone
-// =============================================================================
-
-/**
- * Represents an aging milestone with attribute modifiers.
- *
- * Milestones define age brackets and the attribute modifiers that apply
- * when a person enters that bracket. Modifiers are cumulative across milestones.
- *
- * At age 61+, Glass Jaw and Slow Learner traits may be automatically applied
- * (unless the person already has Toughness or Fast Learner respectively).
- *
- * @example
- * const milestone: IAgingMilestone = {
- *   minAge: 61,
- *   maxAge: 70,
- *   label: '61-70',
- *   attributeModifiers: {
- *     STR: -1.0,
- *     BOD: -1.0,
- *     DEX: -1.0,
- *     REF: 0,
- *     INT: 0.5,
- *     WIL: 0,
- *     CHA: -0.5
- *   },
- *   appliesSlowLearner: true,
- *   appliesGlassJaw: true
- * };
- */
-export interface IAgingMilestone {
-  /** Minimum age (inclusive) for this milestone */
-  readonly minAge: number;
-
-  /** Maximum age (inclusive) for this milestone */
-  readonly maxAge: number;
-
-  /** Human-readable label for this age bracket */
-  readonly label: string;
-
-  /** Attribute modifiers (attribute name → modifier value) */
-  readonly attributeModifiers: Record<string, number>;
-
-  /** Whether to apply Slow Learner trait at this milestone (if not already present) */
-  readonly appliesSlowLearner: boolean;
-
-  /** Whether to apply Glass Jaw trait at this milestone (if not already present) */
-  readonly appliesGlassJaw: boolean;
-}
-
-// =============================================================================
 // Special Ability (SPA)
 // =============================================================================
 
@@ -131,7 +80,7 @@ export interface IAgingMilestone {
  * These are optional boolean flags that modify skill costs, aging effects,
  * and other progression mechanics. Traits can be acquired through:
  * - Character creation (origin-only traits)
- * - Aging milestones (Glass Jaw, Slow Learner at age 61+)
+ * - Old age (Slow Learner from 61, Glass Jaw from 71)
  * - SPA acquisition (veterancy roll, purchase)
  *
  * @example
@@ -142,7 +91,6 @@ export interface IAgingMilestone {
  *   techEmpathy: true,
  *   toughness: false,
  *   glassJaw: false,
- *   hasGainedVeterancySPA: false,
  *   vocationalXPTimer: 15
  * };
  */
@@ -165,97 +113,6 @@ export interface IPersonTraits {
   /** Glass Jaw: Reduced consciousness threshold (applied at age 61+ unless has Toughness) */
   readonly glassJaw?: boolean;
 
-  /** Flag indicating person has already gained a veterancy SPA (prevents duplicate rolls) */
-  readonly hasGainedVeterancySPA?: boolean;
-
   /** Days since last vocational training check (used for monthly vocational XP rolls) */
   readonly vocationalXPTimer?: number;
-}
-
-// =============================================================================
-// Progression Delta Types
-// =============================================================================
-
-/**
- * Delta returned by XP award functions.
- *
- * - vault: increment pilot's lifetime XP tracking (null for NPCs)
- * - roster: increment entry.xp and entry.campaignXpEarned (null for NPCs)
- *
- * The caller (PR3) commits these deltas atomically.
- */
-export interface IXpAwardDelta {
-  readonly vault: null;
-  readonly roster: {
-    readonly pilotId: string;
-    /** Amount to add to entry.xp */
-    readonly xpDelta: number;
-    /** Amount to add to entry.campaignXpEarned */
-    readonly campaignXpDelta: number;
-  } | null;
-}
-
-/**
- * Event emitted when aging effects are applied to a person.
- */
-export interface IAgingEvent {
-  /** Event type identifier */
-  readonly type: 'aging';
-
-  /** ID of the pilot affected */
-  readonly personId: string;
-
-  /** Milestone that was entered */
-  readonly milestone: IAgingMilestone;
-
-  /** Age when milestone was entered */
-  readonly age: number;
-}
-
-/**
- * Delta returned by aging functions.
- *
- * - vault: attribute changes to apply to pilot (null if no attributes changed)
- * - roster: trait flags to merge into entry.traits (null if no trait changes)
- * - events: aging events emitted during processing
- */
-export interface IAgingDelta {
-  readonly vault: {
-    readonly pilotId: string;
-    /** Attribute changes to add (attribute name → delta value, e.g. { STR: -1.0 }) */
-    readonly attributeChanges: Record<string, number>;
-  } | null;
-  readonly roster: {
-    readonly pilotId: string;
-    /** Trait flags to merge into entry.traits */
-    readonly traitsDelta: Partial<IPersonTraits>;
-  } | null;
-  readonly events: readonly IAgingEvent[];
-}
-
-/**
- * Delta returned by SPA purchase.
- *
- * - vault: new ability ref to append to pilot.abilities (null for NPCs or failure)
- * - roster: XP delta to apply to entry (null for NPCs or failure)
- * - success: whether the purchase succeeded
- * - reason: failure reason if success is false
- */
-export interface ISpaPurchaseDelta {
-  readonly vault: {
-    readonly pilotId: string;
-    /** New ability reference to append to pilot.abilities */
-    readonly newAbility: {
-      readonly abilityId: string;
-      readonly acquiredDate: string;
-      readonly xpSpent: number;
-    };
-  } | null;
-  readonly roster: {
-    readonly pilotId: string;
-    /** Amount to subtract from entry.xp (negative delta) */
-    readonly xpDelta: number;
-  } | null;
-  readonly success: boolean;
-  readonly reason?: string;
 }

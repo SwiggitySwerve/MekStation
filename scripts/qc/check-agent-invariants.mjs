@@ -127,6 +127,15 @@ function checkAgentDocLinks(root, add) {
   }
 }
 
+/** Pages, their modules and components, without the API route code in them. */
+function isBrowserSurface(relFile) {
+  return (
+    isIn(relFile, 'src/components/') ||
+    isIn(relFile, 'src/pages-modules/') ||
+    (isIn(relFile, 'src/pages/') && !isIn(relFile, 'src/pages/api/'))
+  );
+}
+
 function checkSrcImport(relFile, imp, add) {
   if (APP_ROUTER_IMPORTS.has(imp.specifier)) {
     add(
@@ -148,11 +157,8 @@ function checkSrcImport(relFile, imp, add) {
     );
   }
 
-  const isBrowserSurface =
-    isIn(relFile, 'src/components/') ||
-    (isIn(relFile, 'src/pages/') && !isIn(relFile, 'src/pages/api/'));
   if (
-    isBrowserSurface &&
+    isBrowserSurface(relFile) &&
     !imp.isTypeOnly &&
     isServerRuntimeSpecifier(relFile, imp.specifier)
   ) {
@@ -239,10 +245,10 @@ function checkSrcFile(root, relFile, add) {
     checkSrcImport(relFile, imp, add);
   }
 
-  const isBrowserSurface =
-    isIn(relFile, 'src/components/') ||
-    (isIn(relFile, 'src/pages/') && !isIn(relFile, 'src/pages/api/'));
-  if (isBrowserSurface && !SERVER_DYNAMIC_NODE_FS_ALLOWLIST.has(relFile)) {
+  if (
+    isBrowserSurface(relFile) &&
+    !SERVER_DYNAMIC_NODE_FS_ALLOWLIST.has(relFile)
+  ) {
     for (const dyn of signals.dynamicImports) {
       if (isServerRuntimeSpecifier(relFile, dyn.specifier)) {
         add(

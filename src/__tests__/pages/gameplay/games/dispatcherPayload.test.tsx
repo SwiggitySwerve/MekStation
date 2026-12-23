@@ -66,18 +66,15 @@ jest.mock('@/hooks/gameplay', () => ({
 }));
 
 // The lifecycle hook redirects/loads sessions — irrelevant here.
-jest.mock(
-  '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle',
-  () => ({
-    resolveGameSessionRouteId: jest.fn(() => 'demo-game-001'),
-    useGameSessionLifecycle: jest.fn(),
-  }),
-);
+jest.mock('@/pages-modules/gameplay/games/GameSessionPage.lifecycle', () => ({
+  resolveGameSessionRouteId: jest.fn(() => 'demo-game-001'),
+  useGameSessionLifecycle: jest.fn(),
+}));
 
 // Movement planning pulls capabilities off the interactive session —
 // stub the whole surface so the page renders with a bare session stub.
 jest.mock(
-  '@/components/gameplay/pages/gameSession/GameSessionPage.movement',
+  '@/components/gameplay/battleMovement/useGameMovementPlanning',
   () => ({
     useGameMovementPlanning: () => ({
       isPlayerControlled: false,

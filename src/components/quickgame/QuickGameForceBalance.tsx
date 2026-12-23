@@ -10,7 +10,7 @@ import { Button, Card } from '@/components/ui';
 import {
   describeOpponentBalance,
   type OpponentFit,
-} from '@/stores/quickGameOpponent';
+} from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { plural } from '@/utils/formatting/plural';
 

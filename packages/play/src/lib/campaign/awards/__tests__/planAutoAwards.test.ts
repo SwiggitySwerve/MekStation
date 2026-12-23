@@ -13,7 +13,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
+import {
+  AutoAwardCategory,
+  createDefaultAutoAwardConfig,
+} from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -21,7 +24,11 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
-import { IAutoAwardInput, planAutoAwards } from '../planAutoAwards';
+import {
+  IAutoAwardInput,
+  planAutoAwards,
+  stackAwardGrants,
+} from '../planAutoAwards';
 
 jest.mock('@/types/award/AwardCatalog', () => {
   const actual = jest.requireActual<
@@ -106,7 +113,12 @@ const campaign = (
   missions: new Map(),
   finances: { transactions: [], balance: new Money(0) },
   factionStandings: {},
-  options: { ...createDefaultCampaignOptions(), autoAwardConfig },
+  // A campaign saved without `automaticAwards`: its config decides.
+  options: {
+    ...createDefaultCampaignOptions(),
+    automaticAwards: undefined,
+    autoAwardConfig,
+  },
   campaignType: CampaignType.MERCENARY,
   createdAt: '3020-01-01T00:00:00Z',
   updatedAt: '3025-06-15T00:00:00Z',
@@ -157,14 +169,35 @@ describe('planAutoAwards', () => {
 
     expect([...plan.keys()]).toEqual(['held']);
     expect(plan.get('held')).toEqual([
-      // Stackable repeat: one entry, timesEarned + 1, first earnedAt kept.
-      { ...OLD_FIRST_BLOOD, timesEarned: 3 },
-      // Held non-stackable award: unchanged, not granted again.
+      // Held awards, stackable or not: unchanged, not granted again.
+      OLD_FIRST_BLOOD,
       OLD_WARRIOR,
       // New awards append in evaluation order.
       granted('ace'),
       granted('campaign-initiate'),
     ]);
+  });
+
+  it('folds a repeat grant into the held entry, keeping its first earnedAt', () => {
+    const [pilotId, awards] = [
+      ...stackAwardGrants(
+        [vaultPilot('held', [OLD_FIRST_BLOOD])],
+        'campaign-plan',
+        [
+          {
+            personId: 'held',
+            awardId: 'first-blood',
+            awardName: 'First Blood',
+            category: AutoAwardCategory.KILL,
+            trigger: 'monthly',
+            timestamp: BATTLE_DATE,
+          },
+        ],
+      ),
+    ][0];
+
+    expect(pilotId).toBe('held');
+    expect(awards).toEqual([{ ...OLD_FIRST_BLOOD, timesEarned: 3 }]);
   });
 
   it('keys changed pilots in vault order and skips roster-only NPCs', () => {

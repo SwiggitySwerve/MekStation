@@ -16,7 +16,7 @@ import {
   EmptyState,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { IEncounter, EncounterStatus } from '@/types/encounter';
 import { getStatusLabel } from '@/utils/encounterStatus';

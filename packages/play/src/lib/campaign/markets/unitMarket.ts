@@ -1,10 +1,10 @@
 /**
- * Unit Market - Generates monthly unit offers for campaign system
+ * Unit Market - monthly 'Mech offers and buying one.
  *
- * Provides unit market generation with rarity-based item counts,
- * price modifiers, quality grades, and offer management.
- *
- * Based on MekHQ AtBMonthlyUnitMarket.java, simplified for MVP.
+ * Which markets sell 'Mechs, how many and at what price follow MekHQ e7adc2c6f
+ * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183. The factory
+ * market needs a company rating and the black market can cheat the buyer; the
+ * game has neither, so those two sell nothing.
  *
  * @module lib/campaign/markets/unitMarket
  */
@@ -12,8 +12,11 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
+import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import {
   UnitMarketRarity,
@@ -22,13 +25,16 @@ import {
   MARKET_TYPE_QUALITY,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 
 import {
+  boughtUnitId,
   localMarketRefusal,
   marketFundsRefusal,
   purchaseTransactionId,
   unitOfferRefusal,
 } from './offerLifecycle';
+import { UNIT_MARKET_DESIGNS } from './unitMarketDesigns';
 
 // =============================================================================
 // Types
@@ -61,36 +67,6 @@ const PRICE_MODIFIER_STEP = 5;
 /** Base price percentage (100% = no markup/discount). */
 const BASE_PRICE_PERCENT = 100;
 
-/**
- * PLACEHOLDER unit prices for simplified campaign market generation.
- *
- * These 10 hard-coded `baseCost` figures are temporary campaign-market
- * placeholders kept solely so existing campaign economy flows continue to work
- * after retiring the unported unit C-Bill calculators. Replace them with
- * derived unit costs once the MegaMek unit cost calculators are ported.
- */
-const SAMPLE_UNITS: ReadonlyArray<{
-  id: string;
-  name: string;
-  /** Temporary placeholder C-Bill base cost until MegaMek unit cost is ported. */
-  baseCost: number;
-}> = [
-  { id: 'unit-atlas-as7d', name: 'Atlas AS7-D', baseCost: 9626000 },
-  { id: 'unit-marauder-mad3r', name: 'Marauder MAD-3R', baseCost: 5576000 },
-  { id: 'unit-warhammer-whm6r', name: 'Warhammer WHM-6R', baseCost: 5364000 },
-  { id: 'unit-wolverine-wvr6r', name: 'Wolverine WVR-6R', baseCost: 4040000 },
-  { id: 'unit-griffin-grf1n', name: 'Griffin GRF-1N', baseCost: 3746000 },
-  {
-    id: 'unit-shadow-hawk-shd2h',
-    name: 'Shadow Hawk SHD-2H',
-    baseCost: 3570000,
-  },
-  { id: 'unit-locust-lct1v', name: 'Locust LCT-1V', baseCost: 1512000 },
-  { id: 'unit-commando-com2d', name: 'Commando COM-2D', baseCost: 1770000 },
-  { id: 'unit-hunchback-hbk4g', name: 'Hunchback HBK-4G', baseCost: 3118000 },
-  { id: 'unit-centurion-cn9a', name: 'Centurion CN9-A', baseCost: 3518000 },
-];
-
 // =============================================================================
 // Core Functions
 // =============================================================================
@@ -113,9 +89,12 @@ export function calculateItemCount(
  * Calculate price as a percentage of base cost using 2d6 roll.
  *
  * Roll mapping: <=2 -> +3, 3 -> +2, 4-5 -> +1, 6-8 -> 0, 9-10 -> -1, 11 -> -2, 12 -> -3.
- * Returns 100 + (modifier * 5), so range is 85-115.
+ * Returns 100 + (modifier * 5); the market's own modifier is added to the roll's.
  */
-export function calculatePricePercent(random: RandomFn): number {
+export function calculatePricePercent(
+  random: RandomFn,
+  marketModifier = 0,
+): number {
   const d1 = Math.floor(random() * 6) + 1;
   const d2 = Math.floor(random() * 6) + 1;
   const roll = d1 + d2;
@@ -128,7 +107,7 @@ export function calculatePricePercent(random: RandomFn): number {
     }
   }
 
-  return BASE_PRICE_PERCENT + modifier * PRICE_MODIFIER_STEP;
+  return BASE_PRICE_PERCENT + (marketModifier + modifier) * PRICE_MODIFIER_STEP;
 }
 
 /**
@@ -156,68 +135,91 @@ export function getEndOfMonth(date: Date): string {
   return lastDay.toISOString().split('T')[0];
 }
 
-/**
- * Generate a unique offer ID.
- */
-function generateOfferId(): string {
-  return `umo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+interface IUnitMarketSource {
+  readonly marketType: UnitMarketType;
+  readonly rarity: UnitMarketRarity;
+  readonly priceModifier: number;
+}
+
+/** The markets that sell 'Mechs to this campaign. */
+function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
+  const sources: IUnitMarketSource[] = [
+    {
+      marketType: UnitMarketType.OPEN,
+      rarity: UnitMarketRarity.UNCOMMON,
+      priceModifier: 1,
+    },
+  ];
+  if (selectActiveContracts(campaign).length > 0) {
+    // The employer's own units, then what it salvaged from the enemy.
+    for (const priceModifier of [-1, 2])
+      sources.push({
+        marketType: UnitMarketType.EMPLOYER,
+        rarity: UnitMarketRarity.RARE,
+        priceModifier,
+      });
+  }
+  if (campaign.campaignType !== CampaignType.CLAN) {
+    sources.push({
+      marketType: UnitMarketType.MERCENARY,
+      rarity: UnitMarketRarity.UNCOMMON,
+      priceModifier: campaign.campaignType === CampaignType.MERCENARY ? -1 : 1,
+    });
+  }
+  return sources;
 }
 
 /**
- * Pick a random element from an array.
- */
-function pickRandom<T>(array: readonly T[], random: RandomFn): T {
-  const index = Math.floor(random() * array.length);
-  return array[index];
-}
-
-/**
- * Generate unit market offers for a campaign.
- *
- * Iterates over all (marketType, rarity) pairs. For each pair, calculates
- * item count and generates that many offers with random unit selection,
- * price calculation, and quality grade.
+ * The offers of one month. Ids come from the campaign's day, so the same day
+ * run again makes the same offers.
  */
 export function generateUnitOffers(
   campaign: ICampaign,
   random: RandomFn,
 ): IUnitMarketOffer[] {
-  const offers: IUnitMarketOffer[] = [];
+  const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
-  const marketTypes = Object.values(UnitMarketType);
-  const rarities = Object.values(UnitMarketRarity);
-
-  for (const marketType of marketTypes) {
-    for (const rarity of rarities) {
-      const count = calculateItemCount(rarity, random);
-
-      for (let i = 0; i < count; i++) {
-        const unit = pickRandom(SAMPLE_UNITS, random);
-        const pricePercent = calculatePricePercent(random);
-        const quality = getMarketTypeQuality(marketType, random);
-
-        offers.push({
-          id: generateOfferId(),
-          unitId: unit.id,
-          unitName: unit.name,
-          rarity,
-          marketType,
-          quality,
-          pricePercent,
-          baseCost: unit.baseCost,
-          expirationDate,
-        });
-      }
+  const designs = UNIT_MARKET_DESIGNS.filter(
+    ({ year }) => year <= campaign.currentDate.getUTCFullYear(),
+  );
+  if (designs.length === 0) return [];
+  const offers: IUnitMarketOffer[] = [];
+  for (const { marketType, rarity, priceModifier } of unitMarketSources(
+    campaign,
+  )) {
+    const count = calculateItemCount(rarity, random);
+    // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
+    if (count <= 1) continue;
+    for (let i = 0; i < count; i++) {
+      const { id, name, baseCost } =
+        designs[Math.floor(random() * designs.length)];
+      offers.push({
+        id: `umo-${campaign.id}-${day}-${offers.length}`,
+        unitId: id,
+        unitName: name,
+        rarity,
+        marketType,
+        quality: getMarketTypeQuality(marketType, random),
+        pricePercent: calculatePricePercent(random, priceModifier),
+        baseCost,
+        expirationDate,
+      });
     }
   }
-
   return offers;
 }
 
+/** What an offer costs. */
+export function unitOfferPrice(
+  offer: Pick<IUnitMarketOffer, 'baseCost' | 'pricePercent'>,
+): number {
+  return Math.round((offer.baseCost * offer.pricePercent) / 100);
+}
+
 /**
- * Attempt to purchase a unit from the market.
- *
- * Validates that the offer exists in the provided offers list.
+ * Buy an offered unit: pay, take the offer off the market and put the unit in
+ * the root force with the quality it was offered in. The caller adds the unit
+ * `unitId` to the roster in the same commit.
  */
 export function purchaseUnit(
   campaign: ICampaign,
@@ -241,7 +243,8 @@ export function purchaseUnit(
   if (refusal || !offer)
     return { success: false, reason: refusal ?? 'Offer not found' };
 
-  const cost = Math.round((offer.baseCost * offer.pricePercent) / 100);
+  const cost = unitOfferPrice(offer);
+  const unitId = boughtUnitId(offer.id);
   const costMoney = new Money(cost);
   const fundsRefusal = marketFundsRefusal(campaign, costMoney);
   if (fundsRefusal) return { success: false, reason: fundsRefusal };
@@ -261,19 +264,26 @@ export function purchaseUnit(
   const nextForces = new Map(campaign.forces);
   nextForces.set(rootForce.id, {
     ...rootForce,
-    unitIds: [...rootForce.unitIds, offer.unitId],
+    unitIds: [...rootForce.unitIds, unitId],
     updatedAt: new Date().toISOString(),
   });
 
   return {
     success: true,
-    unitId: offer.unitId,
+    unitId,
     cost,
     campaign: {
       ...campaign,
       forces: nextForces,
       finances,
       unitMarket: offers.filter((one) => one.id !== offerId),
+      unitMaintenance: {
+        ...campaign.unitMaintenance,
+        [unitId]: {
+          ...NEW_UNIT_MAINTENANCE,
+          quality: offer.quality as PartQuality,
+        },
+      },
       updatedAt: new Date().toISOString(),
     } as ICampaignWithCommand,
   };

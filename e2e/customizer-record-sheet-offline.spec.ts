@@ -30,7 +30,7 @@ const test = base.extend<{
         client.destroy();
         return;
       }
-      const upstream = connect(Number(target.port), '127.0.0.1');
+      const upstream = connect(Number(target.port), target.hostname);
       for (const socket of [client, upstream]) {
         sockets.add(socket);
         socket.on('error', () => socket.destroy());

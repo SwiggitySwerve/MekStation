@@ -9,10 +9,10 @@
 import React, { useState } from 'react';
 
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
+import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { ticketsFilledFromStores } from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
-import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const REPAIR_BAY_LOADING = {

@@ -3,8 +3,6 @@ import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
 
 import type { IWeapon } from '../../ai/types';
 
-import { hasINarcPodType } from './weaponAttackDesignatorMarkers';
-
 export { hasPlaytest3C3SpotterLineOfSightRule } from '@/utils/gameplay/c3Network/spotterRule';
 
 export { isFlightPathAffectedByINarcECM } from '@/utils/gameplay/missileGuidance';
@@ -25,17 +23,7 @@ export function iNarcHomingToHitModifier(options: {
   });
 }
 
-export function iNarcHaywireToHitModifier(
-  attacker: IGameState['units'][string] | undefined,
-): IToHitModifier | null {
-  if (!hasINarcPodType(attacker, 'haywire')) return null;
-
-  return {
-    name: 'iNARC Haywire',
-    value: 1,
-    source: 'equipment',
-  };
-}
+export { iNarcHaywireModifier as iNarcHaywireToHitModifier } from '@/utils/gameplay/designatorMarkers';
 
 // Preserve the runner API while all live callers use the same C3 network.
 export {

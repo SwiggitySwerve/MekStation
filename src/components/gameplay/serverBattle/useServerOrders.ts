@@ -6,9 +6,9 @@ import { useLayoutEffect, useState } from 'react';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 
+import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
+import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
-import { selectVolleyGroups } from '@/stores/useGameplayStore.attackIntent';
-import { intentToMovementDeclaration } from '@/stores/useGameplayStore.movementIntent';
 import { GamePhase } from '@/types/gameplay';
 
 export function useServerOrders(

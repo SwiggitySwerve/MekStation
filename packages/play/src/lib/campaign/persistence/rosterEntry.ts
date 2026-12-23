@@ -34,18 +34,34 @@ export function rosterSalaryAmount(salary: unknown): number | undefined {
   return typeof salary === 'number' ? salary : undefined;
 }
 
+/** Injury dates come back from JSON as text. */
+function reviveInjuries<T extends Pick<ICampaignRosterEntry, 'injuries'>>(
+  entry: T,
+): T {
+  if (!entry.injuries?.some(({ acquired }) => !(acquired instanceof Date)))
+    return entry;
+  return {
+    ...entry,
+    injuries: entry.injuries.map((injury) => ({
+      ...injury,
+      acquired: new Date(injury.acquired),
+    })),
+  };
+}
+
 /**
- * Give an entry read from a JSON copy its `Money` salary back. An entry that
+ * Give an entry read from a JSON copy its `Money` salary and injury dates back. An entry that
  * needs no change is returned as it is.
  */
-export function reviveRosterEntrySalary(
-  entry: ICampaignRosterEntry,
+export function reviveRosterEntry(
+  stored: ICampaignRosterEntry,
 ): ICampaignRosterEntry {
-  const stored: unknown = entry.salary;
-  if (stored === undefined || stored instanceof Money) {
+  const entry = reviveInjuries(stored);
+  const salary: unknown = entry.salary;
+  if (salary === undefined || salary instanceof Money) {
     return entry;
   }
-  const amount = rosterSalaryAmount(stored);
+  const amount = rosterSalaryAmount(salary);
   if (amount !== undefined) {
     return { ...entry, salary: new Money(amount) };
   }
@@ -76,7 +92,7 @@ export function deserializeRosterEntry(
   const { hireDate, lastPromotionDate, salary, ...rest } = entry;
   const salaryAmount = rosterSalaryAmount(salary);
   return {
-    ...rest,
+    ...reviveInjuries(rest),
     hireDate: deserializeOptionalDate(hireDate) ?? new Date(0),
     ...(salaryAmount !== undefined ? { salary: new Money(salaryAmount) } : {}),
     ...(lastPromotionDate

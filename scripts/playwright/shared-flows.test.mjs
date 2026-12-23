@@ -176,9 +176,9 @@ test('each #3611 runtime change independently selects the three movement journey
     'e2e/tactical-command-journey.spec.ts',
   ];
   for (const file of [
-    'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.ts',
+    'packages/engine/src/lib/battle-session/planning/movementIntentRoutes.ts',
     'packages/engine/src/engine/adapters/CompendiumAdapter.turnRules.ts',
-    'src/stores/useGameplayStore.movementIntent.ts',
+    'packages/engine/src/lib/battle-session/planning/movementIntent.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]), {
       flows: [{ id: 'movement-rules', file }],
@@ -196,7 +196,7 @@ test('movement inputs, reachable hexes, composer and commit each trigger movemen
     'packages/engine/src/utils/gameplay/terrainMovementCost.ts',
     'packages/engine/src/utils/gameplay/tacticalMapProjection.ts',
     'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
-    'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook.ts',
+    'src/components/gameplay/battleMovement/useIntentComposerMap.ts',
     'src/components/gameplay/MovementIntentComposer/CostLedger.tsx',
     'src/components/gameplay/MovementIntentComposer/posturePaletteSource.ts',
     'src/components/gameplay/overlays/FacingPickerOverlay.tsx',
@@ -234,7 +234,7 @@ test('display details, other movement domains and non-app files skip movement-ru
     'src/components/gameplay/MovementIntentComposer/composer.types.ts',
     'src/components/gameplay/MovementIntentComposer/CostLedger.stories.tsx',
     'src/components/gameplay/MovementIntentComposer/__tests__/CostLedger.test.tsx',
-    'src/components/gameplay/pages/gameSession/GameSessionPage.movement.test-helpers.ts',
+    'src/components/gameplay/battleMovement/useGameMovementPlanning.test-helpers.ts',
     'packages/engine/src/utils/gameplay/movement/__tests__/commitValidation.turning.test.ts',
     'packages/engine/src/utils/gameplay/aerospace/movement.ts',
     'packages/engine/src/utils/gameplay/toHit/movementModifiers.ts',
@@ -337,9 +337,9 @@ test('the tactical map harness frame and scenario switch select only the journey
   // tactical-command-journey loads the default /e2e/tactical-map scenario for
   // its Tabletop picks; the fixed smoke covers the harness's other scenarios.
   for (const file of [
-    'src/testing/TacticalMapE2EHarness.tsx',
-    'src/testing/tactical-map.e2e-harness-config.ts',
-    'src/testing/tactical-map.tabletop-urban-scenario.ts',
+    'src/pages-modules/test-pages/TacticalMapE2EHarness.tsx',
+    'src/pages-modules/test-pages/tactical-map.e2e-harness-config.ts',
+    'packages/engine/src/testing/tactical-map.tabletop-urban-scenario.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]),
@@ -352,9 +352,9 @@ test('the tactical map harness frame and scenario switch select only the journey
     );
   }
   for (const file of [
-    'src/testing/__tests__/TacticalMapE2EHarness.layout.test.tsx',
-    'src/testing/__tests__/tactical-map.tabletop-urban-scenario.test.ts',
-    'src/testing/__tests__/tactical-map.combat-scenarios.07-arcs.cases.ts',
+    'src/pages-modules/test-pages/__tests__/TacticalMapE2EHarness.layout.test.tsx',
+    'src/pages-modules/test-pages/__tests__/tactical-map.tabletop-urban-scenario.test.ts',
+    'packages/engine/src/testing/__tests__/tactical-map.combat-scenarios.07-arcs.cases.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]).flows, [], file);
   }
@@ -412,10 +412,10 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
   });
   // Owners no other flow lists select the journey alone.
   for (const file of [
-    'src/components/compare/DesignDiffView.tsx',
-    'src/components/compare/DesignDiffView.module.css',
-    'src/components/compare/DesignComparePickers.tsx',
-    'src/components/pages/compare/ComparePage.components.tsx',
+    'src/pages-modules/compare/DesignDiffView.tsx',
+    'src/pages-modules/compare/DesignDiffView.module.css',
+    'src/pages-modules/compare/DesignComparePickers.tsx',
+    'src/pages-modules/compare/ComparePage.components.tsx',
     'src/components/units/UnitDesignDownloads.tsx',
     'src/components/units/SavedDesignEligibility.tsx',
     'src/pages/compare/index.tsx',
@@ -433,8 +433,8 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
   ])
     assert.deepEqual(flowSpecsForChanges(map, [file]), only(file), file);
   for (const file of [
-    'src/pages-modules/units/UnitImportDialog.tsx',
-    'src/pages-modules/units/useUnitImport.ts',
+    'src/components/units/UnitImportDialog.tsx',
+    'src/components/units/useUnitImport.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]).specs,
@@ -489,7 +489,7 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'packages/engine/src/services/conversion/BlkExportInfantry.ts',
     'packages/engine/src/services/conversion/BlkExportAerospace.ts',
     'src/components/customizer/protomech/protoMechBuildGuidance.ts',
-    'src/components/compare/__tests__/DesignDiffView.test.tsx',
+    'src/pages-modules/compare/__tests__/DesignDiffView.test.tsx',
     'src/pages-modules/compare/__tests__/designDiff.test.ts',
     'e2e/helpers/guideLayout.ts',
   ])

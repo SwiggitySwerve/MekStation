@@ -12,6 +12,10 @@ import {
   calculateToHit,
 } from '@/utils/gameplay/toHit';
 import { rangedTargetNumber } from '@/utils/gameplay/toHit/aggregation';
+import {
+  applySemiGuidedTag,
+  type ISemiGuidedTagToHitContext,
+} from '@/utils/gameplay/toHit/semiGuidedTagModifiers';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -34,6 +38,7 @@ export function buildWeaponAttackModifierPayload(options: {
   readonly weapon: IWeapon;
   readonly attacker: IGameState['units'][string];
   readonly target: IGameState['units'][string];
+  readonly semiGuidedTagContext?: ISemiGuidedTagToHitContext;
 }): {
   readonly toHitNumber: number;
   readonly modifiers: ReturnType<typeof modifiersToPayload>;
@@ -46,6 +51,7 @@ export function buildWeaponAttackModifierPayload(options: {
     iNarcHomingModifier,
     indirectFirePenalty,
     lineOfSight,
+    semiGuidedTagContext,
     target,
     targetPosition,
     toHitCalc,
@@ -101,9 +107,9 @@ export function buildWeaponAttackModifierPayload(options: {
     attackerUnit: attacker,
     targetUnit: target,
   });
-  const modifiers = [
+  const modifiers = applySemiGuidedTag<IToHitModifier>(semiGuidedTagContext, [
     ...finalDeclaredModifiers,
     ...modifiersToPayload(environmentalModifiers),
-  ];
+  ]);
   return { toHitNumber: rangedTargetNumber(modifiers), modifiers };
 }

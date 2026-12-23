@@ -601,8 +601,8 @@ describe.each(['interactive', 'gridless', 'complete', 'runner'] as const)(
           createEnvironmentalConditions({ precipitation: 'heavy_rain' }),
         );
         const shot = declaredBy(path, session, laser);
-        expect(shot.toHitNumber).toBe(spa ? 5 : 6);
-        expect(forecast(session)).toBe(spa ? 5 : 6);
+        expect(shot.toHitNumber).toBe(spa ? 4 : 5);
+        expect(forecast(session)).toBe(spa ? 4 : 5);
         expect(
           shot.modifiers
             .filter((m) => m.name.startsWith('Environmental Specialist'))

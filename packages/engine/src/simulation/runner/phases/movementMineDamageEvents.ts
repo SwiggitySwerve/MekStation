@@ -12,11 +12,7 @@ import {
   phaseDamageField,
 } from '@/utils/gameplay/damage';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
-import { isLegLocation } from '@/utils/gameplay/hitLocation';
-import {
-  createDamagePSR,
-  createLegDamagePSR,
-} from '@/utils/gameplay/pilotingSkillRolls';
+import { createDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { createGameEvent } from './utils';
@@ -145,34 +141,6 @@ export function emitMovementDamageChainEvents(options: {
   });
 }
 
-export function queueMineLegDamagePSR(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  phase: GamePhase;
-  unitId: string;
-  damageResult: IResolveDamageResult;
-}): IGameState {
-  const { currentState, damageResult, events, gameId, phase, unitId } = options;
-  const unit = currentState.units[unitId];
-  if (!unit || unit.destroyed) return currentState;
-
-  const legStructureDamage = damageResult.result.locationDamages.some(
-    (locDamage) =>
-      isLegLocation(locDamage.location) && locDamage.structureDamage > 0,
-  );
-  if (!legStructureDamage) return currentState;
-
-  return queueMinePSR({
-    currentState,
-    events,
-    gameId,
-    phase,
-    unitId,
-    psr: createLegDamagePSR(unitId),
-  });
-}
-
 export function queueMineDamageThresholdPSR(options: {
   currentState: IGameState;
   events: IGameEvent[];
@@ -203,7 +171,7 @@ export function queueMineDamageThresholdPSR(options: {
   });
 }
 
-function queueMinePSR(options: {
+export function queueMinePSR(options: {
   currentState: IGameState;
   events: IGameEvent[];
   gameId: string;

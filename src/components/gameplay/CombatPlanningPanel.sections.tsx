@@ -3,8 +3,8 @@ import React, { useMemo } from 'react';
 import type {
   IAttackPlan,
   IPlannedMovement,
-} from '@/stores/useGameplayStore.combatFlowTypes';
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
+} from '@/lib/battle-session/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type {
   Facing,
   MovementHeatProfile,

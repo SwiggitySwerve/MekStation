@@ -16,6 +16,7 @@ const mockCampaign = {
   id: 'campaign-1',
   name: 'BV Smoke Campaign',
   missions: new Map(),
+  options: {},
   unitConfigurations: {},
   refitOrders: [] as readonly IRefitOrder[],
   currentDate: new Date('3025-01-01T00:00:00.000Z'),
@@ -66,7 +67,7 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   ) => selector(mockRosterState),
 }));
 
-jest.mock('@/stores/campaign/campaignBaySelectors', () => ({
+jest.mock('@/lib/campaign/bays/campaignBaySelectors', () => ({
   selectRepairBay: () => [],
 }));
 

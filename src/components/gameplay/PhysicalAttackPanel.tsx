@@ -35,14 +35,12 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
+import { type IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import {
-  type IPhysicalAttackPlan,
-  usePhysicalAttackPlanStore,
-} from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import { GamePhase, GameSide, type IHexCoordinate } from '@/types/gameplay';
 import { uniqueINarcPodTargets } from '@/utils/gameplay/specialWeaponMechanics';
 

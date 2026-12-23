@@ -22,12 +22,12 @@ import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { parseWeaponCategory } from '@/services/equipment/EquipmentParsers';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { SVG_TEMPLATES } from '@/services/printing/recordsheet/constants';
 import {
   formatMissileDamage,
   getDamageCode,
 } from '@/services/printing/recordsheet/equipmentUtils';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { SVG_TEMPLATES } from '@/services/printing/recordSheetTemplates';
 import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
 import { bindBattleArmor } from '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings';

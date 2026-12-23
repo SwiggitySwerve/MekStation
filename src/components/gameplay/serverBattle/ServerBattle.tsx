@@ -28,8 +28,8 @@ import {
 
 import type { IServerBattleControls } from '../GameplayLayout.types';
 
+import { useGameMovementPlanning } from '../battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '../GameplayLayout';
-import { useGameMovementPlanning } from '../pages/gameSession/GameSessionPage.movement';
 import { advanceLabel } from '../turnSequence/turnPresentation';
 import { useServerMelee } from './useServerMelee';
 import { useServerOrders } from './useServerOrders';

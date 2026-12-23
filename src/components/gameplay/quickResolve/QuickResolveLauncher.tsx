@@ -19,7 +19,7 @@ import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { Button } from '@/components/ui';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
-import { buildEncounterQuickSimHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import { buildEncounterQuickSimHref } from '@/lib/encounters/encounterRouteIdentity';
 
 export interface IQuickResolveLauncherProps {
   readonly battle: IQuickResolveBattleConfig;

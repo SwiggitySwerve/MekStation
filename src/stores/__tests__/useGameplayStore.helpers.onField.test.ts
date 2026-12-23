@@ -10,6 +10,7 @@
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import {
   FLAG_DOMAIN,
@@ -17,7 +18,6 @@ import {
   unitWith,
 } from '@/utils/gameplay/__tests__/unitFlagDomain.test-helpers';
 
-import { INITIAL_ATTACK_INTENT_STATE } from '../useGameplayStore.attackIntent';
 import {
   handleInteractiveTokenClickLogic,
   InteractivePhase,

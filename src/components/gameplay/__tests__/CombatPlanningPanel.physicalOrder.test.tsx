@@ -6,7 +6,7 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';

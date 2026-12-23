@@ -19,7 +19,7 @@ import {
 } from './attackResolutionLifecycle';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
-import { type D6Roller, type DiceRoller } from './diceTypes';
+import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { calculateFiringArc } from './firingArc';
 import {
@@ -32,6 +32,7 @@ import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
 import {
   isTagShot,
   markedToHitNumber,
+  rollNemesisShots,
 } from './gameSessionAttackResolution.designators';
 import {
   applyWeaponHit,
@@ -52,6 +53,7 @@ import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
+import { explodeRiscPulseModuleOnTwo } from './riscPulseExplosion';
 import { sessionCombatState } from './unitRosterTypes';
 
 /** Optional live installation identities for old games without a complete manifest. */
@@ -231,21 +233,46 @@ function processDeclaration(
     const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
     if (firesOnMiss) spendRound?.();
 
-    const weaponToHitNumber = marked ?? weaponData.toHitNumber ?? toHitNumber;
-    const attackRoll =
-      attackRolls?.get(weaponId) ??
+    const skillRoll = () =>
       rollSkillCheck(
         diceRoller,
         hasGunneryAptitude(
           currentSession.currentState.units[attackerId]?.abilities,
         ),
       );
+    // A Nemesis pod may take the missiles before they reach their target.
+    const nemesis = rollNemesisShots(
+      currentSession,
+      attackerId,
+      weaponData,
+      ammoBinIdForResolved,
+      skillRoll,
+    );
+    currentSession = nemesis.session;
+    const shotTargetId = nemesis.taken?.targetId ?? targetId;
+    const weaponToHitNumber =
+      nemesis.taken?.toHitNumber ??
+      marked ??
+      weaponData.toHitNumber ??
+      toHitNumber;
+    const attackRoll =
+      nemesis.taken?.roll ?? attackRolls?.get(weaponId) ?? skillRoll();
     let hit = attackRoll.total >= weaponToHitNumber;
     currentSession = loseChargedPpcOnTwo(
       currentSession,
       attackerId,
       weaponId,
       attackRoll.total,
+    );
+    currentSession = explodeRiscPulseModuleOnTwo(
+      currentSession,
+      {
+        unitId: attackerId,
+        weaponId,
+        mode: weaponData.mode,
+        attackRoll: attackRoll.total,
+      },
+      d6RollerFromDice(diceRoller),
     );
 
     // Spotter-liveness mid-resolution re-check bound to this specific
@@ -287,7 +314,7 @@ function processDeclaration(
 
     const { units } = sessionCombatState(currentSession);
     const attackerState = units[attackerId];
-    const targetState = units[targetId];
+    const targetState = units[shotTargetId];
     const firingArc = calculateFiringArc(
       attackerState.position,
       targetState.position,
@@ -303,19 +330,31 @@ function processDeclaration(
       );
       const shot: Omit<IResolveWeaponHitInput, 'session'> = {
         grid,
-        payload,
+        // Cover and the defender's AMS belong to the declared target.
+        payload: nemesis.taken
+          ? {
+              ...payload,
+              targetId: shotTargetId,
+              selectedAMSWeaponIds: undefined,
+            }
+          : payload,
         attackerId,
-        targetId,
+        targetId: shotTargetId,
         weaponId,
         weaponName,
-        weaponData: { ...weaponData, mode },
+        // A redirected shot has its own cover, not the declared target's.
+        weaponData: {
+          ...weaponData,
+          mode,
+          ...(nemesis.taken ? { modifiers: nemesis.taken.modifiers } : {}),
+        },
         attackRollTotal: attackRoll.total,
         weaponToHitNumber,
         firingArc,
         arcString,
         ammoBinIdForResolved,
         targetState,
-        targetRoster: weaponRosters?.get(targetId),
+        targetRoster: weaponRosters?.get(shotTargetId),
         turn,
         diceRoller,
         criticalD6Roller,
@@ -332,7 +371,7 @@ function processDeclaration(
             {
               ...shot,
               session: board,
-              targetState: sessionCombatState(board).units[targetId],
+              targetState: sessionCombatState(board).units[shotTargetId],
             },
             prepared,
           ),

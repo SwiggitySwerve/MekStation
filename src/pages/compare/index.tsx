@@ -8,8 +8,8 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
-import { CompareModeSwitch } from '@/components/compare/CompareModeSwitch';
-import { InvalidLinkNotice } from '@/components/compare/DesignCompareNotice';
+import { CompareModeSwitch } from '@/pages-modules/compare/CompareModeSwitch';
+import { InvalidLinkNotice } from '@/pages-modules/compare/DesignCompareNotice';
 import { parseCompareRoute } from '@/pages-modules/compare/designCompareRoute';
 import { DesignCompareView } from '@/pages-modules/compare/DesignCompareView';
 import { StockCompareView } from '@/pages-modules/compare/StockCompareView';

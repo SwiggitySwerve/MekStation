@@ -10,12 +10,12 @@
 import React, { useState } from 'react';
 
 import { SalvageAcceptancePanel } from '@/components/campaign/bays/SalvageAcceptancePanel';
+import { selectSalvageBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
   setSalvageItemStatus,
   type SalvageDecision,
 } from '@/stores/campaign/campaignBayActions';
-import { selectSalvageBay } from '@/stores/campaign/campaignBaySelectors';
 
 const SALVAGE_LOADING = {
   title: 'Salvage',

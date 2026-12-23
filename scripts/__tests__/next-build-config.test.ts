@@ -139,15 +139,16 @@ describe('production builder alias parity', () => {
         progressPlugins: number;
         esmExternals: boolean;
       };
-      const harness = '@/testing/TacticalMapE2EHarness';
-      const target = './src/testing/emptyTacticalMapE2EHarness.tsx';
+      const harness = '@/pages-modules/test-pages/TacticalMapE2EHarness';
+      const target =
+        './src/pages-modules/test-pages/emptyTacticalMapE2EHarness.tsx';
       expect(config.turbo[harness]).toBe(excluded ? target : undefined);
       expect(config.browser[harness]).toBe(
         excluded ? path.resolve(repoRoot, target) : undefined,
       );
       expect(config.server[harness]).toBe(config.browser[harness]);
       const exposure = '@/lib/e2e/storeExposure';
-      const exposureStub = './src/testing/emptyStoreExposure.ts';
+      const exposureStub = './src/lib/e2e/emptyStoreExposure.ts';
       expect(config.turbo[exposure]).toBe(excluded ? exposureStub : undefined);
       expect(config.browser[exposure]).toBe(
         excluded ? path.resolve(repoRoot, exposureStub) : undefined,

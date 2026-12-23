@@ -116,6 +116,7 @@ import {
   applyInitiativeOrderSet,
   applyInitiativeRolled,
   applyPhaseChanged,
+  applyStampedPhase,
   applyTurnStarted,
 } from './phaseManagement';
 import { applyStealthArmorSwitched } from './stealthArmorState';
@@ -163,13 +164,36 @@ function applyAttackResolvedEdgeSpend(
   };
 }
 
+/** The attacker's fired weapons, one entry per shot the event reports. */
+function applyShotsFired(
+  state: IGameState,
+  { attackerId, weaponId, shotsFired }: IAttackResolvedPayload,
+): IGameState {
+  const attacker = state.units[attackerId];
+  if (shotsFired === undefined || !attacker) return state;
+
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      [attackerId]: {
+        ...attacker,
+        weaponsFiredThisTurn: [
+          ...(attacker.weaponsFiredThisTurn ?? []),
+          ...Array.from({ length: shotsFired }, () => weaponId),
+        ],
+      },
+    },
+  };
+}
+
 function applyAttackResolved(
   state: IGameState,
   payload: IAttackResolvedPayload,
 ): IGameState {
   return withTargetHeat(
     spendPpcCharge(
-      applyAttackResolvedEdgeSpend(state, payload),
+      applyAttackResolvedEdgeSpend(applyShotsFired(state, payload), payload),
       payload.attackerId,
       payload.weaponId,
     ),
@@ -344,5 +368,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
 };
 
 export function applyEvent(state: IGameState, event: IGameEvent): IGameState {
-  return (EVENT_HANDLERS[event.type] ?? noStateChange)(state, event);
+  const inPhase = state.directResolution
+    ? applyStampedPhase(state, event.phase)
+    : state;
+  return (EVENT_HANDLERS[event.type] ?? noStateChange)(inPhase, event);
 }

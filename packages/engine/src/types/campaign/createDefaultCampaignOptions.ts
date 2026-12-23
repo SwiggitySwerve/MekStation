@@ -23,7 +23,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     killXPAward: 1,
     killsForXP: 1,
     taskXP: 1,
-    nTasksXP: 1,
+    nTasksXP: 25,
     vocationalXP: 1,
     vocationalXPTargetNumber: 7,
     vocationalXPCheckFrequency: 30,
@@ -32,7 +32,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     missionFailXP: 1,
     missionSuccessXP: 3,
     missionOutstandingXP: 5,
-    useAgingEffects: true,
+    useAgingEffects: false,
 
     startingFunds: 0,
     maintenanceCostMultiplier: 1.0,
@@ -43,6 +43,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     payForSalaries: true,
     payForAmmunition: true,
     maintenanceCycleDays: 7,
+    checkMaintenance: false,
     useLoanSystem: true,
     useTaxes: true,
     taxRate: 10,
@@ -50,7 +51,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     useRoleBasedSalaries: false,
     payForSecondaryRole: true,
     maxLoanPercent: 50,
-    defaultLoanRate: 5,
+    defaultLoanRate: 10,
     taxFrequency: 'annually',
     useFoodAndHousing: true,
     clanPriceMultiplier: 2.0,
@@ -96,14 +97,23 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     regardChangeMultiplier: 1.0,
 
     useAcquisitionSystem: false,
-    usePlanetaryModifiers: true,
+    planetAffectsParts: false,
     acquisitionTransitUnit: 'month',
     clanPartsPenalty: true,
+    restockParts: false,
+    restockLevelPercent: 100,
 
     rankSystemCode: 'MERC',
 
     unitMarketMethod: 'none',
     personnelMarketStyle: PersonnelMarketStyle.DISABLED,
     contractMarketMethod: 'atb_monthly',
+
+    permanentInjuries: true,
+    useShareSystem: false,
+    sharesPercent: 20,
+    automaticAwards: false,
+    awardVeterancyAbilities: false,
+    useHRStrain: false,
   };
 }

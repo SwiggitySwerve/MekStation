@@ -736,7 +736,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
       const environmentalConditions = createEnvironmentalConditions({
         light: 'dusk', // +1 all weapons
         blowingSand: true, // +1 energy only
-        wind: 'strong', // +2 missiles only
+        wind: 'strong', // +2 missiles, +1 ballistic
       });
       const session = buildWeaponAttackSession({
         environmentalConditions,
@@ -804,10 +804,11 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         lrmDeclared?.modifiers?.some((m) => m.name === 'Blowing Sand'),
       ).toBe(false);
 
-      expect(ac5Declared?.toHitNumber).toBe(5);
+      expect(ac5Declared?.toHitNumber).toBe(6);
       expect(ac5Declared?.modifiers).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'Light Conditions', value: 1 }),
+          expect.objectContaining({ name: 'Wind (Ballistics)', value: 1 }),
         ]),
       );
       expect(
@@ -840,16 +841,16 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
       const fogDeclared = latestAttackDeclared(
         declareInteractiveSessionAttackGroup(fogInput),
       );
-      // Medium Laser (energy): 4 + 2 (Heavy Fog) - 1 (Env Spec Fog) = 5
+      // Medium Laser (energy): 4 + 1 (Heavy Fog) - 1 (Env Spec Fog) = 4
       expect(
         fogDeclared.weaponAttacks?.find((w) => w.weaponId === 'ml-1')
           ?.toHitNumber,
-      ).toBe(5);
-      // LRM 10 (missile): 4 + 2 (Heavy Fog) = 6 (Env Spec Fog applies to energy only)
+      ).toBe(4);
+      // LRM 10 (missile): 4, as fog troubles energy weapons only.
       expect(
         fogDeclared.weaponAttacks?.find((w) => w.weaponId === 'lrm-10-1')
           ?.toHitNumber,
-      ).toBe(6);
+      ).toBe(4);
 
       // Environmental Specialist (Light) against unilluminated target in full_moon
       const fullMoon = createEnvironmentalConditions({ light: 'full_moon' });
@@ -951,7 +952,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     it('applies per-weapon environmentalConditions even on no-grid interactive declarations', () => {
       const session = buildWeaponAttackSession({
         environmentalConditions: createEnvironmentalConditions({
-          precipitation: 'light_rain', // +1 all
+          precipitation: 'heavy_rain', // +1 all
           blowingSand: true, // +1 energy only
           wind: 'moderate', // +1 missile only
         }),

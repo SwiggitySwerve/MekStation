@@ -171,18 +171,28 @@ export function movementTerrainEntryBlockedReason(input: {
   return undefined;
 }
 
-export function lowLightMovementPenaltyCost(
+/**
+ * The extra MP per hex a unit pays to move with care in fog and darkness. A
+ * jumping unit and a VTOL pay nothing (MegaMek 48fcb2f64 MoveStep.java:
+ * 3307-3374). Every unit moves with care here, as MegaMek's default does.
+ */
+export function poorVisibilityMovementCost(
   movementType: UnitMovementType,
   context: IMovementCostContext,
 ): number {
-  if (
-    representedLowLightMovementPenalty(context) > 0 &&
-    !hasNightwalkerMovementRelief(context) &&
-    isBattleMechGroundMovement(movementType)
-  ) {
-    return representedLowLightMovementPenalty(context);
+  const conditions = context.environmentalConditions;
+  if (!conditions || movementType === 'jump' || movementType === 'vtol') {
+    return 0;
   }
-  return 0;
+  const specialty = context.environmentalSpecialty;
+  const fog = FOG_MOVEMENT_PENALTIES[conditions.fog];
+  const dark = hasNightwalkerMovementRelief(context)
+    ? 0
+    : representedLowLightMovementPenalty(context);
+  return (
+    (specialty === 'fog' ? Math.max(0, fog - 1) : fog) +
+    (specialty === 'light' ? Math.min(1, Math.max(0, dark - 1)) : dark)
+  );
 }
 
 export function waterTerrainBlockedReason(input: {
@@ -416,11 +426,18 @@ function isBattleMechGroundMovement(movementType: UnitMovementType): boolean {
   return movementType === 'walk' || movementType === 'run';
 }
 
+const FOG_MOVEMENT_PENALTIES = {
+  none: 0,
+  light_fog: 1,
+  heavy_fog: 2,
+} as const;
+
+// Dawn counts as dusk and night as a full moon, as they do for a shot.
 const REPRESENTED_LOW_LIGHT_MOVEMENT_PENALTIES = {
   daylight: 0,
-  dawn: 1,
-  dusk: 1,
-  night: 2,
+  dawn: 0,
+  dusk: 0,
+  night: 1,
   full_moon: 1,
   glare: 1,
   moonless: 2,

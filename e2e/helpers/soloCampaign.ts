@@ -63,6 +63,7 @@ export interface IDesk {
     cost: number;
     days: number;
     endsOn: string;
+    upkeep: number;
     balanceAfter: number;
     blocked?: string;
   }[];

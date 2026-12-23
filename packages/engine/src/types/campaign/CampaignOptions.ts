@@ -50,6 +50,11 @@ export interface ICampaignOptions {
   readonly payForSalaries: boolean;
   readonly payForAmmunition: boolean;
   readonly maintenanceCycleDays: number;
+  /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
+  readonly checkMaintenance?: boolean;
+  /** Days spent between solo missions cost pay, upkeep and loan repayment.
+   * Set when a solo campaign is created; absent in older ones, which stay free. */
+  readonly soloDailyCosts?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
@@ -88,9 +93,11 @@ export interface ICampaignOptions {
   readonly techLevel: number;
 
   readonly useAcquisitionSystem?: boolean;
-  readonly usePlanetaryModifiers?: boolean;
+  readonly planetAffectsParts?: boolean;
   readonly acquisitionTransitUnit?: 'day' | 'week' | 'month';
   readonly clanPartsPenalty?: boolean;
+  readonly restockParts?: boolean;
+  readonly restockLevelPercent?: number;
 
   readonly limitByYear: boolean;
   readonly allowClanEquipment: boolean;
@@ -117,4 +124,21 @@ export interface ICampaignOptions {
   readonly unitMarketMethod?: 'none' | 'atb_monthly';
   readonly personnelMarketStyle?: PersonnelMarketStyle;
   readonly contractMarketMethod?: 'none' | 'atb_monthly' | 'cam_ops';
+
+  /**
+   * An injury that heals without a doctor can stay for good, which gives
+   * surgery something to do. Absent in older saves, where none does.
+   */
+  readonly permanentInjuries?: boolean;
+
+  /** People on the roster get a share of every contract payment. */
+  readonly useShareSystem?: boolean;
+  /** Percent of a contract payment that is shared out. */
+  readonly sharesPercent?: number;
+  /** Awards are given when someone earns them, without the player. */
+  readonly automaticAwards?: boolean;
+  /** A pilot who becomes a veteran gains an ability. */
+  readonly awardVeterancyAbilities?: boolean;
+  /** People leave sooner when there are too few administrators. */
+  readonly useHRStrain?: boolean;
 }

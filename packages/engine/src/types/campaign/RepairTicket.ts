@@ -111,6 +111,9 @@ export interface IRepairTicket {
    */
   readonly remainingHours?: number;
 
+  /** The campaign day a completed ticket was finished on (ISO 8601). */
+  readonly completedAt?: string;
+
   /** Parts required to complete the ticket */
   readonly partsRequired: ReadonlyArray<IRepairPartRequirement>;
 

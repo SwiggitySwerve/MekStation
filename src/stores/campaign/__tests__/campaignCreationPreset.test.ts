@@ -45,7 +45,7 @@ describe('createCampaign — preset-derived options seam (D-3)', () => {
 
     const options = store.getState().getCampaign()?.options;
     expect(options?.healingRateMultiplier).toBe(2.0);
-    expect(options?.maintenanceCycleDays).toBe(0);
+    expect(options?.checkMaintenance).toBe(false);
     expect(options?.payForMaintenance).toBe(false);
     expect(options?.useTaxes).toBe(false);
     expect(options?.useTurnover).toBe(false);

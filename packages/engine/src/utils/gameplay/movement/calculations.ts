@@ -15,7 +15,7 @@ import {
   type IMovementCostContext,
 } from './costContext';
 import {
-  lowLightMovementPenaltyCost,
+  poorVisibilityMovementCost,
   type IMutableMovementElevationStepCost,
   type IMutableMovementTerrainSummary,
   movementElevationStepCost,
@@ -168,7 +168,7 @@ export function getMovementStepCostBreakdown(
     };
   }
 
-  terrainCost += lowLightMovementPenaltyCost(movementType, context);
+  terrainCost += poorVisibilityMovementCost(movementType, context);
 
   // Audit 2026-06-09 C-3/C-4: MegaMek Hex.movementCost sums Terrain.movementCost
   // over every terrain in the hex, so multi-feature hexes (e.g. rough under

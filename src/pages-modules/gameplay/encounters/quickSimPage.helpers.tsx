@@ -13,17 +13,17 @@ import { Button, PageLayout } from '@/components/ui';
 import { logger } from '@/utils/logger';
 
 import {
+  buildEncounterBreadcrumbs,
+  buildEncounterDetailHref,
+  type EncounterBreadcrumb,
+  type EncounterRouteLinkage,
+} from '../../../lib/encounters/encounterRouteIdentity';
+import {
   isSameForecastSelection,
   useEncounterForecast,
   type EncounterForecastSelection,
   type IPreparedEncounterForecast,
 } from './encounterForecast';
-import {
-  buildEncounterBreadcrumbs,
-  buildEncounterDetailHref,
-  type EncounterBreadcrumb,
-  type EncounterRouteLinkage,
-} from './encounterRouteIdentity';
 
 export const DEFAULT_RUN_COUNT = 100;
 

@@ -18,7 +18,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { useGameMovementPlanning } from '@/components/gameplay/pages/gameSession/GameSessionPage.movement';
+import { useGameMovementPlanning } from '@/components/gameplay/battleMovement/useGameMovementPlanning';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,

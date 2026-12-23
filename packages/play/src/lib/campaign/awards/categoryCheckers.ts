@@ -1,7 +1,10 @@
 import { IAward } from '@/types/award/AwardInterfaces';
 import { AutoAwardCategory } from '@/types/campaign/awards/autoAwardTypes';
 import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import { IPilot } from '@/types/pilot/PilotInterfaces';
+import { IPilot, IPilotBattleRecord } from '@/types/pilot/PilotInterfaces';
+
+import { checkAwardCriteria } from './awardCriteria';
+import { derivePilotStats } from './derivePilotStats';
 
 // =============================================================================
 // Checker Context
@@ -9,6 +12,8 @@ import { IPilot } from '@/types/pilot/PilotInterfaces';
 
 export interface ICheckerContext {
   readonly currentDate: string;
+  /** This person's battles in this campaign since they were hired, in order. */
+  readonly battles: readonly IPilotBattleRecord[];
 }
 
 // =============================================================================
@@ -183,120 +188,47 @@ export function checkInjuryAwards(
 }
 
 // =============================================================================
-// Stubbed Categories
-//
-// NPC behavior: SKIP — pilot===null → ineligible (vault-only).
-// All stubs return [] regardless; early-return added for consistency.
+// Categories Judged From Battle Records
 // =============================================================================
 
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkContractAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
+/** Catalog awards for an event, by the `eventType` their criteria name. */
+const BATTLE_EVENTS: Readonly<
+  Record<string, (battles: readonly IPilotBattleRecord[]) => boolean>
+> = {
+  return_after_ejection: (battles) =>
+    battles.slice(0, -1).some((battle) => battle.ejected),
+  victory_outnumbered: (battles) =>
+    battles.some((battle) => battle.wonOutnumbered),
+  sole_survivor_victory: (battles) =>
+    battles.some((battle) => battle.soleSurvivorWin),
+};
 
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkFactionHunterAwards(
+/**
+ * Check the awards whose own catalog `criteria` are met by the person's
+ * battles: an event one of them saw, or a tally over all of them. A survival
+ * streak counts the best one, so a run since broken still earns its award.
+ *
+ * NPC behavior: SKIP — pilot===null → ineligible (vault-only).
+ */
+export function checkBattleRecordAwards(
   _entry: ICampaignRosterEntry,
   pilot: IPilot | null,
-  _awards: readonly IAward[],
+  awards: readonly IAward[],
+  context: ICheckerContext,
 ): IAward[] {
   if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkTheatreOfWarAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkTrainingAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkScenarioKillAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkMiscAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkCombatAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkSurvivalAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkServiceAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkCampaignAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
-}
-
-/** @param _entry - unused; @param pilot - null for NPCs → SKIP */
-export function checkSpecialAwards(
-  _entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  _awards: readonly IAward[],
-): IAward[] {
-  if (pilot === null) return [];
-  return [];
+  const { combat, career, updatedAt } = derivePilotStats(context.battles);
+  const stats = {
+    combat,
+    career: { ...career, consecutiveSurvival: career.bestSurvivalStreak },
+    updatedAt,
+  };
+  return awards.filter((award) => {
+    const event = award.criteria.conditions?.eventType;
+    return typeof event === 'string'
+      ? BATTLE_EVENTS[event]?.(context.battles) === true
+      : checkAwardCriteria(stats, award).earned;
+  });
 }
 
 // =============================================================================
@@ -311,47 +243,26 @@ type AwardCategoryChecker = (
 ) => IAward[];
 
 const AWARD_CATEGORY_CHECKERS: Readonly<
-  Partial<Record<AutoAwardCategory, AwardCategoryChecker>>
+  Record<AutoAwardCategory, AwardCategoryChecker>
 > = {
-  [AutoAwardCategory.KILL]: (entry, pilot, awards) =>
-    checkKillAwards(entry, pilot, awards),
-  [AutoAwardCategory.SCENARIO]: (entry, pilot, awards) =>
-    checkScenarioAwards(entry, pilot, awards),
+  [AutoAwardCategory.KILL]: checkKillAwards,
+  [AutoAwardCategory.SCENARIO]: checkScenarioAwards,
   [AutoAwardCategory.TIME]: checkTimeAwards,
-  [AutoAwardCategory.SKILL]: (entry, pilot, awards) =>
-    checkSkillAwards(entry, pilot, awards),
-  [AutoAwardCategory.RANK]: (entry, pilot, awards) =>
-    checkRankAwards(entry, pilot, awards),
-  [AutoAwardCategory.INJURY]: (entry, pilot, awards) =>
-    checkInjuryAwards(entry, pilot, awards),
-  [AutoAwardCategory.CONTRACT]: (entry, pilot, awards) =>
-    checkContractAwards(entry, pilot, awards),
-  [AutoAwardCategory.FACTION_HUNTER]: (entry, pilot, awards) =>
-    checkFactionHunterAwards(entry, pilot, awards),
-  [AutoAwardCategory.THEATRE_OF_WAR]: (entry, pilot, awards) =>
-    checkTheatreOfWarAwards(entry, pilot, awards),
-  [AutoAwardCategory.TRAINING]: (entry, pilot, awards) =>
-    checkTrainingAwards(entry, pilot, awards),
-  [AutoAwardCategory.SCENARIO_KILL]: (entry, pilot, awards) =>
-    checkScenarioKillAwards(entry, pilot, awards),
-  [AutoAwardCategory.MISC]: (entry, pilot, awards) =>
-    checkMiscAwards(entry, pilot, awards),
-  [AutoAwardCategory.COMBAT]: (entry, pilot, awards) =>
-    checkCombatAwards(entry, pilot, awards),
-  [AutoAwardCategory.SURVIVAL]: (entry, pilot, awards) =>
-    checkSurvivalAwards(entry, pilot, awards),
-  [AutoAwardCategory.SERVICE]: (entry, pilot, awards) =>
-    checkServiceAwards(entry, pilot, awards),
-  [AutoAwardCategory.CAMPAIGN]: (entry, pilot, awards) =>
-    checkCampaignAwards(entry, pilot, awards),
-  [AutoAwardCategory.SPECIAL]: (entry, pilot, awards) =>
-    checkSpecialAwards(entry, pilot, awards),
+  [AutoAwardCategory.SKILL]: checkSkillAwards,
+  [AutoAwardCategory.RANK]: checkRankAwards,
+  [AutoAwardCategory.INJURY]: checkInjuryAwards,
+  [AutoAwardCategory.SCENARIO_KILL]: checkBattleRecordAwards,
+  [AutoAwardCategory.COMBAT]: checkBattleRecordAwards,
+  [AutoAwardCategory.SURVIVAL]: checkBattleRecordAwards,
+  [AutoAwardCategory.SERVICE]: checkBattleRecordAwards,
+  [AutoAwardCategory.SPECIAL]: checkBattleRecordAwards,
 };
 
 /**
  * Route an award category to its checker function.
  *
  * NPC behavior: SKIP — pilot===null causes all checkers to return [].
+ * A category outside the enum (a saved config's) has no checker.
  *
  * @param category - award category to check
  * @param entry - campaign roster entry

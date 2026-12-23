@@ -54,6 +54,9 @@ export interface ISimulationConfig {
    */
   readonly crippleThreshold?: number;
 
+  /** A side loses once all its units withdraw (`objectives/retreatVictory.ts`). */
+  readonly forceRetreat?: boolean;
+
   /**
    * Per `add-procedural-map-variety`: optional map preset. When supplied,
    * `ScenarioGenerator` overlays the preset's feature directives on base

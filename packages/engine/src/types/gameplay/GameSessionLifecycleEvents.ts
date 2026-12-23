@@ -59,6 +59,12 @@ export interface IGameCreatedPayload {
   readonly replayFidelityVersion?: ReplayFidelityVersion;
   /** Required by producer 4. A version edit alone cannot opt an older save in. */
   readonly turnSequence?: 'alternating';
+  /**
+   * The producer resolves each declaration as it makes it: its log holds no
+   * PhaseChanged and no lock event, and movement heat arrives with the Heat
+   * phase. The automatic runner sets this; older logs do not carry it.
+   */
+  readonly directResolution?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
@@ -142,6 +148,8 @@ export interface IGameEndedPayload {
 export interface ITurnStartedPayload {
   /** Intentionally empty - turn number is in the event base */
   readonly _type?: 'turn_started';
+  /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
+  readonly sweptINarcPods?: readonly string[];
 }
 
 /**
@@ -161,6 +169,8 @@ export interface IPhaseChangedPayload {
   readonly fromPhase: GamePhase;
   /** New phase */
   readonly toPhase: GamePhase;
+  /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
+  readonly sweptINarcPods?: readonly string[];
 }
 
 /**

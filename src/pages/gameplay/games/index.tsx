@@ -1,4 +1,3 @@
-import type { GetServerSideProps } from 'next';
 /**
  * Games List Page
  * Browse active and completed game sessions.
@@ -9,8 +8,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useId, useState } from 'react';
 
-import type { MatchLogSummary } from '@/services/matchLog/MatchLogService';
-
 import { guidedBattleLink } from '@/components/common/gameplayNavItems';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { PageLayout, Card, Button, EmptyState, Badge } from '@/components/ui';
@@ -19,76 +16,9 @@ import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import {
-  victoryReasonLabel,
-  type IPostBattleReport,
-} from '@/utils/gameplay/postBattleReport';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-export interface GameSummary {
-  id: string;
-  name: string;
-  status: 'active' | 'completed' | 'abandoned';
-  turn: number;
-  /** Legacy force summaries; absent for match-log rows. */
-  playerForce?: string;
-  opponentForce?: string;
-  /** Match-log result, e.g. "Opponent victory". */
-  resultLabel?: string;
-  /** Match-log end reason, e.g. "Last side standing". */
-  reasonLabel?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface GamesListPageProps {
-  readonly games: readonly GameSummary[];
-}
-
-function winnerLabel(winner: string | null | undefined): string {
-  switch (winner) {
-    case 'player':
-      return 'Player victory';
-    case 'opponent':
-      return 'Opponent victory';
-    case 'draw':
-      return 'Draw';
-    default:
-      return 'No winner';
-  }
-}
-
-function endReasonLabel(reason: string | undefined): string {
-  if (!reason) return 'Battle logged';
-  return victoryReasonLabel(reason as IPostBattleReport['reason']);
-}
-
-function mapMatchLogToGame(summary: MatchLogSummary): GameSummary {
-  const createdAt = new Date(summary.createdAt).toISOString();
-  return {
-    id: summary.id,
-    name: `Match ${summary.id}`,
-    status: 'completed',
-    turn: summary.turnCount,
-    resultLabel: winnerLabel(summary.winner),
-    reasonLabel: endReasonLabel(summary.reason),
-    createdAt,
-    updatedAt: createdAt,
-  };
-}
-
-export const getServerSideProps: GetServerSideProps<
-  GamesListPageProps
-> = async () => {
-  const { listMatchLogs } = await import('@/services/matchLog/MatchLogService');
-  return {
-    props: {
-      games: listMatchLogs(50).map(mapMatchLogToGame),
-    },
-  };
-};
+  useMatchHistory,
+  type GameSummary,
+} from '@/pages-modules/gameplay/games/useMatchHistory';
 
 // =============================================================================
 // Sub-Components
@@ -193,10 +123,9 @@ function GameCard({ game, onClick }: GameCardProps): React.ReactElement {
 // Main Page Component
 // =============================================================================
 
-export default function GamesListPage({
-  games,
-}: GamesListPageProps): React.ReactElement {
+export default function GamesListPage(): React.ReactElement {
   const router = useRouter();
+  const history = useMatchHistory();
   const availabilityReasonId = useId();
   const p2pDisabled = isModeDisabled('p2p');
   const [joinCode, setJoinCode] = useState('');
@@ -329,7 +258,15 @@ export default function GamesListPage({
       </section>
 
       {/* Games Grid */}
-      {games.length === 0 ? (
+      {history.status === 'loading' ? (
+        <p className="text-text-theme-secondary" role="status">
+          Loading games...
+        </p>
+      ) : history.status === 'error' ? (
+        <p className="text-sm text-rose-300" role="alert">
+          Failed to load games
+        </p>
+      ) : history.games.length === 0 ? (
         <EmptyState
           data-testid="games-empty-state"
           icon={
@@ -366,7 +303,7 @@ export default function GamesListPage({
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {games.map((game) => (
+          {history.games.map((game) => (
             <GameCard
               key={game.id}
               game={game}

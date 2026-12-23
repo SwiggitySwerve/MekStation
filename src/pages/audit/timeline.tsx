@@ -3,7 +3,8 @@
  * Standalone event timeline browser for viewing all events.
  */
 
-import { useState, useCallback } from 'react';
+import Link from 'next/link';
+import { useState, useCallback, useMemo } from 'react';
 
 import { QueryBuilder, ExportButton } from '@/components/audit/query';
 import {
@@ -15,6 +16,7 @@ import {
 import { PageLayout, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { useEventTimeline } from '@/hooks/audit';
+import { useCampaignEventStore } from '@/hooks/audit/useCampaignEventStore';
 import { IBaseEvent, EventCategory } from '@/types/events';
 
 // =============================================================================
@@ -26,6 +28,17 @@ export default function AuditTimelinePage(): React.ReactElement {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [showAdvancedQuery, setShowAdvancedQuery] = useState(false);
 
+  const { eventStore, hasNoCampaign, reload } = useCampaignEventStore();
+  // What can be filtered on: the categories and types that have events.
+  const { categories, eventTypes, hasCausedEvents } = useMemo(() => {
+    const events = eventStore.getAllEvents();
+    return {
+      categories: new Set(events.map((event) => event.category)),
+      eventTypes: new Map(events.map((e) => [e.type, e.category])),
+      hasCausedEvents: events.some((event) => event.causedBy),
+    };
+  }, [eventStore]);
+
   // Use the event timeline hook
   const {
     allEvents,
@@ -35,9 +48,9 @@ export default function AuditTimelinePage(): React.ReactElement {
     pagination,
     setFilters,
     loadMore,
-    refresh,
     reset,
   } = useEventTimeline({
+    eventStore,
     pageSize: 50,
     infiniteScroll: true,
   });
@@ -85,7 +98,7 @@ export default function AuditTimelinePage(): React.ReactElement {
         <div className="flex items-center gap-3">
           <ExportButton events={allEvents} filename="event-timeline" />
           <button
-            onClick={refresh}
+            onClick={reload}
             disabled={isLoading}
             className="bg-surface-raised border-border-theme-subtle hover:border-border-theme rounded-lg border p-2 transition-colors disabled:opacity-50"
             aria-label="Refresh timeline"
@@ -108,6 +121,15 @@ export default function AuditTimelinePage(): React.ReactElement {
         </div>
       }
     >
+      {hasNoCampaign && (
+        <p className="text-text-theme-secondary mb-4">
+          No campaign is open, so no campaign history is shown.{' '}
+          <Link href="/gameplay/campaigns" className="text-accent underline">
+            Open Campaigns
+          </Link>
+        </p>
+      )}
+
       {/* Filters Section */}
       <Card className="mb-6">
         <div className="space-y-4">
@@ -159,6 +181,8 @@ export default function AuditTimelinePage(): React.ReactElement {
               rootEventsOnly: filters.rootEventsOnly,
             }}
             onChange={handleTimelineFiltersChange}
+            categories={categories}
+            hasCausedEvents={hasCausedEvents}
           />
 
           {/* Advanced Query Builder */}
@@ -171,7 +195,9 @@ export default function AuditTimelinePage(): React.ReactElement {
                   context: filters.context,
                   timeRange: filters.timeRange,
                   rootEventsOnly: filters.rootEventsOnly,
+                  sequenceRange: filters.sequenceRange,
                 }}
+                eventTypes={eventTypes}
                 onChange={(qf) => {
                   setFilters({
                     ...filters,
@@ -180,6 +206,7 @@ export default function AuditTimelinePage(): React.ReactElement {
                     context: qf.context,
                     timeRange: qf.timeRange,
                     rootEventsOnly: qf.rootEventsOnly,
+                    sequenceRange: qf.sequenceRange,
                   });
                 }}
                 onSearch={() => {}}

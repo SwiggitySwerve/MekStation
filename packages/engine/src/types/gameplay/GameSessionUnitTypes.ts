@@ -149,6 +149,15 @@ export interface IInitiativeEquipmentProfile {
   readonly hasAdvancedFireControl?: boolean;
 }
 
+/** One weapon's damage and reach, recorded when the battle opens. */
+export interface IWeaponFirepower {
+  /** The most it can deal, as MegaMek counts it for a crippled unit. */
+  readonly damage: number;
+  readonly longRange: number;
+  /** The ammunition it draws on; absent when it needs none. */
+  readonly ammoType?: string;
+}
+
 /**
  * Unit participating in a game.
  */
@@ -301,6 +310,8 @@ export interface IGameUnit {
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   /** Launchers with an Apollo fire control system. */
   readonly apolloWeaponIds?: readonly string[];
+  /** What each weapon is worth to the crippled rule, by weapon id. */
+  readonly weaponFirepowerById?: Readonly<Record<string, IWeaponFirepower>>;
   /** Mounted equipment the rules read from the unit's battle state. */
   readonly partialWingJumpBonus?: IUnitGameState['partialWingJumpBonus'];
   readonly leftLegHasTalons?: IUnitGameState['leftLegHasTalons'];
@@ -311,6 +322,7 @@ export interface IGameUnit {
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
+  readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
   /** The mode a convertible unit starts the battle in. */

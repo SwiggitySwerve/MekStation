@@ -66,6 +66,10 @@ export function hiredPilotId(offerId: string): string {
 export function hireTransactionId(offerId: string): string {
   return `tx-hire-${offerId}`;
 }
+/** The roster id of the unit an offer becomes; `offer.unitId` is its design. */
+export function boughtUnitId(offerId: string): string {
+  return `bought-${offerId}`;
+}
 export function purchaseTransactionId(offerId: string): string {
   return `tx-purchase-${offerId}`;
 }
@@ -127,7 +131,7 @@ function isUnitOfferConsumed(
       (tx) => tx.id === purchaseTransactionId(offer.id),
     ) ||
     Array.from(campaign.forces.values()).some((force) =>
-      force.unitIds.includes(offer.unitId),
+      force.unitIds.includes(boughtUnitId(offer.id)),
     )
   );
 }

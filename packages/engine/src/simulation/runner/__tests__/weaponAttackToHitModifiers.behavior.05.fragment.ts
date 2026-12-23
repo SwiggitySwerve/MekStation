@@ -94,7 +94,7 @@ describe('runAttackPhase to-hit modifier integration', () => {
     const laserPayload = attackDeclaredPayload(laserEvents);
     const missilePayload = attackDeclaredPayload(missileEvents);
 
-    expect(laserPayload.toHitNumber).toBe(11);
+    expect(laserPayload.toHitNumber).toBe(9);
     expectModifier(laserPayload, {
       name: 'Light Conditions',
       value: 2,
@@ -102,12 +102,12 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
     expectModifier(laserPayload, {
       name: 'Precipitation',
-      value: 2,
+      value: 1,
       source: 'environmental',
     });
     expectModifier(laserPayload, {
       name: 'Fog',
-      value: 2,
+      value: 1,
       source: 'environmental',
     });
     expectModifier(laserPayload, {
@@ -121,7 +121,7 @@ describe('runAttackPhase to-hit modifier integration', () => {
       ),
     ).toBe(false);
 
-    expect(missilePayload.toHitNumber).toBe(12);
+    expect(missilePayload.toHitNumber).toBe(9);
     expectModifier(missilePayload, {
       name: 'Wind (Missiles)',
       value: 2,

@@ -20,21 +20,18 @@ function createDeparture(
         modifierId: 'baseTarget',
         displayName: 'Base Target',
         value: 3,
-        isStub: false,
       },
       {
         modifierId: 'injuries',
         displayName: 'Injuries',
         value: 2,
-        isStub: false,
       },
       {
         modifierId: 'officer',
         displayName: 'Officer Status',
         value: -1,
-        isStub: false,
       },
-      { modifierId: 'fatigue', displayName: 'Fatigue', value: 0, isStub: true },
+      { modifierId: 'fatigue', displayName: 'Fatigue', value: 0 },
     ],
     ...overrides,
   };
@@ -117,7 +114,7 @@ describe('TurnoverReportPanel', () => {
     expect(screen.getByText('-1')).toBeInTheDocument();
   });
 
-  it('should hide zero-value stub modifiers', () => {
+  it('hides reasons that did not count', () => {
     render(<TurnoverReportPanel departures={[createDeparture()]} />);
 
     const expandButton = screen.getByRole('button', { name: /Alice Smith/i });
