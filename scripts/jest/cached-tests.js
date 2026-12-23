@@ -71,6 +71,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { deferredMatcher } = require('../../config/jest/deferred-tests');
 
 const KEY_VERSION = 1;
 const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/;
@@ -1384,6 +1385,9 @@ function listTests({ root, baseArgs }) {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'inherit'],
+      // Shard the whole list and drop deferred files afterwards. Dropping them
+      // first moves other files to a shard that lacks their saved passes.
+      env: { ...process.env, DEFER_TEST_GROUPS: '' },
     },
   );
   const line = stdout
@@ -1435,8 +1439,9 @@ async function main(argv) {
     passthrough,
   });
   const filter = values.filter ? new RegExp(values.filter) : null;
+  const isDeferred = deferredMatcher(process.env.DEFER_TEST_GROUPS);
   const files = listTests({ root, baseArgs }).filter(
-    (file) => !filter || filter.test(file),
+    (file) => (!filter || filter.test(file)) && !isDeferred(file),
   );
   const store = createStore(path.resolve(root, values['cache-dir']));
   const started = Date.now();
