@@ -24,7 +24,13 @@ import type { IMech } from './mech';
 
 import { Refusal } from './face';
 import { gunShape, type IGunShape } from './gunShape';
-import { noWorse, type IGun, type ILoadoutGroup, type Tables } from './judge';
+import {
+  newIssues,
+  noWorse,
+  type IGun,
+  type ILoadoutGroup,
+  type Tables,
+} from './judge';
 import { relieveTouching } from './relief';
 import { mirrored, type IPoorSpot, type ISpotCandidate } from './spots';
 import { createState, REFUSED, seatPoint, type IRefusedSpot } from './state';
@@ -171,9 +177,7 @@ export function searchPoints(
       const after = judge.judge(trial, group);
       const before = state.outcome(group);
       if (!noWorse(before, after)) {
-        const fresh = LEVELS.flatMap((l) =>
-          after.issues[l].filter((i) => !before.issues[l].includes(i)),
-        );
+        const fresh = newIssues(before, after);
         count(
           note.failed,
           fresh.length ? describe(fresh[0]) : 'another gun loses its point',

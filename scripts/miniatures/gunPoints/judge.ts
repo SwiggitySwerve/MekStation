@@ -63,13 +63,35 @@ export interface IOutcome extends IArrangement {
 export const isMissing = (issue: string): boolean =>
   issue.startsWith('missing:');
 
+/** An issue with the guns drawn on the seats it names. The proof names an
+ * entry by its guns, so another gun on the same seat is another entry. */
+function withGuns({ placed, leaving }: IOutcome, issue: string): string {
+  const seats = issue
+    .slice(issue.indexOf(':') + 1)
+    .split('/')
+    .map((part) => part.replace(/\[.*$/, ''));
+  const guns = seats.map((id) =>
+    [...placed, ...leaving]
+      .filter((on) => on.seatId === id)
+      .map((on) => on.gun.mount.name)
+      .sort()
+      .join(' + '),
+  );
+  return issue + '|' + guns.join('|');
+}
+
+/** The issues of a judged set which another one did not have. */
+export function newIssues(before: IOutcome, after: IOutcome): string[] {
+  return LEVELS.flatMap((level) => {
+    const known = new Set(before.issues[level].map((i) => withGuns(before, i)));
+    return after.issues[level].filter((i) => !known.has(withGuns(after, i)));
+  });
+}
+
 /** Nothing new against a touched or blocked gun, and no gun loses its point. */
 export function noWorse(before: IOutcome, after: IOutcome): boolean {
   return (
-    after.open.length <= before.open.length &&
-    LEVELS.every((level) =>
-      after.issues[level].every((i) => before.issues[level].includes(i)),
-    )
+    after.open.length <= before.open.length && !newIssues(before, after).length
   );
 }
 

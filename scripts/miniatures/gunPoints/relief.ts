@@ -23,7 +23,6 @@ import {
   HEEL_INSET,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import type { IOutcome, Tables } from './judge';
 import type { IMech } from './mech';
 import type { ISearchState } from './state';
 
@@ -31,6 +30,7 @@ import { collarMatches } from '../gallery/registration';
 import { assembleCustomMount } from '../meshMemory';
 import { readPointsFile, type ISeatPoint } from '../mounts/points';
 import { measureLimits } from './crowding';
+import { newIssues, type IOutcome, type Tables } from './judge';
 import { separateTouching } from './moves';
 
 /** How much further the muzzle of a lens is tried, in body units. */
@@ -83,10 +83,8 @@ function trialOf(state: ISearchState, entries: readonly ISeatPoint[]) {
   const locations = new Set<string>(entries.map((e) => e.location));
   const judged = state.judged();
   for (const group of state.having(locations)) {
-    const before = state.outcome(group);
     const after = state.judge.judge(tables, group);
-    const known = new Set(issuesOf(before));
-    if (!issuesOf(after).every((issue) => known.has(issue))) return;
+    if (newIssues(state.outcome(group), after).length) return;
     judged.set(group, after);
   }
   return { next, tables, judged };

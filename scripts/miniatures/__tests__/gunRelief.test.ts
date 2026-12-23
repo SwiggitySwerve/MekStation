@@ -26,7 +26,7 @@ import type { ISeatPoint } from '../mounts/points';
 
 import { findPoints, type IReviewInputs } from '../findGunPoints';
 import { chooseLimit, type ISample } from '../gunPoints/crowding';
-import { createJudge } from '../gunPoints/judge';
+import { createJudge, noWorse, type IOutcome } from '../gunPoints/judge';
 import { prepareMech, type IMech } from '../gunPoints/mech';
 import { clusters, spreadOf } from '../gunPoints/moves';
 import { limitsBeside } from '../gunPoints/relief';
@@ -244,6 +244,27 @@ describe('a gun which should leave its seat', () => {
       new Map([['a', [limit, { with: 'b', ...limit }]]]),
     );
     expect(limitsBeside(limits, new Set(['a', 'b']))).toEqual(new Map());
+  });
+});
+
+describe('the quick comparison of two judged sets', () => {
+  const pair = 'collision:a[0]/b[0]';
+  const judged = (second: string, leaving = false): IOutcome => {
+    const on = (seatId: string, name: string) =>
+      ({ seatId, gun: { mount: { name } } }) as IOutcome['placed'][number];
+    const other = on('b', second);
+    return {
+      placed: [on('a', 'Laser'), ...(leaving ? [] : [other])],
+      leaving: leaving ? [other] : [],
+      open: [],
+      issues: { studio: [pair], board: [] },
+    };
+  };
+
+  it('sees another gun on a seat which already had a fault', () => {
+    expect(noWorse(judged('Gauss'), judged('Gauss'))).toBe(true);
+    expect(noWorse(judged('Gauss'), judged('Gauss', true))).toBe(true);
+    expect(noWorse(judged('Gauss'), judged('SRM 6'))).toBe(false);
   });
 });
 
