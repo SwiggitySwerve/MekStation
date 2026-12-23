@@ -431,6 +431,24 @@ describe('calculatePersonSalary', () => {
     expect(salary.amount).toBe(2100); // 1500 × regular × mercenary rank 31 (1.4)
   });
 
+  it.each([
+    ['CLAN', 3300],
+    ['MERC', 3000],
+    ['no such system', 3000],
+    [undefined, 3000],
+  ])('pays rank 40 by the rank system %s', (rankSystemCode, expected) => {
+    const entry = makeRosterEntry({
+      primaryRole: CampaignPersonnelRole.PILOT,
+      rankIndex: 40,
+    });
+    const { total } = calculateTotalMonthlySalary(
+      [entry],
+      new Map([[entry.pilotId, makeVaultPilot(500)]]),
+      { ...createDefaultCampaignOptions(), rankSystemCode },
+    );
+    expect(total.amount).toBe(expected);
+  });
+
   it('charges NPC entries (pilot === null) at ultra_green rate', () => {
     // NPC domain matrix: finance = PROCESS. NPCs cost money at floor XP rate.
     const entry = makeRosterEntry({ primaryRole: CampaignPersonnelRole.PILOT });

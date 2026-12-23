@@ -141,7 +141,9 @@ function lot(
   };
 }
 
-const assigned = new Set(roster.map((row) => row.unitId));
+const assigned = new Map(
+  roster.map((row) => [row.unitId, { techBase: 'INNER_SPHERE' }]),
+);
 const atlasOrders = (c: ICampaign) =>
   soloWorkshopOrders(c, roster, assigned).filter((o) => o.unitId === 'atlas');
 
@@ -592,6 +594,57 @@ describe('soloWorkshopOrders', () => {
     expect(atlasOrders(campaign({ options: noAmmoPay }))[0].cost).toBe(
       12 * 625 + 10_000,
     );
+  });
+
+  it('charges the Clan and mixed technology prices, multiplied together', () => {
+    const damaged: IUnitCombatState = {
+      ...atlasDamaged,
+      destroyedComponents: ['CLERMediumLaser', 'Medium Laser'].map(
+        (name, slot) => ({
+          location: 'LA',
+          slot,
+          componentType: 'weapon',
+          name,
+          destroyedAt: 'm1',
+        }),
+      ),
+    };
+    const c = campaign({
+      unitCombatStates: { atlas: damaged },
+      repairQueue: tickets(damaged, atlasMax),
+    });
+    const prices = (techBase: string, options = c.options) =>
+      soloWorkshopOrders(
+        { ...c, options },
+        roster,
+        new Map([['atlas', { techBase }]]),
+      )[0].stock.map(({ partId, cost }) => [partId, cost]);
+
+    expect(prices('INNER_SPHERE')).toEqual([
+      ['standard-armor-pt', 7500],
+      ['CLERMediumLaser', 20_000],
+      ['Medium Laser', 10_000],
+      ['ammo-ac20-1', 1000],
+    ]);
+    expect(prices('CLAN')).toEqual([
+      ['standard-armor-pt', 15_000],
+      ['CLERMediumLaser', 20_000],
+      ['Medium Laser', 10_000],
+      ['ammo-ac20-1', 2000],
+    ]);
+    expect(prices('MIXED')).toEqual([
+      ['standard-armor-pt', 11_250],
+      ['CLERMediumLaser', 30_000],
+      ['Medium Laser', 15_000],
+      ['ammo-ac20-1', 1500],
+    ]);
+    expect(
+      prices('MIXED', {
+        ...c.options,
+        clanPriceMultiplier: 3,
+        mixedTechPriceMultiplier: 1,
+      })[1],
+    ).toEqual(['CLERMediumLaser', 30_000]);
   });
 
   it('leaves heat-recovery tickets to the caller', () => {

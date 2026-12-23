@@ -28,6 +28,7 @@ import {
   resolveAerospaceContractArc,
 } from '@/utils/construction/contractBVUnitAdapter';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
+import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 
 import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
 
@@ -90,7 +91,7 @@ export function tryAdaptAerospaceUnit(
     const arc = normalizeArcLocation(resolveAerospaceContractArc(key));
     if (!arc || arc === AerospaceArc.FUSELAGE)
       throw new TypeError(`Invalid aerospace armor arc: ${key}`);
-    armor[arc[0].toLowerCase() + arc.slice(1)] = points;
+    armor[arcArmorKey(arc)] = points;
   }
   if (armor.nose === undefined || armor.aft === undefined)
     throw new TypeError('Missing nose/aft armor');

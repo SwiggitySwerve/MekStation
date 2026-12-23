@@ -13,7 +13,7 @@ A campaign unit fights with the damage it has. Two functions own that, and no la
 - Heat only in Solo, where the campaign clock cools machines. Elsewhere machines start cool.
 - A unit without a record starts whole.
 - A record older than `IDestroyedComponent.hits` names a damaged part without its slot. Its repair ticket stays, but no battle can place that damage.
-- Vehicle motive and crew hits, and aerospace internal critical hits, are not recorded.
+- A vehicle's motive damage and wounded crew positions, and an aircraft's engine, avionics and control surface hits. They are kept as damaged parts like any other. The thrust lost to a failed control roll, lost fuel and a stunned crew end with the battle.
 - Opponents are made for one mission and have no record.
 
 ## Battles from before this was recorded
