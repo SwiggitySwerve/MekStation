@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { locate } from '../lib/package-roots.cjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const catalogPath = path.join(
@@ -148,7 +150,7 @@ function pathLike(value) {
 }
 
 function repoReferenceExists(reference) {
-  return fs.existsSync(path.resolve(repoRoot, reference));
+  return fs.existsSync(path.resolve(repoRoot, locate(repoRoot, reference)));
 }
 
 function includesTier(checkTier, selectedTier) {
