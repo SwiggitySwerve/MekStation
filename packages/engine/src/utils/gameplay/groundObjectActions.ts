@@ -14,7 +14,7 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 
-export type GroundObjectActionFailureReason =
+type GroundObjectActionFailureReason =
   | 'unit-missing'
   | 'object-missing'
   | 'object-destroyed'
@@ -25,7 +25,7 @@ export type GroundObjectActionFailureReason =
   | 'object-too-heavy'
   | 'object-not-carried-by-unit';
 
-export type GroundObjectActionResult =
+type GroundObjectActionResult =
   | {
       readonly ok: true;
       readonly session: IGameSession;
@@ -43,7 +43,7 @@ export interface IGroundObjectPickupOptions {
   readonly tsmPickupModifier?: number;
 }
 
-export interface IGroundObjectPickupValidation {
+interface IGroundObjectPickupValidation {
   readonly ok: boolean;
   readonly reason?: GroundObjectActionFailureReason;
   readonly unit?: IUnitGameState;

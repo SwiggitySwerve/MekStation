@@ -39,30 +39,30 @@ export enum ProtoEventType {
 // Event payloads
 // =============================================================================
 
-export interface IProtoLocationDestroyedEvent {
+interface IProtoLocationDestroyedEvent {
   readonly type: ProtoEventType.PROTO_LOCATION_DESTROYED;
   readonly unitId: string;
   readonly location: ProtoLocation;
 }
 
-export interface IProtoMainGunRemovedEvent {
+interface IProtoMainGunRemovedEvent {
   readonly type: ProtoEventType.PROTO_MAIN_GUN_REMOVED;
   readonly unitId: string;
 }
 
-export interface IProtoPilotHitEvent {
+interface IProtoPilotHitEvent {
   readonly type: ProtoEventType.PROTO_PILOT_HIT;
   readonly unitId: string;
   /** True when this hit also set the wounded flag for the first time. */
   readonly firstWound: boolean;
 }
 
-export interface IProtoPilotKilledEvent {
+interface IProtoPilotKilledEvent {
   readonly type: ProtoEventType.PROTO_PILOT_KILLED;
   readonly unitId: string;
 }
 
-export interface IProtoComponentDestroyedEvent {
+interface IProtoComponentDestroyedEvent {
   readonly type: ProtoEventType.PROTO_COMPONENT_DESTROYED;
   readonly unitId: string;
   readonly location: ProtoLocation;
@@ -70,14 +70,14 @@ export interface IProtoComponentDestroyedEvent {
   readonly component: 'equipment' | 'weapon' | 'heat_sink' | 'ammo';
 }
 
-export interface IProtoEngineHitEvent {
+interface IProtoEngineHitEvent {
   readonly type: ProtoEventType.PROTO_ENGINE_HIT;
   readonly unitId: string;
   readonly engineHits: number;
   readonly engineDestroyed: boolean;
 }
 
-export interface IGliderFallCheckEvent {
+interface IGliderFallCheckEvent {
   readonly type: ProtoEventType.GLIDER_FALL_CHECK;
   readonly unitId: string;
   readonly targetNumber: number;
@@ -86,14 +86,14 @@ export interface IGliderFallCheckEvent {
   readonly passed: boolean;
 }
 
-export interface IGliderFallEvent {
+interface IGliderFallEvent {
   readonly type: ProtoEventType.GLIDER_FALL;
   readonly unitId: string;
   readonly altitudeAtFall: number;
   readonly fallDamage: number;
 }
 
-export interface IProtoPointAttackEvent {
+interface IProtoPointAttackEvent {
   readonly type: ProtoEventType.PROTO_POINT_ATTACK;
   readonly pointId: string;
   readonly protoIds: readonly string[];
@@ -105,7 +105,7 @@ export interface IProtoPointAttackEvent {
   }>;
 }
 
-export interface IProtoUnitDestroyedEvent {
+interface IProtoUnitDestroyedEvent {
   readonly type: ProtoEventType.PROTO_UNIT_DESTROYED;
   readonly unitId: string;
   readonly cause:

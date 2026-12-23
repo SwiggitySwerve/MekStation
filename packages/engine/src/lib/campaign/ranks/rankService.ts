@@ -1,33 +1,19 @@
 /**
  * Rank Service - Campaign rank management functions
  *
- * Provides functions for rank name resolution, officer status checks,
- * promotion/demotion operations, and time-in-rank calculations.
- *
- * All public helpers follow the two-arg pattern introduced in commit 2.6:
- *   (entry: ICampaignRosterEntry, pilot: IPilot | null, ...)
- *
- * NPC matrix (pilot === null):
- *   - getRankName      SKIP — returns empty string for NPCs
- *   - isOfficer        SKIP — returns false for NPCs
- *   - promoteToRank    SKIP — returns invalid delta for NPCs
- *   - demoteToRank     SKIP — returns invalid delta for NPCs
- *   - getTimeInRank    PROCESS — uses entry.hireDate as fallback
- *   - isRecentlyPromoted PROCESS — uses entry.lastPromotionDate
+ * Rank names, officer status, rank changes and time in rank. A rank belongs to
+ * the roster entry, so support staff without a vault pilot hold ranks too.
  *
  * @module campaign/ranks/rankService
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRank } from '@/types/campaign/ranks/rankTypes';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import {
-  Profession,
-  IRankSystem,
-  isValidRankIndex,
-} from '@/types/campaign/ranks/rankTypes';
+import { Profession, IRankSystem } from '@/types/campaign/ranks/rankTypes';
 
 // =============================================================================
 // Role → Profession Mapping
@@ -97,55 +83,23 @@ export function mapRoleToProfession(role: CampaignPersonnelRole): Profession {
 // =============================================================================
 
 /**
- * Resolves the display name for a rank entry given a profession.
- *
- * Falls back to the MekWarrior name if the profession-specific name is not set,
- * then falls back to 'None' if no name is available at all.
+ * The name a profession uses for a rank, else its MekWarrior name; undefined
+ * when the rank has neither.
  */
 function resolveRankName(
   rank: IRank | undefined,
   profession: Profession,
-): string {
-  if (!rank) {
-    return 'None';
-  }
-  return rank.names[profession] ?? rank.names[Profession.MEKWARRIOR] ?? 'None';
-}
-
-/**
- * Gets the display rank name for a roster entry within a rank system.
- *
- * NPC behavior: SKIP — rank nomenclature is vault-only. Returns empty string
- * when pilot is null so callers can branch on falsy rather than a sentinel.
- *
- * @param entry - The roster entry whose rank name to resolve
- * @param pilot - Vault pilot (PC case) or null (NPC case)
- * @param rankSystem - The rank system to look up names in
- * @returns The display rank name string, or '' for NPCs
- */
-export function getRankName(
-  entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  rankSystem: IRankSystem,
-): string {
-  // Ranks are a vault-only concept — skip for NPCs
-  if (pilot === null) return '';
-
-  const rankIndex = entry.rankIndex;
-  const rank = rankSystem.ranks[rankIndex];
-  const profession = mapRoleToProfession(entry.primaryRole);
-  return resolveRankName(rank, profession);
+): string | undefined {
+  return rank?.names[profession] ?? rank?.names[Profession.MEKWARRIOR];
 }
 
 /**
  * Gets the display rank name by index and role directly.
  *
- * Useful for preview/display without a full roster entry.
- *
  * @param rankIndex - The rank index (0-50)
  * @param role - The personnel role for profession mapping
  * @param rankSystem - The rank system to look up names in
- * @returns The display rank name string
+ * @returns The display rank name, or 'None' when the rank has no name
  */
 export function getRankNameByIndex(
   rankIndex: number,
@@ -153,8 +107,26 @@ export function getRankNameByIndex(
   rankSystem: IRankSystem,
 ): string {
   const rank = rankSystem.ranks[rankIndex];
+  return resolveRankName(rank, mapRoleToProfession(role)) ?? 'None';
+}
+
+/** The display rank name of a roster entry, 'None' when the rank has no name. */
+export function getRankName(
+  entry: ICampaignRosterEntry,
+  rankSystem: IRankSystem,
+): string {
+  return getRankNameByIndex(entry.rankIndex, entry.primaryRole, rankSystem);
+}
+
+/** The rank indexes that have a name for this role's profession, lowest first. */
+export function namedRankIndexes(
+  role: CampaignPersonnelRole,
+  rankSystem: IRankSystem,
+): number[] {
   const profession = mapRoleToProfession(role);
-  return resolveRankName(rank, profession);
+  return rankSystem.ranks.flatMap((rank, index) =>
+    resolveRankName(rank, profession) === undefined ? [] : [index],
+  );
 }
 
 // =============================================================================
@@ -164,21 +136,15 @@ export function getRankNameByIndex(
 /**
  * Checks if a roster entry holds an officer rank.
  *
- * NPC behavior: SKIP — officer status is vault-only. Returns false for NPCs.
- *
  * @param entry - The roster entry to check
- * @param pilot - Vault pilot (PC case) or null (NPC case)
  * @param rankSystem - The rank system defining the officer cutoff
  * @returns true if the entry's rank index is at or above the officer cut
  */
 export function isOfficer(
   entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
   rankSystem: IRankSystem,
 ): boolean {
-  // Officer status is vault-only — skip for NPCs
-  if (pilot === null) return false;
-  return entry.rankIndex >= rankSystem.officerCut;
+  return isOfficerByIndex(entry.rankIndex, rankSystem);
 }
 
 /**
@@ -196,172 +162,33 @@ export function isOfficerByIndex(
 }
 
 // =============================================================================
-// Delta-Return Type for Mutating Rank Operations
+// Promotion and Demotion
 // =============================================================================
 
 /**
- * Delta returned by promoteToRank / demoteToRank.
- *
- * Processors are pure functions — no store mutations inside helpers.
- * Callers unpack this delta and apply it to the vault (IPilot.rank) and
- * roster entry (rankIndex + lastPromotionDate) separately.
- *
- * - `vault`  is null when pilot is null (NPC) or when the operation is invalid
- * - `roster` is null when the operation is invalid
+ * What giving someone another rank writes to their roster entry, or a sentence
+ * that says why it cannot be done. Any named rank may be chosen directly. Only
+ * a promotion sets the promotion date.
  */
-export interface IRankChangeDelta {
-  readonly vault: { pilotId: string; rankUpdate: { rank: string } } | null;
-  readonly roster: {
-    pilotId: string;
-    rankIndex: number;
-    lastPromotionDate?: Date;
-  } | null;
-  readonly valid: boolean;
-  readonly reason?: string;
-}
-
-// =============================================================================
-// Promotion
-// =============================================================================
-
-/**
- * Promotes a roster entry to a new (higher) rank index.
- *
- * Returns an IRankChangeDelta describing what should be written to the vault
- * and roster. The caller is responsible for applying the delta.
- *
- * NPC behavior: SKIP — rank mutations are vault-only. Returns an invalid delta
- * with reason when pilot is null.
- *
- * @param entry - The roster entry to promote
- * @param pilot - Vault pilot (PC case) or null (NPC case)
- * @param newRankIndex - The target rank index (must be higher than current)
- * @param currentDate - ISO date string for the promotion date
- * @param rankSystem - The rank system for name resolution
- * @returns IRankChangeDelta with vault/roster delta and validity info
- */
-export function promoteToRank(
+export function rankChange(
   entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  newRankIndex: number,
-  currentDate: string,
+  rankIndex: number,
+  date: Date,
   rankSystem: IRankSystem,
-): IRankChangeDelta {
-  // Rank mutations are vault-only — skip for NPCs
-  if (pilot === null) {
-    return {
-      vault: null,
-      roster: null,
-      valid: false,
-      reason: 'NPC entries do not hold vault ranks',
-    };
+): Pick<ICampaignRosterEntry, 'rankIndex' | 'lastPromotionDate'> | string {
+  if (
+    entry.status === CampaignPilotStatus.KIA ||
+    isRosterPilotDeparted(entry)
+  ) {
+    return 'The dead and departed keep the rank they had.';
   }
-
-  if (!isValidRankIndex(newRankIndex)) {
-    return {
-      vault: null,
-      roster: null,
-      valid: false,
-      reason: 'Rank index out of range (0-50)',
-    };
+  if (rankIndex === entry.rankIndex) return 'They already hold that rank.';
+  if (!namedRankIndexes(entry.primaryRole, rankSystem).includes(rankIndex)) {
+    return 'That rank does not exist for their profession.';
   }
-
-  if (newRankIndex <= entry.rankIndex) {
-    return {
-      vault: null,
-      roster: null,
-      valid: false,
-      reason: 'New rank must be higher than current rank',
-    };
-  }
-
-  const newRankName = getRankNameByIndex(
-    newRankIndex,
-    entry.primaryRole,
-    rankSystem,
-  );
-  const changeDate = new Date(currentDate);
-
-  return {
-    vault: { pilotId: entry.pilotId, rankUpdate: { rank: newRankName } },
-    roster: {
-      pilotId: entry.pilotId,
-      rankIndex: newRankIndex,
-      lastPromotionDate: changeDate,
-    },
-    valid: true,
-  };
-}
-
-// =============================================================================
-// Demotion
-// =============================================================================
-
-/**
- * Demotes a roster entry to a new (lower) rank index.
- *
- * Returns an IRankChangeDelta describing what should be written to the vault
- * and roster. Does NOT include lastPromotionDate in the roster delta since
- * demotion does not update promotion history.
- *
- * NPC behavior: SKIP — rank mutations are vault-only. Returns an invalid delta
- * with reason when pilot is null.
- *
- * @param entry - The roster entry to demote
- * @param pilot - Vault pilot (PC case) or null (NPC case)
- * @param newRankIndex - The target rank index (must be lower than current)
- * @param currentDate - ISO date string for the demotion date
- * @param rankSystem - The rank system for name resolution
- * @returns IRankChangeDelta with vault/roster delta and validity info
- */
-export function demoteToRank(
-  entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  newRankIndex: number,
-  currentDate: string,
-  rankSystem: IRankSystem,
-): IRankChangeDelta {
-  // Rank mutations are vault-only — skip for NPCs
-  if (pilot === null) {
-    return {
-      vault: null,
-      roster: null,
-      valid: false,
-      reason: 'NPC entries do not hold vault ranks',
-    };
-  }
-
-  if (!isValidRankIndex(newRankIndex)) {
-    return {
-      vault: null,
-      roster: null,
-      valid: false,
-      reason: 'Rank index out of range (0-50)',
-    };
-  }
-
-  if (newRankIndex >= entry.rankIndex) {
-    return {
-      vault: null,
-      roster: null,
-      valid: false,
-      reason: 'New rank must be lower than current rank',
-    };
-  }
-
-  const newRankName = getRankNameByIndex(
-    newRankIndex,
-    entry.primaryRole,
-    rankSystem,
-  );
-  // Demotion does not set lastPromotionDate — only rankIndex changes in roster
-  void currentDate; // date is captured in vault delta for audit purposes only
-
-  return {
-    vault: { pilotId: entry.pilotId, rankUpdate: { rank: newRankName } },
-    roster: { pilotId: entry.pilotId, rankIndex: newRankIndex },
-    valid: true,
-  };
+  return rankIndex > entry.rankIndex
+    ? { rankIndex, lastPromotionDate: date }
+    : { rankIndex };
 }
 
 // =============================================================================
@@ -381,17 +208,12 @@ export interface TimeInRankResult {
  * Uses entry.lastPromotionDate if available, otherwise falls back to
  * entry.hireDate.
  *
- * NPC behavior: PROCESS — hireDate is always present on roster entries so
- * time-in-rank can be derived for both NPCs and PCs.
- *
  * @param entry - The roster entry to check
- * @param _pilot - Vault pilot (unused; retained for signature consistency)
  * @param currentDate - ISO date string for the current date
  * @returns An object with days, months, years, and a formatted display string
  */
 export function getTimeInRank(
   entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
   currentDate: string,
 ): TimeInRankResult {
   // lastPromotionDate mirrors old person.lastRankChangeDate; hireDate mirrors recruitmentDate
@@ -439,18 +261,13 @@ export function getTimeInRank(
 /**
  * Checks if a roster entry was recently promoted (within a threshold).
  *
- * NPC behavior: PROCESS — lastPromotionDate lives on the roster entry so
- * this check fires for both NPCs and PCs when the field is set.
- *
  * @param entry - The roster entry to check
- * @param _pilot - Vault pilot (unused; retained for signature consistency)
  * @param currentDate - ISO date string for the current date
  * @param monthsThreshold - Number of months to consider "recent" (default: 6)
  * @returns true if the entry was promoted within the threshold period
  */
 export function isRecentlyPromoted(
   entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
   currentDate: string,
   monthsThreshold: number = 6,
 ): boolean {

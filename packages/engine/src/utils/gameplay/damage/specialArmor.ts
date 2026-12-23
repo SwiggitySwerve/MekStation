@@ -82,6 +82,7 @@ export function armorNegatedHit(
         | 'structureDamage'
         | 'transferredDamage'
         | 'destroyed'
+        | 'cowlDamage'
       >
     | undefined,
 ): boolean {
@@ -89,6 +90,8 @@ export function armorNegatedHit(
     hit !== undefined &&
     hit.damage > 0 &&
     !hit.destroyed &&
+    // A cowl stops the damage, not the blow to the pilot (:1228).
+    !hit.cowlDamage &&
     hit.armorDamage + hit.structureDamage + hit.transferredDamage === 0
   );
 }
@@ -130,9 +133,25 @@ export function phaseDamageOf(
   );
 }
 
-/** The `phaseDamage` entry of a DamageApplied event, when the hit has one. */
-export function phaseDamageField(hit: { readonly phaseDamage?: number }): {
-  readonly phaseDamage?: number;
-} {
-  return hit.phaseDamage === undefined ? {} : { phaseDamage: hit.phaseDamage };
+/**
+ * What a DamageApplied event records beside its `damage`: what a cowl stopped,
+ * and `phaseDamage` when what the location adds to the phase total differs.
+ * That includes what the location passes on, which the next location's event
+ * counts, so a location adds only what it keeps (TWDamageManager.java:1083).
+ */
+export function phaseDamageField(
+  hit: Pick<
+    ILocationDamage,
+    'damage' | 'transferredDamage' | 'phaseDamage' | 'cowlDamage'
+  >,
+): Pick<ILocationDamage, 'phaseDamage' | 'cowlDamage'> {
+  const phaseDamage =
+    hit.phaseDamage ??
+    (hit.transferredDamage > 0
+      ? hit.damage - hit.transferredDamage
+      : undefined);
+  return {
+    ...(phaseDamage === undefined ? {} : { phaseDamage }),
+    ...(hit.cowlDamage === undefined ? {} : { cowlDamage: hit.cowlDamage }),
+  };
 }

@@ -72,7 +72,12 @@ const both = (pilotId: string) => ({
 });
 
 /** What the battle (two kills, one mission) earns a pilot with no tallies. */
-const BATTLE_GRANTS = { 'campaign-initiate': 1, 'first-blood': 1 };
+const BATTLE_GRANTS = {
+  'campaign-initiate': 1,
+  'first-blood': 1,
+  recruit: 1,
+  survivor: 1,
+};
 
 const JUNE_10 = '3025-06-10T00:00:00.000Z';
 
@@ -112,10 +117,9 @@ describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', (
 
     expect(store.getState().advanceDay()).not.toBeNull();
     expect(both(pilotId)).toEqual({ vault: BATTLE_GRANTS, sqlite: {} });
-    expect(vaultPilot(pilotId)?.awards?.map((a) => a.earnedAt)).toEqual([
-      JUNE_10,
-      JUNE_10,
-    ]);
+    expect(vaultPilot(pilotId)?.awards?.map((a) => a.earnedAt)).toEqual(
+      Array(4).fill(JUNE_10),
+    );
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
 
     await answer(get);
@@ -313,6 +317,8 @@ describe('PR3b G6: the 1st of the month plus a battle that day grants each award
       'first-blood': 1,
       warrior: 1,
       'campaign-initiate': 1,
+      recruit: 1,
+      survivor: 1,
     };
     expect(both(pilotId)).toEqual({ vault: expected, sqlite: expected });
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
@@ -369,10 +375,9 @@ describe('PR3b: Advance Week with a battle mid-week grants once and saves once',
       vault: BATTLE_GRANTS,
       sqlite: BATTLE_GRANTS,
     });
-    expect(vaultPilot(pilotId)?.awards?.map((a) => a.earnedAt)).toEqual([
-      '3025-06-13T00:00:00.000Z',
-      '3025-06-13T00:00:00.000Z',
-    ]);
+    expect(vaultPilot(pilotId)?.awards?.map((a) => a.earnedAt)).toEqual(
+      Array(4).fill('3025-06-13T00:00:00.000Z'),
+    );
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
   });
 });

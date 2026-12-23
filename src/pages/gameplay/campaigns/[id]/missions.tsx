@@ -10,14 +10,17 @@ import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
+import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContractButton';
 import {
   contractProgress,
-  formatContractSalvageShare,
+  contractSalvageShare,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums';
@@ -57,6 +60,9 @@ export function MissionCard({
   // A contract this build cannot process is shown read-only (S1b): no launch,
   // and it says why.
   const inertReason = contract ? contractInertReason(contract) : null;
+
+  const fightable =
+    mission.status === MissionStatus.ACTIVE && inertReason === null;
 
   return (
     <Card className="p-4" data-testid={`mission-card-${mission.id}`}>
@@ -122,9 +128,7 @@ export function MissionCard({
             <div>
               <p className="text-text-theme-secondary">Salvage Rights</p>
               <p className="text-text-theme-primary">
-                {formatContractSalvageShare(
-                  contract.paymentTerms.salvagePercent,
-                )}
+                {contractSalvageShare(contract)}
               </p>
             </div>
             {inertReason === null &&
@@ -178,17 +182,24 @@ export function MissionCard({
         </div>
       )}
 
-      {mission.status === MissionStatus.ACTIVE && inertReason === null && (
-        <div className="border-border-theme mt-4 flex justify-end border-t pt-3">
-          <Link
-            href={`/gameplay/campaigns/${encodeURIComponent(
-              campaignId,
-            )}/missions/${encodeURIComponent(mission.id)}/launch`}
-            className="bg-accent hover:bg-accent/90 rounded px-4 py-2 text-sm font-semibold text-white transition-colors"
-            data-testid={`mission-launch-${mission.id}`}
-          >
-            Launch
-          </Link>
+      {fightable && contract && (
+        <ContractBattleList campaignId={campaignId} contract={contract} />
+      )}
+
+      {fightable && (contract || openBattles(mission).length === 0) && (
+        <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
+          {contract && <EndContractButton contract={contract} />}
+          {openBattles(mission).length === 0 && (
+            <Link
+              href={`/gameplay/campaigns/${encodeURIComponent(
+                campaignId,
+              )}/missions/${encodeURIComponent(mission.id)}/launch`}
+              className="bg-accent hover:bg-accent/90 rounded px-4 py-2 text-sm font-semibold text-white transition-colors"
+              data-testid={`mission-launch-${mission.id}`}
+            >
+              Launch
+            </Link>
+          )}
         </div>
       )}
     </Card>

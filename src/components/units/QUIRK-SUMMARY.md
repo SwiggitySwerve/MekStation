@@ -1,26 +1,21 @@
-# Unit detail quirk presentation
+# Quirk presentation
 
-`UnitQuirkSummary` owns the read-only quirk card shared by canonical and saved
-unit detail pages. Preserve raw unit IDs, ordering, repeated values, and absence
-of the card for missing or empty data. Canonical cards use purple badges; saved
-cards use violet badges and their existing bottom margin.
+`UnitQuirkSummary` owns the quirk card. The unit detail pages, the
+customizer and the battle record sheet use it. `quirkPresentation.ts` turns ids
+and weapon keys into words.
 
-This presentation does not establish gameplay effects, legality, or pilot/crew
-abilities. Quirk rules and aliases remain with the existing quirk domain owner.
+Show each quirk's name and effect in plain words, with good and bad told apart
+by strong colour and by the word. A suffix such as `:RT` names the location. A
+quirk without an effect says so. An unknown id shows as itself. Keep order and
+repeated values. Missing or empty data shows no card.
 
-Optional `weaponQuirks` uses the canonical `IUnitContract` map. The saved-detail
-parser validates it with that contract's existing field schema; malformed maps
-are omitted from this read-only projection without changing saved data. Missing
-maps and maps containing no quirk entries add no output.
+A weapon entry names the weapon and its location. A legacy name-only key shows
+as it stands; never match it to a mount by name.
 
-Each nonempty source key gets its own list item, in source order. Display the
-entire key verbatim, including legacy name-only keys; never match by name or
-infer an editor mount UUID. Preserve every raw quirk ID and repeated entry,
-including unknown IDs. No catalog filtering, alias normalization, or effect
-calculation belongs in this component. Both detail pages use the same badge
-renderer, retaining their existing color and spacing choices.
+The battle record sheet passes the unit's state, so a battle played without
+quirks shows none. The saved-detail parser omits a malformed `weaponQuirks` map
+without changing saved data.
 
-Enforcement: `UnitQuirkSummary.test.tsx`, `unitDetailQuirks.test.tsx` and
-`detail.quirks.test.ts` exercise committed aerospace, capital and vehicle maps,
-absence, unknown/repeated values and source locators. These DOM tests do not
-certify browser geometry, editor/save retention, gameplay or printed output.
+The customizer's `DesignQuirksCard` passes remove handlers and its add controls
+to the same card. `utils/serialization/designQuirkRules.ts` owns what is offered and `designQuirks.ts` what is
+edited and saved. Only BattleMechs can edit quirks.

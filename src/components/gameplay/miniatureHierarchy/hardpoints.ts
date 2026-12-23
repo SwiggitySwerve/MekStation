@@ -50,6 +50,7 @@ import {
 } from './sectionHierarchy';
 export {
   ChassisSource,
+  GunSide,
   HardpointFacing,
   HardpointAnchorKind,
   SeatRole,

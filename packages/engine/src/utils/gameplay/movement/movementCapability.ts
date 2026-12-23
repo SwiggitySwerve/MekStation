@@ -10,13 +10,15 @@ import {
 import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
+import { scaleMovementPoints } from '../environmentalModifiers';
+
 export { calculateRunMP };
 
 /**
  * Calculate TacOps Sprint MP from walking MP.
  * Base Sprint MP = walk MP * 2.
  */
-export function calculateSprintMP(walkMP: number): number {
+function calculateSprintMP(walkMP: number): number {
   return walkMP * 2;
 }
 
@@ -246,9 +248,17 @@ export function getMaxMP(
   movementType: MovementType,
   heatPenalty: number = 0,
 ): number {
-  if (heatPenalty <= 0) return getRawMaxMP(capability, movementType);
+  const gravity = capability.gravity ?? 1;
+  if (heatPenalty <= 0 && gravity === 1) {
+    return getRawMaxMP(capability, movementType);
+  }
 
-  const adjustedWalkMP = Math.max(0, capability.walkMP - heatPenalty);
+  // Heat first, then gravity; running and sprinting follow the walking MP
+  // (MegaMek 48fcb2f64 BipedMek.java:170-223, Mek.java:1871-1873).
+  const adjustedWalkMP = scaleMovementPoints(
+    Math.max(0, capability.walkMP - Math.max(0, heatPenalty)),
+    gravity,
+  );
   switch (movementType) {
     case MovementType.Stationary:
       return 0;
@@ -273,7 +283,7 @@ export function getMaxMP(
         deriveSprintMPFromAdjustedWalk(capability, adjustedWalkMP),
       );
     case MovementType.Jump:
-      return capability.jumpMP;
+      return scaleMovementPoints(capability.jumpMP, gravity);
     default:
       return 0;
   }
@@ -302,7 +312,7 @@ function getRawMaxMP(
 }
 
 /** Walking MP active Triple Strength Myomer adds (BipedMek.java:200). */
-export const TSM_WALK_MP_BONUS = 2;
+const TSM_WALK_MP_BONUS = 2;
 
 /**
  * Walk MP at a heat level, with or without standard Triple Strength Myomer. The

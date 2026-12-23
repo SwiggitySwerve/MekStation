@@ -14,6 +14,7 @@ import {
   IDayEvent,
   DayPhase,
   isFirstOfMonth,
+  personnelNews,
 } from '../dayPipeline';
 
 /**
@@ -28,8 +29,8 @@ import {
  * used by `useCampaignRosterStore.applyPilotPatches`) so the change is
  * observable synchronously by selectors and tests.
  *
- * Idempotency: `processAutoAwards` already filters out non-stackable
- * awards a pilot already owns via `pilotHasAward(pilot, awardId)`, so a
+ * Idempotency: `processAutoAwards` already filters out awards a pilot
+ * already owns via `pilotHasAward(pilot, awardId)`, so a
  * second tick on the same date produces zero events for grants persisted
  * here.
  *
@@ -152,18 +153,32 @@ export function grantAutoAwards(
     participantPilotIds,
   });
   const pilotIds = writeAwardGrants(campaign, grantEvents, stores);
-  const events: IDayEvent[] = grantEvents.map((event) => ({
-    type: 'award_granted',
-    description: `${event.awardName} awarded to personnel ${event.personId}`,
-    severity: 'info' as const,
-    data: {
-      personId: event.personId,
-      awardId: event.awardId,
-      awardName: event.awardName,
-      category: event.category,
-      trigger: event.trigger,
-    },
-  }));
+  const names = new Map(
+    stores.roster
+      .getState()
+      .pilots.map((entry) => [entry.pilotId, entry.pilotName]),
+  );
+  const events = grantEvents.flatMap((event): IDayEvent[] => {
+    const { personId, awardId, awardName, category, trigger } = event;
+    const personName = names.get(personId) ?? personId;
+    const text = `${personName} earned the ${awardName}.`;
+    return [
+      {
+        type: 'award_granted',
+        description: text,
+        severity: 'info',
+        data: {
+          personId,
+          personName,
+          awardId,
+          awardName,
+          category,
+          trigger,
+        },
+      },
+      personnelNews(personId, text),
+    ];
+  });
   return { events, pilotIds };
 }
 

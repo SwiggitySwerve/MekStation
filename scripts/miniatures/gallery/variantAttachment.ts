@@ -16,7 +16,6 @@ import { rosterStatus } from './rosters';
 import { fitStockAdjustment } from './stockAdjustment';
 import { fitVariantArmLaunchers } from './variantArmLaunchers';
 import { fitVariantBackRack } from './variantBackRack';
-import { fitVariantForearmPods } from './variantForearmPods';
 import { fitVariantPodLasers } from './variantPodLasers';
 import { fitVariantRail } from './variantRail';
 import { fitVariantShield } from './variantShield';
@@ -54,7 +53,6 @@ interface IVariantAttachment extends Pick<Stock, 'roster' | 'status'> {
     readonly lance?: NonNullable<ReturnType<typeof fitMantisLance>>['proof'];
     readonly armLaunchers?: ReturnType<typeof fitVariantArmLaunchers>;
     readonly backRack?: ReturnType<typeof fitVariantBackRack>;
-    readonly forearmPods?: ReturnType<typeof fitVariantForearmPods>;
     readonly podLasers?: ReturnType<typeof fitVariantPodLasers>;
     readonly stockAdjustment?: ReturnType<typeof fitStockAdjustment>;
     readonly wristPpc?: ReturnType<typeof fitVariantWristPpc>;
@@ -201,14 +199,4 @@ export function fitVariantAttachment({
     judge(),
   );
   if (wristPpc) return attach({ wristPpc });
-  const forearmPods = fitVariantForearmPods(
-    body,
-    choice,
-    item,
-    levels,
-    high,
-    low,
-    judge(),
-  );
-  if (forearmPods) return attach({ forearmPods });
 }

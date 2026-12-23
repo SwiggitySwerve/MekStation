@@ -67,12 +67,7 @@ export function isLargeTankUnitType(key: string): boolean {
   return key === 'superheavytank' || key === 'largesupporttank';
 }
 
-export type MekChassisIdentity =
-  | 'biped'
-  | 'quad'
-  | 'quadvee'
-  | 'tripod'
-  | 'lam';
+type MekChassisIdentity = 'biped' | 'quad' | 'quadvee' | 'tripod' | 'lam';
 
 function primaryUnitTypeKey(unitData: Record<string, unknown>): string {
   return normalizedKey(

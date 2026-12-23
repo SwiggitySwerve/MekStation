@@ -4,8 +4,11 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IEncounter } from '@/types/encounter';
 
+import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 export function routeParam(
   value: string | string[] | undefined,
@@ -50,6 +53,13 @@ export function missionKeyFromRouter(
   );
 }
 
+/** The battle a Missions-page link names; it stays through the customizer. */
+export function battleKeyFromRouter(
+  router: Pick<NextRouter, 'query'>,
+): string | null {
+  return routeParam(router.query.battle) ?? browserSearchParam('battle');
+}
+
 export function customizerResultFromRouter(
   router: Pick<NextRouter, 'query'>,
 ): string | null {
@@ -84,8 +94,10 @@ export function campaignEncounterHref({
 export function buildLaunchEncounter(
   campaign: ICampaign,
   missionId: string,
+  battleId?: string | null,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
+  const battle = battleToFight(mission, battleId);
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,
@@ -98,13 +110,14 @@ export function buildLaunchEncounter(
       opponentDeploymentZone: 'north',
     },
     victoryConditions: [],
-    optionalRules: [],
+    ...(battle ? battleSetup(battle) : {}),
+    optionalRules: campaignOptionalRules(campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     campaignMeta: {
       campaignId: campaign.id,
       contractId: mission?.id ?? missionId,
-      scenarioId: mission?.scenarioIds[0] ?? missionId,
+      scenarioId: battle?.id ?? mission?.scenarioIds[0] ?? missionId,
     },
   };
 }

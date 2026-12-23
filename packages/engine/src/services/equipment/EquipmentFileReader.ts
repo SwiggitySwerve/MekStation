@@ -1,3 +1,4 @@
+import { fetchDataFile } from '@/services/core/fetchDataFile';
 import {
   EQUIPMENT_READ_ABORTED,
   type EquipmentReadOutcome,
@@ -58,10 +59,7 @@ export async function readJsonFile<T>(
   }
 
   try {
-    const response = await fetch(
-      `${basePath}/${filePath}`,
-      signal ? { signal } : undefined,
-    );
+    const response = await fetchDataFile(`${basePath}/${filePath}`, signal);
     if (response.ok) {
       return (await response.json()) as T;
     }

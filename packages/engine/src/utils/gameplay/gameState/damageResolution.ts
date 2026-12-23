@@ -1,6 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
+  CombatLocation,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
   IGameState,
@@ -16,6 +17,8 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
+import { normalizeLocation } from '../criticalHitResolution/manifest';
+import { addCowlDamage } from '../damage/cowl';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
@@ -39,19 +42,20 @@ function getArmForSideTorso(location: string): string | null {
 function markCriticalSlotManifestEntryDestroyed(
   manifest: CriticalSlotManifest | undefined,
   payload: ICriticalHitResolvedPayload,
+  location: string,
 ): CriticalSlotManifest | undefined {
   if (!manifest || !payload.destroyed) {
     return manifest;
   }
 
-  const slots = manifest[payload.location];
+  const slots = manifest[location];
   if (!slots) {
     return manifest;
   }
 
   return {
     ...manifest,
-    [payload.location]: slots.map((slot) =>
+    [location]: slots.map((slot) =>
       slot.slotIndex === payload.slotIndex
         ? { ...slot, destroyed: true }
         : slot,
@@ -135,6 +139,7 @@ export function applyDamageApplied(
     ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
     destroyedLocations: newDestroyedLocations,
+    ...addCowlDamage(unit, [payload]),
     ...(payload.edgePointsRemaining !== undefined
       ? { edgePointsRemaining: payload.edgePointsRemaining }
       : {}),
@@ -279,11 +284,17 @@ export function applyCriticalHitResolved(
     return state;
   }
 
+  // A rear torso hit names the rear arc; its slots are listed under the torso.
+  // The automatic runner marks them there. Other logs keep their recorded fold.
+  const slotLocation = state.directResolution
+    ? normalizeLocation(payload.location as CombatLocation)
+    : payload.location;
+
   return {
     ...state,
     units: {
       ...state.units,
-      [payload.unitId]: applyCriticalHitToUnit(unit, payload),
+      [payload.unitId]: applyCriticalHitToUnit(unit, payload, slotLocation),
     },
   };
 }
@@ -292,6 +303,7 @@ export function applyCriticalHitResolved(
 export function applyCriticalHitToUnit(
   unit: IUnitGameState,
   payload: ICriticalHitResolvedPayload,
+  slotLocation: string = payload.location,
 ): IUnitGameState {
   const componentDamage = unit.componentDamage ?? {
     ...DEFAULT_COMPONENT_DAMAGE,
@@ -304,6 +316,7 @@ export function applyCriticalHitToUnit(
   const criticalSlotManifest = markCriticalSlotManifestEntryDestroyed(
     unit.criticalSlotManifest,
     payload,
+    slotLocation,
   );
 
   return afterSwitchedGearCritical(

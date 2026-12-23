@@ -55,14 +55,16 @@ export function ForceLoadingState({
 interface ForceHeaderActionsProps {
   onEdit: () => void;
   onDelete: () => void;
+  onCopy: () => void;
 }
 
 export function ForceHeaderActions({
   onEdit,
   onDelete,
+  onCopy,
 }: ForceHeaderActionsProps): React.ReactElement {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <Button
         variant="secondary"
         size="sm"
@@ -86,6 +88,14 @@ export function ForceHeaderActions({
         }
       >
         Edit
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={onCopy}
+        data-testid="copy-force-btn"
+      >
+        Copy Force
       </Button>
       <Button
         variant="ghost"

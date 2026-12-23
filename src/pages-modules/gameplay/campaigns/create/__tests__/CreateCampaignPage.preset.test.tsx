@@ -97,10 +97,10 @@ describe('CreateCampaignPage — preset selection configures the campaign (D-3)'
     const campaign = useCampaignStore().getState().getCampaign();
     expect(campaign).not.toBeNull();
     // PRESET_CASUAL overrides — each differs from the bare defaults
-    // (healing 1.0, maintenanceCycleDays 7, payForMaintenance true,
+    // (healing 1.0, checkMaintenance true, payForMaintenance true,
     // useTaxes true), so all four fail when the preset is cosmetic.
     expect(campaign?.options.healingRateMultiplier).toBe(2.0);
-    expect(campaign?.options.maintenanceCycleDays).toBe(0);
+    expect(campaign?.options.checkMaintenance).toBe(false);
     expect(campaign?.options.payForMaintenance).toBe(false);
     expect(campaign?.options.useTaxes).toBe(false);
     expect(campaign?.options.useTurnover).toBe(false);

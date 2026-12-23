@@ -9,11 +9,7 @@ export {
   applyInteractiveSessionLegAttack,
   applyInteractiveSessionSwarmFire,
 } from './InteractiveSession.actions.battleArmor';
-export type {
-  IBALegAttackSquadDef,
-  IApplyLegAttackInput,
-  IApplySwarmFireInput,
-} from './InteractiveSession.actions.battleArmor';
+export type { IBALegAttackSquadDef } from './InteractiveSession.actions.battleArmor';
 export {
   applyInteractiveSessionMovement,
   applyInteractiveSessionRuntimeMovementState,

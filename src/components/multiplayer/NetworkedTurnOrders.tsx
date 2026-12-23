@@ -27,6 +27,7 @@ import {
   type GameSide,
   type IUnitToken,
 } from '@/types/gameplay';
+import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -160,8 +161,9 @@ export function EjectOrder({
 }: {
   readonly context: IActionControlContext;
   readonly id: string;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const { session, authorPeerId, onSendIntent, enabled, describedBy } = context;
+  if (!hasEjectionSystem(session.currentState.units[id])) return null;
   return (
     <ConfirmedOrder
       testId="eject-button"

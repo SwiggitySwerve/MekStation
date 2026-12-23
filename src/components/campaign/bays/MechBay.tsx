@@ -18,11 +18,14 @@ import React from 'react';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
+import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
+import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
 
 import { BayEmpty } from './BayStates';
 
@@ -64,6 +67,8 @@ interface MechBayRowProps {
   readonly unitBattleValue?: number;
   readonly unresolvedSource?: boolean;
   readonly customBvAvailable?: boolean;
+  /** How well the unit is kept; absent while the campaign checks no maintenance. */
+  readonly maintenance?: IUnitMaintenance;
   /** Campaign id — used to build the Repair Bay drill-down link. */
   readonly campaignId: string;
   /**
@@ -72,6 +77,21 @@ interface MechBayRowProps {
    * without a refit handler wired).
    */
   readonly onLaunchRefit?: (unitId: string) => void;
+}
+
+function maintenanceText(kept: IUnitMaintenance): string {
+  const rugged = kept.cycleLength
+    ? ` | Rugged: checked every ${kept.cycleLength} days`
+    : '';
+  const quality = `Quality: ${getQualityDisplayName(kept.quality)}${rugged}`;
+  const check = kept.lastCheck;
+  if (!check) return `${quality} | Not checked yet`;
+  const quirks = check.quirks ? ` | Quirks: ${check.quirks.join(', ')}` : '';
+  const outcome =
+    kept.quality === check.qualityBefore
+      ? 'no change'
+      : `was ${check.qualityBefore}`;
+  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${check.maintained ? '' : ', no technician had time'}${quirks}`;
 }
 
 /**
@@ -88,6 +108,7 @@ function MechBayRow({
   unitBattleValue,
   unresolvedSource = false,
   customBvAvailable = false,
+  maintenance,
   campaignId,
   onLaunchRefit,
 }: MechBayRowProps): React.ReactElement {
@@ -133,6 +154,14 @@ function MechBayRow({
                 }`
               : 'no open ammo tickets'}
           </p>
+          {maintenance ? (
+            <p
+              className="text-text-theme-secondary mt-1 text-xs"
+              data-testid={`mech-bay-maintenance-${unit.unitId}`}
+            >
+              {maintenanceText(maintenance)}
+            </p>
+          ) : null}
           {unresolvedSource ? (
             <p
               className="mt-2 text-xs text-rose-300"
@@ -238,6 +267,8 @@ export interface MechBayProps {
   readonly repairBay: readonly IRepairBayItem[];
   /** Campaign id — used for drill-down links. */
   readonly campaignId: string;
+  /** `campaign.unitMaintenance`, given only while maintenance is checked. */
+  readonly maintenanceByUnitId?: Readonly<Record<string, IUnitMaintenance>>;
   /**
    * Open the refit launch flow for a unit (CP3 — design D6). When
    * omitted, the per-row Refit affordance is hidden.
@@ -256,6 +287,7 @@ export function MechBay({
   unitBattleValueById,
   unresolvedUnitIds,
   customBvAvailableIds,
+  maintenanceByUnitId,
   repairBay,
   campaignId,
   onLaunchRefit,
@@ -298,6 +330,10 @@ export function MechBay({
           unitBattleValue={unitBattleValueById?.get(unit.unitId)}
           unresolvedSource={unresolvedUnitIds?.has(unit.unitId)}
           customBvAvailable={customBvAvailableIds?.has(unit.unitId)}
+          maintenance={
+            maintenanceByUnitId &&
+            (maintenanceByUnitId[unit.unitId] ?? NEW_UNIT_MAINTENANCE)
+          }
           campaignId={campaignId}
           onLaunchRefit={onLaunchRefit}
         />

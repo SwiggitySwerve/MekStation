@@ -87,6 +87,7 @@ const UNIT_FIELDS = {
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
+  capacitorWeaponIds: 'owner',
   hasSupercharger: 'owner',
   hasTSM: 'owner',
   heatSinkType: 'owner',
@@ -109,6 +110,7 @@ const UNIT_FIELDS = {
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
   unitQuirks: 'owner',
+  weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',
 } as const satisfies Record<keyof IGameUnit, Audience>;

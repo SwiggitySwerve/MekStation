@@ -4,36 +4,7 @@
  * Defines BV calculation types and interfaces.
  */
 
-import { getTMMByUpperBound } from '@/constants/movement';
-
 import { EngineType } from '../construction/EngineType';
-
-/**
- * Speed factor lookup table for BV2 - indexed by TMM (Target Movement Modifier)
- * Per TechManual BV2 rules
- */
-const BV2_SPEED_FACTORS_BY_TMM: Record<number, number> = {
-  0: 1.0,
-  1: 1.1,
-  2: 1.2,
-  3: 1.3,
-  4: 1.4,
-  5: 1.5,
-  6: 1.6,
-  7: 1.7,
-  8: 1.8,
-  9: 1.9,
-  10: 2.0,
-};
-
-/**
- * Calculate TMM from movement points
- * Per TechManual movement rules
- */
-export function calculateTMM(runMP: number, jumpMP: number = 0): number {
-  // Preserve the legacy raw-MP maximum, without the construction jump bonus.
-  return getTMMByUpperBound(Math.max(runMP, jumpMP));
-}
 
 /**
  * Armor type BV multipliers
@@ -221,14 +192,4 @@ export function getPilotSkillModifier(
   const p = Math.max(0, Math.min(8, Math.floor(piloting)));
 
   return PILOT_SKILL_MULTIPLIERS[g][p];
-}
-
-/**
- * Get defensive speed factor for BV2 calculation
- * Applied to (armor + structure + gyro)
- */
-export function getDefensiveSpeedFactor(runMP: number, jumpMP: number): number {
-  const tmm = calculateTMM(runMP, jumpMP);
-  const cappedTMM = Math.min(10, Math.max(0, tmm));
-  return BV2_SPEED_FACTORS_BY_TMM[cappedTMM] ?? 1.0;
 }

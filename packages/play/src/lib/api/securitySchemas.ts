@@ -121,6 +121,7 @@ const MatchConfigSchema = z
     mapRadius: battleRadiusSchema,
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
+    forceRetreat: z.literal(true).optional(),
     fogOfWar: z.boolean().optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),

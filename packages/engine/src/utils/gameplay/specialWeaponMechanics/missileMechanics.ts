@@ -45,6 +45,16 @@ export function isMissileWeapon(weaponId: string): boolean {
   );
 }
 
+/**
+ * Autocannons of every kind, Gauss rifles, 'Mech rifles and machine guns: the
+ * weapons MegaMek flags both ballistic and direct fire. Artillery is not.
+ */
+export function isDirectFireBallisticWeapon(weaponType: string): boolean {
+  return /\bu?r?h?v?ac\b|autocannon|gauss|machine[ -]?gun|\brifle \(/i.test(
+    weaponType,
+  );
+}
+
 export function isArtemisCompatibleMissileWeapon(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   if (id.includes('streak')) return false;

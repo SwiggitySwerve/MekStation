@@ -280,7 +280,20 @@ describe('AttackIntentComposer', () => {
       side,
       pilotConscious: true,
     });
-    const unit = { ...at(5, GameSide.Player), facing: Facing.North };
+    const unit = {
+      ...at(5, GameSide.Player),
+      facing: Facing.North,
+      ammoState: {
+        lrm: {
+          binId: 'lrm',
+          weaponType: 'mml-9-lrm',
+          location: 'left_torso',
+          remainingRounds: 13,
+          maxRounds: 13,
+          isExplosive: true,
+        },
+      },
+    };
     const session = makeSession();
     session.currentState.units.a1 = unit;
     session.currentState.units.t1 = at(-7, GameSide.Opponent);

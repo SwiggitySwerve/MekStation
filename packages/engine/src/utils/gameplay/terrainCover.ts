@@ -40,7 +40,7 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
-export interface IHexCoverInfo {
+interface IHexCoverInfo {
   /** Intervening hex supplying horizontal cover on the selected LOS. */
   readonly providerHex?: IHexCoordinate;
   readonly terrain?: TerrainType;
@@ -56,7 +56,7 @@ export interface ITargetCoverOptions {
   readonly targetHexBuildingCoverEligible?: boolean;
 }
 
-export type TargetCoverUnitStateInput = Partial<
+type TargetCoverUnitStateInput = Partial<
   Pick<
     IUnitGameState,
     | 'unitType'
@@ -66,6 +66,8 @@ export type TargetCoverUnitStateInput = Partial<
     | 'unitHeight'
     | 'isAirborne'
     | 'lamAirMekAltitude'
+    | 'unitQuirks'
+    | 'hullDown'
   >
 >;
 
@@ -317,6 +319,11 @@ export function unitUsesMekCover(
 ): boolean {
   if (!unit) return true;
   if (unit.combatState !== undefined) return false;
+  // An oversized 'Mech gets no partial cover (LosEffects.java:1143). Hull
+  // down is judged from the same cover and still counts.
+  if (unit.unitQuirks?.includes('oversized') && unit.hullDown !== true) {
+    return false;
+  }
   if (!isMekCoverUnitType(unit.unitType)) return false;
   // MegaMek 48fcb2f64: Mek.java:2162-2164 (prone height() == 0),
   // PartialCover.java:59-61,72,90, LosEffects.java:1777 (targetHeight > 0),

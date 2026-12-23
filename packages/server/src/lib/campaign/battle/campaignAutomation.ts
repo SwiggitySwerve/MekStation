@@ -2,10 +2,12 @@
  * AI and simulation are action producers. Only resolveCampaignAction may
  * advance the authoritative state. No persistence or outcome subscribers.
  */
+import { giveGearOrder } from '@/engine/aiGearOrders';
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
 import { chooseAIPhysicalAttack } from '@/engine/aiPhysicalAttack';
 import {
   buildEnemyAIUnits,
+  chooseInteractiveGearOrders,
   chooseInteractiveWeaponAttack,
 } from '@/engine/InteractiveSession.ai';
 import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
@@ -84,6 +86,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     const proposal = chooseInteractiveWeaponAttack(context, unit, {
       canTwist: session.currentState.sequencedTurns === true,
     });
+    // One order to a step; the shots are chosen anew after each.
+    const order = chooseInteractiveGearOrders(context, unit, proposal).find(
+      (gear) => giveGearOrder(session, unitId, gear) !== session,
+    );
+    if (order) return { ...order, unitId };
     if (!proposal) return pass;
     const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
     return {
@@ -102,13 +109,14 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     enemies: buildEnemyAIUnits(context, side),
   });
   if (!proposal) return pass;
-  const { targetId, attackType, limb } = proposal.payload;
+  const { targetId, attackType, limb, twoHandedZweihander } = proposal.payload;
   return {
     kind: 'Physical',
     attackerId: unitId,
     targetId,
     attackType,
     ...(limb ? { limb } : {}),
+    ...(twoHandedZweihander ? { twoHandedZweihander } : {}),
   };
 }
 

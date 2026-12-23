@@ -1,35 +1,16 @@
 /**
- * XP Award Service
+ * Experience for a battle, for kills and for vocational training. Experience
+ * for work and for contracts is in `serviceExperience.ts`.
  *
- * Implements 8 sources of XP awards for personnel progression:
- * 1. Scenario XP - Participation in battles/scenarios
- * 2. Kill XP - Enemy units destroyed (with threshold)
- * 3. Task XP - Completed objectives (with threshold)
- * 4. Mission XP - Mission completion (fail/success/outstanding)
- * 5. Vocational XP - Vocational training rolls
- * 6. Admin XP - Administrative duties
- * 7. Education XP - Academy training (stubbed)
- * 8. Manual XP - Direct awards
- *
- * All award functions take (entry: ICampaignRosterEntry, pilot: IPilot | null)
- * and return an IXPAwardEvent, or null when nothing is awarded.
- * buildXPAwardDelta converts an event into a roster-only IXpAwardDelta
- * (it has no production caller; the post-battle processor adds the event
- * amounts to the roster patch itself).
- *
- * Null pilot: scenario and kill XP ignore the vault pilot, so every roster
- * entry earns them. Task, mission, vocational, admin and manual XP return
- * null when pilot === null. Education XP is a stub and always returns null.
+ * Scenario and kill experience go to every roster entry; vocational training
+ * needs a vault pilot.
  *
  * @module campaign/progression/xpAwards
  */
 
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type {
-  IXPAwardEvent,
-  IXpAwardDelta,
-} from '@/types/campaign/progression/progressionTypes';
+import type { IXPAwardEvent } from '@/types/campaign/progression/progressionTypes';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 // =============================================================================
@@ -114,99 +95,6 @@ export function awardKillXP(
 }
 
 // =============================================================================
-// Task XP
-// =============================================================================
-
-/**
- * Awards XP for task completion with threshold logic.
- *
- * NPC rule: if pilot === null, returns null.
- * Returns null if taskCount < threshold.
- * Otherwise: returns flat award amount.
- *
- * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs — returns null)
- * @param taskCount - Number of tasks completed
- * @param options - Campaign options (uses nTasksXP, taskXP)
- * @returns XP award event or null if below threshold or NPC
- *
- * @example
- * // With threshold=3, award=2, taskCount=5:
- * const event = awardTaskXP(entry, pilot, 5, options);
- * // { personId: 'p1', source: 'task', amount: 2, description: '5 tasks completed' }
- *
- * // With threshold=3, taskCount=2:
- * const event = awardTaskXP(entry, pilot, 2, options);
- * // null (below threshold)
- */
-export function awardTaskXP(
-  entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  taskCount: number,
-  options: ICampaignOptions,
-): IXPAwardEvent | null {
-  if (pilot === null) return null;
-  const threshold = options.nTasksXP ?? 1;
-
-  if (taskCount < threshold) {
-    return null;
-  }
-
-  const amount = options.taskXP ?? 1;
-  return {
-    personId: entry.pilotId,
-    source: 'task',
-    amount,
-    description: `${taskCount} tasks completed`,
-  };
-}
-
-// =============================================================================
-// Mission XP
-// =============================================================================
-
-/**
- * Awards XP for mission completion with outcome-based amounts.
- *
- * NPC rule: if pilot === null, returns null.
- *
- * Amounts vary by outcome:
- * - fail: missionFailXP (default 1)
- * - success: missionSuccessXP (default 3)
- * - outstanding: missionOutstandingXP (default 5)
- *
- * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs — returns null)
- * @param outcome - Mission outcome: 'fail', 'success', or 'outstanding'
- * @param options - Campaign options (uses missionFailXP, missionSuccessXP, missionOutstandingXP)
- * @returns XP award event or null for NPCs
- *
- * @example
- * const event = awardMissionXP(entry, pilot, 'success', options);
- * // { personId: 'p1', source: 'mission', amount: 3, description: 'Mission success' }
- */
-export function awardMissionXP(
-  entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  outcome: 'fail' | 'success' | 'outstanding',
-  options: ICampaignOptions,
-): IXPAwardEvent | null {
-  if (pilot === null) return null;
-  const amounts = {
-    fail: options.missionFailXP ?? 1,
-    success: options.missionSuccessXP ?? 3,
-    outstanding: options.missionOutstandingXP ?? 5,
-  };
-
-  return {
-    personId: entry.pilotId,
-    source: 'mission',
-    amount: amounts[outcome],
-    description: `Mission ${outcome}`,
-  };
-}
-
-// =============================================================================
 // Vocational XP
 // =============================================================================
 
@@ -236,129 +124,5 @@ export function awardVocationalXP(
     source: 'vocational',
     amount,
     description: 'Vocational training',
-  };
-}
-
-// =============================================================================
-// Admin XP
-// =============================================================================
-
-/**
- * Awards XP for administrative duties.
- *
- * NPC rule: if pilot === null, returns null.
- *
- * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs — returns null)
- * @param options - Campaign options (uses adminXP)
- * @returns XP award event or null for NPCs
- *
- * @example
- * const event = awardAdminXP(entry, pilot, options);
- * // { personId: 'p1', source: 'admin', amount: 1, description: 'Administrative duties' }
- */
-export function awardAdminXP(
-  entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  options: ICampaignOptions,
-): IXPAwardEvent | null {
-  if (pilot === null) return null;
-  const amount = options.adminXP ?? 0;
-  return {
-    personId: entry.pilotId,
-    source: 'admin',
-    amount,
-    description: 'Administrative duties',
-  };
-}
-
-// =============================================================================
-// Education XP
-// =============================================================================
-
-/**
- * Awards XP for education/academy training.
- *
- * @stub - Not implemented (no academy system)
- *
- * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (unused)
- * @param options - Campaign options
- * @returns null (not implemented)
- */
-export function awardEducationXP(
-  _entry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-  _options: ICampaignOptions,
-): IXPAwardEvent | null {
-  // @stub - Education system not implemented
-  return null;
-}
-
-// =============================================================================
-// Manual XP
-// =============================================================================
-
-/**
- * Awards XP manually with custom description.
- *
- * NPC rule: if pilot === null, returns null.
- *
- * @param entry - The roster entry receiving XP
- * @param pilot - The vault pilot (null for NPCs — returns null)
- * @param amount - Amount of XP to award
- * @param description - Description of why XP was awarded
- * @returns XP award event or null for NPCs
- *
- * @example
- * const event = awardManualXP(entry, pilot, 5, 'Special commendation');
- * // { personId: 'p1', source: 'award', amount: 5, description: 'Special commendation' }
- */
-export function awardManualXP(
-  entry: ICampaignRosterEntry,
-  pilot: IPilot | null,
-  amount: number,
-  description: string,
-): IXPAwardEvent | null {
-  if (pilot === null) return null;
-  return {
-    personId: entry.pilotId,
-    source: 'award',
-    amount,
-    description,
-  };
-}
-
-// =============================================================================
-// Build XP Award Delta
-// =============================================================================
-
-/**
- * Converts an XP award event into an IXpAwardDelta for the caller to commit.
- * No production code calls it yet.
- *
- * The delta records both the available XP pool increment (xpDelta) and the
- * lifetime earned total increment (campaignXpDelta), on the roster only:
- * `vault` is always null. The caller applies both fields atomically.
- *
- * @param event - The XP award event from any award function
- * @returns IXpAwardDelta with roster increments
- *
- * @example
- * const event = awardScenarioXP(entry, pilot, options);
- * if (event) {
- *   const delta = buildXPAwardDelta(event);
- *   // caller applies delta.roster.xpDelta to entry.xp
- *   // caller applies delta.roster.campaignXpDelta to entry.campaignXpEarned
- * }
- */
-export function buildXPAwardDelta(event: IXPAwardEvent): IXpAwardDelta {
-  return {
-    vault: null,
-    roster: {
-      pilotId: event.personId,
-      xpDelta: event.amount,
-      campaignXpDelta: event.amount,
-    },
   };
 }

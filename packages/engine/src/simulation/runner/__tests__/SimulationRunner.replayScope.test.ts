@@ -3,8 +3,6 @@
  */
 import type { AIPlayerFactory } from '@/simulation/ai/IAIPlayer';
 import type {
-  IAttackDeclaredPayload,
-  IDamageAppliedPayload,
   IGameEndedPayload,
   IGameEvent,
   IPhysicalAttackDeclaredPayload,
@@ -31,7 +29,6 @@ import type { IAIUnitState, IPhysicalAttackEvent } from '../../ai/IAIPlayer';
 import { BotPlayer } from '../../ai/BotPlayer';
 import { simulationDeployment } from '../../deployment';
 import {
-  lastTurnEvents,
   RUNNER_REPLAY_CONFIG,
   RUNNER_REPLAY_SEEDS,
   runReplayCorpusSample,
@@ -250,58 +247,45 @@ describe.each([
     );
   });
 
-  it('characterizes the current fired-weapon and phase-damage gaps on the 32-unit corpus', () => {
+  it('rebuilds fired weapons, phase damage, heat and lock state on the 32-unit corpus', () => {
     expect(samples.map(({ seed }) => seed)).toEqual(RUNNER_REPLAY_SEEDS);
-    const units = samples.flatMap((sample) => {
-      const events = lastTurnEvents(sample);
-      return Object.values(sample.runnerState.units).map((unit) => ({
-        unit,
-        replayUnit: sample.replayState.units[unit.id],
-        events,
-      }));
-    });
-    expect(units).toHaveLength(32);
-    let phaseGaps = 0;
-    for (const { unit, replayUnit, events } of units) {
-      // The runner remembers the weapons a unit fired this turn. The replay
-      // rebuilds no such list, although the log holds every shot.
-      const fired = events
-        .filter(
-          (event) =>
-            event.type === GameEventType.AttackDeclared &&
-            event.actorId === unit.id,
-        )
-        .flatMap((event) => (event.payload as IAttackDeclaredPayload).weapons);
-      expect(unit.weaponsFiredThisTurn).toEqual(fired);
-      expect(replayUnit.weaponsFiredThisTurn).toEqual([]);
-
-      // The runner counts damage per phase. Its log has no phase changes, so
-      // the replay counts the whole turn.
-      const taken = events.reduce((total, { type, payload }) => {
-        if (type === GameEventType.DamageApplied) {
-          const hit = payload as IDamageAppliedPayload;
-          return hit.unitId === unit.id
-            ? total + (hit.phaseDamage ?? hit.damage)
-            : total;
-        }
-        if (type === GameEventType.PhysicalAttackResolved) {
-          const hit = payload as IPhysicalAttackResolvedPayload;
-          return hit.targetId === unit.id ? total + (hit.damage ?? 0) : total;
-        }
-        return total;
-      }, 0);
-      expect(replayUnit.damageThisPhase).toBe(taken);
-      expect(unit.damageThisPhase).toBeLessThanOrEqual(taken);
-      if (unit.damageThisPhase !== taken) phaseGaps++;
-    }
-    expect(phaseGaps).toBeGreaterThan(0);
-    for (const { result } of samples) {
+    let fired = 0;
+    let damaged = 0;
+    let units = 0;
+    for (const sample of samples) {
+      const { gameId, result, runnerState, observedEvents } = sample;
+      const rebuilt = deriveState(
+        gameId,
+        result.events.slice(0, observedEvents),
+      );
+      for (const unit of Object.values(runnerState.units)) {
+        const { weaponsFiredThisTurn, damageThisPhase, heat, lockState } =
+          rebuilt.units[unit.id];
+        expect({
+          weaponsFiredThisTurn,
+          damageThisPhase,
+          heat,
+          lockState,
+        }).toEqual({
+          weaponsFiredThisTurn: unit.weaponsFiredThisTurn,
+          damageThisPhase: unit.damageThisPhase,
+          heat: unit.heat,
+          lockState: unit.lockState,
+        });
+        units++;
+        fired += unit.weaponsFiredThisTurn?.length ?? 0;
+        damaged += unit.damageThisPhase ?? 0;
+      }
+      // The log still holds no phase changes: the fold reads each event's phase.
       expect(
         result.events.some(
           (event) => event.type === GameEventType.PhaseChanged,
         ),
       ).toBe(false);
     }
+    expect(units).toBe(32);
+    expect(fired).toBeGreaterThan(0);
+    expect(damaged).toBeGreaterThan(0);
   });
 
   it('starts the runner and the replay on the same explicit MASC/EMP defaults', () => {

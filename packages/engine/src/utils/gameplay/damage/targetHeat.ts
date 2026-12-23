@@ -24,11 +24,11 @@ import {
   tracksHeat,
 } from './plasmaCannon';
 
-export const EXTERNAL_HEAT_CAP_PER_TURN = 15;
+const EXTERNAL_HEAT_CAP_PER_TURN = 15;
 
 const PLAYTEST_3 = /^playtest[_-]?3$/i;
 
-export interface IHeatShot {
+interface IHeatShot {
   readonly weaponId: string;
   readonly weaponName: string;
   /** Damage of this hit; for infernos the damage of one ordinary missile. */
@@ -37,7 +37,7 @@ export interface IHeatShot {
   readonly mode?: WeaponFireMode;
 }
 
-export interface IHitEffect {
+interface IHitEffect {
   readonly damage: number;
   readonly targetHeat?: number;
 }

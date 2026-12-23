@@ -15,6 +15,7 @@ import type { IAerospaceCombatState } from './state';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
 import { roll2d6, type D6Roller } from '../diceTypes';
+import { calculateControlRollQuirkModifier } from '../quirkModifiers/pilotingQuirks';
 import { getHotDogHeatTargetNumberModifier } from '../spaModifiers';
 import { effectiveSafeThrust } from './state';
 
@@ -24,7 +25,7 @@ const ATMOSPHERIC_FIGHTER_MODIFIER = 1;
 /**
  * Modifiers to the control target number: damage this phase / 20 (MegaMek
  * TWGameManager.java:17899), then avionics, pilot hits, velocity above twice
- * safe thrust and atmospheric flight (Aero.java:1490-1545). Combat state holds
+ * safe thrust, atmospheric flight and quirks (Aero.java:1490-1594). Combat state holds
  * one avionics hit at most and does not record over-thrust, so those larger
  * MegaMek penalties cannot arise here.
  */
@@ -40,6 +41,8 @@ export function aerospaceControlModifier(input: {
   >;
   readonly damageThisPhase: number;
   readonly pilotWounds: number;
+  readonly unitQuirks?: readonly string[];
+  readonly abilities?: readonly string[];
 }): number {
   const { state, damageThisPhase, pilotWounds } = input;
   const safeThrust = effectiveSafeThrust(state);
@@ -48,7 +51,8 @@ export function aerospaceControlModifier(input: {
     (state.avionicsDamaged ? 1 : 0) +
     pilotWounds +
     Math.max(0, state.currentVelocity - 2 * safeThrust) +
-    ATMOSPHERIC_FIGHTER_MODIFIER
+    ATMOSPHERIC_FIGHTER_MODIFIER +
+    calculateControlRollQuirkModifier(input.unitQuirks, input.abilities)
   );
 }
 
@@ -148,7 +152,13 @@ export function aerospaceControlChecks(
   };
   const target = (damageThisPhase: number) =>
     piloting +
-    aerospaceControlModifier({ state, damageThisPhase, pilotWounds });
+    aerospaceControlModifier({
+      state,
+      damageThisPhase,
+      pilotWounds,
+      unitQuirks: unit.unitQuirks,
+      abilities: unit.abilities,
+    });
 
   for (const { reason, damage } of damageControlTriggers(unit.id, turnEvents)) {
     if (outOfControl) break;

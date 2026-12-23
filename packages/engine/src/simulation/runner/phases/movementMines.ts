@@ -1,28 +1,36 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
+  GameEventType,
   GamePhase,
   type IGameEvent,
   type IGameState,
   type IHexCoordinate,
   type IHexGrid,
 } from '@/types/gameplay';
-import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
-import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
-import { hasSPA } from '@/utils/gameplay/spaModifiers';
+import { applyEvent } from '@/utils/gameplay/gameState';
+import { applyEmpMinefieldEffectApplied } from '@/utils/gameplay/gameState/statusReplay';
+import { applyMinefieldChanged } from '@/utils/gameplay/gameState/terrainReducer';
+import { type D6Roller } from '@/utils/gameplay/hitLocation';
+import {
+  blastMechLegs,
+  enterMinedHex,
+  enterMinedSteps,
+  type IMineHost,
+} from '@/utils/gameplay/minefields/mineEntry';
+import {
+  type IVehicleMineInput,
+  vehicleMineBlow,
+  vehicleMineMotive,
+} from '@/utils/gameplay/minefields/vehicleMineEvents';
 
 import {
-  applyEmpMinefieldEffectToBattleMech,
   applyInfernoMinefieldExternalHeatToBattleMech,
-  applyMineDamageToBattleMech,
-  isBattleMechLikeUnitType,
+  applyMineBlowToBattleMech,
+  settleMineDamage,
 } from './movementMineDamage';
-import {
-  applyRepresentedMinefieldPostDetonation,
-  minefieldAt,
-  type RepresentedMinefieldEntry,
-} from './movementMinefieldState';
-import { applyRepresentedVibrabombMovementEffects } from './movementVibrabombMines';
+import { queueMinePSR } from './movementMineDamageEvents';
+import { createGameEvent } from './utils';
 
 type MineBearingMovementStep = {
   readonly kind: string;
@@ -32,215 +40,156 @@ type MineBearingMovementStep = {
   readonly terrainEntered?: string;
 };
 
-const DEFAULT_REPRESENTED_MINE_DETONATION_TARGET = 9;
-const EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER = 2;
 const DEFAULT_D6_ROLLER: D6Roller = () => 6;
 
-export function applyMovementMinefieldEffects(options: {
+interface IRunnerMineOptions {
   currentState: IGameState;
   events: IGameEvent[];
   gameId: string;
-  grid: IHexGrid;
+  grid?: IHexGrid;
   unitId: string;
-  steps: readonly MineBearingMovementStep[];
+  phase?: GamePhase;
   d6Roller?: D6Roller;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
-}): IGameState {
-  const {
-    d6Roller = DEFAULT_D6_ROLLER,
-    events,
-    gameId,
-    grid,
-    steps,
-    unitId,
-  } = options;
+}
+
+/** The runner keeps its own state and event list; this records mines in both. */
+function runRunnerMines(
+  options: IRunnerMineOptions,
+  run: (host: IMineHost) => void,
+): IGameState {
+  const { events, gameId, grid, manifestsByUnit } = options;
+  const phase = options.phase ?? GamePhase.Movement;
   let currentState = options.currentState;
+  const emit = (
+    type: GameEventType,
+    payload: IGameEvent['payload'],
+    actorId: string | undefined,
+  ): void => {
+    events.push(
+      createGameEvent(
+        gameId,
+        events.length,
+        type,
+        currentState.turn,
+        phase,
+        payload,
+        actorId,
+      ),
+    );
+  };
 
-  const unit = currentState.units[unitId];
-  if (!unit || !isBattleMechLikeUnitType(unit.unitType)) {
-    return currentState;
-  }
-
-  const triggeredMineCoords = new Set<string>();
-  const triggeredVibrabombCoords = new Set<string>();
-  for (const step of steps) {
-    if (!isMineEntryStep(step)) {
-      continue;
+  const vehicleInput = (unitId: string): IVehicleMineInput => ({
+    gameId,
+    turn: currentState.turn,
+    phase,
+    history: events,
+    unit: currentState.units[unitId],
+    d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
+    grid: options.grid,
+  });
+  const record = (made: readonly IGameEvent[]): void => {
+    for (const event of made) {
+      events.push(event);
+      currentState = applyEvent(currentState, event);
     }
+  };
 
-    currentState = applyRepresentedVibrabombMovementEffects({
-      currentState,
-      events,
-      gameId,
-      unitId,
-      to: step.to,
-      phase: GamePhase.Movement,
-      d6Roller,
-      triggeredVibrabombCoords,
-      manifestsByUnit: options.manifestsByUnit,
-    });
-
-    const minefield = minefieldForStep(currentState, grid, step);
-    if (!minefield) {
-      continue;
-    }
-
-    const coordKey = coordToKey(step.to);
-    if (triggeredMineCoords.has(coordKey)) {
-      continue;
-    }
-    triggeredMineCoords.add(coordKey);
-
-    currentState = applyRepresentedMinefieldEntryDamage({
-      currentState,
-      events,
-      gameId,
-      grid,
-      unitId,
-      to: step.to,
-      isGroundEntry: isGroundMinefieldEntryStep(step),
-      terrainEntered: step.terrainEntered,
-      phase: GamePhase.Movement,
-      d6Roller,
-      manifestsByUnit: options.manifestsByUnit,
-    });
-  }
+  run({
+    state: () => currentState,
+    grid: grid ?? { config: { radius: 0 }, hexes: new Map() },
+    d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
+    tonnageOf: (unitId) => currentState.units[unitId]?.tonnage,
+    strikeMech: (unitId, location, damage) => {
+      const blow = applyMineBlowToBattleMech({
+        currentState,
+        events,
+        gameId,
+        unitId,
+        location,
+        damage,
+        phase,
+        d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
+        manifestsByUnit,
+      });
+      currentState = blow.state;
+      return blow.locationDamages;
+    },
+    settleMech: (unitId) => {
+      currentState = settleMineDamage({
+        currentState,
+        events,
+        gameId,
+        unitId,
+        phase,
+      });
+    },
+    strikeVehicle: (unitId, damage) => {
+      record(vehicleMineBlow(vehicleInput(unitId), damage));
+    },
+    shakeVehicleMotive: (unitId) => {
+      record(vehicleMineMotive(vehicleInput(unitId)));
+    },
+    queuePsr: (unitId, psr) => {
+      currentState = queueMinePSR({
+        currentState,
+        events,
+        gameId,
+        phase,
+        unitId,
+        psr,
+      });
+    },
+    emp: (effect) => {
+      emit(GameEventType.EmpMinefieldEffectApplied, effect, effect.unitId);
+      currentState = applyEmpMinefieldEffectApplied(currentState, effect);
+    },
+    infernoHeat: (unitId, heat) => {
+      currentState = applyInfernoMinefieldExternalHeatToBattleMech({
+        currentState,
+        unitId,
+        externalHeat: heat,
+      });
+    },
+    changeMinefield: (payload) => {
+      emit(GameEventType.MinefieldChanged, payload, payload.sourceUnitId);
+      currentState = applyMinefieldChanged(currentState, payload);
+    },
+  });
 
   return currentState;
 }
 
-export function applyRepresentedMinefieldEntryDamage(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  grid: IHexGrid;
-  unitId: string;
-  to: IHexCoordinate;
-  isGroundEntry?: boolean;
-  terrainEntered?: string;
-  phase?: GamePhase;
-  d6Roller?: D6Roller;
-  manifestsByUnit?: Map<string, CriticalSlotManifest>;
-}): IGameState {
-  const {
-    currentState,
-    d6Roller = DEFAULT_D6_ROLLER,
-    events,
-    gameId,
-    isGroundEntry = true,
-    grid,
-    phase = GamePhase.Movement,
-    terrainEntered,
-    to,
-    unitId,
-  } = options;
-  const unit = currentState.units[unitId];
-  if (!unit || !isBattleMechLikeUnitType(unit.unitType)) {
-    return currentState;
-  }
-
-  const minefield = minefieldAt(currentState, grid, to, {
-    isGroundEntry,
-    terrainEntered,
-  });
-  if (!minefield) {
-    return currentState;
-  }
-  if (minefield.effect === 'active-ground-suppressed') {
-    return currentState;
-  }
-  if (
-    !representedMinefieldDetonates(
-      unit.abilities ?? [],
-      d6Roller,
-      minefield.detonationTarget,
-    )
-  ) {
-    return currentState;
-  }
-
-  let nextState = currentState;
-  if (minefield.effect === 'inferno-external-heat') {
-    nextState = applyInfernoMinefieldExternalHeatToBattleMech({
-      currentState,
-      unitId,
-      externalHeat: minefield.externalHeat ?? 0,
-    });
-  } else if (minefield.effect === 'emp-effect') {
-    nextState = applyEmpMinefieldEffectToBattleMech({
-      currentState,
-      events,
-      gameId,
-      unitId,
-      hex: to,
-      phase,
-      d6Roller,
-    });
-  } else {
-    nextState = applyMineDamageToBattleMech({
-      currentState,
-      events,
-      gameId,
-      unitId,
-      damagePerLeg: minefield.damagePerLeg ?? 0,
-      phase,
-      d6Roller,
-      manifestsByUnit: options.manifestsByUnit,
-    });
-  }
-
-  if (minefield.stateCoord && minefield.stateMinefield) {
-    nextState = applyRepresentedMinefieldPostDetonation({
-      currentState: nextState,
-      events,
-      gameId,
-      phase,
-      unitId,
-      coord: minefield.stateCoord,
-      minefield: minefield.stateMinefield,
-      d6Roller,
-    });
-  }
-
-  return nextState;
-}
-
-function isMineEntryStep(
-  step: MineBearingMovementStep,
-): step is MineBearingMovementStep & { readonly to: IHexCoordinate } {
-  return (
-    (step.kind === 'forward' ||
-      step.kind === 'lateral' ||
-      step.kind === 'jump') &&
-    step.to !== undefined &&
-    (step.from === undefined || !hexEquals(step.from, step.to))
+export function applyMovementMinefieldEffects(
+  options: Omit<IRunnerMineOptions, 'phase'> & {
+    steps: readonly MineBearingMovementStep[];
+  },
+): IGameState {
+  return runRunnerMines(options, (host) =>
+    enterMinedSteps(host, options.unitId, options.steps),
   );
 }
 
-function isGroundMinefieldEntryStep(step: MineBearingMovementStep): boolean {
-  return step.kind !== 'jump';
+export function applyRepresentedMinefieldEntryDamage(
+  options: IRunnerMineOptions & {
+    to: IHexCoordinate;
+    isGroundEntry?: boolean;
+    terrainEntered?: string;
+  },
+): IGameState {
+  return runRunnerMines(options, (host) =>
+    enterMinedHex(host, options.unitId, options.to, {
+      isGroundEntry: options.isGroundEntry,
+      terrainEntered: options.terrainEntered,
+    }),
+  );
 }
 
-function minefieldForStep(
-  state: IGameState,
-  grid: IHexGrid,
-  step: MineBearingMovementStep & { readonly to: IHexCoordinate },
-): RepresentedMinefieldEntry | undefined {
-  return minefieldAt(state, grid, step.to, {
-    isGroundEntry: isGroundMinefieldEntryStep(step),
-    terrainEntered: step.terrainEntered,
-  });
-}
-
-function representedMinefieldDetonates(
-  abilities: readonly string[],
-  d6Roller: D6Roller,
-  baseTarget = DEFAULT_REPRESENTED_MINE_DETONATION_TARGET,
-): boolean {
-  const target =
-    baseTarget +
-    (hasSPA(abilities, 'eagle_eyes')
-      ? EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER
-      : 0);
-  return roll2d6(d6Roller).total >= target;
+/** The leg blast of a conventional mine, without the roll that sets it off. */
+export function applyMineDamageToBattleMech(
+  options: Omit<IRunnerMineOptions, 'grid'> & { damagePerLeg: number },
+): IGameState {
+  return runRunnerMines(options, (host) =>
+    blastMechLegs(host, options.unitId, options.damagePerLeg),
+  );
 }

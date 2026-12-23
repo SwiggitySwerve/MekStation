@@ -4,6 +4,8 @@
  */
 import { useState } from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import {
@@ -11,6 +13,7 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
+import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
@@ -19,12 +22,14 @@ import { IForce } from '@/types/campaign/Force';
 // =============================================================================
 
 interface ForceNodeProps {
+  campaign: ICampaign;
   force: IForce;
   allForces: Map<string, IForce>;
   level: number;
 }
 
 function ForceNode({
+  campaign,
   force,
   allForces,
   level,
@@ -112,6 +117,8 @@ function ForceNode({
         </span>
       </div>
 
+      <ForceRolePicker campaign={campaign} force={force} indent={indent} />
+
       {/* Child Forces */}
       {hasChildren && isExpanded && (
         <div>
@@ -121,6 +128,7 @@ function ForceNode({
             return (
               <ForceNode
                 key={subForceId}
+                campaign={campaign}
                 force={subForce}
                 allForces={allForces}
                 level={level + 1}
@@ -240,6 +248,7 @@ export default function ForcesPage(): React.ReactElement {
 
           <div className="space-y-1">
             <ForceNode
+              campaign={campaign}
               force={rootForce}
               allForces={campaign.forces}
               level={0}

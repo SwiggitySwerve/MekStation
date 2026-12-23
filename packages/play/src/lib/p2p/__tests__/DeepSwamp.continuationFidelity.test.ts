@@ -193,6 +193,15 @@ const launchFacts: Record<string, Partial<IGameUnit>> = {
       'atlas-as7-d-medium-laser-3': 'CENTER_TORSO',
       'atlas-as7-d-medium-laser-4': 'CENTER_TORSO',
     },
+    weaponFirepowerById: {
+      'atlas-as7-d-medium-laser-1': { damage: 5, longRange: 9 },
+      'atlas-as7-d-medium-laser-2': { damage: 5, longRange: 9 },
+      'atlas-as7-d-lrm-20-1': { damage: 20, longRange: 21, ammoType: 'lrm-20' },
+      'atlas-as7-d-srm-6-1': { damage: 12, longRange: 9, ammoType: 'srm-6' },
+      'atlas-as7-d-ac-20-1': { damage: 20, longRange: 9, ammoType: 'ac-20' },
+      'atlas-as7-d-medium-laser-3': { damage: 5, longRange: 9 },
+      'atlas-as7-d-medium-laser-4': { damage: 5, longRange: 9 },
+    },
   },
   'opponent-1': {
     tonnage: 75,
@@ -210,6 +219,13 @@ const launchFacts: Record<string, Partial<IGameUnit>> = {
       'marauder-mad-3r-ppc-2': 'RIGHT_ARM',
       'marauder-mad-3r-medium-laser-2': 'RIGHT_ARM',
       'marauder-mad-3r-ac-5-1': 'RIGHT_TORSO',
+    },
+    weaponFirepowerById: {
+      'marauder-mad-3r-ppc-1': { damage: 10, longRange: 18 },
+      'marauder-mad-3r-medium-laser-1': { damage: 5, longRange: 9 },
+      'marauder-mad-3r-ppc-2': { damage: 10, longRange: 18 },
+      'marauder-mad-3r-medium-laser-2': { damage: 5, longRange: 9 },
+      'marauder-mad-3r-ac-5-1': { damage: 5, longRange: 18, ammoType: 'ac-5' },
     },
   },
 };

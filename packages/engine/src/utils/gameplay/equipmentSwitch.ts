@@ -1,4 +1,7 @@
-/** The orders that charge a PPC capacitor or switch a Blue Shield. */
+/**
+ * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
+ * or turn a directional torso mount.
+ */
 import {
   GameEventType,
   GamePhase,
@@ -8,10 +11,12 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
 
 import { getLiveWeaponLegality } from './attackLegality';
+import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
 import {
@@ -25,6 +30,8 @@ import {
   blueShieldIntact,
   holdsCharge,
   ppcCapacitorMounts,
+  VIBROBLADE_ARMS,
+  workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import { getUnitOperability } from './unitOperability';
 
@@ -37,14 +44,14 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   right_arm: 'Right Arm',
   left_leg: 'Left Leg',
   right_leg: 'Right Leg',
+  TURRET: 'Turret',
+  NOSE: 'Nose',
 };
 
-function capacitorOrders(
-  session: IGameSession,
-  unit: IUnitGameState,
-): readonly IEquipmentOrder[] {
+/** The weapons given a target this turn. */
+function declaredWeaponIds(session: IGameSession): readonly string[] {
   const { turn } = session.currentState;
-  const declared = session.events
+  return session.events
     .filter(
       (event) =>
         event.turn === turn && event.type === GameEventType.AttackDeclared,
@@ -52,6 +59,13 @@ function capacitorOrders(
     .flatMap(
       (event) => (event.payload as IAttackDeclaredPayload).weapons ?? [],
     );
+}
+
+function capacitorOrders(
+  session: IGameSession,
+  unit: IUnitGameState,
+): readonly IEquipmentOrder[] {
+  const declared = declaredWeaponIds(session);
   return ppcCapacitorMounts(unit).flatMap(
     ({ weaponId, location, working }): IEquipmentOrder[] => {
       const charge = unit.ppcCapacitors?.[weaponId];
@@ -77,6 +91,24 @@ function capacitorOrders(
       ];
     },
   );
+}
+
+function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  return VIBROBLADE_ARMS.flatMap((location): IEquipmentOrder[] => {
+    const blade = workingVibroblade(unit, location);
+    if (!blade) return [];
+    const on = !blade.active;
+    return [
+      {
+        weaponId: vibrobladeOrderId(location),
+        on,
+        label: `Vibroblade ${on ? 'On' : 'Off'} (${LOCATION_LABEL[location]})`,
+        detail: on
+          ? `Hits for ${blade.damage} at once. Makes ${blade.heat} heat a turn while on.`
+          : 'Swings as a sword again.',
+      },
+    ];
+  });
 }
 
 /**
@@ -112,7 +144,17 @@ export function equipmentOrders(
       detail: 'Takes effect next turn.',
     });
   }
-  return [...shield, ...capacitorOrders(session, unit)];
+  // A mount turns when torsos twist: before the unit declares its fire.
+  const mounts =
+    phase === GamePhase.WeaponAttack
+      ? mountOrders(unit, declaredWeaponIds(session))
+      : [];
+  return [
+    ...shield,
+    ...capacitorOrders(session, unit),
+    ...vibrobladeOrders(unit),
+    ...mounts,
+  ];
 }
 
 export function mayOrderEquipmentSwitch(
@@ -161,11 +203,19 @@ export function loseChargedPpcOnTwo(
   const unit = session.currentState.units[unitId];
   if (attackRoll !== 2 || !holdsCharge(unit?.ppcCapacitors?.[weaponId]))
     return session;
-  const slot = Object.entries(unit.criticalSlotManifest ?? {})
-    .flatMap(([location, entries]) =>
-      entries.map((entry) => ({ ...entry, location })),
-    )
-    .find((entry) => entry.weaponId === weaponId && !entry.destroyed);
+  const slot =
+    Object.entries(unit.criticalSlotManifest ?? {})
+      .flatMap(([location, entries]) =>
+        entries.map((entry) => ({ ...entry, location })),
+      )
+      .find((entry) => entry.weaponId === weaponId && !entry.destroyed) ??
+    (unit.capacitorWeaponIds?.includes(weaponId)
+      ? {
+          location: unit.weaponLocationById?.[weaponId] ?? '',
+          slotIndex: 0,
+          componentName: 'PPC',
+        }
+      : undefined);
   if (!slot) return session;
   return appendEvent(
     session,

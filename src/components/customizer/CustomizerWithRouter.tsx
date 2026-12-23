@@ -53,11 +53,15 @@ type StoredSubTab = string | null | undefined;
 type GetLastSubTab = (unitId: string) => StoredSubTab;
 type SetLastSubTab = (unitId: string, tabId: CustomizerTabId) => void;
 type NavigateToTab = (tabId: CustomizerTabId) => void;
+type NavigateToUnit = (unitId: string, tabId: CustomizerTabId) => void;
+/** The address's unit the editor last acted on; undefined before the first. */
+type HandledUrlUnitRef = MutableRefObject<string | null | undefined>;
 
 interface UrlToStateSyncArgs {
   readonly routerIsReady: boolean;
   readonly isHydrated: boolean;
   readonly isLoading: boolean;
+  readonly handledUrlUnitRef: HandledUrlUnitRef;
   readonly isSyncingRef: SyncingRef;
   readonly lastSyncedRef: SyncStateRef;
   readonly routerUnitId: string | null;
@@ -110,26 +114,13 @@ function findActiveTab(
   return tabs.find((tab) => tab.id === activeTabId) ?? null;
 }
 
-function shouldSkipUrlToStateSync({
-  routerIsReady,
-  isHydrated,
-  isLoading,
-  isSyncingRef,
-  lastSyncedRef,
-  routerUnitId,
-  activeTabId,
-}: UrlToStateSyncArgs): boolean {
-  if (!routerIsReady || !isHydrated || isLoading) return true;
-  if (isSyncingRef.current && lastSyncedRef.current.unitId === routerUnitId)
-    return true;
-  return (
-    lastSyncedRef.current.unitId === routerUnitId &&
-    lastSyncedRef.current.activeTabId === activeTabId
-  );
-}
-
 function syncUrlToState(args: UrlToStateSyncArgs): void {
-  if (shouldSkipUrlToStateSync(args)) return;
+  if (!args.routerIsReady || !args.isHydrated || args.isLoading) return;
+  // Only a changed address chooses the unit. A newly opened unit is active
+  // before the address names it; acting on the old address then would select
+  // the old unit again.
+  if (args.handledUrlUnitRef.current === args.routerUnitId) return;
+  args.handledUrlUnitRef.current = args.routerUnitId;
 
   const {
     activeTabId,
@@ -205,16 +196,16 @@ function useActiveTab(
 function useUnitTabNavigation(
   activeTabId: string | null,
   setLastSubTab: SetLastSubTab,
-  navigateToTab: NavigateToTab,
+  navigateToUnit: NavigateToUnit,
 ): NavigateToTab {
   return useCallback(
     (tabId) => {
-      if (activeTabId) {
-        setLastSubTab(activeTabId, tabId);
-      }
-      navigateToTab(tabId);
+      // The unit on screen, not the one in the address, which can lag behind.
+      if (!activeTabId) return;
+      setLastSubTab(activeTabId, tabId);
+      navigateToUnit(activeTabId, tabId);
     },
-    [activeTabId, setLastSubTab, navigateToTab],
+    [activeTabId, setLastSubTab, navigateToUnit],
   );
 }
 
@@ -269,12 +260,11 @@ export default function CustomizerWithRouter(): React.ReactElement {
   const setLastSubTab = useTabManagerStore((s) => s.setLastSubTab);
   const getLastSubTab = useTabManagerStore((s) => s.getLastSubTab);
 
-  // URL router - pass activeTabId as fallback for index page navigation
-  // This enables tab switching even when on /customizer without unit ID in URL
-  const router = useCustomizerRouter({ fallbackUnitId: activeTabId });
+  const router = useCustomizerRouter();
 
   // Prevent sync loops
   const isSyncingRef = useRef(false);
+  const handledUrlUnitRef = useRef<string | null | undefined>(undefined);
   const lastSyncedRef = useRef<{
     unitId: string | null;
     activeTabId: string | null;
@@ -292,7 +282,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
   const routerIsReady = router.isReady;
   const routerSyncUrl = router.syncUrl;
   const routerNavigateToIndex = router.navigateToIndex;
-  const routerNavigateToTab = router.navigateToTab;
+  const routerNavigateToUnit = router.navigateToUnit;
   const {
     campaignRoute,
     campaignSession,
@@ -313,15 +303,16 @@ export default function CustomizerWithRouter(): React.ReactElement {
   });
 
   // Get effective tab ID: URL tab takes precedence, then stored lastSubTab, then default
-  const effectiveUnitId = routerUnitId || activeTabId;
+  const effectiveUnitId = activeTabId ?? routerUnitId;
   const storedSubTab = effectiveUnitId
     ? getLastSubTab(effectiveUnitId)
     : undefined;
-  // Restore stored sub-tabs only when the URL omitted its tab segment.
+  // Restore stored sub-tabs when the URL omitted its tab segment or still
+  // names another unit.
   const effectiveTabId = resolveEffectiveTabId(
     routerTabId,
     storedSubTab,
-    routerHasExplicitTab,
+    routerHasExplicitTab && routerUnitId === effectiveUnitId,
   );
   const activeTab = useActiveTab(tabs, activeTabId);
 
@@ -356,6 +347,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
       routerIsReady,
       isHydrated,
       isLoading,
+      handledUrlUnitRef,
       isSyncingRef,
       lastSyncedRef,
       routerUnitId,
@@ -417,7 +409,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
   const handleTabChange = useUnitTabNavigation(
     activeTabId,
     setLastSubTab,
-    routerNavigateToTab,
+    routerNavigateToUnit,
   );
 
   // ==========================================================================

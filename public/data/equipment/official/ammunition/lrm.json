@@ -400,7 +400,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.05,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -417,7 +417,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.067,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -434,7 +434,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.1,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -451,7 +451,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.117,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -468,7 +468,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.133,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []
@@ -485,7 +485,7 @@
       "weight": 1,
       "criticalSlots": 1,
       "costPerTon": 60000,
-      "battleValue": 0,
+      "battleValue": 0.15,
       "isExplosive": true,
       "introductionYear": 3057,
       "special": []

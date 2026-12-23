@@ -314,6 +314,7 @@ function diceRollToArray(roll: ReturnType<DiceRoller>): readonly number[] {
 
 export function resolveSelectedAMSCluster(input: {
   readonly clusterModifier?: number;
+  readonly streakLockBroken?: boolean;
   readonly session: IGameSession;
   readonly payload: IAttackDeclaredPayload;
   readonly weaponId: string;
@@ -388,12 +389,11 @@ export function resolveSelectedAMSCluster(input: {
     if (rack === undefined) return undefined;
     rackSize = rack;
 
-    // A Streak with AMS rolls no dice: it counts as an 11, less 4
-    // (StreakHandler.java:114-128).
-    const streakClusterRoll = isStreakLauncher(
-      input.weaponId,
-      input.weaponName,
-    );
+    // A Streak with a lock rolls no dice against AMS: it counts as an 11, less
+    // 4 (StreakHandler.java:114-128).
+    const streakClusterRoll =
+      !input.streakLockBroken &&
+      isStreakLauncher(input.weaponId, input.weaponName);
     const clusterDice: number[] = [];
     const parts = rollClusterParts(rackSize, () => {
       const dice = streakClusterRoll
@@ -497,16 +497,22 @@ export function resolveSelectedAMSCluster(input: {
 /**
  * A committed cluster attack with no selected AMS: the cluster roll picks how
  * many projectiles land, and the launcher total becomes the damage of that many
- * projectiles. Streak lands every missile on a hit and rolls nothing.
+ * projectiles. A Streak with a lock lands every missile on a hit and rolls
+ * nothing.
  */
 export function resolveMissileClusterDamage(input: {
   readonly clusterModifier?: number;
+  readonly streakLockBroken?: boolean;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly damage: number;
   readonly diceRoller: DiceRoller;
 }): number | undefined {
-  if (isStreakLauncher(input.weaponId, input.weaponName)) return undefined;
+  if (
+    !input.streakLockBroken &&
+    isStreakLauncher(input.weaponId, input.weaponName)
+  )
+    return undefined;
 
   const rackSize = clusterRackSize(input.weaponId, input.weaponName);
   if (rackSize === undefined) return undefined;

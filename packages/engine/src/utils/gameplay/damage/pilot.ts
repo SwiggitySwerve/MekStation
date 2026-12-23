@@ -18,7 +18,7 @@ import {
 const PILOT_KO_EDGE_TRIGGERS = ['edge_when_ko', 'edge_when_aero_ko'] as const;
 type PilotKoEdgeTrigger = (typeof PILOT_KO_EDGE_TRIGGERS)[number];
 
-export interface IPilotConsciousnessEdgeOptions {
+interface IPilotConsciousnessEdgeOptions {
   readonly edgePointsRemaining?: number;
   readonly turn?: number;
   readonly unitId?: string;
@@ -26,7 +26,7 @@ export interface IPilotConsciousnessEdgeOptions {
   readonly pilotConscious?: boolean;
 }
 
-export interface IPilotConsciousnessCheckResult {
+interface IPilotConsciousnessCheckResult {
   readonly consciousnessCheckRequired: boolean;
   readonly consciousnessRoll?: ReturnType<typeof roll2d6>;
   readonly consciousnessTarget?: number;
@@ -38,7 +38,7 @@ export interface IPilotConsciousnessCheckResult {
   readonly supersededConsciousnessRoll?: ReturnType<typeof roll2d6>;
 }
 
-export interface IPilotWakeUpCheckResult {
+interface IPilotWakeUpCheckResult {
   readonly wakeUpCheckRequired: boolean;
   readonly wakeUpRoll?: ReturnType<typeof roll2d6>;
   readonly wakeUpTarget?: number;

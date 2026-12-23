@@ -32,7 +32,7 @@ import { groundTurnMpCost } from './eventPath';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
 import { OpenNodeHeap } from './pathfinding';
 
-export interface ITurnAwareGroundSearchRequest {
+interface ITurnAwareGroundSearchRequest {
   readonly space: IPathSearchSpace;
   readonly fromFacing: Facing;
   /** Highest entry plus turning MP a route may cost. */

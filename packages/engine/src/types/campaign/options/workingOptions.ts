@@ -25,6 +25,8 @@ interface IWorkingOption {
   /** What to pick from. A saved value not listed acts as the last choice. */
   readonly choices?: readonly IOptionChoice[];
   readonly appliesWhen?: (options: ICampaignOptions) => boolean;
+  /** What a campaign from before this option does; else the default. */
+  readonly whenAbsent?: CampaignOptionValue;
 }
 
 export interface ICampaignOptionField {
@@ -38,7 +40,9 @@ const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
 const leaves = (o: ICampaignOptions) => o.useTurnover;
 const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
+const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
+const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
 
 const SECTIONS: readonly {
   readonly title: string;
@@ -54,6 +58,8 @@ const SECTIONS: readonly {
         key: 'maintenanceCostMultiplier',
         appliesWhen: (o) => o.payForMaintenance,
       },
+      { key: 'checkMaintenance' },
+      { key: 'maintenanceCycleDays', appliesWhen: (o) => !!o.checkMaintenance },
       { key: 'useRoleBasedSalaries' },
       {
         key: 'overheadPercent',
@@ -73,6 +79,12 @@ const SECTIONS: readonly {
       },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', appliesWhen: (o) => o.useLoanSystem },
+      { key: 'payForSecondaryRole', appliesWhen: byRole },
+      { key: 'useShareSystem', whenAbsent: false },
+      {
+        key: 'sharesPercent',
+        appliesWhen: (o) => o.useShareSystem === true,
+      },
     ],
   },
   {
@@ -81,8 +93,8 @@ const SECTIONS: readonly {
       { key: 'payForRepairs' },
       { key: 'payForAmmunition' },
       { key: 'acquisitionCostMultiplier', appliesWhen: paysParts },
-      { key: 'clanPriceMultiplier', appliesWhen: paysParts },
-      { key: 'mixedTechPriceMultiplier', appliesWhen: paysParts },
+      { key: 'clanPriceMultiplier' },
+      { key: 'mixedTechPriceMultiplier' },
       { key: 'repairCostMultiplier', appliesWhen: (o) => o.payForRepairs },
       { key: 'useAcquisitionSystem' },
       {
@@ -94,6 +106,31 @@ const SECTIONS: readonly {
           { value: 'month', label: 'Months' },
         ],
       },
+      {
+        key: 'planetAffectsParts',
+        appliesWhen: (o) => o.useAcquisitionSystem === true,
+      },
+      {
+        key: 'clanPartsPenalty',
+        appliesWhen: (o) =>
+          o.useAcquisitionSystem === true && o.planetAffectsParts === true,
+      },
+      { key: 'restockParts' },
+      { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
+    ],
+  },
+  {
+    title: 'Buying And Selling Units',
+    options: [
+      {
+        key: 'unitMarketMethod',
+        choices: [
+          { value: 'atb_monthly', label: 'On' },
+          { value: 'none', label: 'Off' },
+        ],
+      },
+      { key: 'usedEquipmentMultiplier' },
+      { key: 'damagedEquipmentMultiplier' },
     ],
   },
   {
@@ -107,6 +144,19 @@ const SECTIONS: readonly {
       { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
       { key: 'xpCostMultiplier' },
       { key: 'healingRateMultiplier' },
+      { key: 'maxPatientsPerDoctor' },
+      { key: 'doctorsUseAdministration' },
+      { key: 'tougherHealing' },
+      { key: 'permanentInjuries', whenAbsent: false },
+      { key: 'taskXP' },
+      { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
+      { key: 'adminXP' },
+      { key: 'adminXPPeriod', appliesWhen: (o) => !!o.adminXP },
+      { key: 'missionFailXP' },
+      { key: 'missionSuccessXP' },
+      { key: 'missionOutstandingXP' },
+      { key: 'awardVeterancyAbilities', whenAbsent: false },
+      { key: 'useAgingEffects', whenAbsent: false },
     ],
   },
   {
@@ -133,6 +183,23 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+      { key: 'automaticAwards', whenAbsent: false },
+      { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
+    ],
+  },
+  {
+    title: 'Rules Of Battle',
+    options: [{ key: 'playWithoutQuirks' }],
+  },
+  {
+    title: 'Contracts',
+    options: [
+      { key: 'useAtBScenarios' },
+      { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
+      { key: 'useContractEvents', appliesWhen: weeklyBattles },
+      { key: 'usePrisonerEvents' },
+      { key: 'trackFactionStanding' },
+      { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
     ],
   },
   {
@@ -143,10 +210,12 @@ const SECTIONS: readonly {
 
 function fieldOf(
   options: ICampaignOptions,
-  { key, choices }: IWorkingOption,
+  { key, choices, whenAbsent }: IWorkingOption,
 ): ICampaignOptionField {
   const meta = OPTION_META[key];
-  const value = (options[key] ?? meta.defaultValue) as CampaignOptionValue;
+  const value = (options[key] ??
+    whenAbsent ??
+    meta.defaultValue) as CampaignOptionValue;
   if (!choices) return { meta, value };
   return {
     meta,

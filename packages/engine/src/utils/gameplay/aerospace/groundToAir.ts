@@ -6,7 +6,7 @@ import {
 } from '../groundToGround';
 import { isIndirectFireCapable } from '../indirectFire';
 
-export type AerospaceAltitudeTier = 'low' | 'medium' | 'high';
+type AerospaceAltitudeTier = 'low' | 'medium' | 'high';
 
 export const INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION =
   'Indirect-fire weapons cannot engage airborne targets';

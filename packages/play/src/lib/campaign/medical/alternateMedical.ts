@@ -19,6 +19,7 @@ import {
   IMedicalCheckResult,
   MedicalSystem,
 } from '@/lib/campaign/medical/medicalTypes';
+import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IInjury } from '@/types/campaign/Person';
 
@@ -28,24 +29,6 @@ function roll2d6(random: RandomFn): number {
   const die1 = Math.floor(random() * 6) + 1;
   const die2 = Math.floor(random() * 6) + 1;
   return die1 + die2;
-}
-
-/**
- * Gets medicine skill value for a doctor.
- *
- * @stub Plan 7 - IPilot.skills only carries gunnery/piloting; medicine skill
- * will be added in a future change. Returns hardcoded 7 until then.
- *
- * @param _doctorEntry - The doctor roster entry
- * @param _pilot - The doctor's vault pilot (null for NPC doctors)
- * @returns Medicine skill value (default 7)
- */
-function getMedicineSkillValue(
-  _doctorEntry: ICampaignRosterEntry,
-  _pilot: IPilot | null,
-): number {
-  // @stub Plan 7 - Replace with actual skill lookup
-  return 7;
 }
 
 /**
@@ -119,7 +102,7 @@ export function alternateMedicalCheck(
 
   // Doctor uses Medicine skill; no doctor uses patient's BOD (stub: default 5)
   const attributeValue = doctorEntry
-    ? getMedicineSkillValue(doctorEntry, doctorPilot)
+    ? medicineTarget(doctorEntry, doctorPilot)
     : getToughness(patientEntry, null);
 
   modifiers.push({ name: 'Attribute Value', value: attributeValue });

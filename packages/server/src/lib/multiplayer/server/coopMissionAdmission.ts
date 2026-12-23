@@ -24,6 +24,8 @@ import {
   pilotBattleWounds,
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
+import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { selectBattleOpponents } from '@/lib/campaign/encounter/battleOpponents';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
@@ -38,6 +40,7 @@ import {
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
+import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -337,14 +340,36 @@ export function admitCoopMission(
           pins.message,
         );
   }
-  const opponents = selectOpponentUnits({
-    count: owners.size,
-    seed: [
-      mission.campaignId,
-      mission.missionId,
-      ...(battlesFought > 0 ? [battlesFought] : []),
-    ].join(':'),
-  }).map(
+  // A contract battle names itself; its enemy is sized to the deployed units.
+  const battle = openBattles(
+    campaign.record.body.missions.find(([id]) => id === mission.missionId)?.[1],
+  ).find(({ id }) => id === body.config?.scenarioId);
+  const playerBV = battle
+    ? playerUnits.reduce((sum, { unitId, unitRef }) => {
+        const link = { campaignId: mission.campaignId, rosterUnitId: unitId };
+        const stats =
+          resolveNodeCanonicalUnitStats(unitRef, link) ??
+          resolveNodeCanonicalUnitStats(unitRef);
+        return sum + (stats?.bv ?? 0);
+      }, 0)
+    : 0;
+  const opponents = (
+    battle && playerBV > 0
+      ? selectBattleOpponents({
+          battle,
+          playerBV,
+          playerUnits: owners.size,
+          seed: mission.campaignId,
+        })
+      : selectOpponentUnits({
+          count: owners.size,
+          seed: [
+            mission.campaignId,
+            mission.missionId,
+            ...(battlesFought > 0 ? [battlesFought] : []),
+          ].join(':'),
+        })
+  ).map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
         .update(JSON.stringify([mission.campaignId, mission.missionId, index]))

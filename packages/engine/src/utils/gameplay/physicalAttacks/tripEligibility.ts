@@ -13,7 +13,7 @@ export type TripAttackInvalidReason =
   | 'ElevationMismatch'
   | 'TripLimbUnavailable';
 
-export interface ITripAttackEligibilityInput {
+interface ITripAttackEligibilityInput {
   readonly tacOpsTripAttackEnabled?: boolean;
   readonly attackerIsMek?: boolean;
   readonly targetIsMek?: boolean;
@@ -31,7 +31,7 @@ export interface ITripAttackEligibilityInput {
   readonly rightTripLimbUsable?: boolean;
 }
 
-export interface ITripAttackEligibilityResult {
+interface ITripAttackEligibilityResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly reasonCode?: TripAttackInvalidReason;

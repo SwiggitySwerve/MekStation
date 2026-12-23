@@ -50,6 +50,8 @@ export type {
 export interface IPhysicalAttackOrder {
   readonly attackType: PhysicalAttackType;
   readonly limb?: PhysicalAttackLimb;
+  /** Swing with both hands (Zweihander). */
+  readonly twoHandedZweihander?: boolean;
 }
 
 export interface IPhysicalAttackChoice {
@@ -154,7 +156,7 @@ export type AIPlayerFactory = (
  * when none are present so callers preserve the exact 3-argument default call
  * shape.
  */
-export function buildAIMovementContext(options: {
+function buildAIMovementContext(options: {
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
   readonly pilotAbilities?: readonly string[];

@@ -28,7 +28,7 @@ export {
   type ILocalRandomStamp,
 } from '@/lib/events/replay/LocalRandomStamp';
 
-export interface ILocalBattleRandom {
+interface ILocalBattleRandom {
   /** The AI decision stream at its recorded position. */
   readonly random: SeededRandom;
   /** The dice stream at its recorded position; `d6Roller` advances it. */

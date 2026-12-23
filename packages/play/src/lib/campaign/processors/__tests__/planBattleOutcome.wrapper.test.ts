@@ -92,7 +92,9 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
       expect(
         applied.events
           .slice(plan.events.length)
-          .every((e) => e.type === 'award_granted'),
+          .every(
+            (e) => e.type === 'award_granted' || e.type === 'personnel_news',
+          ),
       ).toBe(true);
       if (!plan.effects.awards) {
         expect(applied.events).toHaveLength(plan.events.length);

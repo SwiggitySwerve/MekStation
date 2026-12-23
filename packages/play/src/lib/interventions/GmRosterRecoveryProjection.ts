@@ -2,6 +2,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IInjury } from '@/types/campaign/Person';
 import type { IGmTimeCascadeExternalEffectProjection } from '@/types/interventions';
 
+import { healInjuries } from '@/lib/campaign/medical/healing';
 import {
   canReturnToDuty,
   isRosterPilotRecovering,
@@ -29,13 +30,19 @@ interface IRosterRecoveryInjurySnapshot {
   readonly description?: string;
   readonly skillModifier?: number;
   readonly attributeModifier?: number;
+  readonly treated?: boolean;
+  readonly surgeryOrdered?: boolean;
+  readonly hasProsthetic?: boolean;
 }
+
+const CARE_FLAGS = ['treated', 'surgeryOrdered', 'hasProsthetic'] as const;
+type CareFlag = (typeof CARE_FLAGS)[number];
 
 interface IRosterRecoveryPatch {
   readonly status: CampaignPilotStatus;
   readonly recoveryTime: number;
   readonly injuries: readonly IInjury[];
-  /** Set when the pilot returns to duty; absent in older approved effects. */
+  /** Set when wounds healed; absent in older approved effects. */
   readonly wounds?: number;
 }
 
@@ -95,17 +102,11 @@ function projectRosterEntryRecovery(
 
   if (!isRecovering) return null;
 
-  const projectedInjuries = injuries
-    .map((injury) =>
-      injury.permanent
-        ? injury
-        : {
-            ...injury,
-            daysToHeal: Math.max(0, injury.daysToHeal - days),
-          },
-    )
-    .filter((injury) => injury.permanent || injury.daysToHeal > 0);
-  const projectedRecoveryTime = Math.max(0, recoveryTime - days);
+  const {
+    injuries: projectedInjuries,
+    recoveryTime: projectedRecoveryTime,
+    wounds: projectedWounds,
+  } = healInjuries(entry, days);
   const returnsToDuty =
     isRosterPilotRecovering(entry) &&
     canReturnToDuty(projectedInjuries, projectedRecoveryTime);
@@ -138,7 +139,11 @@ function projectRosterEntryRecovery(
       status: projectedStatus,
       recoveryTime: projectedRecoveryTime,
       injuries: projectedInjuries,
-      ...(returnsToDuty ? { wounds: RETURNED_TO_DUTY.wounds } : {}),
+      ...(returnsToDuty
+        ? { wounds: RETURNED_TO_DUTY.wounds }
+        : projectedWounds !== entry.wounds
+          ? { wounds: projectedWounds }
+          : {}),
     },
   };
   const summary = buildRecoverySummary({
@@ -187,6 +192,7 @@ function snapshotInjury(injury: IInjury): IRosterRecoveryInjurySnapshot {
     description: injury.description,
     skillModifier: injury.skillModifier,
     attributeModifier: injury.attributeModifier,
+    ...careFlags({ ...injury }),
   };
 }
 
@@ -291,7 +297,20 @@ function readInjury(value: unknown): IInjury | null {
       : undefined,
     skillModifier: skillModifier ?? undefined,
     attributeModifier: attributeModifier ?? undefined,
+    ...careFlags(value),
   };
+}
+
+/** What doctors did for an injury; only what is set, as older effects lack it. */
+function careFlags(
+  injury: Readonly<Record<string, unknown>>,
+): Partial<Record<CareFlag, true>> {
+  return Object.fromEntries(
+    CARE_FLAGS.filter((flag) => injury[flag] === true).map((flag) => [
+      flag,
+      true,
+    ]),
+  );
 }
 
 function snapshotUnknownInjury(

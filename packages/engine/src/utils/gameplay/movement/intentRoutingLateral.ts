@@ -52,7 +52,7 @@ import { deriveStandUpProjection } from './standUpProjection';
 import { isStuckMovementBlocked } from './stuckState';
 import { getEnvironmentalMaxMP } from './validation';
 
-export interface ISingleStepForwardLateralLegParams {
+interface ISingleStepForwardLateralLegParams {
   readonly grid: IHexGrid;
   readonly fromHex: IHexCoordinate;
   readonly fromFacing: Facing;

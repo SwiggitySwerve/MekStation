@@ -104,7 +104,7 @@ export function dispatchResolveCriticalHits<TGroundResult>(
 // Dispatch: hit location
 // ============================================================================
 
-export interface IDispatchHitLocationParams {
+interface IDispatchHitLocationParams {
   readonly target: { readonly unitType: UnitType };
   readonly direction: AerospaceAttackDirection;
   readonly options?: IDetermineAerospaceHitLocationOptions;

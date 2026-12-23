@@ -234,13 +234,17 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
   });
 
   it('turnover seam: a failed monthly check on the 1st departs the pilot via roster patch and emits turnover_departure', () => {
-    // Force every 2d6 roll to snake-eyes (roll = 2) so the check fails
-    // against the default base target of 3 (+1 skill desirability) and
-    // the departure lands as "retired" (2 >= target - 4).
+    // The seeded roll is below 4, and no lower than four under it.
     jest.spyOn(Math, 'random').mockReturnValue(0);
 
     seedStores([makeRosterEntry('t1')]);
-    const campaign = makeCampaign({ currentDate: PAYDAY });
+    const campaign = makeCampaign({
+      currentDate: PAYDAY,
+      options: {
+        ...createDefaultCampaignOptions(),
+        turnoverFixedTargetNumber: 4,
+      },
+    });
 
     registerBuiltinProcessors(campaignDayStores);
     const result = getDayPipeline().processDay(campaign);
@@ -267,9 +271,9 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     ).toBe(true);
   });
 
-  it('faction-standing seam: a mid-month day-advance decays nonzero regard toward zero', () => {
+  it('faction-standing seam: the new-year day-advance decays nonzero regard toward zero', () => {
     const campaign = makeCampaign({
-      currentDate: MID_MONTH,
+      currentDate: new Date('3026-01-01T00:00:00.000Z'),
       factionStandings: {
         'faction-pos': {
           factionId: 'faction-pos',

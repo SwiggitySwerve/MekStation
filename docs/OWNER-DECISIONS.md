@@ -36,6 +36,8 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **How fog of war should work in shared battles.** 18 October 2026: "Fog reveals should be incremental allowances of information revealed from GM state to player state(s) as effects that just happen upon movements or things being revealed". _Source:_ `docs/audits/2026-10-18-council3-decision.md`.
 - **Before anyone else is hosted, add identity and ownership.** Campaign records without a sign-in are acceptable only while the server answers on this machine for one person. _Chosen by an agent under a general instruction, 22 September 2026._ _Source:_ `roadmap.json`, `OB-2`.
 
+- **Shared games run between equal devices, led by a game master.** 23 December 2026: "we would have a way to spin up a game on any device and have people able to join that game", "we have each of the independent devices keep track of their own stuff. Everybody synchronizes and agrees and has a consensus about what happened", "You should probably get your information source from the original where the game is happening, but it shouldn't be only dependent on that". And: "we do need somebody to lead the game in general, and it can't be one of the players because they won't have the ability to see all of the information". Players' devices may hold hidden information, but "it should be unavailable to them until it's shown". Encryption was named as one possible way. The proposal is in [Shared games between devices](SHARED-GAMES-DESIGN.md).
+
 ## How screens read
 
 - **Labels use Title Case:** buttons, tabs, headings, field labels and chips. Sentences stay in sentence case.
@@ -70,3 +72,13 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 - 22 December 2026: "fix whatever you have to, we don't need to keep existing recordings, just recreate them afterwards". Ultra and rotary autocannons make one attack roll, initiative ties are rolled again and moving spotters follow MegaMek. Finished replays must still show what happened.
 - **A dropped player's units go to the host.** In co-op the host takes over the units of a player who leaves; the side does not concede. 22 December 2026, answered "also yes".
 - **Replays and online matches draw mechs at their real size.** 22 December 2026, "yes".
+
+## Rule sets, catalog values and quirks
+
+Answers of 23 December 2026.
+
+- **Total Warfare or MegaMek's Core rules: decided line by line.** "it will depend. Most of Megamech core rules are built such that it is easier to interpret by the rules engine, and we can probably make some customizations and edits such that it will fit into Total. Warfare's frame, but I want to preserve what we have today and go through line by line to figure out what disagreements there are and what we should do about it." Until a line is answered, its rule stays as it is. The lines are in [Rule sets](RULE-SETS.md).
+- **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
+- **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
+- **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).
+- **Node 26.** "switch to 26", for the project and, next to Node 24, on the development machine.

@@ -7,6 +7,7 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
   IEnvironmentalConditions,
+  IGameCreatedPayload,
   IGameEvent,
   IGameUnit,
   IHexCoordinate,
@@ -17,6 +18,8 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { scaleMovementPoints } from '@/utils/gameplay/environmentalModifiers';
+import { poorVisibilityMovementCost } from '@/utils/gameplay/movement/movementStepCost';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
@@ -47,7 +50,7 @@ export function catalogUnitFiles(family: string): readonly string[] {
     .sort();
 }
 
-function adapted(
+export function adapted(
   source: string | CatalogUnitFile,
   side: GameSide,
   id: string,
@@ -98,6 +101,8 @@ export interface ICatalogBattleSetting {
   readonly foe?: string;
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
+  /** Hexes raised one level. */
+  readonly hills?: readonly IHexCoordinate[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
   /** Pilot abilities by unit id. */
@@ -107,9 +112,16 @@ export interface ICatalogBattleSetting {
   readonly targetPilot?: Partial<IGameUnit>;
   /** Weather, light and gravity; a clear day when left out. */
   readonly conditions?: IEnvironmentalConditions;
+  /** The last turn of the battle; none when left out. */
+  readonly turnLimit?: number;
+  /** What decides the battle; elimination when left out. */
+  readonly victoryConditions?: readonly string[];
+  /** Minefields on the map from the opening, by `q,r`. */
+  readonly minefields?: IGameCreatedPayload['minefields'];
 }
 
-function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
+function gridWith(setting: ICatalogBattleSetting): IHexGrid {
+  const { woods = [], water = [], hills = [] } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
   for (const [coord, terrain] of [
@@ -120,6 +132,11 @@ function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
     const hex = hexes.get(key);
     if (!hex) throw new Error(`No hex ${key}`);
     hexes.set(key, { ...hex, terrain });
+  }
+  for (const { q, r } of hills) {
+    const hex = hexes.get(`${q},${r}`);
+    if (!hex) throw new Error(`No hex ${q},${r}`);
+    hexes.set(`${q},${r}`, { ...hex, elevation: 1 });
   }
   return { ...grid, hexes };
 }
@@ -145,7 +162,7 @@ export function catalogBattle(
   };
   const session = new InteractiveSession(
     20,
-    0,
+    setting.turnLimit ?? 0,
     new SeededRandom(7),
     gridWith(setting),
     [attacker, ...friends],
@@ -162,9 +179,11 @@ export function catalogBattle(
     {},
     d6,
     [...optionalRules],
-    ['elimination'],
+    [...(setting.victoryConditions ?? ['elimination'])],
     7,
     setting.conditions,
+    undefined,
+    { minefields: setting.minefields },
   );
   const reach = (phase: GamePhase): void => {
     let phases = 0;
@@ -189,7 +208,20 @@ export function catalogBattle(
     const away = home === Facing.North ? Facing.South : Facing.North;
     const heading = gap() < 0 ? away : home;
     const turning = facing === heading ? 0 : 3;
-    const steps = Math.min(Math.abs(gap()), Math.max(0, unit.walkMP - turning));
+    // Weather, light and gravity leave fewer hexes in a turn.
+    const walkMP = scaleMovementPoints(
+      unit.walkMP,
+      setting.conditions?.gravity ?? 1,
+    );
+    const hexCost =
+      1 +
+      poorVisibilityMovementCost('walk', {
+        environmentalConditions: setting.conditions,
+      });
+    const steps = Math.min(
+      Math.abs(gap()),
+      Math.max(0, Math.floor((walkMP - turning) / hexCost)),
+    );
     session.applyMovement(
       unit.id,
       {

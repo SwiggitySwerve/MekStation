@@ -63,8 +63,8 @@ export function formatMissileDamage(
     return '2/Msl';
   }
 
-  // Default: return base damage
-  return String(baseDamage);
+  // Default: the catalog's own value, "1/missile" in the sheet's short form
+  return String(baseDamage).replace(/\/missile$/i, '/Msl');
 }
 
 /**

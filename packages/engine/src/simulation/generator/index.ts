@@ -14,4 +14,3 @@ export {
   type IUnitTemplate,
   type IWeaponTemplate,
 } from '@/constants/scenario/unitTemplates';
-export type { IGenerationOptions } from './types';

@@ -90,9 +90,8 @@ const LIGHT_MODIFIERS: Readonly<Record<LightCondition, number>> = {
 
 /**
  * Calculate to-hit modifier from light conditions.
- * MegaMek weapon light penalties: Dusk +1, Full Moon/Glare +2,
- * Moonless/Solar Flare +3, Pitch Black +4. Dawn/Night are legacy
- * MekStation states retained for existing scenarios.
+ * Weapon light penalties, MegaMek 48fcb2f64 PlanetaryConditions.java:297-309.
+ * Dawn counts as dusk and night as a full moon: older battles recorded them.
  */
 export function calculateLightModifier(
   light: LightCondition,
@@ -112,19 +111,23 @@ export function calculateLightModifier(
 // Precipitation Modifiers
 // =============================================================================
 
-/** Precipitation to-hit modifiers */
+/**
+ * Precipitation to-hit modifiers, MegaMek 48fcb2f64
+ * PlanetaryConditions.java:340-350. Light rain troubles only conventional
+ * infantry; `snow` is MegaMek's moderate snowfall.
+ */
 const PRECIPITATION_MODIFIERS: Readonly<
   Record<PrecipitationCondition, number>
 > = {
   none: 0,
-  light_rain: 1,
-  heavy_rain: 2,
+  light_rain: 0,
+  heavy_rain: 1,
   snow: 1,
 };
 
 /**
  * Calculate to-hit modifier from precipitation.
- * Light rain: +1, Heavy rain: +2, Snow: +1.
+ * Heavy rain: +1, Snow: +1.
  */
 export function calculatePrecipitationModifier(
   precipitation: PrecipitationCondition,
@@ -150,28 +153,21 @@ export function calculatePrecipitationModifier(
 // Fog Modifiers
 // =============================================================================
 
-/** Fog to-hit modifiers */
-const FOG_MODIFIERS: Readonly<Record<FogCondition, number>> = {
-  none: 0,
-  light_fog: 1,
-  heavy_fog: 2,
-};
-
 /**
- * Calculate to-hit modifier from fog conditions.
- * Light fog: +1, Heavy fog: +2.
+ * Heavy fog adds 1 to energy weapons only; light fog changes no shot
+ * (MegaMek 48fcb2f64 ComputeEnvironmentalToHitMods.java:118-121).
  */
 export function calculateFogModifier(
   fog: FogCondition,
+  isEnergyWeapon: boolean = false,
 ): IToHitModifierDetail | null {
-  const value = FOG_MODIFIERS[fog];
-  if (value === 0) return null;
+  if (fog !== 'heavy_fog' || !isEnergyWeapon) return null;
 
   return {
     name: 'Fog',
-    value,
+    value: 1,
     source: 'environmental',
-    description: `${fog === 'light_fog' ? 'Light fog' : 'Heavy fog'}: +${value}`,
+    description: 'Heavy fog affects energy weapons: +1',
   };
 }
 
@@ -208,13 +204,6 @@ const WIND_MISSILE_MODIFIERS: Readonly<Record<WindCondition, number>> = {
   strong: 2,
 };
 
-/** Wind jump distance reduction in MP */
-const WIND_JUMP_REDUCTION: Readonly<Record<WindCondition, number>> = {
-  none: 0,
-  moderate: 0,
-  strong: 2,
-};
-
 /**
  * Calculate missile to-hit modifier from wind conditions.
  * Moderate wind: +1 missiles, Strong wind: +2 missiles.
@@ -235,11 +224,19 @@ export function calculateWindMissileModifier(
 }
 
 /**
- * Get jump distance reduction from wind conditions.
- * Strong wind: -2 jump MP.
+ * A strong gale also adds 1 to direct-fire ballistic weapons
+ * (MegaMek 48fcb2f64 ComputeEnvironmentalToHitMods.java:95-100).
  */
-export function getWindJumpReduction(wind: WindCondition): number {
-  return WIND_JUMP_REDUCTION[wind];
+function calculateWindBallisticModifier(
+  wind: WindCondition,
+): IToHitModifierDetail | null {
+  if (wind !== 'strong') return null;
+  return {
+    name: 'Wind (Ballistics)',
+    value: 1,
+    source: 'environmental',
+    description: 'Strong wind affects ballistic weapons: +1',
+  };
 }
 
 // =============================================================================
@@ -247,19 +244,31 @@ export function getWindJumpReduction(wind: WindCondition): number {
 // =============================================================================
 
 /**
- * Scale jump distance by gravity factor.
- * Low gravity (< 1.0g): increased jump distance.
- * High gravity (> 1.0g): reduced jump distance.
- *
- * @param baseJumpMP - Base jump MP from unit
- * @param gravity - Gravity in G units (1.0 = standard)
- * @returns Adjusted jump MP (minimum 0)
+ * Walking or jumping MP under gravity: divided by it and rounded, a half going
+ * down (MegaMek 48fcb2f64 Entity.java:11748-11757). Zero or less counts as 1 G.
  */
-export function scaleJumpDistance(baseJumpMP: number, gravity: number): number {
-  if (gravity <= 0) return baseJumpMP; // Safety: treat zero/negative as standard
-  // Inverse scaling: low gravity = more MP, high gravity = less MP
-  const scaled = Math.round(baseJumpMP / gravity);
-  return Math.max(0, scaled);
+export function scaleMovementPoints(mp: number, gravity: number): number {
+  if (gravity <= 0) return mp;
+  return Math.max(0, Math.ceil(mp / gravity - 0.5));
+}
+
+/**
+ * Gravity adds 1 for each full 0.2 G away from 1 G to missiles and direct-fire
+ * ballistic weapons (MegaMek 48fcb2f64 ComputeEnvironmentalToHitMods.java:
+ * 136-142). Java's 32-bit rounding loses the step at exactly 0.8, 0.6 and
+ * 1.4 G; this keeps it, as the rule means.
+ */
+function calculateGravityModifier(
+  gravity: number,
+): IToHitModifierDetail | null {
+  const value = Math.floor(Math.abs(gravity - 1) / 0.2 + 1e-6);
+  if (value === 0) return null;
+  return {
+    name: 'Gravity',
+    value,
+    source: 'environmental',
+    description: `${gravity} G affects missiles and ballistic weapons: +${value}`,
+  };
 }
 
 /**
@@ -333,11 +342,15 @@ export function getTemperatureHeatModifier(
 /**
  * Options for calculating environmental modifiers.
  */
-export interface IEnvironmentalModifierOptions {
+interface IEnvironmentalModifierOptions {
   /** Whether the weapon is an energy weapon (for blowing sand effects) */
   readonly isEnergyWeapon?: boolean;
   /** Whether the weapon is a missile weapon (for wind effects) */
   readonly isMissileWeapon?: boolean;
+  /** Whether the weapon is a direct-fire ballistic weapon (wind, gravity). */
+  readonly isBallisticWeapon?: boolean;
+  /** The target's heat, which gives it away in the dark. */
+  readonly targetHeat?: number;
   /** Pilot SPA ids available to environmental combat modifiers. */
   readonly pilotAbilities?: readonly string[];
   /** Explicit Environmental Specialist selection copied from SPA designation state. */
@@ -348,11 +361,102 @@ export interface IEnvironmentalModifierOptions {
   readonly neuralInterfaceActive?: boolean;
 }
 
+/** Heat that makes a target 1 easier to hit, by light. */
+const NIGHT_HEAT_STEP: Readonly<Record<LightCondition, number>> = {
+  daylight: Infinity,
+  dawn: 25,
+  dusk: 25,
+  night: 20,
+  full_moon: 20,
+  glare: 20,
+  moonless: 15,
+  solar_flare: 15,
+  pitch_black: 10,
+};
+
+/**
+ * A hot target glows in the dark (MegaMek 48fcb2f64 PlanetaryConditions.java:
+ * 324-337, AbstractAttackAction.java:234-240).
+ */
+function calculateNightHeatModifier(
+  light: LightCondition,
+  targetHeat: number,
+): IToHitModifierDetail | null {
+  const value = Math.floor(targetHeat / NIGHT_HEAT_STEP[light]);
+  if (value <= 0) return null;
+  return {
+    name: 'Hot Target at Night',
+    value: -value,
+    source: 'environmental',
+    description: `Target heat ${targetHeat} in the dark: -${value}`,
+  };
+}
+
+/** Darkness on a physical attack, PlanetaryConditions.java:310-316. */
+export function calculateNightPhysicalModifiers(
+  light: LightCondition | undefined,
+  options: Pick<
+    IEnvironmentalModifierOptions,
+    | 'neuralInterfaceActive'
+    | 'pilotAbilities'
+    | 'targetHeat'
+    | 'targetIlluminated'
+  > = {},
+): readonly IToHitModifierDetail[] {
+  if (light === undefined || light === 'daylight') return [];
+  const abilities = options.pilotAbilities ?? [];
+  if (hasRepresentedActiveEI(abilities, options.neuralInterfaceActive)) {
+    return [];
+  }
+  const base =
+    light === 'pitch_black'
+      ? 2
+      : light === 'moonless' || light === 'solar_flare'
+        ? 1
+        : 0;
+  const lit =
+    options.targetIlluminated === true &&
+    (light === 'moonless' || light === 'pitch_black');
+  const value = lit ? 0 : base;
+  const modifiers: IToHitModifierDetail[] = [];
+  if (value > 0) {
+    modifiers.push({
+      name: 'Light Conditions',
+      value,
+      source: 'environmental',
+      description: `${light} conditions: +${value}`,
+    });
+  }
+  const heat = calculateNightHeatModifier(light, options.targetHeat ?? 0);
+  if (heat) modifiers.push(heat);
+  if (value + (heat?.value ?? 0) > 0 && hasSPA(abilities, 'blind_fighter')) {
+    modifiers.push(BLIND_FIGHTER);
+  }
+  return modifiers;
+}
+
+const BLIND_FIGHTER: IToHitModifierDetail = {
+  name: 'Blind Fighter',
+  value: -1,
+  source: 'spa',
+  description: 'Blind Fighter: -1 in darkness',
+};
+
 function normalizedDesignation(value: string | undefined): string | undefined {
   return value
     ?.trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
+}
+
+/** What a pilot's Environmental Specialist covers, if they have it. */
+export function environmentalSpecialtyOf(
+  abilities: readonly string[],
+  designatedEnvironment: string | undefined,
+): string | undefined {
+  return hasSPA(abilities, 'env_specialist')
+    ? normalizedDesignation(designatedEnvironment)
+    : undefined;
 }
 
 export function calculateEnvironmentalSpecialistRangedToHitModifier(
@@ -498,15 +602,17 @@ export function calculateEnvironmentalModifiers(
   )
     ? null
     : calculateLightModifier(conditions.light);
+  const heatMod =
+    lightMod &&
+    calculateNightHeatModifier(conditions.light, options.targetHeat ?? 0);
   if (lightMod) {
     modifiers.push(lightMod);
-    if (hasSPA(abilities, 'blind_fighter')) {
-      modifiers.push({
-        name: 'Blind Fighter',
-        value: -1,
-        source: 'spa',
-        description: 'Blind Fighter: -1 in darkness',
-      });
+    if (heatMod) modifiers.push(heatMod);
+    if (
+      lightMod.value + (heatMod?.value ?? 0) > 0 &&
+      hasSPA(abilities, 'blind_fighter')
+    ) {
+      modifiers.push(BLIND_FIGHTER);
     }
   }
 
@@ -521,7 +627,7 @@ export function calculateEnvironmentalModifiers(
   if (envSpecialistMod) modifiers.push(envSpecialistMod);
 
   // Fog
-  const fogMod = calculateFogModifier(conditions.fog);
+  const fogMod = calculateFogModifier(conditions.fog, options.isEnergyWeapon);
   if (fogMod) modifiers.push(fogMod);
 
   // Blowing sand (energy only)
@@ -531,16 +637,21 @@ export function calculateEnvironmentalModifiers(
   );
   if (sandMod) modifiers.push(sandMod);
 
-  // Wind (missile only)
-  if (options.isMissileWeapon) {
-    const windMod = calculateWindMissileModifier(conditions.wind);
-    if (windMod) modifiers.push(windMod);
-  }
+  // Wind (missiles and direct-fire ballistics)
+  const windMod = options.isMissileWeapon
+    ? calculateWindMissileModifier(conditions.wind)
+    : options.isBallisticWeapon
+      ? calculateWindBallisticModifier(conditions.wind)
+      : null;
+  if (windMod) modifiers.push(windMod);
 
   // Weathered takes one off weather that adds anything
   // (ComputeEnvironmentalToHitMods.java:129-132).
   const weather = modifiers
-    .filter((mod) => mod.source === 'environmental' && mod !== lightMod)
+    .filter(
+      (mod) =>
+        mod.source === 'environmental' && mod !== lightMod && mod !== heatMod,
+    )
     .reduce((total, { value }) => total + value, 0);
   if (weather > 0 && hasSPA(abilities, 'weathered')) {
     modifiers.push({
@@ -549,6 +660,12 @@ export function calculateEnvironmentalModifiers(
       source: 'spa',
       description: 'Weathered: -1 in weather',
     });
+  }
+
+  // Gravity is no weather, so Weathered does not count it.
+  if (options.isMissileWeapon || options.isBallisticWeapon) {
+    const gravityMod = calculateGravityModifier(conditions.gravity);
+    if (gravityMod) modifiers.push(gravityMod);
   }
 
   return modifiers;

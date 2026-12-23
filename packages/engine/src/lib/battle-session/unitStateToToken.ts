@@ -352,6 +352,9 @@ export function unitStateToToken(
     ...(effectiveTorsoFacing !== normalizedBaseFacing
       ? { secondaryFacing: effectiveTorsoFacing }
       : {}),
+    ...(state.mountFacings && !isHidden
+      ? { mountFacings: state.mountFacings }
+      : {}),
     isSelected: flags.isSelected ?? false,
     isValidTarget: flags.isValidTarget ?? false,
     isActiveTarget: flags.isActiveTarget ?? false,

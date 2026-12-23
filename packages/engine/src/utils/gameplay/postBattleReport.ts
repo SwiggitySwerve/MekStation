@@ -19,11 +19,12 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleVictory';
+import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 
 import { projectUnitPerformances } from './combatStatistics';
 
 /** Schema version literal -- bump on breaking changes to the report. */
-export type PostBattleReportVersion = 1;
+type PostBattleReportVersion = 1;
 
 /**
  * Runtime constant carrying the current schema version. Persistence
@@ -170,7 +171,7 @@ export function derivePostBattleReport(
 
 type EndedReport = Pick<IPostBattleReport, 'reason' | 'winner' | 'log'>;
 
-/** How the Cripple condition ended the battle; null when something else did. */
+/** How Cripple or Force Enemy Retreat ended the battle; null when neither did. */
 export function crippleEndLabel(
   report: EndedReport,
   perspective: 'winner' | 'loser' = 'winner',
@@ -179,9 +180,16 @@ export function crippleEndLabel(
     ?.payload as IGameCreatedPayload | undefined;
   if (
     report.reason !== 'objective' ||
-    crippleThreshold(opening?.config?.victoryConditions) === undefined ||
     Object.keys(opening?.objectives ?? {}).length > 0
   )
+    return null;
+  if (isRetreatVictory(opening?.config?.victoryConditions)) {
+    if (report.winner === 'draw') return 'Both Forces Withdrew';
+    return perspective === 'loser'
+      ? 'Your Force Withdrew'
+      : 'Enemy Force Withdrew';
+  }
+  if (crippleThreshold(opening?.config?.victoryConditions) === undefined)
     return null;
   if (report.winner === 'draw') return 'Both Forces Crippled';
   return perspective === 'loser'

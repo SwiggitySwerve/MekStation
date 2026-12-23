@@ -95,6 +95,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/encounters/[id]/template',
   '/api/encounters/[id]/validate',
   '/api/encounters/seed-samples',
+  '/api/database-version',
   '/api/equipment',
   '/api/equipment/catalog',
   '/api/equipment/filters',

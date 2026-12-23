@@ -206,6 +206,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     handleAdvanceDay,
     handleAdvanceWeek,
     handleAdvanceMonth,
+    dayWarningDialog,
   } = useCampaignDayReports({
     dayReportNotificationsEnabled:
       campaign?.options.enableDayReportNotifications,
@@ -436,6 +437,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
        * collated state before the operational widgets below.
        */}
       <CampaignDashboard />
+      {dayWarningDialog}
 
       <CampaignSaveStatusCard />
 

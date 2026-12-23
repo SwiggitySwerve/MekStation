@@ -18,6 +18,10 @@ export {
   type StageResult,
 } from './stageBrowserStores';
 export {
+  readImportableSnapshot,
+  replaceBrowserStores,
+} from './replaceBrowserStores';
+export {
   compareBrowserSnapshots,
   countSnapshotRecords,
   reconcileBrowserStores,

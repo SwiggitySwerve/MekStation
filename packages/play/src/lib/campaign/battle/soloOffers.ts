@@ -30,10 +30,7 @@ export function soloContracts(
     (index) =>
       'contract-' +
       hashState([body.id, body.currentDate, stream, index]).slice(0, 32),
-  ).map((offer) => ({
-    ...offer,
-    salvagePercent: offer.paymentTerms.salvagePercent,
-  }));
+  );
 }
 export function describeSoloOffer(contract: IContract): ISoloOffer {
   const terms = contract.paymentTerms;

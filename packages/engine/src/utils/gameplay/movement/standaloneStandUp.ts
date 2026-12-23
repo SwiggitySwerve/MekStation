@@ -32,7 +32,7 @@ import { getStandingCost } from './validation';
  * - `megamek/src/megamek/common/moves/MoveStep.java:575,1002`:
  *   `hasJustStood` persists across pre-move steps and clears on first hex entry.
  */
-export interface IStandingPostureAccounting {
+interface IStandingPostureAccounting {
   readonly standingCost: number;
   readonly startsAfterStanding: boolean;
   readonly stoodEarlierInPhase: boolean;

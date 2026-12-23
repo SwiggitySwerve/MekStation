@@ -11,10 +11,14 @@ import {
   SUPPORTED_PHYSICAL_ATTACK_TYPES,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
+import { withVibrobladeSwitched } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 
 import officialPhysicalWeaponCatalog from '../../../../../../public/data/equipment/official/weapons/physical.json';
 import { handWeapons } from '../../../utils/gameplay/__tests__/handWeapons.test-helpers';
-import { MODIFIER_ONLY_PHYSICAL_WEAPON_IDS } from './physicalWeaponCatalogBoundary.test-helpers';
+import {
+  MODIFIER_ONLY_PHYSICAL_WEAPON_IDS,
+  SLOT_ONLY_PHYSICAL_ATTACK_TYPES,
+} from './physicalWeaponCatalogBoundary.test-helpers';
 const EXPECTED_MODIFIER_ONLY_PHYSICAL_WEAPONS = [
   { id: 'claws', name: 'Claws', type: 'Claws' },
   { id: 'talons', name: 'Talons', type: 'Talons' },
@@ -87,7 +91,7 @@ describe('physical weapon catalog runtime boundary', () => {
     );
     expect(constructionPhysicalWeaponIds()).toEqual(officialIds);
     expect(sorted([...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES])).toEqual(
-      standaloneAttackIds,
+      sorted([...standaloneAttackIds, ...SLOT_ONLY_PHYSICAL_ATTACK_TYPES]),
     );
     expect(officialPhysicalWeaponRows(modifierOnlyIds)).toEqual(
       EXPECTED_MODIFIER_ONLY_PHYSICAL_WEAPONS,
@@ -107,16 +111,30 @@ describe('physical weapon catalog runtime boundary', () => {
     const options = getEligiblePhysicalAttacks(
       {
         ...makeUnit('attacker', GameSide.Player),
-        criticalSlotManifest: handWeapons(
-          'Hatchet',
-          'Sword',
-          'Mace',
-          'IS Lance',
-          'Retractable Blade',
-          'IS Flail',
-          'IS Wrecking Ball',
-          'IS Claw',
-          'Talons',
+        criticalSlotManifest: withVibrobladeSwitched(
+          handWeapons(
+            'Hatchet',
+            'Sword',
+            'Mace',
+            'IS Lance',
+            'Retractable Blade',
+            'IS Flail',
+            'IS Wrecking Ball',
+            'IS Claw',
+            'Talons',
+            'Backhoe',
+            'Chainsaw',
+            'Dual Saw',
+            'Combine',
+            'MiningDrill',
+            'Heavy-Duty Pile Driver',
+            'Rock Cutter',
+            'Spot Welder',
+            'Chain Whip',
+            'IS Medium Vibroblade',
+          ),
+          'right_arm',
+          true,
         ),
       },
       makeUnit('target', GameSide.Opponent, { q: 1, r: 0 }),

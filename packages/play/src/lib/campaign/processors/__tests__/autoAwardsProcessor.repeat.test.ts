@@ -1,10 +1,8 @@
 /**
- * Repeat grants keep one entry per award.
+ * A held award is not granted again.
  *
- * A pilot holds at most one `IPilotAward` per `awardId`: a repeat grant of
- * a stackable award increments `timesEarned` and keeps the first `earnedAt`
- * and context. The award UI keys awards by `awardId`, so a second entry
- * would hide the first.
+ * The checkers read lasting facts, so a stackable award would otherwise be
+ * paid again on every monthly run for the same ones.
  *
  * No catalog award is stackable today, so this suite marks `first-blood`
  * stackable through the catalog module the engine reads.
@@ -72,6 +70,7 @@ const campaign = (): ICampaign => ({
   factionStandings: {},
   options: {
     ...createDefaultCampaignOptions(),
+    automaticAwards: true,
     autoAwardConfig: createDefaultAutoAwardConfig(),
   },
   campaignType: CampaignType.MERCENARY,
@@ -128,17 +127,17 @@ afterEach(() => {
 });
 
 describe('autoAwardsProcessor repeat grants', () => {
-  it('a repeat grant of a stackable award bumps timesEarned on the one entry and keeps the first earnedAt', () => {
+  it('does not give a held stackable award again for the same kills', () => {
     const result = autoAwardsProcessor.process(campaign(), FIRST_OF_JULY);
 
     expect(
       result.events.some(
-        (e) => (e.data as { awardId: string }).awardId === 'first-blood',
+        (e) => (e.data as { awardId?: string }).awardId === 'first-blood',
       ),
-    ).toBe(true);
+    ).toBe(false);
     const awards = usePilotStore.getState().pilots[0].awards ?? [];
     expect(awards.filter((a) => a.awardId === 'first-blood')).toEqual([
-      { ...FIRST_GRANT, timesEarned: 2 },
+      FIRST_GRANT,
     ]);
   });
 });

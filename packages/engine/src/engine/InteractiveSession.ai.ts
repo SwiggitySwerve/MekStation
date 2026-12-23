@@ -2,6 +2,10 @@ import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import {
+  chooseGearOrders,
+  type GearOrder,
+} from '@/simulation/ai/AISwitchedGear';
 import { BotPlayer, type IAttackEvent } from '@/simulation/ai/BotPlayer';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import {
@@ -32,8 +36,10 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { giveGearOrder } from './aiGearOrders';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import { declareAIPhysicalAttack } from './aiPhysicalAttack';
@@ -210,6 +216,31 @@ export function chooseInteractiveWeaponAttack(
   );
 }
 
+/**
+ * The gear the computer switches in the unit's weapon turn, once it has chosen
+ * `attack`. The caller gives the orders, one after the other.
+ */
+export function chooseInteractiveGearOrders(
+  context: Omit<AttackChoiceContext, 'botPlayer'>,
+  unit: IUnitGameState,
+  attack: IAttackEvent | null,
+): readonly GearOrder[] {
+  const session = context.getSession();
+  const { grid, gunneryByUnit, side, weaponsByUnit } = context;
+  const units = viewerKnownSessionUnits(session, grid, side);
+  return chooseGearOrders({
+    known: { ...session.currentState, units },
+    unit,
+    shooter: toAIUnitState(
+      unit,
+      weaponsByUnit.get(unit.id) ?? [],
+      gunneryByUnit.get(unit.id) ?? 4,
+    ),
+    enemies: buildEnemyAIUnits(context, side),
+    attack,
+  });
+}
+
 function runInteractiveSessionWeaponAI(
   context: IInteractiveSessionAIContext,
   sortedEntries: readonly InteractiveSessionAIUnitEntry[],
@@ -239,6 +270,14 @@ function runInteractiveSessionWeaponAI(
       continue;
     }
     const atkEvt = chooseInteractiveWeaponAttack(context, refreshedUnit);
+    for (const order of chooseInteractiveGearOrders(
+      context,
+      refreshedUnit,
+      atkEvt,
+    )) {
+      const ordered = giveGearOrder(session, unitId, order);
+      if (ordered !== session) setSession(ordered);
+    }
     if (atkEvt) {
       setSession(
         declareAuthoritativeAIAttack({

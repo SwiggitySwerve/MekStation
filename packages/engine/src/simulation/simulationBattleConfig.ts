@@ -3,6 +3,7 @@ import type { IGameConfig } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { prepareUnlinkedBattle } from '@/utils/gameplay/battleOpening';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 
 import type { ISimulationConfig } from './core/types';
 
@@ -23,6 +24,7 @@ export function simulationBattleConfig(
         ...(config.crippleThreshold !== undefined
           ? [crippleVictoryToken(config.crippleThreshold)]
           : []),
+        ...(config.forceRetreat ? [RETREAT_VICTORY_TOKEN] : []),
       ],
       optionalRules: config.optionalRules ?? [],
       seed: config.seed,

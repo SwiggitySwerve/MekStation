@@ -11,6 +11,7 @@ import {
   type IAMSInterceptionPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
+  type IPhaseChangedPayload,
   type IRedactedAMSInterceptionPayload,
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
@@ -103,6 +104,20 @@ export function withoutHiddenSource(
     sourceUnitId !== undefined && isKnown(sourceUnitId),
     ['sourceUnitId'],
   );
+}
+
+/** Leaves hidden vehicles out of the list of those that shed iNarc pods. */
+export function withoutHiddenSweptUnits(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  const { sweptINarcPods, ...rest } = event.payload as IPhaseChangedPayload;
+  if (!sweptINarcPods || sweptINarcPods.every(isKnown)) return event;
+  const known = sweptINarcPods.filter(isKnown);
+  return {
+    ...event,
+    payload: known.length ? { ...rest, sweptINarcPods: known } : rest,
+  };
 }
 
 /** Missile counts and cluster numbers are left out: they identify the launcher. */

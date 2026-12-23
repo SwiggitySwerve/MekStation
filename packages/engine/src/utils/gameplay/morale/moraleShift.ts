@@ -34,7 +34,7 @@ import {
  *     the unit destruction itself, so losing the heaviest unit is a
  *     net `-3`)
  */
-export const MORALE_DELTAS = {
+const MORALE_DELTAS = {
   enemyUnitDestroyed: 1,
   ownUnitDestroyed: -1,
   ownVitalCrit: -1,
@@ -125,7 +125,7 @@ export function heaviestUnitIdForSide(
  * side, with a short human-readable cause. `delta` may be zero (the
  * event did not move morale); callers skip zero-delta shifts.
  */
-export interface IMoraleShift {
+interface IMoraleShift {
   readonly side: GameSide;
   readonly delta: number;
   readonly cause: string;

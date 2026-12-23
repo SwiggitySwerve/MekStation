@@ -1,7 +1,9 @@
 import type { IAssignedDesignAdmissions } from '@/lib/campaign/readiness/assignedDesignVerdict';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { isBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   isRosterPreflightFailure,
   logLaunchRosterPreflightDiagnostics,
@@ -31,6 +33,7 @@ import {
   encounterExists,
   encounterFieldsCurrentDesigns,
   encounterWasFought,
+  syncEncounterQuirkRule,
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
@@ -46,16 +49,20 @@ import {
   attachEncounterForce,
   createAssignedForceWithUnits,
   createConfiguredEncounter,
+  opponentsFor,
 } from './materializeCampaignMissionEncounter.rest';
 
 type CampaignMissionSource = Pick<
   ICampaign,
   'id' | 'name' | 'missions' | 'refitOrders'
->;
+> &
+  Partial<Pick<ICampaign, 'options'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
   readonly missionId: string;
+  /** The contract battle to fight; omit for an engagement of the player's own. */
+  readonly battle?: IContractBattle;
   readonly rosterUnits: readonly IRosterUnitProjection[];
   /** Current facts supplied by campaign launch adapters; omitted by legacy materialization seams. */
   readonly readinessContext?: Omit<ISelectUnitReadinessInput, 'unit'> & {
@@ -155,6 +162,7 @@ export async function materializeCampaignMissionEncounter(
 export async function materializeCampaignMissionEncounter({
   campaign,
   missionId,
+  battle,
   rosterUnits,
   readinessContext,
   catalog,
@@ -215,7 +223,15 @@ export async function materializeCampaignMissionEncounter({
     assertLaunchRoster(rosterUnits);
     const mission = campaign.missions.get(missionId);
     const fought = contractBattleIds(mission);
-    for (const scenarioId of mission?.scenarioIds ?? []) {
+    // A battle opens its own encounter, never one that belongs to another.
+    const reusable = battle
+      ? battle.encounterId
+        ? [battle.encounterId]
+        : []
+      : (mission?.scenarioIds ?? []).filter(
+          (id) => !isBattleEncounter(mission, id),
+        );
+    for (const scenarioId of reusable) {
       if (await encounterExists(scenarioId, fetchImpl)) {
         if (await encounterWasFought(scenarioId, fought, fetchImpl)) continue;
         const validation = await validateExistingEncounter(
@@ -256,6 +272,7 @@ export async function materializeCampaignMissionEncounter({
         ) {
           continue;
         }
+        await syncEncounterQuirkRule(scenarioId, campaign.options, fetchImpl);
         logger.diagnostic({
           level: 'info',
           service: MATERIALIZER_LOG_SERVICE,
@@ -303,23 +320,34 @@ export async function materializeCampaignMissionEncounter({
       // REST flow must create forces before the encounter id exists. Campaign
       // plus mission is stable before force creation, and true repeat launches
       // short-circuit through the existing-scenario reuse branch above.
-      units: selectOpponentUnits({
-        // Sized off the units actually fielded, not the caller roster -
-        // two slots' union is what the OpFor has to answer.
-        count: playerUnits.length,
-        // A contract's later battles meet other units.
-        seed: [
-          campaign.id,
-          missionId,
-          ...(fought.length ? [fought.length] : []),
-        ].join(':'),
-      }),
+      ...(battle
+        ? await opponentsFor({
+            battle,
+            playerForceId,
+            playerUnits: playerUnits.length,
+            seed: campaign.id,
+            fetchImpl,
+          })
+        : {
+            units: selectOpponentUnits({
+              // Sized off the units actually fielded, not the caller roster -
+              // two slots' union is what the OpFor has to answer.
+              count: playerUnits.length,
+              // A contract's later battles meet other units.
+              seed: [
+                campaign.id,
+                missionId,
+                ...(fought.length ? [fought.length] : []),
+              ].join(':'),
+            }),
+          }),
       fetchImpl,
     });
     const encounterId = await createConfiguredEncounter({
       campaign,
       mission,
       missionId,
+      battle,
       fetchImpl,
     });
 

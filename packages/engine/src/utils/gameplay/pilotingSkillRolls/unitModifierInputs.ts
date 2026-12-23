@@ -6,7 +6,7 @@ import { destroyedSensorSlots } from '../sensorDamage';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
 /** The unit facts `calculatePSRModifiers` reads, besides damage and skill. */
-export type IPsrUnitModifierInputs = Required<
+type IPsrUnitModifierInputs = Required<
   Pick<IPSRResolutionOptions, 'unitQuirks' | 'pilotAbilities' | 'isQuadMek'>
 > &
   Pick<

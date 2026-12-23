@@ -409,6 +409,7 @@ function buildPilotEnvironmentFields(
       context.environmentalLight ??
       session.config.environmentalConditions?.light,
     targetIlluminated: context.targetIlluminated,
+    targetHeat: options.targetState?.heat,
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,
   };

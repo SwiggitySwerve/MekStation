@@ -75,6 +75,8 @@ export interface ILocationDamage {
   readonly structureRemaining: number;
   /** Damage counted this phase, when hardened or Ferro-Lamellor armor changed it */
   readonly phaseDamage?: number;
+  /** Damage a Cowl quirk stopped in front of the armor */
+  readonly cowlDamage?: number;
   /** Was location destroyed? */
   readonly destroyed: boolean;
   /** Damage transferred to next location */

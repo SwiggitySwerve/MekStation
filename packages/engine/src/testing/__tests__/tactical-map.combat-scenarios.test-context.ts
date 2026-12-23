@@ -8,7 +8,6 @@ export {
 } from '@/types/gameplay';
 export { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from '@/utils/gameplay/aerospace/groundToAir';
 export { resolveAttack } from '@/utils/gameplay/gameSession';
-export { ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON } from '@/utils/gameplay/indirectFire';
 export {
   tacticalMapChinTurretPivotCombatProjection,
   tacticalMapChinTurretPivotCommitInput,
@@ -58,10 +57,6 @@ export {
   tacticalMapImmobileCombatCommitInput,
   tacticalMapImmobileCombatProjection,
 } from '../tactical-map.immobile-combat-scenario';
-export {
-  tacticalMapEcmNullifiedTagIndirectFireCombatProjection,
-  tacticalMapEcmNullifiedTagIndirectFireCommitInput,
-} from '../tactical-map.indirect-fire-ecm-scenario';
 export {
   tacticalMapForwardObserverIndirectFireCombatProjection,
   tacticalMapForwardObserverIndirectFireCommitInput,

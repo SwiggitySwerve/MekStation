@@ -64,7 +64,9 @@ describe('pilot recovery over campaign days', () => {
       const pilot = makeRosterPilot('p1', { status, wounds: 6 });
       resetCampaignDays([pilot]);
       playDays(campaign(), 2);
-      expect(rosterPilot('p1')).toEqual(pilot);
+      // Aging gives the missing a birth date; nothing else may change.
+      const { birthDate, agedTo, ...after } = rosterPilot('p1');
+      expect(after).toEqual(pilot);
     },
   );
 });

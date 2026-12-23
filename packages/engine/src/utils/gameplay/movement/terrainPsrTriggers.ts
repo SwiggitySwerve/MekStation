@@ -61,7 +61,7 @@ export interface ITerrainPsrMover {
   readonly pendingConversionMpCost?: number;
 }
 
-export type ICanFallOptions = IQuadVeeFallBlockOptions;
+type ICanFallOptions = IQuadVeeFallBlockOptions;
 
 /**
  * One effect of moving through terrain, in step order. A `psr` is queued for

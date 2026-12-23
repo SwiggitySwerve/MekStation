@@ -1,5 +1,6 @@
 import { CriticalEffectType, ICriticalEffect } from '@/types/gameplay';
 
+import { RISC_PULSE_EXPLOSION_DAMAGE } from '../riscPulseModule';
 import { applyActuatorHit } from './actuatorEffects';
 import { applyEngineHit, applyGyroHit, applyCockpitHit } from './engineEffects';
 import {
@@ -158,9 +159,10 @@ function resolveWeaponCriticalSlot(
     return createPlaytestAutocannonFirstCritResolution(slot, componentDamage);
   }
 
-  // One charge explodes once, whichever of the gun's slots is hit.
+  // A gun explodes once, whichever of its slots is hit first
+  // (TWGameManager.java:20889,20951).
   if (
-    slot.chargedCapacitor !== undefined &&
+    slot.hotLoaded !== true &&
     slot.weaponId !== undefined &&
     slot.explosionDamage !== undefined &&
     !componentDamage.weaponsDestroyed.includes(slot.weaponId)
@@ -251,7 +253,11 @@ function resolveEquipmentCriticalSlot(
   }
 
   if (isRiscLaserPulseModuleLinkedCritical(slot, componentDamage)) {
-    return resolveRiscLaserPulseModuleCritical(slot, componentDamage);
+    return resolveRiscLaserPulseModuleCritical(
+      slot,
+      componentDamage,
+      effectOptions,
+    );
   }
 
   if (equipmentExplosionDamage !== undefined) {
@@ -397,6 +403,7 @@ function resolveHarJelCritical(
 function resolveRiscLaserPulseModuleCritical(
   slot: ICriticalSlotEntry & { readonly linkedCriticalWeaponId: string },
   componentDamage: IComponentDamageState,
+  effectOptions: ICriticalEffectOptions,
 ): CriticalSlotEffectResolution {
   const linkedWeaponId = slot.linkedCriticalWeaponId;
   const linkedWeaponName = slot.linkedCriticalWeaponName ?? linkedWeaponId;
@@ -415,6 +422,10 @@ function resolveRiscLaserPulseModuleCritical(
     secondaryCriticals: 0,
     linkedCriticalWeaponId: linkedWeaponId,
     linkedCriticalWeaponName: linkedWeaponName,
+    // It explodes only while its laser works (EquipmentType.java:464).
+    ...(effectOptions.secondaryEffects !== false && {
+      representedExplosionDamage: RISC_PULSE_EXPLOSION_DAMAGE,
+    }),
   };
 }
 

@@ -1,3 +1,4 @@
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
 
 import type { IMapPreset, IBattleModifier } from './ScenarioEnvironment';
@@ -56,6 +57,8 @@ export interface IScenarioGeneratorConfig {
   readonly faction: string;
   /** Era */
   readonly era: string;
+  /** Machines introduced after this year are not drawn. */
+  readonly year?: number;
   /** Biome preference (optional) */
   readonly biome?: BiomeType;
   /** Difficulty level (0.5-2.0) */
@@ -64,6 +67,8 @@ export interface IScenarioGeneratorConfig {
   readonly skillLevel?: OpForSkillLevel;
   /** Maximum modifiers to apply */
   readonly maxModifiers: number;
+  /** Conditions already chosen; no modifier may change them. */
+  readonly conditions?: Partial<IEnvironmentalConditions>;
   /** Allow negative modifiers? */
   readonly allowNegativeModifiers: boolean;
   /** Random seed for reproducibility */

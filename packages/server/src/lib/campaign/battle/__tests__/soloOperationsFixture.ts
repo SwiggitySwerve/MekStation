@@ -44,6 +44,13 @@ export function saveProgress(
   }).immediate();
 }
 
+/** The rows orders added; pay and upkeep for the days have rows of their own. */
+export function orderRows<T extends { readonly id: string }>(
+  rows: readonly T[],
+): readonly T[] {
+  return rows.filter((row) => row.id.startsWith('solo-recovery-'));
+}
+
 export function soloHeadPosition(head: SoloHead): number {
   return head.kind === 'head' ? head.revision : head.version;
 }

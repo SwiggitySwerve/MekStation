@@ -90,7 +90,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     expect(quote.blocked).toBeUndefined();
     expect(quote.days).toBe(1);
     expect(quote.cost).toBeGreaterThan(0);
-    expect(quote.balanceAfter).toBe(before.balance - quote.cost);
+    expect(quote.balanceAfter).toBe(before.balance - quote.cost - quote.upkeep);
 
     // Check the desk and choose the order at phone width.
     const size = page.viewportSize()!;
@@ -150,7 +150,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     }
     const saved = committed!.desk!;
     expect(saved.currentDate).toBe(quote.endsOn);
-    expect(saved.balance).toBe(before.balance - quote.cost);
+    expect(saved.balance).toBe(before.balance - quote.cost - quote.upkeep);
 
     // An uncertain reply can be retried with the same quote.
     await expect(
@@ -195,13 +195,15 @@ test.describe('Solo recovery between missions @campaign', () => {
     )) as { desk: IDesk };
     expect(fresh).toEqual(saved);
     expect(fresh.currentDate.slice(0, 10)).toBe(nextDay(before.currentDate));
-    expect(fresh.balance).toBe(before.balance - quote.cost);
+    expect(fresh.balance).toBe(before.balance - quote.cost - quote.upkeep);
     const added = transactions(fresh).slice(transactions(before).length);
     expect(transactions(fresh).slice(0, transactions(before).length)).toEqual(
       transactions(before),
     );
-    expect(added).toHaveLength(1);
-    expect(Math.abs(added[0].amount)).toBe(quote.cost);
+    // Pay and upkeep for the day have rows of their own.
+    const orders = added.filter((row) => row.id.startsWith('solo-recovery-'));
+    expect(orders).toHaveLength(1);
+    expect(Math.abs(orders[0].amount)).toBe(quote.cost);
     const earned = trainee(fresh).campaignXpEarned;
     const award = earned - reserve.campaignXpEarned;
     expect(award).toBeGreaterThan(0);
@@ -266,7 +268,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     const { desk: practiced } = await after(page, 'Recover', () =>
       confirm.click(),
     );
-    expect(practiced.balance).toBe(fresh.balance - course.cost);
+    expect(practiced.balance).toBe(fresh.balance - course.cost - course.upkeep);
     expect(practiced.currentDate).toBe(course.endsOn);
     const ready = purchase(practiced);
     expect(ready.title).toBe(locked.title);
@@ -282,7 +284,7 @@ test.describe('Solo recovery between missions @campaign', () => {
     const { desk: trained } = await after(page, 'Recover', () =>
       confirm.click(),
     );
-    expect(trained.balance).toBe(practiced.balance - ready.cost);
+    expect(trained.balance).toBe(practiced.balance - ready.cost - ready.upkeep);
     expect(trainee(trained).xp).toBe(earnedXP - ready.training!.xpCost);
     expect(trainee(trained).campaignXpEarned).toBe(
       trainee(practiced).campaignXpEarned,

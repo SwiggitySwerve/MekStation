@@ -17,6 +17,7 @@ import {
   rollTransitUnits,
   type TransitUnit,
 } from '../acquisition/deliveryTime';
+import { acquisitionModifiers } from '../acquisition/planetaryModifiers';
 import {
   getPendingRequests,
   getInTransitRequests,
@@ -83,12 +84,14 @@ function createAcquisitionEvent(
  * set it.
  */
 function processPendingAcquisitions(
+  campaign: ICampaign,
   shoppingList: IShoppingList,
   currentDate: Date,
   random: RandomFn,
-  transitUnit: TransitUnit | undefined,
-  rollsAvailability: boolean,
 ): { updatedList: IShoppingList; events: IDayEvent[] } {
+  const transitUnit: TransitUnit | undefined =
+    campaign.options.acquisitionTransitUnit;
+  const rollsAvailability = campaign.options.useAcquisitionSystem === true;
   const pending = getPendingRequests(shoppingList);
   const events: IDayEvent[] = [];
   let updatedList = shoppingList;
@@ -103,7 +106,7 @@ function processPendingAcquisitions(
         request.id,
         request.availability,
         request.isConsumable,
-        [],
+        acquisitionModifiers(campaign, request.partId),
         random,
       ).success;
 
@@ -222,11 +225,10 @@ export const acquisitionProcessor: IDayProcessor & {
     let updatedList = shoppingList;
 
     const pendingResult = processPendingAcquisitions(
+      campaign,
       updatedList,
       date,
       rolls,
-      campaign.options.acquisitionTransitUnit,
-      campaign.options.useAcquisitionSystem === true,
     );
     updatedList = pendingResult.updatedList;
     allEvents.push(...pendingResult.events);

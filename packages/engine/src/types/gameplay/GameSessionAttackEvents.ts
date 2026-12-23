@@ -125,6 +125,12 @@ export interface IWeaponAttackData {
   readonly toHitNumber?: number;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
+  /** Friendly Nemesis-podded units these missiles go for first, in order. */
+  readonly nemesisShots?: readonly {
+    readonly targetId: string;
+    readonly toHitNumber: number;
+    readonly modifiers: readonly IToHitModifier[];
+  }[];
 }
 
 /** Damage of one group of projectiles; no location when cover stopped it. */
@@ -165,6 +171,12 @@ export interface IAttackResolvedPayload {
    * phase instead of approximating `weapons.length * N`.
    */
   readonly heat?: number;
+  /**
+   * How often the attacker's weapon fired in this attack, on the first event
+   * of the attack. The fold adds them to `weaponsFiredThisTurn`. Written by the
+   * automatic runner; absent elsewhere and in older logs.
+   */
+  readonly shotsFired?: number;
   /**
    * Firing arc used to select the hit-location table (per
    * `wire-firing-arc-resolution`). Exposed on the event so UI + replay
@@ -290,6 +302,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
    * hardened or Ferro-Lamellor armor makes it differ from `damage`.
    */
   readonly phaseDamage?: number;
+  /** Damage a Cowl quirk stopped in front of the armor. */
+  readonly cowlDamage?: number;
   /** Armor remaining after damage (hardened armor can keep a half point) */
   readonly armorRemaining: number;
   /** Structure remaining after damage */
@@ -682,7 +696,7 @@ export interface IUnitStoodPayload {
 /**
  * Per `implement-physical-attack-phase` task 2.2: physical attack event
  * types include core physical attacks plus the melee-weapon variants
- * (hatchet, sword, mace, lance, retractable blade, flail, wrecking ball).
+ * (hand weapons, industrial tools, the chain whip and an active vibroblade).
  * The resolved payload uses the same union so club swings and charges emit
  * the same event shape.
  */
@@ -704,7 +718,28 @@ export type PhysicalAttackEventType =
   | 'lance'
   | 'retractable-blade'
   | 'flail'
-  | 'wrecking-ball';
+  | 'wrecking-ball'
+  | 'backhoe'
+  | 'chainsaw'
+  | 'dual-saw'
+  | 'combine'
+  | 'mining-drill'
+  | 'pile-driver'
+  | 'rock-cutter'
+  | 'spot-welder'
+  | 'chain-whip'
+  | 'vibroblade';
+
+/** What a physical attack strikes with; torsos hold industrial tools. */
+export const PHYSICAL_ATTACK_LIMBS = [
+  'leftArm',
+  'rightArm',
+  'leftLeg',
+  'rightLeg',
+  'leftTorso',
+  'rightTorso',
+  'centerTorso',
+] as const;
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,
@@ -742,7 +777,7 @@ export interface IPhysicalAttackDeclaredPayload {
    * declaration. Required for `punch` and `kick`; may be supplied for
    * club attacks. OPTIONAL.
    */
-  readonly limb?: 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg';
+  readonly limb?: (typeof PHYSICAL_ATTACK_LIMBS)[number];
   /**
    * Hit-location table selected at declaration time so replay resolves the
    * same hull-down/elevation-specific table that the command preview showed.

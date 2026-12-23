@@ -130,7 +130,7 @@ describe('standingService', () => {
       expect(updated.regard).toBe(1.875);
     });
 
-    it('should handle contract breach (-5.156 regard)', () => {
+    it('should handle contract breach (-5.15625 regard)', () => {
       const standing = createDefaultStanding(factionId);
 
       const updated = adjustRegard(
@@ -140,7 +140,7 @@ describe('standingService', () => {
         testDate,
       );
 
-      expect(updated.regard).toBe(-5.156);
+      expect(updated.regard).toBe(-5.15625);
     });
   });
 
@@ -151,7 +151,7 @@ describe('standingService', () => {
 
       const decayed = processRegardDecay(standing, testDate);
 
-      expect(decayed.regard).toBe(10 - REGARD_DELTAS.DAILY_DECAY);
+      expect(decayed.regard).toBe(10 - REGARD_DELTAS.YEARLY_DECAY);
     });
 
     it('should move negative regard toward 0', () => {
@@ -160,7 +160,7 @@ describe('standingService', () => {
 
       const decayed = processRegardDecay(standing, testDate);
 
-      expect(decayed.regard).toBe(-10 + REGARD_DELTAS.DAILY_DECAY);
+      expect(decayed.regard).toBe(-10 + REGARD_DELTAS.YEARLY_DECAY);
     });
 
     it('should set regard to 0 if decay would overshoot', () => {
@@ -188,7 +188,7 @@ describe('standingService', () => {
 
       expect(decayed.history.length).toBeGreaterThan(1);
       const lastEvent = decayed.history[decayed.history.length - 1];
-      expect(lastEvent.reason).toContain('Daily Decay');
+      expect(lastEvent.reason).toContain('Yearly decay');
     });
   });
 

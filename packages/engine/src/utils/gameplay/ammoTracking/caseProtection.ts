@@ -101,6 +101,8 @@ export function resolveExplosionDamage(options: {
   /** The runner keeps manifests beside the unit; sessions keep them on it. */
   readonly manifest?: CriticalSlotManifest;
   readonly optionalRules?: readonly string[];
+  /** False for a blast that rolls no criticals of its own. */
+  readonly rollCriticals?: boolean;
 }): IResolveDamageResult {
   const { d6Roller, totalDamage, unit } = options;
   const location = getFrontCombatLocation(options.location as CombatLocation);
@@ -141,7 +143,10 @@ export function resolveExplosionDamage(options: {
     location,
     caseProtection === 'none' ? contained : Math.min(contained, structure),
     d6Roller,
-    { applyHeadPilotDamage: false, rollCriticalHits: !criticalsPrevented },
+    {
+      applyHeadPilotDamage: false,
+      rollCriticalHits: !criticalsPrevented && options.rollCriticals !== false,
+    },
   );
   return {
     ...resolved,

@@ -1,20 +1,30 @@
-import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
+import { monthlySalary } from '@/lib/finances/salaryService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { Money } from '@/types/campaign/Money';
 
 import type { TurnoverModifierResult } from './modifiers/types';
 
 import { TURNOVER_MODIFIER_REGISTRY } from './modifierRegistry';
+import {
+  ageOn,
+  getInjuryModifier,
+  isUnderContract,
+  monthsOfService,
+  RETIREMENT_AGE,
+} from './modifiers';
 
 export type RandomFn = () => number;
 
 const DEFAULT_PAYOUT_MULTIPLIER = 12;
-const DEFAULT_MONTHLY_SALARY = 1000;
 const DESERTION_THRESHOLD = 4;
+/** Months paid to someone who leaves early, and more for each year served. */
+const LEAVING_MONTHS = 3;
+const LEAVING_MONTHS_PER_YEAR = 0.1;
 
 export interface TurnoverCheckResult {
   readonly personId: string;
@@ -39,18 +49,25 @@ export function roll2d6(random: RandomFn): number {
 }
 
 /**
- * Returns the flat monthly salary for a roster entry.
- *
- * @stub Replace with Plan 4's salaryService when built.
- *
- * NPC behavior: PROCESS — salary is roster-entry-scoped; NPCs and PCs follow
- * the same default when no override is set.
+ * Months of salary paid to someone who leaves in good order: the full payout
+ * at retirement age or with a permanent injury, else three months and a tenth
+ * for every year served. MekHQ `RetirementDefectionTracker.Payout` (e7adc2c).
  */
-export function getPersonMonthlySalary(
-  _entry: ICampaignRosterEntry,
-  _options: ICampaignOptions,
-): Money {
-  return new Money(DEFAULT_MONTHLY_SALARY);
+function payoutMonths(
+  entry: ICampaignRosterEntry,
+  pilot: IPilot | null,
+  campaign: ICampaign,
+): number {
+  const age = ageOn(entry, pilot, campaign);
+  if (
+    (age !== null && age >= RETIREMENT_AGE) ||
+    getInjuryModifier(entry, pilot) > 0
+  )
+    return (
+      campaign.options.turnoverPayoutMultiplier ?? DEFAULT_PAYOUT_MULTIPLIER
+    );
+  const years = Math.floor(monthsOfService(entry, campaign) / 12);
+  return LEAVING_MONTHS + years * LEAVING_MONTHS_PER_YEAR;
 }
 
 /**
@@ -79,25 +96,16 @@ function isEligibleForCheck(
   return true;
 }
 
-/**
- * Assembles all turnover modifier contributions for a single roster entry.
- *
- * Iterates the `TURNOVER_MODIFIER_REGISTRY` table (the single source of truth
- * for which modifiers apply and in what order) and evaluates each against the
- * entry. NPC behaviour: individual modifiers define their own NPC handling
- * (see each modifier's JSDoc) — e.g. the officer-status modifier early-returns
- * 0 for NPCs.
- */
 function calculateModifiers(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   campaign: ICampaign,
+  roster: readonly ICampaignRosterEntry[],
 ): TurnoverModifierResult[] {
   return TURNOVER_MODIFIER_REGISTRY.map((definition) => ({
     modifierId: definition.id,
     displayName: definition.displayName,
-    value: definition.evaluate(entry, pilot, campaign),
-    isStub: definition.isStub,
+    value: definition.evaluate(entry, pilot, campaign, roster),
   }));
 }
 
@@ -130,25 +138,27 @@ function createSkippedResult(
  * all applicable modifiers; failing entries receive a departure type (retired
  * or deserted) and — for retirements — a severance payout.
  *
- * NPC behavior: PROCESS — departure rolls apply to NPCs and PCs alike. The
- * individual modifiers handle domain-level NPC skipping (e.g., officer status).
+ * Someone who breaks their service contract deserts whatever they roll, unless
+ * a permanent injury ends it.
  *
  * @param entry - The roster entry to check.
  * @param pilot - Resolved vault pilot for the entry, or null for NPCs.
  * @param campaign - Current campaign state (for options + modifiers).
  * @param random - PRNG function (injectable for deterministic testing).
+ * @param roster - Everyone in the campaign, for the office they need.
  */
 export function checkTurnover(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   campaign: ICampaign,
   random: RandomFn,
+  roster: readonly ICampaignRosterEntry[] = [entry],
 ): TurnoverCheckResult {
   if (!isEligibleForCheck(entry, pilot, campaign)) {
     return createSkippedResult(entry, pilot);
   }
 
-  const modifiers = calculateModifiers(entry, pilot, campaign);
+  const modifiers = calculateModifiers(entry, pilot, campaign, roster);
   const targetNumber = modifiers.reduce((sum, m) => sum + m.value, 0);
   const diceRoll = roll2d6(random);
   const passed = diceRoll >= targetNumber;
@@ -166,15 +176,19 @@ export function checkTurnover(
     };
   }
 
-  const isDesertion = diceRoll < targetNumber - DESERTION_THRESHOLD;
+  const isDesertion =
+    (isUnderContract(entry, campaign) &&
+      getInjuryModifier(entry, pilot) === 0) ||
+    diceRoll < targetNumber - DESERTION_THRESHOLD;
   const departureType = isDesertion
     ? ('deserted' as const)
     : ('retired' as const);
 
-  const payoutMultiplier =
-    campaign.options.turnoverPayoutMultiplier ?? DEFAULT_PAYOUT_MULTIPLIER;
-  const salary = getPersonMonthlySalary(entry, campaign.options);
-  const payout = isDesertion ? Money.ZERO : salary.multiply(payoutMultiplier);
+  const payout = isDesertion
+    ? Money.ZERO
+    : monthlySalary(entry, pilot, campaign.options).multiply(
+        payoutMonths(entry, pilot, campaign),
+      );
 
   return {
     personId: entry.pilotId,
@@ -212,7 +226,7 @@ export function runTurnoverChecks(
 
   for (const entry of entries) {
     const pilot = pilotsByPilotId.get(entry.pilotId) ?? null;
-    results.push(checkTurnover(entry, pilot, campaign, random));
+    results.push(checkTurnover(entry, pilot, campaign, random, entries));
   }
 
   const departures = results.filter((r) => !r.passed);

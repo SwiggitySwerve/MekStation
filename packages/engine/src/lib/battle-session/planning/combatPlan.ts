@@ -29,11 +29,7 @@ import {
   combatStateForProjection,
 } from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
-import { boardINarcHomingModifiers } from '@/utils/gameplay/designatorMarkers';
-import {
-  getECMProtectedFlag,
-  electronicWarfareFromUnits,
-} from '@/utils/gameplay/electronicWarfare';
+import { boardINarcPodModifiers } from '@/utils/gameplay/designatorMarkers';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
@@ -231,18 +227,6 @@ export function forecastOptionsForAttackPlan({
   if (!targetUnit) return undefined;
   const network =
     !isIndirectFire && combatStateForProjection(viewState).c3State;
-  // Read from the units the viewer knows, so a hidden enemy's ECM suite is not
-  // given away by the preview.
-  const targetEcmProtected = getECMProtectedFlag(
-    selected.state.position,
-    selected.state.side as string,
-    selected.id,
-    targetUnit.position,
-    targetUnit.side as string,
-    targetUnitId,
-    electronicWarfareFromUnits(viewState.units),
-  );
-
   return {
     ...(viewState.rangedRules && { rules: viewState.rangedRules }),
     ...(network && {
@@ -273,7 +257,7 @@ export function forecastOptionsForAttackPlan({
         ...hydrated,
         damageModifiers: combineAttackModifiers(hydrated.damageModifiers, [
           ...environmental,
-          ...boardINarcHomingModifiers(
+          ...boardINarcPodModifiers(
             session.currentState.units,
             selected.state.id,
             targetUnitId,
@@ -288,7 +272,6 @@ export function forecastOptionsForAttackPlan({
         name: weapon.weaponName,
       }),
       targetTagDesignated: targetUnit.tagDesignated,
-      targetEcmProtected,
       isIndirectFire,
       indirectFirePenalty: indirectFirePenalty ?? 0,
     }),

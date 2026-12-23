@@ -20,6 +20,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
+import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import {
   rejectMissingQueryString,
   rejectUnexpectedMethod,
@@ -74,7 +75,7 @@ function buildWsUrl(req: NextApiRequest, matchId: string): string {
 // Handler
 // =============================================================================
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ISpectateResponse | IErrorResponse>,
 ): Promise<void> {
@@ -183,3 +184,5 @@ export default async function handler(
     wsUrl: buildWsUrl(req, id),
   });
 }
+
+export default refuseNewerMatchData(handler);

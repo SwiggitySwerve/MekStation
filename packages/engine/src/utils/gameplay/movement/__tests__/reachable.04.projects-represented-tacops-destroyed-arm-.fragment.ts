@@ -165,13 +165,13 @@ it('projects represented no-arms stand-up quirk before TacOps arm checks', () =>
     facing: Facing.Southeast,
     prone: true,
     destroyedLocations: ['right_arm', 'left_arm'],
+    unitQuirks: ['no_arms'],
   };
   const cap: IMovementCapability = {
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
     standUpCapability: {
-      noMinimalArmsQuirk: true,
       tacOpsAttemptingStand: true,
     },
   };
@@ -188,7 +188,7 @@ it('projects represented no-arms stand-up quirk before TacOps arm checks', () =>
     reachable: true,
     standUpPsrTargetNumber: 7,
     standUpPsrModifier: 2,
-    standUpPsrModifierDetails: ['No/minimal arms +2'],
+    standUpPsrModifierDetails: ['Piloting quirks +2'],
   });
 });
 

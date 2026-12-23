@@ -17,7 +17,7 @@ import { pivotVehicleTurret } from './gameSessionVehiclePivot';
 import { isPrimaryTurretLocked } from './vehicleFiringArc';
 import { torsoTwistRange } from './weaponMountFiringArc';
 
-export type TorsoTwistLegalityReason =
+type TorsoTwistLegalityReason =
   | 'inactive-session'
   | 'wrong-phase'
   | 'unknown-unit'
@@ -30,7 +30,7 @@ export type TorsoTwistLegalityReason =
   | 'quad-torso'
   | 'invalid-facing';
 
-export type TorsoTwistLegality =
+type TorsoTwistLegality =
   | { readonly ok: true; readonly secondaryFacing: Facing }
   | { readonly ok: false; readonly reason: TorsoTwistLegalityReason };
 

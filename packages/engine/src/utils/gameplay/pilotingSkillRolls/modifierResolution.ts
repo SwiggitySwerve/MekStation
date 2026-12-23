@@ -62,7 +62,7 @@ export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
   readonly pilotWounds: number;
 }
 
-export interface INormalizedPSRResolutionOptions extends Pick<
+interface INormalizedPSRResolutionOptions extends Pick<
   IUnitGameState,
   'neuralInterfaceMode' | 'hasDNICockpitMod'
 > {

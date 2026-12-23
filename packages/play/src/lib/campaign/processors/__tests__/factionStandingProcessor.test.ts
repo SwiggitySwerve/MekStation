@@ -53,9 +53,10 @@ describe('factionStandingProcessor', () => {
     });
   });
 
-  describe('daily regard decay', () => {
+  describe('yearly regard decay', () => {
     it('should process regard decay for all tracked factions', () => {
       const campaign = createTestCampaign({
+        currentDate: new Date('2025-01-01'),
         options: {
           ...createDefaultCampaignOptions(),
           trackFactionStanding: true,
@@ -91,11 +92,15 @@ describe('factionStandingProcessor', () => {
       expect(
         result.campaign.factionStandings['faction-2'].regard,
       ).toBeGreaterThan(-20);
-      expect(result.events.length).toBe(0);
+      expect(result.events.map((e) => e.type)).toEqual([
+        'faction_accolade',
+        'faction_censure',
+      ]);
     });
 
     it('should not decay regard at zero', () => {
       const campaign = createTestCampaign({
+        currentDate: new Date('2025-01-01'),
         options: {
           ...createDefaultCampaignOptions(),
           trackFactionStanding: true,
@@ -286,6 +291,7 @@ describe('factionStandingProcessor', () => {
   describe('skip when trackFactionStanding is false', () => {
     it('should skip processing when trackFactionStanding is false', () => {
       const campaign = createTestCampaign({
+        currentDate: new Date('2025-01-01'),
         options: {
           ...createDefaultCampaignOptions(),
           trackFactionStanding: false,
@@ -313,6 +319,7 @@ describe('factionStandingProcessor', () => {
 
     it('should process when trackFactionStanding is undefined (defaults to true)', () => {
       const campaign = createTestCampaign({
+        currentDate: new Date('2025-01-01'),
         factionStandings: {
           'faction-1': {
             factionId: 'faction-1',
@@ -333,7 +340,7 @@ describe('factionStandingProcessor', () => {
       expect(result.campaign.factionStandings['faction-1'].regard).toBeLessThan(
         30,
       );
-      expect(result.events).toHaveLength(0);
+      expect(result.events.map((e) => e.type)).toEqual(['faction_accolade']);
     });
   });
 

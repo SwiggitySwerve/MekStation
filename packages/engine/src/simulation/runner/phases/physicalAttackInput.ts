@@ -40,7 +40,7 @@ import {
 
 type PhysicalAttackUnit = IGameState['units'][string];
 
-export interface BuiltPhysicalAttackInput {
+interface BuiltPhysicalAttackInput {
   readonly attackInput: IPhysicalAttackInput;
   readonly effectiveLimb?: PhysicalAttackLimb;
   readonly targetHasINarcPods: boolean;
@@ -52,6 +52,7 @@ export function buildPhysicalAttackInput(options: {
   readonly unit: PhysicalAttackUnit;
   readonly selection: PhysicalAttackSelection;
   readonly optionalRules?: readonly string[];
+  readonly limbsUsedThisTurn?: readonly PhysicalAttackLimb[];
 }): BuiltPhysicalAttackInput {
   const { grid, optionalRules, selection, unit } = options;
   const { attackType, target } = selection;
@@ -77,6 +78,7 @@ export function buildPhysicalAttackInput(options: {
       attackType,
       arm: armForPhysicalLimb(effectiveLimb),
       limb: effectiveLimb,
+      limbsUsedThisTurn: options.limbsUsedThisTurn,
       twoHandedZweihander: selection.declaredTwoHandedZweihander,
       hexesMoved: selection.movement.hexesMoved,
       attackerProne: unit.prone ?? false,

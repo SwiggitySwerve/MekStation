@@ -54,7 +54,7 @@ export const TWO_D6_HIT_PROBABILITY: Record<number, number> = {
 /**
  * Per-weapon forecast row the modal renders.
  */
-export interface IWeaponForecastRow {
+interface IWeaponForecastRow {
   readonly weaponId: string;
   readonly weaponName: string;
   /** Final to-hit number after all modifiers */

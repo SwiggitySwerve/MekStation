@@ -54,6 +54,8 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { appendDayEventActivityEntries } from './dayEventActivity';
+import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
   snapshotRosterPilots,
@@ -134,7 +136,9 @@ function emitDailyActivityEntries(
   const dayId =
     postPipeline.dayNumber?.toString() ??
     report.date.toISOString().slice(0, 10);
-  const append = get().appendActivityLogEntry;
+  const campaignId = report.campaign.id;
+  const append: CampaignStore['appendActivityLogEntry'] = (entry) =>
+    get().appendActivityLogEntry({ ...entry, campaignId });
   const isoNow = new Date().toISOString();
   for (const heal of report.healedPersonnel) {
     append({
@@ -171,6 +175,12 @@ function emitDailyActivityEntries(
     timestamp: isoNow,
   });
   emitDailyCostEntry(append, report, dayNumber, dayId, isoNow);
+  appendDayEventActivityEntries(
+    append,
+    events,
+    { campaignId, campaignDay: dayNumber, dayId, timestamp: isoNow },
+    useCampaignRosterStore.getState().units,
+  );
 }
 
 function emitDailyCostEntry(
@@ -349,6 +359,7 @@ export function commitDay(
       toast({ message, variant: 'error' }),
     );
     persistDayAwardGrants(day.events, campaignDayStores);
+    announceAwardGrants(day.events);
     void syncCampaignPilotRecords();
     return result.committed ? day.committedReport : null;
   };

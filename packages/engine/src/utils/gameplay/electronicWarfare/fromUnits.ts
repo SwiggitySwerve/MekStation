@@ -19,6 +19,7 @@ import {
 } from '../gameState/criticalHitPayloadPredicates';
 import { infantryKind } from '../infantry/identity';
 import { EW_EQUIPMENT_ECM_RADIUS } from './constants';
+import { negateECMAtSource } from './countering';
 
 const EW_EQUIPMENT = /(?:ew|electronicwarfare)equipment/;
 
@@ -26,7 +27,8 @@ const EW_EQUIPMENT = /(?:ew|electronicwarfare)equipment/;
  * The electronic warfare on the board as the units stand: each working ECM
  * suite and active probe at its carrier's present hex and side. Nothing is
  * stored, so a suite moves with its carrier and goes when the carrier or the
- * equipment does.
+ * equipment does. A field silenced by ECCM over its carrier is left out, with
+ * the ECCM it used up.
  */
 export function electronicWarfareFromUnits(
   units: Readonly<Record<string, IUnitGameState>>,
@@ -44,10 +46,11 @@ export function electronicWarfareFromUnits(
     unit.ecmSuites?.forEach((mount, index) => {
       // A unit with its stealth armor on covers nobody (ComputeECM.java:608).
       if (stealthOn || isECMSuiteLost(mount, lost)) return;
-      ecmSuites.push({
+      const mode = ecmSuiteMode(unit, mount);
+      const suite = {
         ...at,
         type: mount.type,
-        mode: ecmSuiteMode(unit, mount),
+        mode,
         operational: true,
         // CoreRulesEquipment.java:138, MegaMek 48fcb2f64a1b.
         ...(EW_EQUIPMENT.test(normalizeEquipmentText(mount.sourceEquipmentId))
@@ -55,7 +58,22 @@ export function electronicWarfareFromUnits(
           : {}),
         // Readers match a unit's own suites on the `unitId:` prefix.
         entityId: `${unit.id}:${mount.sourceEquipmentId}:${index}`,
-      });
+      };
+      if (mode !== 'ecm-eccm') {
+        ecmSuites.push(suite);
+        return;
+      }
+      // An Angel suite on both works as one standard ECM and one standard
+      // ECCM (ComputeECM.java:655-658 and 724-727, MegaMek 48fcb2f64a1b).
+      ecmSuites.push(
+        { ...suite, type: 'guardian', mode: 'ecm' },
+        {
+          ...suite,
+          type: 'guardian',
+          mode: 'eccm',
+          entityId: `${suite.entityId}:eccm`,
+        },
+      );
     });
 
     unit.activeProbes?.forEach((mount) => {
@@ -69,7 +87,7 @@ export function electronicWarfareFromUnits(
     });
   }
 
-  return { ecmSuites, activeProbes };
+  return { ecmSuites: negateECMAtSource(ecmSuites), activeProbes };
 }
 
 /**
@@ -92,10 +110,12 @@ function canRunElectronics(unit: IUnitGameState): boolean {
 export function hasWorkingECM(unit: IUnitGameState): boolean {
   if (unit.destroyed || unit.shutdown === true || !unit.ecmSuites) return false;
   const lost = lostEquipment(unit);
-  return unit.ecmSuites.some(
-    (mount) =>
-      ecmSuiteMode(unit, mount) === 'ecm' && !isECMSuiteLost(mount, lost),
-  );
+  return unit.ecmSuites.some((mount) => {
+    const mode = ecmSuiteMode(unit, mount);
+    return (
+      (mode === 'ecm' || mode === 'ecm-eccm') && !isECMSuiteLost(mount, lost)
+    );
+  });
 }
 
 /** The mode the unit was switched to, else the unit file's, else ECM. */

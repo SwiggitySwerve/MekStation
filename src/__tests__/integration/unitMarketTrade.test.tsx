@@ -1,0 +1,301 @@
+/**
+ * Buying and selling a unit on the Unit Market page, through the live campaign
+ * and roster stores. Only the server is replaced: the save, and the design it
+ * stores for a roster unit.
+ */
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
+import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { quoteUnitSale, sellUnit } from '@/stores/campaign/unitMarketActions';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import {
+  resetCampaignStore,
+  useCampaignStore as campaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import {
+  UnitMarketRarity,
+  UnitMarketType,
+} from '@/types/campaign/markets/marketTypes';
+import { Money } from '@/types/campaign/Money';
+import { PartQuality } from '@/types/campaign/quality/PartQuality';
+
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
+  fetchAssignedDesign: jest.fn(),
+}));
+jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
+  useCampaignPageShell: () => {
+    const store = jest
+      .requireActual('@/stores/campaign/useCampaignStore')
+      .useCampaignStore();
+    return { campaign: store().campaign, store, isClient: true };
+  },
+  useCampaignLoadStatus: () => ({}),
+  renderPendingCampaignPage: () => null,
+  getLoadedCampaign: (shell: { campaign: unknown }) => shell.campaign,
+  CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
+    <div>{children}</div>
+  ),
+  renderCampaignCommandFeedback: ({
+    actionError,
+  }: {
+    actionError?: string | null;
+  }) => (actionError ? <p data-testid="action-error">{actionError}</p> : null),
+}));
+
+const LOCUST_PRICE = 1_512_400;
+const START = 5_000_000;
+const DESIGN = JSON.parse(
+  fs.readFileSync(
+    path.join(
+      process.cwd(),
+      'public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json',
+    ),
+    'utf8',
+  ),
+) as Record<string, unknown>;
+
+const live = (): ICampaignWithCommand => campaignStore().getState().campaign!;
+const roster = () => useCampaignRosterStore.getState();
+const inForces = () =>
+  Array.from(live().forces.values()).flatMap(({ unitIds }) => unitIds);
+let save: jest.SpyInstance;
+
+function seed(updates: Partial<ICampaignWithCommand> = {}): void {
+  const store = campaignStore();
+  const id = store.getState().createCampaign('Trade', 'mercenary');
+  roster().initRoster(id);
+  store.getState().updateCampaign({
+    currentDate: new Date('3025-01-02T00:00:00.000Z'),
+    finances: { transactions: [], balance: new Money(START) },
+    unitMarket: [
+      {
+        id: 'umo-1',
+        unitId: 'locust-lct-1v',
+        unitName: 'Locust LCT-1V',
+        rarity: UnitMarketRarity.UNCOMMON,
+        marketType: UnitMarketType.OPEN,
+        quality: 'C',
+        pricePercent: 110,
+        baseCost: LOCUST_PRICE,
+        expirationDate: '3025-01-31',
+      },
+    ],
+    ...updates,
+  } as Partial<ICampaignWithCommand>);
+}
+
+/** Put a Locust with a pilot in the root force. */
+function own(updates: Partial<ICampaignWithCommand> = {}): void {
+  seed({ unitMarket: [] });
+  const root = live().forces.get(live().rootForceId)!;
+  campaignStore()
+    .getState()
+    .getForcesStore()!
+    .getState()
+    .addForce({ ...root, unitIds: ['unit-1'] });
+  const force = campaignStore()
+    .getState()
+    .getForcesStore()!
+    .getState()
+    .getForce(root.id)!;
+  campaignStore()
+    .getState()
+    .updateCampaign({ forces: new Map([[root.id, force]]), ...updates });
+  roster().addUnit({
+    unitId: 'unit-1',
+    unitRef: 'locust-lct-1v',
+    unitSource: 'canonical',
+    unitName: 'Locust LCT-1V',
+    chassisVariant: 'LCT-1V',
+    readiness: 'Ready',
+  });
+  roster().addPilot({
+    pilotId: 'pilot-1',
+    pilotName: 'Ace',
+  } as ICampaignRosterEntry);
+  roster().assignPilot('unit-1', 'pilot-1');
+}
+
+const damage = (updates: Partial<IUnitCombatState>): IUnitCombatState => ({
+  unitId: 'unit-1',
+  currentArmorPerLocation: { CT: 1 },
+  currentStructurePerLocation: { CT: 6 },
+  destroyedLocations: [],
+  destroyedComponents: [],
+  heatEnd: 0,
+  ammoRemaining: {},
+  combatReady: true,
+  lastCombatOutcomeId: null,
+  lastUpdated: null,
+  ...updates,
+});
+
+beforeAll(async () => {
+  // The browser gets the price list from the server's public folder.
+  const read = async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      JSON.parse(
+        fs.readFileSync(path.join(process.cwd(), 'public', url), 'utf8'),
+      ) as unknown,
+  });
+  const before = global.fetch;
+  global.fetch = read as unknown as typeof fetch;
+  await getEquipmentLoader().loadOfficialEquipment();
+  global.fetch = before;
+});
+beforeEach(() => {
+  resetCampaignStore();
+  roster().reset();
+  useCampaignPersistenceStore.getState().reset();
+  save = jest
+    .spyOn(useCampaignPersistenceStore.getState(), 'saveCampaign')
+    .mockResolvedValue({ status: 'saved' } as never);
+  jest.mocked(fetchAssignedDesign).mockResolvedValue({
+    kind: 'bound',
+    unitSource: 'canonical',
+    design: DESIGN as never,
+    digest: 'a'.repeat(64),
+  });
+});
+afterEach(() => jest.restoreAllMocks());
+
+it('buys an offered unit once: paid, on the roster, in the force, in its quality', async () => {
+  seed();
+  render(<UnitMarketPage />);
+  expect(screen.getByText(/1,663,640/)).toHaveTextContent('110% of new');
+  await userEvent.dblClick(screen.getByTestId('buy-unit-umo-1'));
+  await screen.findByTestId('owned-unit-bought-umo-1');
+
+  expect(live().finances.balance.amount).toBe(START - 1_663_640);
+  expect(live().finances.transactions).toHaveLength(1);
+  expect(live().unitMarket).toEqual([]);
+  expect(inForces()).toEqual(['bought-umo-1']);
+  expect(roster().units).toEqual([
+    expect.objectContaining({
+      unitId: 'bought-umo-1',
+      unitRef: 'locust-lct-1v',
+      unitSource: 'canonical',
+      unitName: 'Locust LCT-1V',
+      chassisVariant: 'LCT-1V',
+    }),
+  ]);
+  expect(live().unitMaintenance?.['bought-umo-1'].quality).toBe(PartQuality.C);
+  expect(campaignStore().getState().activityLog.at(-1)?.message).toBe(
+    'Bought Locust LCT-1V',
+  );
+  expect(save).toHaveBeenCalled();
+});
+
+it('takes a purchase back when it cannot be saved', async () => {
+  seed();
+  save.mockResolvedValue({ status: 'error', errorMessage: 'No connection' });
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByTestId('buy-unit-umo-1'));
+  expect(await screen.findByTestId('action-error')).toHaveTextContent(
+    'No connection',
+  );
+  expect(live().finances.balance.amount).toBe(START);
+  expect(live().unitMarket).toHaveLength(1);
+  expect(roster().units).toEqual([]);
+  expect(inForces()).toEqual([]);
+});
+
+it('does not sell what the campaign cannot pay for', () => {
+  seed({ finances: { transactions: [], balance: new Money(1) } });
+  render(<UnitMarketPage />);
+  expect(screen.getByTestId('buy-unit-umo-1')).toBeDisabled();
+});
+
+it('sells a unit for its used price, once, and leaves nothing of it behind', async () => {
+  own({ unitCombatStates: { 'unit-1': damage({}) } });
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByTestId('price-unit-unit-1'));
+  const sell = await screen.findByTestId('sell-unit-unit-1');
+  expect(sell).toHaveTextContent('756,200');
+  await userEvent.dblClick(sell);
+  await waitFor(() => expect(roster().units).toEqual([]));
+
+  expect(live().finances.balance.amount).toBe(START + LOCUST_PRICE / 2);
+  expect(live().finances.transactions).toHaveLength(1);
+  expect(inForces()).toEqual([]);
+  expect(live().unitCombatStates).toEqual({});
+  expect(roster().pilots[0].assignedUnitId).toBeUndefined();
+  expect(await sellUnit('unit-1', LOCUST_PRICE / 2)).toMatchObject({
+    applied: false,
+  });
+  expect(live().finances.transactions).toHaveLength(1);
+});
+
+it.each([
+  ['good quality', { quality: PartQuality.E }, {}, {}, 0.7],
+  ['the worst quality', { quality: PartQuality.A }, {}, {}, 0.1],
+  [
+    'a destroyed component',
+    { quality: PartQuality.D },
+    { destroyedComponents: [{}] as never },
+    {},
+    0.5 * 0.33,
+  ],
+  [
+    'other price settings',
+    { quality: PartQuality.D },
+    { combatReady: false },
+    { usedEquipmentMultiplier: 0.4, damagedEquipmentMultiplier: 0.5 },
+    0.4 * 0.5,
+  ],
+])('with %s', async (_what, kept, state, options, share) => {
+  own({
+    unitCombatStates: { 'unit-1': damage(state) },
+    unitMaintenance: { 'unit-1': { ...kept, cycleDays: 0 } },
+  });
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...live().options, ...options } });
+  expect(await sellUnit('unit-1', Math.round(LOCUST_PRICE * share))).toEqual({
+    applied: true,
+  });
+});
+
+it('multiplies the used price with the Clan and the mixed technology price', async () => {
+  const price = async (techBase: string) => {
+    jest.mocked(fetchAssignedDesign).mockResolvedValue({
+      kind: 'bound',
+      unitSource: 'canonical',
+      design: { ...DESIGN, techBase } as never,
+      digest: 'a'.repeat(64),
+    });
+    const quote = await quoteUnitSale('unit-1');
+    if (quote.kind !== 'price') throw new Error(quote.reason);
+    return quote.price / quote.newPrice;
+  };
+  own();
+  expect(await price('CLAN')).toBeCloseTo(0.5 * 2, 5);
+  expect(await price('MIXED')).toBeCloseTo(
+    0.5 * live().options.mixedTechPriceMultiplier,
+    5,
+  );
+});
+
+it('does not sell a unit in refit', async () => {
+  own({
+    refitOrders: [{ unitId: 'unit-1', status: 'in-progress' }] as never,
+  });
+  render(<UnitMarketPage />);
+  await userEvent.click(screen.getByTestId('price-unit-unit-1'));
+  expect(await screen.findByTestId('action-error')).toHaveTextContent(
+    'Cancel the refit of this unit first.',
+  );
+  expect(roster().units).toHaveLength(1);
+});

@@ -54,7 +54,7 @@ describe('CampaignPreset', () => {
 
     it('should boost healing and disable maintenance', () => {
       expect(PRESET_CASUAL.overrides.healingRateMultiplier).toBe(2.0);
-      expect(PRESET_CASUAL.overrides.maintenanceCycleDays).toBe(0);
+      expect(PRESET_CASUAL.overrides.checkMaintenance).toBe(false);
       expect(PRESET_CASUAL.overrides.payForMaintenance).toBe(false);
     });
 

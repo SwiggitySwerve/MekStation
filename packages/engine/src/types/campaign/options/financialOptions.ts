@@ -79,11 +79,21 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.payForAmmunition,
   },
+  checkMaintenance: {
+    key: 'checkMaintenance',
+    group: OptionGroupId.Financial,
+    label: 'Maintenance Checks',
+    description:
+      'Every unit is checked regularly. Its quality rises or falls, and each check takes an hour of work.',
+    type: 'boolean',
+    defaultValue: false,
+  },
   maintenanceCycleDays: {
     key: 'maintenanceCycleDays',
     group: OptionGroupId.Financial,
-    label: 'Maintenance Cycle Days',
-    description: 'Days between maintenance cycles (0 = disabled)',
+    label: 'Days Between Maintenance Checks',
+    description:
+      'A day outside a combat contract counts for a quarter of a day. 0 means no checks.',
     type: 'number',
     min: 0,
     max: 365,
@@ -141,8 +151,8 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   payForSecondaryRole: {
     key: 'payForSecondaryRole',
     group: OptionGroupId.Financial,
-    label: 'Pay For Secondary Role',
-    description: 'Whether to pay for secondary role assignments',
+    label: 'Pay For A Second Job',
+    description: 'A second job adds half its salary.',
     type: 'boolean',
     defaultValue: defaults.payForSecondaryRole,
   },
@@ -188,8 +198,8 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   clanPriceMultiplier: {
     key: 'clanPriceMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Clan Part Cost Multiplier',
-    description: 'Multiplies the cost of Clan parts once more.',
+    label: 'Clan Price Multiplier',
+    description: 'Multiplies the price of Clan parts and units once more.',
     type: 'number',
     min: 0,
     max: 10,
@@ -199,9 +209,9 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   mixedTechPriceMultiplier: {
     key: 'mixedTechPriceMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Mixed Technology Cost Multiplier',
+    label: 'Mixed Technology Price Multiplier',
     description:
-      'Multiplies the cost of parts for mixed technology units once more.',
+      'Multiplies the price of mixed technology units and their parts once more.',
     type: 'number',
     min: 0,
     max: 10,
@@ -211,8 +221,9 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   usedEquipmentMultiplier: {
     key: 'usedEquipmentMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Used Equipment Multiplier',
-    description: 'Price multiplier for used equipment',
+    label: 'Used Price',
+    description:
+      'A unit of standard quality sells for this part of its new price. Better quality sells for more, worse for less.',
     type: 'number',
     min: 0,
     max: 10,
@@ -222,8 +233,9 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   damagedEquipmentMultiplier: {
     key: 'damagedEquipmentMultiplier',
     group: OptionGroupId.Financial,
-    label: 'Damaged Equipment Multiplier',
-    description: 'Price multiplier for damaged equipment',
+    label: 'Damaged Price',
+    description:
+      'A unit that still needs repair sells for this part of its used price.',
     type: 'number',
     min: 0,
     max: 10,

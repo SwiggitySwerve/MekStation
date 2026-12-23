@@ -79,7 +79,7 @@ describe('presetService', () => {
       );
       expect(options.useTurnover).toBe(false);
       expect(options.healingRateMultiplier).toBe(2.0);
-      expect(options.maintenanceCycleDays).toBe(0);
+      expect(options.checkMaintenance).toBe(false);
       expect(options.startingFunds).toBe(
         PRESET_STARTING_FUNDS[CampaignPreset.CASUAL],
       );
@@ -93,18 +93,22 @@ describe('presetService', () => {
       // Full preset overrides
       expect(options.useTaxes).toBe(true);
       expect(options.useAcquisitionSystem).toBe(true);
+      expect(options.defaultLoanRate).toBe(10);
     });
 
-    it('should return defaults plus hiring for CUSTOM preset with MERCENARY type', () => {
+    it('should return defaults plus hiring and weekly battles for CUSTOM preset with MERCENARY type', () => {
       const options = applyPreset(
         CampaignPreset.CUSTOM,
         CampaignType.MERCENARY,
       );
-      // Hiring is on in every new campaign; a save without the setting reads
-      // the default, which is off.
+      // Hiring, weekly contract battles, maintenance and the unit market are on in
+      // every new campaign; a save without the settings reads the defaults, which are off.
       expect(options).toEqual({
         ...createDefaultCampaignOptions(),
         personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+        useAtBScenarios: true,
+        checkMaintenance: true,
+        unitMarketMethod: 'atb_monthly',
       });
     });
 

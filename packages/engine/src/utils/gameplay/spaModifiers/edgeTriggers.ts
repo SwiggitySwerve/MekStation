@@ -12,18 +12,18 @@ export type EdgeBattleMechTriggerType =
   | 'edge_when_aero_ko'
   | 'edge_when_explosion';
 
-export type RepresentedBattleMechEdgeTriggerType =
+type RepresentedBattleMechEdgeTriggerType =
   | EdgeBattleMechTriggerType
   | 'edge_when_masc_fails';
 
-export type OutOfScopeAerospaceEdgeTriggerType =
+type OutOfScopeAerospaceEdgeTriggerType =
   | 'edge_when_aero_alt_loss'
   | 'edge_when_aero_explosion'
   | 'edge_when_aero_lucky_crit'
   | 'edge_when_aero_nuke_crit'
   | 'edge_when_aero_unit_cargo_lost';
 
-export interface IResolveEdgeBattleMechTriggerOptions {
+interface IResolveEdgeBattleMechTriggerOptions {
   readonly trigger: EdgeBattleMechTriggerType;
   readonly edgeState: IEdgeState | undefined;
   readonly pilotAbilities: readonly string[];
@@ -33,7 +33,7 @@ export interface IResolveEdgeBattleMechTriggerOptions {
   readonly description: string;
 }
 
-export type EdgeBattleMechTriggerResolution =
+type EdgeBattleMechTriggerResolution =
   | {
       readonly used: false;
       readonly trigger: EdgeBattleMechTriggerType;
@@ -181,7 +181,7 @@ export function canUseEdge(
 /**
  * Use an Edge point. Returns the new Edge state.
  */
-export function spendEdgePoint(
+function spendEdgePoint(
   edgeState: IEdgeState,
   trigger: EdgeTriggerType,
   turn: number,

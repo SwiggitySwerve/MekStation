@@ -25,6 +25,11 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
+import {
+  FactionStandingLevel,
+  STANDING_LEVEL_THRESHOLDS,
+} from './factionStanding/IFactionStanding';
+
 // =============================================================================
 // Authoritative campaign state — the ledger projection
 // =============================================================================
@@ -112,10 +117,11 @@ export interface ICampaignAuthoritativeState {
 }
 
 /**
- * The minimum employer faction standing required to accept a contract.
- * Standing below this rejects an `AcceptContract` intent.
+ * The least regard at which an employer signs a guest's contract. Only an
+ * employer that has outlawed the company refuses; the host has no such limit.
  */
-export const CONTRACT_MIN_STANDING = 0;
+export const CONTRACT_MIN_STANDING =
+  STANDING_LEVEL_THRESHOLDS[FactionStandingLevel.LEVEL_1].max;
 
 /**
  * Build the empty authoritative state for a fresh shared campaign.

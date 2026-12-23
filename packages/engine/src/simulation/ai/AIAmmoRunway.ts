@@ -44,7 +44,7 @@ export const SCARCE_RUNWAY_TURNS = 3;
 export const MIN_CONSERVATION_WEIGHT = 0.25;
 
 /** Per-weapon runway projection result. */
-export interface IAmmoRunway {
+interface IAmmoRunway {
   /** The weapon this runway is for. */
   readonly weaponId: string;
   /**

@@ -11,8 +11,6 @@ import {
   calculateFogModifier,
   calculateBlowingSandModifier,
   calculateWindMissileModifier,
-  getWindJumpReduction,
-  scaleJumpDistance,
   scaleFallDamage,
   getAtmosphereHeatModifier,
   getTemperatureHeatModifier,
@@ -50,19 +48,21 @@ describe('calculateEnvironmentalModifiers', () => {
     const mods = calculateEnvironmentalModifiers(conditions);
     expect(mods).toHaveLength(2);
     const total = mods.reduce((sum, m) => sum + m.value, 0);
-    expect(total).toBe(3); // +1 dusk + +2 heavy rain
+    expect(total).toBe(2); // +1 dusk + +1 heavy rain
   });
 
   it('should stack all to-hit conditions together', () => {
     const conditions = createEnvironmentalConditions({
       light: 'night',
-      precipitation: 'light_rain',
+      precipitation: 'heavy_rain',
       fog: 'heavy_fog',
     });
-    const mods = calculateEnvironmentalModifiers(conditions);
+    const mods = calculateEnvironmentalModifiers(conditions, {
+      isEnergyWeapon: true,
+    });
     expect(mods).toHaveLength(3);
     const total = mods.reduce((sum, m) => sum + m.value, 0);
-    expect(total).toBe(5); // +2 night + +1 rain + +2 fog
+    expect(total).toBe(4); // +2 night + +1 rain + +1 fog
   });
 
   it('should not include wind modifier for non-missile weapons', () => {
@@ -112,7 +112,7 @@ describe('calculateEnvironmentalModifiers', () => {
     const conditions: IEnvironmentalConditions = {
       light: 'night',
       precipitation: 'snow',
-      fog: 'light_fog',
+      fog: 'heavy_fog',
       blowingSand: true,
       wind: 'moderate',
       gravity: 1.0,

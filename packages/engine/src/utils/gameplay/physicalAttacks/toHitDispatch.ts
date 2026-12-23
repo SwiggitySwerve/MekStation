@@ -46,6 +46,16 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   'retractable-blade': calculateMeleeWeaponToHit,
   flail: calculateMeleeWeaponToHit,
   'wrecking-ball': calculateMeleeWeaponToHit,
+  backhoe: calculateMeleeWeaponToHit,
+  chainsaw: calculateMeleeWeaponToHit,
+  'dual-saw': calculateMeleeWeaponToHit,
+  combine: calculateMeleeWeaponToHit,
+  'mining-drill': calculateMeleeWeaponToHit,
+  'pile-driver': calculateMeleeWeaponToHit,
+  'rock-cutter': calculateMeleeWeaponToHit,
+  'spot-welder': calculateMeleeWeaponToHit,
+  'chain-whip': calculateMeleeWeaponToHit,
+  vibroblade: calculateMeleeWeaponToHit,
 } satisfies Record<PhysicalAttackType, PhysicalToHitResolver>;
 
 export function calculatePhysicalToHit(

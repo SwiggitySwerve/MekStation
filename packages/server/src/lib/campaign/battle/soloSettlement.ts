@@ -78,15 +78,17 @@ export function applySoloBattle(
         designs,
         new Date().toISOString(),
       );
-      const { receipt } = settled;
       if (pilots.some((pilot) => !settled.plan.battleRecords.has(pilot.id)))
         throw new Error('Missing pilot result');
-      creditBattlePilots(
+      const awards = creditBattlePilots(
         repository,
         pilots,
         settled.plan,
         settled.updatedRoster,
       );
+      const receipt = awards.length
+        ? { ...settled.receipt, awards }
+        : settled.receipt;
       saveSoloProgress(db, access, source, settled.body);
       if (findSoloWorkspace(db, access.campaignId)) {
         const staged = readSoloOperation(db, access.campaignId);

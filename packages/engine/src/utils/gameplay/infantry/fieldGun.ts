@@ -25,9 +25,9 @@ import {
 // Input / result types
 // ============================================================================
 
-export type FieldGunRangeBand = 'short' | 'medium' | 'long';
+type FieldGunRangeBand = 'short' | 'medium' | 'long';
 
-export interface IFireFieldGunParams {
+interface IFireFieldGunParams {
   readonly unitId: string;
   readonly targetUnitId: string;
   readonly state: IInfantryCombatState;
@@ -48,7 +48,7 @@ export interface IFireFieldGunParams {
  *   `inoperable`      — fieldGunOperational flag false for any other reason
  *   `no_damage`       — caller passed damage ≤ 0
  */
-export type FieldGunFireDenyReason =
+type FieldGunFireDenyReason =
   | 'pinned'
   | 'routed'
   | 'destroyed'
@@ -57,7 +57,7 @@ export type FieldGunFireDenyReason =
   | 'inoperable'
   | 'no_damage';
 
-export type IFieldGunFireResult =
+type IFieldGunFireResult =
   | {
       readonly fired: true;
       readonly state: IInfantryCombatState;

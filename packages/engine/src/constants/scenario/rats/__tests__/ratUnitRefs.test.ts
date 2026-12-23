@@ -18,17 +18,22 @@ import {
 const CATALOG = path.resolve(process.cwd(), 'public/data/units/battlemechs');
 
 interface UnitIndex {
-  readonly units: readonly { readonly id: string; readonly path: string }[];
+  readonly units: readonly {
+    readonly id: string;
+    readonly path: string;
+    readonly year: number;
+  }[];
 }
 
 describe('scenario RAT units', () => {
   // The generator shows and balances with these values. The saved force shows
   // the calculated one, so a stale value here makes one force read two ways.
+  // The year bars a machine from earlier eras.
   it('match the unit catalog, with its calculated Battle Value', () => {
     const readJson = (file: string): unknown =>
       JSON.parse(fs.readFileSync(path.join(CATALOG, file), 'utf8'));
-    const files = new Map(
-      (readJson('index.json') as UnitIndex).units.map((u) => [u.id, u.path]),
+    const indexed = new Map(
+      (readJson('index.json') as UnitIndex).units.map((u) => [u.id, u]),
     );
     const entries = [
       ...CW_CLAN_INVASION_RAT.entries,
@@ -39,19 +44,25 @@ describe('scenario RAT units', () => {
     ];
 
     expect(entries).not.toHaveLength(0);
-    const listed = entries.map(({ sourceUnitId, bv, tonnage }) => ({
-      sourceUnitId,
-      bv,
-      tonnage,
-    }));
+    const listed = entries.map(
+      ({ sourceUnitId, bv, tonnage, introductionYear }) => ({
+        sourceUnitId,
+        bv,
+        tonnage,
+        introductionYear,
+      }),
+    );
     const catalog = entries.map(({ sourceUnitId }) => {
-      const design = readJson(files.get(sourceUnitId) ?? sourceUnitId) as {
+      const design = readJson(
+        indexed.get(sourceUnitId)?.path ?? sourceUnitId,
+      ) as {
         readonly tonnage: number;
       };
       return {
         sourceUnitId,
         bv: calculateUnitBV(design),
         tonnage: design.tonnage,
+        introductionYear: indexed.get(sourceUnitId)?.year,
       };
     });
     expect(listed).toEqual(catalog);

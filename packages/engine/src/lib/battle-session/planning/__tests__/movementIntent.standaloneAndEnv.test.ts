@@ -2,7 +2,7 @@
  * Focused regression tests for F2 budget-selector adapter integration in
  * `packages/engine/src/lib/battle-session/planning/movementIntent.ts`:
  * - Uses `getEnvironmentalMaxMP` for environmental Jump MP scaling (high/low
- *   gravity, strong wind, and zeroed effective Jump MP).
+ *   gravity and zeroed effective Jump MP).
  * - Uses `hasPendingStandaloneStandUp` and `resolveStandingPostureAccounting`
  *   to retain paid standing MP (2 MP, or 1 MP when `runMP === 1`) in budget
  *   affordability and exclude Jump after standing up (both live standalone
@@ -157,7 +157,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
     movementHeatProfile: 'mek',
   };
 
-  it('scales Jump budgetMp via getEnvironmentalMaxMP under high gravity, strong wind, low gravity, and session fallback', () => {
+  it('scales Jump budgetMp via getEnvironmentalMaxMP under high gravity, low gravity, and session fallback', () => {
     const fourHexMove = appendWaypointReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
       leg(4, 4),
@@ -169,8 +169,8 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       Facing.North,
     );
 
-    // High gravity 2.0g scales jumpMP 5 -> 3: 3-hex Jump fits, 4-hex Jump is unaffordable.
-    const highGrav = createEnvironmentalConditions({ gravity: 2.0 });
+    // High gravity 1.5g scales jumpMP 5 -> 3: 3-hex Jump fits, 4-hex Jump is unaffordable.
+    const highGrav = createEnvironmentalConditions({ gravity: 1.5 });
     const highGrav3 = selectBudgetOptions(threeHexMove, {
       capability: jumperCap,
       currentHeat: 0,
@@ -198,29 +198,29 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
         currentHeat: 0,
         environmentalConditions: highGrav,
       }).map((b) => b.mode),
-    ).toEqual([MovementType.Walk, MovementType.Run]);
+    ).toEqual([MovementType.Run]);
 
-    // Strong wind (-2 Jump MP) via session.config.environmentalConditions fallback.
-    const windSession = buildSession({
+    // The same gravity via session.config.environmentalConditions fallback.
+    const heavySession = buildSession({
       environmentalConditions: createEnvironmentalConditions({
-        wind: 'strong',
+        gravity: 1.5,
       }),
     });
-    const windBudgets = selectBudgetOptions(fourHexMove, {
+    const heavyBudgets = selectBudgetOptions(fourHexMove, {
       capability: jumperCap,
       currentHeat: 0,
-      session: windSession,
+      session: heavySession,
       unitId: 'unit-a',
     });
-    expect(windBudgets.find((b) => b.mode === MovementType.Jump)).toMatchObject(
-      {
-        budgetMp: 3,
-        ledgerMp: 4,
-        affordable: false,
-      },
-    );
+    expect(
+      heavyBudgets.find((b) => b.mode === MovementType.Jump),
+    ).toMatchObject({
+      budgetMp: 3,
+      ledgerMp: 4,
+      affordable: false,
+    });
 
-    // Strong wind reducing jumpMP 2 -> 0 omits Jump entirely.
+    // Gravity reducing jumpMP 2 -> 0 omits Jump entirely.
     const weakJumper: IMovementCapability = {
       walkMP: 4,
       runMP: 6,
@@ -230,7 +230,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       capability: weakJumper,
       currentHeat: 0,
       environmentalConditions: createEnvironmentalConditions({
-        wind: 'strong',
+        gravity: 4,
       }),
     });
     expect(

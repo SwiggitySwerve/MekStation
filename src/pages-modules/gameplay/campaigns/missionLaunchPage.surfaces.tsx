@@ -4,6 +4,7 @@ import type { BreadcrumbItem } from '@/components/ui';
 import type { ICoopLaunchReadiness } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
@@ -17,9 +18,12 @@ import { generateUUID } from '@/utils/uuid';
 import type { CoopCampaign } from './missionLaunchPage.launch';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
+import { battleFacts } from './missionContractDisplay';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
+  /** The contract battle this launch fights, if one is open. */
+  readonly battle?: IContractBattle;
   readonly breadcrumbs: BreadcrumbItem[];
   readonly customizerResult: string | null;
   readonly isLaunching: boolean;
@@ -33,6 +37,7 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
 }
 
 interface ICoopMissionLaunchSurfaceProps {
+  readonly battle?: IContractBattle;
   readonly breadcrumbs: BreadcrumbItem[];
   readonly isLaunching: boolean;
   readonly dayAdvanceInFlight: boolean;
@@ -83,7 +88,30 @@ function directLaunchButtonClass({
   return 'rounded-lg border border-sky-500/60 bg-sky-600/20 px-4 py-2 font-semibold text-sky-100';
 }
 
+function BattleFactRows({
+  battle,
+  campaign,
+}: {
+  readonly battle: IContractBattle | undefined;
+  readonly campaign: ICampaign;
+}): React.ReactElement | null {
+  if (!battle) return null;
+  return (
+    <>
+      {battleFacts(battle, campaign.forces).map(({ label, value }) => (
+        <div key={label} className="flex items-center justify-between gap-3">
+          <dt className="text-text-theme-secondary">{label}</dt>
+          <dd className="text-text-theme-primary text-right font-medium">
+            {value}
+          </dd>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function SinglePlayerMissionLaunchSurface({
+  battle,
   breadcrumbs,
   customizerResult,
   isLaunching,
@@ -158,6 +186,7 @@ export function SinglePlayerMissionLaunchSurface({
                   {readinessProjection.units.length}
                 </dd>
               </div>
+              <BattleFactRows battle={battle} campaign={loadedCampaign} />
             </dl>
 
             {launchError ? (
@@ -198,6 +227,7 @@ export function SinglePlayerMissionLaunchSurface({
 }
 
 export function CoopMissionLaunchSurface({
+  battle,
   breadcrumbs,
   isLaunching,
   dayAdvanceInFlight,
@@ -237,6 +267,14 @@ export function CoopMissionLaunchSurface({
             campaignId={loadedCampaign.id}
             sessionId={sessionId}
           />
+        )}
+        {battle && (
+          <dl
+            className="border-border-theme-subtle bg-surface-base/70 max-w-xl space-y-2 rounded-lg border p-4 text-sm"
+            data-testid="coop-launch-battle"
+          >
+            <BattleFactRows battle={battle} campaign={loadedCampaign} />
+          </dl>
         )}
         {children}
 

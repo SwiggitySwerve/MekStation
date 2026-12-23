@@ -275,3 +275,59 @@ describe('abilities no battle can run yet', () => {
     expect(stored(id)).toEqual({ xp: 20, abilities: [] });
   });
 });
+
+describe('what an ability costs', () => {
+  beforeEach(() => {
+    resetSQLiteService();
+    resetPilotRepository();
+    resetPilotService();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  });
+  afterEach(() => resetSQLiteService());
+
+  it('charges 10 experience for each Edge trigger and refuses with less', async () => {
+    const id = await createThroughWizardRoute();
+    saveCampaignNaming(id);
+    getPilotRepository().addXp(id, 19);
+
+    expect(
+      (await call('POST', id, { spaId: 'edge_when_headhit' })).status,
+    ).toBe(200);
+    const short = await call('POST', id, { spaId: 'edge_when_ko' });
+
+    expect(short.status).toBe(400);
+    expect(short.error).toBe('Insufficient XP. Need 10, have 9');
+    expect(stored(id)).toEqual({ xp: 9, abilities: ['edge_when_headhit'] });
+  });
+
+  it.each(['vdni', 'artificial_pain_shunt', 'ei_implant'])(
+    'does not give away %s after creation',
+    async (spaId) => {
+      const id = await createThroughWizardRoute();
+      saveCampaignNaming(id);
+      getPilotRepository().addXp(id, 100);
+
+      const answer = await call('POST', id, { spaId });
+
+      expect(answer.status).toBe(400);
+      expect(answer.error).toMatch(/at pilot creation/);
+      expect(stored(id)).toEqual({ xp: 100, abilities: [] });
+    },
+  );
+
+  it('charges Edge during creation and gives back only what was recorded', async () => {
+    const id = await createThroughWizardRoute();
+    getPilotRepository().addXp(id, 10);
+    await call('POST', id, { spaId: 'edge_when_headhit' });
+    expect(stored(id).xp).toBe(0);
+    await call('DELETE', id, { spaId: 'edge_when_headhit' });
+    expect(stored(id)).toEqual({ xp: 10, abilities: [] });
+
+    // Taken before Edge had a price: no cost was recorded.
+    getPilotRepository().addAbility(id, 'edge_when_ko');
+    expect((await call('DELETE', id, { spaId: 'edge_when_ko' })).status).toBe(
+      200,
+    );
+    expect(stored(id)).toEqual({ xp: 10, abilities: [] });
+  });
+});

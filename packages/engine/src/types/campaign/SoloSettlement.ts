@@ -12,5 +12,14 @@ export const settlementReceiptSchema = z.strictObject({
   repairTickets: z.int().nonnegative(),
   pilotIds: z.array(z.string().min(1)),
   unitIds: z.array(z.string().min(1)),
+  /** Awards this battle earned; absent when none. */
+  awards: z
+    .array(
+      z.strictObject({
+        awardId: z.string().min(1),
+        personName: z.string(),
+      }),
+    )
+    .optional(),
 });
 export type SoloSettlementReceipt = z.infer<typeof settlementReceiptSchema>;

@@ -17,6 +17,7 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import { refuseCoopStartOnLifecycleCampaign } from '@/api-routes/campaignCoopLifecycleBlock';
+import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import {
   API_MUTATION_RATE_LIMIT,
@@ -287,7 +288,7 @@ async function commitCoopCampaignAuthority(
   }
 }
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ICreateMatchResponse | IErrorResponse>,
 ): Promise<void> {
@@ -322,6 +323,8 @@ export default async function handler(
   ) {
     return;
   }
+  // Opened here, so a refused match database is not reported as a failed mission.
+  const store = getDefaultMatchStore();
   if (isCoopMissionBody(body)) {
     try {
       const meta = await createCoopMissionMatch(body, hostPlayerId);
@@ -355,7 +358,6 @@ export default async function handler(
       .json({ error: error.message, code: 'UNSUPPORTED_BATTLE_UNIT' });
     return;
   }
-  const store = getDefaultMatchStore();
 
   await bootstrapHostProfile(hostPlayerId, auth.publicKey, body.displayName);
   if (await rejectOverCapacity(res, store, hostPlayerId)) return;
@@ -401,3 +403,5 @@ export default async function handler(
     meta,
   });
 }
+
+export default refuseNewerMatchData(handler);

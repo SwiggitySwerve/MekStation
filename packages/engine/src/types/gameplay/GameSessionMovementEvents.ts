@@ -237,13 +237,19 @@ export interface IStealthArmorSwitchedPayload {
 export const UNIT_ORDERS = [
   'ecm',
   'eccm',
+  'ecm-eccm',
   'ecm-off',
   'shut-down',
   'start-up',
   'dodge',
+  'target-long',
+  'target-short',
 ] as const;
 
-/** An ECM suite's mode, the reactor's manual switch, or a dodge. */
+/**
+ * An ECM suite's mode, the reactor's manual switch, a dodge, or what Variable
+ * Range Targeting is set to.
+ */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 
 export interface IUnitOrderGivenPayload {

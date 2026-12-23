@@ -2,8 +2,8 @@
  * Auto-Award System Types
  *
  * Defines the auto-award categories, triggers, configuration, and event types
- * for the automatic award granting engine. Based on MekHQ's 13 award categories
- * plus MekStation's existing 5 award categories.
+ * for the automatic award granting engine. Based on MekHQ's award categories
+ * plus MekStation's own.
  *
  * @module campaign/awards/autoAwardTypes
  */
@@ -13,35 +13,23 @@
 // =============================================================================
 
 /**
- * Award categories for the auto-award engine.
- *
- * Combines MekHQ's 13 auto-award categories with MekStation's existing 5
- * AwardCategory values. Some overlap is intentional — the auto-award engine
- * uses these categories while the existing AwardCategory enum is used for
- * display grouping.
- *
- * 17 total values: 12 from MekHQ + 5 from MekStation existing
+ * Award categories for the auto-award engine, each with at least one catalog
+ * award. MekHQ's contract, faction hunter, theatre of war, training and misc
+ * categories are not here: the catalog has no medal for them and the game
+ * has no academy. Nor is a campaign category: a campaign is never completed.
+ * The existing `AwardCategory` enum is for display grouping.
  */
 export enum AutoAwardCategory {
-  // MekHQ categories (12)
-  CONTRACT = 'contract',
-  FACTION_HUNTER = 'faction_hunter',
   INJURY = 'injury',
   KILL = 'kill',
   SCENARIO_KILL = 'scenario_kill',
   RANK = 'rank',
   SCENARIO = 'scenario',
   SKILL = 'skill',
-  THEATRE_OF_WAR = 'theatre_of_war',
   TIME = 'time',
-  TRAINING = 'training',
-  MISC = 'misc',
-
-  // MekStation existing categories (5)
   COMBAT = 'combat',
   SURVIVAL = 'survival',
   SERVICE = 'service',
-  CAMPAIGN = 'campaign',
   SPECIAL = 'special',
 }
 
@@ -80,10 +68,9 @@ const EVERY_AUTO_AWARD_CATEGORY: readonly AutoAwardCategory[] =
   Object.values(AutoAwardCategory);
 
 /**
- * The categories a battle can move: kill, mission and injury tallies, plus
- * the scenario-kill, combat and survival checkers (stubs today). Time, skill
- * and rank never fire post-battle; the monthly tick grants them (P3(b),
- * row 2.3.86).
+ * The categories a battle can move: the kill, mission and injury tallies and
+ * the ones judged from battle records. Time, skill and rank never fire
+ * post-battle; the monthly tick grants them.
  */
 const POST_BATTLE_AUTO_AWARD_CATEGORIES: readonly AutoAwardCategory[] = [
   AutoAwardCategory.KILL,
@@ -92,6 +79,8 @@ const POST_BATTLE_AUTO_AWARD_CATEGORIES: readonly AutoAwardCategory[] = [
   AutoAwardCategory.SCENARIO_KILL,
   AutoAwardCategory.COMBAT,
   AutoAwardCategory.SURVIVAL,
+  AutoAwardCategory.SERVICE,
+  AutoAwardCategory.SPECIAL,
 ];
 
 /**
@@ -120,7 +109,7 @@ export const AUTO_AWARD_TRIGGER_CATEGORIES: Readonly<
  * the best (highest threshold) award per category is granted.
  */
 export interface IAutoAwardConfig {
-  /** Master toggle for the auto-award system */
+  /** Read only for a save without `automaticAwards` (activeAutoAwardConfig) */
   readonly enableAutoAwards: boolean;
 
   /** If true, only grant the highest qualifying award per category per person */
@@ -131,6 +120,20 @@ export interface IAutoAwardConfig {
 
   /** Whether to grant awards to recently deceased personnel */
   readonly enablePosthumous: boolean;
+}
+
+/**
+ * The settings automatic awards run with, or null when they are off. The one
+ * answer to "are awards given automatically": `automaticAwards` decides, and
+ * a campaign saved without it keeps what its `autoAwardConfig` said.
+ */
+export function activeAutoAwardConfig(options: {
+  readonly automaticAwards?: boolean;
+  readonly autoAwardConfig?: IAutoAwardConfig;
+}): IAutoAwardConfig | null {
+  const { automaticAwards, autoAwardConfig } = options;
+  const on = automaticAwards ?? autoAwardConfig?.enableAutoAwards ?? false;
+  return on ? (autoAwardConfig ?? createDefaultAutoAwardConfig()) : null;
 }
 
 // =============================================================================

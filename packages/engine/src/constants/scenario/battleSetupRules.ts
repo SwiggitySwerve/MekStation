@@ -1,0 +1,31 @@
+/**
+ * Optional rules a player can switch on for a battle, as ids in
+ * `config.optionalRules`. Quick Game and encounters offer the same ones.
+ */
+import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
+import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers';
+import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
+
+/** A hosted match offers this one too. */
+export const PLAY_WITHOUT_QUIRKS = {
+  id: QUIRKS_OFF,
+  label: 'Play Without Quirks',
+  description:
+    "Design quirks change nothing in this battle. Without this every unit's quirks apply.",
+} as const;
+
+export const BATTLE_SETUP_RULES = [
+  {
+    id: FORCED_WITHDRAWAL,
+    label: 'Forced Withdrawal',
+    description:
+      'A crippled unit, and every unit of a side whose morale breaks, withdraws toward the nearest edge. The computer moves its own units there; you move yours. A withdrawing unit leaves the battle when it reaches that edge.',
+  },
+  {
+    id: TURN_LIMIT_BY_DAMAGE,
+    label: 'Decide Turn Limit by Damage',
+    description:
+      'At the turn limit the side that dealt more damage wins. Without this the battle is a draw.',
+  },
+  PLAY_WITHOUT_QUIRKS,
+] as const;

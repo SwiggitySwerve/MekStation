@@ -17,6 +17,7 @@ import type {
 } from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
+import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
@@ -377,6 +378,11 @@ export interface IUnitGameState {
    */
   readonly secondaryFacing?: Facing;
   /**
+   * Hexsides each weapon in a directional torso mount is turned from the
+   * front, by weapon id. It stays until the mount is turned again.
+   */
+  readonly mountFacings?: Readonly<Record<string, number>>;
+  /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).
    */
@@ -410,6 +416,12 @@ export interface IUnitGameState {
   readonly movementThisTurn: MovementType;
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
+  /**
+   * MP the unit's movement spent this turn and the turn before. Kept only for
+   * a unit with the Poor Performance quirk.
+   */
+  readonly movementMpThisTurn?: number;
+  readonly movementMpLastTurn?: number;
   /**
    * Source-backed charge legality state derived from MovementDeclared.steps.
    * True when this turn's movement path included BACKWARDS or backward-lateral
@@ -544,12 +556,18 @@ export interface IUnitGameState {
   /** Turns the damper has run, which drive its failure roll. */
   readonly blueShieldTurns?: number;
   readonly blueShieldBurnedOut?: boolean;
+  /** The PPCs with a capacitor on a unit without critical slots. */
+  readonly capacitorWeaponIds?: readonly string[];
   /** Each PPC whose capacitor holds or takes a charge; absent is empty. */
   readonly ppcCapacitors?: Readonly<Record<string, PpcCapacitorCharge>>;
   /** The mode its ECM suites were switched to; absent means as built. */
   readonly ecmMode?: ECMMode;
   /** The ordered ECM mode, until the next turn starts. */
   readonly pendingECMMode?: ECMMode;
+  /** What Variable Range Targeting is set to; absent means long. */
+  readonly variableRangeMode?: VariableRangeMode;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingVariableRangeMode?: VariableRangeMode;
   /** Shut down by order: it starts up only by order. */
   readonly manualShutdown?: boolean;
   /**
@@ -667,6 +685,8 @@ export interface IUnitGameState {
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   /** Launchers with an Apollo fire control system, working or not. */
   readonly apolloWeaponIds?: readonly string[];
+  /** Damage, reach and ammunition of each weapon, working or not. */
+  readonly weaponFirepowerById?: IGameUnit['weaponFirepowerById'];
   readonly edgePointsRemaining?: number;
   /**
    * Pilot SPA ids available to attack/to-hit resolvers. Kept as catalog ids
@@ -694,10 +714,14 @@ export interface IUnitGameState {
     IEnvironmentalConditions,
     'precipitation' | 'wind'
   >;
+  /** The battle's gravity, unless it is 1 G. */
+  readonly gravity?: number;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */
   readonly designatedUnitType?: SPAUnitType;
+  /** Points a Cowl quirk has stopped this battle. */
+  readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
@@ -892,10 +916,17 @@ export interface IRepresentedMinefieldState {
  * Overall game state derived from events.
  */
 export interface IGameState {
+  /** From the opening; see `IGameCreatedPayload.directResolution`. */
+  readonly directResolution?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /**
+   * Armor, structure and troopers each unit had at the opening, kept only when
+   * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.
+   */
+  readonly pointsAtOpening?: Readonly<Record<string, number>>;
   /**
    * The Cripple victory condition, from the opening. Absent: the battle has no
    * such condition. Owner: `objectives/crippleVictory.ts`.
@@ -904,6 +935,11 @@ export interface IGameState {
     readonly threshold: number;
     readonly crippledAtStart: readonly string[];
   };
+  /**
+   * The Force Enemy Retreat victory condition, from the opening. Owner:
+   * `objectives/retreatVictory.ts`.
+   */
+  readonly retreatVictory?: true;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

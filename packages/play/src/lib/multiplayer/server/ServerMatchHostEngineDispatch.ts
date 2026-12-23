@@ -137,6 +137,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.targetId,
       intent.attackType,
       intent.limb,
+      intent.twoHandedZweihander ? { twoHandedZweihander: true } : undefined,
     );
     if (
       before.currentState.sequencedTurns &&

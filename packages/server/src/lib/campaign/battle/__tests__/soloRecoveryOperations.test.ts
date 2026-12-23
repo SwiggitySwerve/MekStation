@@ -4,6 +4,7 @@
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
 
@@ -30,6 +31,7 @@ import {
   freshAccess,
   saveProgress,
   operationSettings,
+  orderRows,
   soloHeadPosition,
 } from './soloOperationsFixture';
 
@@ -191,6 +193,93 @@ it.each(['snapshot', 'journal'] as const)(
   },
 );
 
+it.each([
+  // Three pilots at 50 a day, against one monthly payroll on the 1st.
+  { mode: 'snapshot', byRole: false, payrolls: 3 },
+  { mode: 'journal', byRole: true, payrolls: 1 },
+] as const)(
+  'pays wages, maintenance and a loan once for each day spent between missions ($mode, by role: $byRole)',
+  async ({ mode, byRole, payrolls }) => {
+    const { access, desk } = await foughtCampaign(mode);
+    const wounded = (body: SerializedCampaignBody, days: number) => {
+      const roster = body.rosterProjection!;
+      return {
+        ...roster,
+        pilots: roster.pilots.map((p, index) =>
+          index === 2
+            ? {
+                ...p,
+                status: CampaignPilotStatus.Wounded,
+                wounds: 1,
+                recoveryTime: days,
+              }
+            : p,
+        ),
+      };
+    };
+    saveProgress(access, (body) => ({
+      ...body,
+      options: { ...body.options, useRoleBasedSalaries: byRole },
+      rosterProjection: wounded(body, 3),
+      loans: [
+        {
+          id: 'loan-1',
+          principal: 250,
+          interestRate: 0,
+          termDays: 3,
+          remainingBalance: 250,
+          dailyRepayment: 100,
+          takenOnDate: body.currentDate,
+          status: 'active',
+        },
+      ],
+    }));
+    const before = facts(access);
+    const rest = before.desk.recovery!.find(
+      (q) => q.kind === 'rest' && q.days === 3,
+    )!;
+    expect(rest.cost).toBe(0);
+    if (!byRole) expect(rest.upkeep).toBe(3 * (3 * 50 + 2 * 100) + 250);
+    expect(rest.balanceAfter).toBe(before.desk.balance - rest.upkeep);
+    const command = {
+      kind: 'Recover',
+      expected: before.desk.head,
+      quoteId: rest.id,
+    } as const;
+    await executeSoloRequest(access, command); // Lose this reply.
+    restart();
+    await executeSoloRequest(access, command);
+    const after = facts(access);
+    expect(after.desk.balance).toBe(rest.balanceAfter);
+    expect(after.desk.currentDate).toBe(rest.endsOn);
+    expect(after.body.loans).toMatchObject([
+      { remainingBalance: 0, status: 'repaid' },
+    ]);
+    const added = after.desk.transactions.slice(
+      before.desk.transactions.length,
+    );
+    const paid = (kind: string) =>
+      added.filter((row) => row.id.startsWith(`tx-${kind}-`)).length;
+    expect(paid('salary')).toBe(payrolls);
+    expect(paid('maintenance')).toBe(3);
+    expect(paid('loan-repayment')).toBe(3);
+    expect(orderRows(added)).toHaveLength(1);
+    expect(added.reduce((sum, row) => sum + Math.abs(row.amount), 0)).toBe(
+      rest.upkeep,
+    );
+
+    // A campaign started before the days cost anything stays free.
+    saveProgress(access, (body) => {
+      const { soloDailyCosts: _, ...options } = body.options;
+      return { ...body, options, rosterProjection: wounded(body, 2) };
+    });
+    const free = desk().recovery!.find(
+      (q) => q.kind === 'rest' && q.days === 2,
+    )!;
+    expect(free).toMatchObject({ upkeep: 0, balanceAfter: desk().balance });
+  },
+);
+
 it.each(['snapshot', 'journal'] as const)(
   'funds real repair tickets once and launches with the repaired armor and ammo (%s)',
   async (mode) => {
@@ -220,8 +309,10 @@ it.each(['snapshot', 'journal'] as const)(
     restart();
     const after = desk();
     expect(after.currentDate).toBe(offer.endsOn);
-    expect(after.balance).toBe(before.balance - offer.cost);
-    expect(after.transactions).toHaveLength(before.transactions.length + 1);
+    expect(after.balance).toBe(before.balance - offer.cost - offer.upkeep);
+    expect(orderRows(after.transactions)).toHaveLength(
+      orderRows(before.transactions).length + 1,
+    );
     expect(soloHeadPosition(after.head)).toBe(
       soloHeadPosition(before.head) + 1,
     );
@@ -367,10 +458,14 @@ it.each(['snapshot', 'journal'] as const)(
     restart();
     const after = facts(access);
     expect(after.desk.currentDate).toBe(order.endsOn);
-    expect(after.desk.balance).toBe(before.desk.balance - order.cost);
-    expect(after.desk.transactions.slice(0, -1)).toEqual(
+    expect(after.desk.balance).toBe(
+      before.desk.balance - order.cost - order.upkeep,
+    );
+    const known = before.desk.transactions.length;
+    expect(after.desk.transactions.slice(0, known)).toEqual(
       before.desk.transactions,
     );
+    expect(orderRows(after.desk.transactions.slice(known))).toHaveLength(1);
     expect(soloHeadPosition(after.head)).toBe(
       soloHeadPosition(before.head) + 1,
     );

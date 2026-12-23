@@ -81,12 +81,12 @@ export interface IObjectiveMarker {
 export interface IObjectiveOutcome {
   /** Always `true` — the presence of this object means "decided". */
   readonly decided: true;
-  /** Side that won; a draw when both forces are crippled at the same moment. */
+  /** Side that won; a draw when both forces break at the same moment. */
   readonly winningSide: GameSide | 'draw';
   /** Always `'objective'` — distinguishes from the destruction path. */
   readonly reason: 'objective';
   /** Objective type that produced the win. */
-  readonly objectiveType: ScenarioObjectiveType | 'cripple';
+  readonly objectiveType: ScenarioObjectiveType | 'cripple' | 'retreat';
 }
 
 /**

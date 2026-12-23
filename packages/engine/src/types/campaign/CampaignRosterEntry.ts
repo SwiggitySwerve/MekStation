@@ -13,6 +13,7 @@ import type { IPilotStatblock } from '@/types/pilot/PilotInterfaces';
 
 import type { CampaignPilotStatus } from './CampaignPilotStatus';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
+import type { MarketExperienceLevel } from './markets/marketTypes';
 import type { Money } from './Money';
 import type { IInjury } from './Person';
 import type { IPersonTraits } from './progression/progressionTypes';
@@ -179,12 +180,8 @@ export interface ICampaignRosterEntry {
 
   /**
    * Numeric rank index (0-based position in the rank table).
-   * Required — every entry must declare a rank index so the promotion gate
-   * in `rankService` can compare `newRankIndex <= currentRankIndex` correctly.
-   *
-   * Live bug: bridge previously hardcoded 0, blocking all promotions because
-   * `rankService.ts:208` compares `newRankIndex <= currentRankIndex` and 0
-   * is always the floor.
+   * Required — every entry must declare a rank index; `rankService.rankChange`
+   * compares it with the new one to tell a promotion from a demotion.
    *
    * Backward compat: `useCampaignRosterStore` persist migration defaults
    * existing entries without this field to `0`.
@@ -228,4 +225,44 @@ export interface ICampaignRosterEntry {
    * Additive optional — existing entries without it treated as non-commander.
    */
   readonly isCommander?: boolean;
+
+  // ===========================================================================
+  // The person: skills of support staff, care, age, second job
+  // ===========================================================================
+
+  /**
+   * How experienced someone was when hired. Support staff take their skills
+   * from it (`supportSkills.ts`); absent on people from older saves.
+   */
+  readonly experienceLevel?: MarketExperienceLevel;
+
+  /** The doctor the player chose for this patient; absent means automatic. */
+  readonly assignedDoctorId?: string;
+
+  /** Day of birth as `YYYY-MM-DD`; absent until the campaign has given one. */
+  readonly birthDate?: string;
+
+  /** The last birthday whose effects were applied, as an age in years. */
+  readonly agedTo?: number;
+
+  /** A second job, paid at half that job's base salary. */
+  readonly secondaryRole?: CampaignPersonnelRole;
+
+  /** Finished jobs since the last experience earned for them. */
+  readonly tasksTowardXp?: number;
+
+  /** Loyalty score, 3 to 18; higher is more loyal. */
+  readonly loyalty?: number;
+
+  /** Ability ids of the implants this campaign bought for this person. */
+  readonly implants?: readonly string[];
+
+  /**
+   * Experience rank (Green 1 to Elite 4) the day step last saw, kept while
+   * veterans gain abilities, to notice who becomes one.
+   */
+  readonly experienceSeen?: number;
+
+  /** Ability id this person gained by becoming a veteran in this campaign. */
+  readonly veteranAbility?: string;
 }

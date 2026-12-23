@@ -2,6 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
+import type { DataImport } from './main.import';
+
 import {
   IAddRecentFileParams,
   RecentFilesService,
@@ -23,6 +25,10 @@ interface IMainIpcContext {
   readonly checkForUpdates: () => Promise<void>;
   readonly developmentMode: boolean;
   readonly exportData: (browserData: unknown) => Promise<IExportDataResult>;
+  readonly dataImport: Pick<
+    DataImport,
+    'inspect' | 'apply' | 'cancel' | 'pendingPageData' | 'finishPageData'
+  >;
   readonly getMainWindow: () => BrowserWindow | null;
   readonly getMenuManager: () => MenuManager | null;
   readonly getRecentFilesService: () => RecentFilesService | null;
@@ -47,6 +53,7 @@ export function setupIpcHandlers({
   checkForUpdates,
   developmentMode,
   exportData,
+  dataImport,
   getMainWindow,
   getMenuManager,
   getRecentFilesService,
@@ -269,6 +276,19 @@ export function setupIpcHandlers({
   ipcMain.handle('export-data', async (_event, browserData: unknown) => {
     return await exportData(browserData);
   });
+
+  // The page never names a file here; the main process asks the player.
+  ipcMain.handle('import-data:inspect', () => dataImport.inspect());
+  ipcMain.handle('import-data:apply', (_event, browserData: unknown) =>
+    dataImport.apply(browserData),
+  );
+  ipcMain.handle('import-data:cancel', () => dataImport.cancel());
+  ipcMain.handle('import-data:pending-page', () =>
+    dataImport.pendingPageData(),
+  );
+  ipcMain.handle('import-data:finish-page', (_event, error: unknown) =>
+    dataImport.finishPageData(error),
+  );
 
   console.log('IPC handlers setup complete');
 }

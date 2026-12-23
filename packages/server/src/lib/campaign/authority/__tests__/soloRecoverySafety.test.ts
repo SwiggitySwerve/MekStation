@@ -23,6 +23,7 @@ import {
   freshAccess,
   saveProgress,
   operationSettings,
+  orderRows,
   twoUnitCompany,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { simulateSoloBattle } from '@/lib/campaign/battle/soloEncounter';
@@ -172,9 +173,9 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     restart();
     const after = facts(access);
     expect(after.desk.currentDate).toBe(rest.endsOn);
-    expect(after.desk.balance).toBe(before.balance);
-    expect(after.desk.transactions).toHaveLength(
-      before.transactions.length + 1,
+    expect(after.desk.balance).toBe(before.balance - rest.upkeep);
+    expect(orderRows(after.desk.transactions)).toHaveLength(
+      orderRows(before.transactions).length + 1,
     );
     expect(after.body.unitCombatStates.alpha.heatEnd).toBe(0);
     expect(after.body.unitCombatStates.gone.heatEnd).toBe(9);
@@ -239,13 +240,15 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(care.cost).toBeGreaterThan(0);
     recover(access, care.id, start.head);
     const healed = desk(access);
-    expect(healed.balance).toBe(start.balance - care.cost);
+    expect(healed.balance).toBe(start.balance - care.cost - care.upkeep);
     expect(healed.currentDate).toBe(care.endsOn);
     expect(pilot(access, alphaPilot)).toMatchObject({
       status: CampaignPilotStatus.Active,
       wounds: 0,
     });
-    const careTx = healed.transactions.slice(start.transactions.length);
+    const careTx = orderRows(
+      healed.transactions.slice(start.transactions.length),
+    );
     expect(careTx).toHaveLength(1);
     expect(Math.abs(careTx[0].amount)).toBe(care.cost);
 
@@ -258,7 +261,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(train.days).toBe(1);
     recover(access, train.id, healed.head);
     const trained = desk(access);
-    expect(trained.balance).toBe(healed.balance - 1000);
+    expect(trained.balance).toBe(healed.balance - 1000 - train.upkeep);
     expect(trained.currentDate).toBe(train.endsOn);
     expect(vault.getById(bravoPilot)!.skills).toEqual({
       ...skillsBefore,
@@ -276,13 +279,17 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(practice.cost).toBeGreaterThan(0);
     recover(access, practice.id, trained.head);
     const practised = desk(access);
-    expect(practised.balance).toBe(trained.balance - practice.cost);
+    expect(practised.balance).toBe(
+      trained.balance - practice.cost - practice.upkeep,
+    );
     expect(practised.currentDate).toBe(practice.endsOn);
     expect(options.vocationalXP).toEqual(expect.any(Number));
     expect(pilot(access, reserve).xp).toBe(
       reserveBefore.xp + options.vocationalXP!,
     );
-    expect(practised.transactions).toHaveLength(start.transactions.length + 3);
+    expect(orderRows(practised.transactions)).toHaveLength(
+      orderRows(start.transactions).length + 3,
+    );
     expect(new Set(practised.transactions.map((t) => t.id)).size).toBe(
       practised.transactions.length,
     );
@@ -487,7 +494,9 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     // The same quote still runs exactly once after the failure.
     recover(access, train.id, before.desk.head);
     const trained = facts(access);
-    expect(trained.desk.balance).toBe(before.desk.balance - train.cost);
+    expect(trained.desk.balance).toBe(
+      before.desk.balance - train.cost - train.upkeep,
+    );
     expect(getPilotRepository().getById(bravoPilot)!.skills.gunnery).toBe(
       before.vault.find((p) => p?.id === bravoPilot)!.skills.gunnery - 1,
     );

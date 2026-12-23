@@ -39,7 +39,6 @@ export type SkirmishSide = 'player' | 'opponent';
 
 /** Discrete map radius options accepted by the helper (per spec § 4.1). */
 export const SUPPORTED_MAP_RADII = [5, 8, 12, 17] as const;
-export type SupportedMapRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
 /**
  * One unit-and-pilot pairing per slot. The picker returns this shape
@@ -62,7 +61,7 @@ export interface ISkirmishUnitSelection {
 }
 
 /** Pilot snapshot — only the bits the engine needs at session start. */
-export interface ISkirmishPilotSelection {
+interface ISkirmishPilotSelection {
   readonly pilotId: string;
   readonly callsign: string;
   readonly gunnery: number;
@@ -86,7 +85,7 @@ export interface ISkirmishPilotSelection {
 }
 
 /** Per-side roster collected by the UI. */
-export interface ISkirmishSideConfig {
+interface ISkirmishSideConfig {
   readonly units: readonly ISkirmishUnitSelection[];
 }
 
@@ -116,7 +115,7 @@ export interface ISkirmishLaunchConfig {
 }
 
 /** Producer-owned inputs shared by the scaffold and the real launch. */
-export interface ISkirmishLaunchOpening {
+interface ISkirmishLaunchOpening {
   /** The uint32 seed from `resolveSkirmishLaunchSeed`. */
   readonly seed: number;
   /** The launched map; its non-default terrain is recorded. */
@@ -124,7 +123,7 @@ export interface ISkirmishLaunchOpening {
 }
 
 /** Recorded when a skirmish names no victory condition. */
-export const SKIRMISH_VICTORY_CONDITIONS: readonly string[] = ['elimination'];
+const SKIRMISH_VICTORY_CONDITIONS: readonly string[] = ['elimination'];
 
 export { resolveBattleSeed as resolveSkirmishLaunchSeed } from './identitySeed';
 
