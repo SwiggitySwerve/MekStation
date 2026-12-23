@@ -8,9 +8,5 @@
  * display components are read-only and have no dependency on the picker.
  */
 
-export { SPABadge, default as SPABadgeDefault } from './SPABadge';
-export type { SPABadgeProps, SPABadgeVariant } from './SPABadge';
 export { SPAList } from './SPAList';
-export type { SPAListProps, ISPAListEntry } from './SPAList';
-export { SPATooltip } from './SPATooltip';
-export { formatDesignation, formatSPALine } from './formatDesignation';
+export type { ISPAListEntry } from './SPAList';

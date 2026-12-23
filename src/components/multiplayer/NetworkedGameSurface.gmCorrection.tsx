@@ -234,5 +234,3 @@ export function NetworkedHostGmControls({
     </div>
   );
 }
-
-export default NetworkedHostGmControls;

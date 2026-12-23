@@ -120,7 +120,7 @@ export function commandRejectionDigest(
 }
 
 /** Writes rejections to the append-once `action_audit` table. */
-export class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
+class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
   public constructor(private readonly repository: IActionAuditRepository) {}
 
   /**

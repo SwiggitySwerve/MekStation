@@ -12,12 +12,6 @@ import {
   WeaponCategory,
   WeaponRanges,
 } from '@/types/equipment/weapons/interfaces';
-import {
-  IBaseUnit,
-  isGroundUnit,
-  isAerospaceUnit,
-  isSquadUnit,
-} from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 // =============================================================================
@@ -278,99 +272,6 @@ export function getWeightClassName(weightClass: WeightClass): string {
  */
 export function getUnitTypeName(unitType: UnitType): string {
   return UNIT_TYPE_NAMES[unitType] ?? 'Unknown';
-}
-
-/**
- * Calculate movement summary from unit data
- */
-export function calculateMovementSummary(unit: IBaseUnit): IMovementSummary {
-  if (isGroundUnit(unit)) {
-    return {
-      walkMP: unit.movement.cruiseMP,
-      runMP: unit.movement.flankMP,
-      jumpMP: unit.movement.jumpMP,
-    };
-  }
-
-  if (isAerospaceUnit(unit)) {
-    return {
-      walkMP: 0,
-      runMP: 0,
-      jumpMP: 0,
-      safeThrust: unit.movement.safeThrust,
-      maxThrust: unit.movement.maxThrust,
-    };
-  }
-
-  if (isSquadUnit(unit)) {
-    return {
-      walkMP: unit.movement.groundMP,
-      runMP: Math.ceil(unit.movement.groundMP * 1.5),
-      jumpMP: unit.movement.jumpMP,
-      umuMP: unit.movement.umuMP,
-    };
-  }
-
-  // Fallback
-  return { walkMP: 0, runMP: 0, jumpMP: 0 };
-}
-
-/**
- * Calculate armor/structure summary from unit data
- */
-export function calculateArmorStructureSummary(
-  unit: IBaseUnit,
-  armorTypeName: string = 'Standard',
-  structureTypeName: string = 'Standard',
-): IArmorStructureSummary {
-  if (isGroundUnit(unit)) {
-    const armorPercentage =
-      unit.maxArmorPoints > 0
-        ? Math.round((unit.totalArmorPoints / unit.maxArmorPoints) * 100)
-        : 0;
-
-    return {
-      totalArmor: unit.totalArmorPoints,
-      maxArmor: unit.maxArmorPoints,
-      armorPercentage,
-      armorType: armorTypeName,
-      structureType: structureTypeName,
-      totalStructure: 0, // Would need structure data
-    };
-  }
-
-  if (isAerospaceUnit(unit)) {
-    return {
-      totalArmor: unit.totalArmorPoints,
-      maxArmor: unit.totalArmorPoints, // Aerospace doesn't have max armor concept the same way
-      armorPercentage: 100,
-      armorType: armorTypeName,
-      structureType: structureTypeName,
-      totalStructure: 0,
-      structuralIntegrity: unit.structuralIntegrity,
-    };
-  }
-
-  if (isSquadUnit(unit)) {
-    const totalArmor = unit.armorPerTrooper * unit.squadSize;
-    return {
-      totalArmor,
-      maxArmor: totalArmor,
-      armorPercentage: 100,
-      armorType: armorTypeName,
-      structureType: 'N/A',
-      totalStructure: unit.squadSize, // Squad members as "structure"
-    };
-  }
-
-  return {
-    totalArmor: 0,
-    maxArmor: 0,
-    armorPercentage: 0,
-    armorType: armorTypeName,
-    structureType: structureTypeName,
-    totalStructure: 0,
-  };
 }
 
 /**

@@ -32,7 +32,12 @@ const suitsLens = (
   seat: ISeatHardpoint,
   lens: ISeatHardpoint,
   style: ModuleStyle,
-) => seat.lensLengths?.[lens.id]?.includes(style) ?? false;
+) => {
+  const { lensLengths = {} } = seat;
+  return (
+    Object.hasOwn(lensLengths, lens.id) && lensLengths[lens.id].includes(style)
+  );
+};
 
 /** A face of ports and a covered estimate have no length to give, and a
  * recorded muzzle belongs to the place it was recorded for. The length of a

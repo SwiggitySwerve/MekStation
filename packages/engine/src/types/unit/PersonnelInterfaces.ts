@@ -201,22 +201,6 @@ export interface IBattleArmor extends ISquadUnit {
 // ============================================================================
 
 /**
- * Infantry primary weapon type
- */
-export enum InfantryPrimaryWeaponType {
-  RIFLE = 'Rifle',
-  LASER = 'Laser',
-  SRM = 'SRM',
-  FLAMER = 'Flamer',
-  MACHINE_GUN = 'Machine Gun',
-  AUTO_RIFLE = 'Auto-Rifle',
-  NEEDLER = 'Needler',
-  GYROJET = 'Gyrojet',
-  SUPPORT = 'Support',
-  ARCHAIC = 'Archaic',
-}
-
-/**
  * Infantry armor kit type
  */
 export enum InfantryArmorKit {
@@ -458,15 +442,6 @@ export interface IProtoMech extends ISquadUnit {
 // ============================================================================
 
 /**
- * Check if unit is Battle Armor
- */
-export function isBattleArmor(unit: {
-  unitType: UnitType;
-}): unit is IBattleArmor {
-  return unit.unitType === UnitType.BATTLE_ARMOR;
-}
-
-/**
  * Check if unit is Infantry
  */
 export function isInfantry(unit: { unitType: UnitType }): unit is IInfantry {
@@ -478,17 +453,4 @@ export function isInfantry(unit: { unitType: UnitType }): unit is IInfantry {
  */
 export function isProtoMech(unit: { unitType: UnitType }): unit is IProtoMech {
   return unit.unitType === UnitType.PROTOMECH;
-}
-
-/**
- * Check if unit is any personnel type
- */
-export function isPersonnelUnit(unit: {
-  unitType: UnitType;
-}): unit is IBattleArmor | IInfantry | IProtoMech {
-  return (
-    unit.unitType === UnitType.BATTLE_ARMOR ||
-    unit.unitType === UnitType.INFANTRY ||
-    unit.unitType === UnitType.PROTOMECH
-  );
 }

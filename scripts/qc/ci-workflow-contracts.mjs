@@ -14,16 +14,11 @@
  * - `requiredStaticChecks` — entries of the static check list
  *   (scripts/ci/static-checks.mjs) and the one step that runs the list.
  */
-import { loadBudgets } from '../ci/budget-config.mjs';
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 
 const prShards = [1, 2, 3, 4, 5, 6, 7, 8];
 const prShard = '${{ matrix.shard }}/' + prShards.length;
 const gates = CI_SUITES.find(({ name }) => name === 'gates');
-
-const budgets = loadBudgets(
-  new URL('../../config/ci/budgets.json', import.meta.url),
-);
 
 // Live branch protection requires only the aggregator; it needs every
 // fan-out job, Build Test included (CI-SPEED slice 5).
@@ -176,7 +171,7 @@ export const requiredWorkflowJobContracts = [
     // Detect Changes reports the run's PR as a draft.
     jobIf:
       "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
-    timeoutMinutes: budgets.timeouts.e2e.minutes,
+    timeoutMinutes: 15,
     matrixShards: prShards,
     skipIf:
       "steps.changes.outputs.code != 'true' && steps.changes.outputs.e2e != 'true'",

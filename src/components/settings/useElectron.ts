@@ -5,7 +5,7 @@
  * Returns null when running in web browser (non-Electron) mode.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 
 /**
  * Electron API type definition
@@ -195,35 +195,4 @@ export function isElectron(): boolean {
 export function useElectron(): IElectronAPI | null {
   const api = useMemo(() => getElectronAPI(), []);
   return api;
-}
-
-/**
- * Hook for window operations in Electron
- */
-export function useElectronWindow(): {
-  minimize: () => void;
-  maximize: () => void;
-  close: () => void;
-  isElectron: boolean;
-} {
-  const api = useElectron();
-
-  const minimize = useCallback(() => {
-    api?.minimizeWindow();
-  }, [api]);
-
-  const maximize = useCallback(() => {
-    api?.maximizeWindow();
-  }, [api]);
-
-  const close = useCallback(() => {
-    api?.closeWindow();
-  }, [api]);
-
-  return {
-    minimize,
-    maximize,
-    close,
-    isElectron: api !== null,
-  };
 }

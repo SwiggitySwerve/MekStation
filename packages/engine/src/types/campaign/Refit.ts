@@ -41,16 +41,6 @@ export enum RefitClass {
 }
 
 /**
- * Ordered list of refit classes, cheapest first. Used by `classifyRefit`
- * to express "the least-disruptive covering class".
- */
-export const REFIT_CLASS_ORDER: readonly RefitClass[] = [
-  RefitClass.EquipmentSwap,
-  RefitClass.VariantUpgrade,
-  RefitClass.ChassisConversion,
-];
-
-/**
  * Lifecycle status of a refit order.
  *
  * - `proposed` — created, not yet validated against construction rules
@@ -135,6 +125,9 @@ export interface IRefitOrder {
 
   /** Estimated C-bill cost, fixed at commit time. */
   readonly estimatedCost: number;
+
+  /** C-bills paid when work was ordered. Absent on orders that were free. */
+  readonly price?: number;
 
   /** Estimated tech-hours, fixed at commit time. */
   readonly estimatedHours: number;

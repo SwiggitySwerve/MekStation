@@ -396,20 +396,6 @@ const BIPED_LOCATIONS = [
 ] as const;
 
 /**
- * Quad mech locations for slot extraction
- */
-const QUAD_LOCATIONS = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.FRONT_LEFT_LEG,
-  MechLocation.FRONT_RIGHT_LEG,
-  MechLocation.REAR_LEFT_LEG,
-  MechLocation.REAR_RIGHT_LEG,
-] as const;
-
-/**
  * Slot counts per location for biped mechs
  *
  * @deprecated Use LOCATION_SLOT_COUNTS from CriticalSlotAllocation instead
@@ -418,31 +404,6 @@ export const BIPED_SLOT_COUNTS: Partial<Record<MechLocation, number>> =
   Object.fromEntries(
     BIPED_LOCATIONS.map((loc) => [loc, LOCATION_SLOT_COUNTS[loc]]),
   ) as Partial<Record<MechLocation, number>>;
-
-/**
- * Slot counts per location for quad mechs
- *
- * Note: All leg locations have 6 slots.
- * @deprecated Use LOCATION_SLOT_COUNTS from CriticalSlotAllocation instead
- */
-export const QUAD_SLOT_COUNTS: Partial<Record<MechLocation, number>> =
-  Object.fromEntries(
-    QUAD_LOCATIONS.map((loc) => [loc, LOCATION_SLOT_COUNTS[loc]]),
-  ) as Partial<Record<MechLocation, number>>;
-
-/**
- * Order of locations in MegaMekLab's combined criticals array for quad mechs
- */
-export const QUAD_LOCATION_SLOT_ORDER: readonly MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.FRONT_LEFT_LEG,
-  MechLocation.FRONT_RIGHT_LEG,
-  MechLocation.REAR_LEFT_LEG,
-  MechLocation.REAR_RIGHT_LEG,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.CENTER_TORSO,
-];
 
 /**
  * Padded slot counts - MegaMekLab converter pads all locations to 12 slots

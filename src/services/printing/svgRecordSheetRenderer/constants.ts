@@ -5,10 +5,7 @@
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
-export {
-  LOCATION_TO_PIP_NAME,
-  PIPS_BASE_PATH,
-} from '@/services/assets/bipedPipAssets';
+export { LOCATION_TO_PIP_NAME } from '@/services/assets/bipedPipAssets';
 
 // MegaMek template element IDs
 export const ELEMENT_IDS = {

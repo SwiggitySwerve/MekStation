@@ -87,6 +87,7 @@ export const GATES = [
 // Rules here and below name product source as `src/`, in whichever package it
 // is: matchesAny compares a file by that name.
 const CODE = [
+  /^\.nvmrc$/,
   /^(src|packages|public|desktop|scripts|config)\//,
   /^\.storybook\//,
   /^\.github\/(workflows|actions)\//,
@@ -98,6 +99,7 @@ const CODE = [
 
 // A change here can alter what every check does, so it turns every gate on.
 const GLOBAL = [
+  /^\.nvmrc$/,
   /^package(-lock)?\.json$/,
   /^desktop\/package(-lock)?\.json$/,
   /^tsconfig[^/]*\.json$/,
@@ -145,7 +147,7 @@ const PACKAGING = [
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
-  /^scripts\/ci\/(budget-(artifacts|census|config)\.mjs|zip\.cjs)$/,
+  /^scripts\/ci\/(package-contents\.mjs)$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
 ];

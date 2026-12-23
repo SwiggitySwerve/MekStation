@@ -354,5 +354,3 @@ export function PilotAbilitiesPanel({
     </Card>
   );
 }
-
-export default PilotAbilitiesPanel;

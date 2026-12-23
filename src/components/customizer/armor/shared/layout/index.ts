@@ -16,8 +16,5 @@ export * from './LayoutValidator';
 // React hook
 export * from './useResolvedLayout';
 
-// Components
-export * from './ConnectorOverlay';
-
 // Layouts
 export * from './layouts';

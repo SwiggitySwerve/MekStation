@@ -47,7 +47,7 @@ import type { NameMappingsSource } from './types';
  * output and CI logs can pinpoint the offending field without re-running
  * the parse.
  */
-export class NameMappingsContractParseError extends Error {
+class NameMappingsContractParseError extends Error {
   /** First 5 Zod issues, preserved verbatim for debugging. */
   readonly issues: ReadonlyArray<{
     readonly path: string;

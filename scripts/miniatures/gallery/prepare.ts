@@ -111,8 +111,8 @@ export async function prepareBody(
   return withOutcomes(chosen, outcomes);
 }
 
-/** Both levels of a print. A gun which hovers at the length of a lens, at
- * either level, passes it over at both, and the print is measured again. */
+/** Both levels of a print. A gun which the length of a lens does not suit at
+ * either level passes it over at both, and the print is measured again. */
 async function measureLevels(
   input: Parameters<typeof measureLevel>[0],
   print: Readonly<Record<MountLevel, Parameters<typeof measureLevel>[2]>>,
@@ -122,8 +122,8 @@ async function measureLevels(
     withContext(`${input.asset.id} ${level}`, async () => {
       const passed = { ...input, lensless: Array.from(lensless) };
       const found = await measureLevel(passed, level, print[level], studio);
-      for (const id of found.hovering) {
-        if (lensless.has(id)) throw Error(id + ' hovers without a lens');
+      for (const id of found.unsuited) {
+        if (lensless.has(id)) throw Error(id + ' is unsuited without a lens');
         lensless.add(id);
       }
       return found;

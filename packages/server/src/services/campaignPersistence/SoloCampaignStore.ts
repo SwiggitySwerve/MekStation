@@ -15,11 +15,6 @@ import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import { ensureRuleReceipts } from './CampaignRuleReceipts';
 
-export {
-  readRuleReceipt as readSoloRuleReceipt,
-  saveRuleReceipt as saveSoloRuleReceipt,
-} from './CampaignRuleReceipts';
-
 export type SoloMode = 'snapshot' | 'journal';
 interface IBinding {
   readonly owner_id: string;

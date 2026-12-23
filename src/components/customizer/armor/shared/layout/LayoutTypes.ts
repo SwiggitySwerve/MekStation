@@ -222,26 +222,6 @@ export interface LayoutConstraint {
   id?: string;
 }
 
-/**
- * Edge-to-edge constraint for more precise positioning
- */
-export interface EdgeConstraint {
-  /** Source part */
-  source: MechLocation;
-  /** Which edge of source */
-  sourceEdge: EdgeName;
-  /** Position along source edge (0-1) */
-  sourceAt: number;
-  /** Target part */
-  target: MechLocation;
-  /** Which edge of target */
-  targetEdge: EdgeName;
-  /** Position along target edge (0-1) */
-  targetAt: number;
-  /** Gap between edges (can be negative for overlap) */
-  gap?: number;
-}
-
 // ============================================================================
 // Layout Configuration Types
 // ============================================================================
@@ -301,19 +281,6 @@ export interface ResolvedPosition {
   center: { x: number; y: number };
   /** Applied orientation */
   orientation?: PartOrientation;
-}
-
-/**
- * Get a point at a specific position along an edge
- */
-export function getPointOnEdge(
-  edge: ResolvedEdge,
-  at: number,
-): { x: number; y: number } {
-  return {
-    x: edge.start.x + (edge.end.x - edge.start.x) * at,
-    y: edge.start.y + (edge.end.y - edge.start.y) * at,
-  };
 }
 
 /**

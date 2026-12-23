@@ -126,5 +126,3 @@ export function ProtoMechCustomizer({
     </ProtoMechStoreContext.Provider>
   );
 }
-
-export default ProtoMechCustomizer;

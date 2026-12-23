@@ -20,7 +20,7 @@ import {
   createAndRegisterUnit,
   duplicateUnit,
 } from '@/stores/unitStoreRegistry';
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
+import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import {
   useTabManagerStore,
   UNIT_TEMPLATES,

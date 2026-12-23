@@ -150,5 +150,3 @@ export function PosturePalette({
     </div>
   );
 }
-
-export default PosturePalette;

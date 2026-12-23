@@ -24,7 +24,6 @@ import {
 // Leaf schemas
 // =============================================================================
 
-const cbillSchema = z.number().finite();
 const nonNegativeCbillSchema = z.number().finite().nonnegative();
 
 export const rosterUnitSchema = z.object({
@@ -197,6 +196,3 @@ export const CampaignEventEnvelopeSchema = z.object({
       { message: 'campaign event payload must be an object' },
     ),
 });
-
-// Re-exported so a future campaign-event validator can reuse the leaf.
-export { cbillSchema };

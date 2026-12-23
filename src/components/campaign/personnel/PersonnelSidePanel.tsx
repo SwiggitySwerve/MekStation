@@ -15,6 +15,8 @@
 
 import React, { useState } from 'react';
 
+import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
+
 import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { Button, Card } from '@/components/ui';
@@ -35,6 +37,10 @@ interface PersonnelSidePanelProps {
   isOpen: boolean;
   /** Close handler — called when the close button is clicked */
   onClose: () => void;
+  /** The campaign's price terms for this pilot's upgrades. */
+  campaignTerms?: CampaignSkillTerms;
+  /** Only the owner of a campaign spends its pilots' experience. */
+  readOnlyReason?: string;
 }
 
 // =============================================================================
@@ -45,6 +51,8 @@ export function PersonnelSidePanel({
   pilotId,
   isOpen,
   onClose,
+  campaignTerms,
+  readOnlyReason,
 }: PersonnelSidePanelProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<Tab>('progression');
   const pilot = usePilotById(pilotId);
@@ -53,7 +61,12 @@ export function PersonnelSidePanel({
     return null;
   }
 
+  const renderReadOnly = (): React.ReactElement => (
+    <p className="text-text-theme-secondary p-4 text-sm">{readOnlyReason}</p>
+  );
+
   const renderProgression = (): React.ReactElement => {
+    if (readOnlyReason) return renderReadOnly();
     if (!pilot) {
       return (
         <p className="text-text-theme-secondary p-4 text-sm">
@@ -62,10 +75,13 @@ export function PersonnelSidePanel({
         </p>
       );
     }
-    return <PilotProgressionPanel pilot={pilot} />;
+    return (
+      <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
+    );
   };
 
   const renderAbilities = (): React.ReactElement => {
+    if (readOnlyReason) return renderReadOnly();
     if (!pilot) {
       return (
         <p className="text-text-theme-secondary p-4 text-sm">
@@ -162,5 +178,3 @@ function TabButton({
     </button>
   );
 }
-
-export default PersonnelSidePanel;

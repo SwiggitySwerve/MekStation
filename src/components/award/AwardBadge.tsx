@@ -120,5 +120,3 @@ export function AwardBadge({
     </div>
   );
 }
-
-export default AwardBadge;

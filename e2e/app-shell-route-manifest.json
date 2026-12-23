@@ -156,6 +156,7 @@
         "/gameplay/campaigns/[id]/medical-bay",
         "/gameplay/campaigns/[id]/missions",
         "/gameplay/campaigns/[id]/missions/[missionId]/launch",
+        "/gameplay/campaigns/[id]/options",
         "/gameplay/campaigns/[id]/personnel",
         "/gameplay/campaigns/[id]/prestige-morale",
         "/gameplay/campaigns/[id]/repair-bay",

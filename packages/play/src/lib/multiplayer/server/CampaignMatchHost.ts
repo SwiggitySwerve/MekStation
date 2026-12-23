@@ -101,9 +101,6 @@ import {
  */
 export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
 
-export type { CampaignOutcomeConsequenceResult } from './CampaignMatchHostOutcomeInbox';
-export { CampaignMissionLaunchRefusal } from './CampaignMatchHost.doors';
-
 /** Construction input for a `CampaignMatchHost`. */
 export interface ICampaignMatchHostOptions {
   /** Campaign id this host owns. */

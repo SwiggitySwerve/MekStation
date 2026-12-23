@@ -127,12 +127,7 @@ import {
 
 export { InteractivePhase, selectIsGameCompleted };
 export { selectLocalMatchGraceRemainingMs, selectLocalMatchStatus };
-export type {
-  IAttackPlan,
-  IPlannedMovement,
-  ISelectedUnitProjection,
-  SpectatorMode,
-};
+export type { IPlannedMovement, ISelectedUnitProjection, SpectatorMode };
 
 // =============================================================================
 // Types
@@ -800,14 +795,6 @@ export function useSelectedUnit(): ISelectedUnitProjection | null {
   const id = useGameplayStore((s) => s.ui.selectedUnitId);
   const session = useGameplayStore((s) => s.session);
   return projectSelectedUnit(id, session);
-}
-
-/**
- * Hook form of `selectIsGameCompleted` for components that prefer
- * the named-hook idiom over passing the selector directly.
- */
-export function useIsGameCompleted(): boolean {
-  return useGameplayStore(selectIsGameCompleted);
 }
 
 // ---------------------------------------------------------------------------

@@ -100,7 +100,7 @@ export function NetworkedMovePanel({
  * numbers the commit check produced are shown; a missing allowance or an
  * unpriced turn is said in words.
  */
-export function NetworkedMoveBudget({
+function NetworkedMoveBudget({
   preview,
   facing,
   compact = false,

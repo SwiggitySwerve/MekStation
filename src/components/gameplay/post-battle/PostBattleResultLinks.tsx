@@ -16,7 +16,7 @@ import Link from 'next/link';
 
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 
-export const QUICK_GAME_RESULTS_HREF = '/gameplay/quick';
+const QUICK_GAME_RESULTS_HREF = '/gameplay/quick';
 
 /** Canonical durable replay route for a match id. */
 export function matchReplayHref(matchId: string): string {

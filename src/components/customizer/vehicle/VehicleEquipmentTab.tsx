@@ -302,5 +302,3 @@ function MountedEquipmentRow({
     </div>
   );
 }
-
-export default VehicleEquipmentTab;

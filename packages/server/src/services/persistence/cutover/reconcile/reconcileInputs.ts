@@ -25,7 +25,7 @@ import { block } from './reconcileContext';
 import { ReconcileBlockerCode } from './reconcileTypes';
 
 /** Campaign-store tables this join reads rows from. */
-export const JOINED_TABLES: readonly string[] = [
+const JOINED_TABLES: readonly string[] = [
   'custom_units',
   'unit_versions',
   'campaigns',

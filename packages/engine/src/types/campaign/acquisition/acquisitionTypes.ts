@@ -106,6 +106,9 @@ export interface IAcquisitionRequest {
   /** Whether this is a consumable (ammo, etc.) vs regular part */
   readonly isConsumable: boolean;
 
+  /** C-bills paid when it was ordered. Absent on orders that were free. */
+  readonly price?: number;
+
   /** Current status in acquisition lifecycle */
   readonly status: AcquisitionStatus;
 

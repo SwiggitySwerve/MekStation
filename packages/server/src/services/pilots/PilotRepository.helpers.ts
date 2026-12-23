@@ -201,7 +201,7 @@ export function encodeDesignation(
  * has no designation; tries the JSON-typed shape first and falls back to
  * the legacy `{ kind, value }` migrator so older rows keep loading.
  */
-export function decodeDesignation(
+function decodeDesignation(
   kind: string | null,
   value: string | null,
 ): ISPADesignation | undefined {

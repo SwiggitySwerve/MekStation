@@ -49,7 +49,7 @@ export const REWIND_COMMIT_REASON = 'authorized combat rewind';
  * building the probe. With fog off the probe returns each event before
  * touching state. Remove the refusal and this placeholder becomes a lie.
  */
-export const FOG_DISABLED_STATE = Object.freeze({}) as IGameState;
+const FOG_DISABLED_STATE = Object.freeze({}) as IGameState;
 
 export interface IRewindCommitBody {
   readonly targetRevision: number;
@@ -104,7 +104,7 @@ export function readEffectiveRevision(
   return row?.revision ?? 0;
 }
 
-export function viewerIdsFor(meta: IMatchMeta): readonly string[] {
+function viewerIdsFor(meta: IMatchMeta): readonly string[] {
   return ['gm', ...meta.playerIds.map((playerId) => `player:${playerId}`)];
 }
 

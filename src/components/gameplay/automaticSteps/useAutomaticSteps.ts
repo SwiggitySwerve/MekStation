@@ -56,9 +56,7 @@ interface ISeen {
 
 const NOTHING: IAutomaticSteps = { steps: 0, skipped: [], stoppedBy: [] };
 
-export function useAutomaticSteps(
-  input: IAutomaticStepsInput,
-): IAutomaticSteps {
+function useAutomaticSteps(input: IAutomaticStepsInput): IAutomaticSteps {
   const { sessionId, position, enabled, next, events, hiddenEnemyIds } = input;
   const [run, setRun] = useState<IRun | null>(null);
   const seen = useRef<ISeen | null>(null);

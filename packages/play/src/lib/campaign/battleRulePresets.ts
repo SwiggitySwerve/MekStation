@@ -12,7 +12,7 @@ import {
 import { resolveHouseRules } from '@/utils/gameplay/houseRules';
 
 export const BATTLE_RULE_PRESETS_STORAGE_KEY = 'mekstation.battleRulePresets';
-export const BATTLE_RULE_PRESET_FORMAT_VERSION = 1;
+const BATTLE_RULE_PRESET_FORMAT_VERSION = 1;
 export const BATTLE_RULE_PRESET_NAME_MAX_LENGTH = 60;
 
 export interface IBattleRulePresetStorage {

@@ -17,5 +17,3 @@ export function BattleArmorJumpUMUTab({
     </div>
   );
 }
-
-export default BattleArmorJumpUMUTab;

@@ -13,8 +13,6 @@ import type { IFormattedEventWithGrouping } from './EventLogDisplay.helpers';
 
 import { eventRowSearchText } from './EventLogDisplayRow';
 
-export { eventRowSearchText };
-
 /** The same case-insensitive, literal query drives navigation and marking. */
 const searchNeedle = (query: string) => query.trim().toLowerCase();
 

@@ -278,10 +278,6 @@ export function useIdentitySelector<T>(
   return useIdentityStore(selector);
 }
 
-/** Select if identity is ready for sharing operations */
-export const selectCanShare = (state: IdentityStore): boolean =>
-  state.isUnlocked && state.publicIdentity !== null;
-
 /** Select friend code */
 export const selectFriendCode = (state: IdentityStore): string | null =>
   state.publicIdentity?.friendCode || null;

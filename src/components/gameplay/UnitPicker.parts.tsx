@@ -26,8 +26,6 @@ import {
 export {
   CATALOG_RESULT_LIMIT,
   filterCatalog,
-  toSelection,
-  type ICatalogFilterResult,
   type TonnageFilter,
 } from './UnitPicker.catalog';
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';

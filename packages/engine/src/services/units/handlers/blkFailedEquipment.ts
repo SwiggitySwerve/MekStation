@@ -88,7 +88,7 @@ function getNativeBlkFailedEquipmentSource(
  * Resolve the pinned MegaMek verifier profile for a BLK handler context.
  * Returns `undefined` for non-consumers (`UnitType.INFANTRY`, `TestInfantry.java:176-307`).
  */
-export function resolveBlkHandlerFailedEquipmentProfile(
+function resolveBlkHandlerFailedEquipmentProfile(
   unitType: UnitType,
   isSupportVehicle = false,
 ): FailedEquipmentProfile | undefined {

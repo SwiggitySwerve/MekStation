@@ -41,7 +41,7 @@ export function soloMovementBands(
 }
 
 /** Route previews belong to the active mover, not the inspected token. */
-export function tokensSelectingMover(
+function tokensSelectingMover(
   tokens: readonly IUnitToken[],
   moverId: string | null,
 ): readonly IUnitToken[] {

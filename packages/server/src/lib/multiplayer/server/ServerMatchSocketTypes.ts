@@ -8,8 +8,6 @@
  * → all of the above).
  */
 
-import type { WebSocket as WsWebSocket } from 'ws';
-
 /**
  * Minimal interface the host needs from a connected socket. Lets tests
  * inject a `Set<MockSocket>` without standing up a real WebSocket
@@ -29,7 +27,3 @@ export interface IMatchSocket {
    */
   readonly bufferedAmount?: number;
 }
-
-// Re-export the WebSocket type for the upgrade handler so it doesn't
-// need a direct `ws` import alongside the host.
-export type { WsWebSocket };

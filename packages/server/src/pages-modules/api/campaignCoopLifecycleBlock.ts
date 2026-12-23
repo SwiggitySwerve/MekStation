@@ -1,6 +1,6 @@
 /**
  * Co-op session start on a campaign that holds a contract above the reader
- * level (S1b answer 3): refused with a named reason until S6.
+ * level: refused with a named reason.
  *
  * The campaign sync path carries no version gate, and a host and guest would
  * each fold the contract with the legacy rules. The check reads the STORED
@@ -13,9 +13,8 @@ import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleRead
 import { initializeApiDatabase } from '@/pages-modules/api/routeHelpers';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 
-export const COOP_LIFECYCLE_BLOCKED_CODE = 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED';
-export const COOP_LIFECYCLE_BLOCKED_REASON =
-  'contract-rules-not-supported-in-coop';
+const COOP_LIFECYCLE_BLOCKED_CODE = 'CAMPAIGN_COOP_LIFECYCLE_BLOCKED';
+const COOP_LIFECYCLE_BLOCKED_REASON = 'contract-rules-not-supported-in-coop';
 
 /**
  * True when the start was refused and the response is already sent.

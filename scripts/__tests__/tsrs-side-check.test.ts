@@ -423,15 +423,10 @@ describe('tsrs side-check', () => {
       ),
     ]);
     // The side-check runs as one late step of Simulation Checks and Linux
-    // Pack: a read-only, non-persisted token, blocking, with its own timeout
-    // (placement: scripts/ci/budget-workflow.test.mjs).
+    // Pack: a read-only, non-persisted token, blocking, with its own timeout.
     const job = workflow.jobs['simulation-checks'];
     expect(job['runs-on']).toBe('ubuntu-latest');
-    expect(job.permissions).toEqual({
-      contents: 'read',
-      actions: 'read',
-      'pull-requests': 'read',
-    });
+    expect(job.permissions).toEqual({ contents: 'read' });
     expect(job.steps[0]).toMatchObject({
       name: 'Checkout code',
       uses: 'actions/checkout@v6',
@@ -456,22 +451,9 @@ describe('tsrs side-check', () => {
         "${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}",
       );
     }
-    const reporter = job.steps.find(
-      (step: { run?: string }) =>
-        step.run === 'node scripts/ci/budget-github.mjs',
-    );
-    expect(reporter).toMatchObject({
-      name: 'Prepare source-head graphs and prove advisory reporting read-only',
-      if: "${{ !cancelled() && github.event_name != 'pull_request' }}",
-      'continue-on-error': true,
-      env: { GH_TOKEN: '${{ github.token }}' },
-    });
-    // Only the explicitly named read-only reporter is advisory. Every other
-    // step, the compiler comparison included, blocks this job.
-    for (const step of job.steps) {
-      if (step === reporter) continue;
+    // Every step, the compiler comparison included, blocks this job.
+    for (const step of job.steps)
       expect(step['continue-on-error']).toBeUndefined();
-    }
     const protection = fs.readFileSync(
       path.join(root, '.github/scripts/setup-branch-protection.sh'),
       'utf8',

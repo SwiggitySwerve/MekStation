@@ -1,7 +1,7 @@
 /**
  * Pin for safeParseIssues: every inner parse in generated/*.zod.ts goes
  * through zod core's underscore export `_safeParse` with an issues-only error
- * class. If zod moves, this test fails first: re-verify Z1 before upgrading zod.
+ * class. If zod moves, this test fails first: check the samples below, then move the pin.
  */
 
 import { z } from 'zod';
@@ -10,7 +10,7 @@ import zodPackage from 'zod/package.json';
 import { UnitContract } from '../generated/unit.zod';
 import { safeParseIssues } from '../safeParseIssues';
 
-const REVERIFY = 're-verify Z1 before upgrading zod';
+const REVERIFY = 'check the samples below, then move the pin';
 
 const samples: [string, z.ZodType, unknown][] = [
   ['wrong type', z.object({ a: z.number() }), { a: 'x' }],
@@ -36,7 +36,7 @@ const samples: [string, z.ZodType, unknown][] = [
 describe('safeParseIssues zod pin', () => {
   it('runs on the pinned zod version', () => {
     expect(`zod ${zodPackage.version}: ${REVERIFY}`).toBe(
-      `zod 4.3.6: ${REVERIFY}`,
+      `zod 4.6.7: ${REVERIFY}`,
     );
     expect(`${typeof z.core._safeParse}: ${REVERIFY}`).toBe(
       `function: ${REVERIFY}`,

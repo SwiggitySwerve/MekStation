@@ -15,7 +15,7 @@ import {
   indexReplayTransitions,
   type IndexedReplayEvent,
 } from './ReplaySchemaRegistryIndex';
-export type { IHistoricalEventVersion } from './ReplayPipelineFingerprint';
+
 export type ReplaySchemaRegistrationErrorCode =
   | 'ambiguous-transition'
   | 'conflicting-schema-registration'

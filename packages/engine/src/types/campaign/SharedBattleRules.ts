@@ -41,4 +41,3 @@ export const sharedRulesIntentSchema = z.strictObject({
   intentId: setHouseRulesSchema.shape.commandId,
   payload: setHouseRulesSchema.pick({ expected: true, selection: true }),
 });
-export type SharedRulesIntent = z.infer<typeof sharedRulesIntentSchema>;

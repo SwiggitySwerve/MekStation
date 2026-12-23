@@ -1,31 +1,42 @@
 # Contract lifecycle rules
 
-`ContractLifecycleRules.ts` owns the version axis and persisted lifecycle shape.
-Absent and 1 mean legacy; only supported version 2 enables staged rules. The
-writer remains 1. Never compare numeric lifecycle versions in consumers.
+`ContractLifecycleRules.ts` owns the version axis and the saved lifecycle shape.
+Absent and 1 mean the old rules: the first battle, or the end date, closes the
+contract and pays it. Version 2 is a staged contract. Accepting an offer stamps
+version 2 on it (`newContractRules`), on the server and in the browser. A
+contract signed earlier keeps the old rules. Never compare version numbers in
+consumers; ask `hasContractLifecycleRule`. An unknown newer version is kept as
+it is and no build that does not know it acts on it.
 
-`contractCompletion.ts` owns pure staged readiness, lifetime recommendations,
-installment planning and final settlement. It has no production callers in S1.
-The saved end controls readiness; original termDays controls installment count.
-`contractLengthToDays` owns 30-day contract-month conversion. Scheduled payments
-are floor(base/N) cents for months 1 through N-1 from saved startDate; completion
-keeps the remainder. Existing PaymentTerms and MissionStatus own payout columns.
+## A staged contract
+
+- **Battles** only add a result to the contract, once per match. It stays
+  active, and each battle gets its own encounter and shared match
+  (`contractBattleIds`).
+- **Monthly payments** are floor(base/N) cents for months 1 to N-1 of the
+  original term; the settlement pays the remainder. A contract month is 30 days
+  (`contractLengthToDays`). `advanceContract` pays an installment once: the
+  contract's record and the ledger each prove it. If only the ledger has it, the
+  record catches up. If only the record has it, it is not paid again and the
+  settlement warns.
+- **The end** is the saved end date. A victory scores +2 and a defeat -2. Zero
+  or more is a success, also without any battle. A routed enemy is always a
+  success. `completeContract` settles once and waits for battles that are not
+  yet recorded.
+- **Enemy morale** is checked on the 1st of the month
+  (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
+  whole payment. On garrison work the contract stays and the enemy returns after
+  one to three months with reinforcements.
+
+Solo operations close after one battle and keep the old rules.
+
+Not built: prisoners after a rout, victory-point targets, and ending a contract
+early by choice.
+
+## Money
+
 Financial operations reject cents at or above 2^50: the existing Money owner
 converts through C-bills at every addition, so this conservative boundary keeps
-its rounding error below half a cent. Persisted integer shape validation alone
-does not establish that an amount is safe for that arithmetic.
-
-Settlement subtracts max(record, deterministic-ledger-evidenced credits).
-Ledger/receipt evidence prevents duplicate final payment. A receipt without its
-ledger transaction returns a mismatch. S4 owns installment writes, the four-row
-disagreement reconciliation and visible warnings. S1 never persists results.
-
-At term, complete history scores victory +2, defeat -2, draw/unscored zero;
-nonnegative scores recommend SUCCESS, negative scores FAILED. Unscored entries
-are counted explicitly; incomplete history yields insufficient-history. Early
-termination, victory-point targets and ROUTED rules remain outside S1.
-
-Mission hydration validates known version 2 and preserves original bytes.
-Unknown versions retain their opaque block and return unsupported through the
-owner. Existing processors do not yet consult it: S1b/S2 add reader admission;
-the dark writer is the current production protection.
+its rounding error below half a cent. A valid saved integer does not prove that
+an amount is safe for that arithmetic. The settlement subtracts the larger of
+the recorded and the ledger's credited cents.

@@ -85,7 +85,6 @@ import {
   type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '../intentTranslation';
-import { applyMirrorEvent, createMirrorSession } from '../mirrorSession';
 import { p2pCommandAvailability } from '../p2pCommandGate';
 import { linkPeers } from './linkedDocs.test-helpers';
 
@@ -1358,10 +1357,10 @@ describe('Phase 2 P2P fallback movement authority', () => {
         matchLog: guestLog,
       });
 
-      let guestMirror = createMirrorSession(config, units, sessionOptions);
+      let guestMirror = createGameSession(config, units, sessionOptions);
       const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
         if (event.sequence === 0) return;
-        guestMirror = applyMirrorEvent(guestMirror, event);
+        guestMirror = appendEvent(guestMirror, event);
       });
 
       const outcomes: HostIntentRouterResult[] = [];
@@ -1451,14 +1450,14 @@ describe('Phase 2 P2P fallback movement authority', () => {
         );
 
         // Reconnect replay stream converges byte-identically even out-of-order.
-        let rebuilt = createMirrorSession(config, units, sessionOptions);
+        let rebuilt = createGameSession(config, units, sessionOptions);
         const envelopes = createReplayStreamEnvelopes(
           matchId,
           source.getSession().events.slice(1),
           2,
         );
         applyReplayStreamEvents([...envelopes].reverse(), (event) => {
-          rebuilt = applyMirrorEvent(rebuilt, event);
+          rebuilt = appendEvent(rebuilt, event);
         });
         expect(JSON.stringify(rebuilt.currentState)).toBe(
           JSON.stringify(source.getState()),

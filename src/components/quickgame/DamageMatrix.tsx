@@ -200,5 +200,3 @@ export function DamageMatrix({
     </div>
   );
 }
-
-export default DamageMatrix;

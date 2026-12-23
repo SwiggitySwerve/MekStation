@@ -281,7 +281,7 @@ export const BATTLEMECH_QUAD_LAYOUT: MechLayoutConfig = {
 // All Quad Layouts
 // ============================================================================
 
-export const QUAD_LAYOUTS: MechLayoutConfig[] = [
+const QUAD_LAYOUTS: MechLayoutConfig[] = [
   GEOMETRIC_QUAD_LAYOUT,
   BATTLEMECH_QUAD_LAYOUT,
 ];

@@ -132,5 +132,5 @@ export type CampaignGrantNullCursorBackfill =
   | 'full-stream'
   | 'snapshot-plus-tail';
 
-export type { IDeliveryCursor, IDeliveryEpochBaseline };
+export type { IDeliveryCursor };
 export { DELIVERY_EPOCH_STALE_MESSAGE };

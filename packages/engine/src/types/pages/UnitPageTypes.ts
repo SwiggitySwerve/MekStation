@@ -159,16 +159,6 @@ export interface IPageUnitMetadata {
 }
 
 /**
- * Filter state for unit list pages
- */
-export interface IUnitFilterState {
-  search: string;
-  techBase: string;
-  weightClass: string;
-  era: string;
-}
-
-/**
  * Type guard to check if armor value is front/rear object
  */
 export function isArmorFrontRear(value: unknown): value is IArmorFrontRear {

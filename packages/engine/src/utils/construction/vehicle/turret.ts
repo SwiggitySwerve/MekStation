@@ -421,20 +421,6 @@ export function validateTurretEligibility(
 }
 
 /**
- * Return the list of turret options that are valid for a given motion type and tonnage.
- * Useful for filtering dropdowns in the UI.
- */
-export function getEligibleTurretTypes(
-  motionType: GroundMotionType,
-  tonnage: number,
-): TurretType[] {
-  return Object.values(TurretType).filter((t) => {
-    const result = validateTurretEligibility(t, motionType, tonnage);
-    return result.isEligible;
-  });
-}
-
-/**
  * Validate the 10% turret weight rule for a turret configuration.
  *
  * @param turretType - Type of turret

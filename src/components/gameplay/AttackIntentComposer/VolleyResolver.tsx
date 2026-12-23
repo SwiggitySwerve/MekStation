@@ -216,5 +216,3 @@ function CommitSummary({
     </p>
   );
 }
-
-export default VolleyResolver;

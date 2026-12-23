@@ -17,9 +17,7 @@ const REVIEW_ONLY: ReadonlySet<SqliteHistoryIssueCode> = new Set([
   SqliteHistoryIssueCode.RewoundBranchUnverified,
 ]);
 
-export function severityOf(
-  code: SqliteHistoryIssueCode,
-): SqliteHistorySeverity {
+function severityOf(code: SqliteHistoryIssueCode): SqliteHistorySeverity {
   return REVIEW_ONLY.has(code)
     ? SqliteHistorySeverity.Review
     : SqliteHistorySeverity.Blocking;

@@ -21,13 +21,7 @@ import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { measureCombatVehicleWeight } from './combatVehicleWeightMeasure';
 
-export {
-  type CombatVehicleWeightFailureKind,
-  type CombatVehicleWeightInput,
-  type CombatVehicleWeightMeasurement,
-  measureCombatVehicleWeight,
-  resolveNativeVehicleMounts,
-} from './combatVehicleWeightMeasure';
+export { resolveNativeVehicleMounts } from './combatVehicleWeightMeasure';
 
 type NativeTankWeightUnit = Pick<
   IVehicle,
@@ -222,13 +216,4 @@ function withNativeVehicleWeight<
     totalWeight: assessment.allocated,
     remainingTonnage: assessment.remaining,
   };
-}
-
-/**
- * The number-only legacy handler API cannot represent construction completeness.
- */
-export function rejectIncompleteCombatVehicleWeight(): never {
-  throw new Error(
-    'Combat vehicle handler weight is incomplete: resolved equipment masses and complete construction terms are unavailable',
-  );
 }

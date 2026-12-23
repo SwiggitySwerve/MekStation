@@ -72,7 +72,7 @@ export interface InfantryBindings {
 }
 
 /** What a damage slot prints when the damage per trooper is unknown. */
-export const UNKNOWN_DAMAGE_TEXT = '-';
+const UNKNOWN_DAMAGE_TEXT = '-';
 
 /** What a sheet prints when platoon transport weight is unavailable. */
 export const TRANSPORT_WEIGHT_UNAVAILABLE_TEXT = 'unavailable';

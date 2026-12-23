@@ -121,49 +121,6 @@ export interface IAgingMilestone {
 // Special Ability (SPA)
 // =============================================================================
 
-/**
- * Represents a special ability that a person can acquire.
- *
- * SPAs can be:
- * - Positive abilities (Fast Learner, Toughness, etc.)
- * - Flaws (Slow Learner, Glass Jaw, Gremlins)
- * - Origin-only (only available at character creation)
- * - Purchasable with XP
- *
- * @example
- * const spa: ISpecialAbility = {
- *   id: 'fast_learner',
- *   name: 'Fast Learner',
- *   description: '-20% XP cost for skill improvement',
- *   xpCost: 30,
- *   isFlaw: false,
- *   isOriginOnly: false,
- *   prerequisites: []
- * };
- */
-export interface ISpecialAbility {
-  /** Unique identifier for this ability */
-  readonly id: string;
-
-  /** Display name */
-  readonly name: string;
-
-  /** Description of the ability's effects */
-  readonly description: string;
-
-  /** XP cost to purchase directly (negative for flaws that grant XP) */
-  readonly xpCost: number;
-
-  /** Whether this is a flaw (negative ability) */
-  readonly isFlaw: boolean;
-
-  /** Whether this ability is only available at character creation */
-  readonly isOriginOnly: boolean;
-
-  /** Optional list of prerequisite skill IDs required to acquire this ability */
-  readonly prerequisites?: readonly string[];
-}
-
 // =============================================================================
 // Person Traits
 // =============================================================================

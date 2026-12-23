@@ -83,7 +83,7 @@ const HOTKEY_HELP_SELECTOR = `[role="dialog"][aria-labelledby="${HOTKEY_HELP_TIT
 const INTERACTION_MODAL_SELECTOR = `[role="dialog"][aria-modal="true"]:not([aria-labelledby="${HOTKEY_HELP_TITLE_ID}"]), [role="alertdialog"][aria-modal="true"], dialog[open][aria-modal="true"]`;
 
 /** True while the shortcuts help dialog is rendered. */
-export function isHotkeyHelpOpen(): boolean {
+function isHotkeyHelpOpen(): boolean {
   return document.querySelector(HOTKEY_HELP_SELECTOR) !== null;
 }
 

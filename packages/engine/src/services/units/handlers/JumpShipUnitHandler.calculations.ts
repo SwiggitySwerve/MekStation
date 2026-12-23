@@ -37,14 +37,3 @@ export function validateJumpShip(unit: IJumpShip): {
 
   return { errors, warnings, infos };
 }
-
-export function calculateJumpShipBV(unit: IJumpShip): number {
-  let bv = 0;
-
-  bv += unit.totalArmorPoints * 2;
-  bv += unit.structuralIntegrity * 30;
-  bv += unit.kfDrive.rating * 100;
-  bv += unit.dockingCollars * 50;
-
-  return Math.round(bv);
-}

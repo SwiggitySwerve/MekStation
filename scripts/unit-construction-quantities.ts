@@ -706,7 +706,7 @@ function captureBlkQuantities(
     stage = 'blk-handler-parser';
     const unit = handler.parse(document);
     if (!unit.success) throw new Error(JSON.stringify(unit.error));
-    const local = unit.data.unit as unknown as {
+    const local = unit.data.unit as {
       tonnage?: unknown;
       totalArmorPoints?: unknown;
     };

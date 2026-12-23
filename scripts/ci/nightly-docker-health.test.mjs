@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { parse } from 'yaml';
 
 import { SERVER_RUNTIME_BUNDLES } from '../../packages/play/src/lib/server/serverRuntimeBundles.js';
-import { inducedWorkflowCensus } from './budget-workflow.mjs';
+import { inducedWorkflowCensus } from './workflow-graph.mjs';
 
 const workflowFile = '.github/workflows/nightly-validation.yml';
 const script = path.resolve('scripts/ci/nightly-docker-health.sh');
@@ -310,4 +310,13 @@ test('the uncompressed size falls back to VirtualSize, then null; an unreadable 
   assert.equal(failed.report.imageBytes, null);
   assert.equal(failed.report.imageBytesUncompressed, null);
   assert.equal(failed.report.imageStore, 'unknown');
+});
+
+test('the Docker images use the Node version of .nvmrc', () => {
+  const version = fs.readFileSync('.nvmrc', 'utf8').trim();
+  for (const file of ['Dockerfile', 'Dockerfile.dev'])
+    for (const [, image] of fs
+      .readFileSync(file, 'utf8')
+      .matchAll(/^FROM (node:\S+)/gm))
+      assert.equal(image, `node:${version}-alpine`, file);
 });

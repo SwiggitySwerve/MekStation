@@ -230,5 +230,3 @@ function MountedEquipmentRow({
     </div>
   );
 }
-
-export default AerospaceEquipmentTab;

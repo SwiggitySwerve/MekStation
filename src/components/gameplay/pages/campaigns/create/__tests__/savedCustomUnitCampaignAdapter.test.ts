@@ -1,6 +1,6 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { validateSavedBattleMechIndex } from '../savedCustomUnitCampaignAdapter';
+import { validateSavedBattleMechIndex } from '../../../../../../../packages/engine/src/services/units/savedDesignIndex';
 
 const valid = {
   id: 'custom-whm-6r-saved',

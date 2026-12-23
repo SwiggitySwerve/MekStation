@@ -220,5 +220,3 @@ export function CritHitOverlay({
     </g>
   );
 }
-
-export default CritHitOverlay;

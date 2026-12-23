@@ -74,22 +74,6 @@ export function createEmptyProtoMechArmorAllocation(): IProtoMechArmorAllocation
   };
 }
 
-/**
- * Calculate total ProtoMech armor
- */
-export function getTotalProtoMechArmor(
-  allocation: IProtoMechArmorAllocation,
-): number {
-  return (
-    (allocation[ProtoMechLocation.HEAD] || 0) +
-    (allocation[ProtoMechLocation.TORSO] || 0) +
-    (allocation[ProtoMechLocation.LEFT_ARM] || 0) +
-    (allocation[ProtoMechLocation.RIGHT_ARM] || 0) +
-    (allocation[ProtoMechLocation.LEGS] || 0) +
-    (allocation[ProtoMechLocation.MAIN_GUN] || 0)
-  );
-}
-
 // =============================================================================
 // ProtoMech Mounted Equipment
 // =============================================================================

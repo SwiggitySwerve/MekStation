@@ -20,9 +20,13 @@ use its predicates instead of repeating status classifications.
   recorded no parts keeps all damage and tickets.
 - Orders from before designs were recorded cannot be finished without guessing
   weapons and armor placement. The day step cancels them with a warning.
-- Orders record no payments or parts reservations. Cancellation cannot
-  refund an estimate or invent inventory. Future purchasing/reservation
-  work must use existing finance and inventory owners.
+- Work is paid for when it is ordered, in the same campaign change, at the
+  order's estimate under the campaign's price options
+  ([prices](../repair/supplyPrice.ts), [payment](../repair/orderPayment.ts)).
+  An order the campaign cannot pay for is refused before its design is saved.
+  The order keeps what was paid (`price`); an older order has none.
+  Cancelling before any hour of work returns it. Afterwards nothing comes
+  back, as in MekHQ. Orders reserve no parts.
 - Old saves may contain duplicate open orders. Reads and serialization
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation

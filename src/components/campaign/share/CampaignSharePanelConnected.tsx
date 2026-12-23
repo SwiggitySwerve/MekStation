@@ -160,5 +160,3 @@ export function CampaignSharePanelConnected(
     />
   );
 }
-
-export default CampaignSharePanelConnected;

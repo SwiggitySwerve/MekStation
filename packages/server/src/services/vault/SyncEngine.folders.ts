@@ -17,7 +17,7 @@ import type {
  * Check whether a change belongs to an item that lives in a given folder.
  * Folder membership is encoded in the change's JSON data payload.
  */
-export function isChangeForFolderItem(
+function isChangeForFolderItem(
   change: IChangeLogEntry,
   folderId: string,
 ): boolean {

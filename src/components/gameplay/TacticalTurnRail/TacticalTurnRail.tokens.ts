@@ -13,7 +13,7 @@ import type { UnitRailStatus } from './TacticalTurnRail.types';
 export type ForceTone = 'allied' | 'opposing' | 'unassigned';
 
 export const RAIL_SURFACE_CLASS = 'bg-tactical-surface text-tactical-text';
-export const RAIL_RAISED_CLASS = 'bg-tactical-surface-raised';
+
 export const RAIL_HAIRLINE_CLASS = 'border-tactical-border';
 
 /** Primary action accent (phase advance only). */

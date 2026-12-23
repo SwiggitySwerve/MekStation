@@ -770,6 +770,10 @@
       "reason": "Nightly coverage of campaign management (no day advance); outside the approved shared-flow selections."
     },
     {
+      "spec": "e2e/playtest-subsystem-options.spec.ts",
+      "reason": "Nightly coverage of campaign management (no day advance); outside the approved shared-flow selections."
+    },
+    {
       "spec": "e2e/playtest-subsystem-xp-purchase.spec.ts",
       "reason": "Nightly coverage of campaign management (no day advance); outside the approved shared-flow selections."
     },

@@ -84,7 +84,7 @@ function isFacing(value: number): value is Facing {
   );
 }
 
-export function terrainCliffExitDirectionsForFeatures(
+function terrainCliffExitDirectionsForFeatures(
   features: readonly TerrainFeature[],
 ): readonly Facing[] {
   const directions = new Set<Facing>();
@@ -115,7 +115,7 @@ export function terrainCliffExitLabelsAttributeForFeatures(
     : undefined;
 }
 
-export function terrainCliffExitDetailLabelForFeatures(
+function terrainCliffExitDetailLabelForFeatures(
   features: readonly TerrainFeature[],
 ): string | undefined {
   const directions = terrainCliffExitDirectionsForFeatures(features);

@@ -5,6 +5,7 @@
  * Work that cannot be verified against a recorded maximum, or that would
  * restore more than is missing, is blocked rather than charged.
  */
+import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -16,16 +17,12 @@ import { partIdFor } from '@/lib/campaign/partIdentity';
 import { countParts } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
-import {
-  equipmentPriceMultiplier,
-  type IDesignTechnology,
-} from '@/lib/finances/equipmentPrice';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
-import { SOLO_SUPPLY_RATES } from './soloWorkshopRates';
 import {
   duplicateTicketIds,
   unitTargets,
@@ -208,8 +205,6 @@ function stockFor(
     }
   }
   const onHand = new Map(countParts(campaign.partsInventory));
-  const { payForRepairs, payForAmmunition, acquisitionCostMultiplier } =
-    campaign.options;
   return [...needed].map(([partId, { kind, quantity }]) => {
     const stocked = partIdFor(partId);
     const available = onHand.get(stocked) ?? 0;
@@ -217,15 +212,7 @@ function stockFor(
     // Two ticket names can mean one part; its stock is used once.
     onHand.set(stocked, available - use);
     const buy = quantity - use;
-    const pays = kind === 'ammo' ? payForAmmunition : payForRepairs;
-    const cost = pays
-      ? Math.round(
-          buy *
-            SOLO_SUPPLY_RATES[kind] *
-            acquisitionCostMultiplier *
-            equipmentPriceMultiplier(campaign.options, partId, design),
-        )
-      : 0;
+    const cost = supplyPrice(campaign.options, kind, partId, buy, design);
     return { partId, available, use, buy, cost };
   });
 }

@@ -13,6 +13,8 @@ import { createMocks, type RequestMethod } from 'node-mocks-http';
 import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
+import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
+import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -78,9 +80,18 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
   if (request.path === '/api/pilots') {
     return callPilotHandler(pilotsHandler, request.method, {}, request.body);
   }
-  const id = /^\/api\/pilots\/([^/]+)$/.exec(request.path)?.[1] ?? '';
+  if (request.path === '/api/pilots/campaign-roster') {
+    return callPilotHandler(
+      campaignRosterHandler,
+      request.method,
+      {},
+      request.body,
+    );
+  }
+  const [, id = '', upgrade] =
+    /^\/api\/pilots\/([^/]+)(\/improve-gunnery)?$/.exec(request.path) ?? [];
   return callPilotHandler(
-    pilotByIdHandler,
+    upgrade ? improveGunneryHandler : pilotByIdHandler,
     request.method,
     { id },
     request.body,

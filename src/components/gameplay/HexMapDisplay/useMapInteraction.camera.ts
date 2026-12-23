@@ -104,19 +104,6 @@ export function cameraViewBox({ pan, viewBox, zoom }: CameraState): ViewBox {
   return { x, y, width, height };
 }
 
-/** Convert a world point using the same view box as the board SVG. */
-export function worldToScreen(
-  world: CameraPoint,
-  camera: CameraState,
-  viewportSize: { width: number; height: number },
-): { x: number; y: number } {
-  const box = cameraViewBox(camera);
-  return {
-    x: ((world.x - box.x) / box.width) * viewportSize.width,
-    y: ((world.y - box.y) / box.height) * viewportSize.height,
-  };
-}
-
 export function transformedViewBoxForCamera(camera: CameraState): string {
   return formatViewBox(cameraViewBox(camera));
 }

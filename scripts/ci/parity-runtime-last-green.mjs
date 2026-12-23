@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { githubApi, paginate } from './ci-report-github.mjs';
+import { githubApi, paginate } from './github-api.mjs';
 import {
   DEFAULT_FAMILY,
   parityRuntimeNames,

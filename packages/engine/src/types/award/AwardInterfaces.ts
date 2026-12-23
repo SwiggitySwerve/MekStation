@@ -220,24 +220,6 @@ export interface IPilotStats {
 // =============================================================================
 
 /**
- * Award notification for UI display.
- */
-export interface IAwardNotification {
-  /** Unique notification ID */
-  readonly id: string;
-  /** The award that was earned */
-  readonly award: IAward;
-  /** Pilot who earned it */
-  readonly pilotId: string;
-  /** Pilot name for display */
-  readonly pilotName: string;
-  /** When notification was created */
-  readonly createdAt: string;
-  /** Whether notification has been dismissed */
-  dismissed: boolean;
-}
-
-/**
  * Result of checking award criteria.
  */
 export interface IAwardCheckResult {

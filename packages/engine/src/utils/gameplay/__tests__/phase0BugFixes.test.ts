@@ -6,10 +6,6 @@
  */
 
 import { MovementType, type CombatLocationValues } from '@/types/gameplay';
-import {
-  CRITICAL_HIT_EFFECTS,
-  CriticalComponentType,
-} from '@/types/validation/CriticalHitSystem';
 
 import {
   CLUSTER_HIT_TABLE,
@@ -200,20 +196,6 @@ describe('Fix 0.4: Consciousness check uses >= comparison', () => {
     ) {
       expect(result.conscious).toBe(true);
     }
-  });
-});
-
-// =============================================================================
-// 0.8 — Life support hitsToDestroy = 2
-// =============================================================================
-
-describe('Fix 0.8: Life support requires 2 hits to destroy', () => {
-  it('life support hitsToDestroy is 2', () => {
-    const ls = CRITICAL_HIT_EFFECTS.find(
-      (e) => e.componentType === CriticalComponentType.LIFE_SUPPORT,
-    );
-    expect(ls).toBeDefined();
-    expect(ls!.hitsToDestroy).toBe(2);
   });
 });
 

@@ -23,13 +23,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import {
-  TacticalSettingsPersistedSchema,
-  type TacticalSettingsPersisted,
-} from '@/stores/utils/persistedStoreSchemas';
+import { TacticalSettingsPersistedSchema } from '@/stores/utils/persistedStoreSchemas';
 import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
-
-export type { TacticalSettingsPersisted };
 
 // =============================================================================
 // Setting value types

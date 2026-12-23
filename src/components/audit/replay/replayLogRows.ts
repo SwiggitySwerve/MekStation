@@ -300,8 +300,8 @@ function isRetold(events: readonly IGameEvent[], index: number): boolean {
       repeatsShot(hit, previous)
     );
   }
-  const now = event.payload as unknown as Record<string, unknown> | null;
-  const before = previous.payload as unknown as Record<string, unknown> | null;
+  const now = event.payload as Record<string, unknown> | null;
+  const before = previous.payload as Record<string, unknown> | null;
   if (!now || !before || now.unitId !== before.unitId) return false;
   if (event.type === GameEventType.ComponentDestroyed)
     return (

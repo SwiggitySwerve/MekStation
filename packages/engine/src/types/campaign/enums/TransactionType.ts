@@ -58,37 +58,6 @@ export enum TransactionType {
 }
 
 /**
- * Array of all valid TransactionType values for iteration
- */
-export const ALL_TRANSACTION_TYPES: readonly TransactionType[] = Object.freeze([
-  TransactionType.Income,
-  TransactionType.Expense,
-  TransactionType.Repair,
-  TransactionType.Maintenance,
-  TransactionType.Salvage,
-  TransactionType.Miscellaneous,
-  TransactionType.Salary,
-  TransactionType.ContractPayment,
-  TransactionType.LoanPayment,
-  TransactionType.LoanDisbursement,
-  TransactionType.Tax,
-  TransactionType.Overhead,
-  TransactionType.FoodAndHousing,
-  TransactionType.UnitPurchase,
-  TransactionType.PartPurchase,
-  TransactionType.TurnoverPayout,
-]);
-
-/**
- * Check if a value is a valid TransactionType
- */
-export function isValidTransactionType(
-  value: unknown,
-): value is TransactionType {
-  return Object.values(TransactionType).includes(value as TransactionType);
-}
-
-/**
  * Display name for TransactionType
  */
 export function displayTransactionType(type: TransactionType): string {

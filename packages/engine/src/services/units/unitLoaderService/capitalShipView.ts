@@ -174,7 +174,7 @@ function capitalBV(definition: IUnitContract): CapitalShipBV {
   let result;
   try {
     result = calculateBattleValueForUnit(
-      contractUnitToBVUnit(definition as unknown as IContractBVSource),
+      contractUnitToBVUnit(definition as IContractBVSource),
     );
   } catch (error) {
     return {
@@ -210,7 +210,7 @@ export function mapCapitalDefinitionToView(
   id: string,
   sourceDefinition?: IUnitDefinitionReference,
 ): ICapitalShipView {
-  const raw = definition as unknown as Record<string, unknown>;
+  const raw = definition as Record<string, unknown>;
   const movement = (raw.movement ?? {}) as Record<string, unknown>;
   const armor = (raw.armor ?? {}) as {
     type?: string;

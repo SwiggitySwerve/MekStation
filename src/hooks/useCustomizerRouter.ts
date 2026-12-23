@@ -391,16 +391,3 @@ export function buildCustomizerUrl(
 export function buildCustomizerIndexUrl(query?: CustomizerRouteQuery): string {
   return appendQuery('/customizer', query);
 }
-
-/**
- * Build a shareable URL for the current origin
- */
-export function buildShareableUrl(
-  unitId: string,
-  tabId?: CustomizerTabId,
-): string {
-  if (typeof window === 'undefined') {
-    return buildCustomizerUrl(unitId, tabId);
-  }
-  return `${window.location.origin}${buildCustomizerUrl(unitId, tabId)}`;
-}

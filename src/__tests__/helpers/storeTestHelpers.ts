@@ -13,7 +13,7 @@ import {
   CreateUnitOptions,
   createDefaultUnitState,
 } from '@/stores/unitState';
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
+import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';

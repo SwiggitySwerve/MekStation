@@ -34,21 +34,10 @@ import {
 import {
   applyWoundLogic,
   healWoundsLogic,
-  improveGunneryLogic,
-  improvePilotingLogic,
+  improveSkillLogic,
   purchaseSPALogic,
   removeSPALogic,
 } from './usePilotStore.skills';
-
-export type {
-  CreatePilotResponse,
-  DeletePilotResponse,
-  ListPilotsResponse,
-  PilotStore,
-  PilotStoreActions,
-  PilotStoreState,
-  UpdatePilotResponse,
-} from './usePilotStore.types';
 
 // =============================================================================
 // Store Implementation
@@ -96,8 +85,10 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
   // -------------------------------------------------------------------------
   // Skill / wound / ability mutations (delegated to usePilotStore.skills)
   // -------------------------------------------------------------------------
-  improveGunnery: (pilotId) => improveGunneryLogic(pilotId, set, get),
-  improvePiloting: (pilotId) => improvePilotingLogic(pilotId, set, get),
+  improveGunnery: (pilotId, terms) =>
+    improveSkillLogic('gunnery', pilotId, terms, set, get),
+  improvePiloting: (pilotId, terms) =>
+    improveSkillLogic('piloting', pilotId, terms, set, get),
   applyWound: (pilotId) => applyWoundLogic(pilotId, set, get),
   healWounds: (pilotId) => healWoundsLogic(pilotId, set, get),
   purchaseSPA: (pilotId, spaId, options) =>

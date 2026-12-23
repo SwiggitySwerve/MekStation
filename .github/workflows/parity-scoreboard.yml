@@ -19,9 +19,8 @@ on:
       - 'scripts/*.ts'
       - 'scripts/*.json'
       - 'scripts/ci/parity-scoreboard*'
-      - 'scripts/ci/ci-report-github.mjs'
+      - 'scripts/ci/github-api.mjs'
       - 'scripts/ci/import-closure.cjs'
-      - 'scripts/ci/markdown.mjs'
       - 'scripts/java-reference/**'
       - 'scripts/lib/package-roots.cjs'
       - 'scripts/unit-conversion/**'
@@ -89,7 +88,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version-file: scoreboard-tools/.nvmrc
           cache: npm
           cache-dependency-path: census-target/package-lock.json
 

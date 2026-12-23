@@ -31,6 +31,7 @@ import {
   canReturnToDuty,
   hasLeftoverWounds,
   isRosterPilotRecovering,
+  recoveryDaysOn,
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
@@ -66,6 +67,7 @@ interface IEntryHealingContext {
   readonly pilotsByPilotId: ReadonlyMap<string, IPilot>;
   readonly system: MedicalSystem;
   readonly campaign: ICampaign;
+  readonly date: Date;
   readonly random: () => number;
 }
 
@@ -86,7 +88,7 @@ function processEntryHealing(context: IEntryHealingContext): {
   newRecoveryTime: number;
   returnedToActive: boolean;
 } {
-  const { entry, allEntries, pilotsByPilotId, system, campaign, random } =
+  const { entry, allEntries, pilotsByPilotId, system, campaign, date, random } =
     context;
   const injuries: readonly IInjury[] = entry.injuries ?? [];
   const healedInjuryIds: string[] = [];
@@ -133,7 +135,10 @@ function processEntryHealing(context: IEntryHealingContext): {
   }
 
   // Decrement recovery time (the per-entry recovery counter)
-  const newRecoveryTime = Math.max(0, (entry.recoveryTime ?? 0) - 1);
+  const newRecoveryTime = Math.max(
+    0,
+    (entry.recoveryTime ?? 0) - recoveryDaysOn(campaign.options, date),
+  );
 
   // Return to active if all healable injuries cleared and recovery complete
   const returnedToActive = canReturnToDuty(updatedInjuries, newRecoveryTime);
@@ -193,6 +198,7 @@ export function createHealingProcessor(
           pilotsByPilotId,
           system,
           campaign,
+          date,
           random,
         });
 

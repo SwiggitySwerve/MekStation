@@ -367,5 +367,3 @@ export function GuestProposalSurface({
     </section>
   );
 }
-
-export default GuestProposalSurface;

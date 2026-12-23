@@ -22,7 +22,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 
-import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
+import type { IUnitToken } from '@/types/gameplay';
 
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
@@ -268,6 +268,3 @@ export function Minimap({
     </div>
   );
 }
-
-export { worldBoundsForRadius } from './minimapGeometry';
-export type { IHexCoordinate };

@@ -30,9 +30,6 @@ import {
   type SimpleRulesOrdinal,
 } from '@/utils/construction/unitTechnology';
 
-export type { CompoundTechLevel, IUnitTechnologyIdentity, SimpleRulesOrdinal };
-export { UnitTechnologyDecodeError };
-
 export type BlkUnitSourceTechnologyInput = Pick<
   IBaseUnit,
   | 'techBase'

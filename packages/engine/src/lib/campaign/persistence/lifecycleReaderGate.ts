@@ -26,7 +26,7 @@ export type LifecycleGateSource = 'stored' | 'incoming';
 export const LIFECYCLE_UNSUPPORTED_CODE =
   'CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED';
 export const LIFECYCLE_UNREADABLE_CODE = 'CAMPAIGN_LIFECYCLE_RULES_UNREADABLE';
-export const LIFECYCLE_UNREADABLE_DIAGNOSTIC = 'unreadable-contract-version';
+const LIFECYCLE_UNREADABLE_DIAGNOSTIC = 'unreadable-contract-version';
 
 export type LifecycleGateVerdict =
   | { readonly kind: 'allow' }

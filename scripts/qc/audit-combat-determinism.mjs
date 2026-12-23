@@ -14,6 +14,10 @@ const ALLOWLIST = [
 const SEARCH_PATHS = [
   ...inEveryRoot('src/utils/gameplay/**'),
   ...inEveryRoot('src/simulation/**'),
+  'packages/engine/src/engine/**',
+  'packages/server/src/lib/multiplayer/**',
+  // Tests here make random match ids.
+  ':(exclude)packages/server/src/lib/multiplayer/**/__tests__/**',
   ...ALLOWLIST.flatMap(inEveryRoot).map((file) => `:(exclude)${file}`),
 ];
 
@@ -70,10 +74,10 @@ function runAudit({ gitBin }) {
   if (matches.length > 0) {
     console.error(matches.join('\n'));
     console.error(
-      '\nERROR: Math.random() found in src/utils/gameplay/ or src/simulation/ outside the defaultD6Roller seam.',
+      '\nERROR: Math.random() found in battle code outside the defaultD6Roller seam.',
     );
     console.error(
-      'Inject a D6Roller (use SeededD6Roller in tests) or add an explicit allowlist entry to .github/workflows/pr-checks.yml if this is non-dice entropy.',
+      'Inject a D6Roller (use SeededD6Roller in tests) or add the file to ALLOWLIST in scripts/qc/audit-combat-determinism.mjs if this is non-dice entropy.',
     );
     return 1;
   }

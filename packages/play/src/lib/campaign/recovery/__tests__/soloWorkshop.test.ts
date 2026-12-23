@@ -16,8 +16,8 @@ import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
 
+import { SUPPLY_RATES } from '../../repair/supplyPrice';
 import { soloWorkshopOrders } from '../soloWorkshop';
-import { SOLO_SUPPLY_RATES } from '../soloWorkshopRates';
 
 const DATE = new Date('3025-03-01T00:00:00.000Z');
 
@@ -259,7 +259,7 @@ describe('soloWorkshopOrders', () => {
   });
 
   it('keeps the rates in one Solo owner', () => {
-    expect(SOLO_SUPPLY_RATES).toEqual({
+    expect(SUPPLY_RATES).toEqual({
       armor: 625,
       structure: 1250,
       ammo: 100,

@@ -193,5 +193,3 @@ export function ResponsiveLoadoutTray({
     </>
   );
 }
-
-export default ResponsiveLoadoutTray;

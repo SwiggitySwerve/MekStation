@@ -81,5 +81,3 @@ export function GenerateScenarioModal({
     </ModalOverlay>
   );
 }
-
-export default GenerateScenarioModal;

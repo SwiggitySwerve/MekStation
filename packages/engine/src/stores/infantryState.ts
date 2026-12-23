@@ -550,5 +550,4 @@ export {
   buildInfantryMotionTypePatch,
   buildInfantryMotivePatch,
   buildInfantrySpecializationPatch,
-  getArmorKitDivisor,
 } from './infantryStatePatches';

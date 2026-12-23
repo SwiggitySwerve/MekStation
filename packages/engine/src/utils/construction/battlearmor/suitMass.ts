@@ -33,7 +33,7 @@ import {
   type BattleArmorWeightClassLabel,
 } from './weightClass';
 
-export { battleArmorPatchAffectsSuitMass, type BattleArmorSuitMassStateInput };
+export { battleArmorPatchAffectsSuitMass };
 
 export interface BattleArmorSuitMassReport {
   /** True only when every structure, armor, turret, and equipment term resolved cleanly. */

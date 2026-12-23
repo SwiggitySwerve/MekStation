@@ -47,7 +47,7 @@ export interface ContactDeleteConfirmProps {
   onCancelDelete: () => void;
 }
 
-export function ContactDeleteConfirm({
+function ContactDeleteConfirm({
   isProcessing,
   onConfirmDelete,
   onCancelDelete,

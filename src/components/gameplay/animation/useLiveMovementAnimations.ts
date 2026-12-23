@@ -55,7 +55,7 @@ function visibilityByUnit(tokens: readonly IUnitToken[]): Map<string, boolean> {
   );
 }
 
-export function liveMovementAnimationId(eventId: string): string {
+function liveMovementAnimationId(eventId: string): string {
   // Same id the store's commit path uses, so a player commit is never queued twice.
   return `movement-${eventId}`;
 }

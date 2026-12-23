@@ -14,9 +14,6 @@ import {
 export type {
   IEncounterHistoryProps,
   IBattle,
-  IForce,
-  IDamageMatrix,
-  IKeyMoment,
   IBattleEvent,
 } from './encounter-history';
 
@@ -142,5 +139,3 @@ export const EncounterHistory: React.FC<IEncounterHistoryProps> = ({
     </div>
   );
 };
-
-export default EncounterHistory;

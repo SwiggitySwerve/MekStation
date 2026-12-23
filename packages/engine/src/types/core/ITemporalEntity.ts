@@ -36,18 +36,6 @@ export interface ITemporalEntity {
 }
 
 /**
- * Type guard to check if an object implements ITemporalEntity
- */
-export function isTemporalEntity(obj: unknown): obj is ITemporalEntity {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    typeof (obj as ITemporalEntity).introductionYear === 'number' &&
-    typeof (obj as ITemporalEntity).era === 'string'
-  );
-}
-
-/**
  * Checks if an entity is available in a given year.
  * @param entity - The temporal entity to check
  * @param year - The year to check availability for

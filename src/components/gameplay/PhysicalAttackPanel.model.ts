@@ -142,7 +142,7 @@ export function findPhysicalAttackTargetState(
  * Stand-in weight when the engine has no entry, matching the engine's own
  * attacker default (`buildEnginePhysicalContext`) and the commit store's.
  */
-export const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
+const PHYSICAL_ATTACK_STAND_IN_TONNAGE = 65;
 
 export interface IPhysicalAttackTonnages {
   readonly attackerTonnage: number;

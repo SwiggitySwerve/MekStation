@@ -71,7 +71,7 @@ const FWS_PATCHWORK_LOCATION_TAG_PATTERN =
  * `<Location>_armor_tech*`). Top-level tags (`armor_type`, `barrating`,
  * `armor_tech*`) have no `<Location>_` prefix and return `false`.
  */
-export function hasFwsBlkPatchworkTags(
+function hasFwsBlkPatchworkTags(
   rawTags?: Readonly<Record<string, string | readonly string[] | undefined>>,
 ): boolean {
   if (!rawTags) return false;

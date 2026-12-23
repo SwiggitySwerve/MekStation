@@ -216,5 +216,3 @@ export function MobileLoadoutHeader({
     </div>
   );
 }
-
-export default MobileLoadoutHeader;

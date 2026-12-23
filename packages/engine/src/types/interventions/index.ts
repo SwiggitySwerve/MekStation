@@ -1,7 +1,5 @@
 export type {
   GmCascadeApprovalPreparation,
-  GmCascadePreviewFreshness,
-  GmCascadePreviewStatus,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
   IGmCascadeCancellationResult,
@@ -10,65 +8,40 @@ export type {
 } from './GmCascadePreviewTypes';
 
 export type {
-  GmCombatCorrectionFamily,
   GmCombatInterventionCorrection,
-  GmCombatLifecycleState,
-  GmCombatProjectedEffectType,
   IGmCombatAttackResolutionCorrection,
-  IGmCombatAttackResolutionCorrectionState,
-  IGmCombatAttackResolutionEffect,
   IGmCombatDamageCriticalCorrection,
-  IGmCombatDamageCriticalEffect,
   IGmCombatHeatAmmoCorrection,
-  IGmCombatHeatAmmoEffect,
   IGmCombatInterventionCommandPayload,
   IGmCombatInterventionDomainPayload,
   IGmCombatInterventionState,
   IGmCombatInterventionUnitState,
   IGmCombatLifecycleCorrection,
-  IGmCombatLifecycleEffect,
   IGmCombatObjectiveStateCorrection,
-  IGmCombatObjectiveStateEffect,
   IGmCombatProjectedEffect,
   IGmCombatPublicEffect,
   IGmCombatRepositionFacingCorrection,
-  IGmCombatRepositionFacingEffect,
   IGmCombatTurnOrderCorrection,
-  IGmCombatTurnOrderEffect,
 } from './GmCombatInterventionTypes';
 
 export type {
-  GmCampaignCorrectionFamily,
   GmCampaignInterventionCorrection,
   GmCampaignInterventionDomain,
-  GmCampaignLedgerDomain,
-  GmCampaignProjectedEffectType,
   IGmCampaignBaseUnitStateCorrection,
-  IGmCampaignBaseUnitStateEffect,
   IGmCampaignFundsTransactionCorrection,
   IGmCampaignFundsTransactionEffect,
   IGmCampaignInterventionCommandPayload,
-  IGmCampaignInterventionConflictInput,
   IGmCampaignInterventionDomainPayload,
   IGmCampaignInterventionState,
   IGmCampaignInventoryLotCorrection,
-  IGmCampaignInventoryLotEffect,
   IGmCampaignProjectedEffect,
   IGmCampaignProjectedTransaction,
   IGmCampaignPublicEffect,
   IGmCampaignRepairTicketCorrection,
-  IGmCampaignRepairTicketEffect,
   IGmCampaignSalvageAllocationCorrection,
-  IGmCampaignSalvageAllocationEffect,
 } from './GmCampaignInterventionTypes';
 
 export type {
-  GmTimeCascadeCorrectionFamily,
-  GmTimeCascadeInterventionCorrection,
-  GmTimeCascadeInterventionDomain,
-  GmTimeCascadeProjectedEffectType,
-  IGmTimeCascadeAdvanceCorrection,
-  IGmTimeCascadeDaySummary,
   IGmTimeCascadeExternalEffectProjection,
   IGmTimeCascadeInterventionCommandPayload,
   IGmTimeCascadeInterventionConflictInput,
@@ -76,29 +49,13 @@ export type {
   IGmTimeCascadeInterventionState,
   IGmTimeCascadeProjectedEffect,
   IGmTimeCascadePublicEffect,
-  IGmTimeCascadeStateSnapshot,
 } from './GmTimeCascadeInterventionTypes';
 
-export type {
-  IGmUnitReloadCommandProjection,
-  IGmUnitReloadInterventionCommandPayload,
-  IGmUnitReloadInterventionDomainPayload,
-  IGmUnitReloadInterventionState,
-  IGmUnitReloadInterventionUnitState,
-  IGmUnitReloadManualResolution,
-  IGmUnitReloadPilotSnapshot,
-  IGmUnitReloadProjectedEffect,
-  IGmUnitReloadPublicEffect,
-  IGmUnitReloadSourceSnapshot,
-} from './GmUnitReloadInterventionTypes';
+export type { IGmUnitReloadInterventionCommandPayload } from './GmUnitReloadInterventionTypes';
 
 export type {
   GmAuthorityDecision,
-  GmInterventionActorRole,
-  GmInterventionAuthorityRejectionCode,
-  IGmAuthorityAuthorizedDecision,
   IGmAuthorityContext,
-  IGmAuthorityRejectedDecision,
   IGmInterventionRedactionEnvelope,
   IGmPrivateMetadata,
   IGmPublicEffect,
@@ -108,12 +65,8 @@ export type {
 } from './GmInterventionAuthorityTypes';
 
 export type {
-  ActionLedgerActorRole,
   ActionLedgerInterventionRecordInput,
-  ActionLedgerProjection,
   ActionLedgerProjectionVisibility,
-  ActionLedgerRecordKind,
-  ActionLedgerRecordStatus,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
   IActionLedgerNormalActionInput,
@@ -124,20 +77,12 @@ export type {
 } from './ActionLedgerTypes';
 
 export type {
-  GmInterventionKind,
-  IAppliedInterventionResult,
   IInterventionConflict,
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
-  IInterventionLedgerMetadata,
   IInterventionLedgerPreview,
   IInterventionLedgerRecord,
   InterventionApplyResult,
   InterventionDomain,
-  InterventionLedgerRecordStatus,
   InterventionProjectionVisibility,
-  InterventionPreviewStatus,
-  InterventionRedactionPolicy,
-  IUnsupportedInterventionResult,
-  KnownInterventionDomain,
 } from './InterventionLedgerTypes';

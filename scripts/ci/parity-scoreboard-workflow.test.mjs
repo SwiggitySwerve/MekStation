@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-import { inducedWorkflowCensus, readWorkflow } from './budget-workflow.mjs';
+import { inducedWorkflowCensus, readWorkflow } from './workflow-graph.mjs';
 
 const file = '.github/workflows/parity-scoreboard.yml';
 

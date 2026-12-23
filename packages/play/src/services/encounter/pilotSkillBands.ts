@@ -64,7 +64,7 @@ export const ELITE_BAND: IPilotSkillTemplate = {
  * Mixed is intentionally omitted — callers must handle it by randomly
  * selecting one of the four named bands.
  */
-export const SKILL_BAND_MAP: Readonly<
+const SKILL_BAND_MAP: Readonly<
   Record<
     Exclude<PilotSkillTemplate, PilotSkillTemplate.Mixed>,
     IPilotSkillTemplate
@@ -80,7 +80,7 @@ export const SKILL_BAND_MAP: Readonly<
  * The ordered list of concrete bands used for Mixed sampling.
  * Order matches ascending skill quality (green → elite).
  */
-export const ALL_BANDS: readonly IPilotSkillTemplate[] = [
+const ALL_BANDS: readonly IPilotSkillTemplate[] = [
   GREEN_BAND,
   REGULAR_BAND,
   VETERAN_BAND,

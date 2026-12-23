@@ -495,5 +495,3 @@ export function HostGmReviewSurface({
     </section>
   );
 }
-
-export default HostGmReviewSurface;

@@ -1,1 +1,0 @@
-import './useSwipeGestures.test-helpers';

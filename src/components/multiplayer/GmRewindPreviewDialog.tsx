@@ -382,5 +382,3 @@ export function GmRewindPreviewDialog({
     ? overlay
     : createPortal(overlay, document.body);
 }
-
-export default GmRewindPreviewDialog;

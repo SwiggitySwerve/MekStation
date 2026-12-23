@@ -33,8 +33,6 @@ import {
 } from './useQuickGameStore.helpers';
 import { QuickGameStore, initialState } from './useQuickGameStore.types';
 
-export * from './useQuickGameStore.selectors';
-
 // =============================================================================
 // Store
 // =============================================================================

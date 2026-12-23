@@ -41,7 +41,7 @@ function readNativeBlkLines(content: string): BlkSourceLine[] {
     .filter(({ text }) => !trimBlkWhitespace(text).startsWith('#'));
 }
 
-export function isBlkEquipmentBlock(tagName: string): boolean {
+function isBlkEquipmentBlock(tagName: string): boolean {
   return BLK_EQUIPMENT_BLOCK_TAGS.some(
     (block) => tagName.toLowerCase() === block.toLowerCase(),
   );

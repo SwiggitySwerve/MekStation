@@ -77,5 +77,3 @@ function countEngineCrits(
   }
   return count;
 }
-
-export default EngineFire;

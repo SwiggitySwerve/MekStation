@@ -27,7 +27,7 @@ import { getProtoArmorSlotErrors } from '@/utils/construction/protomech/mainGun'
 import { computeProtoArmorWeight } from '@/utils/construction/protomech/weight';
 
 /** One tonnage list, 2–15 t, for every motive (PMChassisView.java:79). */
-export const TONNAGE_OPTIONS: readonly number[] = Array.from(
+const TONNAGE_OPTIONS: readonly number[] = Array.from(
   { length: PROTO_MAX_TONNAGE - PROTO_MIN_TONNAGE + 1 },
   (_, index) => PROTO_MIN_TONNAGE + index,
 );

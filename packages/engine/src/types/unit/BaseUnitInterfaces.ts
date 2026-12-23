@@ -320,20 +320,6 @@ export interface ISquadUnit extends IBaseUnit {
 // ============================================================================
 
 /**
- * Check if unit is a ground unit
- */
-export function isGroundUnit(unit: IBaseUnit): unit is IGroundUnit {
-  return (
-    unit.unitType === UnitType.BATTLEMECH ||
-    unit.unitType === UnitType.OMNIMECH ||
-    unit.unitType === UnitType.INDUSTRIALMECH ||
-    unit.unitType === UnitType.VEHICLE ||
-    unit.unitType === UnitType.VTOL ||
-    unit.unitType === UnitType.SUPPORT_VEHICLE
-  );
-}
-
-/**
  * Check if unit is an aerospace unit
  */
 export function isAerospaceUnit(unit: IBaseUnit): unit is IAerospaceUnit {
@@ -349,16 +335,6 @@ export function isAerospaceUnit(unit: IBaseUnit): unit is IAerospaceUnit {
 }
 
 /**
- * Check if unit is a squad unit
- */
-export function isSquadUnit(unit: IBaseUnit): unit is ISquadUnit {
-  return (
-    unit.unitType === UnitType.BATTLE_ARMOR ||
-    unit.unitType === UnitType.INFANTRY
-  );
-}
-
-/**
  * Check if unit is a mech (BattleMech, OmniMech, IndustrialMech)
  */
 export function isMechUnit(unit: { readonly unitType: string }): boolean {
@@ -366,28 +342,5 @@ export function isMechUnit(unit: { readonly unitType: string }): boolean {
     unit.unitType === UnitType.BATTLEMECH ||
     unit.unitType === UnitType.OMNIMECH ||
     unit.unitType === UnitType.INDUSTRIALMECH
-  );
-}
-
-/**
- * Check if unit is a vehicle (Vehicle, VTOL, Support Vehicle)
- */
-export function isVehicleUnit(unit: IBaseUnit): boolean {
-  return (
-    unit.unitType === UnitType.VEHICLE ||
-    unit.unitType === UnitType.VTOL ||
-    unit.unitType === UnitType.SUPPORT_VEHICLE
-  );
-}
-
-/**
- * Check if unit is a capital ship (DropShip, JumpShip, WarShip, Space Station)
- */
-export function isCapitalShipUnit(unit: IBaseUnit): boolean {
-  return (
-    unit.unitType === UnitType.DROPSHIP ||
-    unit.unitType === UnitType.JUMPSHIP ||
-    unit.unitType === UnitType.WARSHIP ||
-    unit.unitType === UnitType.SPACE_STATION
   );
 }

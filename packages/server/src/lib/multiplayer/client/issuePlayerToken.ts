@@ -34,7 +34,7 @@ import {
 // =============================================================================
 
 /** Default token lifetime — spec says 1 hour. */
-export const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
+const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 /** Refresh threshold — spec says 5 minutes before expiry. */
 export const DEFAULT_REFRESH_WINDOW_MS = 5 * 60 * 1000;

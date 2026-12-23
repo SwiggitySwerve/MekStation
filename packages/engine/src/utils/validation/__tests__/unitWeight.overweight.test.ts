@@ -43,11 +43,6 @@ import {
   aerospaceSourceWeight,
   type Source,
 } from '@/utils/construction/aerospace/sourceWeight';
-import { checkWeightConsistency } from '@/utils/serialization/DataIntegrityValidator';
-import {
-  TotalWeightRule,
-  WeightRoundingRule,
-} from '@/utils/validation/rules/StandardValidationRules.weight';
 import { getCategoryForUnitType } from '@/utils/validation/UnitCategoryMapper';
 import {
   AERO_MAX_OVERWEIGHT_TONS,
@@ -952,31 +947,9 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
             makeValidatableContext(unitType, tonnage, tonnage + over, extra),
           ).errors.length === 0,
       );
-      const stdTol = measureTolerance(
-        (over) =>
-          TotalWeightRule.validate({
-            unit: {
-              unitType,
-              tonnage,
-              totalWeight: tonnage + over,
-              ...extra,
-            },
-          } as never).errors.length === 0,
-      );
-      const integrityTol = measureTolerance(
-        (over) =>
-          checkWeightConsistency({
-            unitType,
-            tonnage,
-            totalWeight: tonnage + over,
-            ...extra,
-          }).length === 0,
-      );
 
       expect(pureTol).toBe(expectedTolerance);
       expect(univTol).toBe(expectedTolerance);
-      expect(stdTol).toBe(expectedTolerance);
-      expect(integrityTol).toBe(expectedTolerance);
     },
   );
 
@@ -987,7 +960,7 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
     [UnitType.WARSHIP, 250000, 0.25],
     [UnitType.BATTLE_ARMOR, 3, 0.25],
   ] as const)(
-    'uses one precision for %s across save, validation and warnings',
+    'uses one precision for %s across the pure helper and validation',
     (unitType, tonnage, allowance) => {
       for (const over of [0, 1e-10, 0.001, 0.004999, 0.005, 0.01]) {
         const totalWeight = tonnage + allowance + over;
@@ -997,10 +970,6 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
         expect(
           unitOverweightErrors(totalWeight, tonnage, { unitType }),
         ).toHaveLength(errorCount);
-        expect(checkWeightConsistency(unit)).toHaveLength(errorCount);
-        expect(TotalWeightRule.validate({ unit } as never).errors).toHaveLength(
-          errorCount,
-        );
         expect(
           WeightOverflowValidation.validate(
             makeValidatableContext(unitType, tonnage, totalWeight),
@@ -1010,54 +979,21 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
     },
   );
 
-  it('reports the visible hundredth for a real excess and never warns about an invisible remainder', () => {
+  it('reports the visible hundredth for a real excess', () => {
     const data = {
       unitType: UnitType.BATTLEMECH,
       tonnage: 50,
       totalWeight: 50.005,
     };
-    expect(checkWeightConsistency(data)[0]).toMatchObject({ actual: '50.01' });
-    expect(
-      TotalWeightRule.validate({ unit: data } as never).errors[0],
-    ).toMatchObject({
-      actual: '50.01',
-      suggestion: 'Remove 0.01 tons of equipment',
-    });
     expect(
       WeightOverflowValidation.validate(
         makeValidatableContext(data.unitType, 50, 50.005),
       ).errors[0]?.message,
     ).toContain('by 0.01 tons (50.01/50 tons)');
-    const almostFull = { unit: { ...data, totalWeight: 49.999 } } as never;
-    expect(TotalWeightRule.validate(almostFull).warnings).toHaveLength(0);
-    expect(
-      WeightRoundingRule.validate({ unit: { totalWeight: 49.996 } } as never)
-        .warnings,
-    ).toHaveLength(0);
-    expect(
-      WeightRoundingRule.validate({ unit: { totalWeight: 49.75 } } as never)
-        .warnings,
-    ).toHaveLength(0);
-    expect(
-      WeightRoundingRule.validate({ unit: { totalWeight: 49.99 } } as never)
-        .warnings,
-    ).toHaveLength(0);
   });
 
   it('rejects a zero-ton aerospace record as invalid capacity across all validators', () => {
     const data = { unitType: UnitType.AEROSPACE, tonnage: 0, totalWeight: 0.1 };
-    expect(checkWeightConsistency(data)[0]).toMatchObject({
-      path: 'tonnage',
-      expected: '> 0',
-      actual: '0',
-    });
-    expect(
-      TotalWeightRule.validate({ unit: data } as never).errors[0],
-    ).toMatchObject({
-      path: 'tonnage',
-      expected: '> 0',
-      actual: '0',
-    });
     expect(
       WeightOverflowValidation.validate(
         makeValidatableContext(UnitType.AEROSPACE, 0, 0.1, {}),

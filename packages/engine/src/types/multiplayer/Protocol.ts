@@ -42,26 +42,10 @@ import { MatchSeatSchema } from './Lobby';
 import { MATCH_STATUSES } from './MatchStatus';
 
 export {
-  CampaignGrantAckSchema,
-  CampaignGrantDeliveryCursorSchema,
-  CampaignGrantDeliveryItemSchema,
   CampaignGrantDeliverySchema,
-  CampaignGrantEpochBaselineSchema,
   CampaignGrantJoinSchema,
-  CampaignGrantProjectedEventSchema,
   CampaignGrantRebaselineSchema,
   CampaignGrantSnapshotSchema,
-} from './CampaignGrantProtocol';
-export type {
-  ICampaignGrantAck,
-  ICampaignGrantDelivery,
-  ICampaignGrantDeliveryCursor,
-  ICampaignGrantDeliveryItemWire,
-  ICampaignGrantEpochBaseline,
-  ICampaignGrantJoin,
-  ICampaignGrantProjectedEventWire,
-  ICampaignGrantRebaseline,
-  ICampaignGrantSnapshot,
 } from './CampaignGrantProtocol';
 
 // =============================================================================
@@ -140,7 +124,6 @@ export const SessionJoinSchema = z.object({
    */
   deliveryCursor: z.number().int().nonnegative().optional(),
 });
-export type ISessionJoin = z.infer<typeof SessionJoinSchema>;
 
 /**
  * DeliveryAck - a participant's receipt for the highest contiguous
@@ -149,14 +132,13 @@ export type ISessionJoin = z.infer<typeof SessionJoinSchema>;
  * The acknowledgement is intentionally delivery-space only: player
  * projections never need to expose an authority sequence to resume.
  */
-export const DeliveryAckSchema = z.object({
+const DeliveryAckSchema = z.object({
   kind: z.literal('DeliveryAck'),
   matchId: matchIdSchema,
   ts: tsSchema,
   deliverySequence: z.number().int().nonnegative(),
   streamGeneration: streamGenerationSchema.optional(),
 });
-export type IDeliveryAck = z.infer<typeof DeliveryAckSchema>;
 
 /**
  * Intent — a player's request to mutate the engine. The server validates
@@ -179,35 +161,28 @@ export const MoveIntentSchema = z.object({
   movementType: z.string().min(1),
   hullDownEntryAttempt: z.boolean().optional(),
 });
-export type IMoveIntent = z.infer<typeof MoveIntentSchema>;
 
-export const StandIntentSchema = z.object({
+const StandIntentSchema = z.object({
   kind: z.literal('Stand'),
   unitId: z.string().min(1),
 });
-export type IStandIntent = z.infer<typeof StandIntentSchema>;
 
-export const GoProneIntentSchema = z.object({
+const GoProneIntentSchema = z.object({
   kind: z.literal('GoProne'),
   unitId: z.string().min(1),
 });
-export type IGoProneIntent = z.infer<typeof GoProneIntentSchema>;
 
-export const ActivateMovementEnhancementIntentSchema = z.object({
+const ActivateMovementEnhancementIntentSchema = z.object({
   kind: z.literal('ActivateMovementEnhancement'),
   unitId: z.string().min(1),
   enhancement: z.enum(['MASC', 'Supercharger']),
 });
-export type IActivateMovementEnhancementIntent = z.infer<
-  typeof ActivateMovementEnhancementIntentSchema
->;
 
-export const TorsoTwistIntentSchema = z.object({
+const TorsoTwistIntentSchema = z.object({
   kind: z.literal('TorsoTwist'),
   unitId: z.string().min(1),
   secondaryFacing: z.number().int().min(0).max(5),
 });
-export type ITorsoTwistIntent = z.infer<typeof TorsoTwistIntentSchema>;
 
 export const ClearTurretJamIntentSchema = z.object({
   kind: z.literal('ClearTurretJam'),
@@ -244,14 +219,12 @@ export const PhysicalIntentSchema = z.object({
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
   limb: z.enum(['leftArm', 'rightArm', 'leftLeg', 'rightLeg']).optional(),
 });
-export type IPhysicalIntent = z.infer<typeof PhysicalIntentSchema>;
 
-export const RequestSpotIntentSchema = z.object({
+const RequestSpotIntentSchema = z.object({
   kind: z.literal('RequestSpot'),
   unitId: z.string().min(1),
   targetId: z.string().min(1),
 });
-export type IRequestSpotIntent = z.infer<typeof RequestSpotIntentSchema>;
 
 export const PassIntentSchema = z.object({
   kind: z.literal('Pass'),
@@ -269,20 +242,17 @@ export const ConcedeIntentSchema = z.object({
   kind: z.literal('Concede'),
   side: z.enum(['player', 'opponent']),
 });
-export type IConcedeIntent = z.infer<typeof ConcedeIntentSchema>;
 
-export const EjectIntentSchema = z.object({
+const EjectIntentSchema = z.object({
   kind: z.literal('Eject'),
   unitId: z.string().min(1),
 });
-export type IEjectIntent = z.infer<typeof EjectIntentSchema>;
 
-export const WithdrawIntentSchema = z.object({
+const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),
 });
-export type IWithdrawIntent = z.infer<typeof WithdrawIntentSchema>;
 
 // ---------------------------------------------------------------------------
 // Wave 3b lobby intents
@@ -300,50 +270,43 @@ export type IWithdrawIntent = z.infer<typeof WithdrawIntentSchema>;
  * `meta.hostPlayerId`). `OccupySeat`/`LeaveSeat`/`SetReady` are
  * scoped to the requesting player.
  */
-export const OccupySeatIntentSchema = z.object({
+const OccupySeatIntentSchema = z.object({
   kind: z.literal('OccupySeat'),
   slotId: z.string().min(1),
 });
-export type IOccupySeatIntent = z.infer<typeof OccupySeatIntentSchema>;
 
-export const LeaveSeatIntentSchema = z.object({
+const LeaveSeatIntentSchema = z.object({
   kind: z.literal('LeaveSeat'),
   slotId: z.string().min(1),
 });
-export type ILeaveSeatIntent = z.infer<typeof LeaveSeatIntentSchema>;
 
-export const ReassignSeatIntentSchema = z.object({
+const ReassignSeatIntentSchema = z.object({
   kind: z.literal('ReassignSeat'),
   slotId: z.string().min(1),
   toSide: z.string().min(1),
   toSeat: z.number().int().positive(),
 });
-export type IReassignSeatIntent = z.infer<typeof ReassignSeatIntentSchema>;
 
-export const SetAiSlotIntentSchema = z.object({
+const SetAiSlotIntentSchema = z.object({
   kind: z.literal('SetAiSlot'),
   slotId: z.string().min(1),
   aiProfile: z.string().min(1).optional(),
 });
-export type ISetAiSlotIntent = z.infer<typeof SetAiSlotIntentSchema>;
 
-export const SetHumanSlotIntentSchema = z.object({
+const SetHumanSlotIntentSchema = z.object({
   kind: z.literal('SetHumanSlot'),
   slotId: z.string().min(1),
 });
-export type ISetHumanSlotIntent = z.infer<typeof SetHumanSlotIntentSchema>;
 
-export const SetReadyIntentSchema = z.object({
+const SetReadyIntentSchema = z.object({
   kind: z.literal('SetReady'),
   slotId: z.string().min(1),
   ready: z.boolean(),
 });
-export type ISetReadyIntent = z.infer<typeof SetReadyIntentSchema>;
 
-export const LaunchMatchIntentSchema = z.object({
+const LaunchMatchIntentSchema = z.object({
   kind: z.literal('LaunchMatch'),
 });
-export type ILaunchMatchIntent = z.infer<typeof LaunchMatchIntentSchema>;
 
 // ---------------------------------------------------------------------------
 // Wave 4 reconnection lobby intents
@@ -356,12 +319,11 @@ export type ILaunchMatchIntent = z.infer<typeof LaunchMatchIntentSchema>;
  * pending grace timer is cleared, and if no other seats remain pending
  * the server unpauses the match (broadcasts `MatchResumed`).
  */
-export const MarkSeatAiIntentSchema = z.object({
+const MarkSeatAiIntentSchema = z.object({
   kind: z.literal('MarkSeatAi'),
   slotId: z.string().min(1),
   aiProfile: z.string().min(1).optional(),
 });
-export type IMarkSeatAiIntent = z.infer<typeof MarkSeatAiIntentSchema>;
 
 /**
  * ForfeitMatch — host-only escape hatch. Concedes the match on behalf
@@ -373,22 +335,20 @@ export type IMarkSeatAiIntent = z.infer<typeof MarkSeatAiIntentSchema>;
  * that is NOT the host's side. In a co-op mission that side is the
  * server's, so the host gives up their own side instead.
  */
-export const ForfeitMatchIntentSchema = z.object({
+const ForfeitMatchIntentSchema = z.object({
   kind: z.literal('ForfeitMatch'),
 });
-export type IForfeitMatchIntent = z.infer<typeof ForfeitMatchIntentSchema>;
 
 /**
  * Player-safe rewind REQUEST. Derives no combat event: the host
  * records it for GM review. A rewind CUT (targetRevision on any
  * other kind) is GM-only and belongs on the commit route.
  */
-export const RewindRequestIntentSchema = z.object({
+const RewindRequestIntentSchema = z.object({
   kind: z.literal('RewindRequest'),
   targetRevision: z.number().int().nonnegative(),
   reason: z.string().min(1),
 });
-export type IRewindRequestIntent = z.infer<typeof RewindRequestIntentSchema>;
 
 export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema,
@@ -481,12 +441,11 @@ export type IIntent = z.infer<typeof IntentSchema>;
  * A caught-up client also uses an inbound heartbeat to retry confirmed
  * orders whose journal publication is pending.
  */
-export const HeartbeatSchema = z.object({
+const HeartbeatSchema = z.object({
   kind: z.literal('Heartbeat'),
   matchId: matchIdSchema,
   ts: tsSchema,
 });
-export type IHeartbeat = z.infer<typeof HeartbeatSchema>;
 
 // ---------------------------------------------------------------------------
 // Co-op campaign-sync frames
@@ -505,7 +464,6 @@ export const CampaignJoinSchema = z.object({
   roomCode: z.string().min(1).optional(),
   lastSeq: z.number().int().nonnegative().optional(),
 });
-export type ICampaignJoin = z.infer<typeof CampaignJoinSchema>;
 
 export const CampaignProposalSchema = z.object({
   kind: z.literal('CampaignProposal'),
@@ -514,7 +472,6 @@ export const CampaignProposalSchema = z.object({
   playerId: z.string().min(1),
   proposal: z.unknown(),
 });
-export type ICampaignProposal = z.infer<typeof CampaignProposalSchema>;
 
 export const CampaignDecisionSchema = z.object({
   kind: z.literal('CampaignDecision'),
@@ -524,9 +481,8 @@ export const CampaignDecisionSchema = z.object({
   proposalId: z.string().min(1),
   decision: z.enum(['approve', 'veto']),
 });
-export type ICampaignDecision = z.infer<typeof CampaignDecisionSchema>;
 
-export const CoopBattleConsequencesSchema = z.object({
+const CoopBattleConsequencesSchema = z.object({
   campaignId: z.string().min(1),
   matchId: z.string().min(1),
   outcomeVersion: z.number().int().positive().optional(),
@@ -535,19 +491,13 @@ export const CoopBattleConsequencesSchema = z.object({
   salvageValue: z.number().finite().nonnegative(),
   rosterChanges: z.array(rosterUnitSchema).readonly(),
 });
-export type ICoopBattleConsequences = z.infer<
-  typeof CoopBattleConsequencesSchema
->;
 
-export const CampaignReconcileBattleIntentSchema = z.object({
+const CampaignReconcileBattleIntentSchema = z.object({
   kind: z.literal('ReconcileBattle'),
   campaignId: z.string().min(1),
   intentId: z.string().min(1),
   payload: CoopBattleConsequencesSchema,
 });
-export type ICampaignReconcileBattleIntent = z.infer<
-  typeof CampaignReconcileBattleIntentSchema
->;
 
 /**
  * Host-only GM funds intervention (roadmap unit U92): an approval's id, its
@@ -555,7 +505,7 @@ export type ICampaignReconcileBattleIntent = z.infer<
  * C-bill delta. It is only on the host-intent frame, never in
  * `CampaignIntentSchema`, so no guest path parses it.
  */
-export const CampaignApplyGmInterventionIntentSchema = z.object({
+const CampaignApplyGmInterventionIntentSchema = z.object({
   kind: z.literal('ApplyGmIntervention'),
   campaignId: z.string().min(1),
   intentId: z.string().min(1),
@@ -583,9 +533,8 @@ export const CampaignHostIntentSchema = z.object({
     sharedRulesIntentSchema,
   ]),
 });
-export type ICampaignHostIntent = z.infer<typeof CampaignHostIntentSchema>;
 
-export const CampaignParticipationPayloadSchema = z
+const CampaignParticipationPayloadSchema = z
   .object({
     missionId: z.string().min(1),
     forceId: z.string().min(1),
@@ -603,14 +552,11 @@ export const CampaignParticipationSchema = z.object({
   playerId: z.string().min(1),
   participation: CampaignParticipationPayloadSchema,
 });
-export type ICampaignParticipation = z.infer<
-  typeof CampaignParticipationSchema
->;
 
 /**
  * Legacy numeric observation only; never durable application evidence.
  */
-export const CampaignAckSchema = z.object({
+const CampaignAckSchema = z.object({
   kind: z.literal('CampaignAck'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -619,7 +565,6 @@ export const CampaignAckSchema = z.object({
   revision: z.number().int().nonnegative(),
   appliedView: z.never().optional(),
 });
-export type ICampaignAck = z.infer<typeof CampaignAckSchema>;
 
 export const CampaignAppliedViewSchema = z
   .object({
@@ -645,7 +590,7 @@ export type ICampaignApplicationAck = z.infer<
   typeof CampaignApplicationAckSchema
 >;
 
-export const CampaignSyncClientKindSchema = z.enum([
+const CampaignSyncClientKindSchema = z.enum([
   'CampaignJoin',
   'CampaignGrantJoin',
   'CampaignGrantAck',
@@ -728,7 +673,7 @@ export function isCampaignClientMessage(
  * in-memory; Wave 4 (reconnect) MAY chunk by event count when matches
  * grow.
  */
-export const ReplayStartSchema = z.object({
+const ReplayStartSchema = z.object({
   kind: z.literal('ReplayStart'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -768,7 +713,7 @@ export type IReplayStart = z.infer<typeof ReplayStartSchema>;
  * a deeply nested discriminated union we don't want to re-validate per
  * message; the client trusts the server's invariants and casts.
  */
-export const ReplayChunkSchema = z.object({
+const ReplayChunkSchema = z.object({
   kind: z.literal('ReplayChunk'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -782,7 +727,7 @@ export const ReplayChunkSchema = z.object({
 });
 export type IReplayChunk = z.infer<typeof ReplayChunkSchema>;
 
-export const ReplayEndSchema = z.object({
+const ReplayEndSchema = z.object({
   kind: z.literal('ReplayEnd'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -947,21 +892,19 @@ export const ErrorMessageSchema = z.object({
   branchId: z.string().min(1).optional(),
   revision: z.number().int().nonnegative().optional(),
 });
-export type IErrorMessage = z.infer<typeof ErrorMessageSchema>;
 
 /**
  * Close — server-initiated terminal frame. After this, the server will
  * drop the underlying socket. Clients should not attempt to reconnect
  * for the same match unless `code` is `STORE_FAILURE` or transient.
  */
-export const CloseSchema = z.object({
+const CloseSchema = z.object({
   kind: z.literal('Close'),
   matchId: matchIdSchema,
   ts: tsSchema,
   code: ErrorCodeSchema.optional(),
   reason: z.string().optional(),
 });
-export type IClose = z.infer<typeof CloseSchema>;
 
 /**
  * LobbyUpdated — Wave 3b. Broadcast to all sockets in the match
@@ -994,7 +937,7 @@ export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
  *     an error.
  * A fixed code only: no infrastructure detail ever rides on it.
  */
-export const MatchPauseReasonSchema = z.enum([
+const MatchPauseReasonSchema = z.enum([
   'peer-pending',
   'gm-absent',
   'opponent-fault',
@@ -1015,7 +958,7 @@ export type MatchPauseReason = z.infer<typeof MatchPauseReasonSchema>;
  * simultaneously) without inferring from seat colors alone. It may be
  * empty for a non-peer cause; the grace fields accompany pending slots.
  */
-export const MatchPausedSchema = z.object({
+const MatchPausedSchema = z.object({
   kind: z.literal('MatchPaused'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -1030,12 +973,11 @@ export type IMatchPaused = z.infer<typeof MatchPausedSchema>;
  * MatchResumed — broadcast when the last pending seat reconnects (or
  * is replaced by AI via `MarkSeatAi`). Pairs with `MatchPaused`.
  */
-export const MatchResumedSchema = z.object({
+const MatchResumedSchema = z.object({
   kind: z.literal('MatchResumed'),
   matchId: matchIdSchema,
   ts: tsSchema,
 });
-export type IMatchResumed = z.infer<typeof MatchResumedSchema>;
 
 /**
  * SeatTimedOut — broadcast when the grace timer for a `pending` seat
@@ -1044,7 +986,7 @@ export type IMatchResumed = z.infer<typeof MatchResumedSchema>;
  * "wait longer" is implicit; the timer simply restarts on host inaction
  * after the next intent).
  */
-export const SeatTimedOutSchema = z.object({
+const SeatTimedOutSchema = z.object({
   kind: z.literal('SeatTimedOut'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -1062,16 +1004,15 @@ export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
  * privilege reassignment, not a state transfer. `previousHostPlayerId`
  * lets the UI explain the change ("X dropped — Y is now host").
  */
-export const HostMigratedSchema = z.object({
+const HostMigratedSchema = z.object({
   kind: z.literal('HostMigrated'),
   matchId: matchIdSchema,
   ts: tsSchema,
   previousHostPlayerId: z.string().min(1),
   hostPlayerId: z.string().min(1),
 });
-export type IHostMigrated = z.infer<typeof HostMigratedSchema>;
 
-export const CampaignSnapshotMessageSchema = z
+const CampaignSnapshotMessageSchema = z
   .object({
     kind: z.literal('CampaignSnapshot'),
     matchId: matchIdSchema,
@@ -1127,28 +1068,22 @@ export const CampaignEventMessageSchema = z
   });
 export type ICampaignEventMessage = z.infer<typeof CampaignEventMessageSchema>;
 
-export const CampaignProposalMessageSchema = z.object({
+const CampaignProposalMessageSchema = z.object({
   kind: z.literal('CampaignProposal'),
   matchId: matchIdSchema,
   ts: tsSchema,
   proposal: z.unknown(),
 });
-export type ICampaignProposalMessage = z.infer<
-  typeof CampaignProposalMessageSchema
->;
 
-export const CampaignDecisionMessageSchema = z.object({
+const CampaignDecisionMessageSchema = z.object({
   kind: z.literal('CampaignDecision'),
   matchId: matchIdSchema,
   ts: tsSchema,
   proposalId: z.string().min(1),
   result: z.unknown(),
 });
-export type ICampaignDecisionMessage = z.infer<
-  typeof CampaignDecisionMessageSchema
->;
 
-export const CampaignParticipationMessageSchema = z.object({
+const CampaignParticipationMessageSchema = z.object({
   kind: z.literal('CampaignParticipation'),
   matchId: matchIdSchema,
   ts: tsSchema,
@@ -1156,9 +1091,6 @@ export const CampaignParticipationMessageSchema = z.object({
   role: CampaignSyncRoleSchema,
   participation: CampaignParticipationPayloadSchema,
 });
-export type ICampaignParticipationMessage = z.infer<
-  typeof CampaignParticipationMessageSchema
->;
 
 /**
  * CampaignRulesChanged: the campaign's public battle rules changed in a
@@ -1166,18 +1098,15 @@ export type ICampaignParticipationMessage = z.infer<
  * and acknowledges nothing; a client only re-reads the rules over its
  * authenticated route. Players can be withheld the save's snapshot.
  */
-export const CampaignRulesChangedMessageSchema = z.strictObject({
+const CampaignRulesChangedMessageSchema = z.strictObject({
   kind: z.literal('CampaignRulesChanged'),
   matchId: matchIdSchema,
   ts: tsSchema,
 });
-export type ICampaignRulesChangedMessage = z.infer<
-  typeof CampaignRulesChangedMessageSchema
->;
 
 /** A private receipt. Event ranges and server-side request fingerprints
  * remain on the host, including when the command's events are concealed. */
-export const IntentAckSchema = z.object({
+const IntentAckSchema = z.object({
   kind: z.literal('IntentAck'),
   matchId: matchIdSchema,
   ts: tsSchema,

@@ -220,8 +220,6 @@ export interface IBindCampaignSyncConnectionDeps {
   applicationReceipts?: ICampaignApplicationReceiptPort | null;
 }
 
-export type { ICampaignApplicationReceiptPort } from './campaignApplicationConnection';
-
 export interface IBoundCampaignSyncConnection {
   entry: ICampaignHostRegistryEntry;
 }

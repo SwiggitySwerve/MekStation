@@ -32,7 +32,6 @@ export {
   buildGameSessionRoute,
   publishAutoResolvedCampaignOutcome,
   type BattleMode,
-  type IPreBattleLaunchLinkage,
 } from './preBattleLaunchCommit';
 
 export interface ILaunchRetry {

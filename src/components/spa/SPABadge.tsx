@@ -138,5 +138,3 @@ export function SPABadge({
 
   return <SPATooltip content={tooltipBody}>{pill}</SPATooltip>;
 }
-
-export default SPABadge;

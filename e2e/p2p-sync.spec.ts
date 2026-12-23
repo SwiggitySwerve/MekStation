@@ -4,8 +4,7 @@
  * Tests for the P2P sync test harness UI and basic functionality.
  *
  * NOTE: Full peer-to-peer tests require real WebRTC connections which need
- * signaling servers. The core sync logic is tested via unit tests in:
- * - src/lib/p2p/__tests__/useSyncedVaultStore.test.ts
+ * signaling servers. Room codes are tested via unit tests in:
  * - packages/play/src/lib/p2p/__tests__/roomCodes.test.ts
  */
 
@@ -244,28 +243,5 @@ test.describe('P2P Sync - Multiple Items', () => {
     await expect(itemsList).toContainText('Atlas AS7-D');
     await expect(itemsList).toContainText('Madcat Prime');
     await expect(itemsList).toContainText('Locust LCT-1V');
-  });
-});
-
-// =============================================================================
-// Multi-Peer Tests — deferred (needs real multi-context WebRTC harness)
-// =============================================================================
-
-// fixme(Wave 2 `reconcile-multiplayer-coop-reality`): BroadcastChannel does
-// not cross Playwright's isolated browser contexts. Unit coverage lives in
-// `src/lib/p2p/__tests__/useSyncedVaultStore.test.ts`. Replace this
-// describe.fixme with two-context/WebRTC transport assertions once the
-// harness owns real multi-peer transport + reconnect simulation.
-test.describe.fixme('P2P Sync - Multi-Peer Flow', () => {
-  test('two peers can connect via room code', async () => {
-    // Placeholder until multi-peer e2e harness lands.
-  });
-
-  test('data syncs between connected peers', async () => {
-    // Placeholder until multi-peer e2e harness lands.
-  });
-
-  test('peer reconnects after network interruption', async () => {
-    // Placeholder until multi-peer e2e harness lands.
   });
 });

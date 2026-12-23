@@ -5,10 +5,5 @@
  * @see docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  */
 export { verifyCopiedAccess } from './verifyCopiedAccess';
-export { AccessIssueCode, COPIED_ACCESS_REPORT_FORMAT } from './accessTypes';
-export type {
-  IAccessIssue,
-  ICopiedAccessCounts,
-  ICopiedAccessHandles,
-  ICopiedAccessReport,
-} from './accessTypes';
+export { AccessIssueCode } from './accessTypes';
+export type { ICopiedAccessReport } from './accessTypes';

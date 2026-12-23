@@ -526,26 +526,6 @@ export const BLK_UNIT_TYPE_MAP: Record<string, UnitType> = {
 };
 
 /**
- * Equipment location patterns by unit type
- */
-export const BLK_EQUIPMENT_LOCATIONS: Record<string, readonly string[]> = {
-  // Vehicles
-  Vehicle: ['Front', 'Left', 'Right', 'Rear', 'Turret', 'Body'],
-  VTOL: ['Front', 'Left', 'Right', 'Rear', 'Turret', 'Body', 'Rotor'],
-  // Aerospace
-  Aero: ['Nose', 'Left Wing', 'Right Wing', 'Aft', 'Wings', 'Fuselage'],
-  // Capital ships
-  Dropship: ['Nose', 'Left Side', 'Right Side', 'Aft', 'Hull'],
-  Capital: ['Nose', 'FL', 'FR', 'AL', 'AR', 'Aft', 'LBS', 'RBS'],
-  // Battle Armor
-  BattleArmor: ['Squad', 'Body', 'Left Arm', 'Right Arm', 'Turret'],
-  // Infantry - no location-based equipment
-  Infantry: [],
-  // ProtoMech
-  ProtoMech: ['Head', 'Torso', 'Main Gun', 'Left Arm', 'Right Arm', 'Legs'],
-};
-
-/**
  * Known equipment block tag patterns
  */
 export const BLK_EQUIPMENT_BLOCK_TAGS: readonly string[] = [

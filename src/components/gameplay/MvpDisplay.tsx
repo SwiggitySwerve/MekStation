@@ -138,5 +138,3 @@ export function MvpDisplay({
     </div>
   );
 }
-
-export default MvpDisplay;

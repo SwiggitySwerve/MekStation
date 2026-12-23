@@ -31,7 +31,7 @@ export const COMPACT_PHASE_BAND_HEIGHT = 68;
  * Default width assumed for the centred round/phase band. Hosts that know
  * their band's measured width pass it instead.
  */
-export const COMPACT_PHASE_BAND_WIDTH = 144;
+const COMPACT_PHASE_BAND_WIDTH = 144;
 /** Inset top edge when it clears the phase band beside it. */
 export const COMPACT_INSET_TOP = 8;
 /** Clear px kept between the inset and any reserved zone. */
@@ -39,9 +39,9 @@ export const COMPACT_INSET_GAP = 8;
 export const COMPACT_INSET_LEFT = COMPACT_RAIL_WIDTH + COMPACT_INSET_GAP;
 /** Designed inset box (landscape screen-in-screen), wide and narrow hosts. */
 export const COMPACT_INSET_BOX = { width: 106, height: 76 } as const;
-export const COMPACT_INSET_BOX_NARROW = { width: 92, height: 66 } as const;
+const COMPACT_INSET_BOX_NARROW = { width: 92, height: 66 } as const;
 /** Hosts at or below this width use the narrow box. */
-export const COMPACT_NARROW_HOST_WIDTH = 640;
+const COMPACT_NARROW_HOST_WIDTH = 640;
 /** Below this box width the inset is unreadable and yields. */
 export const COMPACT_INSET_MIN_WIDTH = 61;
 /**

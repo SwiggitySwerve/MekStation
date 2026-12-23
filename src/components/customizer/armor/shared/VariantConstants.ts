@@ -61,10 +61,3 @@ export const DEFAULT_VARIANT: ArmorDiagramVariant = VARIANT_IDS.STANDARD;
 export function getVariantName(variant: ArmorDiagramVariant): string {
   return VARIANT_NAMES[variant] ?? VARIANT_NAMES[DEFAULT_VARIANT];
 }
-
-/**
- * Get the description for a variant
- */
-export function getVariantDescription(variant: ArmorDiagramVariant): string {
-  return VARIANT_DESCRIPTIONS[variant] ?? VARIANT_DESCRIPTIONS[DEFAULT_VARIANT];
-}

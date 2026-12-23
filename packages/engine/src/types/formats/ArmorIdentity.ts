@@ -39,7 +39,7 @@ export interface IArmorIdentityRow {
 }
 
 export const ARMOR_IDENTITY_ROWS: readonly IArmorIdentityRow[] = (
-  vocabulary as unknown as { armor: IArmorIdentityRow[] }
+  vocabulary as { armor: IArmorIdentityRow[] }
 ).armor;
 
 /** The contract tag of an `ArmorTypeEnum` member, by member KEY (not value). */

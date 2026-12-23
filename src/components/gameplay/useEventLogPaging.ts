@@ -37,7 +37,7 @@ function isPagingKey(key: string): key is PagingKey {
 }
 
 /** "Events 41 to 46 of 2,000". */
-export function rangeAnnouncement(
+function rangeAnnouncement(
   visible: EventLogRowRange,
   rowCount: number,
 ): string {

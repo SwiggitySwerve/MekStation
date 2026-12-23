@@ -22,8 +22,6 @@ import {
   SensorRingsLayer,
 } from './HexMapDisplay.layers';
 
-export { isSensorRingDisplayable };
-
 type ObjectiveMarkers = Readonly<Record<string, IObjectiveMarker>>;
 
 export interface IOverlayLayerAvailability {
@@ -31,7 +29,7 @@ export interface IOverlayLayerAvailability {
   readonly sensors: boolean;
 }
 
-export function hasObjectiveMarkers(
+function hasObjectiveMarkers(
   objectives: ObjectiveMarkers | undefined,
 ): objectives is ObjectiveMarkers {
   return objectives != null && Object.keys(objectives).length > 0;

@@ -30,7 +30,7 @@ export function formatSystemLabel(system: string): string {
     .join(' ');
 }
 
-export function disabledClasses(disabled: boolean): string {
+function disabledClasses(disabled: boolean): string {
   return disabled ? 'cursor-not-allowed opacity-60' : '';
 }
 

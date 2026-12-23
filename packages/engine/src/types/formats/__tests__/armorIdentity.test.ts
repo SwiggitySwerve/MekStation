@@ -1,5 +1,4 @@
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
-import { ARMOR_EXPORT_FAMILIES } from '@/services/conversion/MTFArmorClassification';
 import { getMTFArmorIdentities } from '@/services/conversion/MTFVocabulary';
 import { parseArmorType as registryParse } from '@/services/units/EnumParserRegistry';
 import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipView';
@@ -88,10 +87,7 @@ describe('owner rows against the MTF names', () => {
     expect(new Set(spellings).size).toBe(spellings.length);
   });
 
-  it('exposes the same families and MTF identities through the derived modules', () => {
-    expect(
-      Object.fromEntries(rows.map((row) => [row.tag, row.family])),
-    ).toEqual(ARMOR_EXPORT_FAMILIES);
+  it('exposes the same MTF identities through the derived module', () => {
     expect([...getMTFArmorIdentities()]).toEqual(
       mechRows.map((row) => row.tag),
     );

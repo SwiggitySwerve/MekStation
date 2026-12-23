@@ -48,7 +48,7 @@ import {
 } from '@/lib/campaign/persistence/missionSerialization';
 
 /** Bumped only when the private payload shape changes incompatibly. */
-export const CAMPAIGN_SOURCE_PRIVATE_SCHEMA_VERSION = 1 as const;
+const CAMPAIGN_SOURCE_PRIVATE_SCHEMA_VERSION = 1 as const;
 
 /**
  * The source baseline captured alongside the private facts: the exact

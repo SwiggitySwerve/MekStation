@@ -102,7 +102,7 @@ export function MiniatureToggle({
   );
 }
 
-export function MiniatureInspector({
+function MiniatureInspector({
   id,
   selectedEquipmentId,
 }: {

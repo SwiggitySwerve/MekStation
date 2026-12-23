@@ -57,7 +57,7 @@ const STATUS_ORDER: readonly BrowserInventoryStatus[] = [
   BrowserInventoryStatus.Verified,
 ];
 
-export function statusOf(
+function statusOf(
   issues: readonly IBrowserInventoryIssue[],
 ): BrowserInventoryStatus {
   let worst = STATUS_ORDER.length - 1;

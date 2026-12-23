@@ -80,7 +80,6 @@ import {
   buildDeclareMovementIntent,
   translateIntentToEvents,
 } from '../intentTranslation';
-import { applyMirrorEvent, createMirrorSession } from '../mirrorSession';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-12-13T00:00:00.000Z';
@@ -502,10 +501,10 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       matchLog: guestLog,
     });
 
-    let guestMirror = createMirrorSession(config, units, sessionOptions);
+    let guestMirror = createGameSession(config, units, sessionOptions);
     const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
       if (event.sequence === 0) return;
-      guestMirror = applyMirrorEvent(guestMirror, event);
+      guestMirror = appendEvent(guestMirror, event);
     });
 
     const outcomes: HostIntentRouterResult[] = [];
@@ -618,14 +617,14 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       );
 
       // Reconnect replay stream converges byte-identically out-of-order.
-      let rebuilt = createMirrorSession(config, units, sessionOptions);
+      let rebuilt = createGameSession(config, units, sessionOptions);
       const envelopes = createReplayStreamEnvelopes(
         matchId,
         source.getSession().events.slice(1),
         2,
       );
       applyReplayStreamEvents([...envelopes].reverse(), (event) => {
-        rebuilt = applyMirrorEvent(rebuilt, event);
+        rebuilt = appendEvent(rebuilt, event);
       });
       expect(JSON.stringify(rebuilt.currentState)).toBe(
         JSON.stringify(source.getState()),

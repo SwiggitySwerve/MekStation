@@ -17,8 +17,6 @@ import {
   projectMechWeight,
 } from '@/utils/validation/mechValidationProjection';
 
-export type { WeightValidationData } from '@/utils/validation/mechValidationProjection.types';
-
 /**
  * Hook for weight validation data
  *

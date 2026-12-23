@@ -67,9 +67,7 @@ function resolveRubbleStack(
   };
 }
 
-export function resolveStack(
-  features: readonly ITerrainFeature[],
-): TerrainArtStack {
+function resolveStack(features: readonly ITerrainFeature[]): TerrainArtStack {
   const rubbleFeature = features.find(
     (feature) => feature.type === TerrainType.Rubble,
   );

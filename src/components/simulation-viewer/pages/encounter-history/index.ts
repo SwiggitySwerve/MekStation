@@ -8,13 +8,10 @@ export { ComparisonSection } from './ComparisonSection';
 export type {
   IEncounterHistoryProps,
   IBattle,
-  IForce,
-  IDamageMatrix,
   IKeyMoment,
   IBattleEvent,
   SortKey,
   SortDirection,
-  ComparisonMode,
 } from './types';
 
 export { formatDuration } from './types';

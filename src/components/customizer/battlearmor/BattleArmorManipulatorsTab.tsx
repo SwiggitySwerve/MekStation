@@ -17,5 +17,3 @@ export function BattleArmorManipulatorsTab({
     </div>
   );
 }
-
-export default BattleArmorManipulatorsTab;

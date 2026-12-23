@@ -33,8 +33,6 @@ import {
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
 
-export type { FwsArmorEditorFigures };
-
 export interface FwsArmorPresentationState {
   readonly tonnage: number;
   readonly armorType: ArmorTypeEnum;
@@ -45,8 +43,8 @@ export interface FwsArmorPresentationState {
   readonly armorTypeByArc?: Readonly<Record<string, number>>;
 }
 
-export const FWS_BAR_CURRENT_VALUE = '__FWS_BAR_CURRENT__';
-export const FWS_BAR_OPTION_PREFIX = 'BAR:';
+const FWS_BAR_CURRENT_VALUE = '__FWS_BAR_CURRENT__';
+const FWS_BAR_OPTION_PREFIX = 'BAR:';
 
 export const FWS_TECH_RATING_OPTIONS: readonly SelectOption<number>[] =
   Object.entries(TECH_RATING_VALUES).map(([label, value]) => ({
@@ -54,7 +52,7 @@ export const FWS_TECH_RATING_OPTIONS: readonly SelectOption<number>[] =
     value,
   }));
 
-export const FWS_NON_BAR_ARMOR_OPTIONS: readonly SelectOption<string>[] = [
+const FWS_NON_BAR_ARMOR_OPTIONS: readonly SelectOption<string>[] = [
   { value: ArmorTypeEnum.STANDARD, label: 'Standard' },
   { value: ArmorTypeEnum.REACTIVE, label: 'Reactive' },
   { value: ArmorTypeEnum.REFLECTIVE, label: 'Reflective' },
@@ -65,7 +63,7 @@ export const FWS_NON_BAR_ARMOR_OPTIONS: readonly SelectOption<string>[] = [
   },
 ];
 
-export const FWS_BAR_ARMOR_OPTIONS: readonly SelectOption<string>[] =
+const FWS_BAR_ARMOR_OPTIONS: readonly SelectOption<string>[] =
   getSupportVehicleBarRatings().map((rating) => ({
     value: `${FWS_BAR_OPTION_PREFIX}${rating}`,
     label: `BAR ${rating}`,
@@ -79,7 +77,7 @@ function isPositiveFinite(value: number | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
-export function isFwsPatchworkState(state: {
+function isFwsPatchworkState(state: {
   readonly armorType: ArmorTypeEnum;
   readonly armorTypeByArc?: Readonly<Record<string, number>>;
 }): boolean {
@@ -233,14 +231,14 @@ export function getPreservedNumberOptions(
   ];
 }
 
-export function formatFwsPointsPerTon(kgPerPoint: number | undefined): string {
+function formatFwsPointsPerTon(kgPerPoint: number | undefined): string {
   if (!isPositiveFinite(kgPerPoint)) return '—';
   const ppt = 1000 / kgPerPoint;
   if (!Number.isFinite(ppt)) return '—';
   return Number.isInteger(ppt) ? String(ppt) : ppt.toFixed(2);
 }
 
-export function formatFwsKgPerPoint(kgPerPoint: number | undefined): string {
+function formatFwsKgPerPoint(kgPerPoint: number | undefined): string {
   if (!isPositiveFinite(kgPerPoint)) return '—';
   return Number.isInteger(kgPerPoint)
     ? String(kgPerPoint)

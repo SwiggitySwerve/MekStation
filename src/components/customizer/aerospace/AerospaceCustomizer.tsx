@@ -151,5 +151,3 @@ export function AerospaceCustomizer({
     </AerospaceStoreContext.Provider>
   );
 }
-
-export default AerospaceCustomizer;

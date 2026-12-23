@@ -252,7 +252,7 @@ function nonEmptyCampaignId(value: string | null | undefined): string | null {
  * `campaignRoster`, `readCampaignDesign`) for a force on the pre-battle page.
  * Unlinked forces return `{}` so ordinary custom/canonical resolution runs.
  */
-export async function resolvePreBattleCampaignContext(
+async function resolvePreBattleCampaignContext(
   linkageCampaignId: string | null | undefined,
   force: IForce | undefined,
 ): Promise<

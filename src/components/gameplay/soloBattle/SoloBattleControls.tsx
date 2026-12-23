@@ -249,7 +249,7 @@ export function WeaponControls(
   );
 }
 
-export function physicalOptionKey(option: IPhysicalAttackOption): string {
+function physicalOptionKey(option: IPhysicalAttackOption): string {
   return option.limb
     ? `${option.attackType}:${option.limb}`
     : option.attackType;

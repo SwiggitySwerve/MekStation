@@ -1,3 +1,4 @@
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
 
@@ -104,7 +105,7 @@ const SALARY_ELIGIBLE = new Set([
   PersonnelStatus.STUDENT,
 ]);
 
-export const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
+const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.KIA,
   PersonnelStatus.ACCIDENTAL_DEATH,
   PersonnelStatus.DISEASE,
@@ -121,7 +122,7 @@ export const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.MISSING_PRESUMED_DEAD,
 ]);
 
-export const DEPARTED_UNIT_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
+const DEPARTED_UNIT_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.RESIGNED,
   PersonnelStatus.FIRED,
   PersonnelStatus.LEFT,
@@ -198,4 +199,19 @@ export function getNotificationSeverity(
   }
 
   return 'NEUTRAL';
+}
+
+/**
+ * Whole days of recovery made up on `date`. The healing speed is spread over
+ * the calendar: at 0.5 every other day counts, at 1.5 one and two in turn.
+ */
+export function recoveryDaysOn(
+  { healingRateMultiplier: speed }: ICampaignOptions,
+  date: Date,
+): number {
+  const day = Math.floor(date.getTime() / 86_400_000);
+  // Rounded, so that ten steps of 0.1 add up to one day.
+  const madeUpBy = (days: number) =>
+    Math.floor(Number((days * speed).toFixed(6)));
+  return madeUpBy(day + 1) - madeUpBy(day);
 }

@@ -103,7 +103,7 @@ export function productionJournalAuthorityPrivacyGates(
   };
 }
 
-export function privacyGatesArePresent(
+function privacyGatesArePresent(
   gates: IJournalAuthorityPrivacyGateWiring,
 ): boolean {
   return (
@@ -138,10 +138,7 @@ export function isJournalAuthorityBaselineStore(
   );
 }
 
-export function matchStreamIsImportedLegacy(
-  store: object,
-  matchId: string,
-): boolean {
+function matchStreamIsImportedLegacy(store: object, matchId: string): boolean {
   const candidate = store as {
     hasImportedLegacyStream?(id: string): boolean;
     getLegacyImportMarker?(id: string): unknown | null;

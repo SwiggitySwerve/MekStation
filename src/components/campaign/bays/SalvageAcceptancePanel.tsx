@@ -62,10 +62,7 @@ interface SalvageRowProps {
  * One Salvage Acceptance row. Shows the recovered value and disposition,
  * and exposes accept / decline actions.
  */
-export function SalvageRow({
-  item,
-  onDecide,
-}: SalvageRowProps): React.ReactElement {
+function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
   return (
     <CampaignListCard
       testId={`salvage-row-${item.partId}`}
@@ -177,5 +174,3 @@ export function SalvageAcceptancePanel({
     </div>
   );
 }
-
-export default SalvageAcceptancePanel;

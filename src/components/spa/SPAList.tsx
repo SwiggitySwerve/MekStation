@@ -2,7 +2,6 @@
  * SPAList — flex-wrapped list of `<SPABadge>` pills.
  *
  * Used by:
- *   - `<PilotSection>` on the pilot-mech card (compact variant, no header)
  *   - The pilot detail page's read-only Special Abilities summary
  *     (expanded variant, optional header + grouping by category)
  *
@@ -155,5 +154,3 @@ export function SPAList({
     </div>
   );
 }
-
-export default SPAList;

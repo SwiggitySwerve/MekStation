@@ -13,7 +13,6 @@ import { remainingStructure, soloUnitPresentation } from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
 export {
-  type BattleResult as SoloReviewOutcome,
   battleResultForSide as outcomeFor,
   BATTLE_RESULT_LABEL as OUTCOME_LABEL,
 } from '@/types/gameplay/BattleResult';

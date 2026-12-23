@@ -15,7 +15,7 @@ type ConfigurationMountedEquipmentInput = Omit<
 > &
   Partial<Pick<IMountedEquipmentInstance, 'location' | 'slots'>>;
 
-export const CONFIGURATION_MOUNTED_EQUIPMENT_DEFAULTS: ConfigurationMountedEquipmentDefaults =
+const CONFIGURATION_MOUNTED_EQUIPMENT_DEFAULTS: ConfigurationMountedEquipmentDefaults =
   {
     location: undefined,
     slots: undefined,
