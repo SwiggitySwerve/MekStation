@@ -5,7 +5,6 @@ import {
 /**
  * Owner ruling 5: turret mass has no independent generic capacity.
  */
-import * as publicRules from '@/services/validation/rules';
 import { getUnitValidationRegistry } from '@/services/validation/UnitValidationRegistry';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -20,9 +19,8 @@ beforeEach(() => {
 });
 afterEach(() => resetUnitValidationRules());
 
-it('does not register or publicly export the retired capacity rule', () => {
+it('does not register the retired capacity rule', () => {
   expect(getUnitValidationRegistry().getRule('VAL-VEH-003')).toBeUndefined();
-  expect(publicRules).not.toHaveProperty('VehicleTurretCapacity');
 });
 
 it.each([UnitType.VEHICLE, UnitType.SUPPORT_VEHICLE, UnitType.VTOL])(

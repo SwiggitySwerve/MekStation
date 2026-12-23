@@ -12,7 +12,7 @@ export const MOTION_TYPE_OPTIONS = Object.values(GroundMotionType).map(
   (value) => ({ value, label: value }),
 );
 
-export const ENGINE_TYPE_OPTIONS: {
+const ENGINE_TYPE_OPTIONS: {
   value: VehicleEngineType;
   label: string;
 }[] = [

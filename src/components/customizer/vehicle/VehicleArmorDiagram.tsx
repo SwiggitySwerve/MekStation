@@ -337,5 +337,3 @@ export function VehicleArmorDiagram({
     </fieldset>
   );
 }
-
-export default VehicleArmorDiagram;

@@ -18,14 +18,6 @@
 
 import type { Facing, IHexCoordinate } from './HexGridInterfaces';
 
-/** Union discriminant for the inspector projection kinds. */
-export type InspectorProjectionKind =
-  | 'friendly'
-  | 'target'
-  | 'gm'
-  | 'redacted'
-  | 'lastKnown';
-
 // =============================================================================
 // Intel confidence + staleness — §2.1
 // =============================================================================

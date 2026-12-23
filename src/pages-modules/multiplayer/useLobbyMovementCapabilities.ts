@@ -5,7 +5,6 @@
  */
 import { useMemo } from 'react';
 
-import type { NetworkedMovementCapabilities } from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
@@ -31,10 +30,4 @@ export function useLobbyBattleRoster(
     viewer,
     assigned: NO_ASSIGNED_CATALOG_UNITS,
   });
-}
-
-export function useLobbyMovementCapabilities(
-  ...args: Parameters<typeof useLobbyBattleRoster>
-): NetworkedMovementCapabilities | undefined {
-  return useLobbyBattleRoster(...args)?.capabilities;
 }

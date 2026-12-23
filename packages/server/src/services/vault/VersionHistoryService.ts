@@ -457,10 +457,3 @@ const versionHistoryServiceFactory = createSingleton(
 export function getVersionHistoryService(): VersionHistoryService {
   return versionHistoryServiceFactory.get();
 }
-
-/**
- * Reset the singleton (for testing)
- */
-export function resetVersionHistoryService(): void {
-  versionHistoryServiceFactory.reset();
-}

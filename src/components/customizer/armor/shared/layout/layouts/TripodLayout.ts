@@ -296,7 +296,7 @@ export const BATTLEMECH_TRIPOD_LAYOUT: MechLayoutConfig = {
 // All Tripod Layouts
 // ============================================================================
 
-export const TRIPOD_LAYOUTS: MechLayoutConfig[] = [
+const TRIPOD_LAYOUTS: MechLayoutConfig[] = [
   GEOMETRIC_TRIPOD_LAYOUT,
   BATTLEMECH_TRIPOD_LAYOUT,
 ];

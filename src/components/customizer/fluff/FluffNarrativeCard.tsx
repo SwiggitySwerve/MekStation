@@ -32,7 +32,7 @@ const NARRATIVE_TEXTAREA =
   'min-h-18 scroll-mt-20 text-base leading-6 placeholder:text-text-theme-muted';
 
 /** The history card's sections; the rest go in the side-column card. */
-export const HISTORY_FIELDS: readonly NarrativeField[] = [
+const HISTORY_FIELDS: readonly NarrativeField[] = [
   'overview',
   'capabilities',
   'history',

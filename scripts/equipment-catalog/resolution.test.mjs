@@ -608,7 +608,7 @@ export const APPROVED_JAVA_REROUTES = [
     reason: `Follow-up 79; pinned 48fcb2f6 ${source}`,
     weapon: true,
   })),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['SRM 2 (I-OS) (Clan)', 'srm2-ios', 'issrm2ios-registry'],
     ['SRM 4 (I-OS) (Clan)', 'srm4-ios', 'issrm4ios-registry'],
@@ -838,7 +838,7 @@ export const APPROVED_JAVA_REROUTES = [
       weapon: true,
     })),
   ),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['LRT 10 (I-OS) (Clan)', 'lrtorpedo10-ios', 'lrt-10-i-os-registry'],
     ['LRT 15 (I-OS) (Clan)', 'lrtorpedo15-ios', 'lrt-15-i-os-registry'],
@@ -948,7 +948,7 @@ export const APPROVED_JAVA_REROUTES = [
       weapon: true,
     })),
   ),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['Narc (I-OS) (Clan)', 'narcbeacon-i-os', 'isnarcbeacon-i-os-registry'],
     ['Narc (OS) (Clan)', 'narcbeacon-os', 'isnarcbeacon-os-registry'],
@@ -1084,7 +1084,7 @@ export const APPROVED_JAVA_REROUTES = [
       weapon: true,
     })),
   ),
-  // EquipmentNameMapper's tech-tag form; Java's CLAN lookup is the same item.
+  // The "(Clan)" tech-tag form; Java's CLAN lookup is the same item.
   ...[
     ['LRM 10 (I-OS) (Clan)', 'lrm10-ios', 'lrm-10-i-os-registry'],
     ['LRM 15 (I-OS) (Clan)', 'lrm15-ios', 'lrm-15-i-os-registry'],
@@ -3616,9 +3616,6 @@ async function capture(root, inputs) {
       'packages/engine/src/services/equipment/EquipmentLoaderService',
     ),
   );
-  const { EquipmentNameMapper } = require(
-    resolve(root, 'packages/engine/src/services/equipment/EquipmentNameMapper'),
-  );
   const { EquipmentNameResolver } = require(
     resolve(
       root,
@@ -3671,8 +3668,7 @@ async function capture(root, inputs) {
   const registry = getEquipmentRegistry();
   assert.equal(await registry.initialize(), 'ready');
   await getEquipmentLookupService().initialize();
-  const loader = getEquipmentLoader(),
-    mapper = new EquipmentNameMapper();
+  const loader = getEquipmentLoader();
   // Probe the corpus names, every baseline name and (below) catalog names.
   const probes = resolve(here, 'resolution-inputs.json');
   const names = new Set([
@@ -3750,9 +3746,6 @@ async function capture(root, inputs) {
     ammunition: (name) => bv.getAmmunitionEntry(name)?.id,
     physicalAmmo: (name) => bv.getAmmunitionWeightEntry(name)?.id,
     registry: (name) => registry.lookup(name).equipment?.id,
-    mapper: (name) => mapper.mapName(name).equipmentId,
-    mapperIS: (name) => mapper.mapName(name, TechBase.INNER_SPHERE).equipmentId,
-    mapperClan: (name) => mapper.mapName(name, TechBase.CLAN).equipmentId,
     conversion: (name) => conversion.resolve(name, name).equipmentId,
     conversionIS: (name) =>
       conversion.resolve(name, name, TechBase.INNER_SPHERE).equipmentId,
@@ -3826,7 +3819,6 @@ async function capture(root, inputs) {
       'normalizer',
       'equipment',
       'registry',
-      'mapper',
       'conversion',
       ...(kind === 'weapons'
         ? ['compendium', 'hydrationWeapon', 'printingWeaponId']
@@ -4557,6 +4549,8 @@ if (process.argv.includes('--capture')) {
           const api = before.apis[k];
           // #3733 removed this lookup; the simulator now asks `compendium`.
           if (api === 'hydrationEquipment') continue;
+          // The name mapper had no caller in the app and was deleted.
+          if (['mapper', 'mapperIS', 'mapperClan'].includes(api)) continue;
           check(api, name, oldTarget, targetOf(after, api, name) ?? null);
         }
     for (const [name, row] of Object.entries(after.resolved))

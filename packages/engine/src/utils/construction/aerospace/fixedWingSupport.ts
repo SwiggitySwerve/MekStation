@@ -27,7 +27,7 @@ import {
  * Small <5 t, medium <=100 t, large <=200 t. Positive source mass is required.
  * The small and medium cuts come from supportSizeClass.json through engine.ts.
  */
-export const FWS_MAX_TONNAGE = 200;
+const FWS_MAX_TONNAGE = 200;
 const FWS_MIN_TONNAGE = 0;
 
 /** TestSupportVehicle:585-620,1570-1655. Shared by source validation and editor. */
@@ -135,30 +135,13 @@ export {
   computeFixedWingSupportKgPerFuelPoint,
   fixedWingSupportRequiresFuel,
   FWS_FUEL_REQUIRED_ERROR,
-  FWS_KG_PER_FUEL_POINT,
   resolveFwsBlkFuelPoints,
   validateFixedWingSupportEditorFuel,
   validateFixedWingSupportFuel,
   validateFixedWingSupportSourceFuel,
-  type FixedWingSupportEditorFuelInput,
-  type FixedWingSupportFuelRuleInput,
-  type FixedWingSupportKgPerFuelPointInput,
-  type FixedWingSupportRequiresFuelInput,
-  type FwsBlkFuelResolution,
-  type FwsEquipmentItem,
 } from './fixedWingSupportFuel';
-
-export {
-  getFixedWingSupportMaxArmorPoints,
-  validateFixedWingSupportSourceArmor,
-} from './fixedWingSupportValidation';
 
 export {
   computeFixedWingSupportFuelTonnage,
   computeFixedWingSupportWeight,
-  type FixedWingSupportFuelInput,
-  type FixedWingSupportWeightAvailable,
-  type FixedWingSupportWeightResult,
-  type FixedWingSupportWeightTerms,
-  type FixedWingSupportWeightUnavailable,
 } from './fixedWingSupportWeight';

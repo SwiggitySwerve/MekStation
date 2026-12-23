@@ -33,7 +33,7 @@ import {
   getDayPipeline,
 } from '../dayPipeline';
 
-export const processorId = 'acquisition';
+const processorId = 'acquisition';
 
 function createAcquisitionEvent(
   eventType: 'acquisition_success' | 'acquisition_failure' | 'delivery',

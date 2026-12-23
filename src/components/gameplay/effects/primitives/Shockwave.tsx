@@ -77,5 +77,3 @@ export function Shockwave({
     </g>
   );
 }
-
-export default Shockwave;

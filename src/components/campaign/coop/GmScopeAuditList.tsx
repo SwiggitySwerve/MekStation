@@ -82,5 +82,3 @@ export function GmScopeAuditList(
     </section>
   );
 }
-
-export default GmScopeAuditList;

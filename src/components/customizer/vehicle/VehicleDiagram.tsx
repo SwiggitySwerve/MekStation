@@ -28,5 +28,3 @@ export function VehicleDiagram({
 }: VehicleDiagramProps): React.ReactElement {
   return <VehicleArmorDiagram className={className} />;
 }
-
-export default VehicleDiagram;

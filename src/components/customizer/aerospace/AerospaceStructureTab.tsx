@@ -99,5 +99,3 @@ export function AerospaceStructureTab({
     </div>
   );
 }
-
-export default AerospaceStructureTab;

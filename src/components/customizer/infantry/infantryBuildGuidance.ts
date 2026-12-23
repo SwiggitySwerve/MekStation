@@ -46,7 +46,7 @@ const field = (
 });
 
 /** Controls in the infantry tabs (`INFANTRY_TABS`). */
-export const INFANTRY_FIELDS = {
+const INFANTRY_FIELDS = {
   motive: field('platoon', 'Platoon', 'Motive Type', 'inf-motive'),
   squads: field('platoon', 'Platoon', 'Squads', 'inf-squads'),
   troopersPerSquad: field(

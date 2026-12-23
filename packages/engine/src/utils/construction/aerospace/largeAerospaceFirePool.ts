@@ -5,7 +5,7 @@ import { calculateOffensiveSpeedFactorForMP } from '../battleValueMovement';
 import { calculateArcWeaponBV } from '../battleValueWeapons';
 
 // LargeAeroBVCalculator's BV_LOC_* order also resolves primary-arc ties.
-export const LARGE_AEROSPACE_ARCS = [
+const LARGE_AEROSPACE_ARCS = [
   CapitalArc.NOSE,
   CapitalArc.FRONT_LEFT,
   CapitalArc.AFT_LEFT,

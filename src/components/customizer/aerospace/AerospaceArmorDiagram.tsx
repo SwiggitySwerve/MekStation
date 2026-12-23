@@ -347,5 +347,3 @@ export function AerospaceArmorDiagram({
     </div>
   );
 }
-
-export default AerospaceArmorDiagram;

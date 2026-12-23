@@ -8,11 +8,7 @@ import { EQUIPMENT_DATA_UNAVAILABLE_TEXT } from '../shared/unitStatStatus';
 import { type StatusLevel } from '../tabs/StatusItem';
 /** Compatibility facade; construction owns vehicle weight composition. */
 export { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
-export type {
-  EquipmentResolver,
-  VehicleWeightState,
-  VehicleWeightBreakdown,
-} from '@/utils/construction/vehicle/weightComposition';
+export type { VehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 /** Numeric formatting preserves unavailable mass instead of displaying zero. */
 export function formatVehicleWeight(

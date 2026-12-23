@@ -17,7 +17,7 @@ import type {
 } from '@/types/campaign/SerializedCampaign';
 
 /** Why a fenced source materialization did not write the row. */
-export const STALE_REPLAY_FENCE_REASON = 'stale-replay-fence' as const;
+const STALE_REPLAY_FENCE_REASON = 'stale-replay-fence' as const;
 
 export type CampaignMaterializeResult =
   | { readonly kind: 'ok'; readonly version: number }

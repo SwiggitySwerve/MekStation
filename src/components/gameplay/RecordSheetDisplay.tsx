@@ -314,5 +314,3 @@ export function RecordSheetDisplay({
     </section>
   );
 }
-
-export default RecordSheetDisplay;

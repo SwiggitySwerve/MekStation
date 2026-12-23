@@ -110,5 +110,3 @@ export function PilotCreationWizard({
     </ModalOverlay>
   );
 }
-
-export default PilotCreationWizard;

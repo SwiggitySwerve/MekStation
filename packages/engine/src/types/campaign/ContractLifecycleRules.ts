@@ -83,7 +83,7 @@ export function requiredLifecycleReaderVersion(
 }
 
 /** Whether a required rules level is above what this build's processors implement. */
-export function exceedsReaderLevel(required: number): boolean {
+function exceedsReaderLevel(required: number): boolean {
   return required > LIFECYCLE_RULES_READER_MAX;
 }
 
@@ -167,7 +167,6 @@ const lifecycleState = z
   )
   .readonly();
 
-export type IContractScenarioResult = z.infer<typeof scenarioResult>;
 export type IContractLifecycleState = z.infer<typeof lifecycleState>;
 
 /** Validate without normalizing or adding keys to the stored record. */

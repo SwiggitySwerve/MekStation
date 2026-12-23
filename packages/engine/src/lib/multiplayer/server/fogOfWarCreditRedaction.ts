@@ -144,14 +144,14 @@ const HIDDEN_TARGET_SHOT_FIELDS = [
  * dropped by allow-list. Returns the original event when nothing is dropped.
  */
 function toHiddenTargetShot(event: IGameEvent): IGameEvent {
-  const record = event.payload as unknown as Readonly<Record<string, unknown>>;
+  const record = event.payload as Readonly<Record<string, unknown>>;
   const picked: Record<string, unknown> = {};
   for (const field of HIDDEN_TARGET_SHOT_FIELDS) {
     if (record[field] !== undefined) picked[field] = record[field];
   }
   return Object.keys(picked).length === Object.keys(record).length
     ? event
-    : { ...event, payload: picked as unknown as GameEventPayload };
+    : { ...event, payload: picked as GameEventPayload };
 }
 
 /**
@@ -171,7 +171,7 @@ function redactHiddenCredit(
   const payload: Record<string, unknown> = { ...event.payload };
   for (const field of fields) delete payload[field];
   return withoutForeignActor(
-    { ...event, payload: payload as unknown as GameEventPayload },
+    { ...event, payload: payload as GameEventPayload },
     (actorId) => actorId !== creditedUnitId,
   );
 }

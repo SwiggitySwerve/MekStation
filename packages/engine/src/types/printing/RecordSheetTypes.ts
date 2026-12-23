@@ -216,14 +216,6 @@ export interface IRecordSheetSPAEntry {
  */
 export type MechSubType = 'biped' | 'quad' | 'tripod' | 'lam' | 'quadvee';
 
-export type RecordSheetUnitType =
-  | 'mech'
-  | 'vehicle'
-  | 'aerospace'
-  | 'battlearmor'
-  | 'infantry'
-  | 'protomech';
-
 /**
  * Mech record sheet data (existing shape, preserved for regression safety).
  *
@@ -255,18 +247,6 @@ export class UnsupportedUnitTypeError extends Error {
     super(`Unsupported unit type for record sheet extraction: '${unitType}'`);
     this.name = 'UnsupportedUnitTypeError';
   }
-}
-
-/**
- * Render context for drawing record sheet elements
- */
-export interface IRenderContext {
-  readonly canvas: HTMLCanvasElement;
-  readonly ctx: CanvasRenderingContext2D;
-  readonly width: number;
-  readonly height: number;
-  readonly scale: number;
-  readonly paperSize: PaperSize;
 }
 
 /**
@@ -330,13 +310,4 @@ export interface IPDFExportOptions {
   readonly paperSize: PaperSize;
   readonly includePilotData: boolean;
   readonly filename?: string;
-}
-
-/**
- * Options for preview rendering
- */
-export interface IPreviewOptions {
-  readonly showGrid: boolean;
-  readonly highlightEmpty: boolean;
-  readonly scale: number;
 }

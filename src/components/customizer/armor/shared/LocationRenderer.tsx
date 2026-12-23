@@ -1,7 +1,6 @@
 import React from 'react';
 
 import { lightenColor, darkenColor } from './ArmorFills';
-export type { LocationContentProps } from './LocationTypes';
 
 export function ProgressRing({
   cx,

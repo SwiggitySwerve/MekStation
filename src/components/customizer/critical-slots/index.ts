@@ -4,15 +4,5 @@
  * Drag-and-drop critical slot management.
  */
 
-export { CriticalSlotsDisplay } from './CriticalSlotsDisplay';
-export type {
-  LocationData,
-  SlotContent,
-  CritEntry,
-} from './CriticalSlotsDisplay';
-export { flattenEntries, slotsToCritEntries } from './CriticalSlotsDisplay';
-export { LocationGrid } from './LocationGrid';
-export { SlotRow } from './SlotRow';
-export { DoubleSlotRow } from './DoubleSlotRow';
-export { DraggableEquipment } from './DraggableEquipment';
-export { CriticalSlotToolbar } from './CriticalSlotToolbar';
+export type { LocationData, SlotContent } from './criticalSlotTypes';
+export { slotsToCritEntries } from './criticalSlotTypes';

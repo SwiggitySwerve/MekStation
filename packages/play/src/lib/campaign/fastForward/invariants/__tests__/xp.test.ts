@@ -25,7 +25,7 @@ import {
   assertAwardsMatchParticipation,
   assertXpApplicationUnchangedByDuplicate,
   assertXpNonDecreasing,
-} from '../xp';
+} from './xp.test-helpers';
 
 function makeEntry(
   pilotId: string,

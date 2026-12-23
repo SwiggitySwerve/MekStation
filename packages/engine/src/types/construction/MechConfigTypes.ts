@@ -26,7 +26,7 @@ export type BipedLocation =
 /**
  * All biped locations as an array
  */
-export const BIPED_LOCATION_VALUES: BipedLocation[] = [
+const BIPED_LOCATION_VALUES: BipedLocation[] = [
   MechLocation.HEAD,
   MechLocation.CENTER_TORSO,
   MechLocation.LEFT_TORSO,

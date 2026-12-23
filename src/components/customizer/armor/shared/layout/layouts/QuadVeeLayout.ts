@@ -279,7 +279,7 @@ export const BATTLEMECH_QUADVEE_LAYOUT: MechLayoutConfig = {
 // All QuadVee Layouts
 // ============================================================================
 
-export const QUADVEE_LAYOUTS: MechLayoutConfig[] = [
+const QUADVEE_LAYOUTS: MechLayoutConfig[] = [
   GEOMETRIC_QUADVEE_LAYOUT,
   BATTLEMECH_QUADVEE_LAYOUT,
 ];

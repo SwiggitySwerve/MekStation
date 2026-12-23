@@ -7,7 +7,7 @@
 
 import { useMemo, useCallback } from 'react';
 
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
+import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import {
   ArmorTypeEnum,
   ARMOR_DEFINITIONS,

@@ -3,7 +3,6 @@ import type { IAerospaceBVWeaponMount } from '@/types/unit/BVBreakdownTypes';
 import type {
   IAerospaceArcContribution,
   IAerospaceBVBreakdown,
-  IAerospaceBVEquipment,
   IAerospaceBVInput,
   IAerospaceDefensiveBVInput,
 } from './aerospaceBVTypes';
@@ -386,13 +385,3 @@ export function calculateAerospaceBV(
  * Defaults to 4/5 (baseline) when skills are undefined.
  */
 export { getAerospacePilotMultiplier } from './aerospaceBVCalculations';
-
-/**
- * Sum weapon BV across every mounted item regardless of arc.
- * Exposed for parity harnesses that need a flat "total weapon BV" value.
- */
-export function sumAerospaceWeaponBV(
-  items: readonly IAerospaceBVEquipment[],
-): number {
-  return sumWeaponBV(items);
-}

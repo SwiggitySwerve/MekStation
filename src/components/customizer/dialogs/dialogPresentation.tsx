@@ -61,31 +61,3 @@ export function DialogCloseButton({
     </button>
   );
 }
-
-export function DialogErrorMessage({
-  message,
-}: {
-  message: string;
-}): React.ReactElement {
-  return (
-    <div className={cs.dialog.errorPanel}>
-      <div className="flex items-center gap-2 text-red-400">
-        <ErrorIcon size="control" />
-        {message}
-      </div>
-    </div>
-  );
-}
-
-export function DialogLoadingState({
-  label,
-}: {
-  label: string;
-}): React.ReactElement {
-  return (
-    <div className="text-text-theme-secondary flex items-center justify-center gap-2 py-4">
-      <SpinnerIcon />
-      {label}
-    </div>
-  );
-}

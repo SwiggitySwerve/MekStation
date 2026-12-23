@@ -1,6 +1,6 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-export const UNIT_TYPE_CONFIG: Record<
+const UNIT_TYPE_CONFIG: Record<
   string,
   { label: string; badgeVariant: string }
 > = {

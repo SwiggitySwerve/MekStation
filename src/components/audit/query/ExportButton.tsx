@@ -354,5 +354,3 @@ export function ExportButton({
     </div>
   );
 }
-
-export default ExportButton;

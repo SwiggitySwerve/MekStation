@@ -63,7 +63,7 @@ interface CandidateCardProps {
  * One personnel-market candidate card — role, skills, salary, and the
  * experience trait, with a hire button.
  */
-export function CandidateCard({
+function CandidateCard({
   offer,
   onHire,
   isHiring,
@@ -172,5 +172,3 @@ export function HiringPanel({
     </div>
   );
 }
-
-export default HiringPanel;

@@ -75,7 +75,7 @@ let cachedRoomCodeGuestIssuer: ICampaignGrantSigner | null = null;
  * not minted on this path; the public key is pinned on the grant row
  * so a later share-UI token cannot be verified against a missing key.
  */
-export async function resolveRoomCodeGuestIssuer(
+async function resolveRoomCodeGuestIssuer(
   injected?: ICampaignGrantSigner,
 ): Promise<ICampaignGrantSigner> {
   if (injected) return injected;

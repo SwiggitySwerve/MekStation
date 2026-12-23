@@ -37,10 +37,8 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { calculateArmorWeight } from '@/utils/construction/armorCalculations';
-import {
-  type MechBuildConfig,
-  validateConstruction,
-} from '@/utils/construction/constructionRules';
+import { type MechBuildConfig } from '@/utils/construction/constructionRules/types';
+import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';

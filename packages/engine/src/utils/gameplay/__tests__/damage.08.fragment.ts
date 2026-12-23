@@ -22,7 +22,6 @@ import {
   applyPilotDamage,
   checkUnitDestruction,
   resolveDamage,
-  applyDamageWithTerrainEffects,
   createDamageState,
   getLocationDamageCapacity,
   getLocationHealthPercent,
@@ -286,7 +285,3 @@ describe('createDamageState', () => {
     }
   });
 });
-
-// =============================================================================
-// applyDamageWithTerrainEffects Tests
-// =============================================================================

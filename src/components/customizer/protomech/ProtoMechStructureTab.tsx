@@ -52,5 +52,3 @@ export function ProtoMechStructureTab({
     </div>
   );
 }
-
-export default ProtoMechStructureTab;

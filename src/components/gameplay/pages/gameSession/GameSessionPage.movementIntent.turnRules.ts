@@ -54,7 +54,7 @@ export function hasStandUpPostureBeforeLocomotion(
  * posture under a ground movement mode, delegated to the shared movement
  * owners (`getStandingCost`, `getHullDownExitCost`).
  */
-export function unitStandingMpCostForMode(
+function unitStandingMpCostForMode(
   unit: IUnitGameState,
   capability: IMovementCapability | null,
   mode: MovementType,

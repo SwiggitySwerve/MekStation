@@ -68,7 +68,7 @@ const MTF_SYSTEM_CRIT_EXACT_LOWER = new Set<string>([
  * `MtfFile.java:977` only exempts `"Cockpit"`, so those tokens flow into
  * `failedEquipment` and are suppressed by `UnitVerifierOptions.xml:44`.
  */
-export function isMtfSystemCriticalSlot(
+function isMtfSystemCriticalSlot(
   unarmoredToken: string,
   options?: { readonly isQuadVee?: boolean },
 ): boolean {
@@ -108,7 +108,7 @@ export function unarmoredMtfCriticalSlotToken(rawToken: string): string {
  * `(ARMORED)`, system-crit check, `:SIZE:<n>`, `(OMNIPOD)`, `(T)`, `(R)`,
  * `(SPLIT)`, `(FL)/(FR)/(RL)/(RR)`, and `a|b` primary split.
  */
-export function stripMtfCriticalSlotToken(
+function stripMtfCriticalSlotToken(
   rawToken: string,
   options?: { readonly isQuadVee?: boolean },
 ): IStrippedMtfCritToken {

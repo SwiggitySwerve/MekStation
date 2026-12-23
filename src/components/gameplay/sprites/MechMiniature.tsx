@@ -69,7 +69,7 @@ function toneFill(tone: MiniTone, palette: IMiniaturePalette): string {
 }
 
 /** Shadow offset in the rotated frame so the light stays fixed on the map. */
-export function localShadowOffset(rotationDeg: number): Pt {
+function localShadowOffset(rotationDeg: number): Pt {
   const rad = (rotationDeg * Math.PI) / 180;
   const [wx, wy] = SHADOW_WORLD;
   return [

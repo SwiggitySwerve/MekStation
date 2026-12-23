@@ -372,5 +372,3 @@ export function MovementIntentComposer({
     </div>
   );
 }
-
-export default MovementIntentComposer;

@@ -23,7 +23,7 @@ import { deserializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 
 import { resolveManifestLink } from './fileCutoverPaths';
 
-export const REPLAY_INDEX_BASENAME = 'replay-index.json';
+const REPLAY_INDEX_BASENAME = 'replay-index.json';
 
 const REPLAY_SOURCES: ReadonlySet<string> = new Set(
   Object.values(ReplaySource),
@@ -36,10 +36,7 @@ export type ShapeResult =
 const reject = (detail: string): ShapeResult => ({ ok: false, detail });
 
 /** File-name rule per kind; checked before any bytes are read. */
-export function kindMatchesPath(
-  kind: FileRecordKind,
-  filePath: string,
-): boolean {
+function kindMatchesPath(kind: FileRecordKind, filePath: string): boolean {
   const base = path.posix.basename(filePath);
   switch (kind) {
     case FileRecordKind.ReplayLog:

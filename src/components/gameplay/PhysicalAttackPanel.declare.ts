@@ -41,7 +41,7 @@ import { physicalAttackPreviewToggleId } from './PhysicalAttackPanel.renderers';
  * The row the staged plan points at, or null when nothing is staged or the
  * staged attack has no row (a command staged without a limb, for example).
  */
-export function findPlannedPhysicalAttackOption(
+function findPlannedPhysicalAttackOption(
   options: readonly IPhysicalAttackOption[],
   physicalAttackPlan: IPhysicalAttackPlan,
 ): IPhysicalAttackOption | null {

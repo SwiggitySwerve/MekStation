@@ -1,5 +1,7 @@
 # P2P Vault Sync
 
+**Switched off.** See "Peer-to-peer play and sharing" in [Open work](../OPEN-WORK.md). The connection code in `src/lib/p2p/` stays; choosing which items to share, and importing from a peer, have no screen.
+
 Real-time peer-to-peer synchronization for sharing units, pilots, and forces between players.
 
 ## Overview
@@ -24,12 +26,6 @@ P2P Vault Sync enables players to share and collaborate on vault items in real-t
 1. Navigate to **Settings > Sync**
 2. Enter the room code (e.g., `ABC-DEF`)
 3. Click **Join Room**
-
-### Syncing Items
-
-1. Open any vault item (unit, pilot, or force)
-2. Toggle **Enable Sync** on the item
-3. The item will automatically sync with all connected peers
 
 ## Architecture
 
@@ -75,25 +71,6 @@ Room codes are 6-character alphanumeric identifiers:
 See [Room Code Format](./room-codes.md) for technical details.
 
 ## Features
-
-### Selective Sync
-
-Not all items sync automatically. Each vault item has a sync toggle:
-
-- **Enabled**: Item syncs with all connected peers
-- **Disabled**: Item stays local only
-
-This allows you to share specific builds while keeping others private.
-
-### Import from Peer
-
-See an item you like? Import creates a local copy:
-
-1. View peer's synced items in the peer list
-2. Click **Import** on the desired item
-3. A copy is created in your local vault (sync disabled)
-
-The imported item is independent - changes won't sync back.
 
 ### Connection Status
 
@@ -155,23 +132,6 @@ const unsubscribe = onSyncEvent((event) => {
     case 'error': // Error occurred
   }
 });
-```
-
-### useSyncedVaultStore
-
-```typescript
-import { useSyncedVaultStore } from '@/lib/p2p/useSyncedVaultStore';
-
-const {
-  items, // Record<string, ISyncableVaultItem>
-  addItem, // (item) => void
-  removeItem, // (id) => void
-  updateItem, // (id, data) => void
-  toggleSync, // (id, enabled) => void
-  importFromPeer, // (item) => newId
-  getItemsByType, // (type) => items[]
-  getSyncState, // (id) => SyncState
-} = useSyncedVaultStore();
 ```
 
 ## Troubleshooting

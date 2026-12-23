@@ -383,5 +383,3 @@ export function VehicleStructureTab({
     </div>
   );
 }
-
-export default VehicleStructureTab;

@@ -11,18 +11,11 @@ export {
   togglePlannedWeaponLogic,
 } from './useGameplayStore.attackPlan';
 export type {
-  CombatFlowsSlice,
-  GetFn,
   IAttackPlan,
   IPhysicalAttackPlan,
   IPlannedMovement,
-  SetFn,
 } from './useGameplayStore.combatFlowTypes';
-export {
-  getAttackPlanFor,
-  isPhysicalAttackPhase,
-  shouldClearAttackPlanOnPhaseChange,
-} from './useGameplayStore.combatFlowSelectors';
+export { getAttackPlanFor } from './useGameplayStore.combatFlowSelectors';
 export {
   applyRuntimeMovementStateForSelectedUnitLogic,
   clearPlannedMovementLogic,
@@ -33,7 +26,4 @@ export {
   standActiveUnitLogic,
 } from './useGameplayStore.movementPlan';
 export { usePhysicalAttackPlanStore } from './useGameplayStore.physicalAttackPlan';
-export type {
-  ICommitPhysicalAttackArgs,
-  IPhysicalAttackPlanState,
-} from './useGameplayStore.physicalAttackPlan';
+export type { ICommitPhysicalAttackArgs } from './useGameplayStore.physicalAttackPlan';

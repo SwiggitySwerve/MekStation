@@ -270,5 +270,3 @@ export function BattleArmorSquadTab({
     </div>
   );
 }
-
-export default BattleArmorSquadTab;

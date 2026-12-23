@@ -13,49 +13,14 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { TechBase } from '@/types/enums/TechBase';
-import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import { isVariableCatalogWeight } from '@/utils/construction/catalogWeight';
-import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import {
   getAmmunitionWeightEntry,
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBVResolver';
-import { RetainedMountCounts } from '@/utils/construction/retainedMountCounts';
 import { isComponentWeightManagedEquipment } from '@/utils/equipment/equipmentWeightAccounting';
-import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 import { isValidWeight } from '@/utils/physical/weightUtils';
-
-import type { ISourceOnlyCriticalSlot } from './unitLoaderService/criticalSlotRecognitionTypes';
-
-import { parseCriticalSlotToken } from './unitLoaderService/equipmentResolution';
-
-const CRITICAL_SLOT_VOCABULARY_BY_SPELLING: ReadonlyMap<
-  string,
-  { readonly id: string; readonly mountAs?: string }
-> = new Map(
-  vocabulary.criticalSlotEquipment.flatMap((row) =>
-    row.spellings.map(
-      (spelling) =>
-        [
-          spelling,
-          { id: row.id, ...(row.mountAs ? { mountAs: row.mountAs } : {}) },
-        ] as const,
-    ),
-  ),
-);
-
-function isRetainedOwnerAmmoToken(token: string): boolean {
-  return (
-    parsePipeSeparatedCritEntry(token).length === 2 ||
-    /^Clan Ammo SC Mortar-(1|2|4|8)$/i.test(token) ||
-    /^CLArrowIVClusterAmmo$/i.test(token) ||
-    /^IS Ammo MML-\d+ [LS]RM Artemis-capable$/i.test(token) ||
-    /^(?:is|cl)fluidgun ammo$/i.test(token) ||
-    /^(?:is|cl) ammo nail\/rivet - full$/i.test(token)
-  );
-}
 
 function resolveBundledCatalogWeight(
   equipmentId: string,
@@ -140,62 +105,4 @@ export function resolveEquipmentWeightsOrFail(
     resolved.push(item);
   }
   return resolved;
-}
-
-/**
- * When `EquipmentLookupService` has not been async-initialized, its fallback
- * arrays for ammunition, electronics, and misc equipment are empty, so
- * critical-slot-only bins and CASE/electronics remain in `sourceOnlySlots`.
- * Weigh those exact cells from the synchronous bundled official catalog using
- * `RetainedMountCounts`, failing closed (`Number.NaN`) on any unweighable entry.
- */
-export function computeUninitializedCriticalSlotWeight(
-  sourceOnlySlots: readonly ISourceOnlyCriticalSlot[],
-  tonnage: number,
-): number {
-  if (
-    getEquipmentLookupService().isInitialized() ||
-    sourceOnlySlots.length === 0
-  ) {
-    return 0;
-  }
-
-  const counts = new RetainedMountCounts(tonnage);
-  let total = 0;
-
-  for (const cell of sourceOnlySlots) {
-    const { lookupToken } = parseCriticalSlotToken(cell.text);
-    if (!lookupToken || isRetainedOwnerAmmoToken(lookupToken)) continue;
-
-    if (isAmmunitionEquipmentId(lookupToken)) {
-      const ammo = getAmmunitionWeightEntry(lookupToken);
-      if (!ammo || ammo.weight === undefined || !isValidWeight(ammo.weight)) {
-        return Number.NaN;
-      }
-      if (counts.complete(cell.location, ammo.id, ammo.criticalSlots ?? 1)) {
-        total += ammo.weight;
-      }
-      continue;
-    }
-
-    const vocabRow = CRITICAL_SLOT_VOCABULARY_BY_SPELLING.get(lookupToken);
-    if (vocabRow) {
-      const entry = getEquipmentEntry(vocabRow.mountAs ?? vocabRow.id);
-      if (
-        !entry ||
-        isVariableCatalogWeight(entry) ||
-        entry.weight === undefined ||
-        !isValidWeight(entry.weight) ||
-        !entry.criticalSlots ||
-        entry.criticalSlots <= 0
-      ) {
-        return Number.NaN;
-      }
-      if (counts.complete(cell.location, entry.id, entry.criticalSlots)) {
-        total += entry.weight;
-      }
-    }
-  }
-
-  return total;
 }

@@ -40,14 +40,6 @@ type SortOption = 'rarity' | 'earned' | 'category' | 'name';
 // Category Labels
 // =============================================================================
 
-const _CATEGORY_LABELS: Record<AwardCategory, string> = {
-  [AwardCategory.Combat]: 'Combat',
-  [AwardCategory.Survival]: 'Survival',
-  [AwardCategory.Campaign]: 'Campaign',
-  [AwardCategory.Service]: 'Service',
-  [AwardCategory.Special]: 'Special',
-};
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -246,5 +238,3 @@ export function AwardGrid({
     </>
   );
 }
-
-export default AwardGrid;

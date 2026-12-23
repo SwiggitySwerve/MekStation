@@ -220,8 +220,3 @@ export function getCustomUnitService(): CustomUnitService {
 export function resetCustomUnitService(): void {
   customUnitServiceFactory.reset();
 }
-
-/** @internal Legacy alias */
-export function _resetCustomUnitService(): void {
-  customUnitServiceFactory.reset();
-}

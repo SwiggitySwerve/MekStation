@@ -40,9 +40,6 @@ import {
   getLibrarySaveStore,
 } from './MultiUnitTabsUnitState';
 
-/** The one lineage rule, re-exported for existing callers of the save owner. */
-export { getLibrarySaveLineage };
-
 export type GetTabById = (tabId: string) => TabInfo | undefined;
 
 type LibrarySaveStore = NonNullable<ReturnType<typeof getLibrarySaveStore>>;

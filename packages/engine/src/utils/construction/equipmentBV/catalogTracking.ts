@@ -21,7 +21,7 @@ function freezeReadonlyEntryField(
  * or frozen, while freezing copies of the interface's explicitly readonly
  * nested fields (`special`, `allowedUnitTypes`, `ranges`).
  */
-export function cloneEntryWithFrozenReadonlyFields(
+function cloneEntryWithFrozenReadonlyFields(
   entry: EquipmentCatalogEntry,
 ): EquipmentCatalogEntry {
   const copy: EquipmentCatalogEntry = { ...entry };

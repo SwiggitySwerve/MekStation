@@ -15,8 +15,6 @@
 
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
-import { isPlayingSeat } from '@/types/multiplayer/Lobby';
-
 import type { IMatchMeta, IMatchStore } from './IMatchStore';
 
 // =============================================================================
@@ -182,7 +180,3 @@ export async function getSpectatableMatches(
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
-
-// `isPlayingSeat` re-exported as a convenience for callers that mix
-// occupancy summarization with seat-budget checks.
-export { isPlayingSeat };

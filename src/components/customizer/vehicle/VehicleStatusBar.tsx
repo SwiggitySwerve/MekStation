@@ -702,5 +702,3 @@ function VehicleReadouts({
     </UnitStatusBar>
   );
 }
-
-export default VehicleStatusBar;

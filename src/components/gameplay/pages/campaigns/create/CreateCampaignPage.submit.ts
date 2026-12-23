@@ -34,8 +34,6 @@ import {
 } from './CreateCampaignPage.utils';
 import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
-export { resolvePilotAssignmentsForSubmit };
-
 type ToastVariant = 'success' | 'error';
 
 let creationSubmitInFlight = false;

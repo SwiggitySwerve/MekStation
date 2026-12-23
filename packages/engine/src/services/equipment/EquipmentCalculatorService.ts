@@ -201,15 +201,6 @@ export function getEquipmentCalculatorService(): EquipmentCalculatorService {
   return equipmentCalculatorServiceFactory.get();
 }
 
-export function resetEquipmentCalculatorService(): void {
-  equipmentCalculatorServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetEquipmentCalculatorService(): void {
-  equipmentCalculatorServiceFactory.reset();
-}
-
 /**
  * Variable equipment ID constants
  * Preserved for backwards compatibility

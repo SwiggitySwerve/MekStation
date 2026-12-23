@@ -79,7 +79,7 @@ export type LiveBranchAdmissionCode =
   | 'GM_ONLY'
   | 'MATCH_QUARANTINED';
 
-export const ACCEPTED_FOR_GM_REVIEW = 'accepted-for-gm-review' as const;
+const ACCEPTED_FOR_GM_REVIEW = 'accepted-for-gm-review' as const;
 
 export interface IBranchAdmissionHost {
   readonly matchId: string;
@@ -123,7 +123,7 @@ export async function refuseLiveBranchFromIntent(
  * Refuse illegal live-path shapes, or accept a RewindRequest, before
  * validate/reduce. Null means the existing intent path continues.
  */
-export async function refuseLiveBranchAdmission(
+async function refuseLiveBranchAdmission(
   ctx: IBranchAdmissionHost,
   envelope: IIntent,
   actorId: string,

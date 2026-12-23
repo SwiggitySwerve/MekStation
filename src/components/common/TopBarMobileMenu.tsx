@@ -16,8 +16,6 @@ import {
 } from './icons/NavigationIcons';
 import { MekStationBrand } from './MekStationBrand';
 
-export { PROJECT_REPOSITORY_URL };
-
 export function MobileMenu({
   isOpen,
   onClose,

@@ -18,7 +18,7 @@ export function isBimodalLAM(type?: string): boolean {
  * (standard) or 15% (bimodal) of tonnage, rounded up to whole tons.
  * The caller selects LAMs; ordinary mech construction does not pay this mass.
  */
-export function getLAMConversionWeight(tonnage: number, type?: string): number {
+function getLAMConversionWeight(tonnage: number, type?: string): number {
   return Math.ceil(tonnage * (isBimodalLAM(type) ? 0.15 : 0.1));
 }
 

@@ -58,7 +58,7 @@ export interface IStoredOpeningCheck {
   readonly accepted: IAcceptedOpening | null;
 }
 
-export function hasOpeningReceipts(db: Database.Database): boolean {
+function hasOpeningReceipts(db: Database.Database): boolean {
   return !!db
     .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
     .get(ENCOUNTER_OPENINGS_TABLE);

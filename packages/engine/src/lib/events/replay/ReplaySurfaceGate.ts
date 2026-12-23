@@ -55,10 +55,7 @@ export interface IReplayLibraryCensusState {
   readonly eventsApplied: number;
 }
 
-export {
-  REPLAY_SURFACE_REGISTRY,
-  splitHostStamps,
-} from './ReplayEventAcceptance';
+export { REPLAY_SURFACE_REGISTRY } from './ReplayEventAcceptance';
 
 /**
  * Library census projector: an explicit apply decision for EVERY

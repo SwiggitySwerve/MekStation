@@ -169,7 +169,7 @@ export function buildGameplayTacticalProjectionFrame({
   };
 }
 
-export function movementProjectionByHexFromFrame(
+function movementProjectionByHexFromFrame(
   frame: ITacticalMapProjectionFrame,
 ): Readonly<Record<string, IMovementRangeHex>> {
   const byHex: Record<string, IMovementRangeHex> = {};

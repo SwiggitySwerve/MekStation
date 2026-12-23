@@ -41,16 +41,6 @@ import {
   removeSPALogic,
 } from './usePilotStore.skills';
 
-export type {
-  CreatePilotResponse,
-  DeletePilotResponse,
-  ListPilotsResponse,
-  PilotStore,
-  PilotStoreActions,
-  PilotStoreState,
-  UpdatePilotResponse,
-} from './usePilotStore.types';
-
 // =============================================================================
 // Store Implementation
 // =============================================================================

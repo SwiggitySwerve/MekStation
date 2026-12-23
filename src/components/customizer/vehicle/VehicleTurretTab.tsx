@@ -487,5 +487,3 @@ function AvailableEquipmentRow({
     </div>
   );
 }
-
-export default VehicleTurretTab;

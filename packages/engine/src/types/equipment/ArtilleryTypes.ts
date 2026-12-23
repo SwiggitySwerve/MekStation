@@ -11,7 +11,7 @@ import { WeaponCategory, IWeapon } from './weapons';
 /**
  * Artillery weapon sub-types
  */
-export enum ArtilleryWeaponType {
+enum ArtilleryWeaponType {
   THUMPER = 'Thumper',
   SNIPER = 'Sniper',
   LONG_TOM = 'Long Tom',
@@ -22,7 +22,7 @@ export enum ArtilleryWeaponType {
 /**
  * Capital weapon sub-types
  */
-export enum CapitalWeaponType {
+enum CapitalWeaponType {
   NAVAL_LASER = 'Naval Laser',
   NAVAL_PPC = 'Naval PPC',
   NAVAL_AUTOCANNON = 'Naval Autocannon',
@@ -98,7 +98,7 @@ export const STANDARD_ARTILLERY: readonly IWeapon[] = [
 /**
  * Arrow IV Missile Artillery
  */
-export const ARROW_IV_SYSTEMS: readonly IWeapon[] = [
+const ARROW_IV_SYSTEMS: readonly IWeapon[] = [
   {
     id: 'arrow-iv',
     name: 'Arrow IV',
@@ -140,7 +140,7 @@ export const ARROW_IV_SYSTEMS: readonly IWeapon[] = [
 /**
  * Mortars
  */
-export const MORTARS: readonly IWeapon[] = [
+const MORTARS: readonly IWeapon[] = [
   {
     id: 'light-mortar',
     name: 'Light Mortar',
@@ -195,7 +195,7 @@ export const ARTILLERY_WEAPONS: readonly IWeapon[] = [
 /**
  * Naval Lasers
  */
-export const NAVAL_LASERS: readonly IWeapon[] = [
+const NAVAL_LASERS: readonly IWeapon[] = [
   {
     id: 'nl-35',
     name: 'Naval Laser 35',
@@ -252,7 +252,7 @@ export const NAVAL_LASERS: readonly IWeapon[] = [
 /**
  * Naval PPCs
  */
-export const NAVAL_PPCS: readonly IWeapon[] = [
+const NAVAL_PPCS: readonly IWeapon[] = [
   {
     id: 'nppc-light',
     name: 'Light Naval PPC',
@@ -309,7 +309,7 @@ export const NAVAL_PPCS: readonly IWeapon[] = [
 /**
  * Naval Gauss
  */
-export const NAVAL_GAUSS: readonly IWeapon[] = [
+const NAVAL_GAUSS: readonly IWeapon[] = [
   {
     id: 'light-naval-gauss',
     name: 'Light Naval Gauss',
@@ -374,10 +374,3 @@ export const CAPITAL_WEAPONS: readonly IWeapon[] = [
   ...NAVAL_PPCS,
   ...NAVAL_GAUSS,
 ] as const;
-
-/**
- * Get artillery weapon by ID
- */
-export function getArtilleryById(id: string): IWeapon | undefined {
-  return [...ARTILLERY_WEAPONS, ...CAPITAL_WEAPONS].find((w) => w.id === id);
-}

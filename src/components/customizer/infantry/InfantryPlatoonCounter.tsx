@@ -179,5 +179,3 @@ export function InfantryPlatoonCounter({
     </div>
   );
 }
-
-export default InfantryPlatoonCounter;

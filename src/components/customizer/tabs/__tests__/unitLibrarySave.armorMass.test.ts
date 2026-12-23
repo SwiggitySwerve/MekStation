@@ -2,12 +2,12 @@ import { renderHook } from '@testing-library/react';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { CalculationService } from '@/services/construction/CalculationService';
+import { calculateEditableComponentWeight } from '@/services/construction/CalculationService.calculations';
 import {
   buildEditableArmorAllocation,
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
-import { ValidationService } from '@/services/construction/ValidationService';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
@@ -86,16 +86,14 @@ it.each([
   ['mackie-msk-6s', 20],
   ['victor-vtr-9k2-st-james', 14.5],
 ] as const)(
-  'uses the current allocation and retained armor in both construction services for %s',
+  'uses the current allocation and retained armor in the construction weight owners for %s',
   async (id, expected) => {
     const tab = await openCanonical(id);
     const state = getUnitStore(tab.id)!.getState();
     // Exercise allocation-only callers independently of the editor's paid budget.
-    // Force both controls overweight so validation exposes its computed mass.
     const mech = {
       ...projectEditableMech(buildEditableMechProjectionInput(state), 4),
       armorTonnage: undefined,
-      tonnage: 10,
     };
     const empty = {
       ...mech,
@@ -104,36 +102,30 @@ it.each([
       ),
     };
     const calc = new CalculationService();
-    const validator = new ValidationService();
-    const mass = (unit: typeof mech) =>
-      Number(validator.validateWeight(unit)[0]?.details?.totalWeight);
     expect(
       calc.calculateTotals(mech).totalWeight -
         calc.calculateTotals(empty).totalWeight,
     ).toBe(expected);
-    expect(mass(mech) - mass(empty)).toBe(expected);
+    expect(
+      calculateEditableComponentWeight(mech) -
+        calculateEditableComponentWeight(empty),
+    ).toBe(expected);
     const replacement = { ...mech, armorType: ArmorTypeEnum.HARDENED };
-    expect(mass(replacement) - mass(empty)).toBe(
-      Math.ceil(calc.calculateTotals(mech).totalArmorPoints / 4) / 2,
-    );
+    expect(
+      calculateEditableComponentWeight(replacement) -
+        calculateEditableComponentWeight(empty),
+    ).toBe(Math.ceil(calc.calculateTotals(mech).totalArmorPoints / 4) / 2);
   },
 );
 
 // MegaMek 48fcb2f64 TestEntity.java:584-586,1017-1021. The lab charges
 // the uniform budget while the sheet shows only the points actually placed.
-it('uses the unsaved armor budget in the editor, construction service and weight validation', async () => {
+it('uses the unsaved armor budget in the editor and construction service', async () => {
   const tab = await openCanonical('atlas-as7-d');
   const store = getUnitStore(tab.id)!;
   const calc = new CalculationService();
-  const validator = new ValidationService();
-  const current = () => ({
-    ...projectEditableMech(
-      buildEditableMechProjectionInput(store.getState()),
-      3,
-    ),
-    // Keep the chassis overweight so validation exposes the computed total.
-    tonnage: 10,
-  });
+  const current = () =>
+    projectEditableMech(buildEditableMechProjectionInput(store.getState()), 3);
   const original = calc.calculateTotals(current());
   expect(observe(tab.id).weight).toBe(19);
   store.getState().clearAllArmor();
@@ -146,9 +138,7 @@ it('uses the unsaved armor budget in the editor, construction service and weight
       totalWeight: expected,
       totalArmorPoints: 0,
     });
-    expect(validator.validateWeight(mech)[0]?.details?.totalWeight).toBe(
-      expected,
-    );
+    expect(calculateEditableComponentWeight(mech)).toBe(expected);
   }
 });
 

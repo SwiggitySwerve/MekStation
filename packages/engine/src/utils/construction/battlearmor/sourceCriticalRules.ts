@@ -14,10 +14,7 @@ import {
   collectManipulatorIssues,
   type ActiveMountLoc,
   type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
 } from './sourceCriticalCarriers';
-
-export type { BattleArmorCriticalIssue, BattleArmorCriticalRuleCode };
 
 export interface BattleArmorLocationCapacities {
   readonly BODY: number;

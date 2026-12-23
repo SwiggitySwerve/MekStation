@@ -105,7 +105,7 @@ export function parseQuarters(
 /**
  * Get string from raw tags
  */
-export function getStringFromRaw(
+function getStringFromRaw(
   rawTags: Record<string, string | string[]>,
   key: string,
 ): string | undefined {

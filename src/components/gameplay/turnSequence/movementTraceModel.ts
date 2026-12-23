@@ -57,7 +57,7 @@ export const GAIT_CHEVRONS: Readonly<Record<MovementTraceGait, 0 | 1 | 2>> = {
 /** One gait chevron pointing along +x, 5 wide by 10 tall, centred on 0,0. */
 export const CHEVRON_PATH = 'M -3 -5 L 2 0 L -3 5';
 /** Centre-to-centre spacing of doubled chevrons, in chevron units. */
-export const CHEVRON_SPACING = 7;
+const CHEVRON_SPACING = 7;
 
 /** Centred x offsets for `count` chevrons `spacing` apart. */
 export function chevronOffsets(

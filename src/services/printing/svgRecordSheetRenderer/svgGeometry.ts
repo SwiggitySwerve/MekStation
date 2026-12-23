@@ -28,7 +28,7 @@ export interface FittedRect {
 const FALLBACK_SVG_SIZE: SvgSize = { width: 576, height: 756 };
 
 /** Offset from the content bottom into the added paper margin (US: 756+6=762). */
-export const FOOTER_MARGIN_OFFSET = 6;
+const FOOTER_MARGIN_OFFSET = 6;
 
 function isUsableSize(width: number, height: number): boolean {
   return (
@@ -158,7 +158,7 @@ export function readSvgRootSize(
  * After addDocumentMargins the root viewBox is paper-sized with a negative
  * origin; recover the inner 576×756 / 559×806 content box from that origin.
  */
-export function readSvgContentSize(svgRoot: SVGSVGElement): SvgSize {
+function readSvgContentSize(svgRoot: SVGSVGElement): SvgSize {
   const viewBox = svgRoot.getAttribute('viewBox');
   if (viewBox) {
     const rect = parseViewBoxRect(viewBox);

@@ -279,7 +279,6 @@ export const MEGAMEK_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
 
 /**
  * BattleMech-style biped layout (used by CleanTech/Standard variant)
- * Matches BATTLEMECH_SILHOUETTE dimensions
  */
 export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
   id: 'battlemech-biped',
@@ -303,7 +302,7 @@ export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
 // All Biped Layouts
 // ============================================================================
 
-export const BIPED_LAYOUTS: MechLayoutConfig[] = [
+const BIPED_LAYOUTS: MechLayoutConfig[] = [
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
   MEGAMEK_BIPED_LAYOUT,

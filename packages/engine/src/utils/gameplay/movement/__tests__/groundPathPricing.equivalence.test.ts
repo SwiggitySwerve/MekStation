@@ -2,7 +2,10 @@ import { createMinimalGrid } from '@/simulation/runner/SimulationRunnerSupport';
 import { Facing } from '@/types/gameplay';
 
 import * as calculations from '../calculations';
-import { calculateGroundPathMpCost, prepareGroundPathMpCost } from '../index';
+import {
+  calculateGroundPathMpCost,
+  prepareGroundPathMpCost,
+} from '../validation';
 import { referenceGroundPathMpCost } from './groundPathPricingReference.test-helpers';
 
 jest.mock('../calculations', () => {

@@ -37,7 +37,7 @@ interface IDiscriminant {
 /** Unit type and configuration each recorded combat snapshot accepts. */
 const COMBAT_DISCRIMINANTS = recordedCustomCombatSnapshotSchema.options.map(
   (option) => {
-    const shape = option.shape as unknown as Readonly<
+    const shape = option.shape as Readonly<
       Record<string, IDiscriminant | undefined>
     >;
     return { unitType: shape.unitType!, configuration: shape.configuration };

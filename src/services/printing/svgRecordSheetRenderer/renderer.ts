@@ -202,11 +202,3 @@ export class SVGRecordSheetRenderer {
     await this.core.renderToCanvas(canvas, dpiMultiplier, paperSize);
   };
 }
-
-export async function createSVGRenderer(
-  templatePath: string,
-): Promise<SVGRecordSheetRenderer> {
-  const renderer = new SVGRecordSheetRenderer();
-  await renderer.loadTemplate(templatePath);
-  return renderer;
-}

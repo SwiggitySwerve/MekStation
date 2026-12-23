@@ -204,7 +204,7 @@ export function getWholeRowListHeight(
 }
 
 /** Most a row may grow so the visible rows reach the pager. */
-export const MAX_ROW_FILL_PX = 12;
+const MAX_ROW_FILL_PX = 12;
 
 /**
  * Extra height for every row so the rows that fit end at `available` instead

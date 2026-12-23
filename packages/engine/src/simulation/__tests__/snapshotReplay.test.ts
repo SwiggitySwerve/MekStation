@@ -247,12 +247,4 @@ describe('Snapshot Replay Integration', () => {
       expect(session2.id).toContain('22222');
     });
   });
-
-  describe('Cleanup Utility', () => {
-    it('should export cleanup function', async () => {
-      const snapshotModule = await import('@/simulation/snapshot');
-
-      expect(typeof snapshotModule.cleanupOldSnapshots).toBe('function');
-    });
-  });
 });

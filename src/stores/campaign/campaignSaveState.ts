@@ -21,7 +21,6 @@ import type {
 export {
   type CampaignFlushSkipReason,
   type CampaignSaveEvent,
-  type CampaignSavePosture,
   type CampaignSaveSnapshot,
   type CampaignSaveState,
   type ICampaignFlushSkip,

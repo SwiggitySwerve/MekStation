@@ -22,8 +22,6 @@ import styles from './CompactBattle.module.css';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
 import { battlePanelTrigger } from './useBattlePanels';
 
-export { BattleUnitChip, BattleTopControls, battlePanelTrigger };
-
 export interface IControls extends IBattlePanelControls {
   readonly choosing: boolean;
 }

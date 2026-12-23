@@ -74,5 +74,3 @@ export function LifecycleStateBanner({
     </p>
   );
 }
-
-export default LifecycleStateBanner;

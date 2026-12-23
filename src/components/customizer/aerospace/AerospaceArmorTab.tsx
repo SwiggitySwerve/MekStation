@@ -385,5 +385,3 @@ export function AerospaceArmorTab({
     </div>
   );
 }
-
-export default AerospaceArmorTab;

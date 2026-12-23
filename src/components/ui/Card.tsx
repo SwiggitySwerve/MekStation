@@ -152,5 +152,3 @@ export function CardSection({
 
   return <div className={className}>{content}</div>;
 }
-
-export default Card;

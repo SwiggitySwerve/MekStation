@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 
-import { useEquipmentValidation } from '@/hooks/validation/useEquipmentValidation';
+import { useMechValidationInput } from '@/hooks/validation/useMechValidationInput';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
@@ -139,12 +139,12 @@ it.each([crab, turtle])(
     const store = createUnitStore(
       new UnitLoaderService().mapToUnitState(source, true),
     );
-    const { result } = renderHook(() => useEquipmentValidation(), {
+    const { result } = renderHook(() => useMechValidationInput(), {
       wrapper: ({ children }) =>
         createElement(UnitStoreContext.Provider, { value: store }, children),
     });
     const headErrors = () =>
-      result.current.equipmentSlotIssues.filter(
+      (result.current.equipmentSlotIssues ?? []).filter(
         (issue) => issue.location === MechLocation.HEAD,
       );
     expect(headErrors()).toEqual([]);

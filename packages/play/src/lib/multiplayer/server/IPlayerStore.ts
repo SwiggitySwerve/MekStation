@@ -72,8 +72,3 @@ export interface IPlayerStore {
    */
   getProfile(playerId: string): Promise<IPlayerProfile | null>;
 }
-
-/**
- * Factory shape so production wiring can swap the implementation.
- */
-export type PlayerStoreFactory = () => IPlayerStore;

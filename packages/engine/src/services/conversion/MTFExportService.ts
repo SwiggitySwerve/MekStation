@@ -210,7 +210,3 @@ const mtfExportServiceFactory: SingletonFactory<MTFExportService> =
 export function getMTFExportService(): MTFExportService {
   return mtfExportServiceFactory.get();
 }
-
-export function resetMTFExportService(): void {
-  mtfExportServiceFactory.reset();
-}

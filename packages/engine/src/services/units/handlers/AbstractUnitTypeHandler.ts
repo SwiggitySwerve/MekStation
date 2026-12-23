@@ -554,19 +554,6 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
 // Helper Functions
 // ============================================================================
 
-/**
- * Create a successful parse result
- */
-export function createSuccessResult<T extends IBaseUnit>(
-  unit: T,
-  warnings: string[] = [],
-): IUnitParseResult<T> {
-  return {
-    success: true,
-    data: { unit, warnings },
-  };
-}
-
 export function createFailureResult<T extends IBaseUnit>(
   errors: string[],
   warnings: string[] = [],
@@ -575,14 +562,4 @@ export function createFailureResult<T extends IBaseUnit>(
     success: false,
     error: { errors, warnings },
   };
-}
-
-/**
- * Parse an array field from BLK tags
- */
-export function parseArrayField(
-  tags: Record<string, string[]>,
-  field: string,
-): readonly string[] {
-  return tags[field] || [];
 }

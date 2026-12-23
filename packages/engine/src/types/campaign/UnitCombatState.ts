@@ -160,7 +160,7 @@ export function isCenterTorso(location: string): boolean {
 }
 
 /** True when the record says the center torso has no structure left. */
-export function centerTorsoLost(state: IUnitCombatState): boolean {
+function centerTorsoLost(state: IUnitCombatState): boolean {
   return (
     state.destroyedLocations.some(isCenterTorso) ||
     Object.entries(state.currentStructurePerLocation).some(

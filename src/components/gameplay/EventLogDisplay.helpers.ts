@@ -11,11 +11,7 @@ import {
   type IEventLogFilter,
 } from '@/types/gameplay';
 
-export {
-  formatEvent,
-  getEventIcon,
-  getIconColor,
-} from './EventLogDisplay.formatters';
+export { formatEvent, getIconColor } from './EventLogDisplay.formatters';
 
 export interface IFormattedEventWithGrouping extends IFormattedEvent {
   readonly indentLevel?: 0 | 1;
@@ -225,10 +221,6 @@ export function getPhaseDisplayName(phase: GamePhase): string {
 
 export function getPhaseRailLabel(phase: GamePhase): string {
   return PHASE_UI_LABELS[phase]?.railLabel ?? 'Phase';
-}
-
-export function getPhaseAnnouncementLabel(phase: GamePhase): string {
-  return PHASE_UI_LABELS[phase]?.announcementLabel ?? 'Phase change';
 }
 
 export function getPhaseMissingActionLabel(phase: GamePhase): string {

@@ -24,7 +24,6 @@ import {
   ATTACK_EFFECT_DURATIONS_MS,
   WEAPON_EFFECT_FALLBACK_CASES,
   attackImpactDelayMs,
-  attackMaxProjectileStaggerMs,
   type AttackEffectPrimitiveKind,
   type AttackEffectMetadataSource,
   type AttackEffectPayloadHints,
@@ -35,15 +34,11 @@ import {
 
 export {
   ATTACK_EFFECT_COLORS,
-  ATTACK_EFFECT_DURATIONS_MS,
   WEAPON_EFFECT_FALLBACK_CASES,
   attackImpactDelayMs,
-  attackMaxProjectileStaggerMs,
 };
 export type {
-  AttackEffectMetadataSource,
   AttackEffectPayloadHints,
-  AttackEffectPrimitiveKind,
   AttackWeaponEffectPayload,
   PhysicalAttackEffectPayload,
   WeaponEffectDescriptor,

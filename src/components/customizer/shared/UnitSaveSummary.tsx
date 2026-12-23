@@ -27,7 +27,7 @@ export const SAVE_STATE_EXPLANATION =
   'Your changes are kept in this browser. Use Save to add the unit to your library or update its library copy.';
 
 /** Visible name of the save action on every surface that shows words. */
-export const SAVE_ACTION_LABEL = 'Save to Library';
+const SAVE_ACTION_LABEL = 'Save to Library';
 
 /**
  * The visible save-state words, shared by the header, the phone band and the
@@ -74,10 +74,7 @@ export interface UnitSaveState {
 }
 
 /** One reading of a unit's save state for every save surface. */
-export function useUnitSaveState(
-  unitId: string,
-  unitType?: UnitType,
-): UnitSaveState {
+function useUnitSaveState(unitId: string, unitType?: UnitType): UnitSaveState {
   const draft = useBrowserDraftState(unitId, unitType);
   const library = useLibrarySaveState(unitId, unitType);
   return {
@@ -407,7 +404,7 @@ export function UnitSaveDetails({
  * browser draft failed). There is no dot; the words beside the button
  * (desktop) or in the status panel (phone) name the state.
  */
-export function UnitSaveIndicator({
+function UnitSaveIndicator({
   unitId,
   unitType,
   descriptionId,

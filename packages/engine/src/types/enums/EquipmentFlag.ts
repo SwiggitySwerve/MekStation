@@ -14,7 +14,7 @@
  * These flags determine which unit types can mount a piece of equipment.
  * Equipment can have multiple unit type flags (e.g., MASC works on mechs AND vehicles).
  */
-export enum UnitTypeEquipmentFlag {
+enum UnitTypeEquipmentFlag {
   /** Equipment mountable on BattleMechs and IndustrialMechs */
   MechEquipment = 'MECH_EQUIPMENT',
 
@@ -220,43 +220,3 @@ export enum EquipmentBehaviorFlag {
  * Equipment can have both unit type flags and behavior flags.
  */
 export type EquipmentFlag = UnitTypeEquipmentFlag | EquipmentBehaviorFlag;
-
-/**
- * Helper to check if a flag is a unit type flag
- */
-export function isUnitTypeFlag(
-  flag: EquipmentFlag,
-): flag is UnitTypeEquipmentFlag {
-  return Object.values(UnitTypeEquipmentFlag).includes(
-    flag as UnitTypeEquipmentFlag,
-  );
-}
-
-/**
- * Helper to check if a flag is a behavior flag
- */
-export function isBehaviorFlag(
-  flag: EquipmentFlag,
-): flag is EquipmentBehaviorFlag {
-  return Object.values(EquipmentBehaviorFlag).includes(
-    flag as EquipmentBehaviorFlag,
-  );
-}
-
-/**
- * Get all unit type flags from a flag array
- */
-export function getUnitTypeFlags(
-  flags: EquipmentFlag[],
-): UnitTypeEquipmentFlag[] {
-  return flags.filter(isUnitTypeFlag);
-}
-
-/**
- * Get all behavior flags from a flag array
- */
-export function getBehaviorFlags(
-  flags: EquipmentFlag[],
-): EquipmentBehaviorFlag[] {
-  return flags.filter(isBehaviorFlag);
-}

@@ -287,7 +287,7 @@ export function aerospaceSafeThrustForRating(
  * Exhaustive mapping from exact `EngineType` to construction `AerospaceEngineType`.
  * LIGHT, XXL and FISSION retain exact identity on `engineType` while sharing Fusion fuel burn.
  */
-export const AEROSPACE_ENGINE_BY_ENGINE_TYPE: Readonly<
+const AEROSPACE_ENGINE_BY_ENGINE_TYPE: Readonly<
   Record<EngineType, AerospaceEngineType>
 > = {
   [EngineType.STANDARD]: AerospaceEngineType.FUSION,

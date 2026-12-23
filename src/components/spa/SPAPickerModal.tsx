@@ -115,5 +115,3 @@ export function SPAPickerModal({
     </ModalOverlay>
   );
 }
-
-export default SPAPickerModal;

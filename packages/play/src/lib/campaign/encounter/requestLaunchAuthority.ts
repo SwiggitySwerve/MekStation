@@ -79,7 +79,7 @@ function parseAuthority(payload: unknown): LaunchAuthority | null {
       // The server owns these shapes and this client only relays them;
       // re-validating every nested slot here would duplicate the route's
       // contract in a second place that could drift from it.
-      return body as unknown as LaunchAuthority;
+      return body as LaunchAuthority;
     default:
       return null;
   }

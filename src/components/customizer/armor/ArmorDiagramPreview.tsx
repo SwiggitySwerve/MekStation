@@ -37,7 +37,6 @@ import {
   VARIANT_NAMES,
   VARIANT_DESCRIPTIONS,
   VARIANT_IDS,
-  ALL_VARIANTS,
 } from './shared/VariantConstants';
 
 /**
@@ -205,96 +204,10 @@ export function ArmorDiagramPreview({
   );
 }
 
-interface ArmorDiagramGridPreviewProps {
-  /** Currently selected variant */
-  selectedVariant: ArmorDiagramVariant;
-  /** Callback when a variant is selected */
-  onSelectVariant: (variant: ArmorDiagramVariant) => void;
-  /** Optional: className */
-  className?: string;
-}
-
-/**
- * Grid showing all diagram variants for selection
- */
-export function ArmorDiagramGridPreview({
-  selectedVariant,
-  onSelectVariant,
-  className = '',
-}: ArmorDiagramGridPreviewProps): React.ReactElement {
-  return (
-    <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${className}`}>
-      {ALL_VARIANTS.map((variant) => (
-        <div
-          key={variant}
-          className={`cursor-pointer overflow-hidden rounded-lg border-2 p-3 transition-all ${
-            selectedVariant === variant
-              ? 'border-accent bg-accent/5'
-              : 'border-border-theme-subtle hover:border-border-theme bg-surface-base/30'
-          }`}
-          onClick={() => onSelectVariant(variant)}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <div>
-              <div className="text-sm font-medium text-white">
-                {DIAGRAM_VARIANT_INFO[variant].name}
-              </div>
-              <div className="text-text-theme-secondary text-xs">
-                {DIAGRAM_VARIANT_INFO[variant].description}
-              </div>
-            </div>
-            {selectedVariant === variant && (
-              <div className="bg-accent flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
-                <AppIcon
-                  name="check"
-                  size="inline"
-                  className="h-3 w-3 text-white"
-                  aria-hidden="true"
-                />
-              </div>
-            )}
-          </div>
-          {/* Container sized to fit scaled content: ~320px * 0.5 = 160px wide, ~500px * 0.5 = 250px tall */}
-          <div className="relative h-[280px] overflow-hidden">
-            <div className="absolute top-0 left-1/2 origin-top -translate-x-1/2 scale-50">
-              <ArmorDiagramPreview variant={variant} />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Feature list for a variant
- */
-export function ArmorDiagramFeatureList({
-  variant,
-}: {
-  variant: ArmorDiagramVariant;
-}): React.ReactElement {
-  const info = DIAGRAM_VARIANT_INFO[variant];
-
-  return (
-    <div className="space-y-1">
-      <div className="text-sm font-medium text-white">{info.name}</div>
-      <ul className="text-text-theme-secondary space-y-0.5 text-xs">
-        {info.features.map((feature, i) => (
-          <li key={i} className="flex items-center gap-1.5">
-            <span className="bg-accent h-1 w-1 rounded-full" />
-            {feature}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /**
  * Mode metadata
  */
-export const DIAGRAM_MODE_INFO: Record<
+const DIAGRAM_MODE_INFO: Record<
   ArmorDiagramMode,
   { name: string; description: string; features: string[] }
 > = {

@@ -8,7 +8,7 @@ import {
 import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
 import { isValidUUID } from '@/utils/uuid';
 
-export const CAMPAIGN_CUSTOMIZER_MODE = 'campaign-refit' as const;
+const CAMPAIGN_CUSTOMIZER_MODE = 'campaign-refit' as const;
 
 export type CampaignCustomizerReturnTo = 'mek-stable' | 'mission-readiness';
 

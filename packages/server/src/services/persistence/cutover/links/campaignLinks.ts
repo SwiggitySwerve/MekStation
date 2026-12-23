@@ -129,7 +129,7 @@ function identify(
     payloadSha256: textSha256(row.cells.payload),
     parsed: record !== null,
     roster: (Array.isArray(roster?.units) ? roster.units : []).map((unit) =>
-      rosterIdentity(unit as unknown as Record<string, unknown>, states),
+      rosterIdentity(unit as Record<string, unknown>, states),
     ),
     rosterPilotIds: (Array.isArray(roster?.pilots) ? roster.pilots : []).map(
       (pilot) => String(pilot.pilotId),
@@ -219,7 +219,7 @@ export function scanCampaigns(
  * assignment, so it stays optional. An unreadable save names no unit; the
  * battle scan reports it.
  */
-export function deployedRosterUnits(
+function deployedRosterUnits(
   reader: SqliteLinkReader,
 ): Map<string, Set<string>> {
   const deployed = new Map<string, Set<string>>();

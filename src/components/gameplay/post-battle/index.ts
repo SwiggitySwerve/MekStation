@@ -8,19 +8,13 @@
  */
 
 export { PostBattleHeader } from './PostBattleHeader';
-export type { PostBattleHeaderProps } from './PostBattleHeader';
 
 export { CasualtyPanel } from './CasualtyPanel';
-export type { CasualtyPanelProps } from './CasualtyPanel';
 
 export { PilotXpPanel } from './PilotXpPanel';
-export type { PilotXpPanelProps } from './PilotXpPanel';
 
 export { SalvagePanel } from './SalvagePanel';
-export type { SalvagePanelProps } from './SalvagePanel';
 
 export { ContractPanel } from './ContractPanel';
-export type { ContractPanelProps } from './ContractPanel';
 
 export { RepairPreviewPanel } from './RepairPreviewPanel';
-export type { RepairPreviewPanelProps } from './RepairPreviewPanel';

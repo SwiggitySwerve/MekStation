@@ -118,5 +118,3 @@ export function MobileBottomNav(): ReactElement {
     </nav>
   );
 }
-
-export default MobileBottomNav;

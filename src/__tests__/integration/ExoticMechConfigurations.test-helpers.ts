@@ -3,7 +3,7 @@
  *
  * Tests for exotic mech configurations (Quad, LAM, Tripod, QuadVee):
  * - Export/import round-trip preservation
- * - Configuration validation
+ * - Configuration registry definitions
  * - Armor diagram data handling
  * - Mode switching for transformable units
  */
@@ -18,27 +18,10 @@ import {
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IValidationContext } from '@/types/validation/rules/ValidationRuleInterfaces';
-import {
-  getConfigurationValidationRules,
-  QuadNoArmsRule,
-  QuadLegCountRule,
-  LAMMaxTonnageRule,
-  TripodCenterLegRule,
-  QuadVeeConversionEquipmentRule,
-} from '@/utils/validation/rules/ConfigurationValidationRules';
 
 // ============================================================================
 // Test Helpers
 // ============================================================================
-
-const createValidationContext = (
-  unit: ISerializedUnit,
-): IValidationContext => ({
-  unit: unit as unknown,
-  options: {},
-  cache: new Map(),
-});
 
 /**
  * Create a minimal serialized unit for testing
@@ -632,202 +615,6 @@ describe('Configuration Location Sets', () => {
 });
 
 // ============================================================================
-// Validation Rules Integration
-// ============================================================================
-
-describe('Configuration Validation Rules Integration', () => {
-  describe('getConfigurationValidationRules', () => {
-    it('should return at least 19 rules', () => {
-      const rules = getConfigurationValidationRules();
-      expect(rules.length).toBeGreaterThanOrEqual(19);
-    });
-
-    it('should include rules for all exotic configurations', () => {
-      const rules = getConfigurationValidationRules();
-      const ruleIds = rules.map((r) => r.id);
-
-      // Quad rules
-      expect(ruleIds).toContain('configuration.quad.no_arms');
-      expect(ruleIds).toContain('configuration.quad.leg_count');
-
-      // LAM rules
-      expect(ruleIds).toContain('configuration.lam.max_tonnage');
-      expect(ruleIds).toContain('configuration.lam.engine_type');
-
-      // Tripod rules
-      expect(ruleIds).toContain('configuration.tripod.center_leg');
-      expect(ruleIds).toContain('configuration.tripod.leg_equipment');
-
-      // QuadVee rules
-      expect(ruleIds).toContain('configuration.quadvee.conversion_equipment');
-      expect(ruleIds).toContain('configuration.quadvee.tracks');
-    });
-  });
-
-  describe('Quad Validation', () => {
-    it('should pass for valid quad unit', () => {
-      const unit = createQuadMech();
-      const context = createValidationContext(unit);
-
-      const noArmsResult = QuadNoArmsRule.validate(context);
-      expect(noArmsResult.passed).toBe(true);
-
-      const legCountResult = QuadLegCountRule.validate(context);
-      expect(legCountResult.passed).toBe(true);
-    });
-
-    it('should fail when quad has arm equipment', () => {
-      const unit = createQuadMech({
-        equipment: [{ id: 'medium-laser', location: MechLocation.LEFT_ARM }],
-      });
-      const context = createValidationContext(unit);
-
-      const result = QuadNoArmsRule.validate(context);
-      expect(result.passed).toBe(false);
-    });
-  });
-
-  describe('LAM Validation', () => {
-    it('should pass for valid LAM unit', () => {
-      const unit = createLAMMech();
-      const context = createValidationContext(unit);
-
-      const tonnageResult = LAMMaxTonnageRule.validate(context);
-      expect(tonnageResult.passed).toBe(true);
-    });
-
-    it('should fail when LAM exceeds 55 tons', () => {
-      const unit = createLAMMech({ tonnage: 60 });
-      const context = createValidationContext(unit);
-
-      const result = LAMMaxTonnageRule.validate(context);
-      expect(result.passed).toBe(false);
-      expect(result.errors[0].message).toContain('55 tons');
-    });
-  });
-
-  describe('Tripod Validation', () => {
-    it('should pass for valid tripod unit', () => {
-      const unit = createTripodMech();
-      const context = createValidationContext(unit);
-
-      const result = TripodCenterLegRule.validate(context);
-      expect(result.passed).toBe(true);
-    });
-
-    it('should fail when tripod missing center leg', () => {
-      const unit = createTripodMech({
-        // Validation rules check armorAllocation at top level
-        armorAllocation: {
-          [MechLocation.HEAD]: 9,
-          [MechLocation.LEFT_LEG]: 24,
-          [MechLocation.RIGHT_LEG]: 24,
-          // Missing CENTER_LEG
-        },
-        criticalSlots: {
-          [MechLocation.LEFT_LEG]: ['Hip', 'Upper Leg Actuator'],
-          [MechLocation.RIGHT_LEG]: ['Hip', 'Upper Leg Actuator'],
-          // Missing CENTER_LEG
-        },
-        // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any);
-      const context = createValidationContext(unit);
-
-      const result = TripodCenterLegRule.validate(context);
-      expect(result.passed).toBe(false);
-    });
-  });
-
-  describe('QuadVee Validation', () => {
-    it('should pass for valid quadvee unit', () => {
-      const unit = createQuadVeeMech();
-      const context = createValidationContext(unit);
-
-      const result = QuadVeeConversionEquipmentRule.validate(context);
-      expect(result.passed).toBe(true);
-    });
-
-    it('should fail when quadvee missing conversion equipment', () => {
-      const unit = createQuadVeeMech({
-        criticalSlots: {
-          [MechLocation.HEAD]: [
-            'Life Support',
-            'Sensors',
-            'Cockpit',
-            null,
-            'Sensors',
-            'Life Support',
-          ],
-          [MechLocation.CENTER_TORSO]: Array(12).fill(null),
-          [MechLocation.LEFT_TORSO]: Array(12).fill(null),
-          [MechLocation.RIGHT_TORSO]: Array(12).fill(null),
-          [MechLocation.FRONT_LEFT_LEG]: [
-            'Hip',
-            'Upper Leg Actuator',
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-          ],
-          [MechLocation.FRONT_RIGHT_LEG]: [
-            'Hip',
-            'Upper Leg Actuator',
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-          ],
-          [MechLocation.REAR_LEFT_LEG]: [
-            'Hip',
-            'Upper Leg Actuator',
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-          ],
-          [MechLocation.REAR_RIGHT_LEG]: [
-            'Hip',
-            'Upper Leg Actuator',
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-          ],
-        },
-      });
-      const context = createValidationContext(unit);
-
-      const result = QuadVeeConversionEquipmentRule.validate(context);
-      expect(result.passed).toBe(false);
-    });
-  });
-});
-
-// ============================================================================
 // Mode System Tests
 // ============================================================================
 
@@ -1089,30 +876,6 @@ describe('Biped Configuration Regression', () => {
     expect(config.displayName).toBe('Biped');
     expect(config.locations).toHaveLength(8);
   });
-
-  it('should not affect biped validation rules', () => {
-    const unit = createMinimalUnit('BIPED', {
-      armor: {
-        type: 'STANDARD',
-        allocation: {
-          HEAD: 9,
-          CENTER_TORSO: { front: 20, rear: 10 },
-          LEFT_TORSO: { front: 16, rear: 8 },
-          RIGHT_TORSO: { front: 16, rear: 8 },
-          LEFT_ARM: 12,
-          RIGHT_ARM: 12,
-          LEFT_LEG: 16,
-          RIGHT_LEG: 16,
-        },
-      },
-    });
-    const context = createValidationContext(unit);
-
-    expect(QuadNoArmsRule.canValidate?.(context)).toBe(false);
-    expect(LAMMaxTonnageRule.canValidate?.(context)).toBe(false);
-    expect(TripodCenterLegRule.canValidate?.(context)).toBe(false);
-    expect(QuadVeeConversionEquipmentRule.canValidate?.(context)).toBe(false);
-  });
 });
 
 describe('Phase 5: End-to-End Integration Tests', () => {
@@ -1299,23 +1062,6 @@ describe('Phase 5: End-to-End Integration Tests', () => {
     });
 
     describe('5.2.2 Biped Functionality Regression', () => {
-      it('should not apply exotic rules to biped units', () => {
-        const bipedUnit = createMinimalUnit('BIPED', {
-          equipment: [
-            { id: 'medium-laser', location: MechLocation.LEFT_ARM },
-            { id: 'medium-laser', location: MechLocation.RIGHT_ARM },
-          ],
-        });
-        const context = createValidationContext(bipedUnit);
-
-        expect(QuadNoArmsRule.canValidate?.(context)).toBe(false);
-        expect(LAMMaxTonnageRule.canValidate?.(context)).toBe(false);
-        expect(TripodCenterLegRule.canValidate?.(context)).toBe(false);
-        expect(QuadVeeConversionEquipmentRule.canValidate?.(context)).toBe(
-          false,
-        );
-      });
-
       it('should allow arm equipment on biped', () => {
         const bipedUnit = createMinimalUnit('BIPED', {
           equipment: [
@@ -1327,64 +1073,6 @@ describe('Phase 5: End-to-End Integration Tests', () => {
         expect(bipedUnit.equipment).toHaveLength(2);
         expect(bipedUnit.equipment[0].location).toBe(MechLocation.LEFT_ARM);
         expect(bipedUnit.equipment[1].location).toBe(MechLocation.RIGHT_ARM);
-      });
-    });
-
-    describe('5.2.3 Full Validation Suite', () => {
-      it('should return all configuration validation rules', () => {
-        const rules = getConfigurationValidationRules();
-
-        expect(rules.length).toBeGreaterThanOrEqual(19);
-      });
-
-      it('should have rules for all exotic configurations', () => {
-        const rules = getConfigurationValidationRules();
-        const ruleIds = rules.map((r) => r.id);
-
-        expect(ruleIds).toContain('configuration.quad.no_arms');
-        expect(ruleIds).toContain('configuration.quad.leg_count');
-        expect(ruleIds).toContain('configuration.lam.max_tonnage');
-        expect(ruleIds).toContain('configuration.tripod.center_leg');
-        expect(ruleIds).toContain('configuration.quadvee.conversion_equipment');
-      });
-
-      it('should validate quad mech correctly', () => {
-        const quadUnit = createQuadMech();
-        const context = createValidationContext(quadUnit);
-
-        const noArmsResult = QuadNoArmsRule.validate(context);
-        const legCountResult = QuadLegCountRule.validate(context);
-
-        expect(noArmsResult.passed).toBe(true);
-        expect(legCountResult.passed).toBe(true);
-      });
-
-      it('should validate LAM mech correctly', () => {
-        const lamUnit = createLAMMech();
-        const context = createValidationContext(lamUnit);
-
-        const tonnageResult = LAMMaxTonnageRule.validate(context);
-
-        expect(tonnageResult.passed).toBe(true);
-      });
-
-      it('should validate tripod mech correctly', () => {
-        const tripodUnit = createTripodMech();
-        const context = createValidationContext(tripodUnit);
-
-        const centerLegResult = TripodCenterLegRule.validate(context);
-
-        expect(centerLegResult.passed).toBe(true);
-      });
-
-      it('should validate QuadVee mech correctly', () => {
-        const quadVeeUnit = createQuadVeeMech();
-        const context = createValidationContext(quadVeeUnit);
-
-        const conversionResult =
-          QuadVeeConversionEquipmentRule.validate(context);
-
-        expect(conversionResult.passed).toBe(true);
       });
     });
   });

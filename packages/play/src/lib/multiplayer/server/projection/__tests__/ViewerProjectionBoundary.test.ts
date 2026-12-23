@@ -40,15 +40,12 @@ function runtimeSourceFiles(): readonly string[] {
 }
 
 /**
- * Public contract files: output types plus the barrel. IStoredEvent
- * must not be part of this export surface.
+ * The file that holds the public output types. IStoredEvent must not be
+ * part of this export surface.
  */
 function publicContractFiles(): readonly string[] {
   const root = path.join(process.cwd(), locate(process.cwd(), PROJECTION_DIR));
-  return [
-    path.join(root, 'ViewerProjectionTypes.ts'),
-    path.join(root, 'index.ts'),
-  ];
+  return [path.join(root, 'ViewerProjectionTypes.ts')];
 }
 
 describe('viewer projection import boundary', function () {

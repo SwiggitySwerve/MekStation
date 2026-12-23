@@ -146,7 +146,7 @@ export type AdvancedAerospaceInputExtraction =
       readonly reasons: readonly string[];
     };
 
-export function resolveAdvancedAerospaceFamily(
+function resolveAdvancedAerospaceFamily(
   unitType: string,
 ): AdvancedAerospaceTechFamily | undefined {
   if (isFixedWingSupportSource(unitType)) return undefined;

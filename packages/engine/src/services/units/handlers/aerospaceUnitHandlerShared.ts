@@ -100,7 +100,7 @@ export function parseAerospaceBasics(
   };
 }
 
-export function parseAerospaceArmorByArc(
+function parseAerospaceArmorByArc(
   armor: readonly number[],
 ): AerospaceArmorByArc {
   const nose = armor[armorOrder.fighter.indexOf('NOSE')] ?? 0;
@@ -149,9 +149,7 @@ export function hasBombEquipment(document: IBlkDocument): boolean {
   );
 }
 
-export function normalizeAerospaceLocation(
-  locationKey: string,
-): AerospaceLocation {
+function normalizeAerospaceLocation(locationKey: string): AerospaceLocation {
   return (
     AEROSPACE_LOCATION_MAP[locationKey.toLowerCase()] ||
     AerospaceLocation.FUSELAGE

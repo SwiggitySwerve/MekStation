@@ -133,5 +133,3 @@ function resolveSmokeLocations(
   }
   return uniqueEffectLocations(locations);
 }
-
-export default SmokePuff;

@@ -71,8 +71,6 @@ export interface SupportArmorRuleInput {
   readonly tonnage: number;
 }
 
-export { isSupportBarArmorCode } from '@/types/construction/SupportArmorCodes';
-
 /** `MiscType.java:10324-10336`: matches Armored Chassis Mod aliases without matching Armored Motive System. */
 export function isArmoredChassisModId(equipmentId: string): boolean {
   return ARMORED_CHASSIS_KEYS.has(
@@ -81,7 +79,7 @@ export function isArmoredChassisModId(equipmentId: string): boolean {
 }
 
 /** `TestSupportVehicle.java:1286-1291`: whether `ChassisModification.ARMORED` is mounted. */
-export function hasArmoredChassisMod(
+function hasArmoredChassisMod(
   equipment: readonly { readonly equipmentId: string }[],
 ): boolean {
   return equipment.some((mount) => isArmoredChassisModId(mount.equipmentId));

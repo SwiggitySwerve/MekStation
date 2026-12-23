@@ -115,5 +115,3 @@ export function CompendiumLayout({
 function ChevronIcon({ className = '' }: { className?: string }) {
   return <AppIcon name="chevron-right" size="inline" className={className} />;
 }
-
-export default CompendiumLayout;

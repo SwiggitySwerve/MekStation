@@ -65,29 +65,9 @@ export interface ISyncConflict {
   resolution: 'pending' | 'local' | 'remote' | 'merged' | 'forked';
 }
 
-export interface IStoredSyncConflict {
-  id: string;
-  content_type: ShareableContentType | 'folder';
-  item_id: string;
-  item_name: string;
-  local_version: number;
-  local_hash: string;
-  remote_version: number;
-  remote_hash: string;
-  remote_peer_id: string;
-  detected_at: string;
-  resolution: 'pending' | 'local' | 'remote' | 'merged' | 'forked';
-}
-
 // =============================================================================
 // P2P Transport Types
 // =============================================================================
-
-export type P2PConnectionState =
-  | 'disconnected'
-  | 'connecting'
-  | 'connected'
-  | 'failed';
 
 export type P2PMessageType =
   | 'handshake'
@@ -99,55 +79,3 @@ export type P2PMessageType =
   | 'ping'
   | 'pong'
   | 'error';
-
-export interface IP2PMessage {
-  type: P2PMessageType;
-  messageId: string;
-  senderId: string;
-  timestamp: string;
-  payload: unknown;
-  signature?: string;
-}
-
-export interface IHandshakePayload {
-  protocolVersion: string;
-  publicKey: string;
-  displayName: string;
-  features: string[];
-  lastSyncVersion: number;
-}
-
-export interface ISyncRequestPayload {
-  fromVersion: number;
-  limit: number;
-  contentTypes: (ShareableContentType | 'folder')[] | null;
-}
-
-export interface ISyncResponsePayload {
-  changes: IChangeLogEntry[];
-  hasMore: boolean;
-  currentVersion: number;
-}
-
-export interface IChangePayload {
-  change: IChangeLogEntry;
-  content?: string;
-}
-
-export interface ISignalingMessage {
-  targetId: string;
-  sourceId: string;
-  type: 'offer' | 'answer' | 'ice-candidate';
-  data: string;
-  timestamp: string;
-}
-
-export interface IP2PConnection {
-  peerId: string;
-  state: P2PConnectionState;
-  connectedAt: string | null;
-  dataChannelState: 'connecting' | 'open' | 'closing' | 'closed';
-  rtt: number | null;
-  bytesSent: number;
-  bytesReceived: number;
-}

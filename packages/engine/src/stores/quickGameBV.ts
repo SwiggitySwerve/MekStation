@@ -15,7 +15,7 @@ export type QuickGameUnitRequestWithBaseBV = IQuickGameUnitRequest & {
   readonly baseBV?: number;
 };
 
-export function assertValidQuickGameBV(bv: unknown, context: string): number {
+function assertValidQuickGameBV(bv: unknown, context: string): number {
   if (typeof bv !== 'number' || !Number.isFinite(bv) || bv < 0) {
     throw new Error(`Invalid Battle Value for ${context}: ${String(bv)}`);
   }
@@ -31,9 +31,7 @@ export function resolveQuickGameDefinitionBV(definition: unknown): number {
   return assertValidQuickGameBV(calculateUnitBV(definition), 'unit definition');
 }
 
-export function resolveQuickGameUnitBaseBV(
-  unit: QuickGameUnitWithBaseBV,
-): number {
+function resolveQuickGameUnitBaseBV(unit: QuickGameUnitWithBaseBV): number {
   const candidate = unit.baseBV !== undefined ? unit.baseBV : unit.bv;
   return assertValidQuickGameBV(candidate, unit.name || unit.sourceUnitId);
 }

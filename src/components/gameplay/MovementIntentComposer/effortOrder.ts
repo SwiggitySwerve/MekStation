@@ -5,7 +5,7 @@
  */
 import { MovementType } from '@/types/gameplay';
 
-export const EFFORT_ORDER: readonly MovementType[] = [
+const EFFORT_ORDER: readonly MovementType[] = [
   MovementType.Stationary,
   MovementType.Walk,
   MovementType.Run,

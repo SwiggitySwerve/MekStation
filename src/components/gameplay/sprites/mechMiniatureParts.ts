@@ -39,7 +39,7 @@ export interface IMiniPart {
   readonly facets?: readonly IMiniFacet[];
 }
 
-export const mirrorPts = (pts: readonly Pt[]): Pt[] =>
+const mirrorPts = (pts: readonly Pt[]): Pt[] =>
   pts.map(([x, y]) => [-x, y] as Pt);
 
 export function pair(part: IMiniPart): IMiniPart[] {

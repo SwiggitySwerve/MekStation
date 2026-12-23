@@ -27,7 +27,7 @@ export enum SavedDesignEligibilityReason {
 
 const text = z.string().min(1);
 
-export const savedDesignVerdictSchema = z.discriminatedUnion('eligible', [
+const savedDesignVerdictSchema = z.discriminatedUnion('eligible', [
   z.strictObject({ eligible: z.literal(true), message: text }),
   z.strictObject({
     eligible: z.literal(false),

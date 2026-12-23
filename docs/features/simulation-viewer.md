@@ -1,5 +1,7 @@
 # Simulation Viewer
 
+No screen links to it yet: only the test page `src/pages/e2e/simulation-viewer.tsx` shows it.
+
 The Simulation Viewer provides a comprehensive after-action analysis interface for reviewing BattleTech simulation results. It surfaces campaign-level metrics, per-encounter drill-downs, anomaly detection, and invariant validation across three tabbed pages.
 
 ---
@@ -10,7 +12,7 @@ The Simulation Viewer provides a comprehensive after-action analysis interface f
 | ----------------- | -------------------------------------------------------- |
 | **Location**      | `src/components/simulation-viewer/`                      |
 | **Pages**         | Campaign Dashboard, Encounter History, Analysis & Bugs   |
-| **State**         | Zustand stores with localStorage persistence             |
+| **State**         | Kept in the page that shows it                           |
 | **Accessibility** | WCAG 2.1 AA — keyboard nav, ARIA roles, focus management |
 | **Dark Mode**     | Full support via Tailwind `dark:` classes                |
 | **Responsive**    | Mobile (480px), Tablet (768px), Desktop (1920px)         |
@@ -35,21 +37,10 @@ src/
 │   ├── VirtualizedTimeline.tsx      # react-window event timeline
 │   ├── VirtualizedViolationLog.tsx  # react-window violation table
 │   ├── types/                       # Component prop interfaces
-│   └── index.ts                     # Barrel exports
-├── stores/simulation-viewer/
-│   ├── useFilterStore.ts            # Filter state + localStorage
-│   └── useTabNavigationStore.ts     # Tab + URL sync
 ├── types/simulation-viewer/
 │   ├── IKeyMoment.ts                # Key moment types (18 types, 3 tiers)
 │   ├── IAnomaly.ts                  # Anomaly types (9 types)
-│   ├── IAnomalyThresholds.ts        # Configurable detection thresholds
-│   ├── ICampaignDashboardMetrics.ts # Dashboard KPI data model
-│   ├── IBattleComparisonData.ts     # Battle comparison data
-│   └── IDashboardConfig.ts          # Dashboard configuration
-├── utils/simulation-viewer/
-│   ├── calculations.ts              # BV swing, win rate, trend math
-│   ├── formatting.ts                # Duration, percentage, number formatting
-│   └── navigation.ts                # Tab routing + URL helpers
+│   └── ICampaignDashboardMetrics.ts # Dashboard KPI data model
 └── simulation/detectors/
     ├── KeyMomentDetector.ts         # 18 key moment types from event streams
     ├── HeatSuicideDetector.ts       # Excessive heat generation detection
@@ -321,23 +312,6 @@ Navigation link that passes context to the target tab.
 
 ---
 
-## State Management
-
-### Filter Store (`useFilterStore`)
-
-Zustand store with `persist` middleware for filter state:
-
-- **Encounter History filters**: outcome, sort field/order, key moment tier/type
-- **Analysis & Bugs filters**: severity, detector type, battle ID, dismissed status
-- **URL sync**: Filter state reflected in query parameters
-- **Clear all**: Resets all filters and clears localStorage
-
-### Tab Navigation Store (`useTabNavigationStore`)
-
-Manages active tab index with URL hash synchronization. Preserves tab state across page navigation.
-
----
-
 ## Accessibility
 
 | Feature                 | Implementation                                                    |
@@ -429,10 +403,8 @@ Stories available for: KPICard, TrendChart, AnomalyAlertCard, TabNavigation, Dri
 
 1. Create detector class in `packages/engine/src/simulation/detectors/`
 2. Add anomaly type to `AnomalyType` in `packages/engine/src/types/simulation-viewer/IAnomaly.ts`
-3. Add threshold field to `IAnomalyThresholds`
-4. Add detector type to `DetectorType` in `AnalysisBugs.tsx`
-5. Add filter option in `useFilterStore.ts`
-6. Write tests in `packages/engine/src/simulation/detectors/__tests__/`
+3. Add detector type to `DetectorType` in `AnalysisBugs.tsx`
+4. Write tests in `packages/engine/src/simulation/detectors/__tests__/`
 
 ### Adding a New Key Moment Type
 

@@ -472,16 +472,6 @@ export function validateLayout(
 }
 
 /**
- * Quick check if a layout is valid (no detailed errors)
- */
-export function isLayoutValid(
-  layout: ResolvedLayout,
-  config: MechLayoutConfig,
-): boolean {
-  return validateLayout(layout, config).valid;
-}
-
-/**
  * Format validation result as a human-readable string
  */
 export function formatValidationResult(result: ValidationResult): string {

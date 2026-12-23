@@ -67,7 +67,7 @@ import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
 import { resultOfDoor } from './CampaignMatchHost.doors';
 
 export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
-export { describeProposalEffect } from '@/lib/multiplayer/server/campaignGmProposalContext';
+
 import {
   describeProposalEffect,
   relevantStandingFor,
@@ -152,7 +152,7 @@ export type CampaignGuardedCommit = (
  * short enough that a guest doesn't sit blocked indefinitely if the host
  * went AFK / disconnected.
  */
-export const DEFAULT_PROPOSAL_TIMEOUT_MS = 5 * 60_000;
+const DEFAULT_PROPOSAL_TIMEOUT_MS = 5 * 60_000;
 
 /**
  * Options for `CampaignGmArbiter`. Per `polish-wave-6.2-gaps` (gap #3),

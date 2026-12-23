@@ -1,4 +1,4 @@
-export type { SlotAssignment, SlotOperationResult } from './types';
+export type { SlotAssignment } from './types';
 
 export {
   getFixedSlotIndices,
@@ -9,4 +9,3 @@ export {
 export { getUnallocatedUnhittables, fillUnhittableSlots } from './filling';
 
 export { compactEquipmentSlots, sortEquipmentBySize } from './assignment';
-export { findEquipmentSlotAssignment } from './splitAllocation';

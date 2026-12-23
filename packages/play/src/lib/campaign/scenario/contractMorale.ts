@@ -27,8 +27,7 @@ import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 /** `MHQMorale.java:104-106`. A modified roll at or below this rallies the enemy. */
 export const RALLYING_TARGET_NUMBER = 6;
-/** `MHQMorale.java:105`. Between the rally and waver thresholds the level holds. */
-export const NO_CHANGE_TARGET_NUMBER = 7;
+
 /** `MHQMorale.java:106`. A modified roll at or above this wavers the enemy. */
 export const WAVERING_TARGET_NUMBER = 8;
 

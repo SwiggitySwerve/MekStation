@@ -38,7 +38,7 @@ export function getRAT(faction: string, era: Era): IRandomAssignmentTable {
   return PIRATES_GENERIC_RAT;
 }
 
-export function getAvailableFactions(): readonly string[] {
+function getAvailableFactions(): readonly string[] {
   const factions = new Set<string>();
   for (const key of Array.from(RAT_REGISTRY.keys())) {
     factions.add(key.split(':')[0]);
@@ -59,18 +59,7 @@ export const FACTION_OPTIONS: readonly {
   .filter((faction) => getAvailableFactions().includes(faction))
   .map((faction) => ({ value: faction, label: FACTION_NAMES[faction] }));
 
-export function getAvailableErasForFaction(faction: string): readonly Era[] {
-  const eras: Era[] = [];
-  for (const key of Array.from(RAT_REGISTRY.keys())) {
-    const [f, e] = key.split(':');
-    if (f === faction) {
-      eras.push(e as Era);
-    }
-  }
-  return eras;
-}
-
-export function selectUnitFromRAT(
+function selectUnitFromRAT(
   rat: IRandomAssignmentTable,
   unitTypeFilter?: UnitTypeCategory,
   randomFn: () => number = Math.random,

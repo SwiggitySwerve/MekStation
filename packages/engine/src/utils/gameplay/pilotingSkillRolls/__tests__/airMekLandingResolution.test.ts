@@ -2,7 +2,8 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
-import { createAirMekLandingPSR, resolvePSR } from '../index';
+import { createAirMekLandingPSR } from '../environmentFactories';
+import { resolvePSR } from '../resolution';
 
 function damagedLandingState(): IComponentDamageState {
   return {

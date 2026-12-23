@@ -35,13 +35,7 @@ export {
   getMaxVehicleArmor,
   getMaxVehicleArmorForLocation,
 } from './armorLimits';
-export type {
-  VehicleArmorLocation,
-  IVehicleArmorProfile,
-  IGetMaxVehicleArmorInput,
-  IGetMaxVehicleArmorForLocationInput,
-} from './armorLimits';
-export { computeVehicleArmorPoints as calculateArmorPoints } from './armor';
+export type { VehicleArmorLocation, IVehicleArmorProfile } from './armorLimits';
 
 /** Labels are presentation; the limit owner supplies installed armor topology. */
 export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {

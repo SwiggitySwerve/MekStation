@@ -37,10 +37,7 @@ import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceControlsTons } from './sourceControls';
 import { aerospaceEngineTons } from './sourceWeight';
 
-export {
-  aerospaceControlsTons,
-  type AerospaceControlsTonsInput,
-} from './sourceControls';
+export { aerospaceControlsTons } from './sourceControls';
 
 import {
   type AerospaceCapitalChassisFamily,
@@ -145,7 +142,7 @@ export type AerospaceSourceChassis =
  * Resolve original construction year with MegaMek fallback to intro `year`.
  * MegaMek 48fcb2f64: Entity.java:17917-17922 (`originalBuildYear < 0 ? year : originalBuildYear`).
  */
-export function resolveOriginalBuildYear(
+function resolveOriginalBuildYear(
   source: Pick<AerospaceChassisSource, 'year' | 'originalBuildYear'>,
 ): number {
   const original = source.originalBuildYear;

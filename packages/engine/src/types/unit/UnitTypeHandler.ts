@@ -161,7 +161,7 @@ export { UnitCategory } from '../validation/UnitValidationInterfaces';
 /**
  * Map unit types to categories
  */
-export const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
+const UNIT_TYPE_CATEGORY_MAP: Record<UnitType, UnitCategory> = {
   [UnitType.BATTLEMECH]: UnitCategory.MECH,
   [UnitType.OMNIMECH]: UnitCategory.MECH,
   [UnitType.INDUSTRIALMECH]: UnitCategory.MECH,

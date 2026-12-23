@@ -132,5 +132,3 @@ export function CategoryCard({
     </Link>
   );
 }
-
-export default CategoryCard;

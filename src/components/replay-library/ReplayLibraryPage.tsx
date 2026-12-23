@@ -190,7 +190,7 @@ function useReplayViewer(): ReplayViewerController {
   return { viewer, handleBackToList, handleWatch };
 }
 
-export function ReplayLibraryPage(): React.ReactElement {
+function ReplayLibraryPage(): React.ReactElement {
   const router = useRouter();
   const [filter, setFilter] = useState<SourceFilter>('all');
   const { entries, loading, error } = useReplayManifestEntries();

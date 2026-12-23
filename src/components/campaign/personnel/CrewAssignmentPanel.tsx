@@ -126,5 +126,3 @@ export function CrewAssignmentPanel({
     </div>
   );
 }
-
-export default CrewAssignmentPanel;

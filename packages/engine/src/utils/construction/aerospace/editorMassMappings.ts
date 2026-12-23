@@ -38,7 +38,6 @@ export {
   resolveFighterArmor,
   resolveSmallCraftArmor,
   resolveSmallCraftArmorTag,
-  type ArmorProjection,
 } from './aerospaceArmorIdentity';
 
 // Aero.java:106-109 (48fcb2f64)
@@ -158,7 +157,7 @@ export function buildEquipmentByLocation(
   return byLocation;
 }
 
-export function crewMatchesBaseline(
+function crewMatchesBaseline(
   crew: ISmallCraftCrew | null,
   baseline: AerospaceEditorSourceOnlyFacts['baselineCrew'],
 ): boolean {

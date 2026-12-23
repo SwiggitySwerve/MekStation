@@ -83,21 +83,6 @@ export const HEAT_SINKS: readonly IMiscEquipment[] = [] as const;
 export const JUMP_JETS: readonly IMiscEquipment[] = [] as const;
 
 /**
- * @deprecated Hardcoded equipment data removed. Use EquipmentLookupService instead.
- */
-export const MOVEMENT_EQUIPMENT: readonly IMiscEquipment[] = [] as const;
-
-/**
- * @deprecated Hardcoded equipment data removed. Use EquipmentLookupService instead.
- */
-export const MYOMER_SYSTEMS: readonly IMiscEquipment[] = [] as const;
-
-/**
- * @deprecated Hardcoded equipment data removed. Use EquipmentLookupService instead.
- */
-export const DEFENSIVE_EQUIPMENT: readonly IMiscEquipment[] = [] as const;
-
-/**
  * All misc equipment combined
  * @deprecated Use EquipmentLookupService.getAllMiscEquipment() instead.
  */
@@ -109,24 +94,4 @@ export const ALL_MISC_EQUIPMENT: readonly IMiscEquipment[] = [] as const;
  */
 export function getMiscEquipmentById(id: string): IMiscEquipment | undefined {
   return ALL_MISC_EQUIPMENT.find((e) => e.id === id);
-}
-
-/**
- * Get misc equipment by category
- * @deprecated Use EquipmentLookupService instead.
- */
-export function getMiscEquipmentByCategory(
-  category: MiscEquipmentCategory,
-): IMiscEquipment[] {
-  return ALL_MISC_EQUIPMENT.filter((e) => e.category === category);
-}
-
-/**
- * Get misc equipment by tech base
- * @deprecated Use EquipmentLookupService instead.
- */
-export function getMiscEquipmentByTechBase(
-  techBase: TechBase,
-): IMiscEquipment[] {
-  return ALL_MISC_EQUIPMENT.filter((e) => e.techBase === techBase);
 }

@@ -13,14 +13,8 @@ export {
   HOSTED_CONTINUATION_REPORT_FORMAT,
   HostedContinuationRefusal,
 } from './hostedContinuationTypes';
-export type {
-  IHostedContinuationCheck,
-  IHostedContinuationHandles,
-  IHostedContinuationReport,
-  IHostedHistoryProof,
-} from './hostedContinuationTypes';
+export type { IHostedContinuationReport } from './hostedContinuationTypes';
 export {
-  SQLITE_HISTORY_REPORT_FORMAT,
   SqliteHistoryIssueCode,
   SqliteHistoryKind,
   SqliteHistoryProvenance,
@@ -29,10 +23,5 @@ export {
 } from './sqliteHistoryTypes';
 export type {
   ISqliteHistory,
-  ISqliteHistoryBranch,
-  ISqliteHistoryHandles,
-  ISqliteHistoryIssue,
   ISqliteHistoryReport,
-  ISqliteHistorySupersession,
-  ISqliteJournalVerdict,
 } from './sqliteHistoryTypes';

@@ -8,14 +8,14 @@ import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 
+import { createAerospaceHandler } from '../handlers/AerospaceUnitHandler';
+import { createBattleArmorHandler } from '../handlers/BattleArmorUnitHandler';
+import { createInfantryHandler } from '../handlers/InfantryUnitHandler';
 import {
-  createVehicleHandler,
-  createAerospaceHandler,
-  createBattleArmorHandler,
-  createInfantryHandler,
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-} from '../handlers';
+} from '../handlers/initializeHandlers';
+import { createVehicleHandler } from '../handlers/VehicleUnitHandler';
 import {
   UnitTypeRegistry,
   getUnitTypeRegistry,

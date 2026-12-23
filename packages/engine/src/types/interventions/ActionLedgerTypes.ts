@@ -84,14 +84,6 @@ export interface IGmVisibleActionLedgerRecord<
   readonly domainPayload?: TDomainPayload;
 }
 
-export type ActionLedgerProjection<
-  TPublic = unknown,
-  TPrivate = unknown,
-  TDomainPayload = unknown,
-> =
-  | IPlayerVisibleActionLedgerRecord<TPublic>
-  | IGmVisibleActionLedgerRecord<TPublic, TPrivate, TDomainPayload>;
-
 export type GmActionLedgerRecordFromIntervention<
   TPrivate = unknown,
   TPublic = unknown,

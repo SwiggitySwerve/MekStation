@@ -104,7 +104,7 @@ const SALARY_ELIGIBLE = new Set([
   PersonnelStatus.STUDENT,
 ]);
 
-export const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
+const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.KIA,
   PersonnelStatus.ACCIDENTAL_DEATH,
   PersonnelStatus.DISEASE,
@@ -121,7 +121,7 @@ export const DEAD_PERSONNEL_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.MISSING_PRESUMED_DEAD,
 ]);
 
-export const DEPARTED_UNIT_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
+const DEPARTED_UNIT_STATUSES: ReadonlySet<PersonnelStatus> = new Set([
   PersonnelStatus.RESIGNED,
   PersonnelStatus.FIRED,
   PersonnelStatus.LEFT,

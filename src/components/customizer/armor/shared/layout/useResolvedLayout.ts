@@ -69,16 +69,9 @@ const LAYOUT_REGISTRY: Map<string, MechLayoutConfig> = new Map([
 ]);
 
 /**
- * Register a new layout configuration
- */
-export function registerLayout(config: MechLayoutConfig): void {
-  LAYOUT_REGISTRY.set(config.id, config);
-}
-
-/**
  * Get a layout configuration by ID
  */
-export function getLayoutConfig(id: string): MechLayoutConfig | undefined {
+function getLayoutConfig(id: string): MechLayoutConfig | undefined {
   return (
     LAYOUT_REGISTRY.get(id) ??
     getBipedLayout(id) ??
@@ -87,13 +80,6 @@ export function getLayoutConfig(id: string): MechLayoutConfig | undefined {
     getLAMLayout(id) ??
     getQuadVeeLayout(id)
   );
-}
-
-/**
- * Get all registered layout IDs
- */
-export function getLayoutIds(): string[] {
-  return Array.from(LAYOUT_REGISTRY.keys());
 }
 
 /**
@@ -208,34 +194,6 @@ export function useResolvedLayout(
 // Utility Hooks
 // ============================================================================
 
-/**
- * Hook to get just the viewBox from a layout
- */
-export function useLayoutViewBox(layoutId: string): string {
-  const { viewBox } = useResolvedLayout(layoutId);
-  return viewBox;
-}
-
-/**
- * Hook to get a single position from a layout
- */
-export function useLayoutPosition(
-  layoutId: string,
-  location: MechLocation,
-): ResolvedPosition | undefined {
-  const { getPosition } = useResolvedLayout(layoutId);
-  return getPosition(location);
-}
-
-/**
- * Hook to check if a layout configuration exists
- */
-export function useLayoutExists(layoutId: string): boolean {
-  return useMemo(() => {
-    return getLayoutConfig(layoutId) !== undefined;
-  }, [layoutId]);
-}
-
 // ============================================================================
 // Direct Functions (for non-React contexts)
 // ============================================================================
@@ -252,16 +210,4 @@ export function resolveLayoutById(
     return null;
   }
   return resolveLayout(config, options);
-}
-
-/**
- * Validate a layout by ID (non-hook version)
- */
-export function validateLayoutById(layoutId: string): ValidationResult | null {
-  const config = getLayoutConfig(layoutId);
-  if (!config) {
-    return null;
-  }
-  const layout = resolveLayout(config);
-  return validateLayout(layout, config);
 }

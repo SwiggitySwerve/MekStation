@@ -174,5 +174,3 @@ export function WeightClassBadge({
     </Badge>
   );
 }
-
-export default Badge;

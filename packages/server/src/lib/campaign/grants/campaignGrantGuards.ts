@@ -134,7 +134,7 @@ export function serializeGrantScopes(scopes: CampaignGrantScopes): string {
  * Parses a stored or signed scopes JSON array, then canonicalizes so a
  * non-canonical stored string cannot silently authorize.
  */
-export function parseGrantScopes(raw: string): CampaignGrantScopes {
+function parseGrantScopes(raw: string): CampaignGrantScopes {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

@@ -8,7 +8,7 @@ import { MechConfiguration, MechLocation } from './MechConfigTypes';
  * QuadVee required equipment definitions
  * Conversion Equipment: Required in each leg for transformation
  */
-export const QUADVEE_EQUIPMENT = {
+const QUADVEE_EQUIPMENT = {
   CONVERSION_EQUIPMENT: {
     id: 'conversion-equipment',
     name: 'Conversion Equipment',

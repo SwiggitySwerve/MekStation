@@ -66,7 +66,7 @@ export interface WeightClassRange {
 /**
  * Standard mech weight class ranges
  */
-export const WEIGHT_CLASS_RANGES: readonly WeightClassRange[] = Object.freeze([
+const WEIGHT_CLASS_RANGES: readonly WeightClassRange[] = Object.freeze([
   { weightClass: WeightClass.ULTRALIGHT, minTonnage: 10, maxTonnage: 15 },
   { weightClass: WeightClass.LIGHT, minTonnage: 20, maxTonnage: 35 },
   { weightClass: WeightClass.MEDIUM, minTonnage: 40, maxTonnage: 55 },
@@ -114,31 +114,4 @@ export function getWeightClass(tonnage: number): WeightClass {
     return WeightClass.ULTRALIGHT;
   }
   return WeightClass.SUPERHEAVY;
-}
-
-/**
- * Get the tonnage range for a weight class
- */
-export function getWeightClassRange(
-  weightClass: WeightClass,
-): WeightClassRange | undefined {
-  return WEIGHT_CLASS_RANGES.find((range) => range.weightClass === weightClass);
-}
-
-/**
- * Check if a tonnage is valid for standard mechs (20-100 tons in 5-ton increments)
- */
-export function isValidMechTonnage(tonnage: number): boolean {
-  return tonnage >= 20 && tonnage <= 100 && tonnage % 5 === 0;
-}
-
-/**
- * Get all valid mech tonnages (20-100 in 5-ton increments)
- */
-export function getValidMechTonnages(): number[] {
-  const tonnages: number[] = [];
-  for (let t = 20; t <= 100; t += 5) {
-    tonnages.push(t);
-  }
-  return tonnages;
 }

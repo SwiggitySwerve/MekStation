@@ -31,31 +31,3 @@ export enum ForceRole {
   /** Mixed composition force */
   MIXED = 'Mixed',
 }
-
-/**
- * Array of all valid ForceRole values for iteration
- */
-export const ALL_FORCE_ROLES: readonly ForceRole[] = Object.freeze([
-  ForceRole.STANDARD,
-  ForceRole.SUPPORT,
-  ForceRole.CONVOY,
-  ForceRole.SECURITY,
-  ForceRole.RECON,
-  ForceRole.STRIKE,
-  ForceRole.RESERVE,
-  ForceRole.MIXED,
-]);
-
-/**
- * Check if a value is a valid ForceRole
- */
-export function isValidForceRole(value: unknown): value is ForceRole {
-  return Object.values(ForceRole).includes(value as ForceRole);
-}
-
-/**
- * Display name for ForceRole
- */
-export function displayForceRole(role: ForceRole): string {
-  return role;
-}

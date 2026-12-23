@@ -3,13 +3,8 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { fn } from '@storybook/test';
 
-import type {
-  IExportableUnit,
-  IImportHandlers,
-  ISyncConflict,
-} from '@/types/vault';
+import type { IExportableUnit, IImportHandlers } from '@/types/vault';
 
-import { ConflictResolutionDialog } from './ConflictResolutionDialog';
 import { ExportDialog } from './ExportDialog';
 import { ImportDialog } from './ImportDialog';
 import { ShareDialog } from './ShareDialog';
@@ -25,20 +20,6 @@ const sampleUnit: IExportableUnit = {
     techBase: 'Inner Sphere',
   },
   source: 'storybook',
-};
-
-const conflict: ISyncConflict = {
-  id: 'conflict-unit-atlas',
-  contentType: 'unit',
-  itemId: 'unit-atlas-as7-d',
-  itemName: 'Atlas AS7-D',
-  localVersion: 12,
-  localHash: 'local-a06a44e8b8fb4c6f9fca76f9ed67b422',
-  remoteVersion: 13,
-  remoteHash: 'remote-f2d624d5e1a44f60b99ceef24c6272a8',
-  remotePeerId: 'KSTL-713F-VAULT-01',
-  detectedAt: '2026-04-29T04:22:00.000Z',
-  resolution: 'pending',
 };
 
 const importHandlers: IImportHandlers<IExportableUnit> = {
@@ -77,19 +58,6 @@ export const ShareUnitDialog: Story = {
         scopeId="unit-atlas-as7-d"
         itemName="Atlas AS7-D"
         onShareCreated={fn()}
-      />
-    </DialogStoryHost>
-  ),
-};
-
-export const ConflictResolution: Story = {
-  render: () => (
-    <DialogStoryHost>
-      <ConflictResolutionDialog
-        isOpen
-        onClose={fn()}
-        conflict={conflict}
-        onResolved={fn()}
       />
     </DialogStoryHost>
   ),

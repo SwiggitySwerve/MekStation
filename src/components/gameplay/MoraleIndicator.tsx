@@ -194,5 +194,3 @@ export function MoraleIndicator({
     </div>
   );
 }
-
-export default MoraleIndicator;

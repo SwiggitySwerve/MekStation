@@ -525,9 +525,6 @@ export const BA_VALIDATION_RULES = {
   VAL_BA_MOVE_TYPE: 'VAL-BA-MOVE-TYPE',
 } as const;
 
-export type BAValidationRuleId =
-  (typeof BA_VALIDATION_RULES)[keyof typeof BA_VALIDATION_RULES];
-
 // ============================================================================
 // IBattleArmorUnit — main construction interface
 // ============================================================================
