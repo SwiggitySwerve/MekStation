@@ -16,6 +16,7 @@ import {
   caseProtectionForLocation,
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
+import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -47,6 +48,7 @@ interface ICriticalExplosion {
   readonly weaponType?: string;
   readonly roundsDestroyed?: number;
   readonly updatedAmmoState?: Record<string, IAmmoSlotState>;
+  readonly rollCriticals?: boolean;
 }
 
 interface IExplosionContext {
@@ -187,6 +189,7 @@ export function applyExplosion(
     d6Roller,
     manifest: manifestsByUnit?.get(targetId),
     optionalRules: context.optionalRules,
+    rollCriticals: explosion.rollCriticals,
   });
   const { locationDamages } = cascade.result;
   persistDamageManifest({
@@ -340,6 +343,7 @@ function resolveCriticalExplosion(
       location: evt.payload.location,
       equipmentName: evt.payload.componentName,
       damage: evt.payload.explosionDamage,
+      rollCriticals: !isRiscPulseModuleName(evt.payload.componentName),
     };
   }
 

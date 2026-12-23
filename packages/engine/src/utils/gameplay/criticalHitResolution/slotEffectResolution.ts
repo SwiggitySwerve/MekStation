@@ -1,5 +1,6 @@
 import { CriticalEffectType, ICriticalEffect } from '@/types/gameplay';
 
+import { RISC_PULSE_EXPLOSION_DAMAGE } from '../riscPulseModule';
 import { applyActuatorHit } from './actuatorEffects';
 import { applyEngineHit, applyGyroHit, applyCockpitHit } from './engineEffects';
 import {
@@ -252,7 +253,11 @@ function resolveEquipmentCriticalSlot(
   }
 
   if (isRiscLaserPulseModuleLinkedCritical(slot, componentDamage)) {
-    return resolveRiscLaserPulseModuleCritical(slot, componentDamage);
+    return resolveRiscLaserPulseModuleCritical(
+      slot,
+      componentDamage,
+      effectOptions,
+    );
   }
 
   if (equipmentExplosionDamage !== undefined) {
@@ -398,6 +403,7 @@ function resolveHarJelCritical(
 function resolveRiscLaserPulseModuleCritical(
   slot: ICriticalSlotEntry & { readonly linkedCriticalWeaponId: string },
   componentDamage: IComponentDamageState,
+  effectOptions: ICriticalEffectOptions,
 ): CriticalSlotEffectResolution {
   const linkedWeaponId = slot.linkedCriticalWeaponId;
   const linkedWeaponName = slot.linkedCriticalWeaponName ?? linkedWeaponId;
@@ -416,6 +422,10 @@ function resolveRiscLaserPulseModuleCritical(
     secondaryCriticals: 0,
     linkedCriticalWeaponId: linkedWeaponId,
     linkedCriticalWeaponName: linkedWeaponName,
+    // It explodes only while its laser works (EquipmentType.java:464).
+    ...(effectOptions.secondaryEffects !== false && {
+      representedExplosionDamage: RISC_PULSE_EXPLOSION_DAMAGE,
+    }),
   };
 }
 

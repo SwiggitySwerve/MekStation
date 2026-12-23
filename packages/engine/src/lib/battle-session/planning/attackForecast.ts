@@ -322,6 +322,7 @@ function projectVolleyGroups(
                 weapon.id,
                 modesByWeaponId[weapon.id],
                 weapon.name,
+                unit,
               ),
             }
           : weapon,

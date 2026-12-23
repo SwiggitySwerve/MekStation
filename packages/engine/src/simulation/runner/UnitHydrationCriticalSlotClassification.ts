@@ -22,7 +22,6 @@ import {
   isExtendedFuelTankCriticalSlot,
   isPrototypeImprovedJumpJetCriticalSlot,
   isRiscLaserPulseModuleCriticalSlot,
-  linkedWeaponForRiscLaserPulseModule,
 } from './UnitHydrationCriticalSlotSupport';
 import {
   normalizeCriticalSlotText,
@@ -33,8 +32,6 @@ export interface ICriticalSlotComponentClassification {
   readonly componentType: CriticalSlotComponentType;
   readonly actuatorType?: ActuatorType;
   readonly weaponId?: string;
-  readonly linkedCriticalWeaponId?: string;
-  readonly linkedCriticalWeaponName?: string;
   readonly hotLoaded?: boolean;
   readonly explosionDamage?: number;
   readonly explosionRequiresSecondaryEffects?: boolean;
@@ -132,8 +129,7 @@ const CRITICAL_SLOT_CLASSIFIERS: readonly CriticalSlotClassifier[] = [
   classifySystemComponent,
   classifyFixedExplosiveEquipment,
   classifyBlueShieldParticleFieldDamper,
-  classifyRiscLaserPulseModule,
-  classifyArtemisFcs,
+  classifyWeaponAid,
   classifyWeapon,
   classifyEquipmentExplosion,
   classifyJumpJet,
@@ -263,46 +259,16 @@ function classifyBlueShieldParticleFieldDamper({
   };
 }
 
-function classifyRiscLaserPulseModule({
-  aiWeapons,
-  equipmentEntries,
-  normalized,
-  sourceLocation,
-}: ICriticalSlotClassificationContext):
-  | ICriticalSlotComponentClassification
-  | undefined {
-  if (!isRiscLaserPulseModuleCriticalSlot(normalized)) return undefined;
-
-  const linkedWeapon = linkedWeaponForRiscLaserPulseModule(
-    sourceLocation,
-    equipmentEntries,
-    aiWeapons,
-  );
-  return equipmentClassificationWithLinkedWeapon(linkedWeapon);
-}
-
-function classifyArtemisFcs({
+/** Fire control systems and pulse modules; the slots say which weapon each serves. */
+function classifyWeaponAid({
   normalized,
 }: ICriticalSlotClassificationContext):
   | ICriticalSlotComponentClassification
   | undefined {
-  return artemisFcsKindFromNormalizedId(normalized) === undefined
-    ? undefined
-    : { componentType: 'equipment' };
-}
-
-function equipmentClassificationWithLinkedWeapon(
-  linkedWeapon: IWeapon | undefined,
-): ICriticalSlotComponentClassification {
-  return {
-    componentType: 'equipment',
-    ...(linkedWeapon !== undefined
-      ? {
-          linkedCriticalWeaponId: linkedWeapon.id,
-          linkedCriticalWeaponName: linkedWeapon.name,
-        }
-      : {}),
-  };
+  return isRiscLaserPulseModuleCriticalSlot(normalized) ||
+    artemisFcsKindFromNormalizedId(normalized) !== undefined
+    ? { componentType: 'equipment' }
+    : undefined;
 }
 
 function weaponClassification(

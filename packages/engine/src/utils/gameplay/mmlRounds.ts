@@ -54,6 +54,22 @@ export function mmlAmmunition(
   return !hasRounds(short) && hasRounds(long) ? long : short;
 }
 
+/**
+ * An MML with no long-range missiles left has no indirect shot
+ * (ComputeToHitIsImpossible.java:1718-1725). False for another weapon.
+ */
+export function mmlOutOfIndirectRounds(
+  weaponId: string,
+  weaponName: string | undefined,
+  ammoState: AmmoState,
+): boolean {
+  const long = mmlAmmunition(weaponId, weaponName, 'Indirect', ammoState);
+  return (
+    long !== undefined &&
+    findAvailableAmmoBin(ammoState ?? {}, long, weaponId) === null
+  );
+}
+
 function longRangeRack(
   weapon: { readonly id: string; readonly name: string },
   mode: WeaponFireMode | undefined,

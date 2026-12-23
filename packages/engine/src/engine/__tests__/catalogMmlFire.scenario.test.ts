@@ -23,6 +23,7 @@ import {
 } from '@/simulation/runner/__tests__/weaponAttackIndirectFire.test-helpers';
 import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { GameEventType } from '@/types/gameplay';
+import { mmlOutOfIndirectRounds } from '@/utils/gameplay/mmlRounds';
 
 import {
   catalogBattle,
@@ -56,6 +57,23 @@ const withoutShortRange = (unit: CatalogUnitFile): CatalogUnitFile => ({
     ]),
   ),
 });
+
+const withoutLongRange = (unit: CatalogUnitFile): CatalogUnitFile => ({
+  ...unit,
+  criticalSlots: Object.fromEntries(
+    Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
+      location,
+      slots.map((slot) => (slot && /MML-\d LRM/.test(slot) ? null : slot)),
+    ]),
+  ),
+});
+
+function outOfIndirectRounds(unit: CatalogUnitFile) {
+  const battle = catalogBattle(unit, 8);
+  const { id, name } = launcherOf(battle);
+  const { units } = battle.session.getSession().currentState;
+  return mmlOutOfIndirectRounds(id, name, units[battle.attacker.id].ammoState);
+}
 
 function launcherOf({ attacker }: ICatalogBattle) {
   const launcher = attacker.weapons.find((w) => /mml/i.test(w.name));
@@ -117,6 +135,20 @@ describe.each([
   it('reaches as far as long-range missiles do', () => {
     expect(playerFires(unit, 12, { woods: true, mode: 'Indirect' })).toEqual(
       longRange,
+    );
+  });
+
+  // SRM munitions cannot be fired indirectly (ComputeToHitIsImpossible.java).
+  it('has an indirect shot only while it has long-range missiles', () => {
+    expect(outOfIndirectRounds(unit)).toBe(false);
+    expect(outOfIndirectRounds(withoutLongRange(unit))).toBe(true);
+  });
+
+  it('cannot fire over the woods without long-range missiles', () => {
+    const shot = { woods: true, mode: 'Indirect' } as const;
+
+    expect(playerFires(withoutLongRange(unit), 8, shot)).toHaveProperty(
+      'refused',
     );
   });
 

@@ -26,6 +26,7 @@ import {
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
   type IPhaseChangedPayload,
+  type IAttackDeclaredPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
   type IPilotHitPayload,
@@ -227,7 +228,12 @@ function formatAttackDeclared(
     targetId?: string;
     weapons: readonly string[];
     toHitNumber: number;
+    weaponAttacks?: IAttackDeclaredPayload['weaponAttacks'];
   };
+  const pulsed = (payload.weaponAttacks ?? [])
+    .filter((weapon) => weapon.mode === 'Pulse')
+    .map((weapon) => `, ${weapon.weaponName} in Pulse mode`)
+    .join('');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -235,7 +241,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${pulsed}`,
   };
 }
 

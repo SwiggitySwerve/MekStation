@@ -97,6 +97,7 @@ function buildBaseToHit(
           name: primaryWeapon.weaponName,
           category: primaryWeapon.category,
           location: primaryWeapon.location,
+          mode: primaryWeapon.mode,
         }
       : undefined,
     context.targetId,
