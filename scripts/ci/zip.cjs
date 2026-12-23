@@ -3,8 +3,10 @@
  * members, and read members back through the central directory. No ZIP64
  * sizes or offsets (4 GiB); ZIP64 member counts are written and read.
  */
-import fs from 'node:fs';
-import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
+'use strict';
+
+const fs = require('node:fs');
+const { crc32, deflateRawSync, inflateRawSync } = require('node:zlib');
 
 const LOCAL = 0x04034b50;
 const CENTRAL = 0x02014b50;
@@ -28,7 +30,7 @@ function record(fields) {
  * Write members to a new ZIP at file. Each member is { name, data, mode,
  * mtime }, where mode is the Unix st_mode stored for the member.
  */
-export function writeZip(file, members) {
+function writeZip(file, members) {
   const output = fs.openSync(file, 'w');
   const central = [];
   let offset = 0;
@@ -133,7 +135,7 @@ export function writeZip(file, members) {
  * size, read() }; read() inflates the member and throws unless its local
  * name, length and CRC match the directory.
  */
-export function readZip(archive) {
+function readZip(archive) {
   let end = archive.length - 22;
   while (end >= 0 && archive.readUInt32LE(end) !== END) end -= 1;
   if (end < 0) throw new Error('Not a ZIP archive');
@@ -192,3 +194,5 @@ export function readZip(archive) {
   }
   return entries;
 }
+
+module.exports = { readZip, writeZip };

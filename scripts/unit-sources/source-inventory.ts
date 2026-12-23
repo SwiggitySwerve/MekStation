@@ -14,12 +14,12 @@ import { parseArgs } from 'node:util';
 
 import type { JsonValue } from '../unit-conversion/json';
 
+import { readZip } from '../ci/zip.cjs';
 import { compareText, parseJson, writeJson } from '../unit-conversion/json';
 import { strip } from '../unit-conversion/python-values';
 import { decodeUtf8 } from '../unit-conversion/source';
 import { InventoryError, git, readBlobs } from './git';
 import { SOURCE_ROOT, reconcileInventory } from './source-reconciliation';
-import { zipMembers } from './zip';
 
 export { InventoryError } from './git';
 
@@ -63,9 +63,10 @@ function formatOf(file: string): string {
 
 function archiveEntries(entry: { path: string }, content: Buffer): Entry[] {
   try {
-    return zipMembers(content).flatMap((member) => {
+    return readZip(content).flatMap((member) => {
       const format = formatOf(member.name);
       if (member.name.endsWith('/') || !SOURCE_FORMATS.has(format)) return [];
+      if (member.flags & 1) throw new Error(`Encrypted member ${member.name}`);
       const payload = member.read();
       return [
         {

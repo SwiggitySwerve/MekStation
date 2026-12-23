@@ -255,7 +255,7 @@ describe('pre-commit hook finds staged TypeScript whatever the file name', () =>
 
   it('reads the NUL-delimited list: .ts and .tsx only, any name', () => {
     // Root Jest does not load ES modules, so the parser runs in a child node.
-    const module = pathToFileURL(
+    const parser = pathToFileURL(
       path.join(repoRoot, 'scripts/lib/staged-typescript.mjs'),
     ).href;
     const stages = (list: string): boolean => {
@@ -264,7 +264,7 @@ describe('pre-commit hook finds staged TypeScript whatever the file name', () =>
         [
           '--input-type=module',
           '-e',
-          `import { stagesTypeScript } from ${JSON.stringify(module)};\n` +
+          `import { stagesTypeScript } from ${JSON.stringify(parser)};\n` +
             `process.stdout.write(JSON.stringify(stagesTypeScript(${JSON.stringify(list)})));`,
         ],
         { encoding: 'utf8' },
