@@ -2,7 +2,6 @@ import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
   IGameSession,
-  IPilotHitPayload,
 } from '@/types/gameplay';
 
 /**
@@ -53,6 +52,8 @@ import {
 withSoloDatabase();
 /** The fixture's pilot has two wounds, at one point each by default. */
 const WOUND_PENALTY = 2;
+/** A low profile halves the damage of a hit by less than this. */
+const CLEAN_HIT = 2;
 const db = () => getSQLiteService().getDatabase();
 const copy = <T>(input: T): T => JSON.parse(JSON.stringify(input));
 
@@ -67,23 +68,22 @@ const playerOf = ({ session }: ICampaignBattle) =>
 
 /**
  * The player's first shot that hits with and without the wound penalty, and
- * the first that hits only without it. Both battles are alike up to the second.
+ * the first that hits only without it. Both battles are alike up to the second,
+ * so until then every hit does the same damage with the penalty and neither
+ * pilot is wounded.
  */
 function woundPenaltyShots(battle: ICampaignBattle) {
   const { events } = battle.session;
   const player = playerOf(battle).id;
   let hitsBoth: number | undefined;
   for (const { type, payload, sequence } of events) {
-    if (
-      type === GameEventType.PilotHit &&
-      (payload as IPilotHitPayload).unitId === player
-    )
-      return undefined;
+    if (type === GameEventType.PilotHit) return undefined;
     if (type !== GameEventType.AttackResolved) continue;
     const shot = payload as IAttackResolvedPayload;
     if (shot.attackerId !== player) continue;
     const margin = shot.roll - shot.toHitNumber;
-    if (margin >= WOUND_PENALTY) hitsBoth ??= sequence;
+    if (margin >= WOUND_PENALTY + CLEAN_HIT) hitsBoth ??= sequence;
+    else if (margin >= WOUND_PENALTY) return undefined;
     else if (margin >= 0)
       return hitsBoth === undefined
         ? undefined
@@ -147,7 +147,8 @@ describe.each(['snapshot', 'journal'] as const)(
       } = await findSoloBattle({
         needs:
           'a player shot that hits despite the wound penalty, then one that hits only without it',
-        firstSeed: 2206,
+        firstSeed: 25,
+        seeds: 200,
         play: async (seed) => {
           const setup = arrange(seed);
           const { access, request } = setup;
@@ -335,7 +336,7 @@ describe.each(['snapshot', 'journal'] as const)(
           hit: woundedHit,
         });
       }
-    }, 60000);
+    }, 180000);
 
     it('rechecks the selection after asynchronous preparation and never links a stale or patched request', async () => {
       const { access, selection, request, reset } = arrange();

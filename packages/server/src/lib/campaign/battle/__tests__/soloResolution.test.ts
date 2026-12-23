@@ -140,9 +140,16 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
             (x) => x.turn === e.turn && x.type === GameEventType.AmmoExplosion,
           ),
     );
+  const batchOf = (battle: ICampaignBattle) => {
+    const rejected = findRejected(battle);
+    return rejected === undefined
+      ? undefined
+      : battle.commands.find((c) => c.through >= rejected.sequence);
+  };
   const ended = await findSoloBattle({
-    needs: 'an ammunition explosion that leaves a locked weapon out of rounds',
-    firstSeed: 9,
+    needs:
+      'an ammunition explosion that leaves a locked weapon out of rounds without ending the battle',
+    firstSeed: 3,
     seeds: 150,
     play: async (rngSeed) => {
       const access = freshAccess();
@@ -164,12 +171,17 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
       const opened = await launchSoloOperation(access, review);
       return playCampaignBattle(legacySoloOpening(opened));
     },
-    fits: (battle) => findRejected(battle) !== undefined,
+    fits: (battle) => {
+      const batch = batchOf(battle);
+      return (
+        batch !== undefined &&
+        battle.session.events[batch.through].type !== GameEventType.GameEnded
+      );
+    },
   });
   expect(ended.session.currentState.status).toBe(GameStatus.Completed);
   const events = ended.session.events;
-  const rejected = findRejected(ended);
-  const batch = ended.commands.find((c) => c.through >= rejected!.sequence)!;
+  const batch = batchOf(ended)!;
   expect(batch.action.kind).toBe('AdvancePhase');
   expect(events[batch.through].type).toBe(GameEventType.PhaseChanged);
   const recovered = recoverCampaignBattle(
@@ -178,7 +190,7 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
   expect(recovered.session.currentState).toEqual(ended.session.currentState);
   expect(recovered.commands).toEqual(ended.commands);
   expect(recovered.diceState).toBe(ended.diceState);
-}, 90000);
+}, 180000);
 
 it('still refuses an invalid new declaration without consuming dice or an activation', () => {
   let battle = open({ mapRadius: 32 });
