@@ -23,7 +23,10 @@ import {
   type IRawWeaponData,
 } from './EquipmentConverters';
 import { readJsonFile } from './EquipmentFileReader';
-import { isEquipmentReadAborted } from './equipmentLoadAbort';
+import {
+  isEquipmentReadAborted,
+  type EquipmentReadOutcome,
+} from './equipmentLoadAbort';
 import {
   AMMUNITION_SHAPE,
   ELECTRONICS_SHAPE,
@@ -125,13 +128,20 @@ export async function loadOfficialEquipmentSource(
       };
     }
 
+    // Request every listed file at once, then read the answers in index order
+    // below, so later files still overwrite earlier ones and failures are
+    // reported in the same order. A reader never rejects.
+    const reads = new Map(
+      INDEX_CATEGORIES.flatMap((category) => fileLists[category]).map(
+        (file) => [file, readJsonFile<unknown>(file, basePath, signal)],
+      ),
+    );
+
     // Load weapon files (data-driven from index.json)
     for (const weaponFile of fileLists.weapons) {
-      const weaponData = await readJsonFile<IEquipmentFile<IRawWeaponData>>(
-        weaponFile,
-        basePath,
-        signal,
-      );
+      const weaponData = (await reads.get(weaponFile)) as EquipmentReadOutcome<
+        IEquipmentFile<IRawWeaponData>
+      >;
       if (isEquipmentReadAborted(weaponData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
@@ -180,11 +190,9 @@ export async function loadOfficialEquipmentSource(
 
     // Load ammunition files (data-driven from index.json)
     for (const ammoFile of fileLists.ammunition) {
-      const ammoData = await readJsonFile<IEquipmentFile<IRawAmmunitionData>>(
-        ammoFile,
-        basePath,
-        signal,
-      );
+      const ammoData = (await reads.get(ammoFile)) as EquipmentReadOutcome<
+        IEquipmentFile<IRawAmmunitionData>
+      >;
       if (isEquipmentReadAborted(ammoData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
@@ -211,9 +219,9 @@ export async function loadOfficialEquipmentSource(
 
     // Load electronics files (data-driven from index.json)
     for (const elecFile of fileLists.electronics) {
-      const electronicsData = await readJsonFile<
-        IEquipmentFile<IRawElectronicsData>
-      >(elecFile, basePath, signal);
+      const electronicsData = (await reads.get(
+        elecFile,
+      )) as EquipmentReadOutcome<IEquipmentFile<IRawElectronicsData>>;
       if (isEquipmentReadAborted(electronicsData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
@@ -241,9 +249,9 @@ export async function loadOfficialEquipmentSource(
 
     // Load misc equipment files (data-driven from index.json)
     for (const miscFile of fileLists.miscellaneous) {
-      const miscData = await readJsonFile<
+      const miscData = (await reads.get(miscFile)) as EquipmentReadOutcome<
         IEquipmentFile<IRawMiscEquipmentData>
-      >(miscFile, basePath, signal);
+      >;
       if (isEquipmentReadAborted(miscData)) {
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
