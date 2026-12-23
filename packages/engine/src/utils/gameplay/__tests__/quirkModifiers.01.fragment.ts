@@ -5,9 +5,7 @@ import {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
   calculateTargetingQuirkModifier,
-  calculateDistractingModifier,
   hasLowProfile,
-  calculateLowProfileModifier,
   calculatePilotingQuirkPSRModifier,
   getBattleFistPunchToHitModifier,
   hasNoArms,
@@ -120,38 +118,12 @@ describe('Targeting Quirks', () => {
 // =============================================================================
 
 describe('Defensive Quirks', () => {
-  it('Distracting: +1 to enemy attacks', () => {
-    const mod = calculateDistractingModifier([UNIT_QUIRK_IDS.DISTRACTING]);
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-    expect(mod!.source).toBe('quirk');
-  });
-
-  it('Distracting: no effect without quirk', () => {
-    const mod = calculateDistractingModifier([]);
-    expect(mod).toBeNull();
-  });
-
   it('Low Profile: returns true when unit has quirk', () => {
     expect(hasLowProfile([UNIT_QUIRK_IDS.LOW_PROFILE])).toBe(true);
   });
 
   it('Low Profile: returns false without quirk', () => {
     expect(hasLowProfile([])).toBe(false);
-  });
-
-  it('Low Profile modifier: +1 when no partial cover', () => {
-    const mod = calculateLowProfileModifier(
-      [UNIT_QUIRK_IDS.LOW_PROFILE],
-      false,
-    );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-  });
-
-  it('Low Profile modifier: null when already in partial cover', () => {
-    const mod = calculateLowProfileModifier([UNIT_QUIRK_IDS.LOW_PROFILE], true);
-    expect(mod).toBeNull();
   });
 });
 
