@@ -289,11 +289,11 @@ describeWithModels('H2 damage', () => {
   it.each([
     [
       'studio',
-      '5bfdd5b47d39af39fa1e1d04f7c43c7f36991fc538565ed7fd244d2ce6a5b66c',
+      '6bfa0c1bf26404cd2f4e89124166f0a2df0d4b2985756540537506b5a7fab380',
     ],
     [
       'board',
-      '7128c670f41c9232c9b1810d6781aab0030f5174507f760cdabcdc4b888cecdb',
+      '79fea0634e70a9464c6cb1cbcf37d48593289689831193f961086c6f2fb8f78f',
     ],
   ] as const)('pins the intact %s surfaces', (level, digest) => {
     expect(surfaceDigest(result.levels[level].stock.surfaces)).toBe(digest);

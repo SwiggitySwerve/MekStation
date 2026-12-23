@@ -81,24 +81,25 @@ const ROUND_1_PLANE = {
 // meshes. Its grille, hood and visor lie forward of it; the head cut keeps
 // the grille and shears the hood and visor (galleryJennerHeadCut.test.ts).
 const PLATEAU_FRONT = -0.925;
-// Round-1 (and round-2) digests of the three variants without a launcher:
-// the serialized variant row, and the intact stock assembly on each level's
-// measured carrier with the round-2 candidate table.
+// Digests of the three variants without a launcher: the serialized variant
+// row, as in round 1, and the intact stock assembly on each level's measured
+// carrier. The body of that assembly is the round-1 one (BARE_BODY); its guns
+// have the table's size.
 const PINS: Record<string, { row: string; studio: string; board: string }> = {
   [id('f')]: {
     row: 'b46b2daf4426c355c03678e35494d5f6504807405e50d743cd885a19b6fdad53',
-    studio: 'eee18a9325db499a7cf9854871b3dbf7dbde65f7d2ae5a8984a7fb189aa24e75',
-    board: 'f7d1c9032f917fd7f74a3899583b6ed11cfa8f8119e88887e77f4e9777b72316',
+    studio: 'bbb26073006882f71acca95e7b4ef44b5412c99b51aaa0709fc0f01dcc89da5e',
+    board: '77b1a926fb885162ddc67a42c6630cb72f771e97511a8c0cb9a1ac2089b55adb',
   },
   [id('c2')]: {
     row: 'f85fb43c8b1cd6486f79caa99d7d2eab1b6386fbefa1a7ed868fed24122d754a',
-    studio: 'ea32eb3d191e920ce724e6f0f47e5af4c0a3b0c8d068c82d9dcbaee7a324a786',
-    board: '7869e9e77981531dcd4549ca10fd65ab81c4705caa8a86af5ae0d3a044278d88',
+    studio: 'c909d071721b518af0ce51c032d87f5fa9ecfc203e51899f1e4a9b00baa5aca6',
+    board: '7100396c3025444424f98764f739f3fd2850061512be116942d35cf907960049',
   },
   [id('c3')]: {
     row: '941f34843fa2891841a61d32b585d9b0259e581324042123a337b45fc89ca056',
-    studio: '39ce5af9ed669825b60ba7a6ecae901839ba793385f8f2326e0222d46e4af86d',
-    board: 'd575c29e8bf526e09de43e620234c39302488982e12e232673c192c6ba12aecc',
+    studio: '3269244aeb2b59703a9a5fc5c98088b8d7a0ea98c29bf9dfa5e66a66c51346e3',
+    board: '8b093b5598a50c639761bedb7120390a208345bbf84d64e0a938ea79cc2c07d7',
   },
 };
 
@@ -243,7 +244,7 @@ for (const level of LEVELS) {
   );
 
   itWithModels(
-    'keeps the JR7-F, C2 and C3 intact fits byte-identical to round 1 on ' +
+    'keeps the JR7-F, C2 and C3 on the round-1 body with guns at table size on ' +
       level,
     async () => {
       const { record, bodies, rosters } = await load();
