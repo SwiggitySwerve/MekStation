@@ -185,6 +185,8 @@ describe('native ProtoMech shots in the session, runner and Replay Library', () 
       ...goodHit,
       3,
       4,
+      // Two more hits, one roll each.
+      ...consciousness,
       ...consciousness,
     ];
     const { unit, events, live } = volley(dice, [

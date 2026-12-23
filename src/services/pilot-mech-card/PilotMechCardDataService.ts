@@ -13,6 +13,7 @@ import {
   IPilotMechCardData,
   IPilotMechCardMechData,
 } from '@/types/pilot/pilot-mech-card';
+import { consciousnessTargetForHits } from '@/utils/gameplay/damage/pilot';
 
 // =============================================================================
 // Constants
@@ -22,11 +23,6 @@ import {
  * Base to-hit number before skill modifier (BattleTech standard).
  */
 export const BASE_TO_HIT = 4;
-
-/**
- * Base consciousness roll target before wounds (BattleTech standard).
- */
-export const BASE_CONSCIOUSNESS = 3;
 
 /**
  * Maximum wounds before pilot death.
@@ -48,15 +44,9 @@ export function calculateBaseToHit(gunnery: number): number {
   return BASE_TO_HIT + gunnery;
 }
 
-/**
- * Calculate the consciousness roll target from wounds.
- * More wounds = harder to stay conscious.
- *
- * @param wounds - Current wounds (0-6)
- * @returns Consciousness target (3 + wounds)
- */
+/** Roll the pilot will need to stay conscious on their next hit. */
 export function calculateConsciousnessTarget(wounds: number): number {
-  return BASE_CONSCIOUSNESS + wounds;
+  return consciousnessTargetForHits(wounds + 1);
 }
 
 /**

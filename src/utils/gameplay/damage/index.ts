@@ -7,6 +7,7 @@ export {
 export { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
 export {
   applyPilotDamage,
+  consciousnessTargetForHits,
   resolvePilotConsciousnessCheck,
   resolvePilotWakeUpCheck,
 } from './pilot';
