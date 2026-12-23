@@ -33,6 +33,7 @@ import {
 import { D6Roller, defaultD6Roller, roll2d6 } from './diceTypes';
 import { stunCrew } from './vehicleCrewStun';
 import {
+  engineHasFuelTank,
   vehicleCritFromRollForLocation,
   type IVehicleCriticalTableContext,
 } from './vehicleCriticalTables';
@@ -95,21 +96,6 @@ export function rollVehicleCrit(
     );
   }
   return vehicleCritFromRoll([rolled.dice[0], rolled.dice[1]]);
-}
-
-// =============================================================================
-// Engine-type helpers
-// =============================================================================
-
-/**
- * Whether this engine has a physical fuel tank (ICE, Fuel Cell).
- * Fusion/XL/Light/XXL engines have no fuel-tank crit target — a Fuel Tank
- * roll for them becomes a reroll per TW.
- */
-export function engineHasFuelTank(
-  engineType: EngineType | string | number,
-): boolean {
-  return engineType === EngineType.ICE || engineType === EngineType.FUEL_CELL;
 }
 
 // =============================================================================

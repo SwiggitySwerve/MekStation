@@ -37,6 +37,7 @@ import {
   applyVehicleCritEffect,
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
+import { hasEngine } from './vehicleCriticalTables';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -100,13 +101,17 @@ function resolveOneVehicleCritical(
   readonly kind: VehicleCritKind;
 } {
   const [hit] = input.damageResult.locationDamages;
-  const engineType = state.engineType ?? EngineType.STANDARD;
+  const engineType =
+    state.engineType ??
+    input.targetDefinition?.vehicleInit?.engineType ??
+    EngineType.STANDARD;
   const hasAmmo = hasExplosiveAmmoForVehicle(unit.ammoState);
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
     rollModifier: hardenedCriticalModifier(hit, unit.armorTypeByLocation),
     location: input.location,
     motionType: state.motionType,
     engineType,
+    hasEngine: hasEngine(engineType),
     hasAvailableAmmo: hasAmmo,
     engineAlreadyHit: state.motive.engineHits > 0,
     driverAlreadyHit: state.motive.driverHits > 0,

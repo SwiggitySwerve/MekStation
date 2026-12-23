@@ -11,7 +11,11 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 
-import { catalogBattle } from './catalogBattle';
+import {
+  catalogBattle,
+  type CatalogUnitFile,
+  readCatalogUnit,
+} from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Front armor 2, structure 5: a medium laser reaches the structure. */
@@ -27,7 +31,7 @@ const HIT = [6, 6];
  * `dice` start with the location; a later single die takes two draws and
  * keeps the first. Every die after them is a 3.
  */
-function shootAt(target: string, dice: readonly number[]) {
+function shootAt(target: string | CatalogUnitFile, dice: readonly number[]) {
   const battle = catalogBattle(ATLAS, 3, target);
   const laser = battle.attacker.weapons.find((w) =>
     /medium laser/i.test(w.name),
@@ -81,6 +85,25 @@ describe('a shot at the front of a tank', () => {
       'driver_hit',
       'crew_stunned',
     ]);
+  });
+});
+
+describe('a 12 on the critical table of the side', () => {
+  it.each([
+    ['ICE', ['fuel_tank'], true],
+    ['FUEL_CELL', ['fuel_tank'], true],
+    ['FISSION', ['fuel_tank'], true],
+    ['FUSION', ['engine_hit'], false],
+    ['NONE', [], false],
+  ])('with a %s engine: %j', (type, hits, lost) => {
+    const tank = readCatalogUnit(THIN);
+    // Location 5, no motive damage, then the critical roll.
+    const { events, session } = shootAt(
+      { ...tank, engine: { type, rating: 250 } },
+      [2, 3, 1, 3, 1, 3, 6, 3, 6, 3],
+    );
+    expect(criticals(events)).toEqual(hits);
+    expect(session.getSession().currentState.units.target.destroyed).toBe(lost);
   });
 });
 
