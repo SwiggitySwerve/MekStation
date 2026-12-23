@@ -118,7 +118,7 @@ export async function runSwarmMode(
   console.log(`Runs:          ${config.runs}`);
   console.log(`Base seed:     ${config.seed}`);
   console.log(`Map radius:    ${config.mapRadius}`);
-  console.log(`Terrain biome: ${config.terrainBiome}`);
+  console.log(`Terrain biome: ${config.terrainBiome} (recorded only)`);
   console.log(
     `Side A - BV: ${config.sideA.bvBudget}, units: ${config.sideA.unitCount}, AI: ${config.sideA.aiVariant}, pilots: ${config.sideA.pilotSkillBand}`,
   );

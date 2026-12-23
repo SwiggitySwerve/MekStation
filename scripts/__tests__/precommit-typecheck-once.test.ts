@@ -4,7 +4,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { copyHookScripts, linkLintStaged } from './support/hook-scripts';
+import {
+  BOUNDARY_GATE,
+  copyHookScripts,
+  linkLintStaged,
+} from './support/hook-scripts';
 import { spawnHookShell } from './support/spawn-hook-shell';
 
 // The pre-commit hook typechecks once per commit, outside lint-staged.
@@ -138,6 +142,14 @@ describe('pre-commit hook typechecks once per commit', () => {
   it('runs no typecheck when no .ts or .tsx file is staged', () => {
     const { status, runs } = runHook(fixture(['data/only.json']), hookText());
     expect(status).toBe(0);
+    expect(runs).toBe(0);
+  });
+
+  it('refuses the commit, before typechecking, when the boundary gate fails', () => {
+    const cwd = fixture(tsFiles.slice(0, 1));
+    fs.writeFileSync(path.join(cwd, BOUNDARY_GATE), 'process.exit(4);\n');
+    const { status, runs } = runHook(cwd, hookText());
+    expect(status).toBe(4);
     expect(runs).toBe(0);
   });
 

@@ -2,17 +2,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback } from 'react';
 
-import type {
-  IGameSession,
-  IUnitGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { Button } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import {
-  useCampaignRosterStore,
-  type IUnitDamageState,
-} from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
 import {
   battleResultForSide,
@@ -41,7 +35,6 @@ interface CompletedGameProps {
   reason: string;
   campaignId?: string;
   missionId?: string;
-  unitStates?: Record<string, IUnitGameState>;
   session?: IGameSession;
 }
 
@@ -51,53 +44,12 @@ const winnerColors = {
   defeat: 'text-red-400',
 };
 
-function calculateLocationDamage(
-  values: Record<string, number | undefined>,
-): Record<string, number> {
-  const damage: Record<string, number> = {};
-  for (const [location, maxValue] of Object.entries(values)) {
-    const currentValue = values[location] ?? 0;
-    const difference = (maxValue ?? 0) - currentValue;
-    if (difference > 0) {
-      damage[location] = difference;
-    }
-  }
-  return damage;
-}
-
-function buildDamageStates(
-  unitStates: Record<string, IUnitGameState> | undefined,
-  rosterUnits: readonly { unitId: string }[],
-): IUnitDamageState[] {
-  if (!unitStates) return [];
-
-  const gameUnits = Object.values(unitStates);
-  return rosterUnits.flatMap((unit) => {
-    const gameUnit = gameUnits.find(
-      (unitState) =>
-        unitState.side === GameSide.Player && unitState.id === unit.unitId,
-    );
-    if (!gameUnit) return [];
-
-    return [
-      {
-        unitId: unit.unitId,
-        armorDamage: calculateLocationDamage(gameUnit.armor),
-        structureDamage: calculateLocationDamage(gameUnit.structure),
-        destroyedComponents: [...gameUnit.destroyedLocations],
-        destroyed: gameUnit.destroyed,
-      },
-    ];
-  });
-}
-
 export function CompletedGame({
   gameId,
   winner,
   reason,
   campaignId,
   missionId,
-  unitStates,
   session,
 }: CompletedGameProps): React.ReactElement {
   const router = useRouter();
@@ -112,17 +64,10 @@ export function CompletedGame({
       return;
     }
 
-    const damageStates = buildDamageStates(
-      unitStates,
-      rosterStore.getState().units,
-    );
-
-    rosterStore
-      .getState()
-      .completeMission(missionId, result, damageStates, gameId);
+    rosterStore.getState().completeMission(missionId, result, gameId);
 
     void router.push(`/gameplay/campaigns/${campaignId}`);
-  }, [campaignId, missionId, result, unitStates, rosterStore, gameId, router]);
+  }, [campaignId, missionId, result, rosterStore, gameId, router]);
 
   return (
     <div

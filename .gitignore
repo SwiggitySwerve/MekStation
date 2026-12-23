@@ -42,6 +42,8 @@ scripts/**
 !scripts/equipment-availability/**
 !scripts/equipment-catalog/
 !scripts/equipment-catalog/**
+!scripts/swarm-configs/
+!scripts/swarm-configs/**
 !scripts/miniatures/
 !scripts/miniatures/**
 !scripts/unit-conversion/

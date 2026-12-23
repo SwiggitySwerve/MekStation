@@ -37,13 +37,9 @@
  *
  * ## Naming rationale
  *
- * The projection is NOT named `IUnitDamageState` because other definitions
- * for that name exist in the codebase:
- *
- * - `src/utils/gameplay/damage/types.ts` — canonical mech damage state used
- *   by the damage pipeline.
- * - (formerly) `src/stores/campaign/useCampaignRosterStore.ts` — the
- *   carry-forward shape consumed by `applyDamageCarryForward`.
+ * The projection is NOT named `IUnitDamageState` because that name belongs
+ * to the damage pipeline's mech damage state
+ * (`src/utils/gameplay/damage/types.ts`).
  *
  * `IRosterUnitProjection` is unambiguous and accurately describes the
  * shape: it's a projection of the roster onto display fields.
@@ -77,8 +73,7 @@ import {
  *   derivation lives in `deriveRosterReadiness`.
  *
  * The projection is constructed at roster-add time (e.g., campaign creation
- * wizard, repair-bay re-add) and refreshed when combat state changes
- * meaningfully (post-battle processor). Consumers needing damage values
+ * wizard, repair-bay re-add); see `readiness` for who refreshes it. Consumers needing damage values
  * SHALL read `campaign.unitCombatStates[unitId]` directly.
  */
 export interface IRosterUnitProjection {
@@ -109,14 +104,16 @@ export interface IRosterUnitProjection {
   readonly chassisVariant: string;
   /**
    * Legacy display cache; current decisions use selectUnitReadiness.
-   * In the browser the post-battle processor refreshes it from
-   * `deriveRosterReadiness(campaign.unitCombatStates[unitId])` when combat
-   * state changes. On the saved record of a journal-native campaign, the
-   * record rewrite that runs after a journal command batch or a co-op
-   * combat outcome commits (`rewriteCampaignRecordAfterCommand`) sets it
-   * from the journal's roster status (operational, damaged, destroyed)
-   * without touching `unitCombatStates`, so there it can differ from the
-   * value the combat state derives.
+   * Solo battle settlement (`planSoloSettlement`, deployed units) and solo
+   * recovery (`planSoloRecovery`, units whose combat state it changes) set it
+   * from `deriveRosterReadiness`. The post-battle processor does not write it,
+   * so it can lag `campaign.unitCombatStates[unitId]`. On the saved record of a
+   * journal-native campaign, the record rewrite that runs after a journal
+   * command batch or a co-op combat outcome commits
+   * (`rewriteCampaignRecordAfterCommand`) sets it from the journal's roster
+   * status (operational, damaged, destroyed) without touching
+   * `unitCombatStates`, so there it can differ from the value the combat
+   * state derives.
    */
   readonly readiness: 'Ready' | 'Damaged' | 'Destroyed';
 }
