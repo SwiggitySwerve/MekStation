@@ -78,6 +78,7 @@ export function omittedParts<T extends IMechPart>(
       source.surfaces,
       omitted,
       source.sectionCuts,
+      { repair: true },
     );
     next = boardScale(
       partsFromSurfaces(source.assetId, segmented.surfaces),
@@ -91,6 +92,7 @@ export function omittedParts<T extends IMechPart>(
       table: source.table,
       loadout: source.loadout,
       omittedSections: omitted,
+      repair: true,
     });
     next = boardScale(assembled.parts, source.tonnage);
   } else {

@@ -31,6 +31,8 @@ export interface IClipResult {
   readonly surfaces: IMiniatureSurface[];
   readonly removedTriangles: number;
   readonly capTriangles: number;
+  /** The outline had to be repaired before the cap closed it. */
+  readonly repaired?: boolean;
 }
 
 export interface IPlaneClip extends IClipResult {
@@ -162,7 +164,7 @@ export function clipRepairedPlane(
     result.surfaces.filter((s) => s.group === cut.group).map(contour.stitch),
   );
   snapPoints(pieces, snaps);
-  return { ...result, surfaces: [...other, ...pieces] };
+  return { ...result, surfaces: [...other, ...pieces], repaired: true };
 }
 
 export function clipBoundedVolume(

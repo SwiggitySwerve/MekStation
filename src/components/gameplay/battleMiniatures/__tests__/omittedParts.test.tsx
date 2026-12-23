@@ -19,7 +19,10 @@ import {
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { IMiniatureSurface } from '../../miniatureAssets/format';
-import type { IChassisHardpointTable } from '../../miniatureHierarchy/hardpoints';
+import type {
+  IChassisHardpointTable,
+  ISectionCut,
+} from '../../miniatureHierarchy/hardpoints';
 import type { IBattleMiniature } from '../types';
 
 import { partsFromSurfaces } from '../../miniatureAssets/decode';
@@ -29,11 +32,13 @@ import {
   sculpt,
   surfaces,
 } from '../../miniatureAssets/weaponGeometry';
+import { segmentBodySurfaces } from '../../miniatureHierarchy/bodySegmentation';
 import {
   ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
   SeatRole,
+  SectionCutMode,
 } from '../../miniatureHierarchy/hardpoints';
 import {
   SectionId,
@@ -256,6 +261,74 @@ describe('omittedParts memo', () => {
     expect(first.every((p) => p.assetId === 'artist-wasp-bare')).toBe(true);
     expect(first.length).toBeGreaterThan(0);
   });
+
+  it.each(['surfaces', 'custom'] as const)(
+    'repairs a torn cut of registered %s',
+    (kind) => {
+      // The back wall misses the others by more than a plain cut can match.
+      const wall = [2, 3, 7, 2, 7, 6];
+      const rest = [
+        0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5,
+        3, 0, 4, 3, 4, 7,
+      ];
+      const corners = [0, 4].flatMap((z) => [
+        [-4, 0, z],
+        [3, 0, z],
+        [3, 4, z],
+        [-4, 4, z],
+      ]);
+      const raw = [rest, wall].map(
+        (indices, n): IMiniatureSurface => ({
+          group: MechPartGroup.Upper,
+          material: MechPartMaterial.Armor,
+          positions: new Float32Array(
+            corners.flatMap(([x, y, z]) => [x, y + n * 2 ** -21, z]),
+          ),
+          normals: Float32Array.from({ length: 24 }, (_, i) => +(i % 3 === 2)),
+          indices: new Uint32Array(indices),
+        }),
+      );
+      const sectionCuts: ISectionCut[] = [
+        {
+          section: SectionId.RIGHT_TORSO,
+          group: MechPartGroup.Upper,
+          mode: SectionCutMode.CLIP_AND_CAP,
+          plane: { point: [1, 0, 0], normal: [1, 0, 0] },
+        },
+      ];
+      const common = { assetId: 'torn', tonnage: 20 };
+      const intact = registerArtistSurfaces(
+        partsFromSurfaces('torn', raw),
+        kind === 'surfaces'
+          ? { ...common, kind, surfaces: raw, sectionCuts }
+          : {
+              ...common,
+              kind,
+              bodySurfaces: raw,
+              loadout: [],
+              table: {
+                version: 1,
+                chassisId: 'torn',
+                source: ChassisSource.PREPARED_BODY,
+                configuration: MechConfiguration.BIPED,
+                sections: [SectionId.CENTER_TORSO, SectionId.RIGHT_TORSO],
+                joints: [],
+                hardpoints: [],
+                sectionCuts,
+              },
+            },
+      );
+      const lost = [SectionId.RIGHT_TORSO];
+      const [plain, repaired] = [false, true].map((repair) =>
+        segmentBodySurfaces(raw, lost, sectionCuts, { repair }),
+      );
+      expect(plain.capTriangles).toBe(0);
+      expect(repaired.capTriangles).toBeGreaterThan(0);
+      expect(triangleCount(omittedParts(intact, lost))).toBe(
+        repaired.surfaces.reduce((n, x) => n + x.indices.length / 3, 0),
+      );
+    },
+  );
 });
 
 describe('BattleMiniatures real-artist section loss and zero procedural fallback', () => {

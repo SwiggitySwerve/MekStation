@@ -20,7 +20,7 @@ import {
   type IPlaneSplit,
 } from './boundedClip';
 import { boundedContours, type IContourSpan } from './boundedContours';
-import { netEdges, SAME_LINE, uncappedLength } from './capCoverage';
+import { SAME_LINE, uncappedLength } from './capCoverage';
 import { pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
@@ -156,14 +156,15 @@ function appendCapTriangles(
 export function applyClipAndCapCut(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
+  repair = false,
 ): IClipResult {
   if (cut.clipBounds && cut.bounds) {
     return clipBoundedVolume(surfaces, cut, cut.bounds, clipPlane);
   }
   // A plain plane that caps its whole outline stays as it always was. Where the print
   // itself has a hole, the repair can close one part and open a longer one.
-  const plain = clipPlane(surfaces, cut);
-  if (!plain.open) return plain;
+  const plain = clipPlane(surfaces, cut, undefined, repair);
+  if (!repair || !plain.open) return plain;
   const repaired = clipRepairedPlane(surfaces, cut, clipPlane);
   return repaired.open < plain.open - SAME_LINE ? repaired : plain;
 }
@@ -172,6 +173,7 @@ function clipPlane(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
   split?: IPlaneSplit,
+  measured = split?.keepsFlat,
 ): IPlaneClip {
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
   let largest = 1;
@@ -204,7 +206,6 @@ function clipPlane(
   // Other edges that stay in the plane: of faces that lie in it, and of faces
   // that the box spares.
   const alsoOnPlane: (readonly [number, number])[] = [];
-  const measured = !split || split.keepsFlat;
   let removedTriangles = 0;
   const out: IMiniatureSurface[] = [];
 
@@ -394,9 +395,7 @@ function clipPlane(
   // A face in the plane needs a cap beside it only where the other kept faces
   // do not already close it.
   const standing = split?.keepsFlat
-    ? netEdges(kept).flatMap(([edge, copies]) =>
-        Array.from({ length: copies }, () => edge),
-      )
+    ? liveEdges(kept, { preserveMultiplicity: true }).edges
     : keptOnPlane;
   for (const [pa, pb] of standing) {
     if (removedOnPlane.has(`${pb}>${pa}`)) boundary.push([pb, pa]);

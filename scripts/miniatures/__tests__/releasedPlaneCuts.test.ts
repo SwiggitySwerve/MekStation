@@ -4,11 +4,15 @@
  * neighboring faces, and a small loop that touches the outline of the hull.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   defaultBipedSectionCuts,
   segmentBodySurfaces,
 } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { dropScraps } from '@/components/gameplay/miniatureHierarchy/cutScraps';
 import {
   type ISectionCut,
   SectionCutMode,
@@ -21,7 +25,7 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { LEVELS } from '../mounts/geometry';
-import { newGaps } from './headLoss.test-support';
+import { gapLengths, newGaps } from './headLoss.test-support';
 import { releasedModels } from './preparedBody.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
@@ -29,14 +33,14 @@ jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
 }));
 jest.setTimeout(120_000);
 
-const TORSOS = [S.LEFT_TORSO, S.RIGHT_TORSO] as const;
+/** The game asks for the repair; the gallery tools do not. */
+const asInGame = (
+  body: readonly IMiniatureSurface[],
+  lost: readonly S[],
+  cuts: readonly ISectionCut[],
+) => segmentBodySurfaces(body, lost, cuts, { repair: true });
 
-function openLength(gaps: readonly string[]): number {
-  return gaps.reduce((sum, gap) => {
-    const [a, b] = gap.split('|').map((p) => p.split(',').map(Number));
-    return sum + Math.hypot(...a.map((x, k) => x - b[k]));
-  }, 0);
-}
+const TORSOS = [S.LEFT_TORSO, S.RIGHT_TORSO] as const;
 
 describeWithModels('side-torso loss on released prints', () => {
   it.each([
@@ -52,7 +56,7 @@ describeWithModels('side-torso loss on released prints', () => {
       const cuts = defaultBipedSectionCuts(body);
       for (const root of TORSOS) {
         const lost = sectionSubtree(root);
-        const { surfaces } = segmentBodySurfaces(body, lost, cuts);
+        const { surfaces } = asInGame(body, lost, cuts);
         const gaps = newGaps(body, surfaces, G.Upper).length;
         if (gaps) faults.push(`${level} ${root}: ${gaps}`);
       }
@@ -77,7 +81,7 @@ describeWithModels('side-torso loss on released prints', () => {
         );
         const body = print.mesh(level);
         const lost = sectionSubtree(root, table.configuration);
-        const { surfaces } = segmentBodySurfaces(body, lost, cuts);
+        const { surfaces } = asInGame(body, lost, cuts);
         const gaps = newGaps(body, surfaces, G.Upper).length;
         if (gaps) faults.push(`${level} ${root}: ${gaps}`);
       }
@@ -104,10 +108,32 @@ describeWithModels('side-torso loss on released prints', () => {
     for (const model of releasedModels(id))
       for (const level of LEVELS) {
         const body = model.mesh(level);
-        const { surfaces } = segmentBodySurfaces(body, lost, cuts);
+        const { surfaces } = asInGame(body, lost, cuts);
         const gaps = newGaps(body, surfaces, G.Upper).length;
         if (gaps) faults.push(`${model.name} ${level}: ${gaps}`);
       }
+    expect(faults).toEqual([]);
+  });
+
+  it.each([
+    // The sword arm in front of the hull, beside a hull that must stay.
+    ['firestarter-fs9-oe', S.LEFT_TORSO],
+    // A long strip off the side of the nose, and the sword of the lost arm.
+    ['hauptmann-ha1-of', S.LEFT_TORSO],
+    ['mantis-mts-l', S.RIGHT_TORSO],
+  ])('leaves no thin slab beside the %s', (id, root) => {
+    const [print] = releasedModels(id);
+    const faults: string[] = [];
+    for (const level of LEVELS) {
+      const body = print.mesh(level);
+      const cuts = defaultBipedSectionCuts(body);
+      const { surfaces } = asInGame(body, sectionSubtree(root), cuts);
+      const cut = cuts.find((c) => c.section === root)!;
+      const again = dropScraps(surfaces, cut);
+      if (surfaceDigest(again) !== surfaceDigest(surfaces)) faults.push(level);
+      if (!surfaces.some((x) => x.group === G.Upper))
+        faults.push(`${level} hull`);
+    }
     expect(faults).toEqual([]);
   });
 
@@ -115,10 +141,10 @@ describeWithModels('side-torso loss on released prints', () => {
     // The print has holes at this shoulder. The repair traces one more loop
     // there, but its cap opens 6 units more than the plain cut does.
     const [print] = releasedModels('notos-a');
-    const body = print.mesh('board');
+    const body = print.mesh(LEVELS[0]);
     const cuts = defaultBipedSectionCuts(body);
-    const { surfaces } = segmentBodySurfaces(body, [S.RIGHT_UPPER_ARM], cuts);
-    const open = openLength(newGaps(body, surfaces, G.Upper));
-    expect(open).toBeLessThan(24.9);
+    const { surfaces } = asInGame(body, [S.RIGHT_UPPER_ARM], cuts);
+    const open = [...gapLengths(body, surfaces, G.Upper).values()];
+    expect(open.reduce((sum, x) => sum + x, 0)).toBeLessThan(24.9);
   });
 });

@@ -8,9 +8,15 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { applyClipAndCapCut } from '../bodySegmentationClip';
+import { applyClipAndCapCut as clipAndCap } from '../bodySegmentationClip';
 import { type ISectionCut, SectionCutMode } from '../hardpoints';
 import { SectionId } from '../sectionHierarchy';
+
+/** Cut as the game does. A boxed cut does the same with and without repair. */
+const applyClipAndCapCut = (
+  mesh: readonly IMiniatureSurface[],
+  whole: ISectionCut,
+) => clipAndCap(mesh, whole, true);
 
 const cut: ISectionCut = {
   section: SectionId.LEFT_THIGH,
@@ -741,3 +747,16 @@ it.each([
     expect(capArea(result.surfaces)).toBeCloseTo(expectedArea, 5);
   },
 );
+
+it('repairs a plain cut only when asked to', () => {
+  const broken = shiftedBack(2 ** -24);
+  const plain = clipAndCap(broken, plainCut);
+  expect(plain.capTriangles).toBe(0);
+  expect(plain.repaired).toBeUndefined();
+  expect(clipAndCap(broken, plainCut, true).repaired).toBe(true);
+  // An outline that closes by itself is the same either way.
+  expect(clipAndCap(cube, plainCut, true)).toEqual(clipAndCap(cube, plainCut));
+  expect(clipAndCap(broken, fullCut, true)).toEqual(
+    clipAndCap(broken, fullCut),
+  );
+});
