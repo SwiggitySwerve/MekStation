@@ -37,7 +37,12 @@ const FRIEND_CODE_GROUP_SIZE = 4;
 /** AES key length in bits */
 const AES_KEY_LENGTH = 256;
 
-/** PBKDF2 iterations for key derivation */
+/**
+ * PBKDF2 iterations for key derivation. Stored vault identities and local seat
+ * keys carry no iteration count or algorithm name, so changing this count, the
+ * hash or the cipher makes every existing key unreadable. Add a versioned
+ * field to the stored keys first.
+ */
 const PBKDF2_ITERATIONS = 100000;
 
 // =============================================================================

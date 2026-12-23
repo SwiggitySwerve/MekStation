@@ -219,6 +219,10 @@ export interface ICalledShotModifierInput {
   readonly applyLocalAbilityReduction?: boolean;
 }
 
+/**
+ * MekStation rule, not in MegaMek: a teammate who can see the target removes
+ * the +3 for a called shot.
+ */
 export function calculateCalledShotModifier(
   input: ICalledShotModifierInput | boolean,
   ...legacy:

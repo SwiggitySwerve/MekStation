@@ -7,6 +7,9 @@
  * `next/dynamic({ ssr: false })`, so three and @react-three/fiber only ship
  * in a lazy chunk fetched when a player turns Orbit on. It renders the same
  * view-model `HexMapDisplay` renders and routes picks to the same handlers.
+ *
+ * The board and this view take no MegaMek `mm-data` art. That art is for record
+ * sheets only.
  */
 
 import dynamic from 'next/dynamic';

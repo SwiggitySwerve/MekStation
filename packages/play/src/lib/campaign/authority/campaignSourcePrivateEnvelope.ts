@@ -30,6 +30,12 @@
  * persists (Money collapses to a C-bill number via `Money.toJSON`) and is read
  * back through the existing `rehydrateCampaignMission` path.
  *
+ * Before any HTTP route returns these values, decide who may read them, from
+ * which caller, and how that caller signs in. Anything that copies whole stored
+ * journal rows (export, backup, replay to another host, support bundle) carries
+ * this private field and needs the same decision. To show guests a contract
+ * detail, add a new scoped event; do not filter this one.
+ *
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12)
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */

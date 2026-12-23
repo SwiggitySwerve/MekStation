@@ -20,8 +20,8 @@ const GROUND_TO_AIR_ALTITUDE_MODIFIERS: Readonly<
 };
 
 /**
- * OpenSpec `aerospace-deployment` defines tactical-map altitude tiers as
- * 1-3 low, 4-6 medium, and 7-10 high. Values above 10 are out of scope for
+ * MekStation's simplified air rules, not a MegaMek table: altitude 1-3 is low
+ * (+1), 4-6 medium (+2) and 7-10 high (+3). Values above 10 are out of scope for
  * legal tactical play, but classify as high so a bad/imported state still has
  * deterministic combat metadata.
  */

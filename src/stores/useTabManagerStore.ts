@@ -444,6 +444,7 @@ export const useTabManagerStore = create<TabManagerState>()(
       setLoading: (loading) => set({ isLoading: loading }),
     }),
     {
+      // A stored key, not branding: renaming it loses every user's open tabs.
       name: 'megamek-tab-manager',
       storage: createJSONStorage(() => clientSafeStorage),
       skipHydration: true, // Manually hydrate after client mount
