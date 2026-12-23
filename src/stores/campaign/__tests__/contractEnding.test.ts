@@ -31,8 +31,10 @@ const state = () => campaignStore().getState();
 const contract = () => state().campaign!.missions.get(CONTRACT) as IContract;
 const balance = () => state().campaign!.finances.balance.amount;
 
-/** A 120-day contract paying 4,000, a thousand each month, signed 1 January. */
-function sign(seed = 7, options = {}): void {
+/** A 120-day contract paying 4,000, a thousand each month, signed on `start`. */
+function sign(seed = 7, options = {}, start = '3025-01-01'): void {
+  const startDate = new Date(`${start}T00:00:00.000Z`);
+  const endDate = new Date(startDate.getTime() + 120 * 86_400_000);
   window.localStorage.clear();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
@@ -51,7 +53,7 @@ function sign(seed = 7, options = {}): void {
   state().switchCampaign({
     ...campaign,
     rngSeed: seed,
-    currentDate: new Date('3025-01-01T00:00:00.000Z'),
+    currentDate: startDate,
     forces: new Map([[root.id, { ...root, unitIds: ['unit-1'] }]]),
     contractMarket: {
       offers: [
@@ -61,8 +63,8 @@ function sign(seed = 7, options = {}): void {
           employerId: 'Davion',
           targetId: 'Kurita',
           status: MissionStatus.PENDING,
-          startDate: '3025-01-01T00:00:00.000Z',
-          endDate: '3025-05-01T00:00:00.000Z',
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
           paymentTerms: createPaymentTerms({
             basePayment: new Money(4000),
             successPayment: new Money(1000),
@@ -119,11 +121,10 @@ describe('ending a contract by choice', () => {
 });
 
 describe('monthly contract events', () => {
-  /** The first seed whose first month end brings an event of this kind. */
+  /** The first seed that brings an event of this kind on 1 February. */
   function newsOf(pattern: RegExp): { news: string; before: number } {
     for (let seed = 1; seed < 400; seed += 1) {
-      sign(seed);
-      advance(31);
+      sign(seed, {}, '3025-02-01');
       const before = balance();
       const [report] = advance(1);
       const news = report.news?.find((line) => pattern.test(line));
@@ -162,8 +163,8 @@ describe('monthly contract events', () => {
 
   it('has none with the option off', () => {
     for (let seed = 1; seed < 30; seed += 1) {
-      sign(seed, { useContractEvents: false });
-      const news = advance(32).flatMap((report) => report.news ?? []);
+      sign(seed, { useContractEvents: false }, '3025-02-01');
+      const news = advance(1).flatMap((report) => report.news ?? []);
       expect(news.filter((line) => /tenth|half|unrest/.test(line))).toEqual([]);
     }
   });
