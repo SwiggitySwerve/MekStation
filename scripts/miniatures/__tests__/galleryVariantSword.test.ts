@@ -3,10 +3,12 @@ import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/mo
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
+import { isGunGap } from '../gallery/fittingIssues';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
 import { swordTable, verifiedVariantSword } from '../gallery/variantSword';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -46,21 +48,28 @@ for (const { carrier, id, slots, count, scale, paired, requested } of pairs) {
       expect(record.modelId).toBe(carrier);
       expect(record.stockId).toBe(carrier);
       expect(record.approved).toBe(false);
+      const listed = listedVariants(record);
       expect(record.checks).toMatchObject({
         paired,
         requested,
         removals: paired === requested,
-        geometry: paired === requested,
+        geometry: paired === requested && !listed.length,
       });
       const v = record.variants.find((x) => x.stockId === id)!;
+      // A torso gun without a good place takes nothing from the hand.
       expect(v).toMatchObject({
-        clear: true,
+        clear: !listed.includes(id),
         heldTool: instance,
-        studio: [],
-        board: [],
       });
+      for (const issue of [...v.studio, ...v.board]) {
+        expect(isGunGap(issue)).toBe(true);
+        expect(issue).not.toContain(instance);
+        expect(issue).not.toContain('ra-front');
+      }
       expect(v.warnings).not.toContain('missing-style:' + instance);
-      expect(row.clear).toBe(job.body.variantIds.length);
+      await expectListedGaps(record);
+      if (paired === requested) expect(record.review).toEqual([]);
+      expect(row.clear).toBe(job.body.variantIds.length - listed.length);
       expect(record.variants.filter((x) => x.sword || x.heldTool)).toEqual([v]);
       if (id === 'beowulf-beo-14') {
         for (const level of LEVELS) {

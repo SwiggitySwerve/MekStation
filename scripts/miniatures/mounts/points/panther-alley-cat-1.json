@@ -1,0 +1,123 @@
+{
+  "body": "panther-alley-cat-1",
+  "tonnage": 35,
+  "surfaceHash": {
+    "studio": "b6a3a32c3c96c444a2f801650f0f575565475c23a9463332f921c9c3f6e4750e",
+    "board": "79b1151634d80d6d1dbc6ae89192eb358df969ecb98d6e124bae5a533df3a2ca"
+  },
+  "seats": [
+    {
+      "id": "right-forearm",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "right-forearm",
+        "rest": {
+          "origin": [14.71, 2.0, 32.05],
+          "forward": [0.052335956242943835, 0.9986295347545738, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "saddle": {
+        "center": [-1.15, 0.65, 0],
+        "size": [0.5, 1.7, 1.2]
+      },
+      "moved": {
+        "from": [16.476, 3.303, 32.227],
+        "why": "At one size the gun hung 1.5 units beside the arm. Now it lies against the outer side of the forearm sleeve, on the sleeve middle (z 32.05), breech against the elbow block. Set back 1.3 (y 3.30 to 2.0) and turned out (3 degrees; 3.5 on the turned seat) so it clears the knuckle ridge of the fist, which stands 0.57 proud of the sleeve. The saddle joins guns narrower than the PPC to the sleeve, whose outer face is at x 13.6."
+      }
+    },
+    {
+      "id": "right-forearm-turned",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "right-forearm-turned",
+        "rest": {
+          "origin": [14.36, 2.0, 32.05],
+          "forward": [0.06104853953485687, 0.9981347984218669, 0],
+          "up": [0.9981347984218669, -0.06104853953485687, 0],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [16.476, 3.303, 32.227],
+        "why": "At one size the gun hung 1.5 units beside the arm. Now it lies against the outer side of the forearm sleeve, on the sleeve middle (z 32.05), breech against the elbow block. Set back 1.3 (y 3.30 to 2.0) and turned out (3 degrees; 3.5 on the turned seat) so it clears the knuckle ridge of the fist, which stands 0.57 proud of the sleeve. Laser turned a quarter turn, flat bottom to the arm, as before."
+      }
+    }
+  ],
+  "loadouts": {
+    "panther-pnt-9r": {
+      "right-forearm": "ppc.s2"
+    },
+    "panther-pnt-9alag": {
+      "right-forearm": "ppc.s2"
+    },
+    "panther-pnt-10ka": {
+      "right-forearm": "ppc.s2"
+    },
+    "panther-pnt-ca": {
+      "right-forearm": "ppc.s2"
+    },
+    "panther-pnt-9rh": {
+      "right-forearm": "ppc.s2"
+    },
+    "panther-pnt-cm": {
+      "right-forearm": "ppc.s2"
+    },
+    "panther-pnt-10alag": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-10k": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-c": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-10k2": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-12k": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-12k2": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-12kc": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-14r": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-16k": {
+      "right-forearm": "ppc.er.s2"
+    },
+    "panther-pnt-13k": {
+      "right-forearm": "ppc.plasma.s2"
+    },
+    "panther-pnt-14s": {
+      "right-forearm": "ppc.snub.s2"
+    },
+    "panther-pnt-8z": {
+      "right-forearm-turned": "laser.s3"
+    },
+    "panther-pnt-12a": {
+      "right-forearm-turned": "laser.er.s3"
+    },
+    "panther-pnt-8z (custom path)": {
+      "right-forearm": "laser.s3"
+    },
+    "panther-pnt-12a (custom path)": {
+      "right-forearm": "laser.er.s3"
+    }
+  }
+}

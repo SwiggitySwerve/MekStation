@@ -19,6 +19,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -86,12 +87,21 @@ itWithModels(
         expect(centers[i][1]).toBeCloseTo(z, 2);
       }
       expect(damage.omittedSections).toContain(S.LEFT_TORSO);
+      // The custom LRM 20 at table size has no room beside the second four.
+      expect([...record.levels[level].customIssues].sort()).toEqual([
+        'blocked:lt-front[0]',
+        'collision:lt-front[0]/lt-front-2[plate0]',
+      ]);
     }
-    expect(row.clear).toBe(13);
+    await expectListedGaps(record);
+    expect(record.variants.length).toBe(13);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
     expect(record.checks).toMatchObject({
       sections: true,
       registration: true,
-      custom: true,
+      custom: false,
     });
   },
   120000,

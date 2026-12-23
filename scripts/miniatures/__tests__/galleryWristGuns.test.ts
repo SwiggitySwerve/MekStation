@@ -1,15 +1,20 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { fittedBarrelSize } from '@/components/gameplay/miniatureAssets/fitBarrel';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   MountLevel,
+  transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
@@ -27,6 +32,8 @@ import { createClearanceCheck } from '../gallery/verifyClearance';
 import { clearWrist } from '../gallery/wristClearance';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { NO_WRIST_FIT, wristIssues } from './lightrayWrist.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -52,19 +59,54 @@ function candidate() {
 // Independent shell witnesses from the two converted prints. The
 // right wrist has its own two-part gun housing under the forearm.
 const palm = [25, 26, 27, 28, 29, 30, 31, 32, 33, 34];
+
+/** The mech's tonnage sets every gun's size. */
+function mechSize() {
+  const {
+    jobs: [job],
+  } = readGalleryJobs([id]);
+  return { tonnage: job.body.tonnage };
+}
+
+// Some of them also run their line of fire into the arm.
+const BLOCKED: Record<MountLevel, readonly string[]> = {
+  [MountLevel.Studio]: [
+    'missile.atm.s2.r12',
+    'missile.mrm.s3.r30',
+    'missile.mrm.s3.r40',
+  ],
+  [MountLevel.Board]: ['missile.mrm.s3.r40'],
+};
 itWithModels(
   'keeps Lightray replacement nozzles clear of the palm without shrinking stock guns',
   async () => {
     const { record, row } = await candidate();
     const selected = await print();
+    const sizing = mechSize();
     expect(record.approved).toBe(false);
     expect(record.checks).toMatchObject({
       paired: 6,
       requested: 6,
-      geometry: true,
+      removals: true,
+      sections: true,
+      registration: true,
+      geometry: false,
     });
-    expect(row.clear).toBe(4);
+    await expectListedGaps(record);
+    expect(record.review).toEqual([]);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
     for (const level of LEVELS) {
+      // The launchers without a wrist fit are the only geometry issues.
+      const fitted = record.levels[level];
+      expect(fitted.customIssues).toEqual(wristIssues(level));
+      expect([
+        fitted.issues,
+        fitted.probeIssues,
+        fitted.sectionIssues,
+        fitted.registrationIssues,
+      ]).toEqual([[], [], [], []]);
       const mesh = stripMesh(selected[level].strip.surfaces, G.Upper);
       const hand = fragmentTree(
         mesh,
@@ -85,26 +127,31 @@ itWithModels(
         'ppc.snub.s2',
       ] as const;
       for (const style of styles) {
-        const [weapon] = seatHardware(seat, [style], level).weapons;
+        const [weapon] = seatHardware(seat, [style], level, sizing).weapons;
         const gun = meshTree(weapon);
         expect(crosses(carrier, gun)).toBe(true);
         expect(crosses(hand, gun)).toBe(false);
-        const size = fittedBarrelSize(fit, style);
-        expect(size.front).toEqual(fit.front);
-        if (!style.startsWith('flamer.')) {
-          expect(size.width).toEqual(fit.width);
-          expect(size.height).toEqual(fit.height);
-        }
+        // The table gives the thickness, the artist's print the muzzle.
+        const { rest } = seat.anchor;
+        const { lo, hi } = groupBounds(
+          transformByFrame(weapon, invertFrame({ ...rest, scale: 1 })),
+          seat.group,
+        );
+        const table = gunExtents(style, level, sizing);
+        expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+        expect(hi[2] - lo[2]).toBeCloseTo(table.height, 4);
+        expect(hi[1]).toBeCloseTo(fit.front * rest.scale, 4);
       }
     }
   },
   180000,
 );
 itWithModels(
-  'clears all single replacements against the actual Lightray hand and retains both working and shared fits',
+  'clears all single replacements against the actual Lightray hand and keeps the working fits and one gun on the wrist',
   async () => {
     const { record } = await candidate();
     const selected = await print();
+    const sizing = mechSize();
     for (const level of LEVELS) {
       const body = selected[level].strip.surfaces;
       const mesh = stripMesh(body, G.Upper);
@@ -117,13 +164,7 @@ itWithModels(
         (s) => s.id === 'ra-front',
       )!;
       const base = { ...seat, weaponLayouts: undefined };
-      // A seat with wrist layouts keeps its pairs at their ordinary reach.
-      // An estimated fit does too, so it is the reference for shared guns.
-      const shared = {
-        ...base,
-        barrelFit: { ...seat.barrelFit!, estimated: true },
-      } as const;
-      const checker = createClearanceCheck(body, level);
+      const checker = createClearanceCheck(body, level, sizing);
       const pairs = [
         ['flamer.s1', 'flamer.s1'],
         ['flamer.s1', 'laser.s2'],
@@ -132,30 +173,43 @@ itWithModels(
         ['missile.srm.s1.r6', 'flamer.s1'],
       ] as const;
       const changed: string[] = [];
-      for (const styles of [...MODULE_STYLES.map((s) => [s]), ...pairs]) {
-        const before = seatHardware(
-          styles.length > 1 ? shared : base,
-          styles,
-          level,
-        );
-        const after = seatHardware(seat, styles, level);
+      const unfit: string[] = [];
+      // Full-size guns never share the wrist, with or without its layouts.
+      for (const styles of pairs)
+        for (const point of [seat, base])
+          expect(() => seatHardware(point, styles, level, sizing)).toThrow(
+            'One gun per connection point: ra-front',
+          );
+      for (const styles of MODULE_STYLES.map((s) => [s])) {
+        const before = seatHardware(base, styles, level, sizing);
+        const after = seatHardware(seat, styles, level, sizing);
         const original = [...before.supports, ...before.weapons.flat()];
         const current = [...after.supports, ...after.weapons.flat()];
         const gun = meshTree(current);
-        expect({
+        expect({ styles, carrier: crosses(carrier, gun) }).toEqual({
           styles,
-          hand: crosses(hand, gun),
-          carrier: crosses(carrier, gun),
-        }).toEqual({ styles, hand: false, carrier: true });
-        expect(checker.inspect({ seat, styles }).issues).toEqual([]);
+          carrier: true,
+        });
+        expect(checker.inspect({ seat, styles }).issues).toEqual(
+          BLOCKED[level].includes(styles[0]) ? ['blocked:ra-front[0]'] : [],
+        );
+        if (crosses(hand, gun)) {
+          // A gun that reaches the hand keeps its own place.
+          expect(surfaceDigest(current)).toBe(surfaceDigest(original));
+          unfit.push(styles[0]);
+          continue;
+        }
         if (!crosses(hand, meshTree(original)))
           expect(surfaceDigest(current)).toBe(surfaceDigest(original));
-        else {
-          expect(styles.length).toBe(1);
-          changed.push(styles[0]);
-        }
+        else changed.push(styles[0]);
       }
-      expect(changed).toContain('missile.lrm.s3.r20');
+      expect(unfit.sort()).toEqual([...NO_WRIST_FIT[level]].sort());
+      expect(
+        record.levels[level].warnings.filter((w) =>
+          w.startsWith('wrist-clearance:'),
+        ),
+      ).toEqual(wristIssues(level));
+      expect(changed).toContain('pulse.s3');
       expect(changed).toContain('artillery.arrow-iv.s3');
       expect(changed).toContain('flamer.fluid.s1');
       expect(seat.weaponLayouts?.map((l) => l.slots[0].style).sort()).toEqual(
@@ -246,6 +300,7 @@ itWithModels(
           removedTriangles: group.reduce((n, s) => n + s.triangles.length, 0),
         });
         const result = assembleCustomMount({
+          ...mechSize(),
           assetId: id,
           level,
           table,

@@ -44,6 +44,9 @@ import { stripMesh } from '../gallery/stripMesh';
 import { supportedFragments } from '../gallery/verifyFragments';
 import { printWithToolRetained } from './galleryHeldTool.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 35;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -298,6 +301,7 @@ itWithModels(
           Math.abs(frontFace(after, undefined, x, z, 1).depth - y) < 1e-4,
         ).toBe(id === S.RIGHT_HAND);
         const built = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: print.asset.id,
           level,
           bodySurfaces: body,

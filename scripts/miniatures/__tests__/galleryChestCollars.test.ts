@@ -4,6 +4,7 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
@@ -21,7 +22,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { crosses, meshTree } from '../mounts/checks';
+import { contactPoints, crosses, meshTree } from '../mounts/checks';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -40,6 +41,9 @@ itWithModels(
     );
     expect(variantIds).toHaveLength(4);
     const job = { ...source, body: { ...source.body, variantIds } };
+    // The mech's tonnage sets every gun's size.
+    const { tonnage } = job.body;
+    const sizing = { tonnage };
     const rosters = new Map<
       string,
       Awaited<ReturnType<typeof readGalleryRoster>>
@@ -105,9 +109,11 @@ itWithModels(
             contact[1],
             4,
           );
-        const tree = meshTree(seatHardware(s, ['laser.s2'], level).weapons[0]);
+        const tree = meshTree(
+          seatHardware(s, ['laser.s2'], level, sizing).weapons[0],
+        );
         expect(crosses(tree, intact)).toBe(true);
-        return { s, tree };
+        return { s, tree, x, collar: (fit.width * s.anchor.rest.scale) / 2 };
       });
       for (const side of [S.LEFT_TORSO, S.RIGHT_TORSO]) {
         const omitted = sectionSubtree(side, C.BIPED);
@@ -117,10 +123,22 @@ itWithModels(
         const loss = segmentBodySurfaces(body, omitted, cuts).surfaces;
         expect(countOpenSeams(body, loss, cuts)).toBe(0);
         const remaining = meshTree(loss);
-        for (const { s, tree } of sockets)
-          expect(crosses(tree, remaining)).toBe(s.section !== side);
+        const gun = gunExtents('laser.s2', level, sizing).width / 2;
+        for (const { s, tree, x, collar } of sockets) {
+          if (s.section !== side) {
+            expect(crosses(tree, remaining)).toBe(true);
+            continue;
+          }
+          // The table laser is wider than the collar. Its overhang may
+          // touch the center body; inside the collar nothing is left.
+          for (const point of contactPoints(tree, remaining)) {
+            expect(Math.abs(point.x - x)).toBeGreaterThan(collar);
+            expect(Math.abs(point.x - x)).toBeLessThan(gun + 1e-4);
+          }
+        }
         for (const { loadout } of rosters.values()) {
           const input = {
+            tonnage,
             table,
             level,
             assetId: record.modelId,

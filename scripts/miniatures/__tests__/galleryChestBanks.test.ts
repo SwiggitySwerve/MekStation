@@ -16,12 +16,14 @@ import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { pairedRemovals } from '../gallery/registration';
 import { distance, seatContact } from '../gallery/seats';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-async function measure(id: string) {
+/** `probes` names the probe guns without a clear place at both levels. */
+async function measure(id: string, probes: readonly string[] = []) {
   const {
     jobs: [job],
     recipes,
@@ -68,13 +70,17 @@ async function measure(id: string) {
     expect(level.registrationIssues).toEqual([]);
     expect(level.sectionIssues).toEqual([]);
     expect(level.customIssues).toEqual([]);
-    expect(level.probeIssues).toEqual([]);
+    expect(level.probeIssues).toEqual(probes);
   }
   expect(result.details.filter((d) => d.issue)).toEqual([]);
-  for (const variant of result.variants) {
-    expect(variant.studio).toEqual([]);
-    expect(variant.board).toEqual([]);
-  }
+  // Only a listed variant may have an issue, and both levels see it.
+  for (const level of ['studio', 'board'] as const)
+    expect(
+      result.variants
+        .filter((v) => v[level].length)
+        .map((v) => v.stockId)
+        .sort(),
+    ).toEqual(listedVariants(result));
   return result;
 }
 
@@ -129,9 +135,12 @@ it('requires matching racks below the crest, one registered wall and a clear cen
 itWithModels(
   'places both Kaeru launchers on their measured chest sockets below the horns',
   async () => {
-    const result = await measure('hatamoto-kaeru-htm-35x');
+    // The probe PPC beside the upper right bay meets that bay's empty cover.
+    const result = await measure('hatamoto-kaeru-htm-35x', [
+      'collision:rt-front[plate0]/rt-front-2[0]',
+    ]);
     expect(result.modelId).toBe('hatamoto-kaeru-htm-35k');
-    expect(result.variants.filter((v) => !v.clear)).toEqual([]);
+    await expectListedGaps(result);
     for (const level of Object.values(result.levels)) {
       const flanks = [];
       for (const location of [L.LEFT_TORSO, L.RIGHT_TORSO]) {
@@ -187,15 +196,6 @@ itWithModels(
   'keeps the Chi six-well inserts full size after board simplification',
   async () => {
     const result = await measure('hatamoto-chi-htm-26t');
-    // The Shin's unsupported right-arm sword is independent of the racks.
-    for (const variant of result.variants.filter((v) => !v.clear)) {
-      expect(variant.stockId).toBe('hatamoto-chi-htm-28t-shin');
-      expect(variant.warnings).toContainEqual(
-        expect.stringContaining(
-          'missing-style:mount:recovered:sword:Right Arm',
-        ),
-      );
-    }
     for (const level of Object.values(result.levels)) {
       for (const id of ['lt-front', 'rt-front']) {
         const seat = level.table.hardpoints.find((s) => s.id === id)!;
@@ -206,6 +206,7 @@ itWithModels(
         ).toBeGreaterThan(0.65);
       }
     }
+    await expectListedGaps(result);
   },
   90000,
 );

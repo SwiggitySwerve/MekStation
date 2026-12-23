@@ -23,6 +23,7 @@ import {
 import { readBodyRecipes } from '../mounts/bodies';
 import {
   assertValidApprovalLabel,
+  buildMounts,
   buildPreparedBodyArtifacts,
   collectPieceLibrary,
 } from '../mounts/build';
@@ -115,6 +116,22 @@ describe('parts-mode builder guards in build.ts', () => {
     expect(() =>
       assertValidApprovalLabel('panther-alley-cat-1', 'new-kit'),
     ).not.toThrow();
+  });
+
+  it('refuses a listed mech by name before it reads or writes anything', async () => {
+    const save = jest.fn();
+    const build = (parts: boolean) =>
+      buildMounts(
+        { stores: [], bodies: ['wasp-wsp-1l'], draft: false, parts },
+        save,
+        () => undefined,
+      );
+    await expect(build(true)).rejects.toThrow(
+      /^Not ready for a pack:\nwasp-wsp-1l has \d+ stock guns without a good place: .*wasp-wsp-1w missing Small Laser \(Right Arm\)/,
+    );
+    // The installed pack holds finished files, whose guns no table draws.
+    await expect(build(false)).rejects.not.toThrow(/Not ready/);
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('deduplicates identical repeated piece keys and rejects differing bytes', () => {

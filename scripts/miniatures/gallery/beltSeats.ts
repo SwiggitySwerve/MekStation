@@ -13,7 +13,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { ISeatScene } from './seatProjection';
 import type { IRemoval } from './types';
 
-import { distance, makeSeat, seatContact } from './seats';
+import { distance, makeSeat } from './seats';
 
 /** A single splayed launcher above two forward-facing laser inserts.
  * The full width of each stepped shell must clear the center bearing. */
@@ -73,55 +73,6 @@ export function beltRacks(
     edge,
   );
   if (left && right) return [left[0], right[0]];
-}
-
-/** Limit the clearance trial to the upper of two aligned, short bores
- * directly below a canted plate. The lower bore stays full size. */
-export function belowBeltRack(
-  seat: ISeatHardpoint,
-  peer: ISeatHardpoint,
-  seats: readonly ISeatHardpoint[],
-): boolean {
-  if (
-    seat.facing !== HardpointFacing.FRONT ||
-    (seat.location !== L.LEFT_TORSO && seat.location !== L.RIGHT_TORSO) ||
-    peer.podFace?.profile?.wells?.length !== 15 ||
-    peer.anchor.rest.forward[2] <= 0
-  )
-    return false;
-  const row = seats.filter(
-    (s) =>
-      s.location === seat.location &&
-      s.facing === seat.facing &&
-      s.section === seat.section &&
-      s.group === seat.group,
-  );
-  if (row.length !== 3 || !row.includes(peer) || !row.includes(seat))
-    return false;
-  const lower = row.find((s) => s !== peer && s !== seat);
-  if (
-    !lower ||
-    ![seat, lower].every(
-      (s) =>
-        s.barrelFit &&
-        !s.barrelFit.estimated &&
-        s.anchor.rest.forward[1] > 0.999 &&
-        s.barrelFit.front < s.barrelFit.height,
-    )
-  )
-    return false;
-  const [x, y, z] = seatContact(seat),
-    [u, v, w] = seatContact(lower),
-    [a, b, c] = seatContact(peer);
-  const h = seat.barrelFit!.height * seat.anchor.rest.scale;
-  return (
-    Math.abs(x - u) < h / 10 &&
-    Math.abs(a - x) < h / 10 &&
-    y > v &&
-    v > b &&
-    z > w + h &&
-    z < c
-  );
 }
 
 export function seatBeltGuns(

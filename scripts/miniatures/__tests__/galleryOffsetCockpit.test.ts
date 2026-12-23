@@ -24,6 +24,9 @@ import { galleryEyes } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -130,6 +133,7 @@ for (const level of ['board', 'studio'] as const) {
       expect(corners(loss, hood)).toEqual(corners(body, hood));
       expect(countOpenSeams(body, loss, cuts)).toBe(0);
       const mounted = assembleCustomMount({
+        tonnage: TONNAGE,
         assetId: print.asset.id,
         bodySurfaces: body,
         table,
@@ -170,6 +174,7 @@ for (const level of ['board', 'studio'] as const) {
       expect(corners(removed.surfaces, hood)).toEqual(intact);
       expect(countOpenSeams(body, removed.surfaces, cuts)).toBe(0);
       const mounted = assembleCustomMount({
+        tonnage: TONNAGE,
         assetId: print.asset.id,
         bodySurfaces: body,
         table,

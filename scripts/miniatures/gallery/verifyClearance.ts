@@ -7,9 +7,11 @@ import { Ray, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
+import { isCoverPlate } from '@/components/gameplay/miniatureAssets/coverPlate';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { rotation } from '@/components/gameplay/miniatureHierarchy/frames';
 import { isFiniteVec3 } from '@/components/gameplay/miniatureHierarchy/hardpointGeometry';
@@ -19,6 +21,7 @@ import type { IArtistStock, IMeasuredMouth } from './stockPieces';
 
 import { crosses, meshTree, sweptSeats } from '../mounts/checks';
 import { heldList, type HeldAssemblies } from './heldAssembly';
+import { printedPartCheck } from './printedParts';
 
 type Tree = ReturnType<typeof meshTree>;
 
@@ -31,6 +34,8 @@ interface IPart {
   readonly id: string;
   readonly tree: Tree;
   readonly rays: readonly Ray[];
+  /** A cover plate: the body's cut face, drawn with its seat. */
+  readonly armour?: boolean;
 }
 
 interface ICheckedSeat {
@@ -171,17 +176,20 @@ function checkSeat(
   hull: Tree,
   other: Tree,
   resolveHardware: IArtistStock['hardware'],
+  sizing: IGunSizing,
 ): ICheckedSeat {
   const { supports, weapons, slotFrames, mouths } = resolveHardware(
     seat,
     styles,
     level,
+    sizing,
   );
   const issues: string[] = [];
   const braces: IPart[] = supports.map((s, i) => ({
     id: seat.id + '[plate' + i + ']',
     tree: meshTree([s]),
     rays: [],
+    armour: isCoverPlate(s),
   }));
   const guns: IPart[] = weapons.map((mesh, i) => ({
     id: seat.id + '[' + i + ']',
@@ -240,6 +248,7 @@ function reaches(gear: ICheckedSeat, tree: Tree) {
 export type InspectSeat = (input: IHardware) => ICheckedSeat;
 export interface IClearanceCheck {
   readonly resolveHardware: IArtistStock['hardware'];
+  readonly sizing: IGunSizing;
   inspect: InspectSeat;
   check(
     hardware: readonly IHardware[],
@@ -251,6 +260,7 @@ export interface IClearanceCheck {
 export function createClearanceCheck(
   body: readonly IMiniatureSurface[],
   level: MountLevel,
+  sizing: IGunSizing,
   resolveHardware: IArtistStock['hardware'] = seatHardware,
 ): IClearanceCheck {
   const upper = body.filter((s) => s.group === G.Upper);
@@ -265,6 +275,7 @@ export function createClearanceCheck(
   // immutable seat. Keep the body trees and untouched seats warm.
   const cache = new WeakMap<ISeatHardpoint, Map<string, ICheckedSeat>>();
   const baseCount = indices(body);
+  const inPrintedPart = printedPartCheck(sizing.chassisId, body);
 
   function inspect(input: IHardware): ICheckedSeat {
     let fits = cache.get(input.seat);
@@ -279,6 +290,7 @@ export function createClearanceCheck(
       high ? top : bottom,
       high ? bottom : top,
       resolveHardware,
+      sizing,
     );
     fits.set(key, result);
     return result;
@@ -323,7 +335,11 @@ export function createClearanceCheck(
         const { part: b, seat: other } = parts[j];
         // Contact with one's own supporting hardware is intentional.
         if (seat === other && (!a.rays.length || !b.rays.length)) continue;
-        if (crosses(a.tree, b.tree))
+        // A neighbouring gun may touch a cover plate as it may touch the
+        // body. A plate in front of its muzzle still blocks it.
+        const onArmour =
+          (a.armour && b.rays.length) || (b.armour && a.rays.length);
+        if (!onArmour && crosses(a.tree, b.tree))
           issues.push('collision:' + a.id + '/' + b.id);
         if (a.rays.some((r) => hits(r, b.tree, hit)))
           issues.push('blocked:' + a.id);
@@ -331,6 +347,9 @@ export function createClearanceCheck(
           issues.push('blocked:' + b.id);
       }
     }
+    // Only guns have muzzle rays; plates and held tools have none.
+    const guns = parts.map((p) => p.part).filter((p) => p.rays.length);
+    issues.push(...inPrintedPart(guns));
     if (upper.length && lower.length) {
       const arms = placed.filter((p) => p.seat.parent === G.Upper);
       const legs = placed.filter(
@@ -356,5 +375,5 @@ export function createClearanceCheck(
     }
     return issues;
   }
-  return { check, inspect, resolveHardware };
+  return { check, inspect, resolveHardware, sizing };
 }

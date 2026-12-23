@@ -4,8 +4,6 @@
  * its surrounding carrier or changing any painted visor faces.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { Ray, Vector3 } from 'three';
-
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
@@ -15,12 +13,7 @@ import type { IPairedBattery } from './torsoBattery';
 import type { IStripResult } from './types';
 
 import { axialCounterpart } from './axialShell';
-import {
-  barrelAxis,
-  barrelFaces,
-  firstHit,
-  type IBarrelAxis,
-} from './barrelAxis';
+import { barrelAxis, type IBarrelAxis } from './barrelAxis';
 import { winding } from './shellWinding';
 import { removeCandidate } from './strip';
 import {
@@ -156,30 +149,12 @@ export function pairedRoofLens(
     ) !== low.part
   )
     return battery;
-  // Simplification can cut a diagonal across the top of the sleeve.
-  // Probe the roof on both sides of the lens at its mounting plane.
-  const { frame, width, height, reach } = high.axis;
-  const roof = barrelFaces(
-    low.mesh,
-    { kind: 'shell', shell: low.carrier.id },
-    1,
-  );
-  const ray = new Ray(new Vector3(), new Vector3(...frame.up).negate());
-  const clearance = Math.min(
-    ...[-width / 4, 0, width / 4].map((x) => {
-      ray.origin.fromArray(applyFrame(frame, [x, -reach, height]));
-      return height - firstHit(ray, roof);
-    }),
-  );
   const fitted = new Map(battery.fitted);
   fitted.set(low.root, {
     studio: high.root,
     board: {
       ...low.root,
       axis: high.axis,
-      ...(clearance > 0
-        ? { boardRoof: { clearance, style: head[0].style } }
-        : {}),
     },
   });
   return { high: high.strip, low: low.strip, fitted };

@@ -6,6 +6,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -23,7 +24,15 @@ itWithModels(
     expect(record.modelId).toBe('bandersnatch-bndr-01ar');
     expect(record.approved).toBe(false);
     expect(record.checks.paired).toBe(10);
-    expect(record.checks.geometry).toBe(true);
+    expect(record.checks).toMatchObject({
+      removals: true,
+      sections: true,
+      registration: true,
+      custom: true,
+    });
+    expect(record.review).toEqual([]);
+    await expectListedGaps(record);
+    expect(record.checks.geometry).toBe(listedVariants(record).length === 0);
     for (const level of ['studio', 'board'] as const) {
       const item = record.levels[level];
       expect(item.warnings).toEqual([]);
@@ -84,7 +93,10 @@ itWithModels(
         );
       }
     }
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(4);
+    expect(record.variants).toHaveLength(4);
+    expect(record.variants.filter((v) => v.clear)).toHaveLength(
+      4 - listedVariants(record).length,
+    );
   },
   60000,
 );

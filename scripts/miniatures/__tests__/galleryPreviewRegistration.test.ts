@@ -8,6 +8,7 @@ import { prepareBody } from '../gallery/prepare';
 import { distance, seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -62,9 +63,7 @@ itWithModels.each([
     expect(a.anchor.rest.scale).toBe(b.anchor.rest.scale);
     expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeLessThan(0.001);
     expect(distance(p, q)).toBeLessThan(a.anchor.rest.scale);
-    expect(record.variants.flatMap((v) => [...v.studio, ...v.board])).toEqual(
-      [],
-    );
+    await expectListedGaps(record);
   },
   120000,
 );

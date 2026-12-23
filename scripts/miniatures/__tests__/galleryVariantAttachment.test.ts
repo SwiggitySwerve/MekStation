@@ -63,14 +63,23 @@ function fixture(studio: string[] = [], board: string[] = []) {
 beforeEach(() => jest.resetAllMocks());
 
 it.each(['studio', 'board'])(
-  'preserves a %s placement failure before trying alternate parts',
+  'offers every fit to a variant with a %s gap and keeps the gap',
   (level) => {
-    const { input } = fixture(
-      level === 'studio' ? ['collision'] : [],
-      level === 'board' ? ['collision'] : [],
+    const gap = ['missing:mount:Left Torso:small-laser:0'];
+    const { input, roster } = fixture(
+      level === 'studio' ? gap : [],
+      level === 'board' ? gap : [],
     );
+    const proof = { digest: 'armLaunchers' };
     expect(fitVariantAttachment(input)).toBeUndefined();
-    for (const attempt of attempts) expect(attempt).not.toHaveBeenCalled();
+    for (const attempt of attempts) expect(attempt).toHaveBeenCalledTimes(1);
+    jest.mocked(fitVariantArmLaunchers).mockReturnValue(proof as never);
+    // A fit which judges no level of its own leaves the plain issues.
+    expect(fitVariantAttachment(input)).toMatchObject({
+      roster,
+      studio: level === 'studio' ? gap : [],
+      board: level === 'board' ? gap : [],
+    });
   },
 );
 

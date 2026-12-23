@@ -6,6 +6,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -31,17 +32,35 @@ itWithModels(
     });
     expect(record.approved).toBe(false);
     const v = record.variants.find((x) => x.stockId === invictus)!;
+    // The blade is fitted beside two left torso guns which have no room.
+    const torso = [
+      'collision:lt-front[0]/lt-front-2[0]',
+      'blocked:lt-front-2[0]',
+    ];
     expect(v).toMatchObject({
-      clear: true,
-      studio: [],
-      board: [],
+      clear: false,
+      studio: torso,
+      board: torso,
       heldTool: instance,
     });
     expect(v.warnings).not.toContain('missing-style:' + instance);
-    expect(result.row.clear).toBe(9);
     expect(record.variants.filter((x) => x.rail)).toEqual([v]);
     expect(record.variants.filter((x) => x.heldTool)).toEqual([v]);
     verifyGalleryResult(job, JSON.parse(JSON.stringify(result)), false);
+    // The rail answers for its blade: no gap may name it, and no other kind
+    // of issue may stand beside it.
+    for (const issue of ['blocked:' + instance, 'floating:lt-front[0]']) {
+      const variants = record.variants.map((x) =>
+        x === v ? { ...x, studio: [...x.studio, issue] } : x,
+      );
+      expect(() =>
+        verifyGalleryResult(
+          job,
+          { ...result, record: { ...record, variants } },
+          false,
+        ),
+      ).toThrow('Wrong gallery tool');
+    }
     const inflated = {
       ...record.checks,
       paired: 6,
@@ -123,6 +142,10 @@ itWithModels(
         ).toThrow('Wrong gallery tool');
       }
     }
+    await expectListedGaps(record);
+    expect(result.row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
   },
   120_000,
 );

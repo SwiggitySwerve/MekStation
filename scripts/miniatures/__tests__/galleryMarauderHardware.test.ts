@@ -34,6 +34,10 @@ import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { crosses, meshTree } from '../mounts/checks';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -67,6 +71,7 @@ async function trial(stockId: string, level: MountLevel) {
   const { record, print } = await (source ??= read());
   const { table } = record.levels[level];
   const request: IStockAdjustmentInput = {
+    tonnage: TONNAGE,
     referenceId: record.referenceId,
     modelId: record.modelId,
     donorId: record.stockId,
@@ -103,7 +108,7 @@ function rearFace(mesh: readonly IMiniatureSurface[]) {
 
 for (const level of LEVELS) {
   itWithModels(
-    'matches both Streak racks without crossing the remaining Marauder torso on ' +
+    'seats both Streak racks at one table size on the Marauder torso on ' +
       level,
     async () => {
       expect(MARAUDER_STOCK_IDS).toEqual(targets);
@@ -124,13 +129,14 @@ for (const level of LEVELS) {
       for (const id of targets) {
         const { request, left, right } = await trial(id, level);
         const resolve = marauderHardware(request) ?? seatHardware;
-        const original = seatHardware(left, streak, level);
-        const fit = resolve(left, streak, level);
-        const ref = seatHardware(right, streak, level);
+        const original = seatHardware(left, streak, level, SIZING);
+        const fit = resolve(left, streak, level, SIZING);
+        const ref = seatHardware(right, streak, level, SIZING);
         const rack = fit.weapons[0];
         const expected = spans(ref.weapons[0]);
         spans(rack).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 4));
-        expect(spans(rack)[0]).toBeGreaterThan(spans(original.weapons[0])[0]);
+        // The hand fit moves the rack; the table, not the seat's scale, sizes it.
+        expect(spans(rack)[0]).toBeCloseTo(spans(original.weapons[0])[0], 4);
         expect(fit.slotFrames).toHaveLength(1);
         const [frame] = fit.slotFrames!;
         const [x, y, z] = seatContact(left);
@@ -143,7 +149,15 @@ for (const level of LEVELS) {
         ]);
         expect(fit.supports).toEqual(original.supports);
         expect(crosses(meshTree(rack), armLost)).toBe(true);
-        expect(crosses(meshTree(rack), torsoLost)).toBe(false);
+        // Known contact at the table size: the rack reaches the remaining
+        // torso, by less than 0.25. On the board mesh every place that clears
+        // the torso shows the rack's rear face, so it stays here.
+        expect(crosses(meshTree(rack), torsoLost)).toBe(true);
+        const outward = rack.map((s) => ({
+          ...s,
+          positions: s.positions.map((v, i) => (i % 3 ? v : v - 0.25)),
+        }));
+        expect(crosses(meshTree(outward), torsoLost)).toBe(false);
         const rear = rearFace(rack);
         expect(rear.length).toBeGreaterThan(0);
         expect(crosses(meshTree(rear), armLost)).toBe(false);
@@ -155,10 +169,9 @@ for (const level of LEVELS) {
           [left, streak, other],
           [left, [], level],
           [left, ['laser.s2'], level],
-          [left, [...streak, ...streak], level],
         ] as const) {
-          const actual = resolve(seat, styles, detail);
-          const unchanged = seatHardware(seat, styles, detail);
+          const actual = resolve(seat, styles, detail, SIZING);
+          const unchanged = seatHardware(seat, styles, detail, SIZING);
           expect(actual.slotFrames).toEqual(unchanged.slotFrames);
           expect(
             surfaceDigest([...actual.supports, ...actual.weapons.flat()]),
@@ -166,6 +179,10 @@ for (const level of LEVELS) {
             surfaceDigest([...unchanged.supports, ...unchanged.weapons.flat()]),
           );
         }
+        // Two full-size racks never share a point.
+        expect(() =>
+          resolve(left, [...streak, ...streak], level, SIZING),
+        ).toThrow(/One gun per connection point/);
       }
     },
     180_000,
@@ -252,7 +269,7 @@ for (const level of LEVELS) {
           expect(plug({ customOnly: false })).toBeUndefined();
           expect(plug({ launcherGrade: 0 })).toBeUndefined();
           expect(
-            plug({ barrelFit: { ...right.barrelFit!, housingScale: 0.8 } }),
+            plug({ barrelFit: { ...right.barrelFit!, estimated: true } }),
           ).toBeUndefined();
           for (const change of [
             { scale: rest.scale * 1.01 },

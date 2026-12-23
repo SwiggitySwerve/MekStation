@@ -70,7 +70,7 @@ The command SHALL exercise the real custom assembler with canonical stock loadou
 #### Scenario: Angled launcher or gun
 
 - **WHEN** the print provides a measurable launcher face or gun bore on both detail levels
-- **THEN** the replacement SHALL use the measured local orientation, contact and depth and the report SHALL expose yaw, pitch, roll and the fitted dimensions
+- **THEN** the replacement SHALL use the measured local orientation and contact at the one size of its weapon and the mech's weight class, keeping the artist's muzzle plane only as the artist's length requirement says, and the report SHALL expose yaw, pitch, roll and the fitted dimensions
 - **AND** estimated axes, unmatched sockets and changes to a depicted weapon's housing or reach SHALL be flagged for visual review
 
 #### Scenario: Fast comparison of a stock fit
@@ -81,16 +81,16 @@ The command SHALL exercise the real custom assembler with canonical stock loadou
 
 #### Scenario: Reviewed child poses and adjacent sockets
 
-- **WHEN** a custom loadout matches one unambiguous reviewed bracket layout
-- **THEN** the generator SHALL preserve its child positions, local directions and scale relative to the primary socket
-- **AND** wide replacements fitted to adjacent parallel plugs SHALL respect their transverse spacing without shortening their reach or moving the plugs
+- **WHEN** a custom loadout has more guns than points and a seat has one unambiguous reviewed bracket layout for two of them which holds both at full size
+- **THEN** the assembler SHALL preserve its child positions and local directions relative to the primary socket
+- **AND** replacements on adjacent plugs SHALL keep their one size and the plugs SHALL NOT move; a contact between them SHALL be reported, not removed by narrowing a gun
 - **AND** the generator SHALL preserve prior hardpoint data and stock approvals
 
 #### Scenario: Launcher plate and drilled direction differ
 
 - **WHEN** the available meshes establish that a sloping plate has forward-facing bores
 - **THEN** the fit SHALL preserve the housing orientation and use the measured firing direction through the recess
-- **AND** a replacement SHALL respect the usable area beneath tabs and shields, preserve its opening count and retain any prescribed grid for the location
+- **AND** a replacement SHALL preserve its opening count and any prescribed grid for the location at the one tube size, spreading past a printed bay that is too small for it
 
 #### Scenario: Detachable wrist tools and alternate supports
 
@@ -127,3 +127,200 @@ Corrected section cuts on a reviewed body SHALL change only damaged states. A pr
 - **THEN** the hull SHALL be closed at the cut, with no shelf of hull left above the hip
 - **AND** that torso's laser housings SHALL leave with it, and the left torso SHALL take the whole tall antenna
 - **AND** every hip piece of a surviving leg SHALL remain
+
+### Requirement: One weapon size per weight class from one table
+
+A weapon SHALL have one size per weight class of the mech, taken from one table (`miniatureAssets/weaponSizes.json`, read only through `miniatureAssets/weaponSize.ts`). The classes are light, medium, heavy and assault; an ultralight mech SHALL use light and a mech above assault SHALL be one step larger again. Tonnage SHALL count as the next 5 t step up, and a mech without a tonnage SHALL get no size. Each class is one table step (1.15) larger than the class below, measured on the battle map, so the board scale of the mech is divided out. The printed barrel, the room, the pod plate, the seat's own scale and the number of guns SHALL NOT change a size, and nothing SHALL be shrunk to fit. Shapes MAY differ, including the artist's own cut-out gun. Small and medium lasers follow the same rule as every other gun. The machine gun array is its own, smaller, item. Both detail levels SHALL use the same factors. Hand-fitted stock hardware follows the table too.
+
+#### Scenario: Two tonnages of one class
+
+- **WHEN** the same weapon is drawn on a 20 t and a 35 t mech
+- **THEN** both SHALL have the same width, height and length on the battle map
+
+#### Scenario: A narrow barrel, collar or plain plug
+
+- **WHEN** the same gun is drawn on a plain plug, in a printed barrel and behind a printed collar of one mech
+- **THEN** it SHALL have the same width and height on all three at both detail levels
+
+#### Scenario: A weapon that borrows a module
+
+- **WHEN** a Light Blazer or a RISC Hyper Laser is classified, under any of its ids or by name
+- **THEN** it SHALL be drawn with the module the table names for it
+
+### Requirement: Artist's length on a measured barrel
+
+A gun alone on an ordinary seat whose printed barrel was measured (a `barrelFit` that is not estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. Every other gun, and every gun on an extra point, SHALL have the table's length. An estimated barrel gives no length unless it is a flush lens: a face that stands out less than half the smaller of its width and height SHALL keep that front. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes.
+
+#### Scenario: A measured barrel
+
+- **WHEN** one gun is drawn on a seat with a measured barrel
+- **THEN** its muzzle SHALL lie in the artist's muzzle plane at both detail levels
+
+#### Scenario: A print without a cut-out barrel
+
+- **WHEN** the Panther's right forearm, which has no `barrelFit`, takes one gun
+- **THEN** the gun SHALL reach the muzzle recorded on that seat as data, with no special case in code
+
+#### Scenario: An estimated barrel or an extra point
+
+- **WHEN** a gun sits on a seat with an estimated barrel or on an extra point
+- **THEN** it SHALL have the table's length
+
+### Requirement: One gun per connection point
+
+A connection point SHALL hold one gun. The one exception is a reviewed pair: a reviewed layout for exactly those weapons, or a paired launcher bay, which holds both at full table size at both detail levels without overlap. Guns SHALL NOT be narrowed, lined up or otherwise made to share a point. A gun with no point SHALL be left off.
+
+#### Scenario: More guns than points
+
+- **WHEN** a location and facing has more weapons than points and no reviewed pair fits them
+- **THEN** the extra weapons SHALL be left off and named, and the weapons drawn SHALL keep their table size
+
+#### Scenario: A reviewed pair that fits
+
+- **WHEN** a seat has a reviewed layout or paired bay for two weapons and both fit it at table size without overlap
+- **THEN** both SHALL be drawn on that point at table size and go with its section
+
+### Requirement: Extra connection points fill only what the ordinary seats cannot
+
+An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, and before it joins a reviewed pair. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun. The tied-bore and spaced-rack choices SHALL NOT see them.
+
+#### Scenario: Every gun has an ordinary seat
+
+- **WHEN** a body gains front extra points and a loadout fits its ordinary seats
+- **THEN** the assembled model SHALL be the same as without the extra points
+
+#### Scenario: Guns left over
+
+- **WHEN** more guns than ordinary seats share a location and facing
+- **THEN** the left-over guns SHALL take extra points large enough for them, one each
+
+#### Scenario: A gun too large for a point
+
+- **WHEN** a gun passes an extra point's width, height or length by more than 2%
+- **THEN** it SHALL NOT be drawn on that point
+
+#### Scenario: Loadout order
+
+- **WHEN** every gun of a location has some point that takes it and the loadout lists the guns in another order
+- **THEN** no gun SHALL be left off
+
+#### Scenario: A rear gun on a body with only front seats
+
+- **WHEN** a location has front ordinary seats and a rear extra point and takes a rear-mounted gun
+- **THEN** the gun SHALL sit on the rear extra point, or on a front seat when it does not fit there
+
+### Requirement: Moved connection points
+
+Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
+
+#### Scenario: A seat is centred
+
+- **WHEN** a points file moves a seat and the loadout is assembled
+- **THEN** the seat SHALL take the gun it took before and draw it at the new place
+
+#### Scenario: A stale file
+
+- **WHEN** `from` does not match the seat's present origin, or the body surfaces have changed
+- **THEN** the merge SHALL fail and name the body and seat
+
+#### Scenario: A measurement is not repeated
+
+- **WHEN** a moved seat had a measured barrel and the file does not carry one
+- **THEN** the old barrel SHALL be dropped and listed as dropped, and a single gun SHALL keep the artist's length from the new place
+
+### Requirement: Left-off guns are named and stock variants miss none
+
+A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the assembly result. Only a custom build may miss a gun this way for good. A stock variant MUST NOT: the weapon size check (`npm run miniatures:weapon-sizes`) SHALL compare the guns drawn with the loadout itself, at both detail levels, and SHALL name the variant and the gun. Until every stock gun has a point, the known gaps (a gun left off, a reviewed pair on one point, a weapon the roster cannot draw) SHALL be named one by one in `scripts/miniatures/mounts/missingStockGuns.json`. The check SHALL fail on a gap that is not in that list and on a listed gap that is gone, for the bodies of the run. A wrong size SHALL fail and can never be listed. Of a launcher in a printed bay the check measures the tubes, not the box. It does not replay hand fits or the artist's cut-out guns. The build of a pack with bare bodies SHALL refuse a body with a `missing`, `withheld`, `collision`, `blocked` or `twist` entry.
+
+#### Scenario: A stock gun loses its point
+
+- **WHEN** the check finds a stock gun that no point takes and that the list does not name
+- **THEN** it SHALL name the variant and the gun and exit unsuccessfully
+
+#### Scenario: A listed gap is closed
+
+- **WHEN** a listed gun now has a point
+- **THEN** the check SHALL fail until the entry is taken out of the list
+
+#### Scenario: Stock guns without a good place
+
+- **WHEN** the check runs on the committed prepared tables and points files
+- **THEN** the gaps it finds are exactly those in `scripts/miniatures/mounts/missingStockGuns.json`, by body, variant, gun, location and kind: `missing` (no connection point), `shared` (a point that holds a reviewed pair) or `withheld` (no module to draw it)
+- **AND** a prepared gallery body is held to the same list, which there also names guns that cannot stand at full size yet: `collision` (two guns touch), `blocked` (something stands in front of the muzzle) or `twist` (the gun hits the mech when the waist turns); a variant with no listed gap but `shared` is clear
+- **AND** a new gap fails, and so does a listed gap that is no longer there
+
+### Requirement: A gap stays with its own gun
+
+A gun of a prepared gallery body without a good place SHALL change nothing else on that body. It MUST NOT move another seat off its printed collar, take a fitting such as a sword, shield, rail or launcher pod from its variant, or decide between prints ahead of a body fault. Both detail levels SHALL hold the same seats.
+
+#### Scenario: A fitting beside a gap
+
+- **WHEN** a variant has a gun without a place and a sword the print can supply
+- **THEN** the sword is fitted and the gap stays listed
+- **AND** a fitting is refused for an issue the plain build does not have, and for any issue against a gun, tool or seat of its own
+
+#### Scenario: A stock gun does not fit at its printed place
+
+- **WHEN** a table-size gun collides on a seat that a printed gun was paired with
+- **THEN** the seat stays on its printed collar at both detail levels and the collision is listed
+
+#### Scenario: Two prints fit a mech
+
+- **WHEN** one print fails its section or registration check and another passes both
+- **THEN** the second is used, however many of its guns lack a place
+
+#### Scenario: A gun runs through a printed tool or hand
+
+- **WHEN** a gun crosses a blade, drill or hand that is part of its own print and named in `scripts/miniatures/gallery/printedParts.ts`
+- **THEN** it is a collision and is listed
+
+### Requirement: Table tubes in printed launcher bays
+
+A printed launcher bay is body armor and keeps its size. The openings of a launcher in it SHALL come from the size table for the weapon and weight class: one tube size for LRM-type racks, one for SRM-type racks, and for a one-round launcher (Thunderbolt, Narc, grenade launcher) its module's own opening at the gun factor. The openings SHALL NOT be fitted to the bay; a bay too small for them is overflowed, and the frame of a one-tube face grows with its tube so that no bar crosses it. A rack SHALL keep its opening count and any prescribed rows or columns.
+
+#### Scenario: The same rack in two bays
+
+- **WHEN** the same launcher sits in bays of different sizes on mechs of one weight class
+- **THEN** its openings SHALL have the same clear width on the battle map
+
+#### Scenario: A bay too small for the rack
+
+- **WHEN** the table tubes do not fit inside the printed bay
+- **THEN** the tubes SHALL keep their size and spread past the bay
+
+### Requirement: Cover plate over a cut face
+
+Where the drawn gun is clearly thinner than the printed barrel, the flat cut face of the body SHALL be closed with a plate in the shape of that face, not a rectangle. The face SHALL be measured once, offline, from the body's own triangles and stored with the seat: the flat face through the point where the barrel met the body, about the barrel's axis and size. Where no such face can be told apart from the armor around it, there SHALL be no plate. The plate belongs to the seat's section and SHALL disappear with it. It SHALL NOT change the size of any gun. No plate is drawn for a launcher, for a gun about as thick as the printed one, or for a seat without a measured barrel, and a moved seat keeps no plate from its old place.
+
+#### Scenario: A thin gun in a thick printed barrel
+
+- **WHEN** a measured seat with a stored face takes a gun clearly thinner than the printed one
+- **THEN** a plate with that face's outline SHALL close it, and it SHALL go when the section is lost
+
+#### Scenario: Nothing to cover
+
+- **WHEN** the gun is about as thick as the printed barrel, or no cut face lies under the barrel
+- **THEN** no plate SHALL be drawn
+
+### Requirement: Longer heel behind a gun on a bevel
+
+Where the drawn gun is wider than the armor under it and corners of its back would stand in front of the armor, the seat MAY store how far to carry that back face, in its own outline, straight into the armor. The depth SHALL be measured once, offline, at each detail level, so that every corner ends inside the body. The heel is a support, not a part of the gun: it SHALL NOT change the gun's size or place, it belongs to the seat's section and disappears with it, and a moved seat keeps no depth from its old place.
+
+#### Scenario: A gun wider than the plate
+
+- **WHEN** a seat stores a heel depth and holds the stock gun it was measured with
+- **THEN** every corner of the back of what is drawn there SHALL lie inside the armor, and the heel SHALL NOT come out elsewhere on the body or reach past the gun's outline
+
+### Requirement: Size rules keep the viewer boundary and approved pack files
+
+Sizes, connection points and left-off guns SHALL be worked out only for loadouts the viewer may see; a battle SHALL learn nothing about a hidden loadout from them. These rules apply to what the custom assembler and the gallery preparation draw. They do not re-make the approved mount files or gallery prints of the installed pack. Today's mount pack (manifest version 1) has no bare bodies, so the game assembles no mech from it: a released stock unit shows the same file intact and damaged, and a custom build draws the print. A pack with bare bodies would change a stock unit's drawing the moment it loses a section; whoever installs one has to decide that first.
+
+#### Scenario: A hidden custom design
+
+- **WHEN** a unit's loadout is not disclosed to the viewer
+- **THEN** no model SHALL be assembled from it and no left-off gun SHALL be reported for it
+
+#### Scenario: A released stock unit with today's pack
+
+- **WHEN** a released stock unit is shown intact or after a section loss with the version 1 mount pack
+- **THEN** the game SHALL draw both from the same installed pack file

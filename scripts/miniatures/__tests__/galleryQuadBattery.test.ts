@@ -26,6 +26,9 @@ import { rotaryCluster } from '../gallery/stripRotary';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -150,7 +153,13 @@ itWithModels(
         hardpoints,
         sectionCuts: cuts,
       };
-      const base = { assetId: id, bodySurfaces: body, level, table };
+      const base = {
+        tonnage: TONNAGE,
+        assetId: id,
+        bodySurfaces: body,
+        level,
+        table,
+      };
       const intact = assembleCustomMount({ ...base, loadout: stock });
       expect(new Set(intact.placements.map((s) => s.hardpointId)).size).toBe(6);
       const before = stripMesh(body, G.Lower);

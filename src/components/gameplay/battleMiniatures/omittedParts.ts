@@ -91,6 +91,7 @@ export function omittedParts<T extends IMechPart>(
       table: source.table,
       loadout: source.loadout,
       omittedSections: omitted,
+      tonnage: source.tonnage,
     });
     next = boardScale(assembled.parts, source.tonnage);
   } else {

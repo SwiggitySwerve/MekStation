@@ -27,6 +27,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -241,7 +242,8 @@ itWithModels(
     });
     expect(record.approved).toBe(false);
     expect(record.review).toContain('strip-paired:4/5');
-    expect(row.clear).toBe(1);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(row.variants - listedVariants(record).length);
     for (const data of Object.values(record.levels)) {
       expect(data.warnings).toContain('strip-unresolved:Head:front:0/1');
       expect(data.removals.some((r) => r.location === L.HEAD)).toBe(false);

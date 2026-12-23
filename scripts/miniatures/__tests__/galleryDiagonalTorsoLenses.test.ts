@@ -7,6 +7,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -23,7 +24,7 @@ itWithModels(
     const { record } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('gallowglas-wd');
     expect(record.variants).toHaveLength(6);
-    expect(record.variants.every((v) => v.clear)).toBe(true);
+    await expectListedGaps(record);
     expect(
       Object.values(record.levels).map((d) => d.registrationIssues),
     ).toEqual([[], []]);
@@ -130,8 +131,11 @@ itWithModels(
       paired: 5,
       requested: 5,
       removals: true,
-      geometry: true,
+      sections: true,
+      custom: true,
+      geometry: listedVariants(record).length === 0,
     });
+    expect(record.review).toEqual([]);
     expect(record.approved).toBe(false);
   },
   90000,

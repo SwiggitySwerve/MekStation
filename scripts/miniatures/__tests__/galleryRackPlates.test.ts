@@ -5,6 +5,10 @@ import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitPar
 
 import { judgeRackPlates, readRecords } from '../rackPlates';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
+
 // Fitted seats, rewritten by `rackPlates.ts --write`. Fitting them takes
 // minutes and the model files; judging them takes neither.
 const records = readRecords();
@@ -15,7 +19,12 @@ it('gives the fitted Orion LRM-15 an armor plate', () => {
   );
   expect(orion.map((r) => r.level)).toEqual(LEVELS);
   for (const { seat, level } of orion) {
-    const [rack] = seatHardware(seat, ['missile.lrm.s2.r15'], level).weapons;
+    const [rack] = seatHardware(
+      seat,
+      ['missile.lrm.s2.r15'],
+      level,
+      SIZING,
+    ).weapons;
     expect(rack.some((p) => p.material === M.Armor)).toBe(true);
   }
 });

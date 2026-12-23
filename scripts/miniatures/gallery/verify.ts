@@ -36,10 +36,12 @@ export function createGalleryVerifier(
   body: readonly IMiniatureSurface[],
   table: IChassisHardpointTable,
   level: MountLevel,
+  tonnage: number,
   resolveHardware?: IArtistStock['hardware'],
   held?: HeldAssemblies,
 ): IGalleryVerifier {
-  const clearance = createClearanceCheck(body, level, resolveHardware);
+  const sizing = { tonnage, chassisId: table.chassisId };
+  const clearance = createClearanceCheck(body, level, sizing, resolveHardware);
 
   function checkLoadout(
     loadout: readonly IMiniatureMount[],
@@ -67,6 +69,7 @@ export function createGalleryVerifier(
         table: candidateTable,
         level,
         loadout,
+        tonnage,
       },
       resolveHardware,
     );

@@ -19,13 +19,36 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import type { measureLevel } from './measure';
 import type { IGalleryGeometry } from './types';
 
-import { exerciseLoadout, movableSeats, type Loadout } from './refine';
+import {
+  exerciseLoadout,
+  movableSeats,
+  noNewIssues,
+  type Loadout,
+} from './refine';
 import { detailComparison } from './registration';
 import { seatScene } from './seatProjection';
 import { distance, makeSeat, patches, seatContact } from './seats';
 import { createGalleryVerifier } from './verify';
 
 type Measured = Awaited<ReturnType<typeof measureLevel>>;
+
+/** A plain forward seat on the center torso or a shin. Its contact is
+ * searched here, on both meshes. */
+export function isPreviewPose(seat: ISeatHardpoint): boolean {
+  return (
+    isPrimarySeat(seat) &&
+    !!seat.customOnly &&
+    !seat.weaponLayouts &&
+    !seat.allowed &&
+    seat.group === G.Lower &&
+    seat.facing === HardpointFacing.FRONT &&
+    seat.anchor.rest.forward[1] === 1 &&
+    seat.anchor.rest.up[2] === 1 &&
+    (seat.section === S.CENTER_TORSO ||
+      seat.section === S.LEFT_SHIN ||
+      seat.section === S.RIGHT_SHIN)
+  );
+}
 
 /** Only an unused generic preview is eligible. Never move a stock or
  * displayed weapon, a measured socket or a physical grip. */
@@ -37,17 +60,7 @@ function preview(
   const seat = movableSeats(r.table).find((s) => s.id === id);
   if (
     !seat ||
-    !isPrimarySeat(seat) ||
-    !seat.customOnly ||
-    seat.weaponLayouts ||
-    seat.allowed ||
-    seat.group !== G.Lower ||
-    seat.facing !== HardpointFacing.FRONT ||
-    seat.anchor.rest.forward[1] !== 1 ||
-    seat.anchor.rest.up[2] !== 1 ||
-    (seat.section !== S.CENTER_TORSO &&
-      seat.section !== S.LEFT_SHIN &&
-      seat.section !== S.RIGHT_SHIN) ||
+    !isPreviewPose(seat) ||
     r.moved.includes(id) ||
     r.observedTool ||
     r.secondTool ||
@@ -108,6 +121,7 @@ function checked(
   level: MountLevel,
   seat: ISeatHardpoint,
   rows: readonly Loadout[],
+  tonnage: number,
 ) {
   const { record, surfaces, stockIssues } = data;
   const table = {
@@ -117,11 +131,12 @@ function checked(
     ),
   };
   if (hardpointTableErrors(table).length) return;
-  const check = createGalleryVerifier(surfaces, table, level);
+  const check = createGalleryVerifier(surfaces, table, level, tonnage);
+  const known = [record.probeIssues, record.customIssues, ...stockIssues];
   if (
     !isDeepStrictEqual(
       rows.map((row) => check.checkLoadout(row)),
-      [record.probeIssues, record.customIssues, ...stockIssues],
+      known,
     ) ||
     !isDeepStrictEqual(check.checkSections(), record.sectionIssues)
   )
@@ -133,12 +148,14 @@ function checked(
       surfaces,
       table,
       level,
+      tonnage,
       data.artistStock?.hardware,
       data.grip,
     );
+    // The tool may add no problem to those the unarmed mech already has.
     if (
-      rows.some((row) => armed.checkLoadout(row).length) ||
-      armed.checkSections().length
+      rows.some((row, i) => !noNewIssues(known[i], armed.checkLoadout(row))) ||
+      !noNewIssues(record.sectionIssues, armed.checkSections())
     )
       return;
   }
@@ -152,6 +169,7 @@ export function registerPreviewContacts(
   loadouts: readonly Loadout[],
   high: Measured,
   low: Measured,
+  tonnage: number,
 ): {
   readonly levels: Record<MountLevel, Measured['record']>;
   readonly details: ReturnType<typeof detailComparison>;
@@ -191,17 +209,21 @@ export function registerPreviewContacts(
           detailComparison([h], [l])[0].issue
         )
           continue;
-        const first = checked(high, MountLevel.Studio, h, [
-          probe,
-          studio.customLoadout,
-          ...loadouts,
-        ]);
+        const first = checked(
+          high,
+          MountLevel.Studio,
+          h,
+          [probe, studio.customLoadout, ...loadouts],
+          tonnage,
+        );
         if (!first) continue;
-        const second = checked(low, MountLevel.Board, l, [
-          probe,
-          board.customLoadout,
-          ...loadouts,
-        ]);
+        const second = checked(
+          low,
+          MountLevel.Board,
+          l,
+          [probe, board.customLoadout, ...loadouts],
+          tonnage,
+        );
         if (!second) continue;
         return {
           levels: { studio: first, board: second },

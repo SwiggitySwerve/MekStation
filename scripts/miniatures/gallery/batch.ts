@@ -17,7 +17,6 @@ import { canFitBackRack } from './variantBackRack';
 import { canFitForearmPods } from './variantForearmPods';
 import { canFitPodLasers } from './variantPodLasers';
 import { canFitVariantShield } from './variantShield';
-import { canFitSleeveLasers } from './variantSleeveLasers';
 import { canFitSpikes } from './variantSpikes';
 import { canFitVariantSword } from './variantSword';
 import { canFitWristPpc } from './variantWristPpc';
@@ -40,7 +39,6 @@ const variantFits = [
   { key: 'podLasers', label: 'pod laser', eligible: canFitPodLasers },
   { key: 'rail', label: 'rail', eligible: canTransferRetractedRail },
   { key: 'shieldFit', label: 'shield', eligible: canFitVariantShield },
-  { key: 'sleeveLasers', label: 'sleeve laser', eligible: canFitSleeveLasers },
   { key: 'spikes', label: 'spikes', eligible: canFitSpikes },
   {
     key: 'stockAdjustment',

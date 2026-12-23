@@ -5,9 +5,7 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
-import { isLauncherStyle } from '../miniatureAssets/weapons/layout';
-import { isModuleStyle } from '../miniatureAssets/weapons/styles';
-import { applyFrame, type FrameVec3 } from './frames';
+import { applyFrame, cross, type FrameVec3 } from './frames';
 import { validateLayouts } from './hardpointLayouts';
 import {
   MATERIAL_VALUES,
@@ -25,71 +23,24 @@ import {
 export { isRecord, isFiniteVec3, validateFrame } from './hardpointValues';
 export { wristRadius } from './hardpointLayouts';
 
-// Limit a crowded housing to a quarter reduction. A projecting rim must
-// lie within a third of the smaller physical bore dimension.
-export const MIN_HOUSING_SCALE = 0.75;
-export const MAX_LIP_EXTENSION = 1 / 3;
-
-function validGunStyles(styles: unknown): boolean {
-  return (
-    Array.isArray(styles) &&
-    styles.length > 0 &&
-    new Set(styles).size === styles.length &&
-    Array.from(styles).every(
-      (style) => isModuleStyle(style) && !isLauncherStyle(style),
-    )
-  );
-}
-
-function validBarrelAdjustment(
-  fit: Record<string, unknown>,
-  width: number,
-  height: number,
-  front: number,
-) {
-  const { rim, housingScale, housingStyles, sleeveWells } = fit;
-  if (fit.socketRadius !== undefined) {
+/** A round opening describes its inscribed square; a sleeve has several
+ * wells. Both are measurements, so neither can also be estimated. */
+function validBarrelOpening(fit: Record<string, unknown>, width: number) {
+  const { socketRadius, sleeveWells, height, estimated } = fit;
+  if (socketRadius !== undefined)
     return (
-      isPositiveFinite(fit.socketRadius) &&
-      Math.abs(fit.socketRadius * Math.SQRT2 - width) <= width * 1e-6 &&
+      isPositiveFinite(socketRadius) &&
+      Math.abs(socketRadius * Math.SQRT2 - width) <= width * 1e-6 &&
       width === height &&
-      fit.estimated === undefined &&
-      sleeveWells === undefined &&
-      rim === undefined &&
-      housingScale === undefined &&
-      housingStyles === undefined
+      estimated === undefined &&
+      sleeveWells === undefined
     );
-  }
-  if (
-    sleeveWells !== undefined &&
-    (typeof sleeveWells !== 'number' ||
-      !Number.isSafeInteger(sleeveWells) ||
-      sleeveWells < 2 ||
-      fit.estimated !== undefined)
-  )
-    return false;
-  if (
-    housingStyles !== undefined &&
-    (housingScale === undefined || !validGunStyles(housingStyles))
-  )
-    return false;
-  if (rim === undefined && housingScale === undefined) return true;
-  if (fit.estimated !== undefined) return false;
-  if (
-    housingScale !== undefined &&
-    (!isPositiveFinite(housingScale) ||
-      housingScale < MIN_HOUSING_SCALE ||
-      housingScale >= 1)
-  )
-    return false;
-  if (rim === undefined) return true;
   return (
-    isRecord(rim) &&
-    isPositiveFinite(rim.front) &&
-    Number.isFinite(Math.fround(rim.front)) &&
-    rim.front > front &&
-    rim.front <= front + Math.min(width, height) * MAX_LIP_EXTENSION &&
-    validGunStyles(rim.styles)
+    sleeveWells === undefined ||
+    (typeof sleeveWells === 'number' &&
+      Number.isSafeInteger(sleeveWells) &&
+      sleeveWells >= 2 &&
+      estimated === undefined)
   );
 }
 
@@ -162,14 +113,91 @@ function profileFitsSeat(
   return true;
 }
 
+/** An extra point states the largest gun measured clear there. */
+function validateExtraPoint(
+  hp: Record<string, unknown>,
+  where: string,
+  errors: string[],
+): void {
+  const room = hp.extraPoint;
+  if (room === undefined) return;
+  if (
+    !isRecord(room) ||
+    ![room.width, room.height, room.length].every(isPositiveFinite) ||
+    hp.allowed !== undefined ||
+    hp.weaponLayouts !== undefined
+  )
+    errors.push(
+      `${where}: extraPoint needs a positive width, height and length on a plain seat`,
+    );
+}
+
+/** A seat may stand somewhere else at one detail level. */
+export function validateOrigins(
+  origins: unknown,
+  where: string,
+  errors: string[],
+): void {
+  if (
+    origins !== undefined &&
+    (!isRecord(origins) ||
+      !Object.entries(origins).every(
+        ([level, origin]) =>
+          (level === 'board' || level === 'studio') && isFiniteVec3(origin),
+      ))
+  )
+    errors.push(
+      `${where}: origins must hold a finite point for board or studio`,
+    );
+}
+
+/** Whole triangles which together face one way. A sculpted face may hold
+ * slivers without an area, so only the sum has to have one. */
+function isCoverPlate(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { points, triangles } = value;
+  if (
+    !Array.isArray(points) ||
+    points.length % 3 !== 0 ||
+    !points.every(Number.isFinite) ||
+    !Array.isArray(triangles) ||
+    triangles.length % 3 !== 0 ||
+    !triangles.every(
+      (n) => Number.isInteger(n) && n >= 0 && n < points.length / 3,
+    )
+  )
+    return false;
+  const side = (from: number, to: number): FrameVec3 => [
+    points[to * 3] - points[from * 3],
+    points[to * 3 + 1] - points[from * 3 + 1],
+    points[to * 3 + 2] - points[from * 3 + 2],
+  ];
+  const sum = [0, 0, 0];
+  for (let i = 0; i < triangles.length; i += 3) {
+    const [a, b, c] = triangles.slice(i, i + 3);
+    cross(side(a, b), side(a, c)).forEach((v, k) => (sum[k] += v));
+  }
+  return Math.hypot(...sum) > 1e-6;
+}
+
 export function validateSeatGeometry(
   hp: Record<string, unknown>,
   where: string,
   errors: string[],
   shoulderHeel?: number,
 ): void {
+  validateExtraPoint(hp, where, errors);
   if (hp.collarFront !== undefined && !Number.isFinite(hp.collarFront)) {
     errors.push(`${where}: collarFront must be finite`);
+  }
+  if (hp.muzzle !== undefined && !isPositiveFinite(hp.muzzle)) {
+    errors.push(`${where}: muzzle must be a positive finite number`);
+  }
+  if (hp.coverPlate !== undefined && !isCoverPlate(hp.coverPlate)) {
+    errors.push(`${where}: coverPlate needs whole triangles with an area`);
+  }
+  if (hp.heelDepth !== undefined && !isPositiveFinite(hp.heelDepth)) {
+    errors.push(`${where}: heelDepth must be a positive finite number`);
   }
   if (hp.weaponLayouts !== undefined)
     validateLayouts(
@@ -190,7 +218,7 @@ export function validateSeatGeometry(
       [fit.width, fit.height, fit.front].some(
         (v) => !isPositiveFinite(Math.fround(v)),
       ) ||
-      !validBarrelAdjustment(fit, fit.width, fit.height, fit.front) ||
+      !validBarrelOpening(fit, fit.width) ||
       hp.podFace !== undefined ||
       hp.saddle !== undefined ||
       // Only an estimated envelope may carry a plain cover, drawn while the

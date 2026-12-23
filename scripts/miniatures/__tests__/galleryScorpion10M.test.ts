@@ -16,8 +16,13 @@ import {
   merge,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  LEVELS,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { hardpointTableErrors } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
@@ -28,9 +33,14 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { ICatapultCandidate } from '../gallery/catapultCarrier';
 
 import { detailComparison } from '../gallery/registration';
+import { tableSized } from '../gallery/tableSized';
 import { createGalleryVerifier } from '../gallery/verify';
 import { crosses, meshTree } from '../mounts/checks';
 import { exactStockFit } from '../reviewStock';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 55;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
@@ -39,6 +49,18 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 jest.setTimeout(300_000);
+
+/** Every artist piece that was scaled to the table, in its printed size. */
+const mockPrinted: Parameters<typeof tableSized>[] = [];
+jest.mock('../gallery/tableSized', () => {
+  const real = jest.requireActual('../gallery/tableSized');
+  return {
+    tableSized: (...args: Parameters<typeof tableSized>) => {
+      mockPrinted.push(args);
+      return real.tableSized(...args);
+    },
+  };
+});
 
 const ID = 'scorpion-scp-10m';
 const LRM = 'mount:Left Torso:lrm-10:0';
@@ -106,7 +128,29 @@ describeWithModels('Scorpion SCP-10M own print', () => {
       const r = bounds(rack.surfaces),
         b = bounds(barrel.surfaces);
       expect(Math.abs((r.lo[0] + r.hi[0]) / 2)).toBeLessThan(1);
-      expect(r.hi[2] - r.lo[2]).toBeGreaterThan(5);
+      // Along the seat's axes the rack has its launcher's length, and one
+      // factor across gives it the table's width times height.
+      const inSeat = (mesh: Mesh) => {
+        const { lo, hi } = bounds(
+          transformByFrame(
+            mesh,
+            invertFrame({ ...seat('lt-roof').anchor.rest, scale: 1 }),
+          ),
+        );
+        return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+      };
+      const own = inSeat(rack.surfaces);
+      const [wide, , high] = inSeat(
+        mockPrinted.find(
+          (call) => call[1] === seat('lt-roof') && call[3] === level,
+        )![0].surfaces,
+      );
+      const size = gunExtents('missile.lrm.s2.r10', level, SIZING);
+      const across = Math.sqrt((size.width / wide) * (size.height / high));
+      expect(own[0]).toBeCloseTo(wide * across, 4);
+      expect(own[1]).toBeCloseTo(size.length, 4);
+      expect(own[2]).toBeCloseTo(high * across, 4);
+      expect(own[0] * own[2]).toBeCloseTo(size.width * size.height, 3);
       expect(seat('lt-roof').anchor.rest.forward[1]).toBeGreaterThan(0.98);
       expect(seat('lt-roof').anchor.rest.forward[2]).toBeGreaterThan(0.05);
       expect(b.lo[0]).toBeGreaterThan(2.5);
@@ -117,15 +161,23 @@ describeWithModels('Scorpion SCP-10M own print', () => {
       );
       expect(empty.placements).toEqual([]);
       expect(surfaceDigest(empty.surfaces)).toBe(surfaceDigest(body));
-      // Nothing of the rack stays on the bare deck inside its footprint.
+      // Nothing of the printed rack stays on the bare deck inside its
+      // footprint.
+      const print = bounds(
+        mockPrinted.find(
+          (call) => call[1] === seat('lt-roof') && call[3] === level,
+        )![0].surfaces,
+      );
+      // It stands where the print stood; its base may sink, never lift.
+      expect(r.lo[2]).toBeLessThanOrEqual(print.lo[2] + 1e-4);
       const above = body.some(({ positions }) => {
         for (let i = 0; i < positions.length; i += 3)
           if (
-            positions[i] > r.lo[0] + 0.2 &&
-            positions[i] < r.hi[0] - 0.2 &&
-            positions[i + 1] > r.lo[1] + 0.2 &&
-            positions[i + 1] < r.hi[1] - 0.2 &&
-            positions[i + 2] > r.lo[2] + 0.01
+            positions[i] > print.lo[0] + 0.2 &&
+            positions[i] < print.hi[0] - 0.2 &&
+            positions[i + 1] > print.lo[1] + 0.2 &&
+            positions[i + 1] < print.hi[1] - 0.2 &&
+            positions[i + 2] > print.lo[2] + 0.01
           )
             return true;
         return false;
@@ -197,11 +249,22 @@ describeWithModels('Scorpion SCP-10M own print', () => {
         },
       ];
       expect(
-        createGalleryVerifier(body, table, level, hardware).checkLoadout(
-          loadout,
-        ),
+        createGalleryVerifier(
+          body,
+          table,
+          level,
+          TONNAGE,
+          hardware,
+        ).checkLoadout(loadout),
       ).toEqual([]);
-      const input = { assetId: ID, level, bodySurfaces: body, table, loadout };
+      const input = {
+        tonnage: TONNAGE,
+        assetId: ID,
+        level,
+        bodySurfaces: body,
+        table,
+        loadout,
+      };
       const swap = assembleCustomMount(input, hardware);
       expect(
         swap.placements.map((p) => [p.instanceId, p.hardpointId, p.style]),
@@ -214,6 +277,7 @@ describeWithModels('Scorpion SCP-10M own print', () => {
         table.hardpoints.find((h) => h.id === 'lt-roof')!,
         ['missile.lrm.s2.r15'],
         level,
+        SIZING,
       );
       const mesh = [...generated.supports, ...generated.weapons.flat()];
       expect(surfaceDigest(mesh)).not.toBe(

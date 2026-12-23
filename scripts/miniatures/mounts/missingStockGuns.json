@@ -1,0 +1,2416 @@
+{
+  "anubis-abs-3t": {
+    "anubis-abs-3l": [
+      "missing: LRM 5 (Left Torso)",
+      "missing: LRM 5 (Right Torso)"
+    ],
+    "anubis-abs-3r": [
+      "collision: Rocket Launcher 10 + ER Small Laser (Left Arm)",
+      "twist: Rocket Launcher 10 (Left Arm)",
+      "missing: Rocket Launcher 15 (Left Torso)",
+      "missing: Rocket Launcher 15 (Right Torso)"
+    ],
+    "anubis-abs-3t": [
+      "collision: ER Medium Laser + ER Small Laser (Left Arm)",
+      "collision: ER Large Laser + ER Medium Laser (Right Arm)"
+    ]
+  },
+  "anzu-zu-g60": {
+    "anzu-zu-g60": [
+      "blocked: ER Medium Laser (Right Arm)",
+      "collision: Light PPC + ER Medium Laser (Right Arm)"
+    ],
+    "anzu-zu-j70": [
+      "blocked: ER Medium Laser (Right Arm)",
+      "collision: Snub-Nose PPC + ER Medium Laser (Right Arm)"
+    ]
+  },
+  "arana-standard": {
+    "araaa-ara-s-1-militiamech": [
+      "missing: ER Medium Laser (Clan) (Right Torso)",
+      "missing: ER Medium Laser (Clan) (Right Torso)"
+    ]
+  },
+  "archangel-c-ang-oa-dominus": {
+    "archangel-c-ang-oa-dominus": [
+      "collision: ER Medium Laser + ER Medium Laser (Center Torso)"
+    ],
+    "archangel-c-ang-ob-infernus": ["missing: Light PPC (Left Arm)"],
+    "archangel-c-ang-od-luminos": [
+      "missing: ER Small Laser (Head)",
+      "missing: Medium Pulse Laser (Right Torso)"
+    ],
+    "archangel-c-ang-os-caelestis": [
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Center Torso)",
+      "missing: ER Flamer (Head)",
+      "missing: ER Small Laser (Clan) (Left Arm)"
+    ]
+  },
+  "archer-primitive": {
+    "archer-arc-2d": ["missing: Machine Gun (Center Torso)"],
+    "archer-arc-2kh": ["withheld: Hatchet (Right Arm)"],
+    "archer-arc-2l": ["missing: Medium Laser (Center Torso)"],
+    "archer-arc-2r": ["missing: Medium Laser (Center Torso)"],
+    "archer-arc-2s": ["missing: Medium Laser (Center Torso)"],
+    "archer-arc-4m": ["missing: Medium Laser (Center Torso)"],
+    "archer-arc-4m-ismail": [
+      "missing: Medium Pulse Laser (Center Torso)",
+      "missing: SRM 4 (Left Torso)",
+      "missing: SRM 4 (Left Torso)",
+      "missing: SRM 4 (Left Torso)",
+      "missing: SRM 4 (Right Torso)"
+    ],
+    "archer-arc-4m2": ["missing: ER Medium Laser (Center Torso)"],
+    "archer-arc-5s": [
+      "missing: Medium Pulse Laser (Center Torso)",
+      "missing: Streak SRM 2 (Left Arm)",
+      "missing: Streak SRM 2 (Right Arm)"
+    ],
+    "archer-arc-6s": ["missing: Medium Laser (Center Torso)"],
+    "archer-arc-6w": [
+      "missing: Rocket Launcher 10 (Center Torso)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Rocket Launcher 20 (Left Torso)",
+      "missing: Rocket Launcher 20 (Left Torso)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Rocket Launcher 20 (Right Torso)",
+      "missing: Rocket Launcher 20 (Right Torso)"
+    ],
+    "archer-arc-7c": ["missing: ER Medium Laser (Clan) (Center Torso)"],
+    "archer-c": ["missing: ER Medium Laser (Clan) (Center Torso)"],
+    "archer-wolf": ["missing: Small Pulse Laser (Clan) (Center Torso)"]
+  },
+  "arctic-fox-af1c": {
+    "arctic-fox-af1": ["missing: SRM 4 (Left Torso)"],
+    "arctic-fox-af1a": [
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Small Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "arctic-fox-af1e": [
+      "missing: Light PPC (Left Arm)",
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: Light PPC (Right Arm)"
+    ],
+    "arctic-fox-af1f": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Left Torso)"
+    ]
+  },
+  "ares-ars-v1b-hades": {
+    "ares-ars-v1-zeus": [
+      "blocked: ER Small Laser (Clan) (Center Torso)",
+      "collision: LRM 5 + SRM 2 (Left Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Small Laser (Clan) (Left Torso)",
+      "blocked: Streak SRM 6 (Clan) (Right Arm)",
+      "missing: Streak SRM 6 (Clan) (Right Arm)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Medium Laser (Clan) (Right Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Small Laser (Clan) (Right Torso)"
+    ],
+    "ares-ars-v1a-hera": [
+      "blocked: ER Small Laser (Clan) (Center Torso)",
+      "missing: ER Medium Pulse Laser (Clan) (Left Arm)",
+      "collision: LRM 5 + SRM 2 (Left Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Small Laser (Clan) (Left Torso)",
+      "blocked: Improved Heavy Gauss Rifle (Right Arm)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Medium Laser (Clan) (Right Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Small Laser (Clan) (Right Torso)"
+    ],
+    "ares-ars-v1b-hades": [
+      "blocked: ER Small Laser (Clan) (Center Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso + Center Torso)",
+      "collision: LRM 5 + SRM 2 (Left Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + ER Small Laser (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Small Laser (Clan) (Left Torso)",
+      "blocked: LRM 5 (Left Torso)",
+      "blocked: SRM 2 (Left Torso)",
+      "blocked: TSEMP Cannon (Right Arm)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso + Center Torso)",
+      "collision: LRM 5 + SRM 2 (Right Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + ER Small Laser (Clan) (Right Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Medium Laser (Clan) (Right Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Small Laser (Clan) (Right Torso)",
+      "blocked: LRM 5 (Right Torso)",
+      "blocked: SRM 2 (Right Torso)"
+    ],
+    "ares-ars-v1c-aphrodite": [
+      "blocked: ER Small Laser (Clan) (Center Torso)",
+      "collision: LRM 5 + SRM 2 (Left Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Small Laser (Clan) (Left Torso)",
+      "missing: Streak LRM 5 (Right Arm)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Medium Laser (Clan) (Right Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Small Laser (Clan) (Right Torso)"
+    ],
+    "ares-ars-v1d-hephaestus": [
+      "blocked: ER Small Laser (Clan) (Center Torso)",
+      "collision: LRM 5 + SRM 2 (Left Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Small Laser (Clan) (Left Torso)",
+      "blocked: Large Pulse Laser (Clan) (Right Arm)",
+      "missing: Light PPC (Right Arm)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Medium Laser (Clan) (Right Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Small Laser (Clan) (Right Torso)"
+    ],
+    "ares-ars-v1e-apollo": [
+      "blocked: ER Small Laser (Clan) (Center Torso)",
+      "collision: LRM 5 + SRM 2 (Left Torso + Center Torso)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Left Torso)",
+      "blocked: ER Small Laser (Clan) (Left Torso)",
+      "blocked: Improved Heavy Gauss Rifle (Right Arm)",
+      "collision: ER Medium Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Medium Laser (Clan) (Right Torso)",
+      "collision: ER Small Laser (Clan) + SRM 2 (Right Torso)",
+      "blocked: ER Small Laser (Clan) (Right Torso)"
+    ]
+  },
+  "argus-ags-5d": {
+    "argus-ags-4d": ["missing: Machine Gun (Right Arm)"]
+  },
+  "argus-ags-6f": {
+    "argus-ags-4d": ["missing: Machine Gun (Right Arm)"],
+    "argus-ags-5d": ["missing: Streak SRM 6 (Left Arm)"]
+  },
+  "assassin-asn-22": {
+    "assassin-asn-30-alice": ["missing: ER Medium Laser (Right Arm)"],
+    "assassin-asn-99": ["withheld: Sword (Left Arm)"],
+    "assassin-servitor": ["withheld: Vibroblade (Small) (Left Arm)"]
+  },
+  "atlas-r3": {
+    "atlas-as7-00-jurn": ["missing: Snub-Nose PPC (Right Torso)"],
+    "atlas-as7-a": [
+      "missing: LRM 10 (Left Torso)",
+      "missing: AC/5 (Right Torso)",
+      "missing: SRM 6 (Right Torso)"
+    ],
+    "atlas-as7-c": ["missing: Anti-Missile System (Left Arm)"],
+    "atlas-as7-cm": ["missing: Medium Pulse Laser (Center Torso)"],
+    "atlas-as7-d": ["missing: Medium Laser (Center Torso)"],
+    "atlas-as7-d-danielle": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ],
+    "atlas-as7-d-ian": ["missing: ER Large Laser (Right Torso)"],
+    "atlas-as7-dr": ["missing: Medium Laser (Center Torso)"],
+    "atlas-as7-h": [
+      "missing: Large Laser (Left Torso)",
+      "withheld: Hatchet (Right Arm)"
+    ],
+    "atlas-as7-k": [
+      "missing: Medium Pulse Laser (Center Torso)",
+      "missing: Anti-Missile System (Left Arm)"
+    ],
+    "atlas-as7-k-dc": ["missing: Anti-Missile System (Left Arm)"],
+    "atlas-as7-k2-jedra": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: SRM 4 (Right Torso)"
+    ],
+    "atlas-as7-k3": ["missing: Streak SRM 4 (Right Torso)"],
+    "atlas-as7-s": [
+      "missing: Medium Laser (Center Torso)",
+      "missing: Streak SRM 2 (Left Torso)"
+    ],
+    "atlas-as7-s-hanssen": ["missing: Medium Laser (Center Torso)"],
+    "atlas-as7-s3": [
+      "missing: Anti-Missile System (Left Arm)",
+      "missing: Small Laser (Left Arm)",
+      "missing: Small Laser (Right Arm)"
+    ],
+    "atlas-as7-s3-dc": ["missing: Anti-Missile System (Left Arm)"],
+    "atlas-as8-d": [
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Right Torso)"
+    ],
+    "atlas-as8-k": ["missing: ER Medium Laser (Center Torso)"],
+    "atlas-c": ["missing: Medium Laser (Center Torso)"],
+    "atlas-c-2": [
+      "missing: Medium Pulse Laser (Clan) (Left Torso)",
+      "missing: Medium Pulse Laser (Clan) (Left Torso)"
+    ]
+  },
+  "avatar-av1-oj": {
+    "avatar-av1-o": [
+      "collision: Medium Laser + Medium Laser (Center Torso)",
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: Machine Gun (Right Torso)"
+    ],
+    "avatar-av1-oa": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-ob": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-oblo": [
+      "collision: Medium Laser + Medium Laser (Center Torso)"
+    ],
+    "avatar-av1-oc": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-od": [
+      "collision: Medium Laser + Medium Laser (Center Torso)",
+      "missing: ER Medium Laser (Left Arm)"
+    ],
+    "avatar-av1-oe": [
+      "collision: Medium Laser + Medium Laser (Center Torso)",
+      "missing: ER Medium Laser (Left Arm)"
+    ],
+    "avatar-av1-of": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-og": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-oh": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-oi": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-oj": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-or": ["collision: Medium Laser + Medium Laser (Center Torso)"],
+    "avatar-av1-ou": [
+      "collision: Medium Laser + Medium Laser (Center Torso)",
+      "missing: SRT 4 (Left Arm)",
+      "missing: SRT 4 (Right Arm)"
+    ]
+  },
+  "balius-u": {
+    "balius-a": [
+      "missing: ER Medium Laser (Clan) (Center Torso)",
+      "collision: ER Medium Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "collision: lt-front-2 + ER Large Laser (Clan) (Left Torso)"
+    ],
+    "balius-b": [
+      "collision: Small Heavy Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "collision: Small Heavy Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "missing: Small Heavy Laser (Clan) (Left Torso)",
+      "missing: Small Heavy Laser (Clan) (Left Torso)",
+      "missing: Small Heavy Laser (Clan) (Right Torso)",
+      "missing: Small Heavy Laser (Clan) (Right Torso)",
+      "missing: Small Heavy Laser (Clan) (Right Torso)"
+    ],
+    "balius-c": [
+      "missing: Medium Pulse Laser (Clan) (Center Torso)",
+      "collision: ATM 9 + ER Medium Laser (Clan) (Left Torso)"
+    ],
+    "balius-d": [
+      "missing: Medium Pulse Laser (Clan) (Center Torso)",
+      "collision: lt-front + ER PPC (Clan) (Left Torso)",
+      "collision: lt-front-2 + ER PPC (Clan) (Left Torso)",
+      "missing: ER Medium Laser (Clan) (Right Torso)",
+      "missing: ER Medium Laser (Clan) (Right Torso)"
+    ],
+    "balius-prime": [
+      "missing: Medium Pulse Laser (Clan) (Center Torso)",
+      "collision: Medium Pulse Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "collision: lt-front-2 + ER Large Laser (Clan) (Left Torso)"
+    ],
+    "balius-u": [
+      "collision: SRT 6 + ER Large Laser (Clan) (Left Torso)",
+      "collision: SRT 6 + ER Large Laser (Clan) (Left Torso)"
+    ]
+  },
+  "bandersnatch-bndr-01ar": {
+    "bandersnatch-bndr-01a": [
+      "missing: Medium Laser (Center Torso)",
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Right Arm)"
+    ],
+    "bandersnatch-bndr-01ar": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Right Arm)"
+    ],
+    "bandersnatch-bndr-01b": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Right Arm)"
+    ]
+  },
+  "barghest-bgs-4x": {
+    "barghest-bgs-1t": [
+      "collision: ER Large Laser + ER Large Laser (Left Torso)"
+    ],
+    "barghest-bgs-4t": [
+      "collision: ER Large Laser + ER Medium Laser (Left Torso)"
+    ],
+    "barghest-bgs-4x": ["collision: Light PPC + Light PPC (Left Torso)"],
+    "barghest-bgs-7s": [
+      "missing: MML 7 (Left Torso)",
+      "collision: Medium Variable Speed Pulse Laser + Light PPC (Left Torso)",
+      "missing: Light PPC (Right Torso)"
+    ]
+  },
+  "beowulf-beo-12": {
+    "beowulf-beo-14": ["missing: Small Laser (Left Torso)"],
+    "beowulf-beo-x-7a": ["missing: ER Medium Laser (Right Arm)"]
+  },
+  "bishamon-bsn-5kc": {
+    "bishamon-bsn-3k": ["missing: MRM 20 (Right Torso)"],
+    "bishamon-bsn-4k": ["missing: MRM 10 (Right Torso)"]
+  },
+  "black-hawk-ku-bhku-oa": {
+    "black-hawk-ku-bhku-o": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "black-hawk-ku-bhku-o-albert": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "black-hawk-ku-bhku-oe": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "black-hawk-ku-bhku-of": ["missing: Light PPC (Right Arm)"],
+    "black-hawk-ku-bhku-og": [
+      "missing: Medium X-Pulse Laser (Left Arm)",
+      "missing: Medium X-Pulse Laser (Left Arm)"
+    ],
+    "black-hawk-ku-bhku-or": [
+      "missing: Streak SRM 6 (Clan) (Left Arm)",
+      "missing: ER Large Laser (Clan) (Right Arm)"
+    ],
+    "black-hawk-ku-bhku-ou": [
+      "withheld: Hatchet (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "black-hawk-ku-bhku-ox": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ]
+  },
+  "blackjack-bj2-oa": {
+    "blackjack-bj2-o": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Machine Gun (Right Torso)"
+    ],
+    "blackjack-bj2-od": [
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Laser (Left Torso)",
+      "missing: Medium Laser (Left Torso)",
+      "missing: Large Laser (Right Arm)"
+    ],
+    "blackjack-bj2-oe": ["missing: ER Large Laser (Left Arm)"],
+    "blackjack-bj2-or": [
+      "missing: Medium Pulse Laser (Clan) (Right Arm)",
+      "missing: Medium Pulse Laser (Clan) (Right Arm)",
+      "missing: Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "blackjack-bj2-ou": [
+      "missing: LRT 5 (Left Arm)",
+      "missing: LRT 5 (Left Arm)",
+      "missing: ER Small Laser (Right Arm)",
+      "missing: LRT 5 (Right Arm)",
+      "missing: LRT 5 (Right Arm)"
+    ],
+    "blackjack-bj2-ox": [
+      "missing: Light PPC (Left Arm)",
+      "missing: Light PPC (Right Arm)"
+    ]
+  },
+  "blood-kite-2": {
+    "blood-kite-unknown": [
+      "missing: SRM 4 (Clan) (Right Arm)",
+      "missing: SRM 4 (Clan) (Right Torso)"
+    ]
+  },
+  "blue-flame-blf-40": {
+    "blue-flame-blf-21": [
+      "missing: Streak SRM 2 (Left Torso)",
+      "missing: Streak SRM 2 (Right Torso)"
+    ]
+  },
+  "boreas-d": {
+    "boreas-c": ["missing: ER Medium Laser (Clan) (Left Torso)"]
+  },
+  "bruin-standard": {
+    "bruin-2": [
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)"
+    ]
+  },
+  "buccaneer-bcn-5w": {
+    "buccaneer-bcn-3r": [
+      "missing: Medium Laser (Center Torso)",
+      "missing: Medium Pulse Laser (Left Torso)"
+    ],
+    "buccaneer-bcn-5w": [
+      "collision: Heavy Machine Gun + Heavy Machine Gun (Right Torso)",
+      "collision: Heavy Machine Gun + Heavy Machine Gun (Right Torso)"
+    ],
+    "buccaneer-bcn-6px-pan": [
+      "missing: Medium Re-engineered Laser (Left Arm)",
+      "withheld: Vibroblade (Small) (Right Arm)"
+    ]
+  },
+  "catapult-cplt-c1": {
+    "catapult-cplt-h2": [
+      "missing: PPC (Left Arm)",
+      "missing: Rocket Launcher 20 (Right Arm)",
+      "missing: Rocket Launcher 20 (Right Arm)"
+    ]
+  },
+  "catapult-cplt-c3": {
+    "catapult-cplt-c3": ["missing: Medium Laser (Right Torso)"],
+    "catapult-cplt-c5": ["missing: ER Medium Laser (Right Torso)"]
+  },
+  "catapult-cplt-k3": {
+    "catapult-cplt-k2-kasigi": [
+      "missing: ER PPC (Left Arm)",
+      "missing: ER PPC (Right Arm)"
+    ],
+    "catapult-cplt-k3": [
+      "missing: ER PPC (Left Arm)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: ER PPC (Right Arm)",
+      "missing: Machine Gun (Right Torso)"
+    ]
+  },
+  "catapult-ii-cplt-l7l": {
+    "catapult-ii-cplt-l7": ["missing: ER Medium Laser (Center Torso)"]
+  },
+  "celerity-clr-02-x-d": {
+    "celerity-clr-03-oa": ["missing: SRM 6 (I-OS) (Head)"],
+    "celerity-clr-03-od": ["missing: ER Flamer (Head)"],
+    "celerity-clr-03omm-rajah": [
+      "withheld: Spikes (Left Torso)",
+      "withheld: Spikes (Right Torso)"
+    ],
+    "celerity-clr-05-x": [
+      "withheld: Spikes (Left Torso)",
+      "withheld: Spikes (Right Torso)"
+    ]
+  },
+  "celerity-clr-03-oc": {
+    "celerity-clr-03-oa": ["missing: SRM 6 (I-OS) (Head)"],
+    "celerity-clr-03-od": ["missing: ER Flamer (Head)"],
+    "celerity-clr-03omm-rajah": [
+      "withheld: Spikes (Left Torso)",
+      "withheld: Spikes (Right Torso)"
+    ]
+  },
+  "centurion-cn11-oe": {
+    "centurion-cn9-al": ["missing: Small Laser (Right Arm)"],
+    "centurion-cn9-ar": ["missing: Light PPC (Right Arm)"],
+    "centurion-cn9-h": [
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)"
+    ],
+    "centurion-cn9-h2-militiamech": [
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)"
+    ],
+    "centurion-cn9-h2h-militiamech": [
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)"
+    ],
+    "centurion-cn9-h3-militiamech": [
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)"
+    ],
+    "centurion-cn9-ylw-yen-lo-wang": ["withheld: Hatchet (Left Arm)"],
+    "centurion-cn9-ylw2-yen-lo-wang": [
+      "withheld: Hatchet (Left Arm)",
+      "missing: Medium Pulse Laser (Left Arm)"
+    ],
+    "centurion-cn9-ylw3-yen-lo-wang": ["withheld: Hatchet (Left Arm)"]
+  },
+  "clint-clnt-2-3t": {
+    "clint-clnt-2-4t": ["missing: AC/2 (Right Arm)"],
+    "clint-clnt-5u": ["missing: ER Medium Laser (Left Torso)"],
+    "clint-clnt-6s": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Large Laser (Right Arm)"
+    ]
+  },
+  "cossack-standing": {
+    "cossack-c-1fc": ["blocked: Rocket Launcher 10 (Left Torso)"]
+  },
+  "crimson-hawk-3": {
+    "crimson-hawk-2": [
+      "collision: Large Heavy Laser (Clan) + printed-hand (Right Arm)"
+    ],
+    "crimson-hawk-3": [
+      "collision: ER Medium Laser (Clan) + printed-hand (Right Arm)"
+    ],
+    "crimson-hawk-4": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "collision: Heavy Flamer + printed-hand (Right Arm)"
+    ],
+    "crimson-hawk-unknown": [
+      "collision: ER Large Laser (Clan) + printed-hand (Right Arm)"
+    ]
+  },
+  "dart-drt-6t": {
+    "dart-drt-3s": ["missing: Small Pulse Laser (Center Torso)"],
+    "dart-drt-4s": ["missing: Medium Laser (Center Torso)"],
+    "dart-drt-6s": ["missing: Medium Laser (Center Torso)"]
+  },
+  "defiance-dfn-3c": {
+    "defiance-dfn-3c": [
+      "missing: Medium Pulse Laser (Left Torso)",
+      "missing: Small Laser (Left Torso)",
+      "missing: Small Laser (Left Torso)"
+    ],
+    "defiance-dfn-3s": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Left Torso)"
+    ],
+    "defiance-dfn-3t": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Left Torso)"
+    ]
+  },
+  "dervish-dv-6m": {
+    "dervish-dv-8d2-lightbringer": [
+      "withheld: Spikes (Head)",
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "dervish-dv-9d": [
+      "missing: MML 5 (Left Torso)",
+      "missing: MML 5 (Right Torso)"
+    ]
+  },
+  "deva-c-dva-ob-infernus": {
+    "deva-c-dva-oa-dominus": [
+      "missing: ER Small Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "deva-c-dva-ob-infernus": ["missing: Medium Pulse Laser (Head)"],
+    "deva-c-dva-oc-comminus": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)"
+    ],
+    "deva-c-dva-od-luminos": [
+      "missing: ER Small Laser (Center Torso)",
+      "missing: Medium Pulse Laser (Head)",
+      "missing: ER Medium Laser (Left Arm)"
+    ],
+    "deva-c-dva-oe-eminus": [
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "deva-c-dva-ou-exanimus": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: LRT 15 (Right Arm)"
+    ]
+  },
+  "dig-lord-standard": {
+    "dig-lord-rcl-4-miningmech": [
+      "withheld: Mining Drill (Left Arm)",
+      "missing: Fluid Gun (Left Torso)",
+      "withheld: Rock Cutter (Right Arm)",
+      "missing: Fluid Gun (Right Torso)"
+    ],
+    "dig-lord-rcl-4m-b-miningmech-mod": [
+      "withheld: Mining Drill (Left Arm)",
+      "missing: Heavy Machine Gun (Left Torso)",
+      "missing: Heavy Machine Gun (Right Torso)",
+      "missing: Heavy Machine Gun (Right Torso)",
+      "missing: SRM 4 (Right Torso)"
+    ],
+    "dig-lord-rcl-4m-miningmech-mod": [
+      "withheld: Mining Drill (Left Arm)",
+      "withheld: Rock Cutter (Right Arm)"
+    ],
+    "dig-lord-rcl-z1-armed-miningmech": [
+      "withheld: Vibroblade (Medium) (Right Arm)"
+    ]
+  },
+  "duan-gung-short-bow": {
+    "duan-gung-vaughn": ["missing: LRM 5 (Center Torso)"]
+  },
+  "excalibur-standard": {
+    "excalibur-exc-b1": ["collision: Gauss Rifle + printed-blade (Right Arm)"],
+    "excalibur-exc-b2": ["collision: Gauss Rifle + printed-blade (Right Arm)"],
+    "excalibur-exc-b2-risc": [
+      "missing: Laser Anti-Missile System (Clan) (Center Torso)",
+      "collision: Gauss Rifle + printed-blade (Right Arm)"
+    ],
+    "excalibur-exc-b2b": ["collision: Gauss Rifle + printed-blade (Right Arm)"],
+    "excalibur-exc-b2b-ec": [
+      "collision: Improved Gauss Rifle + printed-blade (Right Arm)"
+    ],
+    "excalibur-exc-c1": ["collision: Gauss Rifle + printed-blade (Right Arm)"],
+    "excalibur-exc-c1-cernunnos": [
+      "missing: Medium Laser (Left Arm)",
+      "collision: ER PPC + printed-blade (Right Arm)"
+    ],
+    "excalibur-exc-cs": [
+      "collision: ER PPC + printed-blade (Right Arm)",
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "excalibur-exc-d1": [
+      "missing: ER Medium Laser (Left Arm)",
+      "collision: Rotary AC/5 + printed-blade (Right Arm)"
+    ]
+  },
+  "exhumer-exr-2x": {
+    "exhumer-exr-3p": ["missing: ER Small Laser (Center Torso)"]
+  },
+  "eyrie-standard": {
+    "eyrie-unknown": [
+      "withheld: Talons (Left Leg)",
+      "missing: Micro Pulse Laser (Clan) (Left Torso)",
+      "missing: Micro Pulse Laser (Clan) (Left Torso)",
+      "missing: Micro Pulse Laser (Clan) (Right Torso)",
+      "missing: Micro Pulse Laser (Clan) (Right Torso)"
+    ]
+  },
+  "falconer-flc-8r": {
+    "falconer-flc-10r": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "falconer-flc-11r": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "falconer-flc-12x": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "falconer-flc-8r": [
+      "missing: Medium Laser (Left Torso)",
+      "missing: Medium Laser (Right Torso)"
+    ],
+    "falconer-flc-9r": [
+      "missing: Medium Laser (Left Torso)",
+      "missing: Medium Laser (Right Torso)"
+    ]
+  },
+  "fire-falcon-prime": {
+    "fire-falcon-c": [
+      "missing: ER Small Laser (Clan) (Left Arm)",
+      "missing: Small Pulse Laser (Clan) (Left Arm)"
+    ],
+    "fire-falcon-d": ["collision: SRM 4 (Clan) + SRM 4 (Clan) (Left Torso)"],
+    "fire-falcon-e": [
+      "collision: ATM 12 + lt-front-2 (Left Torso)",
+      "blocked: ATM 12 (Left Torso)"
+    ],
+    "fire-falcon-f": [
+      "missing: ER Micro Laser (Clan) (Left Arm)",
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun Array (Left Torso)",
+      "collision: ER Small Laser (Clan) + ER Micro Laser (Clan) (Right Arm)",
+      "missing: Machine Gun (Clan) (Right Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)",
+      "missing: Machine Gun Array (Right Torso)"
+    ],
+    "fire-falcon-h": [
+      "missing: Small Heavy Laser (Clan) (Center Torso)",
+      "missing: Medium Pulse Laser (Clan) (Left Arm)",
+      "collision: Medium Heavy Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "fire-falcon-i": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "fire-falcon-l": [
+      "collision: ER Small Laser (Clan) + ER Small Laser (Clan) (Right Arm)",
+      "collision: ER Small Laser (Clan) + ER Small Laser (Clan) (Right Arm)"
+    ],
+    "fire-falcon-prime": [
+      "collision: Streak SRM 4 (Clan) + Streak SRM 4 (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "collision: ER Small Laser (Clan) + ER Small Laser (Clan) (Right Arm)"
+    ],
+    "fire-falcon-r": [
+      "missing: Micro Pulse Laser (Clan) (Left Arm)",
+      "collision: ATM 3 + ATM 3 (Left Torso)",
+      "blocked: ATM 3 (Left Torso)",
+      "collision: Medium Re-engineered Laser + Small Re-engineered Laser (Right Arm)"
+    ],
+    "fire-falcon-t": [
+      "collision: Streak SRM 4 (Clan) + SRM 4 (I-OS) (Left Torso)",
+      "collision: Improved Heavy Medium Laser (Clan) + Improved Heavy Medium Laser (Clan) (Right Arm)",
+      "collision: Improved Heavy Small Laser (Clan) + Improved Heavy Small Laser (Clan) (Right Arm)"
+    ]
+  },
+  "fire-scorpion-3": {
+    "fire-scorpion-2": [
+      "missing: LRM 10 (Clan) (Right Torso)",
+      "missing: LRM 10 (Clan) (Right Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)"
+    ],
+    "fire-scorpion-3": [
+      "collision: AP Gauss Rifle + AP Gauss Rifle (Right Torso)",
+      "collision: AP Gauss Rifle + AP Gauss Rifle (Right Torso)",
+      "collision: AP Gauss Rifle + AP Gauss Rifle (Right Torso)",
+      "collision: AP Gauss Rifle + AP Gauss Rifle (Right Torso)",
+      "collision: AP Gauss Rifle + AP Gauss Rifle (Right Torso)",
+      "collision: AP Gauss Rifle + AP Gauss Rifle (Right Torso)"
+    ]
+  },
+  "firestarter-fs9-or": {
+    "firestarter-fs9-o": [
+      "missing: Flamer (Right Arm)",
+      "missing: Flamer (Right Arm)"
+    ],
+    "firestarter-fs9-ob": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "missing: Small Laser (Right Arm)"
+    ],
+    "firestarter-fs9-od": [
+      "blocked: ER PPC (Left Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ],
+    "firestarter-fs9-of": [
+      "collision: ER Large Laser + ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "firestarter-fs9-og": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)"
+    ],
+    "firestarter-fs9-oh": [
+      "missing: Machine Gun (Left Arm)",
+      "missing: Machine Gun (Left Arm)",
+      "collision: Medium Pulse Laser + Small Pulse Laser (Left Arm)",
+      "missing: Small Pulse Laser (Right Arm)"
+    ],
+    "firestarter-fs9-or": [
+      "collision: ER Large Laser (Clan) + ER Large Laser (Clan) (Left Arm)"
+    ],
+    "firestarter-fs9-ou": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "withheld: Sword (Right Arm)"
+    ]
+  },
+  "gallant-glt-10-0": {
+    "gallant-glt-8-0": [
+      "missing: Medium X-Pulse Laser (Left Torso)",
+      "missing: Thunderbolt 10 (Right Arm)"
+    ]
+  },
+  "gallowglas-wd": {
+    "gallowglas-gal-1gls": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
+    ],
+    "gallowglas-gal-2glsa": ["missing: Light PPC (Right Arm)"],
+    "gallowglas-wd": [
+      "collision: Small Pulse Laser (Clan) + Small Pulse Laser (Clan) (Left Arm)"
+    ]
+  },
+  "gauntlet-gtl-1oa": {
+    "gauntlet-gtl-1ob": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ],
+    "gauntlet-gtl-1oc": ["missing: Light AC/5 (Right Arm)"]
+  },
+  "grigori-c-grg-oa-dominus": {
+    "grigori-c-grg-o-invictus": [
+      "collision: LRM 15 + Streak SRM 4 (Left Torso)",
+      "blocked: Streak SRM 4 (Left Torso)"
+    ],
+    "grigori-c-grg-oa-dominus": [
+      "collision: Medium Pulse Laser + ER Medium Laser (Left Torso)",
+      "collision: Medium Pulse Laser + ER Medium Laser (Right Torso)"
+    ],
+    "grigori-c-grg-oc-comminus": [
+      "missing: MRM 10 (Left Arm)",
+      "missing: MRM 10 (Left Arm)",
+      "missing: Streak SRM 6 (Right Arm)"
+    ],
+    "grigori-c-grg-od-luminos": ["missing: ER Small Laser (Left Arm)"],
+    "grigori-c-grg-oe-eminus": [
+      "missing: ER Small Laser (Head)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Right Torso)"
+    ],
+    "grigori-c-grg-os-caelestis": ["missing: Medium X-Pulse Laser (Head)"],
+    "grigori-c-grg-ou-exanimus": [
+      "missing: ER Small Laser (Left Arm)",
+      "collision: ER PPC + ER Medium Laser (Right Torso)"
+    ]
+  },
+  "hatamoto-chi-htm-26t": {
+    "hatamoto-chi-htm-28t": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "hatamoto-chi-htm-28t-shin": [
+      "missing: Medium Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Left Torso)"
+    ],
+    "hatamoto-chi-htm-28tr": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ]
+  },
+  "hatamoto-godai-htm-30z": {
+    "hatamoto-godai-htm-30z": [
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)"
+    ]
+  },
+  "hatamoto-hi-htm-27u": {
+    "hatamoto-hi-htm-27u": [
+      "blocked: Medium Pulse Laser (Left Torso)",
+      "blocked: Medium Pulse Laser (Right Torso)"
+    ],
+    "hatamoto-hi-htm-c": [
+      "blocked: Medium Pulse Laser (Left Torso)",
+      "blocked: Medium Pulse Laser (Right Torso)"
+    ],
+    "hatamoto-hi-htm-cm": ["blocked: Medium Pulse Laser (Left Torso)"]
+  },
+  "hatamoto-kaeru-htm-35k": {
+    "hatamoto-kaeru-htm-35k": [
+      "collision: LRM 15 + Medium Laser (Left Torso)",
+      "collision: LRM 15 + Medium Laser (Right Torso)"
+    ],
+    "hatamoto-kaeru-htm-35x": [
+      "collision: LRT 15 + Medium Laser (Left Torso)",
+      "collision: LRT 15 + Medium Laser (Right Torso)"
+    ]
+  },
+  "hauptmann-ha1-of": {
+    "hauptmann-ha1-o": [
+      "collision: ER Large Laser + Medium Pulse Laser (Left Arm)",
+      "blocked: ER Large Laser (Left Arm)",
+      "blocked: Medium Pulse Laser (Left Arm)",
+      "missing: Streak SRM 2 (Left Torso)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "hauptmann-ha1-oa": [
+      "blocked: ER Medium Laser (Left Arm)",
+      "blocked: ER Medium Laser (Left Arm)",
+      "missing: SRM 6 (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: SRM 6 (Right Arm)"
+    ],
+    "hauptmann-ha1-ob": [
+      "collision: ER PPC + Medium Pulse Laser (Left Arm)",
+      "blocked: ER PPC (Left Arm)",
+      "blocked: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "hauptmann-ha1-oc": [
+      "blocked: Medium Pulse Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "hauptmann-ha1-od": [
+      "blocked: Heavy PPC (Left Arm)",
+      "missing: Rocket Launcher 10 (Right Arm)"
+    ],
+    "hauptmann-ha1-oe": ["missing: MML 5 (Right Torso)"],
+    "hauptmann-ha1-of": [
+      "collision: Medium X-Pulse Laser + Medium X-Pulse Laser (Left Arm)",
+      "blocked: Medium X-Pulse Laser (Left Arm)",
+      "blocked: Medium X-Pulse Laser (Left Arm)"
+    ],
+    "hauptmann-ha1-ot": ["blocked: TSEMP Cannon (Left Arm)"]
+  },
+  "hellstar-standard": {
+    "hellstar-3": ["missing: Medium Pulse Laser (Clan) (Center Torso)"]
+  },
+  "hermes-ii-her-4k": {
+    "hermes-ii-her-2m-mercury": [
+      "missing: Machine Gun (Right Torso)",
+      "missing: Machine Gun (Right Torso)",
+      "missing: Medium Laser (Right Torso)"
+    ],
+    "hermes-ii-her-5c": [
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ]
+  },
+  "hitotsume-kozo-hkz-1f": {
+    "hitotsume-kozo-hkz-1f": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
+    ],
+    "hitotsume-kozo-hkz-1fm-mulan": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Arm)",
+      "withheld: Vibroblade (Large) (Right Arm)"
+    ],
+    "hitotsume-kozo-hkz-1p": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
+    ]
+  },
+  "initiate-ini-04": {
+    "initiate-ini-02": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "missing: Anti-Missile System (Left Torso)",
+      "collision: ER Small Laser + ER Small Laser (Right Arm)",
+      "collision: ER Small Laser + ER Small Laser (Right Arm)",
+      "collision: ER Small Laser + ER Small Laser (Right Arm)"
+    ],
+    "initiate-ini-04": [
+      "collision: Light PPC + Light PPC (Left Arm)",
+      "collision: Small Pulse Laser + Small Pulse Laser (Right Arm)",
+      "collision: Small Pulse Laser + Small Pulse Laser (Right Arm)",
+      "collision: Small Pulse Laser + Small Pulse Laser (Right Arm)"
+    ]
+  },
+  "jagermech-rangefinder": {
+    "jagermech-jm6-a": [
+      "collision: LRM 15 + AC/2 (Left Arm)",
+      "collision: LRM 15 + AC/2 (Right Arm)"
+    ],
+    "jagermech-jm6-b": [
+      "collision: LRM 15 + Large Laser (Left Arm)",
+      "collision: LRM 15 + Large Laser (Right Arm)"
+    ],
+    "jagermech-jm6-dda": ["missing: Medium Laser (Center Torso)"],
+    "jagermech-jm6-dg": ["missing: Medium Laser (Center Torso)"],
+    "jagermech-jm6-dgr": ["missing: ER Medium Laser (Center Torso)"],
+    "jagermech-jm6-h": [
+      "missing: Rocket Launcher 15 (Left Torso)",
+      "missing: Rocket Launcher 15 (Left Torso)",
+      "missing: Rocket Launcher 15 (Right Torso)",
+      "missing: Rocket Launcher 15 (Right Torso)"
+    ]
+  },
+  "jaguar-2": {
+    "jaguar-2": [
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Left Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Left Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)",
+      "collision: Machine Gun (Clan) + Machine Gun (Clan) (Right Torso)"
+    ]
+  },
+  "jenner-jr7-f": {
+    "jenner-jr10-x": ["missing: Medium Laser (Head)"],
+    "jenner-jr7-d-webster": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ],
+    "jenner-jr7-k-samuli": ["missing: LRM 15 (Right Arm)"]
+  },
+  "juggernaut-build-1": {
+    "juggernaut-jg-r9t1": [
+      "collision: Large Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "blocked: Large Pulse Laser (Left Arm)",
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "blocked: Medium Pulse Laser (Left Arm)",
+      "blocked: Medium Pulse Laser (Left Arm)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Left Torso)",
+      "collision: Small Pulse Laser + Small Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Right Arm)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "twist: Machine Gun (Right Torso)",
+      "twist: Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Machine Gun (Right Torso)",
+      "collision: Small Pulse Laser + Small Pulse Laser (Right Torso)"
+    ],
+    "juggernaut-jg-r9t2": [
+      "blocked: Large X-Pulse Laser (Left Arm)",
+      "blocked: Medium X-Pulse Laser (Left Arm)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "missing: Medium X-Pulse Laser (Right Arm)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)"
+    ],
+    "juggernaut-jg-r9t3": [
+      "blocked: Large X-Pulse Laser (Left Arm)",
+      "blocked: Medium X-Pulse Laser (Left Arm)",
+      "collision: Magshot + Magshot (Left Torso)",
+      "collision: Magshot + Magshot (Left Torso)",
+      "missing: Medium X-Pulse Laser (Right Arm)",
+      "collision: Magshot + Magshot (Right Torso)",
+      "collision: Magshot + Magshot (Right Torso)"
+    ],
+    "juggernaut-jg-r9tx1-leapin-lil": [
+      "blocked: Large X-Pulse Laser (Left Arm)",
+      "blocked: Medium X-Pulse Laser (Left Arm)",
+      "collision: M-Pod + M-Pod (Left Torso)",
+      "missing: Medium X-Pulse Laser (Right Arm)",
+      "collision: M-Pod + M-Pod (Right Torso)"
+    ]
+  },
+  "jupiter-2": {
+    "jupiter-3": ["missing: ER Medium Laser (Clan) (Center Torso)"],
+    "jupiter-unknown": [
+      "missing: Ultra AC/5 (Clan) (Left Arm)",
+      "missing: Ultra AC/5 (Clan) (Right Arm)"
+    ]
+  },
+  "kheper-khp-7r": {
+    "kheper-khp-7r": ["blocked: ER Medium Laser (Left Torso)"]
+  },
+  "lao-hu-lhu-3b": {
+    "lao-hu-lhu-3c": [
+      "missing: LRM 5 (Left Torso)",
+      "missing: LRM 5 (Left Torso)"
+    ],
+    "lao-hu-lhu-4e": [
+      "blocked: Heavy PPC (Left Arm)",
+      "missing: Rocket Launcher 10 (Left Torso)",
+      "missing: Rocket Launcher 10 (Left Torso)"
+    ]
+  },
+  "lightray-lgh-4y": {
+    "lightray-lgh-4w": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "lightray-lgh-4y": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "lightray-lgh-5w": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "lightray-lgh-7w": ["collision: MML 3 + MML 3 (Left Torso)"]
+  },
+  "locust-primitive": {
+    "locust-lct-1e": [
+      "missing: Small Laser (Left Arm)",
+      "missing: Small Laser (Right Arm)"
+    ],
+    "locust-lct-1e2": [
+      "missing: Small Laser (Left Arm)",
+      "missing: Small Laser (Right Arm)"
+    ],
+    "locust-lct-1v2": [
+      "missing: Rocket Launcher 10 (Left Arm)",
+      "missing: Rocket Launcher 10 (Right Arm)"
+    ],
+    "locust-lct-1vb": [
+      "missing: Small Pulse Laser (Left Arm)",
+      "missing: Small Pulse Laser (Right Arm)"
+    ],
+    "locust-lct-3m": [
+      "missing: Anti-Missile System (Left Arm)",
+      "missing: Small Laser (Left Arm)",
+      "missing: Small Laser (Right Arm)"
+    ],
+    "locust-lct-3v": ["missing: Medium Laser (Center Torso)"],
+    "locust-lct-5m": [
+      "missing: ER Small Laser (Left Arm)",
+      "missing: ER Small Laser (Right Arm)"
+    ],
+    "locust-lct-5t": [
+      "missing: Light Machine Gun Array (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun Array (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)"
+    ],
+    "locust-lct-5v": ["missing: ER Medium Laser (Center Torso)"]
+  },
+  "lu-wei-bing-standard": {
+    "lu-wei-bing-ln-4b": ["collision: Light PPC + Light PPC (Left Arm)"]
+  },
+  "mad-cat-iii-standard": {
+    "mad-cat-iii-2": [
+      "missing: Micro Pulse Laser (Clan) (Center Torso)",
+      "missing: Micro Pulse Laser (Clan) (Left Torso)",
+      "missing: Micro Pulse Laser (Clan) (Left Torso)",
+      "missing: Micro Pulse Laser (Clan) (Right Torso)",
+      "missing: Micro Pulse Laser (Clan) (Right Torso)"
+    ],
+    "mad-cat-iii-4": [
+      "missing: ER Micro Laser (Clan) (Left Torso)",
+      "missing: ER Micro Laser (Clan) (Right Torso)"
+    ],
+    "mad-cat-iii-dark-age-rs": [
+      "missing: ER Micro Laser (Clan) (Left Torso)",
+      "missing: ER Micro Laser (Clan) (Right Torso)"
+    ],
+    "mad-cat-iii-unknown": [
+      "missing: ER Micro Laser (Clan) (Center Torso)",
+      "missing: ER Micro Laser (Clan) (Left Torso)",
+      "missing: ER Micro Laser (Clan) (Right Torso)"
+    ],
+    "mad-cat-iii-x": [
+      "missing: ER Micro Laser (Clan) (Left Torso)",
+      "missing: ER Micro Laser (Clan) (Right Torso)"
+    ]
+  },
+  "mad-cat-pathfinder": {
+    "mad-cat-a": ["missing: Medium Pulse Laser (Clan) (Left Torso)"],
+    "mad-cat-b": ["missing: Small Pulse Laser (Clan) (Left Arm)"],
+    "mad-cat-bounty-hunter": [
+      "missing: Medium Pulse Laser (Clan) (Left Arm)",
+      "missing: Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-bounty-hunter-2": [
+      "missing: AP Gauss Rifle (Left Torso)",
+      "missing: SRM 4 (Clan) (Left Torso)",
+      "missing: ER Medium Laser (Clan) (Right Arm)",
+      "missing: AP Gauss Rifle (Right Torso)",
+      "missing: ER Small Laser (Clan) (Right Torso)",
+      "missing: Streak SRM 4 (Clan) (Right Torso)"
+    ],
+    "mad-cat-c": ["missing: ER Large Laser (Clan) (Left Arm)"],
+    "mad-cat-f": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: AP Gauss Rifle (Left Torso)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-m": ["missing: Large Pulse Laser (Clan) (Left Torso)"],
+    "mad-cat-n": [
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)"
+    ],
+    "mad-cat-prime": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-pryde": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-s": [
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Medium Pulse Laser (Clan) (Right Arm)",
+      "missing: ER Small Laser (Clan) (Right Torso)",
+      "missing: Machine Gun (Clan) (Right Torso)"
+    ],
+    "mad-cat-t": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-tc": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-u": [
+      "missing: ER Micro Laser (Clan) (Left Arm)",
+      "missing: ER Micro Laser (Clan) (Right Arm)"
+    ],
+    "mad-cat-w": ["missing: ER Medium Laser (Clan) (Left Arm)"],
+    "mad-cat-z": [
+      "missing: ER Medium Pulse Laser (Clan) (Left Arm)",
+      "missing: ER Medium Pulse Laser (Clan) (Right Arm)"
+    ]
+  },
+  "malak-c-mk-ob-infernus": {
+    "malak-c-mk-oa-dominus": [
+      "missing: Light Machine Gun Array (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun Array (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)",
+      "missing: Flamer (Right Torso)"
+    ],
+    "malak-c-mk-oc-comminus": [
+      "missing: ER Small Laser (Right Arm)",
+      "missing: ER Small Laser (Right Arm)",
+      "missing: B-Pod (Right Torso)"
+    ],
+    "malak-c-mk-od-luminos": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "malak-c-mk-os-caelestis": [
+      "missing: ER Small Laser (Left Arm)",
+      "missing: ER Small Laser (Left Arm)"
+    ]
+  },
+  "malice-mal-yz": {
+    "malice-mal-xp": [
+      "missing: LB 5-X AC (Clan) (Left Torso)",
+      "missing: LB 5-X AC (Clan) (Right Torso)"
+    ],
+    "malice-mal-xt": [
+      "missing: LB 5-X AC (Left Torso)",
+      "missing: LB 5-X AC (Right Torso)"
+    ],
+    "malice-mal-xv": [
+      "missing: Light AC/5 (Left Torso)",
+      "missing: Light AC/5 (Right Torso)"
+    ]
+  },
+  "mantis-sa-mn": {
+    "mantis-mts-l": [
+      "missing: Medium Pulse Laser (Left Torso)",
+      "missing: Medium Pulse Laser (Right Torso)"
+    ],
+    "mantis-mts-s": [
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Right Torso)"
+    ],
+    "mantis-mts-t": [
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Right Torso)"
+    ],
+    "mantis-mts-t2": [
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Right Torso)"
+    ],
+    "mantis-mts-t3": [
+      "missing: ER Small Laser (Left Torso)",
+      "missing: ER Small Laser (Right Torso)"
+    ]
+  },
+  "marauder-neutral": {
+    "marauder-bounty-hunter-3015": ["missing: Medium Laser (Right Torso)"],
+    "marauder-mad-3h": [
+      "withheld: Mace (Left Arm)",
+      "missing: Light Blazer (Left Torso)",
+      "missing: Light Blazer (Right Torso)"
+    ],
+    "marauder-mad-sd-douglass": ["missing: SRM 4 (Right Torso)"]
+  },
+  "men-shen-ms1-of": {
+    "men-shen-li": [
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "men-shen-ms1-o": [
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "men-shen-ms1-oa": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)"
+    ],
+    "men-shen-ms1-ob": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "men-shen-ms1-od": ["missing: Medium Pulse Laser (Left Torso)"],
+    "men-shen-ms1-oe": [
+      "missing: Light Machine Gun Array (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun (Left Arm)",
+      "missing: Light Machine Gun Array (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)",
+      "missing: Light Machine Gun (Right Arm)",
+      "missing: Medium Laser (Right Torso)"
+    ],
+    "men-shen-ms1-og": ["missing: Medium X-Pulse Laser (Left Arm)"],
+    "men-shen-ms1-ou": ["missing: ER Medium Laser (Right Torso)"]
+  },
+  "mongoose-ii-mon-266": {
+    "mongoose-ii-mon-266": ["blocked: ER Large Laser (Center Torso)"],
+    "mongoose-ii-mon-267": ["blocked: ER Large Laser (Center Torso)"],
+    "mongoose-ii-mon-268": ["blocked: ER Medium Laser (Center Torso)"]
+  },
+  "mongoose-mon-68": {
+    "mongoose-mon-66gx": [
+      "missing: Medium Laser (Left Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ],
+    "mongoose-mon-70": [
+      "missing: Flamer (Left Arm)",
+      "missing: Flamer (Right Arm)"
+    ]
+  },
+  "notos-a": {
+    "notos-a": [
+      "collision: ER Small Laser (Clan) + ER Small Laser (Clan) (Left Torso)"
+    ],
+    "notos-b": ["missing: ER Medium Laser (Clan) (Center Torso)"],
+    "notos-c": [
+      "collision: Improved Heavy Medium Laser (Clan) + AP Gauss Rifle (Left Torso)",
+      "missing: SRM 6 (Clan) (Left Torso)",
+      "missing: AP Gauss Rifle (Right Torso)",
+      "missing: SRM 6 (Clan) (Right Torso)"
+    ],
+    "notos-d": ["missing: ER Large Laser (Clan) (Center Torso)"],
+    "notos-prime": [
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Left Torso)",
+      "missing: Medium Pulse Laser (Clan) (Right Torso)"
+    ]
+  },
+  "orion-on1-k": {
+    "orion-on1-h": ["missing: SRM 4 (Left Arm)"],
+    "orion-on1-ka": ["missing: SRM 4 (Left Arm)"],
+    "orion-on1-m-dc": ["missing: LRM 20 (Left Arm)"],
+    "orion-on1-mb": ["missing: LRM 20 (Left Arm)"],
+    "orion-on1-mc": ["missing: MRM 20 (Left Arm)"],
+    "orion-on1-md": ["missing: LRM 20 (Left Arm)"],
+    "orion-on1-v-dc": [
+      "missing: SRM 4 (Left Arm)",
+      "missing: SRM 4 (Right Arm)"
+    ],
+    "orion-on3-m": ["missing: Extended LRM 15 (Left Arm)"],
+    "orion-on3-mx": ["missing: Extended LRM 10 (Left Arm)"]
+  },
+  "owens-ow-1c": {
+    "owens-ow-1": ["missing: Small Laser (Center Torso)"],
+    "owens-ow-1a": ["missing: Machine Gun (Center Torso)"],
+    "owens-ow-1b": [
+      "missing: Small Laser (Left Arm)",
+      "missing: Small Laser (Left Arm)"
+    ],
+    "owens-ow-1c": ["collision: Medium Laser + Medium Laser (Right Arm)"],
+    "owens-ow-1e": ["missing: Medium Laser (Left Arm)"]
+  },
+  "panther-alley-cat-1": {
+    "panther-pnt-10k2": ["missing: SRM 4 (Center Torso)"],
+    "panther-pnt-12a": ["missing: Medium Pulse Laser (Center Torso)"],
+    "panther-pnt-14s": ["missing: Rocket Launcher 15 (Left Torso)"],
+    "panther-pnt-16k": ["missing: Streak SRM 4 (Center Torso)"],
+    "panther-pnt-9rh": ["withheld: Hatchet (Left Arm)"]
+  },
+  "penetrator-ptr-4d": {
+    "penetrator-ptr-4d": ["blocked: Medium Pulse Laser (Right Torso)"],
+    "penetrator-ptr-4f": ["blocked: Medium Pulse Laser (Right Torso)"],
+    "penetrator-ptr-6m": ["blocked: Medium Pulse Laser (Right Torso)"],
+    "penetrator-ptr-6s": ["blocked: Medium Pulse Laser (Right Torso)"],
+    "penetrator-ptr-7d": ["blocked: Medium Pulse Laser (Right Torso)"]
+  },
+  "perseus-p1a": {
+    "perseus-p1": [
+      "twist: SRM 4 (Center Torso)",
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Leg)",
+      "missing: ER Medium Laser (Right Leg)"
+    ],
+    "perseus-p1a": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Center Torso)"
+    ],
+    "perseus-p1b": ["missing: Large Pulse Laser (Left Arm)"],
+    "perseus-p1c": ["missing: ER Medium Laser (Right Leg)"],
+    "perseus-p1d": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "perseus-p1e": [
+      "twist: SRM 6 (I-OS) (Center Torso)",
+      "missing: Medium Variable Speed Pulse Laser (Left Arm)",
+      "missing: Vehicular Grenade Launcher (Left Torso)"
+    ],
+    "perseus-p1p": [
+      "twist: Streak SRM 4 (Center Torso)",
+      "missing: Medium Laser (Left Arm)",
+      "missing: PPC (Left Arm)",
+      "missing: ER Small Laser (Left Leg)",
+      "missing: ER Small Laser (Right Leg)"
+    ],
+    "perseus-p1w": ["missing: ER Medium Laser (Left Torso)"]
+  },
+  "pouncer-prime": {
+    "pouncer-a": [
+      "missing: ER Medium Laser (Clan) (Left Torso)",
+      "missing: ER Medium Laser (Clan) (Right Torso)"
+    ],
+    "pouncer-b": [
+      "missing: SRM 4 (Clan) (Left Arm)",
+      "missing: SRM 4 (Clan) (Right Arm)"
+    ],
+    "pouncer-c": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Small Laser (Clan) (Left Arm)"
+    ],
+    "pouncer-d": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "pouncer-e": ["missing: ER Micro Laser (Clan) (Left Torso)"],
+    "pouncer-f": [
+      "missing: ER Flamer (Clan) (Left Arm)",
+      "missing: ER Flamer (Clan) (Left Arm)",
+      "missing: Heavy Flamer (Left Arm)"
+    ],
+    "pouncer-g": [
+      "missing: SRM 4 (Clan) (Left Arm)",
+      "missing: SRM 4 (Clan) (Left Arm)",
+      "missing: SRM 4 (Clan) (Left Arm)",
+      "missing: Improved Heavy Medium Laser (Clan) (Right Arm)",
+      "missing: Improved Heavy Medium Laser (Clan) (Right Arm)",
+      "missing: Medium Pulse Laser (Clan) (Right Torso)",
+      "missing: Medium Pulse Laser (Clan) (Right Torso)"
+    ],
+    "pouncer-h": [
+      "missing: Medium Heavy Laser (Clan) (Left Arm)",
+      "missing: Small Heavy Laser (Clan) (Left Arm)",
+      "missing: Medium Heavy Laser (Clan) (Right Arm)"
+    ],
+    "pouncer-x": [
+      "missing: Improved Heavy Small Laser (Clan) (Left Arm)",
+      "missing: Improved Heavy Small Laser (Clan) (Left Arm)",
+      "missing: Improved Heavy Small Laser (Clan) (Left Arm)",
+      "missing: Improved Heavy Small Laser (Clan) (Left Arm)",
+      "missing: Improved Heavy Small Laser (Clan) (Left Arm)",
+      "missing: Improved Heavy Small Laser (Clan) (Left Arm)",
+      "withheld: Lance (Right Arm)"
+    ]
+  },
+  "preta-c-prt-oc-comminus": {
+    "preta-c-prt-oa-dominus": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "preta-c-prt-oc-comminus": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
+    ],
+    "preta-c-prt-od-luminos": [
+      "missing: Small Pulse Laser (Left Torso)",
+      "missing: Small Pulse Laser (Right Torso)"
+    ]
+  },
+  "rakshasa-mdg-1a": {
+    "rakshasa-mdg-1a": [
+      "collision: ER Large Laser + Medium Laser (Left Arm)",
+      "collision: ER Large Laser + Medium Laser (Right Arm)"
+    ],
+    "rakshasa-mdg-1ar": [
+      "collision: Snub-Nose PPC + Medium Laser (Left Arm)",
+      "collision: Snub-Nose PPC + Medium Laser (Right Arm)"
+    ],
+    "rakshasa-mdg-1b": [
+      "collision: Large Laser + Medium Laser (Left Arm)",
+      "collision: Large Laser + Medium Laser (Right Arm)"
+    ],
+    "rakshasa-mdg-2a": [
+      "collision: Large Pulse Laser + Medium Pulse Laser (Right Arm)",
+      "missing: Medium Pulse Laser (Right Arm)",
+      "missing: Medium Pulse Laser (Right Torso)"
+    ]
+  },
+  "raptor-raptor-omni": {
+    "raptor-rtx1-o": [
+      "missing: Small Laser (Left Arm)",
+      "missing: Small Laser (Right Arm)"
+    ],
+    "raptor-rtx1-oc": [
+      "missing: Medium Laser (Center Torso)",
+      "missing: Medium Laser (Left Torso)"
+    ],
+    "raptor-rtx1-of": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)"
+    ],
+    "raptor-rtx1-og": [
+      "missing: Small Pulse Laser (Right Arm)",
+      "missing: Small Pulse Laser (Right Arm)"
+    ],
+    "raptor-rtx1-or": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)"
+    ]
+  },
+  "red-shift-rds-2b": {
+    "red-shift-rds-3a": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ]
+  },
+  "revenant-ubm-2r3": {
+    "revenant-ubm-1a": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: Light Machine Gun (Left Torso)",
+      "missing: Light Machine Gun (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: Light Machine Gun (Right Torso)",
+      "missing: Light Machine Gun (Right Torso)"
+    ],
+    "revenant-ubm-2r": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: Light Machine Gun (Left Torso)",
+      "missing: Light Machine Gun (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: Light Machine Gun (Right Torso)",
+      "missing: Light Machine Gun (Right Torso)"
+    ],
+    "revenant-ubm-2r2": [
+      "missing: LRM 5 (Left Torso)",
+      "missing: LRM 5 (Right Torso)"
+    ]
+  },
+  "rhino-standard": {
+    "rhino-unknown": [
+      "withheld: Spikes (Center Torso)",
+      "missing: ER Medium Laser (Clan) (Front Left Leg)",
+      "missing: ER Medium Laser (Clan) (Front Right Leg)",
+      "withheld: Spikes (Left Torso)",
+      "withheld: Spikes (Right Torso)"
+    ]
+  },
+  "scarecrow-ucu-f4r-hobbled-scarecrow": {
+    "scarecrow-ucu-f4": [
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Left Arm)",
+      "missing: Light Machine Gun (Clan) (Left Arm)",
+      "missing: Light Machine Gun (Clan) (Left Arm)",
+      "missing: Light Machine Gun (Clan) (Left Arm)",
+      "missing: Light Machine Gun Array (Left Arm)",
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Right Arm)",
+      "missing: Light Machine Gun (Clan) (Right Arm)",
+      "missing: Light Machine Gun (Clan) (Right Arm)",
+      "missing: Light Machine Gun (Clan) (Right Arm)",
+      "missing: Light Machine Gun Array (Right Arm)"
+    ],
+    "scarecrow-ucu-f4r-hobbled-scarecrow": [
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Left Arm)",
+      "collision: Medium Pulse Laser + Medium Laser (Left Arm)",
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Right Arm)",
+      "collision: Medium Pulse Laser + Medium Laser (Right Arm)"
+    ]
+  },
+  "scorpion-scp-1n": {
+    "scorpion-scp-1tb": ["missing: Light PPC (Right Torso)"],
+    "scorpion-scp-2n": ["missing: MML 3 (Right Torso)"]
+  },
+  "seraph-c-srp-o-invictus": {
+    "seraph-c-srp-ob-infernus": ["missing: Anti-Missile System (Right Torso)"],
+    "seraph-c-srp-oc-comminus": [
+      "missing: Flamer (Head)",
+      "missing: ER Medium Laser (Right Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "seraph-c-srp-od-luminos": [
+      "missing: Flamer (Head)",
+      "missing: Light PPC (Right Torso)",
+      "missing: Small Laser (Right Torso)"
+    ],
+    "seraph-c-srp-or-ravana": ["withheld: Retractable Blade (Right Arm)"]
+  },
+  "sha-yu-syu-2b": {
+    "sha-yu-syu-4b": ["missing: LRM 5 (Right Torso)"]
+  },
+  "shadow-cat-iii-prime": {
+    "shadow-cat-iii-b": [
+      "missing: ATM 3 (Left Arm)",
+      "missing: ATM 3 (Left Arm)",
+      "missing: ATM 3 (Right Arm)"
+    ]
+  },
+  "shadow-cat-prime": {
+    "shadow-cat-b": [
+      "missing: LRM 15 (Clan) (Left Arm)",
+      "missing: LRM 15 (Clan) (Right Arm)"
+    ],
+    "shadow-cat-c": ["missing: ATM 6 (Left Arm)", "missing: ATM 6 (Right Arm)"],
+    "shadow-cat-d": [
+      "missing: Medium Pulse Laser (Clan) (Left Arm)",
+      "missing: ER Small Laser (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Left Torso)",
+      "missing: Machine Gun (Clan) (Left Torso)"
+    ],
+    "shadow-cat-i": [
+      "missing: ER Medium Pulse Laser (Clan) (Left Arm)",
+      "missing: ER Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "shadow-cat-j": [
+      "missing: AP Gauss Rifle (Left Arm)",
+      "missing: AP Gauss Rifle (Left Arm)",
+      "missing: AP Gauss Rifle (Left Torso)",
+      "missing: AP Gauss Rifle (Left Torso)"
+    ]
+  },
+  "shen-yi-shy-3b": {
+    "shen-yi-shy-3b": ["blocked: Medium Pulse Laser (Right Arm)"]
+  },
+  "shogun-shg-2f": {
+    "shogun-c": [
+      "missing: Streak SRM 6 (Clan) (Left Torso)",
+      "missing: Streak SRM 6 (Clan) (Right Torso)"
+    ],
+    "shogun-shg-2h": [
+      "missing: Streak SRM 2 (Left Torso)",
+      "missing: Streak SRM 2 (Right Torso)"
+    ]
+  },
+  "shootist-st-9c": {
+    "shootist-st-8a": [
+      "blocked: Medium Pulse Laser (Right Arm)",
+      "blocked: ER Large Laser (Right Torso)"
+    ],
+    "shootist-st-8c": [
+      "blocked: ER Medium Laser (Right Arm)",
+      "blocked: ER Large Laser (Right Torso)"
+    ],
+    "shootist-st-9c": [
+      "blocked: ER Medium Laser (Right Arm)",
+      "blocked: ER Large Laser (Right Torso)"
+    ]
+  },
+  "shrike-2": {
+    "shrike-2": [
+      "collision: Ultra AC/10 (Clan) + Ultra AC/10 (Clan) (Left Arm)"
+    ],
+    "shrike-3": ["collision: ER PPC (Clan) + ER PPC (Clan) (Left Arm)"],
+    "shrike-black-rose": [
+      "collision: ER PPC (Clan) + ER PPC (Clan) (Left Arm)"
+    ],
+    "shrike-unknown": [
+      "collision: Ultra AC/5 (Clan) + Ultra AC/5 (Clan) (Left Arm)"
+    ]
+  },
+  "stormwolf-b": {
+    "stormwolf-c": [
+      "missing: Flamer (Clan) (Right Arm)",
+      "missing: ER Medium Laser (Clan) (Right Torso)"
+    ],
+    "stormwolf-d": [
+      "missing: ER Medium Laser (Clan) (Left Torso)",
+      "missing: ER Medium Laser (Clan) (Left Torso)"
+    ]
+  },
+  "sunder-sd1-og": {
+    "sunder-sd1-o": [
+      "missing: SRM 4 (Center Torso)",
+      "collision: Large Laser + Large Laser (Right Arm)"
+    ],
+    "sunder-sd1-o-samual": [
+      "missing: SRM 4 (Center Torso)",
+      "missing: Machine Gun (Left Arm)",
+      "missing: Machine Gun (Left Arm)",
+      "missing: SRM 4 (Left Arm)",
+      "missing: SRM 4 (Left Arm)",
+      "missing: SRM 4 (Left Arm)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: Machine Gun (Left Torso)",
+      "collision: ER PPC + Flamer (Right Arm)",
+      "missing: Flamer (Right Arm)",
+      "missing: Machine Gun (Right Torso)",
+      "missing: Machine Gun (Right Torso)",
+      "missing: Machine Gun (Right Torso)",
+      "missing: Machine Gun (Right Torso)"
+    ],
+    "sunder-sd1-oa": ["missing: LRM 5 (Center Torso)"],
+    "sunder-sd1-ob": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Right Arm)"
+    ],
+    "sunder-sd1-od": ["collision: PPC + PPC (Right Arm)"],
+    "sunder-sd1-oe": ["collision: Snub-Nose PPC + Snub-Nose PPC (Right Arm)"],
+    "sunder-sd1-of": [
+      "missing: LRM 5 (Clan) (Left Torso)",
+      "missing: LRM 5 (Clan) (Left Torso)",
+      "collision: Thunderbolt 5 + Thunderbolt 5 (Right Arm)",
+      "missing: Thunderbolt 5 (Right Arm)",
+      "missing: Thunderbolt 5 (Right Torso)",
+      "missing: Thunderbolt 5 (Right Torso)"
+    ],
+    "sunder-sd1-og": ["collision: ER PPC (Clan) + TSEMP Cannon (Right Arm)"],
+    "sunder-sd1-or": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "collision: Large Pulse Laser (Clan) + Large Pulse Laser (Clan) (Right Arm)"
+    ],
+    "sunder-sd1-ox": [
+      "missing: ER Medium Laser (Center Torso)",
+      "missing: Enhanced LRM 5 (Left Arm)",
+      "missing: Enhanced LRM 5 (Left Torso)",
+      "collision: Enhanced LRM 5 + Enhanced LRM 5 (Right Arm)",
+      "missing: Enhanced LRM 5 (Right Arm)",
+      "missing: Enhanced LRM 5 (Right Torso)"
+    ]
+  },
+  "super-wasp-standard": {
+    "super-wasp-wsp-2a-x": [
+      "blocked: Medium Laser (Right Arm)",
+      "blocked: Medium Laser (Right Arm)"
+    ]
+  },
+  "surtur-standard": {
+    "surtur-sur-t1": [
+      "collision: Flamer + Flamer (Left Torso)",
+      "collision: Flamer + Flamer (Left Torso)",
+      "collision: Flamer + Flamer (Left Torso)",
+      "withheld: Sword (Right Arm)",
+      "collision: Flamer + Flamer (Right Torso)",
+      "collision: Flamer + Flamer (Right Torso)",
+      "collision: Flamer + Flamer (Right Torso)"
+    ]
+  },
+  "swordsman-primitive": {
+    "swordsman-swd-2": ["missing: SRM 4 (Right Torso)"]
+  },
+  "tenshi-tn-10-o": {
+    "tenshi-tn-10-o": [
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)",
+      "collision: Light PPC + Light PPC (Right Arm)"
+    ],
+    "tenshi-tn-10-ob": [
+      "missing: Streak SRM 6 (Left Arm)",
+      "missing: Medium Pulse Laser (Left Torso)",
+      "collision: TSEMP Cannon + Streak SRM 6 (Right Arm)",
+      "blocked: TSEMP Cannon (Right Arm)"
+    ],
+    "tenshi-tn-10-or": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)"
+    ]
+  },
+  "thorn-the-t": {
+    "thorn-the-nb": ["missing: Medium Laser (Right Arm)"]
+  },
+  "thunder-fox-tft-c3": {
+    "thunder-fox-tft-a9": [
+      "collision: ER Large Laser + ER Small Laser (Left Torso)",
+      "missing: Streak SRM 4 (Left Torso)"
+    ],
+    "thunder-fox-tft-c3": [
+      "collision: Medium X-Pulse Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunder-fox-tft-l8": [
+      "collision: Snub-Nose PPC + Snub-Nose PPC (Left Torso)"
+    ]
+  },
+  "thunder-thr-3l": {
+    "thunder-thr-1l": ["missing: Medium Pulse Laser (Right Torso)"],
+    "thunder-thr-2l": ["missing: ER Medium Laser (Right Torso)"],
+    "thunder-thr-c4": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Left Arm)"
+    ]
+  },
+  "thunderbolt-iic-standard": {
+    "thunderbolt-iic-2": [
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Left Torso)"
+    ],
+    "thunderbolt-iic-unknown": [
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Left Torso)"
+    ]
+  },
+  "thunderbolt-primitive": {
+    "thunderbolt-c": [
+      "collision: ER Medium Laser (Clan) + ER Small Laser (Clan) (Left Arm)",
+      "missing: ER Small Laser (Clan) (Left Arm)"
+    ],
+    "thunderbolt-c-2": [
+      "collision: ER Medium Laser (Clan) + ER Small Laser (Clan) (Left Arm)",
+      "missing: ER Small Laser (Clan) (Left Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Left Torso)",
+      "missing: Anti-Missile System (Clan) (Right Torso)"
+    ],
+    "thunderbolt-tdr-10m": [
+      "collision: Light PPC + ER Medium Laser (Left Torso)",
+      "collision: Snub-Nose PPC + ER Medium Laser (Left Torso)",
+      "collision: Snub-Nose PPC + Light PPC (Left Torso)"
+    ],
+    "thunderbolt-tdr-10m-ilyena": [
+      "collision: Light PPC + ER Medium Laser (Left Torso)",
+      "collision: Light PPC + ER Medium Laser (Left Torso)",
+      "collision: Light PPC + Light PPC (Left Torso)"
+    ],
+    "thunderbolt-tdr-10m-salazar": [
+      "collision: Medium Pulse Laser + Light PPC (Left Torso)",
+      "collision: Snub-Nose PPC + Light PPC (Left Torso)",
+      "collision: Snub-Nose PPC + Medium Pulse Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-10s": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-10se": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-11s": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "missing: Anti-Missile System (Right Torso)"
+    ],
+    "thunderbolt-tdr-11se": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-12r": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Small Variable Speed Pulse Laser + Small Variable Speed Pulse Laser (Left Torso)",
+      "collision: Small Variable Speed Pulse Laser + Small Variable Speed Pulse Laser (Left Torso)",
+      "collision: Small Variable Speed Pulse Laser + Small Variable Speed Pulse Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-17s": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)",
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)",
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-1c": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5l": [
+      "collision: Small Pulse Laser + Small Pulse Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5ls": [
+      "collision: Small Pulse Laser + Small Pulse Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5s": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5s-t-tallman": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "missing: Medium Laser (Right Torso)",
+      "missing: Medium Laser (Right Torso)"
+    ],
+    "thunderbolt-tdr-5sb": [
+      "collision: Small Pulse Laser + Small Pulse Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5sb2": [
+      "collision: Small Pulse Laser + Small Pulse Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5sd": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5se": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5sh": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "withheld: Hatchet (Right Arm)"
+    ],
+    "thunderbolt-tdr-5ss": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-5ss1": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-60-rla": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)",
+      "missing: Small Laser (Left Torso)",
+      "collision: Snub-Nose PPC + Medium Pulse Laser (Left Torso)",
+      "collision: Snub-Nose PPC + Medium Pulse Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "thunderbolt-tdr-7m": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-7s": [
+      "collision: Small X-Pulse Laser + Small X-Pulse Laser (Left Arm)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-7se": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)",
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)",
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-8m": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-9m": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-9nais": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-9nr": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "missing: Light PPC (Right Arm)"
+    ],
+    "thunderbolt-tdr-9s": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "missing: Anti-Missile System (Right Torso)"
+    ],
+    "thunderbolt-tdr-9se": [
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)",
+      "collision: Medium Laser + Medium Laser (Left Torso)"
+    ],
+    "thunderbolt-tdr-9t": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "collision: ER Medium Laser + ER Medium Laser (Left Torso)",
+      "missing: Light PPC (Right Arm)"
+    ],
+    "thunderbolt-tdr-9w": [
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Left Torso)",
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Left Torso)",
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Left Torso)"
+    ]
+  },
+  "titan-ii-ti-2pa": {
+    "titan-ii-ti-2p": [
+      "missing: ER Medium Laser (Center Torso)",
+      "blocked: Streak SRM 6 (Left Arm)"
+    ],
+    "titan-ii-ti-2pa": [
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Left Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)",
+      "collision: Machine Gun + Machine Gun (Right Torso)"
+    ]
+  },
+  "titan-ti-1aj": {
+    "titan-ti-1a": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Right Arm)"
+    ],
+    "titan-ti-1aj": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Right Arm)"
+    ],
+    "titan-ti-1ak-highshooter": [
+      "collision: Medium Laser + Medium Laser (Left Arm)"
+    ],
+    "titan-ti-1ar": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "collision: Medium Laser + Medium Laser (Right Arm)",
+      "blocked: PPC (Right Arm)"
+    ]
+  },
+  "tolva-standard": {
+    "tolva-unknown": [
+      "missing: ER Medium Laser (Clan) (Right Torso)",
+      "missing: ER Medium Laser (Clan) (Right Torso)"
+    ]
+  },
+  "toyama-tym-1b": {
+    "toyama-tym-1a": [
+      "missing: Medium Laser (Left Torso)",
+      "collision: ER Large Laser + ER Large Laser (Right Arm)"
+    ],
+    "toyama-tym-1b": ["collision: Light PPC + Light PPC (Right Arm)"],
+    "toyama-tym-1c": [
+      "collision: Medium Variable Speed Pulse Laser + Medium Variable Speed Pulse Laser (Right Arm)"
+    ]
+  },
+  "trebaruna-tr-xb": {
+    "trebaruna-tr-xb": [
+      "collision: Light PPC + Light PPC (Left Torso)",
+      "collision: Light PPC + Light PPC (Left Torso)"
+    ],
+    "trebaruna-tr-xj": [
+      "collision: Snub-Nose PPC + Snub-Nose PPC (Left Torso)"
+    ],
+    "trebaruna-tr-xl": ["collision: Plasma Rifle + Plasma Rifle (Left Torso)"]
+  },
+  "tsunami-ts-p1d": {
+    "tsunami-ts-p1": [
+      "missing: Machine Gun (Left Torso)",
+      "missing: Machine Gun (Right Torso)"
+    ],
+    "tsunami-ts-p1d": ["missing: ER Medium Laser (Center Torso)"]
+  },
+  "tundra-wolf-4": {
+    "tundra-wolf-2": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "blocked: ER Large Laser (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "blocked: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "tundra-wolf-3": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "blocked: ER Large Laser (Clan) (Left Torso)",
+      "missing: Streak SRM 4 (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + ER PPC (Clan) (Right Arm)",
+      "blocked: ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "tundra-wolf-4": [
+      "blocked: Large Pulse Laser (Clan) (Left Torso)",
+      "collision: AP Gauss Rifle + ER Medium Laser (Clan) (Right Arm)",
+      "collision: ER Medium Laser (Clan) + AP Gauss Rifle (Right Arm)",
+      "blocked: ER Medium Laser (Clan) (Right Arm)",
+      "blocked: Large Pulse Laser (Clan) (Right Torso)"
+    ],
+    "tundra-wolf-5": [
+      "missing: ER Small Laser (Clan) (Left Arm)",
+      "missing: ER Small Laser (Clan) (Left Arm)",
+      "blocked: ER Large Laser (Clan) (Left Torso)",
+      "missing: SRM 4 (Clan) (Left Torso)",
+      "collision: ER Small Laser (Clan) + Gauss Rifle (Clan) (Right Arm)",
+      "blocked: ER Small Laser (Clan) (Right Arm)"
+    ],
+    "tundra-wolf-unknown": [
+      "blocked: ER Large Laser (Clan) (Left Torso)",
+      "missing: Streak SRM 4 (Clan) (Left Torso)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Right Arm)",
+      "blocked: ER Medium Laser (Clan) (Right Arm)"
+    ]
+  },
+  "uni-atae-70-cargomech": {
+    "uni-atae-70-artillerymech": [
+      "withheld: Thumper (Center Torso)",
+      "withheld: Thumper (Right Torso)"
+    ],
+    "uni-atae-70-militiamech": [
+      "missing: SRM 4 (Left Torso)",
+      "missing: SRM 4 (Right Torso)"
+    ]
+  },
+  "urbanmech-metro-1": {
+    "urbanmech-um-r27": ["missing: SRM 6 (Right Arm)"],
+    "urbanmech-um-r60b": ["missing: Heavy Machine Gun (Left Arm)"],
+    "urbanmech-um-r60r": [
+      "missing: Machine Gun (Left Arm)",
+      "missing: Machine Gun (Left Arm)",
+      "missing: Machine Gun (Right Arm)",
+      "missing: Machine Gun (Right Arm)"
+    ]
+  },
+  "uziel-uzl-2s": {
+    "uziel-uzl-3s": ["missing: LB 2-X AC (Right Arm)"],
+    "uziel-uzl-8s": [
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ]
+  },
+  "vanquisher-vqr-7u": {
+    "vanquisher-vqr-2a": [
+      "missing: ER Medium Laser (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ],
+    "vanquisher-vqr-7u": [
+      "missing: Small Variable Speed Pulse Laser (Left Torso)"
+    ],
+    "vanquisher-vqr-7v": ["missing: Light PPC (Right Torso)"],
+    "vanquisher-vqr-7v-pravuil": [
+      "missing: MML 3 (Left Torso)",
+      "missing: ER Medium Laser (Right Torso)"
+    ]
+  },
+  "victor-vtr-9d": {
+    "victor-c": [
+      "collision: ER Medium Laser (Clan) + ER Medium Laser (Clan) (Left Arm)"
+    ],
+    "victor-vtr-10d": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
+    ],
+    "victor-vtr-10l": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
+    ],
+    "victor-vtr-10s": [
+      "collision: ER Medium Laser + ER Medium Laser (Left Arm)"
+    ],
+    "victor-vtr-11d": ["collision: ER Large Laser + ER Large Laser (Left Arm)"],
+    "victor-vtr-12d": [
+      "collision: Medium Re-engineered Laser + Medium Re-engineered Laser (Left Arm)"
+    ],
+    "victor-vtr-9a": [
+      "collision: Medium Laser + Medium Laser (Left Arm)",
+      "missing: Flamer (Right Torso)"
+    ],
+    "victor-vtr-9a1": ["collision: Medium Laser + Medium Laser (Left Arm)"],
+    "victor-vtr-9b": ["collision: Medium Laser + Medium Laser (Left Arm)"],
+    "victor-vtr-9b-kataga": [
+      "collision: Large Pulse Laser + Large Pulse Laser (Left Arm)"
+    ],
+    "victor-vtr-9b-li": [
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)",
+      "missing: Medium Laser (Right Arm)"
+    ],
+    "victor-vtr-9b-shoji": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Left Arm)"
+    ],
+    "victor-vtr-9d": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
+    ],
+    "victor-vtr-9k": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
+    ],
+    "victor-vtr-9k2-st-james": [
+      "collision: Medium X-Pulse Laser + Medium X-Pulse Laser (Left Arm)"
+    ],
+    "victor-vtr-9s": ["collision: Medium Laser + Medium Laser (Left Arm)"],
+    "victor-vtr-c": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)"
+    ],
+    "victor-vtr-cr": ["collision: Medium Laser + Medium Laser (Left Arm)"]
+  },
+  "viking-vkg-2g": {
+    "viking-vkg-2f": [
+      "missing: Machine Gun (Left Leg)",
+      "missing: LRM 15 (Left Torso)",
+      "missing: Machine Gun (Right Leg)",
+      "missing: LRM 15 (Right Torso)"
+    ],
+    "viking-vkg-2g": [
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "collision: Medium Pulse Laser + Medium Pulse Laser (Left Arm)",
+      "blocked: Large Pulse Laser (Right Arm)"
+    ],
+    "viking-vkg-3a": [
+      "missing: MML 7 (Left Torso)",
+      "missing: Medium Pulse Laser (Right Torso)"
+    ]
+  },
+  "vulture-twin-pods": {
+    "vulture-a": [
+      "missing: SRM 6 (Clan) (Left Torso)",
+      "missing: SRM 6 (Clan) (Right Torso)"
+    ],
+    "vulture-b": [
+      "collision: ER Large Laser (Clan) + ER Large Laser (Clan) (Left Arm)",
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)",
+      "missing: Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "vulture-d": [
+      "missing: Medium Pulse Laser (Clan) (Center Torso)",
+      "collision: ER Medium Laser (Clan) + ER Small Laser (Clan) (Left Arm)",
+      "collision: ER Medium Laser (Clan) + ER Small Laser (Clan) (Right Arm)"
+    ],
+    "vulture-dd": [
+      "collision: LB 2-X AC (Clan) + LB 2-X AC (Clan) (Left Arm)",
+      "collision: Medium Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)",
+      "missing: Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "vulture-g": [
+      "collision: ER Medium Pulse Laser (Clan) + ER Medium Pulse Laser (Clan) (Right Arm)",
+      "missing: ER Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "vulture-h": [
+      "collision: Medium Heavy Laser (Clan) + Medium Heavy Laser (Clan) (Left Arm)",
+      "missing: Medium Heavy Laser (Clan) (Left Arm)"
+    ],
+    "vulture-i": [
+      "collision: Rotary AC/2 (Clan) + Rotary AC/2 (Clan) (Right Arm)"
+    ],
+    "vulture-prime": [
+      "collision: Large Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Left Arm)",
+      "collision: Large Pulse Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "vulture-t": [
+      "collision: ER Large Laser (Clan) + ER Medium Laser (Clan) (Left Arm)",
+      "collision: ER Large Laser (Clan) + ER Medium Laser (Clan) (Right Arm)"
+    ],
+    "vulture-u": [
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Clan) (Left Arm)",
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)"
+    ],
+    "vulture-v": [
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Clan) (Left Arm)",
+      "collision: ER Medium Laser (Clan) + Medium Pulse Laser (Clan) (Right Arm)"
+    ]
+  },
+  "warhammer-primitive": {
+    "warhammer-whd-10ct": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ],
+    "warhammer-whm-11t": [
+      "missing: Light PPC (Left Arm)",
+      "missing: Light PPC (Right Arm)"
+    ],
+    "warhammer-whm-4l": [
+      "missing: Medium Pulse Laser (Left Arm)",
+      "missing: Medium Pulse Laser (Right Arm)"
+    ],
+    "warhammer-whm-7a": ["missing: Medium Laser (Center Torso)"],
+    "warhammer-whm-9s": ["missing: ER Medium Laser (Center Torso)"],
+    "warhammer-whm-x7-the-lich": [
+      "missing: ER Medium Laser (Left Arm)",
+      "missing: ER Medium Laser (Right Arm)"
+    ]
+  },
+  "wasp-wsp-1l": {
+    "wasp-wsp-1d": ["missing: Small Laser (Left Torso)"],
+    "wasp-wsp-1s": ["missing: Small Laser (Right Torso)"],
+    "wasp-wsp-1w": [
+      "missing: Small Laser (Left Torso)",
+      "missing: Small Laser (Right Arm)",
+      "missing: Small Laser (Right Torso)"
+    ],
+    "wasp-wsp-3s": ["shared: ER Medium Laser + ER Medium Laser (Right Arm)"],
+    "wasp-wsp-3w": [
+      "missing: Small Laser (Left Leg)",
+      "missing: Small Laser (Left Torso)",
+      "missing: Small Pulse Laser (Right Arm)"
+    ],
+    "wasp-wsp-3x": ["shared: Thunderbolt 5 + Thunderbolt 5 (Left Leg)"],
+    "wasp-wsp-4w": ["missing: Small Pulse Laser (Left Leg)"]
+  },
+  "wendigo-a": {
+    "wendigo-b": [
+      "missing: ER Small Laser (Clan) (Head)",
+      "missing: ER Small Laser (Clan) (Head)",
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: ER Small Laser (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)",
+      "missing: ER Small Laser (Clan) (Right Arm)"
+    ],
+    "wendigo-c": ["missing: Improved Heavy Medium Laser (Clan) (Head)"],
+    "wendigo-prime": [
+      "missing: ER Medium Laser (Clan) (Left Arm)",
+      "missing: Streak SRM 6 (Clan) (Left Arm)",
+      "missing: ER Medium Laser (Clan) (Right Arm)",
+      "missing: Ultra AC/2 (Clan) (Right Arm)"
+    ]
+  },
+  "wendigo-vp-prime": {
+    "wendigo-vp-a": ["missing: AP Gauss Rifle (Left Arm)"]
+  },
+  "whitworth-wth-1": {
+    "whitworth-wth-1h": [
+      "missing: Rocket Launcher 10 (Right Torso)",
+      "missing: Rocket Launcher 10 (Right Torso)",
+      "missing: Rocket Launcher 10 (Right Torso)",
+      "missing: Rocket Launcher 10 (Right Torso)",
+      "missing: Rocket Launcher 10 (Right Torso)",
+      "missing: Rocket Launcher 10 (Right Torso)",
+      "missing: Rocket Launcher 10 (Right Torso)"
+    ],
+    "whitworth-wth-2a": [
+      "missing: Streak SRM 4 (Left Torso)",
+      "missing: Streak SRM 4 (Right Torso)"
+    ],
+    "whitworth-wth-3": [
+      "shared: LRM 5 + LRM 5 (Left Torso)",
+      "shared: LRM 5 + LRM 5 (Right Torso)"
+    ]
+  }
+}

@@ -17,6 +17,7 @@ import { galleryPrints } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -32,10 +33,13 @@ async function reviewed(ref: string, count: number) {
     directory,
   } = readGalleryJobs([ref]);
   const { record, row } = await prepareBody(job, recipes, directory, false);
-  expect(row.clear).toBe(count);
+  await expectListedGaps(record);
+  expect(row.variants).toBe(count);
+  expect(row.clear).toBe(count - listedVariants(record).length);
   expect(record.approved).toBe(false);
+  expect(record.review).toEqual([]);
   expect(record.checks).toMatchObject({
-    geometry: true,
+    removals: true,
     registration: true,
     custom: true,
     sections: true,
@@ -84,7 +88,9 @@ itWithModels(
         const tip = applyFrame(s.anchor.rest, [0, s.barrelFit!.front, 0]);
         tip.forEach((v, i) => expect(v).toBeCloseTo(end[i] * scale, 2));
       }
-      const flamer = seatHardware(lower, ['flamer.s1'], level);
+      const flamer = seatHardware(lower, ['flamer.s1'], level, {
+        tonnage: record.tonnage,
+      });
       const bounds = groupBounds(flamer.weapons[0], G.Upper);
       expect(bounds.lo[2]).toBeGreaterThan(34.1);
       expect(bounds.hi[1]).toBeCloseTo(26.53 * scale, 2);

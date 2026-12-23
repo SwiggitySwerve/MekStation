@@ -51,6 +51,8 @@ for (const [id, beltX, beltZ] of [
         const bodySurfaces = print[level].strip.surfaces;
         expect(surfaceDigest(bodySurfaces)).toBe(surfaceHash);
         const source = {
+          // The mech's tonnage sets every gun's size.
+          tonnage: job.body.tonnage,
           assetId: print.asset.id,
           bodySurfaces,
           level,

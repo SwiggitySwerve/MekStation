@@ -1,7 +1,19 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  MountLevel,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import {
+  applyFrame,
+  invertFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
@@ -11,6 +23,8 @@ import { pairPrint } from '../gallery/pairedPrint';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
+import list from '../mounts/missingStockGuns.json';
+import { readMissingList, StockGapKind } from '../weaponSizeCheck';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
@@ -44,11 +58,34 @@ itWithModels(
         level,
         view,
       );
-      expect(stockIssues).toEqual(loadouts.map(() => []));
+      // Only the listed guns lack a place, each named by its roster entry.
+      const listed = readMissingList(list).filter(
+        (gap) => gap.body === asset.id,
+      );
+      expect(listed.every((gap) => gap.kind === StockGapKind.Missing)).toBe(
+        true,
+      );
+      for (const [i, item] of stock.entries())
+        expect(
+          stockIssues[i]
+            .map((issue) => {
+              const mount = item.roster.loadout.find(
+                (m) => issue === 'missing:' + m.instanceId,
+              );
+              return mount ? mount.name + ' / ' + mount.location : issue;
+            })
+            .sort(),
+        ).toEqual(
+          listed
+            .filter((gap) => gap.variant === item.id)
+            .map((gap) => gap.gun + ' / ' + gap.location)
+            .sort(),
+        );
       expect(record.registrationIssues).toEqual([]);
       expect(record.customIssues).toEqual([]);
       expect(record.sectionIssues).toEqual([]);
       const base = {
+        tonnage: job.body.tonnage,
         assetId: asset.id,
         level,
         bodySurfaces: surfaces,
@@ -98,12 +135,67 @@ itWithModels(
             ? gun.stockPiece.shells
             : [];
         expect(shells).toHaveLength(2);
+        // The drawn cores are the artist's two, scaled to the table.
+        const sizing = {
+          tonnage: job.body.tonnage,
+          chassisId: record.table.chassisId,
+        };
+        const [drawn] = artistStock!.hardware(
+          seat,
+          [style],
+          level,
+          sizing,
+        ).weapons;
+        expect(surfaceDigest(drawn)).toBe(
+          record.stockPieces?.find((p) => p.hardpointId === seat.id)
+            ?.surfaceHash,
+        );
+        const { lo, hi } = groupBounds(
+          transformByFrame(
+            drawn,
+            invertFrame({ ...seat.anchor.rest, scale: 1 }),
+          ),
+          G.Upper,
+        );
+        const table = gunExtents(style, level, sizing);
+        // One factor across: the cores keep their printed shape and have
+        // the table's width times height.
+        const inverse = invertFrame({ ...seat.anchor.rest, scale: 1 });
+        const printed = shells.flatMap((witness) =>
+          witnessedShell(original, witness)!.triangles.flatMap((t) =>
+            [0, 1, 2].map((j) => {
+              const at = 3 * original.indices[3 * t + j];
+              return applyFrame(inverse, [
+                original.positions[at],
+                original.positions[at + 1],
+                original.positions[at + 2],
+              ]);
+            }),
+          ),
+        );
+        const [wide, high] = [0, 2].map(
+          (k) =>
+            Math.max(...printed.map((p) => p[k])) -
+            Math.min(...printed.map((p) => p[k])),
+        );
+        const across = Math.sqrt((table.width / wide) * (table.height / high));
+        expect(hi[0] - lo[0]).toBeCloseTo(wide * across, 4);
+        expect(hi[2] - lo[2]).toBeCloseTo(high * across, 4);
+        expect((hi[0] - lo[0]) * (hi[2] - lo[2])).toBeCloseTo(
+          table.width * table.height,
+          3,
+        );
+        const piece = stripMesh(drawn, G.Upper);
+        expect(piece.shells).toHaveLength(2);
         for (const shell of shells) {
           expect(witnessedShell(original, shell)).toBeDefined();
-          expect(witnessedShell(bare, shell)).toBeUndefined();
-          expect(witnessedShell(unarmed, shell)).toBeUndefined();
-          expect(witnessedShell(changed, shell)).toBeUndefined();
-          expect(witnessedShell(assembled, shell)).toBeDefined();
+          for (const mesh of [bare, unarmed, changed, assembled])
+            expect(witnessedShell(mesh, shell)).toBeUndefined();
+        }
+        for (const core of piece.shells.map(shellWitness)) {
+          for (const mesh of [bare, unarmed, changed])
+            expect(witnessedShell(mesh, core)).toBeUndefined();
+          expect(witnessedShell(assembled, core)).toBeDefined();
         }
         // Both the scope and the shroud remain even if the gun is empty.
         const retained = original.shells.filter(
@@ -121,7 +213,7 @@ itWithModels(
           1,
         );
         expect(frontFace(assembled, undefined, x, z, 1).depth).toBeCloseTo(
-          frontFace(original, undefined, x, z, 1).depth,
+          frontFace(piece, undefined, x, z, 1).depth,
           4,
         );
         // Include the complete outboard geometry so a protruding second

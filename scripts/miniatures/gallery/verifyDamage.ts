@@ -58,13 +58,15 @@ export function createDamageCheck(
   table: IChassisHardpointTable,
   primary: readonly ISeatHardpoint[],
   level: MountLevel,
-  { inspect, resolveHardware }: IClearanceCheck,
+  { inspect, resolveHardware, sizing }: IClearanceCheck,
 ): (cut: ISectionCut, single: readonly IMiniatureSurface[]) => string[] {
-  const rear = primary
+  // Extra points stay empty under one probe gun per ordinary seat.
+  const ordinary = primary.filter((seat) => !seat.extraPoint);
+  const rear = ordinary
     .filter((s) => s.facing === HardpointFacing.REAR)
     .map((s) => s.location);
   const probe = exerciseLoadout(table.configuration, rear);
-  const occupied = primary.map((seat) => {
+  const occupied = ordinary.map((seat) => {
     const mount = probe.find(
       (m) =>
         m.location === seat.location &&
@@ -93,6 +95,7 @@ export function createDamageCheck(
     table,
     bodySurfaces: [],
     loadout,
+    tonnage: sizing.tonnage,
   };
   // Compare the full receiver, supports and weapon meshes. Moving a gun
   // or using its default hardware can leave the triangle count unchanged.
