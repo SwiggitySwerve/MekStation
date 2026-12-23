@@ -70,7 +70,7 @@ fields to the recipient.
   attacker
 - **THEN** the redacted form SHALL contain `{targetId, damage,
 hitLocation, rolls}`
-- **AND** the redacted form SHALL omit `attackerId` and `weapon`
+- **AND** the redacted form SHALL omit `attackerId`, `weapon` and the target number
 
 #### Scenario: Destruction event redaction
 

@@ -33,7 +33,6 @@ function attackResolved(
 const redactedBase = {
   targetId: 'target',
   roll: 9,
-  toHitNumber: 7,
 } as const;
 
 it('makes a missed shot visually distinct even with its attacker withheld', () => {
@@ -69,33 +68,33 @@ it('keeps a complete hit unchanged', () => {
   expect(formatted.unitId).toBe('attacker');
 });
 
-it('keeps a miss unchanged', () => {
+it('says only what was rolled on a miss with the needed number withheld', () => {
   const formatted = formatEvent(
     attackResolved({ ...redactedBase, hit: false }),
   );
-  expect(formatted.text).toBe('Attack MISSED (rolled 9, needed 7+)');
+  expect(formatted.text).toBe('Attack MISSED (rolled 9)');
 });
 
 it.each<[string, IRedactedAttackResolvedPayload, string]>([
   [
     'no damage or location',
     { ...redactedBase, hit: true },
-    'Attack HIT (rolled 9, needed 7+)',
+    'Attack HIT (rolled 9)',
   ],
   [
     'damage only',
     { ...redactedBase, hit: true, damage: 5 },
-    'Attack HIT (rolled 9, needed 7+): 5 damage',
+    'Attack HIT (rolled 9): 5 damage',
   ],
   [
     'location only',
     { ...redactedBase, hit: true, location: 'LT' },
-    'Attack HIT (rolled 9, needed 7+): LT',
+    'Attack HIT (rolled 9): LT',
   ],
   [
     'both fields',
     { ...redactedBase, hit: true, damage: 5, location: 'LT', rolls: [4, 5] },
-    'Attack HIT (rolled 9, needed 7+): 5 damage to LT',
+    'Attack HIT (rolled 9): 5 damage to LT',
   ],
 ])('formats a redacted hit with %s', (_label, payload, text) => {
   const formatted = formatEvent(attackResolved(payload));
