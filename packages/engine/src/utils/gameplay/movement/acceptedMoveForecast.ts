@@ -1,0 +1,186 @@
+/**
+ * Project an accepted route with the same declaration, state fold, terrain
+ * checks and movement modifiers used at lock. No dice, events or mutations.
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
+ */
+import { getHeatMovementPenalty } from '@/constants/heat';
+import {
+  PSRTrigger,
+  type MovementType,
+  type Facing,
+  type IGameSession,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
+  type IUnitGameState,
+  type StandUpMode,
+} from '@/types/gameplay';
+
+import type { CommittedMovementValidationResult } from './commitValidation';
+
+import { movementDeclaredPayload } from '../gameEvents/movementDeclared';
+import {
+  forecastMovementChecks,
+  type IMovementCheckForecast,
+} from '../gameSessionMovementTerrain';
+import { applyMovementDeclared } from '../gameState/actionLocking';
+import {
+  movementBoosterChecks,
+  movementBoosterPsr,
+} from '../movementBoosterCheck';
+import {
+  movementAttemptsStandUp,
+  projectRosterStandUpPsr,
+} from '../standUpRules';
+import {
+  calculateAttackerMovementModifier,
+  calculateTMM,
+} from '../toHit/movementModifiers';
+import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
+import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
+import { pendingConversionMovementCost } from './conversionAccounting';
+import { pendingRuntimeMovementOptions } from './declaredOptions';
+import { hexesEnteredAlongPath } from './eventPath';
+import { getHullDownExitCost } from './hullDownExit';
+import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
+
+export interface IAcceptedMoveForecast {
+  readonly heatGenerated: number;
+  readonly attackerToHitModifier: number;
+  readonly evasion: number;
+  readonly checks: readonly IMovementCheckForecast[];
+}
+
+// A declaration with a guaranteed failed stand still records that failure at
+// commit. No route, evasion or terrain roll follows it.
+interface IBlockedMoveForecast {
+  readonly blockedReason: string;
+  readonly checks: readonly [];
+}
+
+interface IAcceptedMoveInput {
+  readonly session: IGameSession;
+  readonly unit: IUnitGameState;
+  readonly grid: IHexGrid;
+  readonly capability: IMovementCapability;
+  readonly movementType: MovementType;
+  readonly facing: Facing;
+  readonly to: IHexCoordinate;
+  readonly standUpMode?: StandUpMode;
+  readonly validated: Pick<
+    Extract<CommittedMovementValidationResult, { valid: true }>,
+    'path' | 'mpCost' | 'heatGenerated'
+  >;
+}
+
+export function forecastAcceptedMove({
+  session,
+  unit,
+  grid,
+  capability,
+  movementType,
+  to,
+  facing,
+  validated,
+  standUpMode,
+}: IAcceptedMoveInput): IAcceptedMoveForecast | IBlockedMoveForecast {
+  const standUpAttempt = movementAttemptsStandUp(unit, movementType);
+  const rosterUnit = standUpAttempt
+    ? session.units.find((entry) => entry.id === unit.id)
+    : undefined;
+  const stand =
+    rosterUnit &&
+    projectRosterStandUpPsr(
+      unit,
+      rosterUnit,
+      capability,
+      standUpMode ?? 'normal',
+      session.config.optionalRules,
+    );
+  if (stand?.impossibleReason) {
+    return { blockedReason: stand.impossibleReason, checks: [] };
+  }
+
+  // Price the route conditional on standing. The first roll is resolved
+  // separately, before the engine can declare this movement.
+
+  const declared = movementDeclaredPayload({
+    unitId: unit.id,
+    from: unit.position,
+    to,
+    facing,
+    movementType,
+    mpUsed: validated.mpCost,
+    heatGenerated: validated.heatGenerated,
+    path: validated.path,
+    options: {
+      ...pendingRuntimeMovementOptions(
+        pendingConversionMovementCost(unit),
+        pendingAltitudeControlMovementCost(unit),
+      ),
+      hexesMoved: hexesEnteredAlongPath(validated.path),
+      standUpAttempt,
+      standUpSucceeded: standUpAttempt,
+      standUpMode: standUpMode ?? 'normal',
+      hullDownExitAttempt:
+        getHullDownExitCost(unit, capability, movementType) > 0,
+    },
+  });
+  const mover = applyMovementDeclared(session.currentState, declared).units[
+    unit.id
+  ];
+  const target = buildWeaponAttackTargetToHitState(
+    mover,
+    false,
+    terrainFeaturesFromTag(terrainAt(grid, to)),
+  );
+  const checks = forecastMovementChecks(session, {
+    grid,
+    declared,
+    fromFacing: unit.facing,
+    mover,
+    capability,
+  });
+  const boosterChecks = movementBoosterChecks({
+    unit,
+    capability,
+    movementType,
+    mpUsed: validated.mpCost,
+    heatPenalty: getHeatMovementPenalty(unit.heat),
+    optionalRules: session.config.optionalRules,
+  }).map((check) => {
+    const psr = movementBoosterPsr(unit, check, session.config.optionalRules);
+    return {
+      reason: psr.reason,
+      reasonCode: psr.reasonCode,
+      hex: unit.position,
+      step: 0,
+      additionalModifier: 0,
+      targetNumber: check.targetNumber - check.rollModifier,
+    };
+  });
+  return {
+    heatGenerated: declared.heatGenerated,
+    attackerToHitModifier: calculateAttackerMovementModifier(
+      movementType,
+      target,
+    ).value,
+    evasion: calculateTMM(movementType, target.hexesMoved, target).value,
+    checks: [
+      ...boosterChecks,
+      ...(stand?.required
+        ? [
+            {
+              reason: stand.reason,
+              reasonCode: PSRTrigger.StandingUp,
+              hex: unit.position,
+              step: 0,
+              additionalModifier: stand.modifier,
+              targetNumber: stand.targetNumber,
+            },
+          ]
+        : []),
+      ...checks,
+    ],
+  };
+}

@@ -7,10 +7,11 @@ import { inducedWorkflowCensus, readWorkflow } from './budget-workflow.mjs';
 
 const file = '.github/workflows/parity-scoreboard.yml';
 
-test('scoreboard is main-push/dispatch only, read-only, coalesced, and bounded', () => {
+test('scoreboard runs on main pushes, daily and by dispatch only, read-only, coalesced, and bounded', () => {
   const workflow = parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(Object.keys(workflow.on).sort(), [
     'push',
+    'schedule',
     'workflow_dispatch',
   ]);
   assert.deepEqual(workflow.on.push.branches, ['main']);

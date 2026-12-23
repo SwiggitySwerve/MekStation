@@ -2,36 +2,36 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import blackHawk from '../../public/data/units/battlemechs/3-succession-wars/advanced/Black Hawk A.json';
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { resetEquipmentLoader } from '../../src/services/equipment/EquipmentLoaderService';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { resetEquipmentLoader } from '../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
-} from '../../src/services/equipment/EquipmentLookupService';
+} from '../../packages/engine/src/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
   resetEquipmentRegistry,
-} from '../../src/services/equipment/EquipmentRegistry';
-import aeroCapital from '../../src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
-import fixedWing from '../../src/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
-import protos from '../../src/services/units/handlers/__tests__/fixtures/native-protomek.json';
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import vehicles from '../../src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
+} from '../../packages/engine/src/services/equipment/EquipmentRegistry';
+import aeroCapital from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
+import fixedWing from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
+import protos from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/native-protomek.json';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import vehicles from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-} from '../../src/services/units/handlers/initializeHandlers';
-import { ProtoMechUnitHandler } from '../../src/services/units/handlers/ProtoMechUnitHandler';
-import { UnitLoaderService } from '../../src/services/units/unitLoaderService/unitLoader';
+} from '../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { ProtoMechUnitHandler } from '../../packages/engine/src/services/units/handlers/ProtoMechUnitHandler';
+import { UnitLoaderService } from '../../packages/engine/src/services/units/unitLoaderService/unitLoader';
 import {
   getUnitTypeRegistry,
   resetUnitTypeRegistry,
-} from '../../src/services/units/UnitTypeRegistry';
-import * as orchestrator from '../../src/services/validation/UnitValidationOrchestrator';
-import { UnitCategory } from '../../src/types/unit/UnitTypeHandler';
-import * as dispatcher from '../../src/utils/construction/battleValueCalculations';
+} from '../../packages/engine/src/services/units/UnitTypeRegistry';
+import * as orchestrator from '../../packages/engine/src/services/validation/UnitValidationOrchestrator';
+import { UnitCategory } from '../../packages/engine/src/types/unit/UnitTypeHandler';
+import * as dispatcher from '../../packages/engine/src/utils/construction/battleValueCalculations';
+import blackHawk from '../../public/data/units/battlemechs/3-succession-wars/advanced/Black Hawk A.json';
 import { aggregateDelta } from '../unit-bv-parity';
 import { buildQuantityReport } from '../unit-construction-quantities';
 import {
@@ -73,15 +73,18 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
       : null,
 }));
 
-jest.mock('../../src/utils/construction/battleValueCalculations', () => {
-  const actual = jest.requireActual(
-    '../../src/utils/construction/battleValueCalculations',
-  );
-  return {
-    ...actual,
-    calculateBattleValueForUnit: jest.fn(actual.calculateBattleValueForUnit),
-  };
-});
+jest.mock(
+  '../../packages/engine/src/utils/construction/battleValueCalculations',
+  () => {
+    const actual = jest.requireActual(
+      '../../packages/engine/src/utils/construction/battleValueCalculations',
+    );
+    return {
+      ...actual,
+      calculateBattleValueForUnit: jest.fn(actual.calculateBattleValueForUnit),
+    };
+  },
+);
 
 const sha256 = 'a'.repeat(64);
 const figure = (total = 100) => ({ total, defensive: 60, offensive: 40 });
@@ -283,7 +286,7 @@ describe.each([
 
   it('rejects a non-finite dispatcher aggregate instead of matching it', () => {
     const real = jest.requireActual<typeof dispatcher>(
-      '../../src/utils/construction/battleValueCalculations',
+      '../../packages/engine/src/utils/construction/battleValueCalculations',
     );
     const mocked = jest.mocked(dispatcher.calculateBattleValueForUnit);
     mocked.mockImplementation((unit, options) => {

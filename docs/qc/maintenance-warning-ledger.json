@@ -23,7 +23,7 @@
       "follow-up": 0
     },
     "near-duplicate": {
-      "fixed": 6,
+      "fixed": 0,
       "accepted": 0,
       "follow-up": 0
     },
@@ -213,66 +213,9 @@
       "rationale": "Simulation CLI parsing, preset execution, and swarm execution were split into focused modules, leaving the entrypoint as a dispatcher while preserving invariant-runner and no-worker-thread guards.",
       "fixedEvidence": [
         "2026-06-30 `npm run maintain:scan -- --category=file-bloat --scope=scripts/run-simulation.ts,scripts/run-simulation-cli.ts,scripts/run-simulation-preset.ts,scripts/run-simulation-swarm.ts --json` reported warn=0 with only run-simulation-swarm.ts as info-only 354 LOC.",
-        "2026-06-30 `npm test -- --watchAll=false --runTestsByPath src/simulation/__tests__/cli-invariant-wiring.test.ts src/simulation/__tests__/no-worker-threads.test.ts --runInBand` passed 10 focused CLI wiring and worker-thread guard tests."
+        "2026-06-30 `npm test -- --watchAll=false --runTestsByPath packages/engine/src/simulation/__tests__/cli-invariant-wiring.test.ts packages/engine/src/simulation/__tests__/no-worker-threads.test.ts --runInBand` passed 10 focused CLI wiring and worker-thread guard tests."
       ],
       "followUps": ["wave-12-script-bloat-follow-up"]
-    },
-    {
-      "key": "near-duplicate|high|scripts/analyze-1pct-under.ts|8-line block cluster appears in 50 files",
-      "category": "near-duplicate",
-      "severity": "high",
-      "file": "scripts/analyze-1pct-under.ts",
-      "message": "8-line block cluster appears in 50 files",
-      "status": "fixed",
-      "rationale": "One-off BV analysis scripts now share report, BattleMech index, and unit JSON loading through scripts/bv-analysis-helpers.ts, dropping this duplicate cluster below actionable severity.",
-      "followUps": ["wave-12-analysis-script-dedup"]
-    },
-    {
-      "key": "near-duplicate|high|scripts/check-ammo-bv.ts|8-line block cluster appears in 53 files",
-      "category": "near-duplicate",
-      "severity": "high",
-      "file": "scripts/check-ammo-bv.ts",
-      "message": "8-line block cluster appears in 53 files",
-      "status": "fixed",
-      "rationale": "Ammo catalog flattening now uses scripts/bv-analysis-helpers.ts, and the scanner ignores literal console-output banners as low-signal duplicate blocks; no high ammo/BV duplicate cluster remains live.",
-      "followUps": ["wave-12-analysis-script-dedup"]
-    },
-    {
-      "key": "near-duplicate|warn|scripts/analyze-1pct-under.ts|8-line block cluster appears in 28 files",
-      "category": "near-duplicate",
-      "severity": "warn",
-      "file": "scripts/analyze-1pct-under.ts",
-      "message": "8-line block cluster appears in 28 files",
-      "status": "fixed",
-      "rationale": "The secondary analyze-1pct-under duplicate cluster dropped to informational scope after shared BV analysis loading helpers replaced the repeated setup.",
-      "followUps": ["wave-12-analysis-script-dedup"]
-    },
-    {
-      "key": "near-duplicate|warn|scripts/analyze-2to5-band.ts|8-line block cluster appears in 30 files",
-      "category": "near-duplicate",
-      "severity": "warn",
-      "file": "scripts/analyze-2to5-band.ts",
-      "message": "8-line block cluster appears in 30 files",
-      "status": "fixed",
-      "rationale": "The repeated BV report/index/unit-loading prelude was replaced across the TypeScript analysis and trace scripts with shared bv-analysis-helpers access, clearing this warning while preserving script typecheck coverage."
-    },
-    {
-      "key": "near-duplicate|warn|scripts/check-cockpit-fixes.ts|8-line block cluster appears in 42 files",
-      "category": "near-duplicate",
-      "severity": "warn",
-      "file": "scripts/check-cockpit-fixes.ts",
-      "message": "8-line block cluster appears in 42 files",
-      "status": "fixed",
-      "rationale": "The repeated BV report/index/unit-loading prelude was replaced across the TypeScript analysis and trace scripts with shared bv-analysis-helpers access, reducing near-duplicate warnings from three to one without changing analysis outputs."
-    },
-    {
-      "key": "near-duplicate|warn|scripts/analyze-engine-armor.js|8-line block cluster appears in 39 files",
-      "category": "near-duplicate",
-      "severity": "warn",
-      "file": "scripts/analyze-engine-armor.js",
-      "message": "8-line block cluster appears in 39 files",
-      "status": "fixed",
-      "rationale": "JavaScript BV analysis scripts now share CommonJS validation-report, recursive JSON discovery, and BattleMech unit-map helpers through scripts/bv-analysis-helpers.cjs; the live scanner reports zero near-duplicate warnings."
     },
     {
       "key": "design-violation|critical|e2e/pages/base.page.ts|class has 8 public methods",

@@ -1,12 +1,12 @@
 import type { IComputedRow } from '../unit-bv-parity';
 import type { ILocalWeights } from '../unit-construction-weights';
 
-import { UnitType } from '../../src/types/unit/BattleMechInterfaces';
-import { summarizeCalculations } from '../../src/utils/validation/calculationAudit';
+import { UnitType } from '../../packages/engine/src/types/unit/BattleMechInterfaces';
+import { summarizeCalculations } from '../../packages/engine/src/utils/validation/calculationAudit';
 import {
   assessWeightWithAllowance,
   getMaxOverweight,
-} from '../../src/utils/validation/unitWeight';
+} from '../../packages/engine/src/utils/validation/unitWeight';
 import {
   buildQuantityReport,
   captureConstructionQuantities,

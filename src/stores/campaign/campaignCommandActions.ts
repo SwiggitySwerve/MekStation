@@ -52,6 +52,7 @@ import {
   marketFundsRefusal,
   personnelOfferRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
+import { partIdFor } from '@/lib/campaign/partIdentity';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -139,7 +140,7 @@ export interface IAddAcquisitionRequestParams {
   readonly availability: AvailabilityRating;
   /** True for ammo/consumables, false for durable parts. */
   readonly isConsumable: boolean;
-  /** Optional stable part id. Defaults to a slug from the part name. */
+  /** Optional part id, for a part already named by a ticket. Defaults to the part name. */
   readonly partId?: string;
 }
 
@@ -147,15 +148,6 @@ export interface IAddAcquisitionRequestParams {
 export interface IAddAcquisitionRequestResult extends ICommandActionResult {
   /** The request id that was appended when applied. */
   readonly requestId?: string;
-}
-
-function slugPartName(value: string): string {
-  const slug = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'part';
 }
 
 function isAvailabilityRating(value: unknown): value is AvailabilityRating {
@@ -192,7 +184,7 @@ export function addAcquisitionRequest(
 
   applyCampaignMutation((campaign) => {
     const request = createAcquisitionRequest({
-      partId: params.partId?.trim() || slugPartName(partName),
+      partId: partIdFor(params.partId?.trim() || partName),
       partName,
       quantity: params.quantity,
       availability: params.availability,
@@ -267,9 +259,14 @@ function offerToRosterEntry(
   offer: IPersonnelMarketOffer,
   hireDate: Date,
 ): ICampaignRosterEntry {
+  const { gunnery, piloting } = offer.skills;
   return {
     pilotId: hiredPilotId(offer.id),
     pilotName: offer.name,
+    // Support staff have no combat skills to record.
+    ...(gunnery !== undefined && piloting !== undefined
+      ? { statblockData: { name: offer.name, gunnery, piloting } }
+      : {}),
     status: CampaignPilotStatus.Active,
     wounds: 0,
     recoveryTime: 0,

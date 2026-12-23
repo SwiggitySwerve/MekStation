@@ -2,12 +2,12 @@
  * Names in MTF files.
  *
  * The rows of the armor table itself are checked by
- * src/types/formats/__tests__/armorIdentity.test.ts.
+ * packages/engine/src/types/formats/__tests__/armorIdentity.test.ts.
  */
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
-import acceptedNames from '../../../src/types/formats/__tests__/fixtures/armor-accepted-names.json';
+import acceptedNames from '../../../packages/engine/src/types/formats/__tests__/fixtures/armor-accepted-names.json';
 import {
   armorCode,
   armorType,

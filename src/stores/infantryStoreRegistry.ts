@@ -9,15 +9,15 @@
 
 import { StoreApi } from 'zustand';
 
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import { logger } from '@/utils/logger';
-
 import {
   InfantryStore,
   InfantryState,
   createDefaultInfantryState,
   CreateInfantryOptions,
-} from './infantryState';
+} from '@/stores/infantryState';
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import { logger } from '@/utils/logger';
+
 import {
   createInfantryStore,
   createNewInfantryStore,

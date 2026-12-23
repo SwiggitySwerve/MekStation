@@ -42,7 +42,6 @@ import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-
 import {
   DEFAULT_GUNNERY,
   DEFAULT_PILOTING,
@@ -51,7 +50,7 @@ import {
   type IForceSummaryInput,
   type IForceSummaryUnitInput,
   deriveForceSummary,
-} from './forceSummary';
+} from '@/utils/gameplay/forceSummary';
 
 // =============================================================================
 // Types

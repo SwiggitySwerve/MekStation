@@ -1,9 +1,9 @@
 # Vehicle converter locations (UL-05)
 
 The converter (`families/vehicle-armor.ts`) uses the resolver of the app,
-`src/services/conversion/blkVehicleArmorLayout.ts`, and the
+`packages/engine/src/services/conversion/blkVehicleArmorLayout.ts`, and the
 `BLK_VEHICLE_ARMOR_LOCATIONS`, `BLK_SUPERHEAVY_ARMOR_LOCATIONS`, and
-`BLK_VTOL_ARMOR_LOCATIONS` arrays in `src/types/formats/BlkFormat.ts`.
+`BLK_VTOL_ARMOR_LOCATIONS` arrays in `packages/engine/src/types/formats/BlkFormat.ts`.
 Document keys use uppercase words joined by underscores.
 
 | Source class                                                      | Armor order                                                                   | Accepted lengths |

@@ -25,7 +25,7 @@ const REPO_ROOT = process.cwd();
 const createdLine = readFileSync(
   path.join(
     REPO_ROOT,
-    'src/lib/events/replay/__fixtures__/legacy-psr-unfixed/deep-swamp-continuation.ndjson',
+    'packages/engine/src/lib/events/replay/__fixtures__/legacy-psr-unfixed/deep-swamp-continuation.ndjson',
   ),
   'utf8',
 ).split('\n')[0];

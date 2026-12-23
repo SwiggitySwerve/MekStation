@@ -5,7 +5,13 @@ const {
   toIgnorePattern,
   toTestMatch,
 } = require('./config/jest/corpus-suites');
+const { deferredPatterns } = require('./config/jest/deferred-tests');
 const { perfSensitiveTestPatterns } = require('./config/jest/perf-sensitive');
+const {
+  SOURCE_ROOTS,
+  inEveryRoot,
+  locateAll,
+} = require('./scripts/lib/package-roots.cjs');
 
 const createJestConfig = nextJest({
   // Provide the path to your Next.js app to load next.config.js and .env files
@@ -19,9 +25,14 @@ const createJestConfig = nextJest({
 // map, and CSS-modules stub. Project-specific overrides are layered on top.
 // =============================================================================
 
+// Jest refuses a root that does not exist, and a package has none until its
+// first file moves.
+const sharedRoots = [...locateAll(__dirname, 'src'), 'scripts', 'openspec'].map(
+  (dir) => `<rootDir>/${dir}`,
+);
+
 const sharedModuleNameMapper = {
-  // Handle module aliases (this will be automatically configured for you based on your tsconfig.json paths)
-  '^@/(.*)$': '<rootDir>/src/$1',
+  '^@/(.*)$': SOURCE_ROOTS.map((root) => `<rootDir>/${root}/$1`),
   // Handle CSS imports (with CSS modules)
   '^.+\\.module\\.(css|sass|scss)$': 'identity-obj-proxy',
 };
@@ -65,6 +76,8 @@ const sharedCoveragePathIgnorePatterns = [
 const unitTestPathIgnorePatterns = [
   ...sharedTestPathIgnorePatterns,
   '\\.a11y\\.test\\.(ts|tsx)$',
+  // Groups a pull request leaves to main during the rework; empty elsewhere.
+  ...deferredPatterns(process.env.DEFER_TEST_GROUPS),
 ];
 
 if (process.env.JEST_EXCLUDE_PERF_SENSITIVE === 'true') {
@@ -86,7 +99,7 @@ if (splitCorpus) {
 
 const unitJestConfig = {
   displayName: 'unit',
-  roots: ['<rootDir>/src', '<rootDir>/scripts', '<rootDir>/openspec'],
+  roots: sharedRoots,
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: sharedModuleNameMapper,
   testEnvironment: 'jsdom',
@@ -129,7 +142,7 @@ const splitProject = (displayName, suites) => ({
 
 const a11yJestConfig = {
   displayName: 'a11y',
-  roots: ['<rootDir>/src', '<rootDir>/scripts', '<rootDir>/openspec'],
+  roots: sharedRoots,
   setupFilesAfterEnv: [
     '<rootDir>/jest.setup.js',
     '<rootDir>/jest.setup.a11y.ts',
@@ -168,10 +181,12 @@ module.exports = createJestConfig({
   // globally; new threshold sits well below the baseline to act as a true
   // ratchet without flapping on small refactors.
   collectCoverageFrom: [
-    'src/pages/api/**/*.{js,ts}',
-    'src/utils/**/*.{js,ts}',
-    'src/services/**/*.{js,ts}',
-    'src/components/**/*.{js,ts,jsx,tsx}',
+    ...[
+      'src/pages/api/**/*.{js,ts}',
+      'src/utils/**/*.{js,ts}',
+      'src/services/**/*.{js,ts}',
+      'src/components/**/*.{js,ts,jsx,tsx}',
+    ].flatMap(inEveryRoot),
     '!**/*.d.ts',
     '!**/*.fragment.{js,jsx,ts,tsx}',
   ],

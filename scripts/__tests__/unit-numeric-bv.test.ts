@@ -1,10 +1,10 @@
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import protoSources from '../../src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import protoSources from '../../packages/engine/src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
 import {
   isCalculationFinding,
   summarizeCalculations,
   type ICalculationStage,
-} from '../../src/utils/validation/calculationAudit';
+} from '../../packages/engine/src/utils/validation/calculationAudit';
 import bvStages from '../java-reference/bv-stages.json';
 import {
   buildDeltaReport,

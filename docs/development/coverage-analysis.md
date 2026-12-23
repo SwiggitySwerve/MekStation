@@ -163,12 +163,12 @@ coverageThreshold: {
     functions: 45,
     lines: 50
   },
-  './src/services/construction/': {
+  './packages/engine/src/services/construction/': {
     statements: 80,
     branches: 60,
     functions: 90
   },
-  './src/utils/construction/': {
+  './packages/engine/src/utils/construction/': {
     statements: 90,
     branches: 70,
     functions: 95

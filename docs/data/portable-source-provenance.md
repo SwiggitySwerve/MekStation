@@ -84,7 +84,7 @@ adapters. The inventory report remains a distinct format with counts and modes.
 
 ## Executable examples and conformance
 
-[`source-provenance.json`](../../src/types/contracts/__tests__/fixtures/source-provenance.json)
+[`source-provenance.json`](../../packages/engine/src/types/contracts/__tests__/fixtures/source-provenance.json)
 contains synthetic accepted Git SHA-1/SHA-256, local, multiple-row and metadata
 examples, plus rejected identities, fields and versions. Its original bytes are
 included as hex solely for deterministic hash checks; these examples do not
@@ -93,7 +93,7 @@ lossless parse/JSON round trips over these documents:
 
 ```text
 npm run schema:gen-check
-npx jest --selectProjects unit --runInBand --runTestsByPath src/types/contracts/__tests__/source-provenance.contract.test.ts
+npx jest --selectProjects unit --runInBand --runTestsByPath packages/engine/src/types/contracts/__tests__/source-provenance.contract.test.ts
 ```
 
 Regenerate TypeScript validators with

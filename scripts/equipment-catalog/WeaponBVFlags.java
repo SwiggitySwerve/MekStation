@@ -25,6 +25,10 @@ public class WeaponBVFlags {
       row.put("riscLaser", (w.hasFlag(WeaponType.F_LASER) || w instanceof CLChemicalLaserWeapon) && !w.hasFlag(WeaponType.F_PULSE) && !w.isClan());
       row.put("apollo", w.getAmmoType() == AmmoType.AmmoTypeEnum.MRM);
       row.put("infantry", w.hasFlag(WeaponType.F_INFANTRY));
+      // InfantryBVCalculator.java:142-147 (anti-Mek repeat) and
+      // ConvInfantry.java:1138,1756 (secondary support weapons) read these.
+      row.put("infantrySupport", w.hasFlag(WeaponType.F_INF_SUPPORT));
+      row.put("infantryArchaic", w.hasFlag(WeaponType.F_INF_ARCHAIC));
       // Entity.java:5120-5175; AmmoType.java:2443-2447 (48fcb2f64).
       // NA weapons such as TSEMP One-Shot cannot insert an ammo mount.
       row.put("oneShotAmmoMounts", w.hasFlag(WeaponType.F_ONE_SHOT)

@@ -53,7 +53,6 @@ yarn-error.log*
 *-test.tsx
 *debug*
 !/scripts/debug-bv.ts
-!/scripts/debug-sirocco.ts
 temp-*
 *_results.json
 *_analysis_*.json
@@ -176,9 +175,12 @@ desktop/.tmp/**
 # Docker
 docker-compose.override.yml
 src/services/core/types/BaseTypes.d.ts
+packages/*/src/services/core/types/BaseTypes.d.ts
 src/services/core/types/BaseTypes.d.ts.map
-src/services/core/types/BaseTypes.js
+packages/*/src/services/core/types/BaseTypes.d.ts.map
+packages/engine/src/services/core/types/BaseTypes.js
 src/services/core/types/BaseTypes.js.map
+packages/*/src/services/core/types/BaseTypes.js.map
 
 # Cursor workspace storage files
 assets/c__Users_*
@@ -199,7 +201,6 @@ validation-output/
 *-equipment-report.json
 eslint-output.json
 dependency-analysis.json
-.audit/snapshot-tests.json
 
 # Pip distribution comparison output (development research)
 pip-comparison-output/
@@ -248,7 +249,7 @@ storybook-static/
 
 
 # Simulation snapshots (keep directory, not files)
-src/simulation/__snapshots__/failed/*.json
+packages/engine/src/simulation/__snapshots__/failed/*.json
 
 # mm-data assets (fetched at build time from jsDelivr CDN)
 # These are CC-BY-NC-SA-4.0 licensed assets from MegaMek/mm-data
@@ -297,6 +298,7 @@ desktop/.electron-native-cache/
 # Temporary directories created by filesystem-backed Jest tests
 src/__tests__/integration/mekstation-k7-*/
 src/services/persistence/__tests__/sqlite-migrations-test-*/
+packages/*/src/services/persistence/__tests__/sqlite-migrations-test-*/
 
 # Per-invocation E2E duration reports and generated shard plans
 e2e-timings/

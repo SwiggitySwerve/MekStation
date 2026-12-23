@@ -9,6 +9,6 @@
     "incremental": false,
     "plugins": []
   },
-  "include": ["**/*.ts", "../src/types/svg-pathdata.d.ts"],
+  "include": ["**/*.ts", "../src/services/printing/svg-pathdata.d.ts"],
   "exclude": ["node_modules", "**/__tests__/**", "**/*.test.ts"]
 }

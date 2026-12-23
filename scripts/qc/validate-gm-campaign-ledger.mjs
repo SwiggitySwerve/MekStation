@@ -39,7 +39,7 @@ const requiredFamilies = [
 const defaultSourceAnchors = [
   {
     id: 'campaign-intervention-types',
-    path: 'src/types/interventions/GmCampaignInterventionTypes.ts',
+    path: 'packages/engine/src/types/interventions/GmCampaignInterventionTypes.ts',
     tokens: [
       'GmCampaignInterventionDomain',
       "'post-combat'",
@@ -61,7 +61,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'campaign-intervention-implementer',
-    path: 'src/lib/interventions/GmCampaignInterventionImplementer.ts',
+    path: 'packages/play/src/lib/interventions/GmCampaignInterventionImplementer.ts',
     tokens: [
       'CAMPAIGN_INTERVENTION_DOMAINS',
       "'post-combat'",
@@ -79,7 +79,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'campaign-preview-effect-builders',
-    path: 'src/lib/interventions/GmCampaignInterventionPreview.ts',
+    path: 'packages/play/src/lib/interventions/GmCampaignInterventionPreview.ts',
     tokens: [
       'buildGmCampaignProjectedEffect',
       'buildSalvageAllocationEffect',
@@ -94,7 +94,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'campaign-effect-projection-replay',
-    path: 'src/lib/interventions/GmCampaignInterventionProjection.ts',
+    path: 'packages/play/src/lib/interventions/GmCampaignInterventionProjection.ts',
     tokens: [
       'projectCampaignEffectsForRecord',
       'applyGmCampaignProjectedEffects',
@@ -108,7 +108,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'cascade-approval-action-ledger',
-    path: 'src/lib/interventions/GmCascadePreviewPipeline.ts',
+    path: 'packages/play/src/lib/interventions/GmCascadePreviewPipeline.ts',
     tokens: [
       'approveGmCascadePreview',
       'prepareGmCascadeApproval',
@@ -124,7 +124,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'action-ledger-redaction-projections',
-    path: 'src/lib/interventions/ActionLedger.ts',
+    path: 'packages/play/src/lib/interventions/ActionLedger.ts',
     tokens: [
       'appendGmInterventionRecord',
       'projectForPlayer',
@@ -147,7 +147,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'campaign-gm-ledger-authority-helper',
-    path: 'src/lib/campaign/campaignAuthority.ts',
+    path: 'packages/play/src/lib/campaign/campaignAuthority.ts',
     tokens: [
       'resolveCampaignAuthorityFromSession',
       'canUseCampaignGmControls',
@@ -258,7 +258,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'campaign-ledger-focused-tests',
-    path: 'src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts',
+    path: 'packages/play/src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts',
     tokens: [
       'previews and applies salvage allocation corrections with player-safe output',
       'previews and applies repair ticket corrections',
@@ -274,7 +274,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'campaign-boundary-redaction-tests',
-    path: 'src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts',
+    path: 'packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts',
     tokens: [
       'secret merchant inventory branch',
       "not.toContain('secret merchant')",

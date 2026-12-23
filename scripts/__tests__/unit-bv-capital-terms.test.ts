@@ -1,8 +1,8 @@
-import { HeatSinkType } from '../../src/types/construction/HeatSinkType';
-import { UnitType } from '../../src/types/unit/BattleMechInterfaces';
-import { calculateLargeAerospaceBV } from '../../src/utils/construction/aerospace/dropShipComplete';
-import { calculateBattleValueForUnit } from '../../src/utils/construction/battleValueCalculations';
-import { contractUnitToBVUnit } from '../../src/utils/construction/contractBVUnitAdapter';
+import { HeatSinkType } from '../../packages/engine/src/types/construction/HeatSinkType';
+import { UnitType } from '../../packages/engine/src/types/unit/BattleMechInterfaces';
+import { calculateLargeAerospaceBV } from '../../packages/engine/src/utils/construction/aerospace/dropShipComplete';
+import { calculateBattleValueForUnit } from '../../packages/engine/src/utils/construction/battleValueCalculations';
+import { contractUnitToBVUnit } from '../../packages/engine/src/utils/construction/contractBVUnitAdapter';
 import pinned from './fixtures/capital-terms.pinned.json';
 
 const unit = {

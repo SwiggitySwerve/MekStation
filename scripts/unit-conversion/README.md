@@ -50,18 +50,18 @@ A schema keyword that `schema.ts` does not know is an error. Against Python's
 
 The converters keep their own answer, because the committed files hold it.
 
-| Fact                | Here                                                         | In the app                                                                                      |
-| ------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Era of a year       | `eraOfYear` in `tables.ts`                                   | `mapEraFromYear` in `src/services/conversion/MTFParser.mapping.ts`, `src/types/temporal/Era.ts` |
-| Unit id             | `unitId` in `tables.ts`                                      | `generateUnitId` in the same file                                                               |
-| Equipment id        | `equipmentId` in `tables.ts`                                 | `normalizeEquipmentId` in the same file                                                         |
-| Weapon quirks       | `appendWeaponQuirk`: an invalid line is an error             | `src/utils/serialization/weaponQuirkParsing.ts` drops it                                        |
-| BLK blocks          | `parseBlkTags`: text                                         | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                 |
-| MTF names           | `battlemech/names.ts`: unknown is an error                   | `src/services/conversion/MTFVocabulary.ts` accepts more spellings                               |
-| Infantry motion     | `infantryMotion` in `families/infantry/motion.ts`: no `foot` | `lookupDeclaredInfantryMotion` in `src/utils/construction/infantry/infantryMotionFacts.ts`      |
-| Battle armor motion | `JUMP`, `GROUND`, `UMU`, `MOTORIZED`                         | `parseBlkMovementMode` answers `INF_JUMP`, `INF_LEG`, `INF_UMU`, `INF_MOTORIZED`                |
-| BA manipulator      | The exact internal name                                      | `battleArmorArmManipulators` also takes aliases and ignores case                                |
-| Capital `UnitType`  | Also `DropShip`, `JumpShip`, `WarShip`                       | `BLK_UNIT_TYPE_MAP` has one spelling of each                                                    |
+| Fact                | Here                                                         | In the app                                                                                                                      |
+| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Era of a year       | `eraOfYear` in `tables.ts`                                   | `mapEraFromYear` in `packages/engine/src/services/conversion/MTFParser.mapping.ts`, `packages/engine/src/types/temporal/Era.ts` |
+| Unit id             | `unitId` in `tables.ts`                                      | `generateUnitId` in the same file                                                                                               |
+| Equipment id        | `equipmentId` in `tables.ts`                                 | `normalizeEquipmentId` in the same file                                                                                         |
+| Weapon quirks       | `appendWeaponQuirk`: an invalid line is an error             | `packages/engine/src/utils/serialization/weaponQuirkParsing.ts` drops it                                                        |
+| BLK blocks          | `parseBlkTags`: text                                         | `extractBlkTags` makes lists and loses blank lines; 5,536 of 5,552 files differ                                                 |
+| MTF names           | `battlemech/names.ts`: unknown is an error                   | `packages/engine/src/services/conversion/MTFVocabulary.ts` accepts more spellings                                               |
+| Infantry motion     | `infantryMotion` in `families/infantry/motion.ts`: no `foot` | `lookupDeclaredInfantryMotion` in `packages/engine/src/utils/construction/infantry/infantryMotionFacts.ts`                      |
+| Battle armor motion | `JUMP`, `GROUND`, `UMU`, `MOTORIZED`                         | `parseBlkMovementMode` answers `INF_JUMP`, `INF_LEG`, `INF_UMU`, `INF_MOTORIZED`                                                |
+| BA manipulator      | The exact internal name                                      | `battleArmorArmManipulators` also takes aliases and ignores case                                                                |
+| Capital `UnitType`  | Also `DropShip`, `JumpShip`, `WarShip`                       | `BLK_UNIT_TYPE_MAP` has one spelling of each                                                                                    |
 
 ## Changing a converter
 

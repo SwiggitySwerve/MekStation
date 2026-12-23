@@ -167,7 +167,7 @@ node tools/openspec/run.mjs 1.5.0 list
 
 1. Check OpenSpec for relevant specs.
 2. Create a change proposal in `openspec/changes/` for new capabilities.
-3. Implement with concrete types from `src/types/`.
+3. Implement with concrete types from `packages/engine/src/types/`.
 4. Add tests matching spec scenarios.
 5. Validate with `npm run validate:refactor`.
 

@@ -20,7 +20,7 @@
  *
  * This spec exists to close the `intelGuardrails` orphan-rot risk raised by
  * the OMO Heavy Council audit (Phase 2 — G7 finding). Without a CI-enforced
- * consumer route, `src/services/intel/intelGuardrails.ts` was reachable only
+ * consumer route, `packages/play/src/services/intel/intelGuardrails.ts` was reachable only
  * through the live tactical shell, which the e2e suite never mounts against
  * a fog-of-war session. A future refactor that broke the redaction policy
  * would otherwise ship silently — mirroring the 6-month indirect-fire

@@ -19,11 +19,11 @@ import type {
   LocalSetting,
 } from './unit-construction-settings';
 
-import { getEquipmentLookupService } from '../src/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '../src/services/equipment/EquipmentRegistry';
-import { initializeUnitValidationRules } from '../src/services/validation/initializeUnitValidation';
-import { getUnitValidationRegistry } from '../src/services/validation/UnitValidationRegistry';
-import { UnitType } from '../src/types/unit/BattleMechInterfaces';
+import { getEquipmentLookupService } from '../packages/engine/src/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '../packages/engine/src/services/equipment/EquipmentRegistry';
+import { initializeUnitValidationRules } from '../packages/engine/src/services/validation/initializeUnitValidation';
+import { getUnitValidationRegistry } from '../packages/engine/src/services/validation/UnitValidationRegistry';
+import { UnitType } from '../packages/engine/src/types/unit/BattleMechInterfaces';
 import {
   aggregateCellObservations,
   checkCatalogForCell,

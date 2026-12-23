@@ -14,7 +14,10 @@ import type { EditorWeightSelections } from '@/utils/construction/editorMechWeig
  */
 import { MechLocation } from '@/types/construction';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
-import { getEngineDefinition } from '@/types/construction/EngineType';
+import {
+  getEngineDefinition,
+  getEngineSideTorsoSlots,
+} from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
 import {
   MechConfiguration,
@@ -113,7 +116,8 @@ export function useUnitCalculations(
 
     // Engine slots (CT + side torsos)
     const ctSlots = engineDef?.ctSlots ?? 6;
-    const sideSlots = (engineDef?.sideTorsoSlots ?? 0) * 2;
+    const sideSlots =
+      getEngineSideTorsoSlots(selections.engineType, tonnage > 100) * 2;
     const engineSlots = ctSlots + sideSlots;
 
     // Gyro slots
@@ -168,7 +172,7 @@ export function useUnitCalculations(
       tonnage,
       selections.cockpitType,
     );
-    const runMP = calculateRunMP(walkMP);
+    const runMP = calculateRunMP(walkMP, selections.armorType);
 
     return {
       ...weights,

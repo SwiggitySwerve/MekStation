@@ -4,6 +4,11 @@ import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 
 import '../styles/globals.css';
+// Import only browser-safe services directly to avoid Node.js-only SQLite
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { formulaRegistry } from '@/services/equipment/FormulaRegistry';
+import { logger } from '@/utils/logger';
+
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import Layout from '../components/common/Layout';
 import TopBar from '../components/common/TopBar';
@@ -11,14 +16,15 @@ import { GlobalStyleProvider } from '../components/GlobalStyleProvider';
 import { InstallPrompt } from '../components/pwa/InstallPrompt';
 import { DesktopSettingsProvider } from '../components/settings/DesktopSettingsContext';
 import { ToastProvider } from '../components/shared/Toast';
+import '../lib/p2p/localBattleHost';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
 import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
-// Import only browser-safe services directly to avoid Node.js-only SQLite
-import { getEquipmentRegistry } from '../services/equipment/EquipmentRegistry';
+import { customFormulaStorage } from '../services/persistence/customFormulaStorage';
 import { getIndexedDBService } from '../services/persistence/IndexedDBService';
-import { logger } from '../utils/logger';
+
+formulaRegistry.useStorage(customFormulaStorage);
 
 /**
  * Initialize browser-safe services

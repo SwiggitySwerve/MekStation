@@ -357,7 +357,7 @@ the row (`unavailable`):
   are separate from the six installed equipment terms. Jump jets contribute
   to miscellaneous equipment. The editor also supplies the mounted subtotal,
   exact sum and verifier-rounded result. See
-  [installed mass](../src/utils/construction/retainedEquipmentWeight.RULES.md#installed-mass-in-the-editor).
+  [installed mass](../packages/engine/src/utils/construction/retainedEquipmentWeight.RULES.md#installed-mass-in-the-editor).
 - Combat vehicles use `computeNativeTankWeight` or `computeNativeVTOLWeight`.
   The adapter combines the two turrets and lift as `getWeightMisc`. It reads
   the individual equipment terms and the separate `exact` and

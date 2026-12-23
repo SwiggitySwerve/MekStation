@@ -43,7 +43,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { assertPortNotReserved } from '../../src/lib/server/reservedPorts.js';
+import { assertPortNotReserved } from '../../packages/play/src/lib/server/reservedPorts.js';
 
 /**
  * The second process's port. Reuses the two-device drive's own env var

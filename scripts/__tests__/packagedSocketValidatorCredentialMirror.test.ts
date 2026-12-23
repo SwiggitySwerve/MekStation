@@ -1,8 +1,8 @@
 /**
  * `scripts/validate-multiplayer-packaged-socket.mjs` is a THIRD copy of
- * the socket credential wiring, after `src/lib/multiplayer/client.ts`
+ * the socket credential wiring, after `packages/play/src/lib/multiplayer/client.ts`
  * (the canonical consumer) and `server.js` (pinned by
- * `src/lib/multiplayer/__tests__/serverCredentialMirror.test.ts`).
+ * `packages/play/src/lib/multiplayer/__tests__/serverCredentialMirror.test.ts`).
  *
  * It is a bare-node ESM script with no TypeScript loader, so it cannot
  * import `socketCredentialProtocol.ts` — the same constraint that forced

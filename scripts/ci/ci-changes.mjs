@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Decides which PR Checks gates a change needs. Detect Changes runs it and
-// passes each gate to the jobs as an output ('true' or 'false').
+// Decides which PR Checks gates a change needs, each 'true' or 'false'. Detect
+// Changes passes them to the jobs a PR may not need at all; Static Checks, the
+// unit shards and the E2E shards run it themselves to gate their steps.
 //
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
@@ -16,8 +17,9 @@
 // when the diff cannot be read, or when a change touches a file that can
 // change every check (dependencies, compiler and test config, CI itself).
 //
-// Usage: node scripts/ci/ci-changes.mjs [<base> [<head>]]
+// Usage: node scripts/ci/ci-changes.mjs [--no-annotations] [<base> [<head>]]
 //        node scripts/ci/ci-changes.mjs --write-packaging-server-inputs
+// --no-annotations: the notes stay in the log; Detect Changes annotates them.
 // Defaults: base HEAD^1, head HEAD. On a pull_request run actions/checkout
 // checks out the merge commit, so HEAD^1 is the base branch tip.
 
@@ -27,6 +29,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SOURCE_ROOT_PATTERN, srcPath } from '../lib/package-roots.cjs';
 import { CI_SUITES } from '../playwright/ci-e2e-plan.mjs';
 import {
   ENV_GATED_TOOLING,
@@ -60,8 +63,10 @@ export const GATES = [
   'storybook',
 ];
 
+// Rules here and below name product source as `src/`, in whichever package it
+// is: matchesAny compares a file by that name.
 const CODE = [
-  /^(src|public|desktop|scripts|config)\//,
+  /^(src|packages|public|desktop|scripts|config)\//,
   /^\.storybook\//,
   /^\.github\/(workflows|actions)\//,
   /^(package(-lock)?\.json|tsconfig\.json|server\.js|electron-builder\.yml)$/,
@@ -91,11 +96,12 @@ const COMPILERS = [
   /^scripts\/qc\/tsrs-side-check\.mjs$/,
 ];
 
-const DESKTOP = [
+export const DESKTOP = [
   /^desktop\//,
   /^(electron-builder\.yml|package(-lock)?\.json|server\.js)$/,
   /^next\.config\.[^/]+$/,
   /^scripts\/next\//,
+  /^scripts\/lib\/package-roots\.cjs$/,
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^\.github\/workflows\/pr-checks\.yml$/,
   /^\.github\/actions\//,
@@ -114,6 +120,7 @@ const PACKAGING = [
   /^package(-lock)?\.json$/,
   /^next\.config\.[^/]+$/,
   /^scripts\/next\//,
+  /^scripts\/lib\/package-roots\.cjs$/,
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
@@ -135,6 +142,10 @@ const STORYBOOK_MAPPED = [
 ];
 
 const COMBAT_SCRIPT = 'scripts/validate-combat-suite.mjs';
+const COMBAT_TEST_RE = new RegExp(
+  `^\\s*'(${SOURCE_ROOT_PATTERN}/[^']+)',?$`,
+  'gm',
+);
 
 /**
  * Closure-gated checks. `entries` returns the files the check starts from;
@@ -161,9 +172,7 @@ export const CLOSURE_GATES = {
   combat: {
     entries(root) {
       const source = fs.readFileSync(path.join(root, COMBAT_SCRIPT), 'utf8');
-      const tests = [...source.matchAll(/^\s*'(src\/[^']+)',?$/gm)].map(
-        (m) => m[1],
-      );
+      const tests = [...source.matchAll(COMBAT_TEST_RE)].map((m) => m[1]);
       return [
         COMBAT_SCRIPT,
         'scripts/print-combat-validation-gaps.ts',
@@ -192,12 +201,13 @@ export const CLOSURE_GATES = {
       /^scripts\/unit-conversion\//,
       /^scripts\/equipment-catalog\//,
       /^scripts\/validate-bv-[^/]*\.ts$/,
+      /^src\/utils\/construction\/(validate-bv-[^/]*\.ts|capital-bv\.json)$/,
       /^config\/jest\//,
     ],
   },
   // Miniature model tests: the pr part of the Jest files that read model bytes
   // (they import modelFiles.test-support). Git holds only the two pack
-  // manifests, so unit shard 4 fetches the pack and runs that part with the
+  // manifests, so unit shard 8 fetches the pack and runs that part with the
   // pack required (scripts/ci/miniature-model-tests.mjs). Nightly Validation
   // runs the gallery part, so a change only that part can exercise leaves the
   // gate off.
@@ -276,11 +286,16 @@ function gitFiles(root, patterns) {
     .filter(Boolean);
 }
 
+const SRC_LITERAL_RE = new RegExp(
+  `['"](${SOURCE_ROOT_PATTERN}/[A-Za-z0-9_./-]+)['"]`,
+  'g',
+);
+
 function srcPathLiterals(root, files) {
   const found = new Set();
   for (const file of files) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
-    for (const m of text.matchAll(/['"](src\/[A-Za-z0-9_./-]+)['"]/g)) {
+    for (const m of text.matchAll(SRC_LITERAL_RE)) {
       const resolved = resolveBase(root, path.join(root, m[1]));
       if (resolved) found.add(toRel(root, resolved));
     }
@@ -293,7 +308,10 @@ const closureCache = new Map();
 
 // Repo files a closure file names by path in its text, e.g. catalog source
 // references ('src/x.ts#L10-L20') that tests read to check line anchors.
-const SRC_PATH_RE = /src\/[A-Za-z0-9_.\/-]+?\.(?:tsx?|mjs|cjs|js|json)\b/g;
+const SRC_PATH_RE = new RegExp(
+  `${SOURCE_ROOT_PATTERN}/[A-Za-z0-9_./-]+?\\.(?:tsx?|mjs|cjs|js|json)\\b`,
+  'g',
+);
 
 export function referencedFiles(root, files) {
   const found = new Set();
@@ -333,14 +351,15 @@ function allGates(value, reason) {
   };
 }
 
-const matchesAny = (file, rules) => rules.some((rule) => rule.test(file));
+const matchesAny = (file, rules) =>
+  rules.some((rule) => rule.test(file) || rule.test(srcPath(file)));
 
 // Whether a changed path turns on the code or e2e gate, which the E2E job's
 // checkout needs. A flow path outside them would run the data step uncloned.
 export const opensE2eCheckout = (file) =>
   matchesAny(file, CODE) || matchesAny(file, E2E);
 
-// Files server.js imports outside src/ and public/ (hydrate copies them into
+// Files server.js imports outside the source roots and public/ (hydrate copies them into
 // the packed server). Walking that closure on every PR would add seconds to
 // Detect Changes, so Detect reads a committed list and ci-changes.test.mjs
 // fails when the list no longer matches the real closure.
@@ -351,7 +370,7 @@ export const REGENERATE_PACKAGING_SERVER_INPUTS =
 
 export function packagingServerInputs(root) {
   return [...importClosure(root, ['server.js'])]
-    .filter((file) => !/^(src|public)\//.test(file))
+    .filter((file) => !/^(src|public)\//.test(srcPath(file)))
     .sort();
 }
 
@@ -499,7 +518,9 @@ if (
   console.log(`ci-changes: wrote ${PACKAGING_SERVER_INPUTS}`);
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd();
-  const [base, head] = process.argv.slice(2);
+  const argv = process.argv.slice(2);
+  const annotate = !argv.includes('--no-annotations');
+  const [base, head] = argv.filter((arg) => arg !== '--no-annotations');
   const { gates, reason } = detect(root, process.env, base, head);
   // Selection errors fail Detect Changes: a broken lookup must not report
   // a successful empty selection. Existing path-gate failure policy is unchanged.
@@ -528,13 +549,16 @@ if (
   for (const spec of flows.dropped)
     console.log(`  ${spec}: this map change takes it off PR selection`);
   // An annotation, so the PR checks page shows it, not only this job's log.
+  const nightlyNote = annotate
+    ? '::warning title=Branch Nightly required::'
+    : '  Branch Nightly required: ';
   for (const { id, file } of flows.nightly)
     console.log(
-      `::warning title=Branch Nightly required::nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
+      `${nightlyNote}nightly flow ${id} hit by ${file}: dispatch a branch Nightly before merge`,
     );
   if (data.nightly.length)
     console.log(
-      `::warning title=Branch Nightly required::changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
+      `${nightlyNote}changed unit data is named by nightly-only specs ${data.nightly.join(', ')}: dispatch a branch Nightly before merge`,
     );
   // Always on PR runs, selected or not: a green or skipped data step does not
   // mean no spec depends on this data (family/glob selection is not seen).

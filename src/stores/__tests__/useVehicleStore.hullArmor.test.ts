@@ -1,3 +1,4 @@
+import { createDefaultVehicleState, VehicleState } from '@/stores/vehicleState';
 /** @spec openspec/specs/vehicle-unit-system/spec.md */
 import {
   SuperHeavyVehicleLocation,
@@ -13,7 +14,6 @@ import {
 } from '@/utils/construction/vehicle/armorLimits';
 
 import { createVehicleStore } from '../useVehicleStore';
-import { createDefaultVehicleState, VehicleState } from '../vehicleState';
 import { clearAllVehicleStores } from '../vehicleStoreRegistry';
 
 const FOUR_SIDE = {

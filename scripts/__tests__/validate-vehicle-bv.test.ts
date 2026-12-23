@@ -2,30 +2,36 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { calculateBattleValueForUnit } from '../../src/utils/construction/battleValueCalculations';
-import { contractUnitToBVUnit } from '../../src/utils/construction/contractBVUnitAdapter';
+import { calculateBattleValueForUnit } from '../../packages/engine/src/utils/construction/battleValueCalculations';
+import { contractUnitToBVUnit } from '../../packages/engine/src/utils/construction/contractBVUnitAdapter';
 import { buildReport, exitCodeForReport } from '../validate-vehicle-bv';
 
 // Pass-through wrappers: real behaviour by default, observable calls, and a
 // per-test override for the dispatcher result.
-jest.mock('../../src/utils/construction/contractBVUnitAdapter', () => {
-  const actual = jest.requireActual(
-    '../../src/utils/construction/contractBVUnitAdapter',
-  );
-  return {
-    ...actual,
-    contractUnitToBVUnit: jest.fn(actual.contractUnitToBVUnit),
-  };
-});
-jest.mock('../../src/utils/construction/battleValueCalculations', () => {
-  const actual = jest.requireActual(
-    '../../src/utils/construction/battleValueCalculations',
-  );
-  return {
-    ...actual,
-    calculateBattleValueForUnit: jest.fn(actual.calculateBattleValueForUnit),
-  };
-});
+jest.mock(
+  '../../packages/engine/src/utils/construction/contractBVUnitAdapter',
+  () => {
+    const actual = jest.requireActual(
+      '../../packages/engine/src/utils/construction/contractBVUnitAdapter',
+    );
+    return {
+      ...actual,
+      contractUnitToBVUnit: jest.fn(actual.contractUnitToBVUnit),
+    };
+  },
+);
+jest.mock(
+  '../../packages/engine/src/utils/construction/battleValueCalculations',
+  () => {
+    const actual = jest.requireActual(
+      '../../packages/engine/src/utils/construction/battleValueCalculations',
+    );
+    return {
+      ...actual,
+      calculateBattleValueForUnit: jest.fn(actual.calculateBattleValueForUnit),
+    };
+  },
+);
 
 const CATALOG = path.resolve(
   __dirname,

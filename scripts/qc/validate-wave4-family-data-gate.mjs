@@ -151,7 +151,7 @@ const familyContracts = [
         tokens: ['ValidationResult', 'indexBV', 'calculatedBV'],
       },
       {
-        path: 'src/services/conversion/__tests__/MTFParserService.parse.test.ts',
+        path: 'packages/engine/src/services/conversion/__tests__/MTFParserService.parse.test.ts',
         tokens: ['MTFParserService', 'service.parse(mtf)', 'result.success'],
       },
     ],
@@ -206,11 +206,11 @@ const familyContracts = [
         tokens: ['Vehicle BV Parity Harness', 'computedBV', 'mulBV'],
       },
       {
-        path: 'src/services/units/handlers/VehicleUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/VehicleUnitHandler.ts',
         tokens: ['VehicleUnitHandler'],
       },
       {
-        path: 'src/services/units/handlers/VTOLUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/VTOLUnitHandler.ts',
         tokens: ['VTOLUnitHandler'],
       },
     ],
@@ -258,11 +258,11 @@ const familyContracts = [
         ],
       },
       {
-        path: 'src/services/units/handlers/AerospaceUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/AerospaceUnitHandler.ts',
         tokens: ['AerospaceUnitHandler'],
       },
       {
-        path: 'src/services/units/handlers/ConventionalFighterUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/ConventionalFighterUnitHandler.ts',
         tokens: ['ConventionalFighterUnitHandler'],
       },
     ],
@@ -300,7 +300,7 @@ const familyContracts = [
         tokens: ['Battle Armor BV Parity Harness', 'calculateBattleArmorBV'],
       },
       {
-        path: 'src/services/units/handlers/BattleArmorUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/BattleArmorUnitHandler.ts',
         tokens: ['BattleArmorUnitHandler'],
       },
     ],
@@ -335,7 +335,7 @@ const familyContracts = [
         tokens: ['Infantry BV Parity Harness', 'computedBV', 'mulBV'],
       },
       {
-        path: 'src/services/units/handlers/InfantryUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/InfantryUnitHandler.ts',
         tokens: ['InfantryUnitHandler'],
       },
     ],
@@ -373,7 +373,7 @@ const familyContracts = [
         ],
       },
       {
-        path: 'src/services/units/handlers/ProtoMechUnitHandler.ts',
+        path: 'packages/engine/src/services/units/handlers/ProtoMechUnitHandler.ts',
         tokens: ['ProtoMechUnitHandler'],
       },
     ],

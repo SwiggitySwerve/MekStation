@@ -5,7 +5,7 @@ import path from 'node:path';
 const {
   DEV_CLIENT_MIDDLEWARE_MANIFEST_PATH,
   serveDevClientMiddlewareManifest,
-} = require('../../src/lib/server/devClientMiddlewareManifest.js');
+} = require('../../packages/server/src/lib/server/devClientMiddlewareManifest.js');
 
 type TestResponse = {
   statusCode: number;

@@ -21,19 +21,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import type { UnitHydrationMap } from '../../src/simulation/runner/SimulationRunnerState';
-import type { IGameEvent } from '../../src/types/gameplay';
+import type { UnitHydrationMap } from '../../packages/engine/src/simulation/runner/SimulationRunnerState';
+import type { IGameEvent } from '../../packages/engine/src/types/gameplay';
 
-import { getNodeCanonicalUnitService } from '../../src/services/units/NodeCanonicalUnitService';
-import { SimulationRunner } from '../../src/simulation/runner/SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-} from '../../src/simulation/runner/UnitHydration';
-import { TerrainPreset } from '../../src/types/encounter';
-import { GameSide } from '../../src/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '../../src/utils/construction/equipmentBVCatalogData';
-import { deriveState } from '../../src/utils/gameplay/gameState';
+import { SimulationRunner } from '../../packages/engine/src/simulation/runner/SimulationRunner';
+import {} from '../../packages/engine/src/simulation/runner/UnitHydration';
+import { TerrainPreset } from '../../packages/engine/src/types/encounter';
+import { GameSide } from '../../packages/engine/src/types/gameplay';
+import { deriveState } from '../../packages/engine/src/utils/gameplay/gameState';
+import { getNodeCanonicalUnitService } from '../../packages/server/src/services/units/NodeCanonicalUnitService';
 import {
   measureAppend,
   measurePathMicro,
@@ -697,9 +693,6 @@ async function runSimulations(
   meta: IRunMeta,
 ): Promise<void> {
   const catalog = getNodeCanonicalUnitService();
-  const weaponLookup = buildWeaponLookupFromCatalogFiles(
-    WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-  );
   for (const { perSide, runs } of plan.simulations) {
     const scenario = `sim-${perSide}v${perSide}-32x34-20turns`;
     if (args.scenario !== null && args.scenario !== scenario) continue;
@@ -722,7 +715,6 @@ async function runSimulations(
             side,
             position: { q: 0, r: 0 },
             fullUnit,
-            aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
             gunnery: 4,
             piloting: 5,
           },

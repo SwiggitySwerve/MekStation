@@ -389,6 +389,7 @@ export function useCriticalSlotsTabLogic({
     gyroType,
     armActuators,
     cockpitType,
+    tonnage,
     getLocationData,
     updateEquipmentLocation,
     clearEquipmentLocation,

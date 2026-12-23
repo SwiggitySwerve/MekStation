@@ -1,6 +1,6 @@
 /**
  * Test-mode half of the event-log ownership guard
- * (isOwnedGameSession in src/utils/gameplay/gameSessionEvents.ts).
+ * (isOwnedGameSession in packages/engine/src/utils/gameplay/gameSessionEvents.ts).
  *
  * jest.setup.js installs the reporter that appendEvent calls when it folds
  * onto a session the owner did not produce. Installing it is how tests are

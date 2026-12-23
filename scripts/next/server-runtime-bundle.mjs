@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 const {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} = require('../../src/lib/server/serverRuntimeBundles.js');
+} = require('../../packages/play/src/lib/server/serverRuntimeBundles.js');
 
 /**
  * Prebuild each TypeScript entry server.js loads into one CommonJS file under

@@ -29,7 +29,7 @@ function deepSwampLog(): IGameEvent[] {
   return readFileSync(
     path.join(
       process.cwd(),
-      'src/lib/events/replay/__fixtures__/legacy-psr-unfixed/deep-swamp-continuation.ndjson',
+      'packages/engine/src/lib/events/replay/__fixtures__/legacy-psr-unfixed/deep-swamp-continuation.ndjson',
     ),
     'utf8',
   )

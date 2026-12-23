@@ -1,22 +1,22 @@
-import { resetEquipmentLoader } from '../../src/services/equipment/EquipmentLoaderService';
+import { resetEquipmentLoader } from '../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
-} from '../../src/services/equipment/EquipmentLookupService';
+} from '../../packages/engine/src/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
   resetEquipmentRegistry,
-} from '../../src/services/equipment/EquipmentRegistry';
-import vehicles from '../../src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
+} from '../../packages/engine/src/services/equipment/EquipmentRegistry';
+import vehicles from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-} from '../../src/services/units/handlers/initializeHandlers';
+} from '../../packages/engine/src/services/units/handlers/initializeHandlers';
 import {
   getUnitTypeRegistry,
   resetUnitTypeRegistry,
-} from '../../src/services/units/UnitTypeRegistry';
-import { UnitType } from '../../src/types/unit/BattleMechInterfaces';
+} from '../../packages/engine/src/services/units/UnitTypeRegistry';
+import { UnitType } from '../../packages/engine/src/types/unit/BattleMechInterfaces';
 import {
   buildWeightReport,
   captureConstructionWeights,

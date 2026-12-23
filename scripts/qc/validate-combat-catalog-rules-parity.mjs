@@ -132,7 +132,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'official-row-classification-tests',
-    path: 'src/simulation/runner/__tests__/battlemechCombatCatalog.01.covers-every-official-ranged-weapon-physical-weapon-an.fragment.ts',
+    path: 'packages/engine/src/simulation/runner/__tests__/battlemechCombatCatalog.01.covers-every-official-ranged-weapon-physical-weapon-an.fragment.ts',
     tokens: [
       'covers every official ranged weapon, physical weapon, and ammo entry',
       'maps every official ranged weapon into a non-synthetic AI weapon',
@@ -141,7 +141,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'ammo-classification-tests',
-    path: 'src/simulation/runner/__tests__/battlemechCombatCatalog.02.classifies-official-ammo-rows-without-compatible-weapo.fragment.ts',
+    path: 'packages/engine/src/simulation/runner/__tests__/battlemechCombatCatalog.02.classifies-official-ammo-rows-without-compatible-weapo.fragment.ts',
     tokens: [
       'classifies official ammo rows without compatible weapon refs as explicit gaps',
       'unsupported-rotary-ac-10-20-ammo',
@@ -150,7 +150,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'special-family-classification-tests',
-    path: 'src/simulation/runner/__tests__/battlemechCombatCatalog.04.classifies-every-official-special-combat-family-in-the.fragment.ts',
+    path: 'packages/engine/src/simulation/runner/__tests__/battlemechCombatCatalog.04.classifies-every-official-special-combat-family-in-the.fragment.ts',
     tokens: [
       'Ultra AC',
       'Rotary AC',
@@ -165,7 +165,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'known-limitation-trap-tests',
-    path: 'src/simulation/runner/__tests__/battlemechCombatCatalog.19.audits-known-limitation-traps-without-filtering-combat.fragment.ts',
+    path: 'packages/engine/src/simulation/runner/__tests__/battlemechCombatCatalog.19.audits-known-limitation-traps-without-filtering-combat.fragment.ts',
     tokens: [
       'audits known-limitation traps without filtering combat validation failures',
       'prevents known-limitation filtering from gating the catalog validation lane',
@@ -208,7 +208,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'physical-weapon-runtime-boundary-tests',
-    path: 'src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts',
+    path: 'packages/engine/src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts',
     tokens: [
       'partitions every official physical weapon into a runtime attack or explicit modifier-only entry',
       'SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES',
@@ -217,7 +217,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'out-of-scope-scope-split-tests',
-    path: 'src/simulation/runner/__tests__/combatValidationCatalog.04.keeps-non-battlemech-scope-rows-auditable-without-maki.fragment.ts',
+    path: 'packages/engine/src/simulation/runner/__tests__/combatValidationCatalog.04.keeps-non-battlemech-scope-rows-auditable-without-maki.fragment.ts',
     tokens: [
       'keeps non-BattleMech scope rows auditable without making them BattleMech blockers',
       'outOfScopeRows).toHaveLength(155)',

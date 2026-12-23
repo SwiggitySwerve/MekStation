@@ -38,7 +38,7 @@
       "severity": "info",
       "testRefs": [
         "scripts/__tests__/journey-qc.test.ts",
-        "src/utils/__tests__/logger.test.ts"
+        "packages/engine/src/utils/__tests__/logger.test.ts"
       ]
     },
     {
@@ -48,7 +48,7 @@
       "severity": "info",
       "testRefs": [
         "scripts/__tests__/journey-qc.test.ts",
-        "src/utils/__tests__/logger.test.ts"
+        "packages/engine/src/utils/__tests__/logger.test.ts"
       ]
     },
     {

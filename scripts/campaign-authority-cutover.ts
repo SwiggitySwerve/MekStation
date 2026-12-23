@@ -36,11 +36,11 @@ import {
   durableCampaignAuthorityCutoverDeps,
   rollbackCampaignAuthority,
   runCampaignParityCutover,
-} from '../src/lib/campaign/authority/campaignAuthorityCutoverOps';
+} from '../packages/server/src/lib/campaign/authority/campaignAuthorityCutoverOps';
 import {
   getSQLiteService,
   resetSQLiteService,
-} from '../src/services/persistence/SQLiteService';
+} from '../packages/server/src/services/persistence/SQLiteService';
 
 export type CutoverCommand = 'parity' | 'rollback';
 

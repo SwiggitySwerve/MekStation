@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { GATES } from './ci-changes.mjs';
+import {
+  STATIC_CHECKS,
+  runChecks,
+  selectChecks,
+  summaryTable,
+} from './static-checks.mjs';
+
+const script = fileURLToPath(new URL('./static-checks.mjs', import.meta.url));
+const allGates = (value) =>
+  Object.fromEntries(GATES.map((gate) => [gate, value]));
+
+test('check names are unique and every gate is one change detection decides', () => {
+  const names = STATIC_CHECKS.map(({ name }) => name);
+  assert.equal(new Set(names).size, names.length);
+  for (const { name, gates = [] } of STATIC_CHECKS)
+    for (const gate of gates) assert.ok(GATES.includes(gate), name);
+});
+
+test('a gate skips its check only on an explicit false; a missing value fails', () => {
+  const names = (options) =>
+    selectChecks(STATIC_CHECKS, options).map(({ name }) => name);
+  assert.equal(names({}).length, STATIC_CHECKS.length);
+  assert.equal(names({ gates: allGates('true') }).length, STATIC_CHECKS.length);
+  assert.deepEqual(
+    names({ gates: allGates('false') }),
+    STATIC_CHECKS.filter(({ gates }) => !gates).map(({ name }) => name),
+  );
+  for (const gates of [{}, { ...allGates('true'), code: '' }])
+    assert.throws(() => names({ gates }), /gate \w+ has no value/);
+  assert.throws(() => names({ only: ['Lintt'] }), /Unknown static check/);
+});
+
+test('a failed check fails the run without stopping the others', async () => {
+  const checks = [
+    { name: 'bad', run: ['echo broken', 'exit 3', 'echo unreachable'] },
+    { name: 'also bad', run: ['false', 'echo unreachable'] },
+    { name: 'killed', run: ['kill -9 $$'] },
+    {
+      name: 'good',
+      run: ['sleep 0.2', 'echo "$FROM_CHECK"'],
+      env: { FROM_CHECK: 'fine' },
+    },
+  ];
+  const results = await runChecks(checks, { jobs: 2 });
+  const by = Object.fromEntries(results.map((r) => [r.name, r]));
+  assert.equal(results.length, checks.length);
+  assert.equal(by.bad.code, 3);
+  assert.match(by.bad.log, /broken/);
+  assert.doesNotMatch(by.bad.log, /unreachable/);
+  assert.equal(by['also bad'].code, 1);
+  assert.equal(by.killed.code, 1);
+  assert.equal(by.good.code, 0);
+  assert.match(by.good.log, /fine/);
+  assert.match(summaryTable(results), /\| bad \| \*\*failed\*\* \(exit 3\)/);
+});
+
+test('checks run side by side, and `after` waits even for a failure', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-checks-'));
+  try {
+    // Each of the pair ends only once the other has started.
+    const meet = (own, other) => [
+      `touch ${own}`,
+      `for _ in $(seq 100); do [ -f ${other} ] && exit 0; sleep 0.05; done; exit 1`,
+    ];
+    const results = await runChecks(
+      [
+        { name: 'one', run: meet('one', 'two') },
+        { name: 'two', run: meet('two', 'one') },
+        { name: 'first', run: ['sleep 0.3; touch first; exit 5'] },
+        { name: 'second', run: ['test -f first'], after: 'first', seconds: 99 },
+        { name: 'alone', run: ['true'], after: 'not in this run' },
+      ],
+      { jobs: 5, cwd: dir },
+    );
+    assert.deepEqual(
+      Object.fromEntries(results.map(({ name, code }) => [name, code])),
+      { one: 0, two: 0, first: 5, second: 0, alone: 0 },
+    );
+    await assert.rejects(
+      runChecks([
+        { name: 'a', run: ['true'], after: 'b' },
+        { name: 'b', run: ['true'], after: 'a' },
+      ]),
+      /wait for each other/,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('on GitHub a failed check exits 1, prints its log and is named in an annotation', () => {
+  // A copy with a planted list keeps the real command line and output.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'static-checks-cli-'));
+  try {
+    const source = fs.readFileSync(script, 'utf8');
+    const planted = source.replace(
+      /export const STATIC_CHECKS = \[[\s\S]*?\n\];/,
+      `export const STATIC_CHECKS = [
+        { name: 'Planted: failure', run: ['echo the cause; exit 4'] },
+        { name: 'Planted pass', run: ['echo all good'] },
+      ];`,
+    );
+    assert.notEqual(planted, source);
+    const file = path.join(dir, 'scripts/ci/static-checks.mjs');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, planted);
+    const run = (...args) =>
+      spawnSync(process.execPath, [file, ...args], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_ACTIONS: 'true',
+          GITHUB_STEP_SUMMARY: path.join(dir, 'summary.md'),
+          CI_GATES: '',
+        },
+      });
+    const failed = run();
+    assert.equal(failed.status, 1, failed.stderr);
+    assert.match(failed.stdout, /===== FAILED: Planted: failure \(exit 4\)/);
+    assert.match(failed.stdout, /the cause/);
+    assert.match(
+      failed.stdout,
+      /^::error title=Static check failed%3A Planted%3A failure::/m,
+    );
+    assert.match(
+      failed.stdout,
+      /1 of 2 static checks failed: Planted: failure/,
+    );
+    assert.match(
+      fs.readFileSync(path.join(dir, 'summary.md'), 'utf8'),
+      /Planted: failure \| \*\*failed\*\*/,
+    );
+    const passed = run('--only', 'Planted pass');
+    assert.equal(passed.status, 0, passed.stderr);
+    assert.doesNotMatch(passed.stdout, /::error/);
+    assert.equal(run('--only', 'Nothing').status, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

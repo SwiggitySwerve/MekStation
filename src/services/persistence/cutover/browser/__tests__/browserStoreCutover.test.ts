@@ -45,7 +45,7 @@ import {
  * Phase 5 browser-store rehearsal on generated copies only: fake-indexeddb
  * factories and in-memory Storage objects. No real profile is touched.
  *
- * @spec src/services/persistence/cutover/RULES.md (Phase 5: rehearse conversion on copies)
+ * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5: rehearse conversion on copies)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { memoryStorage, type ITestStorage } from './memoryStorage';

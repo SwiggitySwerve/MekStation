@@ -1,0 +1,362 @@
+/**
+ * Compendium Adapter
+ * Converts compendium unit data to IUnitGameState for the game engine.
+ */
+
+import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
+
+import {
+  type IFullUnit,
+  getCanonicalUnitService,
+} from '@/services/units/CanonicalUnitService';
+import {
+  parseCustomCombatDefinition,
+  isCustomCombatReference,
+} from '@/services/units/customCombatDefinition';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from '@/simulation/runner/UnitHydrationAmmo';
+import {
+  hydrateArmorTypeByLocationFromFullUnit,
+  mechStructureByLocation,
+} from '@/simulation/runner/UnitHydrationArmor';
+import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
+import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
+import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
+import { criticalSlotsFromFullUnit } from '@/simulation/runner/UnitHydrationEquipment';
+import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
+import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
+import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
+import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
+import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { assertCombatFamily } from '@/types/unit/CombatUnitFamily';
+import {
+  formatUnitReference,
+  parseUnitReference,
+} from '@/types/unit/UnitIndex';
+
+import type {
+  CustomUnitDefinitionReader,
+  IAdaptedUnit,
+  IAdaptUnitOptions,
+} from '../types';
+
+import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
+import {
+  applyInitialDamageToArmor,
+  extractArmor,
+  recordedArmorTypes,
+} from './CompendiumAdapter.armor';
+import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
+import { mekEquipment, unitEquipment } from './CompendiumAdapter.equipment';
+import { recordField, stringField } from './CompendiumAdapter.fields';
+import { mountMekWeapons } from './CompendiumAdapter.mekMounts';
+import {
+  type AdaptedMovementState,
+  calculateMovement,
+} from './CompendiumAdapter.movement';
+import {
+  isRepresentedUnitType,
+  mekChassisIdentityFromUnitData,
+} from './CompendiumAdapter.unitIdentity';
+import {
+  adaptVehicleConstruction,
+  isVehicleDefinition,
+} from './CompendiumAdapter.vehicle';
+import {
+  ammoConstructionFromState,
+  ammoFromWeapons,
+  type AdaptableEquipmentItem,
+  extractWeapons,
+} from './CompendiumAdapter.weapons';
+import { mekWeaponTechnology } from './CompendiumAdapter.weaponTechnology';
+
+export {
+  canonicalizeWeaponId,
+  getWeaponData,
+} from './CompendiumAdapter.weaponData';
+
+function adaptedUnitOptionalState(
+  movement: AdaptedMovementState,
+  gyroType: string | undefined,
+  initiativeEquipment: IAdaptedUnit['initiativeEquipment'],
+  c3Equipment: IAdaptedUnit['c3Equipment'],
+): Partial<IAdaptedUnit> {
+  const {
+    hardenedLegArmor,
+    movementMode,
+    movementHeatProfile,
+    movementTerrainProfile,
+    turnsAreFree,
+    pavementRoadBonusProfile,
+    unitHeight,
+    unitHeightProfile,
+    waterCapability,
+    standUpCapability,
+  } = movement;
+
+  return {
+    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
+    ...(movementMode ? { movementMode } : {}),
+    ...(movementHeatProfile ? { movementHeatProfile } : {}),
+    ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
+    ...(turnsAreFree ? { turnsAreFree } : {}),
+    ...(pavementRoadBonusProfile ? { pavementRoadBonusProfile } : {}),
+    ...(unitHeight !== undefined ? { unitHeight } : {}),
+    ...(unitHeightProfile ? { unitHeightProfile } : {}),
+    ...(waterCapability ? { waterCapability } : {}),
+    ...(standUpCapability ? { standUpCapability } : {}),
+    ...(gyroType ? { gyroType } : {}),
+    ...(initiativeEquipment ? { initiativeEquipment } : {}),
+    ...(c3Equipment && c3Equipment.length > 0 ? { c3Equipment } : {}),
+  };
+}
+
+/**
+ * The one builder of a battle unit: every fact the combat rules read from a
+ * unit's construction is filled here, for live, hosted, campaign and
+ * simulated battles alike.
+ */
+export function adaptUnitFromData(
+  fullUnit: IFullUnit,
+  options: IAdaptUnitOptions = {},
+): IAdaptedUnit {
+  assertCombatFamily(options.family);
+  // A missing optional family selector is distinct from an unknown chassis.
+  const armorAllocation = recordField(recordField(fullUnit.armor)?.allocation);
+  const family = getFamilyForUnitType(fullUnit.unitType);
+  if (family) assertCombatFamily(family);
+  else if (!armorAllocation || !isRepresentedUnitType(fullUnit.unitType))
+    throw new Error(`Unsupported combat unit family: ${fullUnit.unitType}`);
+  const aerospace = tryAdaptAerospaceUnit(fullUnit, options);
+  const hasDNICockpitMod = hydrateDNICockpitModFromFullUnit(fullUnit);
+  const nativeHardware =
+    hasDNICockpitMod !== undefined ? { hasDNICockpitMod } : {};
+  if (aerospace)
+    return {
+      ...aerospace,
+      ...nativeHardware,
+      ...unitEquipment(fullUnit),
+    };
+  const side = options.side ?? GameSide.Player;
+  const position = options.position ?? { q: 0, r: 0 };
+  const facing =
+    options.facing ?? (side === GameSide.Player ? Facing.North : Facing.South);
+  const initialDamage = options.initialDamage ?? {};
+  const isVehicle = isVehicleDefinition(fullUnit);
+  if (options.family === 'vehicles' && !isVehicle)
+    throw new Error(`Unit '${fullUnit.id}' is not a vehicle definition`);
+  const vehicle = isVehicle
+    ? adaptVehicleConstruction(fullUnit, initialDamage)
+    : undefined;
+
+  const unitData = fullUnit as Record<string, unknown>;
+  const chassisIdentity = !vehicle
+    ? mekChassisIdentityFromUnitData(unitData)
+    : undefined;
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
+  const isQuad = chassisIdentity === 'quad';
+  const isTripod = chassisIdentity === 'tripod';
+  const explicitConversionMode =
+    chassisIdentity === 'quadvee'
+      ? explicitQuadVeeConversionModeFromUnitData(unitData)
+      : undefined;
+  const tonnage = (unitData.tonnage as number) ?? 50;
+  const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
+  const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
+  if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
+  const armorTypes = recordedArmorTypes(
+    vehicle?.armorTypeByLocation ??
+      hydrateArmorTypeByLocationFromFullUnit(fullUnit, armor),
+  );
+
+  const structure =
+    vehicle?.structure ??
+    mechStructureByLocation(
+      tonnage,
+      isTripod ? MechConfiguration.TRIPOD : unitData.configuration,
+    );
+  const rawEquipment =
+    vehicle?.equipment ??
+    (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??
+    [];
+  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
+  const weapons = chassisIdentity
+    ? mountMekWeapons(
+        extractWeapons(
+          rawEquipment,
+          fullUnit.id,
+          unitData,
+          mekWeaponTechnology(unitData.techBase, criticalSlots),
+        ),
+        criticalSlots,
+      )
+    : extractWeapons(
+        rawEquipment,
+        fullUnit.id,
+        vehicle ? { ...unitData, ...vehicle } : unitData,
+      );
+  const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
+  const c3Equipment = hydrateC3EquipmentFromFullUnit(fullUnit);
+  const movement = {
+    ...calculateMovement(unitData),
+    ...(vehicle
+      ? { walkMP: vehicle.walkMP, runMP: vehicle.runMP, jumpMP: vehicle.jumpMP }
+      : {}),
+  };
+  const gyroType = gyroTypeFromUnitData(unitData);
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...oneShotAmmoState(weapons),
+  };
+  const ammo = ammoFromWeapons(weapons, ammoState);
+  // Real critical layout (catalog or saved custom unit), not the legacy
+  // XL-shaped default manifest (L0-06).
+  // @spec openspec/specs/critical-hit-resolution/spec.md (Critical Slot Selection)
+  const criticalSlotManifest = vehicle
+    ? undefined
+    : hydrateCriticalSlotManifestFromFullUnit(fullUnit, weapons);
+  const ammoConstruction = ammoConstructionFromState(ammoState, weapons);
+
+  const adapted: IAdaptedUnit = {
+    ...nativeHardware,
+    id: fullUnit.id,
+    unitType: vehicle?.unitType ?? fullUnit.unitType,
+    ...(isQuad ? { isQuad: true } : {}),
+    ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
+    ...unitEquipment(fullUnit),
+    ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
+    ...(explicitConversionMode !== undefined
+      ? { conversionMode: explicitConversionMode }
+      : {}),
+    ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
+    side,
+    position,
+    facing,
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    heatSinks: heatSinks.count,
+    heatSinkType: heatSinks.kind,
+    armor,
+    ...armorTypes,
+    structure,
+    startingInternalStructure: { ...structure },
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo,
+    ammoState,
+    ammoConstruction,
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    hasRetreated: false,
+    hasEjected: false,
+    lockState: LockState.Pending,
+    tonnage,
+    weapons,
+    walkMP: movement.walkMP,
+    runMP: movement.runMP,
+    jumpMP: movement.jumpMP,
+    ...(criticalSlotManifest !== undefined ? { criticalSlotManifest } : {}),
+  };
+  return {
+    ...adapted,
+    ...adaptedUnitOptionalState(
+      movement,
+      gyroType,
+      initiativeEquipment,
+      c3Equipment,
+    ),
+  };
+}
+
+function gyroTypeFromUnitData(
+  unitData: Record<string, unknown>,
+): string | undefined {
+  const gyro = recordField(unitData.gyro);
+  return (
+    stringField(unitData, 'gyroType', 'gyro_type') ??
+    stringField(gyro, 'type', 'gyroType', 'gyro_type')
+  );
+}
+
+/**
+ * Asynchronously load a unit by ID from the compendium and adapt it.
+ * Canonical misses return null. Unsupported custom-* refs throw.
+ */
+export async function adaptUnit(
+  unitId: string,
+  options: IAdaptUnitOptions = {},
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<IAdaptedUnit | null> {
+  const reference = parseUnitReference(unitId, options.family);
+  assertCombatFamily(reference.family);
+  if (isCustomCombatReference(unitId)) {
+    const read = readCustom ?? defaultReadCustom;
+    return adaptCustomCombatDesign(
+      unitId,
+      reference,
+      await read(reference.id),
+      options,
+    );
+  }
+  const service = getCanonicalUnitService();
+  const fullUnit = options.family
+    ? await service.getById(unitId, { family: options.family })
+    : await service.getById(unitId);
+  if (!fullUnit) return null;
+  return adaptUnitFromData(fullUnit, options);
+}
+
+/**
+ * The single owner of saved custom design validation and adaptation, shared by
+ * `adaptUnit` and pinned assigned constructions. Synchronous and client-safe:
+ * the caller supplies the design payload. Throws for an unsupported family,
+ * then for a design that is missing, invalid or unsupported for combat, naming
+ * `unitRef` as given. Results carry the validated snapshot last as
+ * `customUnitDefinition`.
+ */
+export function adaptCustomCombatDesign(
+  unitRef: string,
+  reference: ReturnType<typeof parseUnitReference>,
+  design: unknown,
+  options: IAdaptUnitOptions = {},
+): IAdaptedUnit {
+  assertCombatFamily(reference.family);
+  const definition = parseCustomCombatDefinition(
+    design,
+    formatUnitReference(reference.id, reference.family),
+  );
+  if (!definition) {
+    throw new Error(
+      'Saved custom unit ' +
+        unitRef +
+        ' is missing, invalid or unsupported for combat.',
+    );
+  }
+  return {
+    ...adaptUnitFromData(fullUnitFromCustomSnapshot(definition), options),
+    customUnitDefinition: definition,
+  };
+}
+
+function defaultReadCustom(id: string): Promise<unknown> {
+  return customUnitApiService.getById(id);
+}
+
+/**
+ * Single custom-boundary conversion into the catalog adapter view.
+ * `IFullUnit.armor` is a legacy flat map; nested snapshot armor/movement stay
+ * on the object and are read by `adaptUnitFromData` via its record view.
+ */
+export function fullUnitFromCustomSnapshot(
+  definition: CustomCombatSnapshot,
+): IFullUnit {
+  return definition as unknown as IFullUnit;
+}

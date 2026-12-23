@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import removedIds from '../../src/services/units/__tests__/fixtures/battleMechRemovedIds.json';
+import removedIds from '../../packages/engine/src/services/units/__tests__/fixtures/battleMechRemovedIds.json';
 
 const CACHE = path.join(__dirname, '../data-migration/megamek-bv-cache.json');
 const HISTORICAL =

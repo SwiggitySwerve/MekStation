@@ -252,7 +252,7 @@ test('files a combat catalog cites by path run Validate Combat Suite', () => {
   // combatValidationCatalog.test-helpers reads these to check line anchors.
   for (const file of [
     'src/components/gameplay/PhysicalAttackPanel.tsx',
-    'src/lib/spa/designation/getDesignationOptions.ts',
+    'packages/engine/src/lib/spa/designation/getDesignationOptions.ts',
   ]) {
     assert.ok(fs.existsSync(path.join(root, file)), file);
     assert.equal(decide(root, [file]).gates.combat, true, file);
@@ -298,11 +298,11 @@ test('a source file no check imports runs code but no closure gate', () => {
 test('a file in a check import closure turns that check on', () => {
   // The equipment guard loads EquipmentRegistry through tsx by path string.
   const equipment = decide(root, [
-    'src/services/equipment/EquipmentRegistry.ts',
+    'packages/engine/src/services/equipment/EquipmentRegistry.ts',
   ]);
   assert.equal(equipment.gates.equipment, true);
 
-  const combat = decide(root, ['src/utils/gameplay/heat.ts']);
+  const combat = decide(root, ['packages/engine/src/utils/gameplay/heat.ts']);
   assert.equal(combat.gates.combat, true);
 
   const story = fs
@@ -328,7 +328,10 @@ test('runtime data inputs turn their checks on', () => {
 
 test('desktop changes run the desktop gate', () => {
   assert.equal(decide(root, ['desktop/src/main.ts']).gates.desktop, true);
-  assert.equal(decide(root, ['src/utils/uuid.ts']).gates.desktop, false);
+  assert.equal(
+    decide(root, ['packages/engine/src/utils/uuid.ts']).gates.desktop,
+    false,
+  );
 });
 
 test('each packaging input turns the packaging gate on', () => {
@@ -367,14 +370,6 @@ test('each packaging input turns the packaging gate on', () => {
   }
 });
 
-test('a file server.js imports outside src and public turns the packaging gate on', () => {
-  // hydrate copies these into the packed server (capital-bv.json by way of src).
-  assert.equal(
-    decide(root, ['scripts/equipment-catalog/capital-bv.json']).gates.packaging,
-    true,
-  );
-});
-
 test('the committed packaging server inputs match the server.js import closure', () => {
   const committed = JSON.parse(
     fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
@@ -389,7 +384,7 @@ test('a packaging server inputs list missing one closure file fails the check', 
   const committed = JSON.parse(
     fs.readFileSync(path.join(root, PACKAGING_SERVER_INPUTS), 'utf8'),
   );
-  const dropped = 'scripts/equipment-catalog/capital-bv.json';
+  const dropped = 'server.js';
   assert.ok(committed.includes(dropped));
   const drift = packagingServerInputsDrift(
     root,
@@ -404,7 +399,7 @@ test('a packaging server inputs list missing one closure file fails the check', 
 
 test('source, data and documentation changes leave the packaging gate off', () => {
   for (const files of [
-    ['src/utils/uuid.ts'],
+    ['packages/engine/src/utils/uuid.ts'],
     ['src/components/x/New.stories.tsx'],
     ['public/data/units/vehicles/Scapha Hovertank (A).json'],
     ['public/data/units/units-manifest.json'],
@@ -485,8 +480,9 @@ test('catalog and converter changes run the corpus suites', () => {
     true,
   );
   assert.equal(
-    decide(root, ['src/utils/construction/battleValueEquipment.ts']).gates
-      .corpus,
+    decide(root, [
+      'packages/engine/src/utils/construction/battleValueEquipment.ts',
+    ]).gates.corpus,
     true,
   );
   assert.equal(
@@ -522,7 +518,7 @@ test('the miniature model tests run for the pack manifests, the pin, the builder
   on('src/components/gameplay/miniatureAssets/catalog.ts');
   // Unrelated code, specs and docs leave the pack unfetched.
   off('src/not-imported-by-any-check.ts');
-  off('src/simulation/runner/SimulationRunner.ts');
+  off('packages/engine/src/simulation/runner/SimulationRunner.ts');
   off('openspec/specs/x/spec.md');
   off('docs/readme.md');
 });
@@ -574,7 +570,7 @@ test('the compilers gate follows manifests, the lockfile, any tsconfig and the c
   ])
     assert.equal(gate(file), true, file);
   for (const file of [
-    'src/utils/uuid.ts',
+    'packages/engine/src/utils/uuid.ts',
     'desktop/package.json',
     '.github/workflows/pr-checks.yml',
     'docs/tsconfig.md',

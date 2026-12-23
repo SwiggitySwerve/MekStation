@@ -1,9 +1,10 @@
 /**
- * One campaign day run locally: computed through the day pipeline
- * (computeDay), written to the stores (installDay) and saved (commitDay),
- * rolled back and reported when it is not saved. Shared by the single-player
- * day advance (useCampaignStore.dayActions) and the co-op host's
- * (coopDayAdvance).
+ * Campaign days run locally: computed through the day pipeline
+ * (computeDays), written to the stores (installDays) and saved (commitDay),
+ * rolled back and reported when they are not saved. Shared by the
+ * single-player day advance (useCampaignStore.dayActions) and the co-op
+ * host's (coopDayAdvance). A day on the road is one of these days: a journey
+ * is an ICampaignAdvance of several days in one commit.
  */
 
 import type { StateCreator } from 'zustand';
@@ -33,6 +34,7 @@ import {
   persistDayAwardGrants,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
+import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
@@ -50,6 +52,7 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
   snapshotRosterPilots,
   withBattleQueueAttached,
@@ -216,7 +219,7 @@ export function toastNotSaved(
 
 /**
  * Reports a day that was not saved, after its rollback: `restoreFailure` is
- * the message of the first restore that failed. The default tells the player
+ * the message of the first restore that failed. A local day tells the player
  * the campaign was restored; the co-op host, whose host may already hold the
  * day, says that instead.
  */
@@ -225,8 +228,18 @@ export type DayNotSavedReporter = (
   restoreFailure: string | null,
 ) => void;
 
-const reportDayNotSaved: DayNotSavedReporter = (reason, restoreFailure) =>
-  toastNotSaved('day advance', reason, restoreFailure);
+/** The days one commit advances: a single day, or a whole journey. */
+export interface ICampaignAdvance {
+  readonly days: number;
+  /** What a toast calls it when it is not saved. */
+  readonly name: string;
+  /** Applied to the campaign before its first day (a travel fee). */
+  readonly depart?: (campaign: ICampaign) => ICampaign;
+  /** Runs once the days are in the stores, before the save. */
+  readonly arrive?: (days: readonly IComputedDay[]) => void;
+}
+
+export const ONE_DAY: ICampaignAdvance = { days: 1, name: 'day advance' };
 
 /** What the day wrote to the stores, ready to be committed or rolled back. */
 export interface IAppliedDay {
@@ -257,10 +270,11 @@ export interface IComputedDay {
 }
 
 /**
- * Run one day of `campaign` through the day pipeline, store the result
+ * Run the days of `advance` through the day pipeline, store the result
  * (campaign, battle queue, outcome errors, missions, activity entries) and
- * save it. Returns the day report once the save committed, or null when it
- * did not; a promise when the save is asynchronous (a co-op campaign).
+ * save it once. Returns the last day's report once the save committed, or
+ * null when it did not; a promise when the save is asynchronous (a co-op
+ * campaign).
  *
  * A day that is not saved - a day processor threw, the save refused, or a
  * throw anywhere after the stores were first written - is rolled back
@@ -271,10 +285,23 @@ export function advanceDayLocally(
   set: CampaignSet,
   get: CampaignGet,
   campaign: ICampaign,
+  advance: ICampaignAdvance = ONE_DAY,
 ): MaybePromise<DayReport | null> {
   const snapshot = captureDayAdvanceSnapshot(get, campaign);
-  return commitDay(set, get, snapshot, () =>
-    installDay(set, get, computeDay(get, campaign, snapshot), snapshot),
+  return commitDay(
+    set,
+    get,
+    snapshot,
+    () =>
+      installDays(
+        set,
+        get,
+        computeDays(get, campaign, snapshot, advance),
+        snapshot,
+        advance,
+      ),
+    (reason, restoreFailure) =>
+      toastNotSaved(advance.name, reason, restoreFailure),
   );
 }
 
@@ -288,7 +315,7 @@ export function commitDay(
   get: CampaignGet,
   snapshot: IDayAdvanceSnapshot,
   install: () => IAppliedDay,
-  notSaved: DayNotSavedReporter = reportDayNotSaved,
+  notSaved: DayNotSavedReporter,
 ): MaybePromise<DayReport | null> {
   const fail = (reason: string): null => {
     notSaved(reason, rollbackDayAdvance(set, get, snapshot));
@@ -325,19 +352,53 @@ export function commitDay(
     : settle(saveResult);
 }
 
+/** What a day starts from: the state the day before it left. */
+type IDayStart = Pick<
+  IComputedDay,
+  | 'campaign'
+  | 'pendingBattleOutcomes'
+  | 'processedBattleIds'
+  | 'outcomeApplyErrors'
+>;
+
 /**
- * Run the day pipeline over `campaign` and the store's battle queue. Writes
- * nothing to the campaign store; the processors' own roster and vault writes
- * are noted on `snapshot` so a rollback takes them back. Throws when a day
- * processor threw.
+ * Run the days of `advance` in turn, each from what the day before it left,
+ * starting from the departed `campaign` and the store's battle queue. Writes
+ * nothing to the campaign store. Throws when a day processor threw.
  */
-export function computeDay(
+export function computeDays(
   get: CampaignGet,
   campaign: ICampaign,
   snapshot: IDayAdvanceSnapshot,
-): IComputedDay {
-  const { pendingBattleOutcomes, processedBattleIds } = get();
+  advance: ICampaignAdvance,
+): readonly IComputedDay[] {
   registerBuiltinProcessors();
+  const { pendingBattleOutcomes, processedBattleIds, outcomeApplyErrors } =
+    get();
+  let start: IDayStart = {
+    campaign: advance.depart?.(campaign) ?? campaign,
+    pendingBattleOutcomes,
+    processedBattleIds,
+    outcomeApplyErrors,
+  };
+  const days: IComputedDay[] = [];
+  for (let index = 0; index < advance.days; index += 1) {
+    const day = computeDay(start, snapshot);
+    days.push(day);
+    start = day;
+  }
+  return days;
+}
+
+/**
+ * Run the day pipeline once from `start`. The processors' own roster and
+ * vault writes are noted on `snapshot` so a rollback takes them back.
+ */
+function computeDay(
+  start: IDayStart,
+  snapshot: IDayAdvanceSnapshot,
+): IComputedDay {
+  const { campaign, pendingBattleOutcomes, processedBattleIds } = start;
   const campaignWithOutcomes = withBattleQueueAttached(
     campaign,
     pendingBattleOutcomes,
@@ -373,7 +434,7 @@ export function computeDay(
     date: pipelineResult.date,
   });
   const pendingOutcomes = [...(postPipeline.pendingBattleOutcomes ?? [])];
-  const previousErrors = get().outcomeApplyErrors;
+  const previousErrors = start.outcomeApplyErrors;
   const outcomeApplyErrors = collectOutcomeErrors(
     pipelineResult.events,
     previousErrors,
@@ -397,26 +458,48 @@ export function computeDay(
 }
 
 /**
- * Write a computed day to the stores, up to the save. An outcome queued
- * since the day was computed (in the store, or in `laterQueued`) is not the
- * day's: it stays queued for the next day, by the rule a rollback keeps such
- * an outcome (restoreBattleOutcomeState).
+ * Move each unit whose refit finished on any of the advance's days to its new
+ * design in the live roster, noted on `snapshot` so a rollback takes it back.
  */
-export function installDay(
+function installFinishedRefits(
+  snapshot: IDayAdvanceSnapshot,
+  campaign: ICampaign,
+): void {
+  const { units, replaceUnitsForCampaign } = useCampaignRosterStore.getState();
+  const refitted = rosterAfterRefits(
+    units,
+    snapshot.campaign.refitOrders,
+    campaign.refitOrders,
+  );
+  if (refitted === units) return;
+  replaceUnitsForCampaign(campaign.id, refitted);
+  snapshot.appliedRosterUnits = refitted;
+}
+
+/**
+ * Write computed days to the stores, up to the save: the state the last one
+ * left, and every day's activity entries. An outcome queued since the days
+ * were computed (in the store, or in `laterQueued`) is not theirs: it stays
+ * queued for the next day, by the rule a rollback keeps such an outcome
+ * (restoreBattleOutcomeState).
+ */
+export function installDays(
   set: CampaignSet,
   get: CampaignGet,
-  day: IComputedDay,
+  days: readonly IComputedDay[],
   snapshot: IDayAdvanceSnapshot,
+  advance: ICampaignAdvance,
   laterQueued: readonly ICombatOutcome[] = [],
 ): IAppliedDay {
   const state = get();
+  const day = days[days.length - 1];
   const ledgers = restoreBattleOutcomeState(
     {
       pendingBattleOutcomes: day.pendingBattleOutcomes,
       processedBattleIds: day.processedBattleIds,
       reviewedBattleIds: state.reviewedBattleIds,
     },
-    { pendingBattleOutcomes: day.queuedOutcomes },
+    { pendingBattleOutcomes: days[0].queuedOutcomes },
     {
       pendingBattleOutcomes: [...state.pendingBattleOutcomes, ...laterQueued],
     },
@@ -436,12 +519,16 @@ export function installDay(
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
   recordStoredCampaign(snapshot, campaign);
+  installFinishedRefits(snapshot, campaign);
   syncReportMissions(get, day.report.campaign);
-  emitDailyActivityEntries(get, day.report, day, day.events);
+  days.forEach((each) =>
+    emitDailyActivityEntries(get, each.report, each, each.events),
+  );
+  advance.arrive?.(days);
   return {
     committedReport: { ...day.report, campaign },
-    outcomeErrorToasts: day.outcomeErrorToasts,
-    events: day.events,
+    outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),
+    events: days.flatMap((each) => each.events),
   };
 }
 

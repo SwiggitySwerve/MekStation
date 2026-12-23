@@ -86,15 +86,15 @@ describe('TypeScript compiler gates', () => {
 
   it('routes root gates without the ambiguous TypeScript 6 binary', () => {
     const pkg = manifest();
-    const workflow = read('.github/workflows/pr-checks.yml');
-    const typeCheckJob = workflow.match(
-      /\n  static-checks:\r?\n[\s\S]*?(?=\n  [\w-]+:)/,
-    )?.[0];
-    const typeCheck = typeCheckJob?.match(
-      /- name: Type Check\r?\n(?:\s+if:[^\r\n]+\r?\n)?\s+run: ([^\r\n]+)/,
+    const listed = spawnSync(
+      process.execPath,
+      ['scripts/ci/static-checks.mjs', '--list'],
+      { cwd: root, encoding: 'utf8' },
     );
-    expect(typeCheck).toBeTruthy();
-    expect(typeCheck?.[1]).toBe('npm run typecheck');
+    const checks: { name: string; run: string[] }[] = JSON.parse(listed.stdout);
+    const typeCheck =
+      checks.find(({ name }) => name === 'Type Check')?.run ?? [];
+    expect(typeCheck).toContain('npm run typecheck');
     // The pre-commit hook runs `npm run typecheck` once per commit itself; no
     // lint-staged task typechecks (it would run once per chunk).
     expect(read('.husky/pre-commit')).toMatch(
@@ -105,7 +105,7 @@ describe('TypeScript compiler gates', () => {
     for (const gate of [
       pkg.scripts.typecheck,
       ...Object.values(pkg['lint-staged']).flat(),
-      typeCheck?.[1] ?? '',
+      ...typeCheck,
       metrics,
     ]) {
       expect(gate).not.toMatch(

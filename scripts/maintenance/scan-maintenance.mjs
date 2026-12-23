@@ -124,7 +124,7 @@ function isTestFile(file) {
 
 /**
  * One-off BV/debug investigation scripts under `scripts/` (not CI QC).
- * Product health is gated on `src/`; durable tooling lives in `scripts/qc/`
+ * Product health is gated on `src/` and `packages/`; durable tooling lives in `scripts/qc/`
  * and `scripts/maintenance/`. Ephemeral scripts still get dead-code scans.
  */
 function isEphemeralScriptTooling(file) {

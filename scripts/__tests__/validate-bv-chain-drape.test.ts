@@ -1,7 +1,7 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { scanCrits } from '../validate-bv-crit-scan';
-import { deriveBvHeatAndMovement } from '../validate-bv-movement-derived';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
+import { deriveBvHeatAndMovement } from '../../packages/engine/src/utils/construction/validate-bv-movement-derived';
 
 const unit: UnitData = {
   id: 'chain-drape',

@@ -1,0 +1,211 @@
+/**
+ * Build the persisted encounter for one solo campaign scenario: a bound
+ * encounter, the selected campaign units with their roster pilots, and an
+ * equally sized AI opponent with its own pilots. The caller holds the write
+ * transaction, so a refusal here or in its final preview leaves no rows.
+ * @spec openspec/specs/encounter-system/spec.md
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+
+import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
+import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import {
+  readSoloAuthority,
+  soloDatabase,
+  type ISoloAuthority,
+} from '@/lib/campaign/authority/soloAuthority';
+import {
+  SoloDeploymentCapacityError,
+  soloFormationFor,
+} from '@/lib/campaign/battle/soloDeploymentCapacity';
+import {
+  selectOpponentUnits,
+  type AssignedForceUnit,
+} from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
+import { getEncounterService } from '@/services/encounter/EncounterService';
+import { getForceRepository } from '@/services/forces/ForceRepository';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
+import {
+  soloBattleSettingsSchema,
+  type SoloEncounterSelection,
+} from '@/types/campaign/SoloEncounter';
+import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
+import { PilotType } from '@/types/pilot';
+
+import { createSoloScenarioEncounter } from './soloScenario';
+
+export interface ISoloDeploymentRequest {
+  readonly missionId: string;
+  readonly scenarioId: string;
+  readonly forceId: string;
+  readonly rosterUnitIds: readonly string[];
+  readonly terrain: TerrainPreset;
+  readonly radius: number;
+  readonly turnLimit: number;
+  readonly opponentRef?: string;
+}
+
+function created(result: { success: boolean; id?: string; error?: string }) {
+  if (!result.success || !result.id)
+    throw new Error(result.error ?? 'Solo deployment write failed');
+  return result.id;
+}
+
+/** Each selected unit is a distinct member of the chosen campaign force with
+ * its roster design and pilot. The caller's final preview owns readiness,
+ * construction, pilot records and roster-pilot agreement. */
+function selectedUnits(
+  { record, journalState }: ISoloAuthority,
+  forceId: string,
+  rosterUnitIds: readonly string[],
+): AssignedForceUnit[] {
+  const roster = record.body.rosterProjection;
+  if (!roster || roster.campaignId !== record.campaignId)
+    throw new Error('Missing campaign roster');
+  const members = (
+    journalState ?? authoritativeStateFromSerializedCampaign(record)
+  ).forceUnits?.[forceId];
+  if (!members) throw new Error('Unknown campaign force');
+  if (
+    !rosterUnitIds.length ||
+    new Set(rosterUnitIds).size !== rosterUnitIds.length
+  )
+    throw new Error('Select each campaign unit once');
+  return rosterUnitIds.map((rosterUnitId) => {
+    const units = roster.units.filter((unit) => unit.unitId === rosterUnitId);
+    const unit = units[0];
+    if (!members.includes(rosterUnitId) || units.length !== 1)
+      throw new Error('A selected unit is not in this campaign force');
+    if (!unit.unitRef) throw new Error('A selected unit has no design');
+    // The roster reference keeps any pinned custom identity unchanged.
+    return { unitRef: unit.unitRef, pilotRef: unit.pilotId, rosterUnitId };
+  });
+}
+
+function opponentUnits(
+  campaignId: string,
+  missionId: string,
+  count: number,
+  opponentRef: string | undefined,
+): readonly AssignedForceUnit[] {
+  if (opponentRef === undefined)
+    return selectOpponentUnits({ count, seed: `${campaignId}:${missionId}` });
+  if (!representativeUnitByRef(opponentRef))
+    throw new Error('Unsupported opponent design');
+  return Array.from({ length: count }, () => ({ unitRef: opponentRef }));
+}
+
+function persistForce(
+  name: string,
+  units: readonly AssignedForceUnit[],
+  campaignId?: string,
+): string {
+  const forceType = soloFormationFor(units.length);
+  if (!forceType) throw new Error('Too many units for one formation');
+  const repository = getForceRepository();
+  const forceId = created(repository.createForce({ name, forceType }));
+  const slots = repository.getForceById(forceId)?.assignments ?? [];
+  units.forEach((unit, index) => {
+    const slot = slots[index];
+    if (!slot) throw new Error('Formation slot is missing');
+    created(
+      repository.updateAssignment(slot.id, {
+        unitId: unit.unitRef,
+        pilotId: unit.pilotRef,
+        ...(unit.rosterUnitId && {
+          rosterUnitId: unit.rosterUnitId,
+          campaignId,
+        }),
+      }),
+    );
+  });
+  return forceId;
+}
+
+/** Fresh persisted pilots, so the AI never claims a campaign pilot. */
+function opponentPilots(
+  units: readonly AssignedForceUnit[],
+): AssignedForceUnit[] {
+  return units.map((unit, index) => ({
+    unitRef: unit.unitRef,
+    pilotRef: created(
+      getPilotRepository().create({
+        identity: { name: `Opposing Pilot ${index + 1}` },
+        type: PilotType.Persistent,
+        skills: DEFAULT_PILOT_SKILLS,
+      }),
+    ),
+  }));
+}
+
+/**
+ * Must run inside the caller's write transaction. Refusals throw so that
+ * transaction rolls back every encounter, force and pilot row written here.
+ */
+export function materializeSoloDeployment(
+  access: ISoloCampaignAccess,
+  input: ISoloDeploymentRequest,
+): SoloEncounterSelection {
+  const db = soloDatabase();
+  if (!db.inTransaction)
+    throw new Error('Solo deployment requires the caller transaction');
+  const { missionId, scenarioId, forceId, rosterUnitIds } = input;
+  soloRequestIdSchema.parse(forceId);
+  rosterUnitIds.forEach((id) => soloRequestIdSchema.parse(id));
+  const settings = soloBattleSettingsSchema.parse({
+    mapConfig: {
+      radius: input.radius,
+      terrain: input.terrain,
+      playerDeploymentZone: 'south',
+      opponentDeploymentZone: 'north',
+    },
+    victoryConditions: [
+      { type: VictoryConditionType.DestroyAll },
+      { type: VictoryConditionType.TurnLimit, turnLimit: input.turnLimit },
+    ],
+  });
+  const source = readSoloAuthority(db, access);
+  const { campaignId } = source.record;
+  const player = selectedUnits(source, forceId, rosterUnitIds);
+  // The opponent fields as many units, so one count sizes both formations
+  // and both deployment halves. Refuse before any row is written.
+  SoloDeploymentCapacityError.check(player.length, settings.mapConfig.radius);
+  const opponents = opponentUnits(
+    campaignId,
+    missionId,
+    player.length,
+    input.opponentRef,
+  );
+  const mission = source.record.body.missions.find(
+    ([id]) => id === missionId,
+  )?.[1];
+  // Binds the encounter after rechecking the owner and the active mission.
+  const encounterId = createSoloScenarioEncounter(access, {
+    missionId,
+    scenarioId,
+    name: mission?.name ?? scenarioId,
+  });
+  const playerForceId = persistForce('Campaign deployment', player, campaignId);
+  const opponentForceId = persistForce(
+    'Opposing force',
+    opponentPilots(opponents),
+  );
+  created(
+    getEncounterService().updateEncounter(encounterId, {
+      playerForceId,
+      opponentForceId,
+      mapConfig: settings.mapConfig,
+      victoryConditions: settings.victoryConditions,
+    }),
+  );
+  return {
+    missionId,
+    scenarioId,
+    encounterId,
+    forceId,
+    rosterUnitIds: [...rosterUnitIds],
+  };
+}

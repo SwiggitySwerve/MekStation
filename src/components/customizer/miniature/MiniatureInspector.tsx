@@ -148,9 +148,18 @@ export function MiniatureInspector({
           gyroType,
           armActuators,
           cockpitType,
+          tonnage,
         ),
       ),
-    [equipment, configuration, engineType, gyroType, armActuators, cockpitType],
+    [
+      equipment,
+      configuration,
+      engineType,
+      gyroType,
+      armActuators,
+      cockpitType,
+      tonnage,
+    ],
   );
   const selection = describeSelection(
     equipment.find((item) => item.instanceId === selectedEquipmentId),

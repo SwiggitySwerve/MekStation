@@ -30,9 +30,9 @@ import type {
   LocalSetting,
 } from './unit-construction-settings';
 
-import { BlkParserService } from '../src/services/conversion/BlkParserService';
-import { UnitType } from '../src/types/unit/BattleMechInterfaces';
-import { assessAerospaceSource } from '../src/utils/construction/aerospace/sourceValidation';
+import { BlkParserService } from '../packages/engine/src/services/conversion/BlkParserService';
+import { UnitType } from '../packages/engine/src/types/unit/BattleMechInterfaces';
+import { assessAerospaceSource } from '../packages/engine/src/utils/construction/aerospace/sourceValidation';
 import {
   BEHAVIOR_GOAL_PINS,
   type BehaviorProbeStatus,
@@ -218,7 +218,7 @@ export const ADVANCED_YEAR_RULE_PINS: Readonly<
 };
 
 export const ADVANCED_YEAR_OWNER =
-  'src/utils/construction/aerospace/sourceValidation.ts assessAerospaceSource -> src/utils/construction/aerospace/advancedTechnology.ts advancedAerospaceTechnologyErrors via src/utils/construction/validationYear.ts';
+  'packages/engine/src/utils/construction/aerospace/sourceValidation.ts assessAerospaceSource -> packages/engine/src/utils/construction/aerospace/advancedTechnology.ts advancedAerospaceTechnologyErrors via packages/engine/src/utils/construction/validationYear.ts';
 
 // --- Factored minimal equipment-free native BLK construction -----------------
 

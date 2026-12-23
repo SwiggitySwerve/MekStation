@@ -6,6 +6,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { aliasPaths } = require('../lib/package-roots.cjs');
+
 const RESOLVE_SUFFIXES = [
   '',
   '.ts',
@@ -49,14 +51,15 @@ function resolveBase(root, base) {
   );
 }
 
-function importBase(fromFile, root, specifier) {
+/** The bases a local specifier can name, in resolution order. */
+function importBases(fromFile, root, specifier) {
   if (specifier.startsWith('@/')) {
-    return path.join(root, 'src', specifier.slice(2));
+    return aliasPaths(specifier).map((file) => path.join(root, file));
   }
   if (specifier.startsWith('.')) {
-    return path.resolve(path.dirname(fromFile), specifier);
+    return [path.resolve(path.dirname(fromFile), specifier)];
   }
-  return null; // a package: covered by the package-lock.json global rule
+  return []; // a package: covered by the package-lock.json global rule
 }
 
 /**
@@ -76,14 +79,15 @@ function importClosure(root, entries) {
     const text = fs.readFileSync(file, 'utf8');
     for (const m of text.matchAll(IMPORT_RE)) {
       const specifier = m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5];
-      const base = importBase(file, root, specifier);
-      if (!base) continue;
-      const resolved = resolveBase(root, base);
-      if (!resolved) {
-        for (const candidate of importCandidates(base)) missing.add(candidate);
+      const bases = importBases(file, root, specifier);
+      let resolved = null;
+      for (const base of bases) resolved ??= resolveBase(root, base);
+      if (resolved) {
+        if (!seen.has(resolved)) stack.push(resolved);
         continue;
       }
-      if (!seen.has(resolved)) stack.push(resolved);
+      for (const candidate of bases.flatMap(importCandidates))
+        missing.add(candidate);
     }
   }
   return new Set([...seen, ...missing].map((file) => toRel(root, file)));

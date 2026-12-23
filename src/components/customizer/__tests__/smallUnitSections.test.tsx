@@ -113,7 +113,7 @@ test('an imported primary stays selected and uses a readable catalog name until 
   expect(store.getState().primaryWeapon).toBe('InfantryAssaultRifle');
   expect(store.getState().primaryWeaponId).toBe('infantryassaultrifle');
   change(primary, 'inf-rifle');
-  expect(primary.selectedOptions[0].textContent).toBe('Rifle (no BV)');
+  expect(primary.selectedOptions[0].textContent).toBe('Rifle');
   expect(store.getState().primaryWeapon).toBe('Rifle');
   expect(store.getState().primaryWeaponId).toBe('inf-rifle');
   expect(store.getState().secondaryWeaponCount).toBe(2);
@@ -160,7 +160,7 @@ test('secondary selection and the sheet use the same per-squad quantity, includi
   expect(store.getState().secondaryWeaponCount).toBe(0);
   expect(store.getState().secondaryWeaponId).toBeUndefined();
 });
-test('catalog units with an unpriced editor selection keep their sheet and explain how to restore BV', () => {
+test('a catalog unit keeps its BV through editor weapon choices and a save', () => {
   const store = infantry();
   renderPlatoon(store);
   selectTab('Primary Weapon');
@@ -168,6 +168,10 @@ test('catalog units with an unpriced editor selection keep their sheet and expla
   selectTab('Secondary Weapons');
   change(choice('Secondary Weapon (Optional)'), 'inf-srm2');
   const edited = store.getState();
+  expect(edited.bvUnavailableWeapon).toBeUndefined();
+  expect(edited.bvBreakdown?.primaryBV).toBeGreaterThan(0);
+  expect(edited.bvBreakdown?.secondaryBV).toBeGreaterThan(0);
+  expect(screen.queryByRole('note')).toBeNull();
   const saved = serializeCustomSmallUnitState(edited, {
     id: 'custom-aa-jump',
     chassis: edited.chassis,
@@ -177,6 +181,20 @@ test('catalog units with an unpriced editor selection keep their sheet and expla
   const source = infantry(
     UnitContract.parse(JSON.parse(JSON.stringify(saved))),
   ).getState();
+  expect(source.bvBreakdown?.final).toBe(edited.bvBreakdown?.final);
+});
+test('a weapon that names nothing keeps the sheet and explains how to restore BV', () => {
+  const store = createInfantryStore({
+    ...infantry().getState(),
+    primaryWeapon: 'Phaser',
+    primaryWeaponId: 'no-such-primary',
+    secondaryWeapon: 'Blaster',
+    secondaryWeaponId: 'no-such-secondary',
+    secondaryWeaponCount: 1,
+  });
+  renderPlatoon(store);
+  selectTab('Secondary Weapons');
+  const source = store.getState();
   expect(source.bvBreakdown).toBeUndefined();
   expect(source.bvUnavailableWeapon?.field).toBe(
     InfantryBVWeaponField.Secondary,
@@ -186,12 +204,9 @@ test('catalog units with an unpriced editor selection keep their sheet and expla
   const sheet = service.extractData(input);
   if (sheet.unitType !== 'infantry') throw Error('Expected an infantry sheet');
   expect(sheet.header.battleValue).toBeUndefined();
-  expect(sheet.secondaryWeapons[0]).toMatchObject({
-    name: 'SRM Launcher',
-    count: 1,
-  });
+  expect(sheet.secondaryWeapons[0]).toMatchObject({ name: 'Blaster' });
   expect(screen.getByRole('note').textContent).toMatch(
-    /SRM Launcher.*choose a secondary weapon with BV or select None/i,
+    /Blaster.*choose a secondary weapon with BV or select None/i,
   );
   change(choice('Secondary Weapon (Optional)'), '');
   expect(screen.queryByRole('note')).toBeNull();
@@ -200,13 +215,12 @@ test('catalog units with an unpriced editor selection keep their sheet and expla
   );
   selectTab('Primary Weapon');
   expect(screen.getByRole('note').textContent).toMatch(
-    /Rifle.*choose a primary weapon with BV/i,
+    /Phaser.*choose a primary weapon with BV/i,
   );
   const primary = choice('Primary Weapon');
   expect(primary.getAttribute('aria-describedby')).toBe(
     screen.getByRole('note').id,
   );
-  expect(screen.getByRole('option', { name: 'Laser Rifle' })).toBeTruthy();
   change(primary, 'inf-laser-rifle');
   expect(screen.queryByRole('note')).toBeNull();
   const corrected = store.getState();
@@ -216,15 +230,18 @@ test('catalog units with an unpriced editor selection keep their sheet and expla
     buildInfantryUnitObject({ ...corrected, source: corrected }).battleValue,
   ).toBe(corrected.bvBreakdown?.final);
 });
-test('a new platoon can price editor weapons without catalog source data', () => {
+test('a new platoon counts the weapons picked in the editor', () => {
   const store = createInfantryStore(
     createDefaultInfantryState({ chassis: 'Rifle Platoon' }),
   );
   renderPlatoon(store);
+  expect(store.getState().bvBreakdown?.final).toBe(55);
   selectTab('Primary Weapon');
+  change(choice('Primary Weapon'), 'inf-auto-rifle');
+  expect(store.getState().bvBreakdown?.final).toBe(90);
   change(choice('Primary Weapon'), 'inf-rifle');
   expect(choice('Primary Weapon').selectedOptions[0].textContent).toBe('Rifle');
-  expect(store.getState().bvBreakdown?.final).toBeGreaterThan(0);
+  expect(store.getState().bvBreakdown?.final).toBe(55);
   expect(screen.queryByRole('note')).toBeNull();
 });
 test('Specialization edits the same platoon as the Overview and the record sheet', () => {

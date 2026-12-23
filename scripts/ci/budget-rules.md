@@ -1,7 +1,7 @@
 # Deterministic CI budgets
 
 **Since 2026-12-22 no workflow asks for or publishes budget approval.** `Lint and
-Test` is decided only by its own job, which also fails on a draft. The four
+Test` is decided only by its own job, which has another name on a draft. The four
 `ci-budget-*` approval workflows and the aggregator's approval step are gone, and
 the Guard only reports a missing `Lint and Test` job. Raising a budget needs a
 normal reviewed pull request. `budget-approval.mjs`, `budget-reconcile*.mjs` and
@@ -23,11 +23,11 @@ from its budget, an invalid or malformed `budgets.json`, a byte limit in the
 tree, a missing/unknown census, an unsupported workflow shape, a
 representative profile missing or reclassified, a manifest/lockfile disagreement and malformed PR labels.
 
-`unit-test-shards` has two limits, because a pull request reuses cached test
-passes and every other event runs every file. Its `timeout-minutes` must be
-`${{ github.event_name == 'pull_request' && N || 20 }}`: `N` is checked against
-`budgets.json`, and the other limit against `OTHER_EVENT_MINUTES` in
-`budget-workflow.mjs`.
+A job's `timeout-minutes` is `ceil(2 * median / 60)` of its recorded samples, and
+at least its minimum in `budget-config.mjs` (`timeoutMinutes`). `unit-test-shards`
+has a minimum of 20 on every event: a pull request usually skips tests whose
+saved result still holds, so the median is far below a run that finds none, and
+that run must finish instead of being cut off.
 
 `budget-config.mjs` owns the schema, canonical numeric IDs, units, deltas and
 lowering API. `config/ci/budgets.json` declares non-size limits. Package size
@@ -70,7 +70,7 @@ retain raw cohort/run/head/attempt evidence and never reset a later cap upward.
 The first count baseline is 10 induced jobs, 57 unkeyable files and
 93 repo-wide keys. Root authorized this bootstrap before any cap existed on
 main. The repo-wide limit is now 94: the owner raised it by one for
-`src/services/construction/__tests__/editableMechProjection.callers.test.ts`
+`packages/engine/src/services/construction/__tests__/editableMechProjection.callers.test.ts`
 (PARITY-PLAN §185). `targets` retains 9/55/80 as tracked goals, displayed through
 `budgetTargetGaps`; missing observations remain unknown. Since PARITY-PLAN
 §193.2 these counts and their targets are report-only.

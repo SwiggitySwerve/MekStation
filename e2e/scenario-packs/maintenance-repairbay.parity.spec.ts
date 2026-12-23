@@ -26,19 +26,18 @@ import path from 'node:path';
 import {
   campaignPackSchema,
   type CampaignPackPayload,
-} from '../../src/lib/scenarioPacks/packSchemas';
-import { stampPackIds } from '../../src/lib/scenarioPacks/packStamping';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
+import { stampPackIds } from '../../packages/play/src/lib/scenarioPacks/packStamping';
 import { loadCampaignPack } from '../helpers/scenarioPackLoading';
 import { getManifestEntry } from './manifest';
 
 /**
- * The damaged Atlas (`atlas-as7-d`, team 9's battle) whose repair tickets span
- * the post-load 8-hour production day (design D8): teams 1–7 finish in 7.5h,
- * leaving `ff-roster-unit-9`'s `center_torso` (1.5h) ticket partly worked and
- * its remaining torso tickets queued. Since T1 the repair bay groups by ROSTER
- * unit id; the constant name is kept so the assertion below stays stable.
+ * The damaged Hunchback (`hunchback-hbk-4g`, team 3's battle) whose repair
+ * tickets span the post-load 8-hour production day (design D8): its left torso
+ * armor ticket is left partly worked and its other tickets stay queued. The
+ * repair bay groups by ROSTER unit id.
  */
-const DAMAGED_UNIT_SESSION_ID = 'ff-roster-unit-9';
+const DAMAGED_UNIT_SESSION_ID = 'ff-roster-unit-3';
 
 /** Every repair-ticket ROW testid — `repair-ticket-${ticketId}` where `ticketId` itself starts with the literal `ticket-` prefix, distinguishing the row from its `repair-ticket-hours-*`/`repair-ticket-parts-*`/`repair-ticket-up-*`/`repair-ticket-down-*` sibling testids (all of which ALSO start with `repair-ticket-` but never `repair-ticket-ticket-`). */
 const REPAIR_TICKET_ROW_PREFIX = 'repair-ticket-ticket-';
@@ -61,7 +60,7 @@ test.describe(
         timeout: 20_000,
       });
 
-      // Damaged units listed — the fixture's `atlas-as7-d` unit group spanning the 8h day.
+      // Damaged units listed — the fixture's `hunchback-hbk-4g` unit group spanning the 8h day.
       await expect(
         page.getByTestId(`repair-unit-group-${DAMAGED_UNIT_SESSION_ID}`),
       ).toBeVisible();

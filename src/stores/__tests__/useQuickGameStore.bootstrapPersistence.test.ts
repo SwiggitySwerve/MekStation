@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import { waitFor } from '@testing-library/react';
 
 import { INTERACTIVE_SESSION_LAUNCH_STORAGE_UNAVAILABLE_MESSAGE } from '@/engine/InteractiveSession.persistence';

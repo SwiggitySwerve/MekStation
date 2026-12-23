@@ -181,4 +181,29 @@ describe('POST /api/multiplayer/matches fog config', () => {
       }),
     ]);
   });
+
+  it('refuses a match with a vehicle no battle can use', async () => {
+    const { req, res, result } = mockReqRes({
+      config: { mapRadius: 8, turnLimit: 20 },
+      layout: '1v1',
+      displayName: 'Host',
+      unitBootstrap: [
+        {
+          unitId: 'host-tank',
+          unitRef: 'vehicles:devastator-ii-superheavy-tank',
+          side: 'player',
+          name: 'Devastator II',
+        },
+      ],
+    });
+
+    await handler(req, res);
+
+    expect(result.statusCode).toBe(400);
+    expect(result.body).toEqual({
+      code: 'UNSUPPORTED_BATTLE_UNIT',
+      error:
+        'Devastator II has six armor sides, and battles cannot use vehicles that large yet. Choose another unit.',
+    });
+  });
 });

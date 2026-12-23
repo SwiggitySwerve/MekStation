@@ -21,7 +21,7 @@ Kept word for word from `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`.
 
 The fifth item was about how that program ran its waves of work, which have ended.
 
-The boundary for switching live data is kept with the code: [cutover rules](../src/services/persistence/cutover/RULES.md).
+The boundary for switching live data is kept with the code: [cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 
 ## Hard changes are allowed
 

@@ -78,11 +78,11 @@ test('perf-sensitive with no extras runs one invocation per isolated path', () =
   }
   assert.equal(
     plan.invocations[0].label,
-    'src/simulation/__tests__/simulation.test.ts',
+    'packages/engine/src/simulation/__tests__/simulation.test.ts',
   );
   assert.equal(
     plan.invocations.at(-1).label,
-    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+    'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
   );
 });
 
@@ -149,11 +149,11 @@ test('perf-sensitive.js excludes exactly these lane files from the shards', () =
     .invocations.map(({ label }) => label)
     .filter((file) => patterns.some((p) => p.test(file)));
   assert.deepEqual(excluded, [
-    'src/simulation/__tests__/integration.test.ts',
-    'src/simulation/__tests__/simulation-combat-integration.test.ts',
-    'src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
-    'src/simulation/__tests__/swarm-throughput.test.ts',
+    'packages/engine/src/simulation/__tests__/integration.test.ts',
+    'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+    'packages/engine/src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
+    'packages/engine/src/simulation/__tests__/swarm-throughput.test.ts',
     'src/components/gameplay/__tests__/perfBudgets.test.tsx',
-    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+    'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
   ]);
 });

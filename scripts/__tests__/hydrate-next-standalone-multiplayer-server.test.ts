@@ -66,14 +66,14 @@ function addRuntimeImport(root: string, source: string): void {
   writeFile(path.join(root, 'src/runtime.ts'), source);
 }
 
-// Hydration prebuilds these entries (src/lib/server/serverRuntimeBundles.js).
+// Hydration prebuilds these entries (packages/play/src/lib/server/serverRuntimeBundles.js).
 function writeServerRuntimeEntries(root: string): void {
   writeFile(
-    path.join(root, 'src/lib/api/sameHostGuard.ts'),
+    path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),
     "export const SAME_HOST_REFUSAL_ERROR = 'fixture';",
   );
   writeFile(
-    path.join(root, 'src/lib/server/customServerRuntime.ts'),
+    path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
     "export const bootstrapMultiplayerServer = (): string => 'fixture';",
   );
 }
@@ -525,7 +525,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     const bundleDir = path.join(root, '.next/standalone/server-runtime');
     expect(fs.existsSync(bundleDir)).toBe(true);
     writeFile(
-      path.join(root, 'src/lib/server/customServerRuntime.ts'),
+      path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
       "export const bootstrapMultiplayerServer = (): string => 'second';",
     );
     // Copying the Next static assets, after src/, now fails.
@@ -555,7 +555,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     const root = makeTempRoot();
     prepareStandaloneFixture(root);
     writeFile(
-      path.join(root, 'src/lib/server/customServerRuntime.ts'),
+      path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
       [
         "export const bootstrapMultiplayerServer = (): string => 'fixture';",
         "export const dataUrl = (): string => new URL('./data.json', import.meta.url).href;",
@@ -575,7 +575,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
 
   function writeBundleOnlyPackageImport(root: string): void {
     writeFile(
-      path.join(root, 'src/lib/server/customServerRuntime.ts'),
+      path.join(root, 'packages/server/src/lib/server/customServerRuntime.ts'),
       [
         "import pad from 'left-pad';",
         "export const bootstrapMultiplayerServer = (): string => pad('fixture');",
@@ -601,7 +601,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
 
     expect(result.status).toBe(1);
     expect(JSON.parse(result.stderr).error).toBe(
-      'Prebuilt server runtime imports packages that runtime package discovery did not find: left-pad. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.',
+      'Prebuilt server runtime imports packages that runtime package discovery did not find: left-pad. server.js must keep a literal require of every prebuilt entry (packages/play/src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.',
     );
     expect(
       fs.existsSync(path.join(root, '.next/standalone/server-runtime')),
@@ -614,7 +614,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     writeBundleOnlyPackageImport(root);
     fs.appendFileSync(
       path.join(root, 'server.js'),
-      "\nrequire('./src/lib/server/customServerRuntime.ts');",
+      "\nrequire('./packages/server/src/lib/server/customServerRuntime.ts');",
     );
 
     const result = runHydrator(root);

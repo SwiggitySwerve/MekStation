@@ -56,7 +56,7 @@ interface AliasEntry {
 function extractAliasTable(fileName: string, tableName: string): AliasEntry[] {
   const srcPath = path.resolve(
     __dirname,
-    '../../../../utils/construction/equipmentBV',
+    '../../../../../packages/engine/src/utils/construction/equipmentBV',
     fileName,
   );
   const src = fs.readFileSync(srcPath, 'utf8');

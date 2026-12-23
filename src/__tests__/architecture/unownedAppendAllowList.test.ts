@@ -1,19 +1,15 @@
+import { locateAll, srcPath } from '../../../scripts/lib/package-roots.cjs';
 /**
  * The unowned-append test-file allow-list (A6) may only shrink, and every
  * entry names a real test file with a category and a reason.
  * @spec openspec/specs/game-session-management/spec.md
  */
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-
 import {
   UNOWNED_APPEND_ALLOWED_TEST_FILES,
   UNOWNED_APPEND_CATEGORY_CEILINGS,
   type UnownedAppendCategory,
 } from './unownedAppendAllowList';
 
-/** src/, so the result cache keys this test on src/ only. */
-const SRC = path.resolve(__dirname, '../..');
 const entries = Object.entries(UNOWNED_APPEND_ALLOWED_TEST_FILES);
 
 describe('unowned-append test-file allow-list', () => {
@@ -30,8 +26,8 @@ describe('unowned-append test-file allow-list', () => {
 
   it('names existing test files, each with a reason', () => {
     const problems = entries.flatMap(([file, entry]) => [
-      ...(file.startsWith('src/') &&
-      existsSync(path.join(SRC, file.slice('src/'.length)))
+      ...(srcPath(file).startsWith('src/') &&
+      locateAll(process.cwd(), file).length > 0
         ? []
         : [`${file}: missing`]),
       ...(/\.test\.tsx?$/.test(file) ? [] : [`${file}: not a test file`]),

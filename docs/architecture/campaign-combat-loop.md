@@ -6,14 +6,14 @@
 
 Engineers touching any of the following modules should read this doc first:
 
-- `src/services/encounter/EncounterService.ts`
-- `src/engine/InteractiveSession.ts` and `src/engine/combatOutcomeBus.ts`
+- `packages/server/src/services/encounter/EncounterService.ts`
+- `packages/engine/src/engine/InteractiveSession.ts` and `packages/engine/src/engine/combatOutcomeBus.ts`
 - `src/stores/campaign/useCampaignStore.ts`
-- `src/lib/campaign/processors/postBattleProcessor.ts`
-- `src/lib/campaign/processors/salvageProcessor.ts`
-- `src/lib/campaign/processors/repairQueueBuilderProcessor.ts`
-- `src/lib/campaign/processors/contractProcessor.ts`
-- `src/lib/campaign/dailyBattleAuditBuilder.ts`
+- `packages/play/src/lib/campaign/processors/postBattleProcessor.ts`
+- `packages/play/src/lib/campaign/processors/salvageProcessor.ts`
+- `packages/play/src/lib/campaign/processors/repairQueueBuilderProcessor.ts`
+- `packages/play/src/lib/campaign/processors/contractProcessor.ts`
+- `packages/play/src/lib/campaign/dailyBattleAuditBuilder.ts`
 - `src/components/gameplay/pages/campaigns/dashboard/`
 - `src/pages/gameplay/games/[id]/review.tsx`
 
@@ -138,17 +138,17 @@ Each processor's output campaign feeds the next.
 ### 6. Contract Fulfillment
 
 When a battle first moves a contract to SUCCESS, PARTIAL or FAILED,
-[`planBattleOutcome`](../../src/lib/campaign/processors/planBattleOutcome.ts)
+[`planBattleOutcome`](../../packages/play/src/lib/campaign/processors/planBattleOutcome.ts)
 posts the final payment and records the ID in `processedFulfilledContractIds`.
 The plan includes `contract_fulfilled` and `contract_payment` day events.
 The post-battle processor publishes the fulfillment to in-process observers.
 
-[`contractProcessor`](../../src/lib/campaign/processors/contractProcessor.ts)
+[`contractProcessor`](../../packages/play/src/lib/campaign/processors/contractProcessor.ts)
 also accepts a legacy in-memory queue of pending contract IDs. It pays each
 readable, unpaid contract once, emits one `contract_closed` event and drains
 every occurrence of that ID. It carries unreadable contracts forward.
 Both paths use `applyContractClosure` for payment terms and ledger entries.
-The [payout model check](../../src/lib/campaign/processors/__tests__/contractPayout.modelCheck.test.ts)
+The [payout model check](../../packages/play/src/lib/campaign/processors/__tests__/contractPayout.modelCheck.test.ts)
 exercises both paths, including redelivery before and after day advance.
 
 ### 7. Daily Battle Audit Card

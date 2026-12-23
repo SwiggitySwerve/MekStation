@@ -1,0 +1,430 @@
+/**
+ * DECIDE -> APPEND-AT-REVISION -> APPLY-COMMITTED-BATCH -> VERIFY -> PUBLISH.
+ * Apply consumes the committed envelope; mismatch rebuilds from the journal.
+ * Failures fold into one host-side recovery result (task 2.4).
+ * @spec openspec/specs/multiplayer-server/spec.md
+ */
+
+import type { IJournalAuthorityPathResult } from '@/lib/multiplayer/server/matchJournalAuthority';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+
+import { hasPublicationOutbox } from '@/lib/multiplayer/server/IMatchStore';
+import { intentRefusalMessage as errorMessage } from '@/lib/multiplayer/server/intentRefusal';
+import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
+import { preflightMatchPublications } from '@/lib/multiplayer/server/MatchPublicationReadability';
+import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { nowIso } from '@/types/multiplayer/Protocol';
+import {
+  prepareEventForSerialization,
+  UnreadableStoredEventError,
+} from '@/utils/gameplay/gameEvents/serialization';
+
+import type { IMatchCommandReceipt } from './matchCommandBatch';
+import type {
+  IJournalAuthorityHostHandle,
+  IServerMatchHostIntentContext,
+} from './ServerMatchHostIntent';
+
+import {
+  CommittedMatchMirrorError,
+  matchesReceiptEvents,
+} from './matchCommandBatch';
+import { markMatchCompleted } from './matchCompletion';
+import {
+  digestCommandPostState,
+  type ICommandDecision,
+  type IDecideCommandBatchDeps,
+} from './ServerMatchHostDecision';
+import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
+import {
+  adoptCommittedBatch,
+  finishJournalCommand,
+  journalPersistenceFailure,
+} from './ServerMatchHostJournalApply';
+import { resumePendingPublications } from './ServerMatchHostPublication';
+
+/** Only after request identity has been checked, or for a server command. */
+export async function resumeCommittedCommand(
+  ctx: IServerMatchHostIntentContext,
+  journal: IJournalAuthorityHostHandle,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'> &
+    Partial<Pick<IIntent, 'intent'>>,
+  prior: IMatchCommandReceipt,
+): Promise<IJournalAuthorityPathResult> {
+  const stored = await ctx.store.getEvents(ctx.matchId);
+  const events = stored.filter(
+    (event) =>
+      event.sequence >= prior.firstRevision &&
+      event.sequence <= prior.lastRevision,
+  );
+  if (
+    prior.actorId !== envelope.playerId ||
+    !matchesReceiptEvents(prior, events)
+  )
+    return journalPersistenceFailure(
+      ctx,
+      journal,
+      envelope,
+      'integrity-conflict',
+    );
+  // A receipt proves these facts committed. Resume their publication; never
+  // offer legacy rows to the current write schema as a second append.
+  let resumed: readonly IServerMessage[];
+  try {
+    for (const event of events)
+      prepareEventForSerialization(event, 'match-broadcast');
+    await preflightMatchPublications(ctx.matchId, ctx.store, stored, events);
+    if (
+      prior.expectedPostStateDigest != null &&
+      !matchJournalAuthority.verifyAppliedDigest(
+        digestCommandPostState(
+          foldMatchSession(
+            ctx.matchId,
+            stored.filter((event) => event.sequence <= prior.lastRevision),
+          ),
+        ),
+        prior.expectedPostStateDigest,
+      )
+    )
+      return journalPersistenceFailure(
+        ctx,
+        journal,
+        envelope,
+        'integrity-conflict',
+      );
+    // Old receipts can prove the stored range but not the submitted work.
+    // Never acknowledge an unverified payload or mask a corrupt range.
+    if (
+      envelope.intent !== undefined &&
+      prior.intentFingerprint === undefined
+    ) {
+      const refusal = errorMessage(
+        ctx.matchId,
+        'DUPLICATE_INTENT',
+        'legacy-command-id',
+        envelope.intentId,
+      );
+      ctx.sendRefusal(refusal);
+      return finishJournalCommand(journal, [refusal], null);
+    }
+    // A pending batch is either missing or present after a rebuild. In
+    // either case only its own receipt can release the publication queue.
+    const live = ctx.session.getSession().events;
+    const missingTail = live.length < stored.length;
+    const pending = journal.pendingCommandId;
+    const needsAdoption = missingTail || pending !== undefined;
+    if (
+      live.length > stored.length ||
+      (pending !== undefined && pending !== prior.commandId) ||
+      (needsAdoption &&
+        ((missingTail && live.length !== prior.firstRevision) ||
+          prior.lastRevision + 1 !== stored.length ||
+          prior.expectedPostStateDigest == null ||
+          live.some((event, index) => event.id !== stored[index].id)))
+    )
+      return journalPersistenceFailure(
+        ctx,
+        journal,
+        envelope,
+        'inconsistent-live-head',
+      );
+    // A previous append may have committed its receipt before journal mirroring
+    // failed. Let the store's recovery owner heal that gap without re-appending.
+    try {
+      const recovered = await ctx.store.recoverJournalBatches?.(
+        ctx.matchId,
+        ctx.servedBranchId,
+      );
+      if (recovered?.kind === 'blocked')
+        return journalPersistenceFailure(
+          ctx,
+          journal,
+          envelope,
+          recovered.reason,
+          {
+            commandId: prior.commandId,
+            missingTail,
+            retryable: recovered.retryable === true,
+          },
+        );
+    } catch (error) {
+      return journalPersistenceFailure(
+        ctx,
+        journal,
+        envelope,
+        error instanceof Error ? error.message : 'journal recovery failed',
+        error instanceof CommittedMatchMirrorError
+          ? {
+              commandId: prior.commandId,
+              missingTail,
+              retryable: error.retryable,
+            }
+          : undefined,
+      );
+    }
+    if (needsAdoption && prior.expectedPostStateDigest != null) {
+      const failure = await adoptCommittedBatch(ctx, journal, envelope, {
+        receipt: prior,
+        events,
+        expectedDigest: prior.expectedPostStateDigest,
+        alreadyApplied: !missingTail,
+      });
+      if (failure !== null) return failure;
+    }
+    resumed = hasPublicationOutbox(ctx.store)
+      ? await resumePendingPublications({
+          matchId: ctx.matchId,
+          publications: ctx.store,
+          broadcastEvent: ctx.broadcastUndeliveredEvent ?? ctx.broadcastEvent,
+        })
+      : [];
+  } catch (error) {
+    if (!(error instanceof UnreadableStoredEventError)) throw error;
+    const refusal = errorMessage(
+      ctx.matchId,
+      'INTERNAL_ERROR',
+      error.message,
+      envelope.intentId,
+    );
+    ctx.sendRefusal(refusal);
+    return finishJournalCommand(journal, [refusal], null);
+  }
+  await markMatchCompleted(ctx.store, ctx.matchId, events);
+  await journal.publishDurableCombatOutcome();
+  // Returning the resumed publications does not reach the socket when the
+  // outbox was drained before the disconnect. A receipt is private even if
+  // fog removes every matching event from this viewer's replay.
+  if (prior.intentFingerprint !== undefined) {
+    ctx.sendRefusal({
+      kind: 'IntentAck',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      intentId: prior.commandId,
+    });
+  }
+  return finishJournalCommand(journal, resumed, null);
+}
+
+export async function commitJournalAuthorityCommand(
+  ctx: IServerMatchHostIntentContext,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+  decide: (deps: IDecideCommandBatchDeps) => ICommandDecision,
+  intentFingerprint?: string,
+): Promise<IJournalAuthorityPathResult> {
+  const journal = ctx.journalAuthority;
+  if (journal == null || !journal.enabled) {
+    throw new Error('journal-authority path invoked with the flag off');
+  }
+  const appendCommandBatch = ctx.store.appendCommandBatch;
+  if (appendCommandBatch == null) {
+    return journalPersistenceFailure(
+      ctx,
+      journal,
+      envelope,
+      'appendCommandBatch unavailable',
+    );
+  }
+
+  // Human requests went through admitMatchIntent before the current phase
+  // gates. Generated opponent commands retain their own idempotency check.
+  if (
+    intentFingerprint === undefined &&
+    envelope.intentId != null &&
+    ctx.store.getCommandReceipt != null
+  ) {
+    const prior = await ctx.store.getCommandReceipt(
+      ctx.matchId,
+      envelope.intentId,
+    );
+    if (prior != null) {
+      return resumeCommittedCommand(ctx, journal, envelope, prior);
+    }
+  }
+
+  // No new decision, including an automated move, may run on the old
+  // projection while the next batch is already durable.
+  if (journal.pendingCommandId !== undefined)
+    return journalPersistenceFailure(
+      ctx,
+      journal,
+      envelope,
+      'journal-publication-pending',
+    );
+
+  const rollbackDice = ctx.installFreshCapture();
+  // Keep the same trusted source when adopting the committed command or
+  // rebuilding a divergent projection. The match's opening seed is public.
+  const hostDeps = { ...journal.decideDeps, d6Roller: journal.d6 };
+  let decided;
+  try {
+    decided = decide(hostDeps);
+  } catch (e) {
+    if (typeof rollbackDice === 'function') rollbackDice();
+    const err = errorMessage(
+      ctx.matchId,
+      'INVALID_INTENT',
+      e instanceof Error ? e.message : 'Engine rejected intent',
+      envelope.intentId,
+    );
+    ctx.sendRefusal(err);
+    return finishJournalCommand(journal, [err], null);
+  }
+
+  let events = decided.events;
+  if (envelope.intentId != null && events.length > 0) {
+    events = stampIntentIdOnNewEvents(envelope.intentId, events);
+  }
+  try {
+    events = events.map((event) =>
+      prepareEventForSerialization(event, 'match-broadcast'),
+    );
+    await preflightMatchPublications(
+      ctx.matchId,
+      ctx.store,
+      [...ctx.session.getSession().events, ...events],
+      events,
+    );
+  } catch (error) {
+    if (!(error instanceof UnreadableStoredEventError)) throw error;
+    if (typeof rollbackDice === 'function') rollbackDice();
+    const refusal = errorMessage(
+      ctx.matchId,
+      'INTERNAL_ERROR',
+      error.message,
+      envelope.intentId,
+    );
+    ctx.sendRefusal(refusal);
+    return finishJournalCommand(journal, [refusal], null);
+  }
+  if (events.length === 0) {
+    if (typeof rollbackDice === 'function') rollbackDice();
+    return finishJournalCommand(journal, [], null);
+  }
+
+  const expectedRevision = events[0].sequence;
+  const commandId =
+    envelope.intentId ?? `match-cmd:${ctx.matchId}:${expectedRevision}`;
+  // NO STARTED MARKER IS WRITTEN HERE ANY MORE (task 1.3, sub-prefix 3).
+  // The first command of a journal-authority match used to carry a
+  // one-time `mp_journal_authority_started` fact, and the derived-head
+  // read beside it existed only to keep that write to once. Recovery
+  // stopped reading the marker in the previous commit, so both are
+  // gone: the mirrored effective head is the one source of "started",
+  // and on a store that has no journal behind it the honest answer is
+  // that the stream never started rather than a row saying it did.
+  //
+  // What this removes is ONLY the side write. The batch below still
+  // carries the same events, expected revision and post-state digest,
+  // and the store still commits them in one transaction.
+
+  let result;
+  try {
+    result = await appendCommandBatch(ctx.matchId, {
+      commandId,
+      actorId: envelope.playerId,
+      ...(intentFingerprint === undefined ? {} : { intentFingerprint }),
+      ...(ctx.servedBranchId == null
+        ? {}
+        : { servedBranchId: ctx.servedBranchId }),
+      expectedRevision,
+      events,
+      expectedPostStateDigest: decided.postStateDigest,
+      journalAuthorityCommand: true,
+      ...(decided.terminalOutcome
+        ? {
+            combatOutcome: {
+              outcomeId: ctx.matchId,
+              outcomeVersion: decided.terminalOutcome.version,
+              outcome: decided.terminalOutcome,
+            },
+          }
+        : {}),
+    });
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : 'Store append failed';
+    // Only the store can distinguish a failed transaction from a failed
+    // mirror. In the latter case, verify the receipt on the next attempt.
+    return journalPersistenceFailure(
+      ctx,
+      journal,
+      envelope,
+      reason,
+      e instanceof CommittedMatchMirrorError
+        ? { commandId, missingTail: true, retryable: e.retryable }
+        : undefined,
+    );
+  }
+
+  if (result.kind === 'revision-conflict') {
+    const err = errorMessage(
+      ctx.matchId,
+      'STORE_FAILURE',
+      'sequence-conflict',
+      envelope.intentId,
+    );
+    ctx.sendRefusal(err);
+    return finishJournalCommand(journal, [err], {
+      kind: 'revision-conflict',
+      expectedRevision: result.expectedRevision,
+      actualRevision: result.actualRevision,
+    });
+  }
+  if (
+    result.kind === 'integrity-conflict' &&
+    (result.superseded || result.journalIdTaken)
+  ) {
+    if (typeof rollbackDice === 'function') rollbackDice();
+    const err = errorMessage(
+      ctx.matchId,
+      result.superseded ? 'STALE_BRANCH' : 'INVALID_INTENT',
+      result.superseded ? 'superseded-command' : 'intent-identity-conflict',
+      envelope.intentId,
+    );
+    ctx.sendRefusal(err);
+    return finishJournalCommand(journal, [err], null);
+  }
+  if (result.kind === 'duplicate-command') {
+    if (typeof rollbackDice === 'function') rollbackDice();
+    return resumeCommittedCommand(ctx, journal, envelope, result.receipt);
+  }
+  if (result.kind !== 'committed') {
+    return journalPersistenceFailure(ctx, journal, envelope, result.kind);
+  }
+
+  const failure = await adoptCommittedBatch(ctx, journal, envelope, {
+    receipt: result.receipt,
+    events,
+    expectedDigest:
+      result.receipt.expectedPostStateDigest ?? decided.postStateDigest,
+  });
+  if (failure !== null) return failure;
+
+  await markMatchCompleted(ctx.store, ctx.matchId, events);
+  if (matchJournalAuthority._shouldSkipPublishForTests()) {
+    return finishJournalCommand(journal, [], null);
+  }
+
+  const messages: IServerMessage[] = [];
+  for (const event of events) {
+    const envelopeOut = {
+      kind: 'Event' as const,
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      event,
+    };
+    await ctx.broadcastEvent(envelopeOut);
+    messages.push(envelopeOut);
+  }
+  if (hasPublicationOutbox(ctx.store) && events.length > 0) {
+    await ctx.store.markPublicationsPublished(
+      ctx.matchId,
+      events.map((event) => event.sequence),
+    );
+  }
+  // The journal path never asks the engine-primary publisher to inspect its
+  // constructor session: `replaceSession` above made that session stale.
+  // The durable row is the authority boundary and is the only source for the
+  // notification, both here and after recovery.
+  await journal.publishDurableCombatOutcome();
+  return finishJournalCommand(journal, messages, null);
+}

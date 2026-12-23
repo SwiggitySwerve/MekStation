@@ -1,11 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { createDefaultInvariantRunner } from '../src/simulation/invariants/createDefaultInvariantRunner';
-import { MetricsCollector } from '../src/simulation/metrics/MetricsCollector';
-import { ReportGenerator } from '../src/simulation/reporting/ReportGenerator';
-import { BatchRunner } from '../src/simulation/runner/BatchRunner';
-import { SnapshotManager } from '../src/simulation/snapshot/SnapshotManager';
+import { createDefaultInvariantRunner } from '../packages/engine/src/simulation/invariants/createDefaultInvariantRunner';
+import { MetricsCollector } from '../packages/engine/src/simulation/metrics/MetricsCollector';
+import { BatchRunner } from '../packages/engine/src/simulation/runner/BatchRunner';
+import { ReportGenerator } from '../packages/server/src/simulation/reporting/ReportGenerator';
+import { SnapshotManager } from '../packages/server/src/simulation/snapshot/SnapshotManager';
 import { getPresetConfig, parsePresetArgs } from './run-simulation-cli';
 
 export async function runPresetMode(): Promise<void> {
@@ -109,7 +109,9 @@ export async function runPresetMode(): Promise<void> {
   console.log(`Report saved: ${reportPath}`);
 
   if (failedCount > 0) {
-    console.log(`Snapshots saved to: src/simulation/__snapshots__/failed/`);
+    console.log(
+      `Snapshots saved to: packages/engine/src/simulation/__snapshots__/failed/`,
+    );
   }
 
   console.log('-'.repeat(60));

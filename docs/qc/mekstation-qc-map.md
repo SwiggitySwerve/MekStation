@@ -641,7 +641,7 @@ flowchart TD
   movement behavior and catalog-contract suites pass, and the raw scanner
   baseline drops to 1082.
 - Engine phase and AI dispatch now use early-return phase branches and focused
-  AI phase helpers; focused engine suites pass, the `src/engine` code-smell
+  AI phase helpers; focused engine suites pass, the `packages/engine/src/engine` code-smell
   critical slice clears, and the raw scanner baseline drops to 1079.
 - UnitHydration active-probe classification now uses ordered fallback
   predicates; active-probe hydration/catalog/critical-event suites pass, source

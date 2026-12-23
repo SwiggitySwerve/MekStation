@@ -72,7 +72,7 @@ export interface ITabletopProbe {
 
 /**
  * Flat-top axial neighbours by Facing (N, NE, SE, S, SW, NW): the board's
- * coordinate convention (`Facing` in `src/types/gameplay/HexGridInterfaces.ts`
+ * coordinate convention (`Facing` in `packages/engine/src/types/gameplay/HexGridInterfaces.ts`
  * with north straight up), not projection math.
  */
 export const FACING_NEIGHBOUR_OFFSETS: readonly IAxial[] = [

@@ -1,0 +1,402 @@
+import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
+import {
+  CombatLocation,
+  GamePhase,
+  IGameSession,
+  PSRTrigger,
+} from '@/types/gameplay';
+
+import {
+  checkTACTrigger,
+  processTAC,
+  resolveCriticalHits,
+  buildDefaultCriticalSlotManifest,
+} from './criticalHitResolution';
+import {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+  resolveDamage as resolveDamagePipeline,
+} from './damage';
+import { type D6Roller } from './diceTypes';
+import {
+  createDamageAppliedEvent,
+  createLocationDestroyedEvent,
+  createPilotHitEvent,
+  createPSRTriggeredEvent,
+  createTransferDamageEvent,
+} from './gameEvents';
+import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
+import {
+  appendUnitDestroyedEvent,
+  buildDefaultComponentDamageState,
+  emitCriticalEvents,
+  firingArcToString,
+} from './gameSessionAttackResolutionHelpers';
+import { appendEvent } from './gameSessionCore';
+import { isLegLocation } from './pilotingSkillRolls';
+
+export type AttackDamageResult = ReturnType<typeof resolveDamagePipeline>;
+
+type AttackLocationDamage =
+  AttackDamageResult['result']['locationDamages'][number];
+
+export type CriticalEdgeOptionsFactory = () => Parameters<
+  typeof resolveCriticalHits
+>[7];
+
+function newlyDestroyedLocations(
+  previousDestroyedLocations: readonly CombatLocation[],
+  currentDestroyedLocations: readonly CombatLocation[],
+): readonly CombatLocation[] {
+  const previousDestroyedSet = new Set<CombatLocation>(
+    previousDestroyedLocations,
+  );
+  return currentDestroyedLocations.filter(
+    (location) => !previousDestroyedSet.has(location),
+  );
+}
+
+function cascadedArmForLocationDamage(
+  locationDamage: AttackLocationDamage,
+  newlyDestroyed: readonly CombatLocation[],
+): CombatLocation | undefined {
+  if (
+    locationDamage.location === 'left_torso' &&
+    newlyDestroyed.includes('left_arm' as CombatLocation)
+  ) {
+    return 'left_arm' as CombatLocation;
+  }
+
+  if (
+    locationDamage.location === 'right_torso' &&
+    newlyDestroyed.includes('right_arm' as CombatLocation)
+  ) {
+    return 'right_arm' as CombatLocation;
+  }
+
+  return undefined;
+}
+
+export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
+  readonly damageResult: AttackDamageResult;
+  readonly previousDestroyedLocations: readonly CombatLocation[];
+  readonly turn: number;
+  readonly targetId: string;
+}): Log {
+  let currentSession = input.session;
+  const newlyDestroyed = newlyDestroyedLocations(
+    input.previousDestroyedLocations,
+    input.damageResult.state.destroyedLocations,
+  );
+
+  for (const locationDamage of input.damageResult.result.locationDamages) {
+    currentSession = appendEvent(
+      currentSession,
+      createDamageAppliedEvent({
+        gameId: currentSession.id,
+        sequence: currentSession.events.length,
+        turn: input.turn,
+        unitId: input.targetId,
+        location: locationDamage.location,
+        damage: locationDamage.damage,
+        phaseDamage: locationDamage.phaseDamage,
+        armorRemaining: locationDamage.armorRemaining,
+        structureRemaining: locationDamage.structureRemaining,
+        locationDestroyed: locationDamage.destroyed,
+      }),
+    );
+
+    if (locationDamage.destroyed) {
+      const cascadedArm = cascadedArmForLocationDamage(
+        locationDamage,
+        newlyDestroyed,
+      );
+      currentSession = appendEvent(
+        currentSession,
+        createLocationDestroyedEvent(
+          currentSession.id,
+          currentSession.events.length,
+          input.turn,
+          input.targetId,
+          locationDamage.location,
+          cascadedArm,
+        ),
+      );
+
+      if (cascadedArm) {
+        currentSession = appendEvent(
+          currentSession,
+          createLocationDestroyedEvent(
+            currentSession.id,
+            currentSession.events.length,
+            input.turn,
+            input.targetId,
+            cascadedArm,
+          ),
+        );
+      }
+    }
+
+    if (
+      locationDamage.transferredDamage > 0 &&
+      locationDamage.transferLocation
+    ) {
+      currentSession = appendEvent(
+        currentSession,
+        createTransferDamageEvent(
+          currentSession.id,
+          currentSession.events.length,
+          input.turn,
+          input.targetId,
+          locationDamage.location,
+          locationDamage.transferLocation,
+          locationDamage.transferredDamage,
+        ),
+      );
+    }
+  }
+
+  return currentSession;
+}
+
+export function emitDamageCriticalEvents(input: {
+  readonly session: IGameSession;
+  readonly damageResult: AttackDamageResult;
+  readonly targetStateForDamage: IGameSession['currentState']['units'][string];
+  readonly turn: number;
+  readonly targetId: string;
+  readonly arcString: ReturnType<typeof firingArcToString>;
+  readonly hitLocationRollTotal: number;
+  readonly d6Roller: D6Roller;
+  readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
+}): IGameSession {
+  let currentSession = input.session;
+  let manifest =
+    input.targetStateForDamage.criticalSlotManifest ??
+    buildDefaultCriticalSlotManifest();
+  let targetComponentDamage =
+    input.targetStateForDamage.componentDamage ??
+    buildDefaultComponentDamageState();
+
+  for (const locationDamage of input.damageResult.result.locationDamages) {
+    if (locationDamage.structureDamage > 0 && !locationDamage.destroyed) {
+      const criticalResult = resolveCriticalHits(
+        input.targetId,
+        locationDamage.location as CombatLocation,
+        manifest,
+        targetComponentDamage,
+        input.d6Roller,
+        undefined,
+        undefined,
+        input.buildTargetCriticalEdgeOptions(),
+      );
+      currentSession = emitCriticalEvents(
+        currentSession,
+        criticalResult.events,
+        input.turn,
+        input.targetId,
+      );
+      manifest = criticalResult.updatedManifest;
+      targetComponentDamage = criticalResult.updatedComponentDamage;
+      const beforeExplosions = currentSession;
+      currentSession = appendCritInducedAmmoExplosionEvents({
+        session: currentSession,
+        criticalEvents: criticalResult.events,
+        targetId: input.targetId,
+        d6Roller: input.d6Roller,
+      });
+      if (currentSession !== beforeExplosions) {
+        // Explosions can score criticals of their own; carry those forward.
+        const exploded = currentSession.currentState.units[input.targetId];
+        manifest = exploded.criticalSlotManifest ?? manifest;
+        targetComponentDamage =
+          exploded.componentDamage ?? targetComponentDamage;
+      }
+    }
+  }
+
+  const [firstHit] = input.damageResult.result.locationDamages;
+  // A hit without damage lists no location and scores no critical
+  // (TWDamageManager.java:796).
+  if (
+    input.hitLocationRollTotal === 2 &&
+    firstHit &&
+    !armorNegatedHit(firstHit)
+  ) {
+    const tacLocation = checkTACTrigger(2, input.arcString);
+    if (tacLocation) {
+      const edgeOptions = input.buildTargetCriticalEdgeOptions();
+      const tacResult = processTAC(
+        input.targetId,
+        tacLocation,
+        manifest,
+        targetComponentDamage,
+        input.d6Roller,
+        undefined,
+        {
+          ...edgeOptions,
+          criticalHitModifier:
+            (edgeOptions?.criticalHitModifier ?? 0) +
+            hardenedCriticalModifier(
+              firstHit,
+              input.targetStateForDamage.armorTypeByLocation,
+            ),
+        },
+      );
+      currentSession = emitCriticalEvents(
+        currentSession,
+        tacResult.events,
+        input.turn,
+        input.targetId,
+      );
+      currentSession = appendCritInducedAmmoExplosionEvents({
+        session: currentSession,
+        criticalEvents: tacResult.events,
+        targetId: input.targetId,
+        d6Roller: input.d6Roller,
+      });
+    }
+  }
+
+  return currentSession;
+}
+
+export function emitDamagePsrEvents(input: {
+  readonly session: IGameSession;
+  readonly damageResult: AttackDamageResult;
+  readonly preAttackDamageThisPhase: number;
+  readonly turn: number;
+  readonly targetId: string;
+}): IGameSession {
+  let currentSession = input.session;
+  const targetUnit = currentSession.units.find(
+    (unit) => unit.id === input.targetId,
+  );
+
+  for (const locationDamage of input.damageResult.result.locationDamages) {
+    if (
+      isLegLocation(locationDamage.location) &&
+      locationDamage.structureDamage > 0
+    ) {
+      currentSession = appendEvent(
+        currentSession,
+        createPSRTriggeredEvent(
+          currentSession.id,
+          currentSession.events.length,
+          input.turn,
+          GamePhase.WeaponAttack,
+          input.targetId,
+          'Leg damage (internal structure exposed)',
+          0,
+          'leg_damage',
+          targetUnit?.piloting,
+          PSRTrigger.LegDamage,
+        ),
+      );
+      break;
+    }
+  }
+
+  const postAttackDamageThisPhase =
+    currentSession.currentState.units[input.targetId]?.damageThisPhase ?? 0;
+  if (input.preAttackDamageThisPhase < 20 && postAttackDamageThisPhase >= 20) {
+    currentSession = appendEvent(
+      currentSession,
+      createPSRTriggeredEvent(
+        currentSession.id,
+        currentSession.events.length,
+        input.turn,
+        GamePhase.WeaponAttack,
+        input.targetId,
+        '20+ damage this phase',
+        0,
+        'phase_damage_20_plus',
+        targetUnit?.piloting,
+        PSRTrigger.PhaseDamage20Plus,
+      ),
+    );
+  }
+
+  return currentSession;
+}
+
+export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
+  readonly phase?: GamePhase;
+  readonly damageResult: AttackDamageResult;
+  readonly turn: number;
+  readonly targetId: string;
+  /** Version-4 physical damage also records VDNI feedback rolled by `resolveDamage`. */
+  readonly includeNeuralFeedback?: boolean;
+}): Log {
+  let currentSession = input.session;
+  const pilotDamage = input.damageResult.result.pilotDamage;
+
+  if (pilotDamage) {
+    currentSession = appendEvent(
+      currentSession,
+      createPilotHitEvent(
+        currentSession.id,
+        currentSession.events.length,
+        input.turn,
+        input.phase ?? GamePhase.WeaponAttack,
+        input.targetId,
+        pilotDamage.woundsInflicted,
+        pilotDamage.totalWounds,
+        pilotDamage.source as
+          | 'head_hit'
+          | 'ammo_explosion'
+          | 'mech_destruction',
+        pilotDamage.consciousnessCheckRequired,
+        pilotDamage.conscious,
+        {
+          edgeReroll: pilotDamage.edgeReroll,
+          edgeSuperseded: pilotDamage.edgeSuperseded,
+          edgeTrigger: pilotDamage.edgeTrigger,
+          edgePointsRemaining: pilotDamage.edgePointsRemaining,
+        },
+      ),
+    );
+  }
+
+  const neuralFeedback = input.damageResult.neuralFeedbackPilotDamage;
+  if (input.includeNeuralFeedback === true && neuralFeedback) {
+    currentSession = appendEvent(
+      currentSession,
+      createPilotHitEvent(
+        currentSession.id,
+        currentSession.events.length,
+        input.turn,
+        input.phase ?? GamePhase.WeaponAttack,
+        input.targetId,
+        neuralFeedback.woundsInflicted,
+        neuralFeedback.totalWounds,
+        'neural_feedback',
+        neuralFeedback.consciousnessCheckRequired,
+        neuralFeedback.conscious,
+        {
+          edgeReroll: neuralFeedback.edgeReroll,
+          edgeSuperseded: neuralFeedback.edgeSuperseded,
+          edgeTrigger: neuralFeedback.edgeTrigger,
+          edgePointsRemaining: neuralFeedback.edgePointsRemaining,
+        },
+      ),
+    );
+  }
+
+  if (input.damageResult.result.unitDestroyed) {
+    currentSession = appendUnitDestroyedEvent(currentSession, {
+      turn: input.turn,
+      phase: input.phase ?? GamePhase.WeaponAttack,
+      unitId: input.targetId,
+      cause:
+        (input.damageResult.result
+          .destructionCause as IUnitDestroyedPayload['cause']) ?? 'damage',
+    });
+  }
+
+  return currentSession;
+}
