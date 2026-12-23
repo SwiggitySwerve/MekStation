@@ -24,7 +24,7 @@ escalation removes two levels; later idle turns remove one, bounded at zero.
 ## Ground path pricing
 
 This movement module owns ground path MP arithmetic. The construction and
-movement rules are specified in [movement-system](../../../../openspec/specs/movement-system/spec.md).
+movement rules are specified in [movement-system](../../../../../../openspec/specs/movement-system/spec.md).
 Consumers use `calculateGroundPathMpCost` for one final facing or
 `prepareGroundPathMpCost` when pricing several final facings of the same path.
 
@@ -115,7 +115,7 @@ right after advancing from Initiative into Movement, with the session's dice.
 
 ## Alternating movement and forecasts
 
-[Movement consequences](../../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) apply the stricter ground landing rule to producer 4. `stacking.ts` owns transit, departure and landing. `occupancy.ts` expands grounded footprints and projects a grid per mover, using live positions for the engine and the viewer's known units for the map. A friendly hex may be open for transit yet closed for arrival. Mixed units in overlapping occupied bands cannot end together. The previous producer retains its own stacking limits. This stricter landing rule is specific to MekStation. Compare pinned MegaMek `48fcb2f64`, `Compute.java:649-659,685-727`, `MoveStep.java:4115-4148` and `Dropship.java:581-589`. The [design notes](../../../../openspec/changes/show-movement-consequences/design.md#reference-and-house-rules) cover hidden blockers and forced displacement.
+[Movement consequences](../../../../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) apply the stricter ground landing rule to producer 4. `stacking.ts` owns transit, departure and landing. `occupancy.ts` expands grounded footprints and projects a grid per mover, using live positions for the engine and the viewer's known units for the map. A friendly hex may be open for transit yet closed for arrival. Mixed units in overlapping occupied bands cannot end together. The previous producer retains its own stacking limits. This stricter landing rule is specific to MekStation. Compare pinned MegaMek `48fcb2f64`, `Compute.java:649-659,685-727`, `MoveStep.java:4115-4148` and `Dropship.java:581-589`. The [design notes](../../../../../../openspec/changes/show-movement-consequences/design.md#reference-and-house-rules) cover hidden blockers and forced displacement.
 
 `acceptedMoveForecast.ts` projects the validated movement payload and state fold. The route's defensive modifier uses the engine's entered-hex count. The map's dark lines use displacement from the starting hex. Turning costs movement points without adding distance.
 

@@ -91,7 +91,7 @@ version, journal revision, or replay fence.
   A later local edit stays dirty until the ordinary save is acknowledged.
 - **Roster copies.** The [roster snapshot](campaignRosterStore.helpers.ts)
   belongs to the requested campaign. Saves and fast-forward packs use the
-  same projection. The [pilot serializer](../../lib/campaign/persistence/rosterEntry.ts)
+  same projection. The [pilot serializer](../../../packages/play/src/lib/campaign/persistence/rosterEntry.ts)
   preserves numeric salaries from browser storage, including zero. The roster
   restores each amount as money. Missing and null salaries use the role default.
 - **Unresolved pending-write conflict:** `isPendingWriteConflict` owns the

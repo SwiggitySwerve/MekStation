@@ -84,7 +84,7 @@ adapters. The inventory report remains a distinct format with counts and modes.
 
 ## Executable examples and conformance
 
-[`source-provenance.json`](../../src/types/contracts/__tests__/fixtures/source-provenance.json)
+[`source-provenance.json`](../../packages/engine/src/types/contracts/__tests__/fixtures/source-provenance.json)
 contains synthetic accepted Git SHA-1/SHA-256, local, multiple-row and metadata
 examples, plus rejected identities, fields and versions. Its original bytes are
 included as hex solely for deterministic hash checks; these examples do not
