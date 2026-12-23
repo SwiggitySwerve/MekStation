@@ -23,6 +23,7 @@ import type { IBodyRequest } from '../requests';
 import manifest from '../../../../../public/miniature-mounts/manifest.json';
 import { readMountManifest } from '../../miniatureAssets/catalog';
 import { partsFromSurfaces } from '../../miniatureAssets/decode';
+import tables from '../../miniatureHierarchy/data/preparedHardpoints.json';
 import { omittedSectionsForLocations } from '../../miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
@@ -237,4 +238,25 @@ describe.each(designs)('%s', (reference, mount, base, chassis) => {
     expect(await draw(build)).toEqual(shows('assembled', bareId(base)));
     expect(await draw(lost(build))).toEqual(shows('assembled', bareId(base)));
   });
+});
+
+// The other two bodies with a seat table. They have a print but no mount.
+// Only the file is compared: the cuts of these prints take the stand-in
+// triangle off with the arm.
+it.each(['catapult-cplt-c3', 'catapult-cplt-k3'])(
+  'reads the print of %s intact and damaged with the version 1 pack',
+  async (id) => {
+    const request = stock(id);
+    const { reads } = await draw({ ...request, sectionLoss: true });
+    expect(await draw(request)).toEqual(shows('whole', id));
+    expect(reads).toEqual(['cut ' + id]);
+  },
+);
+
+it('covers every body with a seat table', () => {
+  expect(
+    tables
+      .map((table) => table.chassisId)
+      .filter((id) => !designs.some(([, , base]) => base === id)),
+  ).toEqual(['catapult-cplt-c3', 'catapult-cplt-k3']);
 });
