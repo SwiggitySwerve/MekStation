@@ -78,6 +78,7 @@ function tankCritKindFromRoll(
     case VehicleLocation.REAR:
       return tableLookup(roll, TANK_REAR_CRITS, context);
     case VehicleLocation.TURRET:
+    case VehicleLocation.TURRET_2:
       return tableLookup(roll, TURRET_CRITS, context);
     default:
       return tableLookup(roll, TANK_SIDE_CRITS, context);

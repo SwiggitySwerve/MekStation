@@ -61,6 +61,8 @@ export function vehicleHitLocationToArmorKey(
       return VehicleLocation.REAR;
     case 'turret':
       return VehicleLocation.TURRET;
+    case 'turret_2':
+      return VehicleLocation.TURRET_2;
     case 'rotor':
       return VTOLLocation.ROTOR;
   }

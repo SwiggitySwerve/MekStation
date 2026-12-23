@@ -129,7 +129,8 @@ describe('resolveAttack vehicle target dispatch', () => {
       [6, 6],
       [6, 6],
     ]);
-    const d6Roller = d6RollerFor([1, 1]);
+    // One critical for the 12, one for the structure.
+    const d6Roller = d6RollerFor([1, 1, 1, 1]);
 
     const resolved = resolveAttack(
       session,

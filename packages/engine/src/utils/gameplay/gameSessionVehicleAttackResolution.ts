@@ -5,6 +5,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import type { DiceRoller } from './diceTypes';
 import type {
   INativeAttackHit,
   INativeHitEventWriter,
@@ -25,10 +26,10 @@ import {
   vehicleHitLocationToArmorKey,
   vehicleResolveDamage,
 } from './vehicleDamage';
-import { hasAvailableTurret } from './vehicleFiringArc';
+import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
 import {
   determineVehicleHitLocationFromRoll,
-  getHullDownVehicleFixedLocation,
+  hullDownFixesVehicleHit,
   type IVehicleHitLocationOptions,
 } from './vehicleHitLocation';
 
@@ -41,18 +42,17 @@ export function emitVehicleAttackHit(
     params.targetState,
     vehicleState.motionType,
   );
-  const fixedLocation = getHullDownVehicleFixedLocation(
+  const locationDice = hullDownFixesVehicleHit(
     params.attackDirection,
     hitOptions,
-  );
-  const locationRoll = fixedLocation ? undefined : params.diceRoller();
-  const locationDice = fixedLocation
+  )
     ? ([0, 0] as const)
-    : ([locationRoll!.dice[0] ?? 0, locationRoll!.dice[1] ?? 0] as const);
+    : rollLocationDice(params.diceRoller);
   const hitLocation = determineVehicleHitLocationFromRoll(
     params.attackDirection,
     locationDice,
     hitOptions,
+    params.d6Roller,
   );
   const armorLocation = vehicleHitLocationToArmorKey(hitLocation.location);
 
@@ -211,12 +211,18 @@ function buildVehicleHitLocationOptions(
 ): IVehicleHitLocationOptions {
   return {
     isVTOL: motionType === GroundMotionType.VTOL,
+    hasTurret: hasAvailableTurret(targetState),
+    hasSecondTurret: hasTwoTurrets(targetState),
     hullDown: {
       active: targetState.hullDown === true,
       backedIntoHullDown: targetState.hullDownEnteredBackwards === true,
-      hasTurret: hasAvailableTurret(targetState),
     },
   };
+}
+
+function rollLocationDice(diceRoller: DiceRoller): readonly [number, number] {
+  const { dice } = diceRoller();
+  return [dice[0] ?? 0, dice[1] ?? 0];
 }
 
 function motiveImmobilizationCause(

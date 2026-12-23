@@ -24,8 +24,7 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 /**
  * The locations a vehicle hit location roll can resolve to.
  *
- * `front`, `left_side`, `right_side`, `rear`, `turret`, and (VTOL only) `rotor`
- * — all are the domain of the 6-section vehicle hit-location table.
+ * `turret_2` is the second of two turrets; only a VTOL has a `rotor`.
  */
 export type VehicleHitLocation =
   | 'front'
@@ -33,6 +32,7 @@ export type VehicleHitLocation =
   | 'right_side'
   | 'rear'
   | 'turret'
+  | 'turret_2'
   | 'rotor';
 
 /**

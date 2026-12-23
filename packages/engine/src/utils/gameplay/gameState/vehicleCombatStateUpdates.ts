@@ -8,8 +8,11 @@ import type {
   IMotiveDamagedPayload,
 } from '@/types/gameplay';
 
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+
 import { applyMotiveDamageToState } from '../motiveDamage';
 import { stunCrew } from '../vehicleCrewStun';
+import { applyTurretLocked } from '../vehicleCriticalHitResolution';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyVehicleMotiveDamaged(
@@ -41,6 +44,7 @@ type VehicleDestructionCause = NonNullable<
 >;
 type VehicleCriticalHandler = (
   vehicle: IVehicleCombatState,
+  payload: ICriticalHitResolvedPayload,
 ) => IVehicleCombatState;
 
 const VEHICLE_CRITICAL_EFFECT_HANDLERS: Readonly<
@@ -124,7 +128,10 @@ export function applyVehicleCriticalToCombatState(
 
   const vehicle = cloneVehicleMutableState(unit.combatState.state);
   const handler = VEHICLE_CRITICAL_EFFECT_HANDLERS[payload.effect];
-  return { kind: 'vehicle', state: handler ? handler(vehicle) : vehicle };
+  return {
+    kind: 'vehicle',
+    state: handler ? handler(vehicle, payload) : vehicle,
+  };
 }
 
 function cloneVehicleMutableState(
@@ -185,12 +192,11 @@ function applyEngineHit(vehicle: IVehicleCombatState): IVehicleCombatState {
   };
 }
 
-function lockTurret(vehicle: IVehicleCombatState): IVehicleCombatState {
-  return {
-    ...vehicle,
-    turretLock: { ...vehicle.turretLock, primaryLocked: true },
-    motive: { ...vehicle.motive, turretLocked: true },
-  };
+function lockTurret(
+  vehicle: IVehicleCombatState,
+  { location }: ICriticalHitResolvedPayload,
+): IVehicleCombatState {
+  return applyTurretLocked(vehicle, location === VehicleLocation.TURRET_2);
 }
 
 function applyRotorDamage(vehicle: IVehicleCombatState): IVehicleCombatState {
