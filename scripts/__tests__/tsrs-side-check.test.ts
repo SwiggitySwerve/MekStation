@@ -226,7 +226,7 @@ describe('tsrs side-check', () => {
   // A temporary install whose compilers are these scripts. The pin is 7.1.0.
   const withInstall = <T>(
     { tsrs = '', tsc = '', installed = '7.1.0' },
-    use: (temp: string, summary: string) => T,
+    run: (temp: string, summary: string) => T,
   ): T => {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsrs-install-'));
     try {
@@ -246,7 +246,7 @@ describe('tsrs side-check', () => {
         path.join(temp, 'package.json'),
         JSON.stringify({ devDependencies: { tsrs: '7.1.0' } }),
       );
-      return use(temp, path.join(temp, 'summary.md'));
+      return run(temp, path.join(temp, 'summary.md'));
     } finally {
       fs.rmSync(temp, { recursive: true, force: true });
     }
