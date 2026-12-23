@@ -625,8 +625,8 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'ec7f5098b07b8f5560beccdd18c740841845e9d7d3ba5519fbfa8890409ce57e'
-            : 'e05160e352e65d14de04bbebbd2e5a5cff3b7bff58d4bbd9a4935d993501db1b',
+            ? '1113fac44fec59232f6cd78d2a5acf154cad8039d67cb9b3fe438e6d211a1bbb'
+            : '660000401c26c8e361c0d4e09c8b8ba51b8fb0d4c88d2409a47bebde11f45a87',
         );
         const actual = {
           seed,
@@ -639,28 +639,28 @@ describe('GameEngine', () => {
             JSON.parse(JSON.stringify(session.currentState.units)) as unknown,
           ),
         };
-        // Recorded again on 2026-12-23. The first change is player-1's opening
-        // move, now toward the enemy.
+        // Recorded again on 2026-12-23: the computer player moves toward the
+        // enemy, and a kick counts how far both 'Mechs moved.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 28,
+              declarations: 49,
               events:
-                '77a951143e98c71f5b867638c56830c90c1b89a96df902ca97a5c553af6b2729',
+                '96e8464983bc709484a00b3f164eb9ee9ad5d38170bede5a3e3aa75d841caaaa',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
-                turns: 14,
+                turns: 16,
               },
               units:
-                '4065b846364b4f3c2faeca3cb8cd4e0bfb7d73823b5fba4ec93f625ae9d7c876',
+                'ef1bd99d519af3cd98eb89bef0d026993a40277047b935184560a6db7f6378bf',
             },
             '111': {
               seed: 111,
               declarations: 8,
               events:
-                '8a87a5a8fcce010a47b5c7419afe2baf703d00ac3096b0d4e13a1d4ce7f86b00',
+                '4c3b0a42638073ebe004852521edfb063b1f17b874ac6b56c8aee7bebbd5a74d',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',
