@@ -130,7 +130,8 @@ export function leaveScraps(
       ),
     ]),
   ];
-  // The cap of a scrap can be all that the repair had to its credit.
+  // The cap of a scrap can be all that the repair had to its credit. Nor is
+  // it a gain to close the hull where that opens as much of a scrap beside it.
   const open = (mesh: readonly IMiniatureSurface[]) =>
     openInPlane(before, mesh, cut);
   return open(left) < open(plain) - SAME_LINE ? left : plain;

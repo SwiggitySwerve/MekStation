@@ -58,7 +58,11 @@ const open = (mesh: readonly IMiniatureSurface[]): IMiniatureSurface[] =>
 const leave = (
   surfaces: readonly IMiniatureSurface[],
   plain: readonly IMiniatureSurface[] | undefined,
-  { alone = surfaces, by = cut } = {},
+  {
+    alone = surfaces,
+    by = cut,
+    before = [] as readonly IMiniatureSurface[],
+  } = {},
 ) => {
   const result = (mesh: readonly IMiniatureSurface[]) => ({
     surfaces: [...mesh],
@@ -66,7 +70,7 @@ const leave = (
     removedTriangles: 0,
     capTriangles: 0,
   });
-  return leaveScraps([], result(surfaces), by, result(alone));
+  return leaveScraps(before, result(surfaces), by, result(alone));
 };
 const triangles = (mesh: readonly IMiniatureSurface[]) =>
   mesh.reduce((n, s) => n + s.indices.length / 3, 0);
@@ -248,6 +252,14 @@ it('keeps the plain cut where only the cap of a scrap was a gain', () => {
   expect(leave([...open(hull), ...scrap], plain)).toEqual(plain);
 });
 
+it('does not count a hole that was there before the cut as a gain', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const scrap = box([0.5, 10, 0], [1, 14, 4]);
+  const before = [...open(hull), ...scrap];
+  const plain = open(before);
+  expect(leave([...hull, ...scrap], plain, { before })).toEqual(plain);
+});
+
 it('measures what a cut opens, not what was open before it', () => {
   const mesh = box([-4, 0, 0], [1, 4, 4]);
   expect(openInPlane(mesh, open(mesh), cut)).toBeCloseTo(16);
@@ -309,6 +321,25 @@ describe('a lost section', () => {
     expect(part(repaired, false).length).toBeGreaterThan(
       part(plain, false).length,
     );
+  });
+
+  it('stays as it is where closing the hull opens more of its scraps', () => {
+    // Plates lie against three sides of the hull. Their open edges and those of
+    // the hull run along the same lines, so a cap on the hull alone bares them.
+    const shift = 2 ** -21;
+    const plates = [
+      box([0.7, 4, -2], [3, 6, 6], { shift }),
+      box([0.7, -2, -2], [3, 0, 6], { shift }),
+      box([0.7, 0.125, 4], [3, 3.875, 6], { shift }),
+    ].flat();
+    const mesh = [...hull, ...plates];
+    const [plain, repaired] = [false, true].map((r) => lose(mesh, r));
+    expect(faces(repaired)).toEqual(faces(plain));
+    const closed = lose(hull, true);
+    expect(openInPlane(hull, closed, cut)).toBe(0);
+    expect(
+      openInPlane(mesh, [...closed, ...lose(plates, false)], cut),
+    ).toBeGreaterThan(openInPlane(mesh, plain, cut));
   });
 
   it('changes nothing where the plain cut closes', () => {
