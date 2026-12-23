@@ -562,10 +562,19 @@ async function main() {
     assertNativeBindingsLoad(standaloneDir);
   }
 
+  // server.js hands the socket to the server module both servers run on.
   const hydratedServer = fs.readFileSync(generatedServerPath, 'utf8');
+  const hydratedHttpServer = fs.readFileSync(
+    path.join(
+      standaloneDir,
+      'packages/server/src/lib/server/multiplayerHttpServer.js',
+    ),
+    'utf8',
+  );
   if (
-    !hydratedServer.includes('/api/multiplayer/socket') ||
-    !hydratedServer.includes("server.on('upgrade'")
+    !hydratedServer.includes('multiplayerHttpServer.js') ||
+    !hydratedHttpServer.includes('/api/multiplayer/socket') ||
+    !hydratedHttpServer.includes("server.on('upgrade'")
   ) {
     throw new Error(
       'Hydrated standalone server is missing multiplayer upgrade wiring.',
