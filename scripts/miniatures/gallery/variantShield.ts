@@ -317,10 +317,29 @@ export function verifiedVariantShield(
   const high = shieldParts(
     readGalleryLevel(donor, MountLevel.Studio, galleryDir),
   );
-  if (!high || !matchesShieldSource(high, proof.studio, weapons)) return false;
+  if (
+    !high ||
+    !matchesShieldSource(
+      high,
+      proof.studio,
+      weapons,
+      MountLevel.Studio,
+      body.tonnage,
+    )
+  )
+    return false;
   const low = shieldParts(
     readGalleryLevel(donor, MountLevel.Board, galleryDir),
     high.casting,
   );
-  return !!low && matchesShieldSource(low, proof.board, weapons);
+  return (
+    !!low &&
+    matchesShieldSource(
+      low,
+      proof.board,
+      weapons,
+      MountLevel.Board,
+      body.tonnage,
+    )
+  );
 }

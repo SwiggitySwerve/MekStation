@@ -47,6 +47,7 @@ function tubeGrid(cells: Layout['cells'], tube: number) {
       z: z + (cell.z - z) * spread,
     })),
     radius: tube / 2,
+    moved: spread > 1,
     // The default steel lip of a tube this wide, inside the tube spacing.
     diameter: Math.min(tube / 0.788, pitch * spread),
   };
@@ -94,8 +95,9 @@ export function podCellGeometry(
       : nominal;
   // Original mouths avoid the shield. A replacement grid can put a
   // tube directly above it even when the entire front rim is clear.
+  const printed = plate.wells?.length === grid.length && !table?.moved;
   const clearance =
-    !measured && plate.shieldClearance !== undefined
+    !printed && plate.shieldClearance !== undefined
       ? Math.min(available, plate.shieldClearance)
       : available;
   // The sleeve's heel extends behind its backing. Limit its entire
