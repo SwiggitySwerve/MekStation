@@ -242,10 +242,11 @@ A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the
 - **WHEN** a listed gun now has a point
 - **THEN** the check SHALL fail until the entry is taken out of the list
 
-#### Scenario: Stock guns still missing on the released bodies
+#### Scenario: Stock guns without a good place
 
 - **WHEN** the check runs on the committed prepared tables and points files
 - **THEN** the gaps it finds are exactly those in `scripts/miniatures/mounts/missingStockGuns.json`, by body, variant, gun, location and kind: `missing` (no connection point), `shared` (a point that holds a reviewed pair) or `withheld` (no module to draw it)
+- **AND** a prepared gallery body is held to the same list, which there also names guns that cannot stand at full size yet: `collision` (two guns touch), `blocked` (something stands in front of the muzzle) or `twist` (the gun hits the mech when the waist turns); a variant with no listed gap but `shared` is clear
 - **AND** a new gap fails, and so does a listed gap that is no longer there
 
 ### Requirement: Table tubes in printed launcher bays

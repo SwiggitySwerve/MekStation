@@ -1,135 +1,33 @@
-[
-  {
-    "body": "catapult-cplt-c1",
-    "variant": "catapult-cplt-h2",
-    "gun": "PPC",
-    "location": "Left Arm",
-    "kind": "missing"
+{
+  "catapult-cplt-c1": {
+    "catapult-cplt-h2": [
+      "missing: PPC (Left Arm)",
+      "missing: Rocket Launcher 20 (Right Arm)",
+      "missing: Rocket Launcher 20 (Right Arm)"
+    ]
   },
-  {
-    "body": "catapult-cplt-c1",
-    "variant": "catapult-cplt-h2",
-    "gun": "Rocket Launcher 20",
-    "location": "Right Arm",
-    "kind": "missing"
+  "panther-alley-cat-1": {
+    "panther-pnt-10k2": ["missing: SRM 4 (Center Torso)"],
+    "panther-pnt-12a": ["missing: Medium Pulse Laser (Center Torso)"],
+    "panther-pnt-14s": ["missing: Rocket Launcher 15 (Left Torso)"],
+    "panther-pnt-16k": ["missing: Streak SRM 4 (Center Torso)"],
+    "panther-pnt-9rh": ["withheld: Hatchet (Left Arm)"]
   },
-  {
-    "body": "catapult-cplt-c1",
-    "variant": "catapult-cplt-h2",
-    "gun": "Rocket Launcher 20",
-    "location": "Right Arm",
-    "kind": "missing"
-  },
-  {
-    "body": "panther-alley-cat-1",
-    "variant": "panther-pnt-10k2",
-    "gun": "SRM 4",
-    "location": "Center Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "panther-alley-cat-1",
-    "variant": "panther-pnt-12a",
-    "gun": "Medium Pulse Laser",
-    "location": "Center Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "panther-alley-cat-1",
-    "variant": "panther-pnt-14s",
-    "gun": "Rocket Launcher 15",
-    "location": "Left Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "panther-alley-cat-1",
-    "variant": "panther-pnt-16k",
-    "gun": "Streak SRM 4",
-    "location": "Center Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "panther-alley-cat-1",
-    "variant": "panther-pnt-9rh",
-    "gun": "Hatchet",
-    "location": "Left Arm",
-    "kind": "withheld"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-1d",
-    "gun": "Small Laser",
-    "location": "Left Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-1s",
-    "gun": "Small Laser",
-    "location": "Right Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-1w",
-    "gun": "Small Laser",
-    "location": "Left Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-1w",
-    "gun": "Small Laser",
-    "location": "Right Arm",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-1w",
-    "gun": "Small Laser",
-    "location": "Right Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-3s",
-    "gun": "ER Medium Laser + ER Medium Laser",
-    "location": "Right Arm",
-    "kind": "shared"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-3w",
-    "gun": "Small Laser",
-    "location": "Left Leg",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-3w",
-    "gun": "Small Laser",
-    "location": "Left Torso",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-3w",
-    "gun": "Small Pulse Laser",
-    "location": "Right Arm",
-    "kind": "missing"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-3x",
-    "gun": "Thunderbolt 5 + Thunderbolt 5",
-    "location": "Left Leg",
-    "kind": "shared"
-  },
-  {
-    "body": "wasp-wsp-1l",
-    "variant": "wasp-wsp-4w",
-    "gun": "Small Pulse Laser",
-    "location": "Left Leg",
-    "kind": "missing"
+  "wasp-wsp-1l": {
+    "wasp-wsp-1d": ["missing: Small Laser (Left Torso)"],
+    "wasp-wsp-1s": ["missing: Small Laser (Right Torso)"],
+    "wasp-wsp-1w": [
+      "missing: Small Laser (Left Torso)",
+      "missing: Small Laser (Right Arm)",
+      "missing: Small Laser (Right Torso)"
+    ],
+    "wasp-wsp-3s": ["shared: ER Medium Laser + ER Medium Laser (Right Arm)"],
+    "wasp-wsp-3w": [
+      "missing: Small Laser (Left Leg)",
+      "missing: Small Laser (Left Torso)",
+      "missing: Small Pulse Laser (Right Arm)"
+    ],
+    "wasp-wsp-3x": ["shared: Thunderbolt 5 + Thunderbolt 5 (Left Leg)"],
+    "wasp-wsp-4w": ["missing: Small Pulse Laser (Left Leg)"]
   }
-]
+}

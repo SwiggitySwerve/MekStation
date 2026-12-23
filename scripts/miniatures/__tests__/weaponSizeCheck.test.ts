@@ -38,6 +38,7 @@ import {
   formatMissingList,
   main,
   movedLines,
+  readMissingList,
   StockGapKind,
   weaponSizeFailures,
   weaponSizeReport,
@@ -327,10 +328,70 @@ describe('the exact list of missing stock guns', () => {
     expect(formatMissingList([missing, other])).toBe(
       formatMissingList([other, missing]),
     );
-    expect(JSON.parse(formatMissingList([missing, other]))).toEqual([
+    const clan = { ...missing, gun: 'ER Small Laser (Clan)' };
+    const text = formatMissingList([missing, other, clan, missing]);
+    expect(JSON.parse(text)).toEqual({
+      probe: {
+        'probe-0': ['missing: Medium Laser (Right Arm)'],
+        'probe-1': [
+          'missing: ER Small Laser (Clan) (Right Arm)',
+          'missing: Medium Laser (Right Arm)',
+          'missing: Medium Laser (Right Arm)',
+        ],
+      },
+    });
+    expect(readMissingList(JSON.parse(text))).toEqual([
       other,
+      clan,
+      missing,
       missing,
     ]);
+  });
+});
+
+describe("what the gallery's own check found", () => {
+  const other = {
+    ...seat,
+    id: 'chest',
+    location: MechLocation.CENTER_TORSO,
+    section: SectionId.CENTER_TORSO,
+    anchor: { ...seat.anchor, seatId: 'chest' },
+  };
+  const chest = {
+    ...gun('b', 'small-laser', 'Small Laser'),
+    location: MechLocation.CENTER_TORSO,
+  };
+  const found = (...issues: string[]) =>
+    weaponSizeReport(
+      [{ ...row([gun('a'), chest], [seat, other]), issues }],
+      [],
+    ).found.map(({ kind, gun: name, location }) => [kind, name, location]);
+
+  it('names the guns that run into something', () => {
+    expect(
+      found(
+        'collision:arm[0]/chest[0]',
+        'blocked:chest[0]',
+        'twist:arm@-2',
+        // The board level finds the same again.
+        'collision:arm[0]/chest[0]',
+        'twist:arm@3',
+      ),
+    ).toEqual([
+      ['collision', 'Medium Laser + Small Laser', 'Right Arm + Center Torso'],
+      ['blocked', 'Small Laser', 'Center Torso'],
+      ['twist', 'Medium Laser', 'Right Arm'],
+    ]);
+  });
+
+  it('decides which guns have no place', () => {
+    expect(found('missing:a')).toEqual([
+      ['missing', 'Medium Laser', 'Right Arm'],
+    ]);
+    // A fit only the gallery knows: this check would leave the gun off.
+    const three = row([gun('a'), gun('c')]);
+    expect(weaponSizeReport([three], []).found).toHaveLength(1);
+    expect(weaponSizeReport([{ ...three, issues: [] }], []).found).toEqual([]);
   });
 });
 
@@ -420,7 +481,7 @@ describe('the run over the released bodies', () => {
     };
     writeFileSync(list, formatMissingList([far]));
     expect(await run('--write-missing')).toBe(0);
-    const written: IStockGap[] = JSON.parse(readFileSync(list, 'utf8'));
+    const written = readMissingList(JSON.parse(readFileSync(list, 'utf8')));
     expect(written).toContainEqual(far);
     expect(written).toContainEqual({
       body: 'wasp-wsp-1l',

@@ -56,6 +56,7 @@ import {
   type MechPartGroup,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import type { prepareBody } from './gallery/prepare';
 import type { IGalleryRoster } from './gallery/rosters';
 
 import { stripMesh } from './gallery/stripMesh';
@@ -73,6 +74,12 @@ export enum StockGapKind {
   Shared = 'shared',
   /** The roster cannot draw the weapon: no style, or no facing. */
   Withheld = 'withheld',
+  /** Two guns run into each other at their table sizes. */
+  Collision = 'collision',
+  /** Armor or another gun stands in front of the muzzle. */
+  Blocked = 'blocked',
+  /** The gun hits the mech when the waist turns. */
+  Twist = 'twist',
 }
 
 /** One entry of the list of stock guns without a point of their own. */
@@ -93,11 +100,22 @@ export interface ISizedVariant {
   readonly tonnage: number;
   /** Stock weapons the roster cannot put into the loadout or draw. */
   readonly withheld?: readonly IMiniatureMount[];
+  /** What the gallery's own check of the drawn variant found, both levels.
+   * It knows fits this check cannot replay, so it decides which guns lack a
+   * place, and it alone sees guns that run into something. */
+  readonly issues?: readonly string[];
 }
 
 export interface IStockRow extends ISizedVariant {
   readonly stockId: string;
 }
+
+/** The kinds only the gallery's own check can find. */
+const CONTACT_KINDS = [
+  StockGapKind.Collision,
+  StockGapKind.Blocked,
+  StockGapKind.Twist,
+] as const;
 
 interface IFault {
   readonly gap: Pick<IStockGap, 'gun' | 'location' | 'kind'>;
@@ -230,6 +248,7 @@ function inspect({
   loadout,
   tonnage,
   withheld = [],
+  issues,
 }: ISizedVariant): { faults: IFault[]; wrong: string[] } {
   const faults = new Map<string, IFault>();
   const wrong = new Set<string>();
@@ -277,7 +296,11 @@ function inspect({
     // Compare with the loadout itself, not with what the assembler admits.
     const placed = new Set(placements.map((p) => p.instanceId));
     for (const mount of guns)
-      if (!placed.has(mount.instanceId))
+      if (
+        issues
+          ? issues.includes('missing:' + mount.instanceId)
+          : !placed.has(mount.instanceId)
+      )
         fault(
           mount.instanceId,
           StockGapKind.Missing,
@@ -285,11 +308,37 @@ function inspect({
           place(mount),
           `left off ${mount.name} (${place(mount)})`,
         );
+    const onSeat = (seatId: string) =>
+      placements
+        .filter((p) => p.hardpointId === seatId)
+        .map((p) => p.instanceId);
+    for (const issue of issues ?? []) {
+      const kind = CONTACT_KINDS.find((k) => issue.startsWith(k + ':'));
+      if (!kind) continue;
+      // `collision:<seat>[<gun>]/<seat>[<gun>]`, `twist:<seat>@<steps>`
+      const at = issue.slice(kind.length + 1).split('/');
+      const parts = at.map((part) => {
+        const [, seatId, index] = /^(.*?)(?:\[(\d+)\]|@-?\d+)?$/.exec(part)!;
+        const ids = onSeat(seatId);
+        const own = index === undefined ? ids : ids.slice(+index, +index + 1);
+        return {
+          gun: own.map(name).join(' + ') || seatId,
+          location: drawn.get(seatId)?.[0].location ?? seatId,
+        };
+      });
+      const gun = parts.map((p) => p.gun).join(' + ');
+      const places = Array.from(new Set(parts.map((p) => p.location)));
+      fault(
+        at.map((part) => part.replace(/@.*/, '')).join('/'),
+        kind,
+        gun,
+        places.join(' + '),
+        `${kind} of ${gun} (${at.join(', ')})`,
+      );
+    }
     for (const [seatId, [seat, styles]] of drawn) {
       if (styles.length > 1) {
-        const ids = placements
-          .filter((p) => p.hardpointId === seatId)
-          .map((p) => p.instanceId);
+        const ids = onSeat(seatId);
         const each = ids.map(
           (id) => `${name(id)} (${named.get(id)?.location})`,
         );
@@ -320,18 +369,42 @@ export function weaponSizeFailures(row: ISizedVariant): string[] {
 const gapKey = ({ body, variant, location, gun, kind }: IStockGap) =>
   JSON.stringify([body, variant, location, gun, kind]);
 
-/** The list as it is committed, in one order whatever order it was found. */
+/** The list as it is committed: body, variant, then one line per gun. */
+export type MissingList = Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+>;
+
+export function readMissingList(list: MissingList): IStockGap[] {
+  return Object.entries(list).flatMap(([body, variants]) =>
+    Object.entries(variants).flatMap(([variant, lines]) =>
+      lines.map((line) => {
+        const [, kind, gun, location] = /^([a-z]+): (.+) \((.+?)\)$/.exec(
+          line,
+        )!;
+        return { body, variant, gun, location, kind: kind as StockGapKind };
+      }),
+    ),
+  );
+}
+
+/** One order whatever order the gaps were found in, laid out as the
+ * formatter leaves it: an array stays on its line while it fits. */
 export function formatMissingList(gaps: readonly IStockGap[]): string {
-  const sorted = gaps
-    .map(({ body, variant, gun, location, kind }) => ({
-      body,
-      variant,
-      gun,
-      location,
-      kind,
-    }))
-    .sort((a, b) => (gapKey(a) < gapKey(b) ? -1 : 1));
-  return JSON.stringify(sorted, null, 2) + '\n';
+  const list: Record<string, Record<string, string[]>> = {};
+  for (const { body, variant, gun, location, kind } of [...gaps].sort((a, b) =>
+    gapKey(a) < gapKey(b) ? -1 : 1,
+  ))
+    ((list[body] ??= {})[variant] ??= []).push(`${kind}: ${gun} (${location})`);
+  return (
+    JSON.stringify(list, null, 2).replace(
+      /^    ("[^"]+": )\[\n([^\]]+)\n    \](,?)$/gm,
+      (whole, key: string, lines: string, comma: string) => {
+        const flat = lines.split('\n').map((line) => line.trim());
+        const row = `    ${key}[${flat.join(' ')}]${comma}`;
+        return row.length <= 80 ? row : whole;
+      },
+    ) + '\n'
+  );
 }
 
 export interface IWeaponSizeReport {
@@ -403,6 +476,51 @@ export function movedLines(
   return Array.from(new Set(tables.flatMap(movedSeats)));
 }
 
+type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
+
+/** The variants of one gallery record, without their loadouts. */
+export const recordRows = (record: GalleryRecord): RosterlessRow[] =>
+  record.variants.map(({ stockId, studio, board, clear }) => ({
+    variant: `${record.modelId} ${stockId}`,
+    stockId,
+    table: record.levels.studio.table,
+    boardTable: record.levels.board.table,
+    tonnage: record.tonnage,
+    issues: [...studio, ...board],
+    clear,
+  }));
+
+type RosterlessRow = Omit<IStockRow, 'loadout' | 'withheld'> & {
+  /** Whether the gallery found every weapon of the variant in its place. */
+  readonly clear?: boolean;
+};
+
+/** Adds each variant's guns, as its unit data states them. */
+export async function withRosters(
+  rows: readonly RosterlessRow[],
+): Promise<IStockRow[]> {
+  const [{ readGalleryRoster }, { stockMounts }] = await Promise.all([
+    import('./gallery/rosters'),
+    import('./mounts/checks'),
+  ]);
+  const stock: IStockRow[] = [];
+  for (const { clear, ...row } of rows) {
+    const roster = await readGalleryRoster(
+      row.stockId,
+      row.table.configuration,
+    );
+    stock.push({
+      ...row,
+      loadout: roster.loadout,
+      // A clear variant shows its tools and odd weapons as fitted pieces.
+      withheld: clear
+        ? []
+        : withheldMounts(roster, await stockMounts(row.stockId)),
+    });
+  }
+  return stock;
+}
+
 export async function main(argv: readonly string[]): Promise<void> {
   const { values } = parseArgs({
     args: [...argv],
@@ -412,19 +530,12 @@ export async function main(argv: readonly string[]): Promise<void> {
       'write-missing': { type: 'boolean', default: false },
     },
   });
-  const [
-    { PREPARED_HARDPOINTS },
-    { readBodyRecipes },
-    { readGalleryRoster },
-    { checkedGalleryUnit },
-    { stockMounts },
-  ] = await Promise.all([
-    import('@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry'),
-    import('./mounts/bodies'),
-    import('./gallery/rosters'),
-    import('./mounts/hardpoints'),
-    import('./mounts/checks'),
-  ]);
+  const [{ PREPARED_HARDPOINTS }, { readBodyRecipes }, { checkedGalleryUnit }] =
+    await Promise.all([
+      import('@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry'),
+      import('./mounts/bodies'),
+      import('./mounts/hardpoints'),
+    ]);
   const manifest = JSON.parse(
     readFileSync(
       join(__dirname, '../../public/miniatures/manifest.json'),
@@ -433,7 +544,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   ) as {
     bodies: { referenceId: string; variantIds: string[] }[];
   };
-  const rows: Omit<IStockRow, 'loadout' | 'withheld'>[] = [];
+  const rows: RosterlessRow[] = [];
   for (const recipe of readBodyRecipes()) {
     const table = PREPARED_HARDPOINTS.table(recipe.body.id);
     const body = manifest.bodies.find(
@@ -455,30 +566,12 @@ export async function main(argv: readonly string[]): Promise<void> {
       const record = JSON.parse(
         readFileSync(join(values.candidates, file), 'utf8'),
       );
-      for (const { stockId } of record.variants)
-        rows.push({
-          variant: `${record.modelId} ${stockId}`,
-          stockId,
-          table: record.levels.studio.table,
-          boardTable: record.levels.board.table,
-          tonnage: record.tonnage,
-        });
+      rows.push(...recordRows(record));
     }
   }
-  const stock: IStockRow[] = [];
-  for (const row of rows) {
-    const roster = await readGalleryRoster(
-      row.stockId,
-      row.table.configuration,
-    );
-    stock.push({
-      ...row,
-      loadout: roster.loadout,
-      withheld: withheldMounts(roster, await stockMounts(row.stockId)),
-    });
-  }
+  const stock = await withRosters(rows);
   const listed: IStockGap[] = existsSync(values.list)
-    ? JSON.parse(readFileSync(values.list, 'utf8'))
+    ? readMissingList(JSON.parse(readFileSync(values.list, 'utf8')))
     : [];
   const report = weaponSizeReport(stock, listed);
   let { failures } = report;
