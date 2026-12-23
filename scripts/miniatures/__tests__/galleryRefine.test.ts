@@ -225,10 +225,7 @@ describe('automatic placement retries', () => {
     },
     180000,
   );
-  // The stubs on the Tenshi's right arm are so short that the ridge above the
-  // cockpit would cover a chest laser of their length. That must not send the
-  // laser aside. It takes the length of its longer twin on the left arm, and
-  // without that twin the table's.
+  // The chest laser takes the length of its longer twin on the left arm.
   itWithModels(
     'keeps the chest laser of the Tenshi on the centre line',
     async () => {
@@ -281,6 +278,9 @@ describe('automatic placement retries', () => {
     },
     180000,
   );
+  // The stubs on the right arm are so short that the ridge above the cockpit
+  // would cover a chest laser of their length. Without the left arm's twin
+  // that must not send the laser aside: it takes the table's length.
   itWithModels(
     'keeps the chest laser of the Tenshi in place when its only twins are too short',
     async () => {

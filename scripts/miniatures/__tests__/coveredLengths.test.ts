@@ -301,6 +301,9 @@ describe('the length of a barrel where it covers the muzzle', () => {
         .hardpoints[0].anchor.rest.origin[0];
     expect(x(real)).toBe(4.4);
     expect(x(tableLengths(real))).toBe(0);
+    // The cuts are checked with the table's lengths too.
+    expect(real.checkSections(start)).toEqual(['ct', 'la', 'ra']);
+    expect(tableLengths(real).checkSections(start)).toEqual([]);
   });
 
   it('shows the checks the same seat again while the seats are placed', () => {
