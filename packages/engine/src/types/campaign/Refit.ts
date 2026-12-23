@@ -136,6 +136,9 @@ export interface IRefitOrder {
   /** Estimated C-bill cost, fixed at commit time. */
   readonly estimatedCost: number;
 
+  /** C-bills paid when work was ordered. Absent on orders that were free. */
+  readonly price?: number;
+
   /** Estimated tech-hours, fixed at commit time. */
   readonly estimatedHours: number;
 

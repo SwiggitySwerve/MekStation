@@ -3339,7 +3339,6 @@
   "src/components/audit/timeline/__tests__/EventTimeline.keyboard.test.tsx",
   "src/components/award/__tests__/AwardVaultReaders.test.tsx",
   "src/components/campaign/__tests__/campaignStatusLabels.test.ts",
-  "src/components/campaign/command/__tests__/AcquisitionsPanel.repairNeeds.test.tsx",
   "src/components/campaign/coop/__tests__/CampaignCoopRouteSurfaceConnected.creatorBinding.test.tsx",
   "src/components/campaign/coop/__tests__/CampaignCoopRouteSurfaceConnected.hostRecordRefresh.test.tsx",
   "src/components/campaign/coop/__tests__/campaignCoopSurfaceHelpers.test.ts",

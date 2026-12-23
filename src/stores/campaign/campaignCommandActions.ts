@@ -52,6 +52,12 @@ import {
   personnelOfferRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
 import { partIdFor } from '@/lib/campaign/partIdentity';
+import {
+  orderPriceRefusal,
+  payForOrder,
+  refundOrder,
+} from '@/lib/campaign/repair/orderPayment';
+import { supplyKindOf, supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -155,12 +161,30 @@ function isAvailabilityRating(value: unknown): value is AvailabilityRating {
   );
 }
 
+/** What the campaign pays for `quantity` of a part ordered for stores. */
+export function orderedPartPrice(
+  options: ICampaign['options'],
+  part: string,
+  quantity: number,
+): number {
+  const partId = partIdFor(part);
+  return supplyPrice(options, supplyKindOf(partId), partId, quantity);
+}
+
+/** Orders move money, so only the campaign's owner places or cancels one. */
+function orderChangeRefusal(campaign: ICampaign): string | undefined {
+  if (campaign.coopSession?.mode === 'guest')
+    return 'Only the host can order parts.';
+  return getCampaignStore().getState().dayAdvanceInFlight
+    ? 'Wait for the campaign clock to finish advancing.'
+    : undefined;
+}
+
 /**
- * Add a player-requested part acquisition to the shopping list.
- *
- * This is intentionally a thin UI mutation over the existing shopping-list
- * helper. The acquisition day processor remains responsible for rolls,
- * transit, delivery, and parts inventory materialization.
+ * Order a part for stores and pay for it. An order the campaign cannot pay
+ * for is refused and changes nothing. The acquisition day processor remains
+ * responsible for rolls, transit, delivery, and parts inventory
+ * materialization; it never charges.
  */
 export function addAcquisitionRequest(
   params: IAddAcquisitionRequestParams,
@@ -182,15 +206,30 @@ export function addAcquisitionRequest(
   };
 
   applyCampaignMutation((campaign) => {
+    const partId = partIdFor(params.partId?.trim() || partName);
+    const price = orderedPartPrice(campaign.options, partId, params.quantity);
+    const refusal =
+      orderChangeRefusal(campaign) ?? orderPriceRefusal(campaign, price);
+    if (refusal) {
+      result = { applied: false, reason: refusal };
+      return null;
+    }
     const request = createAcquisitionRequest({
-      partId: partIdFor(params.partId?.trim() || partName),
+      partId,
       partName,
       quantity: params.quantity,
       availability: params.availability,
       isConsumable: params.isConsumable,
+      ...(price > 0 ? { price } : {}),
     });
     result = { applied: true, requestId: request.id };
     return {
+      finances: payForOrder(campaign, {
+        orderId: request.id,
+        price,
+        type: TransactionType.PartPurchase,
+        description: `Ordered ${params.quantity} ${partName}`,
+      }),
       shoppingList: addRequest(
         normalizeShoppingList(
           campaign.shoppingList,
@@ -206,11 +245,9 @@ export function addAcquisitionRequest(
 }
 
 /**
- * Remove an acquisition request from the shopping list.
- *
- * The UI uses this for completed/failed cleanup and stale entry removal. It
- * does not mutate inventory; deliveries have already materialized through the
- * acquisition processor.
+ * Remove an acquisition request from the shopping list. An order that has not
+ * arrived is cancelled and what it cost comes back; a delivered one is only
+ * cleared from the list, and its parts stay in stores.
  */
 export function removeAcquisitionRequest(
   requestId: string,
@@ -230,12 +267,21 @@ export function removeAcquisitionRequest(
       campaign.currentDate,
       campaign.partsInventory,
     ) ?? { items: [] };
-    if (!shoppingList.items.some((item) => item.id === requestId)) {
-      result = { applied: false, reason: 'Acquisition request not found' };
+    const request = shoppingList.items.find((item) => item.id === requestId);
+    const refusal = request
+      ? orderChangeRefusal(campaign)
+      : 'Acquisition request not found';
+    if (refusal || !request) {
+      result = { applied: false, reason: refusal };
       return null;
     }
     result = { applied: true };
     return {
+      finances: refundOrder(campaign, {
+        orderId: request.id,
+        price: request.status === 'delivered' ? 0 : (request.price ?? 0),
+        description: `Cancelled ${request.quantity} ${request.partName}`,
+      }),
       shoppingList: removeRequest(shoppingList, requestId),
     } as Partial<ICampaign>;
   });
