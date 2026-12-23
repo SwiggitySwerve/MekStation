@@ -1,0 +1,39 @@
+name: Guard proof (throwaway)
+
+# Attempt 1 has no `Lint and Test` job, so the guard must report it. Attempt 2
+# (re-run all jobs) has one that passes, so the guard must clear its failure.
+on:
+  push:
+    branches: [proof/lint-and-test-stands-alone-20261222]
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  statuses: write
+
+jobs:
+  aggregator:
+    name: ${{ github.run_attempt == 1 && 'Some other job' || 'Lint and Test' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'
+  guard:
+    name: Run the new guard script
+    needs: aggregator
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/ci/lint-and-test-guard.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/lint-and-test-guard.mjs --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --sha "$GITHUB_SHA" --conclusion success --event pull_request
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/statuses" --jq '.[] | [.context, .state, .description, .creator.login] | @tsv'
