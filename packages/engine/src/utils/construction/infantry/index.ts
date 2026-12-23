@@ -41,17 +41,6 @@ export {
 } from './fieldGuns';
 
 export {
-  INFANTRY_ARMOR_KIT_PROFILES,
-  getInfantryArmorKitProfile,
-  mapPersonnelArmorKitToConstructionKit,
-  canArmorKitDeployInVacuumOrUnderwater,
-  calculateArmorKitMassTons,
-  calculatePersonnelArmorKitMassTons,
-} from './armorKits';
-
-export type { IInfantryArmorKitProfile } from './armorKits';
-
-export {
   validatePlatoonSize,
   validatePlatoonDefaultWarning,
   validateMotiveCompatibility,

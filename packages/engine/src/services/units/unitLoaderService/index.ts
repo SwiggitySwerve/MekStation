@@ -13,9 +13,6 @@ export type {
   FamilyEditorState,
 } from './types';
 
-// Type guards
-export { hasSerializedUnitStructure } from './typeGuards';
-
 // Component mappers
 export {
   mapEngineType,

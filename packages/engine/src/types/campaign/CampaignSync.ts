@@ -4,7 +4,7 @@
  * Co-op campaign state is a transactional ledger, not a CRDT. Per the
  * `add-shared-campaign-state` design (D1) it rides the same
  * server-authoritative `intent → validate → commit → broadcast` loop
- * the combat `ServerMatchHost` uses, NOT the Yjs `useSyncedVaultStore`.
+ * the combat `ServerMatchHost` uses, NOT a Yjs document.
  *
  * This module defines the wire contracts:
  *   - `ICampaignEvent` — one ordered, typed, replayable committed

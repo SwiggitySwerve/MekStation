@@ -38,9 +38,8 @@ memoizes and calls `projectMechValidation`; `useUnitValidation` still owns
 options, debounce and UI result formatting.
 
 `captureMechValidity` calls the same pure projection directly. The sole remaining
-React render obtains `useUnitCalculations`' complete structural-weight value;
-there is no equivalent pure sum (the validation weight helper omits jump jets
-and LAM conversion). Both that render and `useWeightValidation` obtain selections
+React render obtains `useUnitCalculations`' complete structural-weight value.
+Both that render and `useWeightValidation` obtain selections
 from `getMechConstructionSelections`; neither clones weight arithmetic. Registry
 readiness and the equipment catalog are explicit pure-projection dependencies.
 Source paths label failures, not projected identity. Capture serializes rule IDs

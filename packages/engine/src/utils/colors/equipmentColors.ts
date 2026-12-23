@@ -5,9 +5,8 @@
  * provides the high-level `getCategory*` helpers used across the UI.
  *
  * The shared types and the SINGLE SOURCE OF TRUTH category color map
- * live in `equipmentColors.types.ts` (a leaf module). The legacy
- * compatibility layer lives in `equipmentColors.legacy.ts`. The ammo
- * sub-type detection lives in `equipmentColors.ammo.ts`. None of those
+ * live in `equipmentColors.types.ts` (a leaf module). The ammo sub-type
+ * detection lives in `equipmentColors.ammo.ts`. Neither of those
  * may import from this file — that would re-introduce the cycle.
  *
  * RESERVED COLORS (used by system components in slotColors.ts):
@@ -40,18 +39,6 @@ export {
   BALLISTIC_AMMO_COLORS,
   type AmmoSubType,
 } from './equipmentColors.ammo';
-export {
-  EQUIPMENT_COLORS,
-  getEquipmentColors,
-  getCategoryColorsLegacy,
-  getEquipmentColorClasses,
-  classifyEquipment,
-  categoryToColorType,
-  getBattleTechEquipmentClasses,
-  type EquipmentColorType,
-  type EquipmentColorDefinition,
-} from './equipmentColors.legacy';
-
 export const HEATSINK_COLORS: CategoryColorDefinition = {
   label: 'Heat Sink',
   badgeVariant: 'cyan',

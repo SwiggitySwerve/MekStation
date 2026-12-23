@@ -2,13 +2,7 @@
  * Result Type — shared discriminated union for fallible operations.
  *
  * This file owns the canonical `ResultType<T, E>` and `AsyncResult<T, E>`
- * type definitions. Runtime helpers (the `Result` static-factory class)
- * live alongside other service infrastructure in
- * `@/services/core/types/BaseTypes` and re-export `ResultType` from here.
- *
- * Repatriated from `@/services/core/types/BaseTypes` so that `packages/engine/src/types/`
- * no longer imports from `src/services/`. Modules in `packages/engine/src/types/` that need
- * a Result shape import from this file directly.
+ * type definitions.
  *
  * @example
  * ```typescript

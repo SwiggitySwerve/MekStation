@@ -21,7 +21,6 @@ import {
   applyPilotDamage,
   checkUnitDestruction,
   resolveDamage,
-  applyDamageWithTerrainEffects,
   createDamageState,
   getLocationDamageCapacity,
   getLocationHealthPercent,

@@ -1,6 +1,5 @@
 /**
- * Pure weight-diagnostic message projection shared by TotalWeightRule,
- * WeightRoundingRule, WeightOverflowValidation, and checkWeightConsistency.
+ * Pure weight-diagnostic message projection for WeightOverflowValidation.
  *
  * Delegates precision selection to `usesKilogramStandard` (from `unitWeight`)
  * and kilogram formatting to `formatKilograms` (from `unitMassFormatting`),
@@ -62,7 +61,7 @@ export function formatWeightExpectedLimit(
     : `<= ${formatTonnage(limit)}`;
 }
 
-/** Project overweight fields for `TotalWeightRule`. */
+/** Project overweight fields in the per-unit "mass limit" wording. */
 export function formatStandardOverweightDiagnostic(
   assessment: IUnitWeightAssessment,
   kilogramStandard: boolean,
@@ -101,7 +100,7 @@ export function formatStandardOverweightDiagnostic(
   };
 }
 
-/** Project low-remaining warning text for `TotalWeightRule`. */
+/** Project low-remaining warning text. */
 export function formatRemainingWeightWarning(
   remaining: number,
   kilogramStandard: boolean,
@@ -111,7 +110,7 @@ export function formatRemainingWeightWarning(
     : `Only ${formatTonnage(remaining, 2)} tons remaining`;
 }
 
-/** Project expected-precision copy for unavailable `WeightRoundingRule` diagnostics. */
+/** Project expected-precision copy for an unreadable weight value. */
 export function formatWeightRoundingExpected(
   kilogramStandard: boolean,
 ): string {
@@ -161,7 +160,7 @@ export function formatUniversalOverweightDiagnostic(
   };
 }
 
-/** Project overweight fields for `checkWeightConsistency` (`DataIntegrityValidator`). */
+/** Project overweight fields in the short form without a suggestion. */
 export function formatIntegrityOverweightDiagnostic(
   assessment: IUnitWeightAssessment,
   kilogramStandard: boolean,

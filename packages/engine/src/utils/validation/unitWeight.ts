@@ -311,7 +311,7 @@ export function hasCheckableUnitWeight(
   );
 }
 
-/** Shared owner for TotalWeightRule, WeightOverflowValidation, and checkWeightConsistency. */
+/** Shared owner of the overweight assessment used by WeightOverflowValidation. */
 export function evaluateUnitWeightInputs(
   rawUsed: unknown,
   rawCapacity: unknown,
