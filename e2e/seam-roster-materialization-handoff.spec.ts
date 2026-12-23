@@ -216,6 +216,9 @@ test.describe('Roster Materialization Handoff Trust Anchor', () => {
         async () => {
           campaignResponse = await page.request.get(
             `/api/campaigns/${encodeURIComponent(campaign.campaignId)}`,
+            // A new campaign uses contract rules 2, which the server shows only
+            // to a reader that names them, as the app does.
+            { headers: { 'X-MekStation-Lifecycle-Rules': '2' } },
           );
           return campaignResponse.status();
         },
