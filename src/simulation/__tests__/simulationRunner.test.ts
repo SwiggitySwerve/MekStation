@@ -159,8 +159,8 @@ describe('anomalies in the result', () => {
   });
 
   it('reports the wipe when a side loses its only unit', () => {
-    // Seed 26 is the first seed whose 1v1 ends in a kill within ten turns.
-    const result = run({ seed: 26, unitCount: { player: 1, opponent: 1 } });
+    // Seed 52 is the first seed whose 1v1 ends in a kill within ten turns.
+    const result = run({ seed: 52, unitCount: { player: 1, opponent: 1 } });
     expect(ofType(result, 'unit_destroyed').length).toBeGreaterThan(0);
     expect(result.keyMoments.map((moment) => moment.type)).toContain('wipe');
   });

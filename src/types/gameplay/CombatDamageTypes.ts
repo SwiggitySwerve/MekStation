@@ -73,6 +73,8 @@ export interface ILocationDamage {
   readonly armorRemaining: number;
   /** Structure remaining after damage */
   readonly structureRemaining: number;
+  /** Damage counted this phase, when hardened or Ferro-Lamellor armor changed it */
+  readonly phaseDamage?: number;
   /** Was location destroyed? */
   readonly destroyed: boolean;
   /** Damage transferred to next location */

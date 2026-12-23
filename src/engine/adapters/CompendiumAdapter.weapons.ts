@@ -3,6 +3,10 @@ import type { IAmmoSlotState } from '@/types/gameplay';
 import type { IAmmoConstructionData } from '@/utils/gameplay/ammoTracking';
 
 import {
+  artemisLinksInEquipment,
+  withArtemisGuidance,
+} from '@/simulation/runner/UnitHydrationArtemis';
+import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -13,8 +17,11 @@ import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBV
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
+import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
+
+import type { IWeaponData } from '../types';
 
 import {
   normalizedKey,
@@ -35,14 +42,19 @@ export type AdaptableEquipmentItem = Readonly<Record<string, unknown>> & {
 
 export function ammoConstructionFromState(
   ammoState: Record<string, IAmmoSlotState>,
+  weapons: readonly IWeapon[],
 ): IAmmoConstructionData[] {
   return Object.values(ammoState).map((bin) => ({
     binId: bin.binId,
     weaponType: bin.weaponType,
     location: bin.location,
     maxRounds: bin.maxRounds,
-    damagePerRound: getWeaponData(bin.weaponType)?.damage ?? 1,
+    damagePerRound:
+      explosionDamagePerRound(bin, weapons) ??
+      getWeaponData(bin.weaponType)?.damage ??
+      1,
     isExplosive: bin.isExplosive,
+    ...(bin.weaponId !== undefined ? { weaponId: bin.weaponId } : {}),
   }));
 }
 
@@ -50,7 +62,11 @@ export function extractWeapons(
   equipment: readonly AdaptableEquipmentItem[],
   unitId: string,
   unitData: Record<string, unknown>,
-): IWeapon[] {
+  technologyOf: (
+    data: IWeaponData,
+    location: string | undefined,
+  ) => IWeaponData = (data) => data,
+): readonly IWeapon[] {
   const weapons: IWeapon[] = [];
   const idCounts = new Map<string, number>();
 
@@ -69,8 +85,8 @@ export function extractWeapons(
     if (isNonWeaponMount(sourceWeaponId)) continue;
 
     const canonicalId = canonicalizeWeaponId(sourceWeaponId);
-    const data = getWeaponData(sourceWeaponId);
-    if (!data) {
+    const catalogData = getWeaponData(sourceWeaponId);
+    if (!catalogData) {
       logger.warn(
         `[CompendiumAdapter] Weapon id "${sourceWeaponId}" on unit "${unitId}" ` +
           `(canonical: "${canonicalId}") has no official weapon catalog entry - ` +
@@ -82,19 +98,30 @@ export function extractWeapons(
     const count = (idCounts.get(canonicalId) ?? 0) + 1;
     idCounts.set(canonicalId, count);
 
+    const location = stringField(
+      item,
+      'location',
+      'mountLocation',
+      'locationKey',
+    );
+    const data = technologyOf(catalogData, location);
     weapons.push({
       ...data,
       id: `${unitId}-${canonicalId}-${count}`,
       ammoWeaponType: data.id,
-      location: stringField(item, 'location', 'mountLocation', 'locationKey'),
+      location,
       ...weaponMountArcsFromEquipment(item, unitData),
     });
   }
 
-  return weapons;
+  // A 'Mech's fire control systems are in its critical slots (mountMekWeapons).
+  return isAerospaceUnitType({ unitType: stringField(unitData, 'unitType') }) ||
+    isVehicleLikeUnitData(unitData)
+    ? withArtemisGuidance(weapons, artemisLinksInEquipment(equipment, weapons))
+    : weapons;
 }
 
-const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s])|heat[-_\s]?sink/i;
+const NON_WEAPON_MOUNT_PATTERN = /(^|[-_\s])ammo($|[-_\s:])|heat[-_\s]?sink/i;
 
 function isNonWeaponMount(equipmentId: string): boolean {
   return NON_WEAPON_MOUNT_PATTERN.test(equipmentId);
@@ -150,7 +177,10 @@ function weaponMountArcsFromEquipment(
       mountingArcs,
     };
   }
-  if (!isVehicleLikeUnitData(unitData)) return {};
+  if (!isVehicleLikeUnitData(unitData))
+    return equipmentBooleanField(item, 'isRearMounted')
+      ? { mountingArc: FiringArc.Rear, mountingArcs: [FiringArc.Rear] }
+      : {};
 
   const mountLocation = vehicleMountLocationFromEquipment(item);
   if (!mountLocation) return {};

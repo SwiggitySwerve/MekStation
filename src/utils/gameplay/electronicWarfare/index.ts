@@ -1,13 +1,4 @@
-export {
-  BAP_ECM_COUNTER_RANGE,
-  BLOODHOUND_ECM_COUNTER_RANGE,
-  CLAN_PROBE_ECM_COUNTER_RANGE,
-  ECM_RADIUS,
-  LIGHT_PROBE_ECM_COUNTER_RANGE,
-  NOVA_CEWS_ECM_COUNTER_RANGE,
-  STEALTH_ARMOR_MODIFIERS,
-  WATCHDOG_CEWS_ECM_COUNTER_RANGE,
-} from './constants';
+export { ECM_RADIUS, STEALTH_ARMOR_MODIFIERS } from './constants';
 export { calculateECCMCountering } from './countering';
 export {
   getEnemyECMSources,
@@ -15,19 +6,12 @@ export {
   getFriendlyECMSources,
   isInECMBubble,
 } from './ecmSources';
-export {
-  canBAPCounterECM,
-  getBAPCounterSources,
-  getProbeECMCounterRange,
-} from './probes';
+export { electronicWarfareFromUnits } from './fromUnits';
 export {
   addActiveProbe,
   addECMSuite,
   createEmptyEWState,
   createEWState,
-  destroyEquipment,
-  setECMMode,
-  updateECMPosition,
 } from './state';
 export {
   areElectronicsNullified,
@@ -40,9 +24,11 @@ export { calculateStealthArmorModifier } from './stealth';
 export type {
   ActiveProbeType,
   IActiveProbe,
+  IActiveProbeMount,
   ECMMode,
   IECMStatus,
   IECMSuite,
+  IECMSuiteMount,
   IElectronicWarfareState,
   ECMType,
   IStealthArmor,

@@ -6,9 +6,6 @@ import {
   getEnemyECMSources,
   getFriendlyECCMSources,
   calculateECCMCountering,
-  getProbeECMCounterRange,
-  getBAPCounterSources,
-  canBAPCounterECM,
   resolveECMStatus,
   isAttackECMProtected,
   calculateStealthArmorModifier,
@@ -17,17 +14,8 @@ import {
   createEWState,
   addECMSuite,
   addActiveProbe,
-  setECMMode,
-  updateECMPosition,
-  destroyEquipment,
   ECM_RADIUS,
-  BAP_ECM_COUNTER_RANGE,
-  BLOODHOUND_ECM_COUNTER_RANGE,
-  CLAN_PROBE_ECM_COUNTER_RANGE,
-  LIGHT_PROBE_ECM_COUNTER_RANGE,
-  NOVA_CEWS_ECM_COUNTER_RANGE,
   STEALTH_ARMOR_MODIFIERS,
-  WATCHDOG_CEWS_ECM_COUNTER_RANGE,
   resolveC3ECMDisruption,
   IECMSuite,
   IActiveProbe,
@@ -163,5 +151,5 @@ describe('Stealth Armor', () => {
 });
 
 // =============================================================================
-// 14.5: BAP / Active Probe Counter
+// 14.5: Active probes
 // =============================================================================

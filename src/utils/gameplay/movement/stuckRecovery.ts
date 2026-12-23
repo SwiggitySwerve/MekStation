@@ -14,6 +14,7 @@ import {
   resolvePSR,
   type IPSRResult,
 } from '@/utils/gameplay/pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 
 /**
  * MegaMek 48fcb2f64 TWPhasePreparationManager (L241) runs doTryUnstuck
@@ -67,17 +68,7 @@ export function rollStuckRecoveryPSR(options: {
     componentDamage,
     unit.pilotWounds,
     d6Roller,
-    {
-      unitQuirks: unit.unitQuirks ?? [],
-      pilotAbilities: unit.abilities ?? [],
-      neuralInterfaceActive: unit.neuralInterfaceActive,
-      neuralInterfaceMode: unit.neuralInterfaceMode,
-      hasDNICockpitMod: unit.hasDNICockpitMod,
-      isQuadMek: unit.isQuad ?? false,
-      isTripodMek: unit.isTripod,
-      destroyedLocations: unit.destroyedLocations,
-      unitType: unit.unitType,
-    },
+    buildPsrUnitModifierInputs(unit),
   );
 }
 

@@ -109,19 +109,32 @@ describe('ServerMatchHost — Wave 3a roll arbitration', () => {
     expect(initEvt).toBeDefined();
     if (!initEvt) return;
     const payload = initEvt.payload as IInitiativeRolledPayload;
-    // Two 2d6 rolls = 4 individual d6.
+    // Two 2d6 rolls = 4 individual d6 per attempt; a tie rolls all four again
+    // (TurnOrdered.java:512-547).
     expect(payload.rolls).toBeDefined();
-    expect(payload.rolls).toHaveLength(4);
+    expect((payload.rolls ?? []).length).toBeGreaterThanOrEqual(4);
+    expect((payload.rolls ?? []).length % 4).toBe(0);
     if (payload.rolls) {
       for (const die of payload.rolls) {
         expect(die).toBeGreaterThanOrEqual(1);
         expect(die).toBeLessThanOrEqual(6);
       }
-      // Aggregates from rolls must reconstruct payload.playerRoll +
-      // payload.opponentRoll (rolls captured in consumption order:
-      // playerRoll = rolls[0]+rolls[1], opponentRoll = rolls[2]+rolls[3]).
-      expect(payload.rolls[0] + payload.rolls[1]).toBe(payload.playerRoll);
-      expect(payload.rolls[2] + payload.rolls[3]).toBe(payload.opponentRoll);
+      // The last attempt decides: every earlier one is a tie, and the last
+      // four dice reconstruct payload.playerRoll and payload.opponentRoll
+      // (player's two dice first).
+      const attempts = payload.rolls.length / 4;
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        const [a, b, c, d] = payload.rolls.slice(attempt * 4, attempt * 4 + 4);
+        if (attempt < attempts - 1) {
+          expect(a + b).toBe(c + d);
+        } else {
+          expect([a + b, c + d]).toEqual([
+            payload.playerRoll,
+            payload.opponentRoll,
+          ]);
+          expect(a + b).not.toBe(c + d);
+        }
+      }
     }
   });
 

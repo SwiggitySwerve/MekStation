@@ -22,6 +22,7 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import {
   createCriticalHitResolvedEvent,
   createPSRTriggeredEvent,
@@ -72,6 +73,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
     const matchId = 'p2p-gyro-recovery';
     const hostPeer = 'host-peer';
     const guestPeer = 'guest-peer';
+    const { armorByLocation, structureByLocation } = turnUnit('p');
     const units: IGameUnit[] = [GameSide.Player, GameSide.Opponent].map(
       (side) => ({
         id: `${side}-0`,
@@ -81,6 +83,9 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         pilotRef: 'Regular',
         gunnery: 4,
         piloting: 5,
+        tonnage: 50,
+        armorByLocation,
+        structureByLocation,
       }),
     );
     const initial = startGame(

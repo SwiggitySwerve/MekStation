@@ -25,7 +25,9 @@ export function filterEngineTypes(techBase: TechBase): EngineType[] {
   return ENGINE_DEFINITIONS.filter((engine) => {
     if (engine.type === EngineType.STANDARD) return true;
     if (engine.type === EngineType.COMPACT) return true;
-    if (engine.type === EngineType.XXL) return true;
+    if (engine.type === EngineType.XXL)
+      return techBase === TechBase.INNER_SPHERE;
+    if (engine.type === EngineType.XXL_CLAN) return techBase === TechBase.CLAN;
 
     if (engine.type === EngineType.XL_IS)
       return techBase === TechBase.INNER_SPHERE;

@@ -2,7 +2,7 @@
 
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-/** Existing battle tie break, shared by the authored example. */
+/** Side with the higher total. `rollInitiative` rerolls ties before asking. */
 export function initiativeWinner(
   playerTotal: number,
   opponentTotal: number,

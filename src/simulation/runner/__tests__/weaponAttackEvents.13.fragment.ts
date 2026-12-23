@@ -60,7 +60,6 @@ import { runAttackPhase } from '../phases/weaponAttack';
 import { resolveAMSInterception } from '../phases/weaponAttackAMS';
 import {
   isSemiGuidedAmmoSelectedForWeapon,
-  resolveSandblasterAutocannonRateOfFireShotCount,
   resolveSpecialProjectileHit,
 } from '../phases/weaponAttackFiringModes';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
@@ -122,7 +121,8 @@ it('uses Sandblaster UAC/RAC shot-count resolution for runner selected rate-of-f
     state,
     weaponsByUnit,
     botPlayer: new ScriptedAttackAI(weapon.id, 'rof-3'),
-    random: new SequenceRandom([1, 1, 6, 6, 3, 4, 6, 6, 3, 4]),
+    // Attack 12, cluster 2 + 4 for Sandblaster = 6: two of three shots land.
+    random: new SequenceRandom([6, 6, 1, 1, 3, 4, 3, 4]),
   });
 
   const playerDeclared = result.events.filter(
@@ -139,23 +139,24 @@ it('uses Sandblaster UAC/RAC shot-count resolution for runner selected rate-of-f
     (event) => event.type === GameEventType.AmmoConsumed,
   );
 
-  expect(playerDeclared).toHaveLength(2);
+  expect(playerDeclared).toHaveLength(1);
   expect(playerResolved).toHaveLength(2);
-  expect(consumed).toHaveLength(2);
+  expect(consumed).toHaveLength(3);
   expect(
     playerDeclared.every(
       (event) => event.payload.weaponModes?.[weapon.id] === 'rof-3',
     ),
   ).toBe(true);
   expect(playerResolved.map((event) => event.payload.damage)).toEqual([2, 2]);
-  expect(playerResolved.map((event) => event.payload.heat)).toEqual([1, 1]);
+  expect(playerResolved.map((event) => event.payload.heat)).toEqual([3, 0]);
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([
+    weapon.id,
     weapon.id,
     weapon.id,
   ]);
   expect(
     result.state.units['player-1'].ammoState?.[ammoBin.binId].remainingRounds,
-  ).toBe(8);
+  ).toBe(7);
 });
 
 it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapid-fire modes', () => {
@@ -182,7 +183,8 @@ it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapi
     state,
     weaponsByUnit,
     botPlayer: new ScriptedAttackAI(weapon.id, 'rapid-fire'),
-    random: new SequenceRandom([1, 1, 6, 6, 3, 4]),
+    // Attack 12, cluster 2 + 4 for Sandblaster = 6: one of two shots lands.
+    random: new SequenceRandom([6, 6, 1, 1, 3, 4]),
   });
 
   const playerDeclared = result.events.filter(
@@ -201,16 +203,17 @@ it('uses Sandblaster shot-count resolution for catalog-authored ordinary AC rapi
 
   expect(playerDeclared).toHaveLength(1);
   expect(playerResolved).toHaveLength(1);
-  expect(consumed).toHaveLength(1);
+  expect(consumed).toHaveLength(2);
   expect(playerDeclared[0].payload.weaponModes?.[weapon.id]).toBe('rapid-fire');
   expect(playerResolved[0].payload.damage).toBe(20);
-  expect(playerResolved[0].payload.heat).toBe(7);
+  expect(playerResolved[0].payload.heat).toBe(14);
   expect(result.state.units['player-1'].weaponsFiredThisTurn).toEqual([
+    weapon.id,
     weapon.id,
   ]);
   expect(
     result.state.units['player-1'].ammoState?.[ammoBin.binId].remainingRounds,
-  ).toBe(9);
+  ).toBe(8);
 });
 
 it('target-mounted AMS reduces incoming missile projectile count', () => {

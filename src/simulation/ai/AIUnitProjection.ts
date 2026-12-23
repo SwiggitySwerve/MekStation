@@ -5,7 +5,6 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
-import { getTorsoTwistFromSecondaryFacing } from '@/utils/gameplay/firingArc';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -137,10 +136,7 @@ export function projectAIUnit(
   const supportsTorsoTwist = attackerSupportsTorsoTwist(
     attackerArcContextFromUnitState(unit.id, unit),
   );
-  const torsoTwist = supportsTorsoTwist
-    ? (unit.torsoTwist ??
-      getTorsoTwistFromSecondaryFacing(unit.facing, unit.secondaryFacing))
-    : undefined;
+  const torsoTwist = supportsTorsoTwist ? unit.torsoTwist : undefined;
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;

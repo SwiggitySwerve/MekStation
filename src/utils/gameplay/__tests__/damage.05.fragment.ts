@@ -233,7 +233,7 @@ describe('applyPilotDamage', () => {
     });
 
     it('should pass consciousness check when roll beats target', () => {
-      // Target = 3 + 1 wound = 4, roll 6+6=12 > 4
+      // First hit: target 3, roll 12
       mockRoll2d6.mockReturnValue(createMockRoll(6, 6));
       const state = createTestState();
       const { state: newState, result } = applyPilotDamage(
@@ -242,14 +242,14 @@ describe('applyPilotDamage', () => {
         'head_hit',
       );
 
-      expect(result.consciousnessTarget).toBe(4);
+      expect(result.consciousnessTarget).toBe(3);
       expect(result.consciousnessRoll?.total).toBe(12);
       expect(result.conscious).toBe(true);
       expect(newState.pilotConscious).toBe(true);
     });
 
     it('should fail consciousness check when roll does not beat target', () => {
-      // Target = 3 + 3 wounds = 6, roll 3+2=5, not > 6
+      // Third hit: target 7, roll 5
       mockRoll2d6.mockReturnValue(createMockRoll(3, 2));
       const state = createTestState({ pilotWounds: 2 });
       const { state: newState, result } = applyPilotDamage(
@@ -258,14 +258,14 @@ describe('applyPilotDamage', () => {
         'head_hit',
       );
 
-      expect(result.consciousnessTarget).toBe(6); // 3 + 3 total wounds
+      expect(result.consciousnessTarget).toBe(7);
       expect(result.consciousnessRoll?.total).toBe(5);
       expect(result.conscious).toBe(false);
       expect(newState.pilotConscious).toBe(false);
     });
 
     it('should pass consciousness check when roll equals target (need to meet)', () => {
-      // Target = 3 + 2 wounds = 5, roll 2+3=5, 5 >= 5 passes
+      // Second hit: target 5, roll 5 passes
       mockRoll2d6.mockReturnValue(createMockRoll(2, 3));
       const state = createTestState({ pilotWounds: 1 });
       const { state: newState, result } = applyPilotDamage(
@@ -281,11 +281,11 @@ describe('applyPilotDamage', () => {
     });
 
     it('should calculate correct target for 5 wounds', () => {
-      mockRoll2d6.mockReturnValue(createMockRoll(6, 6)); // 12 > 8
+      mockRoll2d6.mockReturnValue(createMockRoll(6, 6));
       const state = createTestState({ pilotWounds: 4 });
       const { result } = applyPilotDamage(state, 1, 'head_hit');
 
-      expect(result.consciousnessTarget).toBe(8); // 3 + 5 total wounds
+      expect(result.consciousnessTarget).toBe(11);
     });
   });
 

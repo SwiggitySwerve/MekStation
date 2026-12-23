@@ -60,7 +60,6 @@ import { runAttackPhase } from '../phases/weaponAttack';
 import { resolveAMSInterception } from '../phases/weaponAttackAMS';
 import {
   isSemiGuidedAmmoSelectedForWeapon,
-  resolveSandblasterAutocannonRateOfFireShotCount,
   resolveSpecialProjectileHit,
 } from '../phases/weaponAttackFiringModes';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
@@ -229,99 +228,5 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
   expect(SPA_COMBAT_SUPPORT.sandblaster).toMatchObject({
     level: 'integrated',
     evidence: expect.stringContaining('official ordinary AC rapid-fire modes'),
-  });
-});
-
-it('resolves designated Sandblaster autocannon shot counts with cluster-table range bands', () => {
-  const uac = createUltraAC5();
-  const uacDoubleMode = uac.firingModes?.modes.find(
-    (mode) => mode.id === 'double',
-  );
-  const rac = createRotaryAC2();
-  const racThreeShotMode = rac.firingModes?.modes.find(
-    (mode) => mode.id === 'rof-3',
-  );
-  const racSingleShotMode = rac.firingModes?.modes.find(
-    (mode) => mode.id === 'rof-1',
-  );
-
-  const uacShotCount = resolveSandblasterAutocannonRateOfFireShotCount({
-    baseWeapon: uac,
-    selectedMode: uacDoubleMode,
-    d6Roller: sequenceD6Roller(3, 3),
-    clusterContext: {
-      sandblasterSPA: true,
-      designatedWeaponType: 'Ultra AC/5',
-      attackRange: 6,
-    },
-  });
-  const racShotCount = resolveSandblasterAutocannonRateOfFireShotCount({
-    baseWeapon: rac,
-    selectedMode: racThreeShotMode,
-    d6Roller: sequenceD6Roller(4, 4),
-    clusterContext: {
-      sandblasterSPA: true,
-      designatedWeaponType: 'Rotary AC/2',
-      attackRange: 7,
-    },
-  });
-  const undesignated = resolveSandblasterAutocannonRateOfFireShotCount({
-    baseWeapon: rac,
-    selectedMode: racThreeShotMode,
-    d6Roller: sequenceD6Roller(6, 6),
-    clusterContext: {
-      sandblasterSPA: true,
-      designatedWeaponType: 'LRM 10',
-      attackRange: 7,
-    },
-  });
-  const singleShotMode = resolveSandblasterAutocannonRateOfFireShotCount({
-    baseWeapon: rac,
-    selectedMode: racSingleShotMode,
-    d6Roller: sequenceD6Roller(6, 6),
-    clusterContext: {
-      sandblasterSPA: true,
-      designatedWeaponType: 'Rotary AC/2',
-      attackRange: 7,
-    },
-  });
-  const ordinaryACWithRapidFireShape = createTacOpsRapidFireAC20(
-    'ac-20-rapid-fire-shape-test',
-  );
-  const ordinaryACRapidFireMode =
-    ordinaryACWithRapidFireShape.firingModes?.modes.find(
-      (mode) => mode.id === 'rapid-fire',
-    );
-  const tacOpsRapidFireRuntime =
-    resolveSandblasterAutocannonRateOfFireShotCount({
-      baseWeapon: ordinaryACWithRapidFireShape,
-      selectedMode: ordinaryACRapidFireMode,
-      d6Roller: sequenceD6Roller(1, 1),
-      clusterContext: {
-        sandblasterSPA: true,
-        designatedWeaponType: 'AC/20',
-        attackRange: 3,
-      },
-    });
-
-  expect(uacShotCount).toEqual({
-    clusterRoll: 6,
-    clusterModifier: 4,
-    modifiedRoll: 10,
-    shotCount: 2,
-  });
-  expect(racShotCount).toEqual({
-    clusterRoll: 8,
-    clusterModifier: 3,
-    modifiedRoll: 11,
-    shotCount: 3,
-  });
-  expect(undesignated).toBeUndefined();
-  expect(singleShotMode).toBeUndefined();
-  expect(tacOpsRapidFireRuntime).toEqual({
-    clusterRoll: 2,
-    clusterModifier: 4,
-    modifiedRoll: 6,
-    shotCount: 1,
   });
 });

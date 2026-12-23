@@ -10,6 +10,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
@@ -23,15 +24,19 @@ import {
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import {
+  autocannonJamThreshold,
   getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
   markWeaponJammed,
+  rateOfFireHits,
   resolveSpecialProjectileHit,
-  shouldJamOnNaturalTwo,
+  shotsFiredThisAttack,
+  singleShotWeapon,
 } from './weaponAttackFiringModes';
 import { bracketToPayloadRange } from './weaponAttackHelpers';
 import { resolveWeaponHit } from './weaponAttackHitResolution';
+import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFireEvents';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
@@ -44,7 +49,6 @@ export function runWeaponAttackShots(options: {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weaponId: string;
-  readonly selectedShotWeapons: readonly IWeapon[];
   readonly baseWeapon: IWeapon;
   readonly selectedMode: ReturnType<typeof getSelectedFiringMode>;
   readonly d6Roller: ReturnType<typeof createD6Roller>;
@@ -95,7 +99,6 @@ export function runWeaponAttackShots(options: {
     rangeBracket,
     selectedAMSWeaponId,
     selectedMode,
-    selectedShotWeapons,
     targetHex,
     targetId,
     targetPartialCover,
@@ -105,145 +108,177 @@ export function runWeaponAttackShots(options: {
   const unitId = options.attackerId;
   let currentState = options.currentState;
 
-  for (const shotWeapon of selectedShotWeapons) {
-    const attackerBeforeShot = currentState.units[unitId];
-    const targetBeforeShot = currentState.units[targetId];
-    if (isInactiveWeaponPhaseUnit(attackerBeforeShot)) {
-      break;
-    }
-    if (isUnavailableWeaponAttackTarget(targetBeforeShot)) {
-      break;
-    }
+  const attackerBefore = currentState.units[unitId];
+  const targetBefore = currentState.units[targetId];
 
-    if (!hasAmmoForValidShot(attackerBeforeShot, baseWeapon, selectedMode)) {
-      appendWeaponAttackInvalidEvent({
-        events,
-        gameId,
-        turn: currentState.turn,
-        attackerId: unitId,
-        targetId,
-        weaponId,
-        reason: 'OutOfAmmo',
-      });
-      break;
-    }
-
-    events.push(
-      createGameEvent(
-        gameId,
-        events.length,
-        GameEventType.AttackDeclared,
-        currentState.turn,
-        GamePhase.WeaponAttack,
-        {
-          attackerId: unitId,
-          targetId,
-          weapons: [weaponId],
-          ...(declaredWeaponModes ? { weaponModes: declaredWeaponModes } : {}),
-          ...(declaredSelectedAMSWeaponIds
-            ? { selectedAMSWeaponIds: declaredSelectedAMSWeaponIds }
-            : {}),
-          toHitNumber: declaredAttack.toHitNumber,
-          modifiers: declaredAttack.modifiers,
-          range: bracketToPayloadRange(rangeBracket),
-          firingArc,
-        },
-        unitId,
-      ),
-    );
-
-    appendWeaponAttackIndirectFireEvents({
+  if (!hasAmmoForValidShot(attackerBefore, baseWeapon, selectedMode)) {
+    appendWeaponAttackInvalidEvent({
       events,
       gameId,
       turn: currentState.turn,
       attackerId: unitId,
+      targetId,
       weaponId,
-      targetHex,
-      toHitPenalty: indirectFirePenalty,
-      indirectFireResolution,
+      reason: 'OutOfAmmo',
     });
+    return currentState;
+  }
 
-    const attackRoll = d6Roller() + d6Roller();
-    const jammedOnNaturalTwo =
-      attackRoll === 2 && shouldJamOnNaturalTwo(baseWeapon, selectedMode);
-    if (jammedOnNaturalTwo) {
-      currentState = markWeaponJammed(currentState, unitId, baseWeapon.id);
-    }
-    const hit = !jammedOnNaturalTwo && attackRoll >= declaredAttack.toHitNumber;
-
-    if (!hit) {
-      currentState = resolveWeaponAttackMiss({
-        currentState,
-        events,
-        gameId,
+  events.push(
+    createGameEvent(
+      gameId,
+      events.length,
+      GameEventType.AttackDeclared,
+      currentState.turn,
+      GamePhase.WeaponAttack,
+      {
         attackerId: unitId,
         targetId,
-        weaponId,
-        weapon: baseWeapon,
-        shotHeat: shotWeapon.heat,
-        ammoWeaponType,
-        attackRoll,
+        weapons: [weaponId],
+        ...(declaredWeaponModes ? { weaponModes: declaredWeaponModes } : {}),
+        ...(declaredSelectedAMSWeaponIds
+          ? { selectedAMSWeaponIds: declaredSelectedAMSWeaponIds }
+          : {}),
         toHitNumber: declaredAttack.toHitNumber,
+        modifiers: declaredAttack.modifiers,
+        range: bracketToPayloadRange(rangeBracket),
         firingArc,
-      });
-      continue;
-    }
-
-    currentState = markWeaponFiredForHeat(currentState, unitId, baseWeapon.id);
-    const targetManifest =
-      manifestsByUnit?.get(targetId) ?? targetBeforeShot.criticalSlotManifest;
-    const targetStateForAMS =
-      targetManifest !== undefined &&
-      targetManifest !== targetBeforeShot.criticalSlotManifest
-        ? { ...targetBeforeShot, criticalSlotManifest: targetManifest }
-        : targetBeforeShot;
-    const resolvedShot = resolveSpecialProjectileHit({
-      baseWeapon,
-      shotWeapon,
-      selectedMode,
-      d6Roller,
-      clusterContext: {
-        ...missileShotContext(
-          currentState,
-          unitId,
-          targetId,
-          attackRoll,
-          declaredAttack.toHitNumber,
-        ),
-        ammoBinId: findAvailableAmmoBin(
-          attackerBeforeShot.ammoState ?? {},
-          ammoWeaponType,
-        )?.binId,
-        isIndirectFire:
-          indirectFireResolution?.permitted === true &&
-          indirectFireResolution.isIndirect,
-        sandblasterSPA: hasSPA(
-          attackerBeforeShot.abilities ?? [],
-          'sandblaster',
-        ),
-        designatedWeaponType: attackerBeforeShot.designatedWeaponType,
-        attackRange: distance,
-        incomingAttackArc: firingArc,
-        targetWeapons: weaponsByUnit?.get(targetId),
-        targetAmmoState: targetBeforeShot.ammoState,
-        targetState: targetStateForAMS,
-        unavailableAMSWeaponIds: targetBeforeShot.weaponsFiredThisTurn,
-        selectedAMSWeaponId,
-        optionalRules,
       },
-    });
+      unitId,
+    ),
+  );
 
-    currentState = applyAMSInterceptionResult({
+  appendWeaponAttackIndirectFireEvents({
+    events,
+    gameId,
+    turn: currentState.turn,
+    attackerId: unitId,
+    weaponId,
+    targetHex,
+    toHitPenalty: indirectFirePenalty,
+    indirectFireResolution,
+  });
+
+  // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
+  const attackRoll = d6Roller() + d6Roller();
+  const shotWeapon = singleShotWeapon(baseWeapon, selectedMode);
+  const shotsFired = shotsFiredThisAttack(
+    attackerBefore,
+    baseWeapon,
+    selectedMode,
+  );
+  // The attack that jams the weapon still resolves: RACHandler.java:72-120
+  // marks the jam and carries on with the hit.
+  if (attackRoll <= autocannonJamThreshold(baseWeapon, shotsFired)) {
+    currentState = markWeaponJammed(currentState, unitId, baseWeapon.id);
+  }
+
+  if (attackRoll < declaredAttack.toHitNumber) {
+    return resolveWeaponAttackMiss({
       currentState,
       events,
       gameId,
       attackerId: unitId,
       targetId,
-      incomingWeaponId: weaponId,
-      interception: resolvedShot.amsInterception,
-      defenderManifest: targetManifest,
+      weaponId,
+      weapon: baseWeapon,
+      shotHeat: shotWeapon.heat,
+      shotsFired,
+      ammoWeaponType,
+      attackRoll,
+      toHitNumber: declaredAttack.toHitNumber,
+      firingArc,
     });
+  }
 
+  currentState = markWeaponFiredForHeat(
+    currentState,
+    unitId,
+    baseWeapon.id,
+    shotsFired,
+  );
+  const targetManifest =
+    manifestsByUnit?.get(targetId) ?? targetBefore.criticalSlotManifest;
+  const targetStateForAMS =
+    targetManifest !== undefined &&
+    targetManifest !== targetBefore.criticalSlotManifest
+      ? { ...targetBefore, criticalSlotManifest: targetManifest }
+      : targetBefore;
+  const clusterContext = {
+    ...missileShotContext(
+      currentState,
+      unitId,
+      targetId,
+      attackRoll,
+      declaredAttack.toHitNumber,
+    ),
+    ammoBinId: findAvailableAmmoBin(
+      attackerBefore.ammoState ?? {},
+      ammoWeaponType,
+      baseWeapon.id,
+    )?.binId,
+    isIndirectFire:
+      indirectFireResolution?.permitted === true &&
+      indirectFireResolution.isIndirect,
+    sandblasterSPA: hasSPA(attackerBefore.abilities ?? [], 'sandblaster'),
+    designatedWeaponType: attackerBefore.designatedWeaponType,
+    attackRange: distance,
+    incomingAttackArc: firingArc,
+    targetWeapons: weaponsByUnit?.get(targetId),
+    targetAmmoState: targetBefore.ammoState,
+    targetState: targetStateForAMS,
+    unavailableAMSWeaponIds: targetBefore.weaponsFiredThisTurn,
+    selectedAMSWeaponId,
+    optionalRules,
+  };
+  const resolvedShot = resolveSpecialProjectileHit({
+    baseWeapon,
+    shotWeapon,
+    selectedMode,
+    d6Roller,
+    clusterContext,
+  });
+
+  currentState = applyAMSInterceptionResult({
+    currentState,
+    events,
+    gameId,
+    attackerId: unitId,
+    targetId,
+    incomingWeaponId: weaponId,
+    interception: resolvedShot.amsInterception,
+    defenderManifest: targetManifest,
+  });
+
+  // A burst puts each hit on its own location and spends a round for each. A
+  // cluster shot spends one round and splits into groups. No weapon does both.
+  const isBurst = shotsFired > 1;
+  const { damageGroups = [resolvedShot.weapon.damage] } = resolvedShot;
+  const hitDamages = isBurst
+    ? Array.from(
+        {
+          length: rateOfFireHits({
+            weapon: baseWeapon,
+            shotsFired,
+            d6Roller,
+            clusterContext,
+          }),
+        },
+        () => resolvedShot.weapon.damage,
+      )
+    : damageGroups;
+  const firstEvent = events.length;
+  let resolvedHits = 0;
+  // Later hits stop once the target is gone.
+  for (const damage of hitDamages) {
+    const isFirstHit = resolvedHits === 0;
+    if (
+      !isFirstHit &&
+      (isInactiveWeaponPhaseUnit(currentState.units[unitId]) ||
+        isUnavailableWeaponAttackTarget(currentState.units[targetId]))
+    ) {
+      break;
+    }
     currentState = resolveWeaponHit({
       currentState,
       events,
@@ -251,23 +286,43 @@ export function runWeaponAttackShots(options: {
       unitId,
       targetId,
       weaponId,
-      weapon: resolvedShot.weapon,
+      // The first hit reports the heat of the whole attack.
+      weapon: {
+        ...resolvedShot.weapon,
+        damage,
+        heat: isFirstHit ? shotWeapon.heat * shotsFired : 0,
+      },
       ammoWeaponType,
-      projectileCount: resolvedShot.projectileCount,
+      ammoSpent: !isBurst && !isFirstHit,
+      projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
       attackRoll,
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
       partialCover: targetPartialCover,
       damageableCoverProvider: options.damageableCoverProvider,
       grid,
-      hullDown: targetBeforeShot.hullDown ?? false,
+      hullDown: targetBefore.hullDown ?? false,
       d6Roller,
       optionalRules,
       getOrSeedManifest,
       manifestsByUnit,
       weaponsByUnit,
     });
+    resolvedHits += 1;
+  }
+  if (!isBurst && resolvedHits > 1) {
+    const shotEvents = mergeHitGroupEvents(events.splice(firstEvent));
+    for (const { gameId: id, ...event } of shotEvents)
+      events.push(createGameEvent({ gameId: id, ...event }));
   }
 
-  return currentState;
+  // Every hit of a burst spent its round; spend the shots that missed.
+  return consumeWeaponRounds(isBurst ? shotsFired - resolvedHits : 0, {
+    currentState,
+    events,
+    gameId,
+    attackerId: unitId,
+    weapon: baseWeapon,
+    ammoWeaponType,
+  });
 }

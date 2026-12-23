@@ -13,15 +13,11 @@ import { describe, expect, it } from '@jest/globals';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  hydrateCriticalSlotManifestFromFullUnit,
-} from '@/simulation/runner/UnitHydration';
+import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydration';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   applyLiveWeaponLegalityToWeapons,
@@ -33,10 +29,6 @@ import {
 } from '@/utils/gameplay/attackLegality';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 function makeLaser(id: string, location: string): IWeapon {
   return {
@@ -512,13 +504,13 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
     ]);
   });
 
-  it('end-to-end Atlas AS7-D CT crits destroy slot 10 (medium-laser-5) then slot 11 (medium-laser-6) independently', async () => {
+  it('end-to-end Atlas AS7-D CT crits destroy slot 10 (atlas-as7-d-medium-laser-3) then slot 11 (atlas-as7-d-medium-laser-4) independently', async () => {
     const service = getNodeCanonicalUnitService();
     const atlas = await service.getById('atlas-as7-d');
     expect(atlas).not.toBeNull();
     if (!atlas) return;
 
-    const aiWeapons = hydrateAIWeaponsFromFullUnit(atlas, weaponLookup);
+    const aiWeapons = adaptUnitFromData(atlas).weapons;
     const manifest = hydrateCriticalSlotManifestFromFullUnit(atlas, aiWeapons);
     expect(manifest).toBeDefined();
 
@@ -533,7 +525,7 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
       units: { 'atlas-1': baseUnit },
     } as unknown as Parameters<typeof applyEvent>[0];
 
-    // Hit CT slot 10 -> medium-laser-5 only.
+    // Hit CT slot 10 -> atlas-as7-d-medium-laser-3 only.
     const slot10 = manifest!.center_torso.find((s) => s.slotIndex === 10)!;
     state = applyEvent(state, {
       id: 'evt-1',
@@ -564,13 +556,13 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
         .filter((w) => w.name === 'Medium Laser')
         .map((w) => [w.id, w.destroyed]),
     ).toEqual([
-      ['medium-laser-0', false],
-      ['medium-laser-1', false],
-      ['medium-laser-5', true],
-      ['medium-laser-6', false],
+      ['atlas-as7-d-medium-laser-1', false],
+      ['atlas-as7-d-medium-laser-2', false],
+      ['atlas-as7-d-medium-laser-3', true],
+      ['atlas-as7-d-medium-laser-4', false],
     ]);
 
-    // Hit CT slot 11 -> medium-laser-6 now destroyed too; arm lasers stay healthy.
+    // Hit CT slot 11 -> atlas-as7-d-medium-laser-4 now destroyed too; arm lasers stay healthy.
     const slot11 = manifest!.center_torso.find((s) => s.slotIndex === 11)!;
     state = applyEvent(state, {
       id: 'evt-2',
@@ -601,10 +593,10 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
         .filter((w) => w.name === 'Medium Laser')
         .map((w) => [w.id, w.destroyed]),
     ).toEqual([
-      ['medium-laser-0', false],
-      ['medium-laser-1', false],
-      ['medium-laser-5', true],
-      ['medium-laser-6', true],
+      ['atlas-as7-d-medium-laser-1', false],
+      ['atlas-as7-d-medium-laser-2', false],
+      ['atlas-as7-d-medium-laser-3', true],
+      ['atlas-as7-d-medium-laser-4', true],
     ]);
   });
 });

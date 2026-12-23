@@ -165,6 +165,8 @@ function processDeclaration(
         ammoState,
         attackerId,
         personal?.family ?? weaponName,
+        1,
+        weaponId,
       );
       if (!ammoResult) {
         const invalidSequence = currentSession.events.length;

@@ -11,7 +11,12 @@ import {
   checkTACTrigger,
   processTAC,
 } from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
+import {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+  phaseDamageOf,
+  resolveDamage,
+} from '@/utils/gameplay/damage';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
 import { getPrototypeCriticalHitModifier } from '@/utils/gameplay/quirkModifiers';
@@ -69,6 +74,8 @@ export function resolveWeaponHit(options: {
   weaponId: string;
   weapon: IWeapon;
   ammoWeaponType?: string;
+  /** The shot already drew its round for an earlier group of projectiles. */
+  ammoSpent?: boolean;
   projectileCount?: number;
   attackRoll: number;
   toHitNumber: number;
@@ -166,6 +173,7 @@ export function resolveWeaponHit(options: {
     weaponId,
     weapon,
     ammoWeaponType,
+    ammoSpent: options.ammoSpent,
     projectileCount,
     attackRoll,
     toHitNumber,
@@ -197,15 +205,17 @@ export function resolveWeaponHit(options: {
   // `criticalContext` into the damage state so `resolveDamage`
   // dispatches `resolveCriticalHits` per location where the
   // 2d6 trigger crosses 8+. The context bundles the resolver's
-  // four required parameters (`unitId` / `manifest` /
-  // `componentDamage` / `armorType`) so callers don't have to
-  // thread four positional arguments. `armorType` is left
-  // undefined for the runner today — the synthetic units don't
-  // carry construction armor data; the resolver falls back to
-  // the standard armor crit ladder.
+  // required parameters (`unitId` / `manifest` / `componentDamage`) so
+  // callers don't have to thread positional arguments.
   const targetManifest = getOrSeedManifest(targetId);
   const targetComponentDamage =
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
+  const criticalHitModifier =
+    lowProfileCriticalHitModifier +
+    getPrototypeCriticalHitModifier(
+      targetBefore.unitQuirks,
+      targetBefore.unitType,
+    );
   const damageStateWithCtx = {
     ...damageState,
     turn: currentState.turn,
@@ -213,12 +223,7 @@ export function resolveWeaponHit(options: {
       unitId: targetId,
       manifest: targetManifest,
       componentDamage: targetComponentDamage,
-      criticalHitModifier:
-        lowProfileCriticalHitModifier +
-        getPrototypeCriticalHitModifier(
-          targetBefore.unitQuirks,
-          targetBefore.unitType,
-        ),
+      criticalHitModifier,
       optionalRules,
     },
   };
@@ -235,7 +240,10 @@ export function resolveWeaponHit(options: {
   let damageStateAfterCriticals = damageResult.state;
 
   const tacLocation = checkTACTrigger(hitLocationResult.roll.total, firingArc);
-  if (tacLocation) {
+  const [firstHit] = damageResult.result.locationDamages;
+  // A hit without damage lists no location and scores no critical
+  // (TWDamageManager.java:796).
+  if (tacLocation && firstHit && !armorNegatedHit(firstHit)) {
     const tacResult = processTAC(
       targetId,
       tacLocation,
@@ -248,6 +256,9 @@ export function resolveWeaponHit(options: {
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
         turn: currentState.turn,
         unitId: targetId,
+        criticalHitModifier:
+          criticalHitModifier +
+          hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
         optionalRules,
       },
     );
@@ -303,7 +314,9 @@ export function resolveWeaponHit(options: {
       ...currentState.units,
       [targetId]: {
         ...targetAfter,
-        damageThisPhase: prevDamage + damage,
+        damageThisPhase:
+          prevDamage +
+          phaseDamageOf(damageResult.result.locationDamages, damage),
       },
     },
   };
@@ -337,6 +350,7 @@ export function resolveWeaponHit(options: {
     attackerId: unitId,
     weapon,
     ammoWeaponType,
+    ammoSpent: options.ammoSpent,
   });
 
   // Walk the ordered `locationDamages` chain and emit `DamageApplied` →
@@ -392,6 +406,8 @@ export function resolveWeaponHit(options: {
     damageResult: damageResultForCriticals,
     d6Roller,
     weaponsByUnit,
+    manifestsByUnit,
+    optionalRules,
     critUnitDestroyed,
     critDestructionCause,
   });

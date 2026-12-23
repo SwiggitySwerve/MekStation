@@ -1,8 +1,13 @@
-import { MovementType, type IMovementCapability } from '@/types/gameplay';
+import {
+  MovementType,
+  type IEnvironmentalConditions,
+  type IMovementCapability,
+} from '@/types/gameplay';
 import {
   getHeatMovementPenalty,
   isTSMActive,
 } from '@/types/validation/HeatManagement';
+import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 export { calculateRunMP };
@@ -15,10 +20,21 @@ export function calculateSprintMP(walkMP: number): number {
   return walkMP * 2;
 }
 
+/** MP hardened leg armor takes off running and sprinting (Mek.java:1761,1816). */
+function hardenedLegPenalty(capability: IMovementCapability): number {
+  return capability.hardenedLegArmor === true ? 1 : 0;
+}
+
 export function getSprintMPForCapability(
   capability: IMovementCapability,
 ): number {
-  return capability.sprintMP ?? calculateSprintMP(capability.walkMP);
+  return (
+    capability.sprintMP ??
+    Math.max(
+      0,
+      calculateSprintMP(capability.walkMP) - hardenedLegPenalty(capability),
+    )
+  );
 }
 
 /**
@@ -68,6 +84,20 @@ export function applyPartialWingJumpBonus(
 }
 
 /**
+ * What is left of a partial wing's jump bonus in thinner air: 1 less in a thin
+ * atmosphere for every weight class, nothing in trace or vacuum
+ * (Mek.java:1939-1968).
+ */
+export function partialWingJumpBonusInAtmosphere(
+  bonus: number | undefined,
+  atmosphere: IEnvironmentalConditions['atmosphere'] | undefined,
+): number {
+  const whole = normalizePartialWingJumpBonus(bonus);
+  if (atmosphere === 'trace' || atmosphere === 'vacuum') return 0;
+  return atmosphere === 'thin' ? Math.max(0, whole - 1) : whole;
+}
+
+/**
  * Apply destroyed jump jets before optional jump enhancers. A jump-jet critical
  * removes one point of base jump MP; once all base jump capability is gone,
  * effects like Partial Wing cannot create a jump move on their own.
@@ -94,7 +124,9 @@ export function applyJumpJetCriticalDamage(
  * Apply explicit active MASC/Supercharger run and sprint MP. MegaMek derives
  * boosted MP from the already-effective walk MP: one active booster doubles
  * run MP and raises sprint MP to ceil(walk MP * 2.5); both active boosters
- * produce ceil(walk MP * 2.5) run MP and walk MP * 3 sprint MP.
+ * produce ceil(walk MP * 2.5) run MP and walk MP * 3 sprint MP. Hardened leg
+ * armor then takes 1 off both. Applying it again changes nothing: the figures
+ * come from walk MP, and the unboosted run MP is kept from the first time.
  */
 export function applyActiveMPBoosters(
   capability: IMovementCapability,
@@ -107,20 +139,31 @@ export function applyActiveMPBoosters(
     return capability;
   }
 
-  const runMP =
-    hasMASC && hasSupercharger
-      ? Math.ceil(capability.walkMP * 2.5)
-      : capability.walkMP * 2;
-  const sprintMP =
+  const runMP = calculateMechRunMP(capability.walkMP, {
+    masc: hasMASC,
+    supercharger: hasSupercharger,
+    hardenedArmor: capability.hardenedLegArmor,
+  });
+  const boostedSprintMP =
     hasMASC && hasSupercharger
       ? capability.walkMP * 3
       : Math.ceil(capability.walkMP * 2.5);
+  const sprintMP = Math.max(
+    0,
+    boostedSprintMP - hardenedLegPenalty(capability),
+  );
 
   return {
     ...capability,
     runMP,
     sprintMP,
+    unboostedRunMP: getUnboostedRunMP(capability),
   };
+}
+
+/** Run MP without boosters: all a unit may spend while evading (MoveStep.java:2510-2513). */
+export function getUnboostedRunMP(capability: IMovementCapability): number {
+  return capability.unboostedRunMP ?? capability.runMP;
 }
 
 /**
@@ -131,6 +174,18 @@ function deriveRunMPFromAdjustedWalk(
   capability: IMovementCapability,
   adjustedWalkMP: number,
 ): number {
+  const penalty = hardenedLegPenalty(capability);
+  if (penalty > 0) {
+    const unarmored = {
+      ...capability,
+      runMP: capability.runMP + penalty,
+      hardenedLegArmor: false,
+    };
+    return Math.max(
+      0,
+      deriveRunMPFromAdjustedWalk(unarmored, adjustedWalkMP) - penalty,
+    );
+  }
   const { walkMP, runMP } = capability;
   if (runMP === calculateRunMP(walkMP)) return calculateRunMP(adjustedWalkMP);
   if (runMP === walkMP * 2) return adjustedWalkMP * 2;
@@ -152,6 +207,18 @@ function deriveSprintMPFromAdjustedWalk(
   capability: IMovementCapability,
   adjustedWalkMP: number,
 ): number {
+  const penalty = hardenedLegPenalty(capability);
+  if (penalty > 0) {
+    const unarmored = {
+      ...capability,
+      sprintMP: getSprintMPForCapability(capability) + penalty,
+      hardenedLegArmor: false,
+    };
+    return Math.max(
+      0,
+      deriveSprintMPFromAdjustedWalk(unarmored, adjustedWalkMP) - penalty,
+    );
+  }
   const { walkMP } = capability;
   const sprintMP = getSprintMPForCapability(capability);
   if (sprintMP === calculateSprintMP(walkMP)) {
@@ -184,10 +251,17 @@ export function getMaxMP(
     case MovementType.Walk:
       return adjustedWalkMP;
     case MovementType.Run:
-    case MovementType.Evade:
       return Math.max(
         0,
         deriveRunMPFromAdjustedWalk(capability, adjustedWalkMP),
+      );
+    case MovementType.Evade:
+      return Math.max(
+        0,
+        deriveRunMPFromAdjustedWalk(
+          { ...capability, runMP: getUnboostedRunMP(capability) },
+          adjustedWalkMP,
+        ),
       );
     case MovementType.Sprint:
       return Math.max(
@@ -211,8 +285,9 @@ function getRawMaxMP(
     case MovementType.Walk:
       return capability.walkMP;
     case MovementType.Run:
-    case MovementType.Evade:
       return capability.runMP;
+    case MovementType.Evade:
+      return getUnboostedRunMP(capability);
     case MovementType.Sprint:
       return getSprintMPForCapability(capability);
     case MovementType.Jump:
@@ -222,31 +297,52 @@ function getRawMaxMP(
   }
 }
 
+/** Walking MP active Triple Strength Myomer adds (BipedMek.java:200). */
+export const TSM_WALK_MP_BONUS = 2;
+
 /**
- * Compute the effective walk MP for a unit given its base walk MP, current
- * heat, and TSM equipment status.
+ * Walk MP at a heat level, with or without standard Triple Strength Myomer. The
+ * customizer previews with this; a battle unit gets the bonus from
+ * `resolveRuntimeMovementCapability`.
  */
 export function getEffectiveWalkMP(
   baseWalkMP: number,
   currentHeat: number,
   hasTSM: boolean,
 ): number {
-  const tsmBonus = hasTSM && isTSMActive(currentHeat) ? 2 : 0;
+  const tsmBonus = hasTSM && isTSMActive(currentHeat) ? TSM_WALK_MP_BONUS : 0;
   const heatPenalty = getHeatMovementPenalty(currentHeat);
   return Math.max(0, baseWalkMP + tsmBonus - heatPenalty);
 }
 
 /**
- * Build the movement capability a BattleMech should validate against when TSM
- * and heat are both known at runner time.
+ * Add Triple Strength Myomer's walking MP, with run and sprint MP recomputed
+ * from the new walk MP. `resolveRuntimeMovementCapability` owns when it applies.
  */
+export function withTripleStrengthMyomerWalkMP(
+  capability: IMovementCapability,
+): IMovementCapability {
+  return {
+    ...withWalkMP(capability, capability.walkMP + TSM_WALK_MP_BONUS),
+    tsmWalkBonus: TSM_WALK_MP_BONUS,
+  };
+}
+
+/** The movement capability after the heat MP penalty. */
 export function getHeatAdjustedMovementCapability(
   capability: IMovementCapability,
   currentHeat: number,
-  hasTSM: boolean,
 ): IMovementCapability {
-  const walkMP = getEffectiveWalkMP(capability.walkMP, currentHeat, hasTSM);
+  return withWalkMP(
+    capability,
+    getEffectiveWalkMP(capability.walkMP, currentHeat, false),
+  );
+}
 
+function withWalkMP(
+  capability: IMovementCapability,
+  walkMP: number,
+): IMovementCapability {
   return {
     ...capability,
     walkMP,

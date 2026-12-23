@@ -15,6 +15,7 @@ import {
   calculatePSRModifiers,
   createStandingUpPSR,
 } from './pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 
 const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
   engineHits: 0,
@@ -111,16 +112,9 @@ export function projectStandUpPsr({
     unitState.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     unitState.pilotWounds,
     {
+      ...buildPsrUnitModifierInputs(unitState),
       gyroType: unitState.gyroType,
       optionalRules,
-      unitQuirks: unitState.unitQuirks,
-      pilotAbilities: unitState.abilities,
-      neuralInterfaceActive: unitState.neuralInterfaceActive,
-      neuralInterfaceMode: unitState.neuralInterfaceMode,
-      hasDNICockpitMod: unitState.hasDNICockpitMod,
-      isQuadMek: unitState.isQuad,
-      isTripodMek: unitState.isTripod,
-      destroyedLocations: unitState.destroyedLocations,
       unitType: unitState.unitType ?? unitType,
       pilotingSkill: unitPiloting,
     },

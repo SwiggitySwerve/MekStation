@@ -1,5 +1,5 @@
-import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
-import { buildWeaponLookupFromCatalogFiles } from '@/simulation/runner/UnitHydration';
+import { buildWeaponLookupFromCatalogFiles } from '@/simulation/runner/UnitHydrationCatalogLookup';
+import { weaponDataFromCatalog } from '@/simulation/runner/UnitHydrationWeapons';
 import {
   preferRegistryEquipment,
   WEAPON_CATALOG_FILES,
@@ -26,23 +26,7 @@ function getOfficialWeaponData(
   lookup = officialWeaponLookup,
 ): IWeaponData | undefined {
   const catalogWeapon = lookup(equipmentId);
-  if (!catalogWeapon) return undefined;
-
-  return {
-    id: catalogWeapon.id,
-    name: catalogWeapon.name,
-    shortRange: catalogWeapon.ranges.short,
-    mediumRange: catalogWeapon.ranges.medium,
-    longRange: catalogWeapon.ranges.long,
-    ...(catalogWeapon.ranges.extreme !== undefined
-      ? { extremeRange: catalogWeapon.ranges.extreme }
-      : {}),
-    damage: resolveCatalogDamage(catalogWeapon.damage, catalogWeapon.id),
-    heat: catalogWeapon.heat,
-    minRange: catalogWeapon.ranges.minimum,
-    ammoPerTon: catalogWeapon.ammoPerTon ?? -1,
-    destroyed: false,
-  };
+  return catalogWeapon ? weaponDataFromCatalog(catalogWeapon) : undefined;
 }
 
 export function canonicalizeWeaponId(equipmentId: string): string {

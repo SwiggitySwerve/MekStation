@@ -1,7 +1,6 @@
 import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   CombatLocation,
   type CombatLocationValues,
@@ -14,6 +13,7 @@ import type {
   CriticalHitEvent,
   CriticalSlotManifest,
 } from '../criticalHitResolution/types';
+import type { ArmorTypeByLocation } from './specialArmor';
 
 import { roll2d6 } from '../hitLocation';
 
@@ -37,7 +37,6 @@ export interface ICriticalContext {
   readonly unitId: string;
   readonly manifest: CriticalSlotManifest;
   readonly componentDamage: IComponentDamageState;
-  readonly armorType?: ArmorTypeEnum;
   readonly criticalHitModifier?: number;
   readonly optionalRules?: readonly string[];
 }
@@ -47,6 +46,8 @@ export interface IUnitDamageState {
   readonly rearArmor: Readonly<Record<RearArmorLocation, number>>;
   readonly structure: Readonly<CombatLocationValues>;
   readonly destroyedLocations: readonly CombatLocation[];
+  /** Armor type per location; absent locations have standard armor. */
+  readonly armorTypeByLocation?: ArmorTypeByLocation;
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;
   readonly pilotAbilities?: readonly string[];

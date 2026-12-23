@@ -99,7 +99,10 @@ export function weaponCriticalSlotAliases(weapon: IWeapon): readonly string[] {
   const aliases = new Set<string>();
   const baseId = normalizeCriticalSlotText(runtimeWeaponCatalogId(weapon.id));
   const name = normalizeCriticalSlotText(weapon.name);
-  for (const alias of [baseId, name]) {
+  // The catalog id: a battle's own weapon id carries its unit's name.
+  const catalogId = normalizeCriticalSlotText(weapon.ammoWeaponType ?? '');
+  for (const alias of [baseId, name, catalogId]) {
+    if (alias.length === 0) continue;
     aliases.add(alias);
     aliases.add(normalizedWithoutTechPrefix(alias));
     const acMatch = alias.match(/^ac(\d+)$/);

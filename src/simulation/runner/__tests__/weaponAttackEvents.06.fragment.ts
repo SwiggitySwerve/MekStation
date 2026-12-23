@@ -60,7 +60,6 @@ import { runAttackPhase } from '../phases/weaponAttack';
 import { resolveAMSInterception } from '../phases/weaponAttackAMS';
 import {
   isSemiGuidedAmmoSelectedForWeapon,
-  resolveSandblasterAutocannonRateOfFireShotCount,
   resolveSpecialProjectileHit,
 } from '../phases/weaponAttackFiringModes';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';

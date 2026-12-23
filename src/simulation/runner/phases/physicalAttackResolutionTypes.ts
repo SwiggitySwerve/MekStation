@@ -1,4 +1,5 @@
 import type {
+  IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
@@ -10,7 +11,6 @@ import type {
   PhysicalAttackINarcPodSelection,
   PhysicalAttackLimb,
   PhysicalAttackType,
-  resolveDfaMissFallDamage,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -23,7 +23,6 @@ export type PhysicalDisplacementOutcome = ReturnType<
 >;
 export type PhysicalDisplacement =
   PhysicalDisplacementOutcome['displacements'][number];
-export type DfaMissFall = ReturnType<typeof resolveDfaMissFallDamage>;
 export type D6Roller = () => number;
 
 export interface PhysicalAttackResolutionBaseOptions {
@@ -39,6 +38,7 @@ export interface PhysicalAttackResolutionBaseOptions {
   readonly d6Roller: D6Roller;
   readonly optionalRules?: readonly string[];
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  readonly environmentalConditions?: IEnvironmentalConditions;
   readonly effectiveLimb?: PhysicalAttackLimb;
   readonly declaredTwoHandedZweihander: boolean;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;

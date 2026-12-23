@@ -3,6 +3,7 @@ import { getCockpitSystemSlots } from '@/types/construction/CockpitType';
 import {
   EngineType,
   getEngineDefinition,
+  getEngineSideTorsoSlots,
 } from '@/types/construction/EngineType';
 import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -116,15 +117,7 @@ export function getFixedSlotNames(
     case MechLocation.LEFT_TORSO:
     case MechLocation.RIGHT_TORSO:
       cockpit.sideTorso.forEach((name, index) => put(index, name));
-      for (
-        let i = 0;
-        i <
-        getEquipmentCritEntries(
-          getEngineDefinition(engineType)?.sideTorsoSlots ?? 0,
-          superheavy,
-        );
-        i++
-      )
+      for (let i = 0; i < getEngineSideTorsoSlots(engineType, superheavy); i++)
         put(cockpit.sideTorso.length + i, 'Engine');
       break;
     default:

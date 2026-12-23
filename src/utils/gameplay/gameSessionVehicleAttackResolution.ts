@@ -79,7 +79,10 @@ export function emitVehicleAttackHit(
     vehicleState,
     hitLocation,
     params.weaponData.damage,
-    { diceRoller: params.d6Roller },
+    {
+      diceRoller: params.d6Roller,
+      armorTypeByLocation: params.targetState.armorTypeByLocation,
+    },
   );
 
   for (const locationDamage of damageResult.locationDamages) {
@@ -92,6 +95,7 @@ export function emitVehicleAttackHit(
         sourceUnitId: params.attackerId,
         location: locationDamage.location,
         damage: locationDamage.damage,
+        phaseDamage: locationDamage.phaseDamage,
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,

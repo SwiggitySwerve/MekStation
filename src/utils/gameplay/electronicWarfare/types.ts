@@ -11,6 +11,8 @@ export interface IECMSuite {
   readonly entityId: string;
   readonly teamId: string;
   readonly position: IHexCoordinate;
+  /** Set only for a suite that reaches less than `ECM_RADIUS`. */
+  readonly range?: number;
 }
 
 export type ActiveProbeType =
@@ -27,7 +29,22 @@ export interface IActiveProbe {
   readonly entityId: string;
   readonly teamId: string;
   readonly position: IHexCoordinate;
-  readonly eagleEyesRangeBonus?: boolean;
+}
+
+/** One ECM suite a unit was built with. */
+export interface IECMSuiteMount {
+  readonly type: ECMType;
+  readonly sourceEquipmentId: string;
+  readonly sourceLocation?: string;
+  /** Set only when the unit file states a mode; a suite is otherwise on ECM. */
+  readonly mode?: ECMMode;
+}
+
+/** One active probe a unit was built with. */
+export interface IActiveProbeMount {
+  readonly type: ActiveProbeType;
+  readonly sourceEquipmentId: string;
+  readonly sourceLocation?: string;
 }
 
 export interface IStealthArmor {
@@ -43,7 +60,6 @@ export interface IECMStatus {
   readonly friendlyECMSources: readonly string[];
   readonly enemyECMSources: readonly string[];
   readonly eccmSources: readonly string[];
-  readonly bapCounterSources: readonly string[];
 }
 
 export interface IStealthModifier {

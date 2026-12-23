@@ -77,7 +77,7 @@ export const MEKSTATION_EDGE_EXPLOSION_SOURCE_REFS = [
   ),
   edgeMekStationRef(
     'MekStation critical-hit resolution carries remaining Edge points through repeated critical-slot selection and returns the final Edge total to callers.',
-    'src/utils/gameplay/criticalHitResolution/resolver.ts#L304-L360',
+    'src/utils/gameplay/criticalHitResolution/resolver.ts#L255-L311',
   ),
   edgeMekStationRef(
     'MekStation critical-hit tests prove edge_when_explosion avoids an ammo critical when another slot is hittable and does not spend Edge without the trigger or alternate slot.',
@@ -91,12 +91,12 @@ export const MEKSTATION_EDGE_EXPLOSION_SOURCE_REFS = [
 
 export const MEKSTATION_EDGE_MASC_SUPERCHARGER_SOURCE_REFS = [
   edgeMekStationRef(
-    'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
-    'src/simulation/runner/phases/psrEdgeRerolls.ts#L23-L193',
+    'MekStation resolveMovementEnhancementChecks consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure checks before applying booster-failure damage.',
+    'src/utils/gameplay/movement/movementEnhancementResolution.ts#L118-L204',
   ),
   edgeMekStationRef(
-    'MekStation runner PSR tests prove edge_when_masc_fails rerolls failed MASC and Supercharger checks, spends Edge, and suppresses fall, critical-hit, and destruction aftermath when the reroll passes.',
-    'src/simulation/runner/__tests__/psrPhase.behavior.05.fragment.ts#L53-L108',
+    'MekStation movement booster tests prove edge_when_masc_fails rerolls a failed check, spends Edge, and suppresses the failure damage when the reroll passes.',
+    'src/engine/__tests__/movementBoosters.test.ts#L328-L342',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

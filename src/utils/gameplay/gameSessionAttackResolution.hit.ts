@@ -9,7 +9,11 @@ import {
 import type { ILiveWeaponCandidate } from './attackLegality';
 
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
-import { isMissileClusterWeapon, missileRackSize } from './clusterWeapons';
+import {
+  clusterRackSize,
+  projectileDamageGroups,
+  weaponClusterModifier,
+} from './clusterWeapons';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
@@ -34,6 +38,8 @@ import {
   firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { hexDistance } from './hexMath';
+import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
 import { missileHitModifier, missileShotContext } from './missileGuidance';
 import { resolveNativeAttackHitEvents } from './nativeAttackHitEvents';
@@ -41,6 +47,7 @@ import {
   getPrototypeCriticalHitModifier,
   resolveLowProfileGlancingHit,
 } from './quirkModifiers';
+import { sessionCombatState } from './unitRosterTypes';
 
 export interface IResolveWeaponHitInput {
   readonly session: IGameSession;
@@ -65,7 +72,9 @@ export interface IResolveWeaponHitInput {
 
 export interface IPreparedWeaponHit {
   readonly weaponData: IWeaponAttackData;
-  readonly isMissileRack: boolean;
+  /** Damage of each group of projectiles; one entry for any other weapon. */
+  readonly damageGroups: readonly number[];
+  readonly isClusterRack: boolean;
   readonly isIndirectFire: boolean;
 }
 
@@ -86,13 +95,18 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponData,
     input.weaponId,
   );
-  const isMissileRack =
-    missileRackSize(input.weaponId, input.weaponName) !== undefined;
-  const clusterModifier = isMissileClusterWeapon(
-    input.weaponId,
-    input.weaponName,
-  )
-    ? missileHitModifier(
+  const rackSize = clusterRackSize(input.weaponId, input.weaponName);
+  const { units } = currentSession.currentState;
+  const clusterModifier = rackSize
+    ? weaponClusterModifier(
+        input.weaponId,
+        input.weaponName,
+        hexDistance(
+          units[input.attackerId].position,
+          units[input.targetId].position,
+        ),
+      ) +
+      missileHitModifier(
         input.weaponId,
         {
           hasArtemisIV: guidance === 'artemis-iv',
@@ -145,20 +159,60 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     }
   }
 
+  const { damage } = resolvedWeaponData;
   return {
     session: currentSession,
-    prepared: { weaponData: resolvedWeaponData, isMissileRack, isIndirectFire },
+    prepared: {
+      weaponData: resolvedWeaponData,
+      damageGroups: rackSize
+        ? projectileDamageGroups({
+            weaponId: input.weaponId,
+            weaponName: input.weaponName,
+            perProjectile: input.weaponData.damage / rackSize,
+            landedDamage: damage,
+          })
+        : [damage],
+      isClusterRack: rackSize !== undefined,
+      isIndirectFire,
+    },
   };
 }
 
+/**
+ * Apply every group of a hit in turn, each on the target the last one left,
+ * then record them as one shot. Dice per group: location, then its criticals.
+ */
 export function applyWeaponHit(
+  input: IResolveWeaponHitInput,
+  prepared: IPreparedWeaponHit,
+): IGameSession {
+  const { damageGroups } = prepared;
+  if (damageGroups.length < 2) return applyHitGroup(input, prepared);
+  let board = input.session;
+  for (const [index, damage] of damageGroups.entries()) {
+    const targetState =
+      index === 0
+        ? input.targetState
+        : sessionCombatState(board).units[input.targetId];
+    if (index > 0 && targetState.destroyed) break;
+    board = applyHitGroup(
+      { ...input, session: board, targetState },
+      { ...prepared, weaponData: { ...prepared.weaponData, damage } },
+    );
+  }
+  return mergeHitGroupEvents(
+    board.events.slice(input.session.events.length),
+  ).reduce(appendEvent, input.session);
+}
+
+function applyHitGroup(
   input: IResolveWeaponHitInput,
   prepared: IPreparedWeaponHit,
 ): IGameSession {
   let currentSession = input.session;
   const {
     weaponData: resolvedWeaponData,
-    isMissileRack,
+    isClusterRack,
     isIndirectFire,
   } = prepared;
   const nativeEvents = resolveNativeAttackHitEvents({
@@ -203,13 +257,13 @@ export function applyWeaponHit(
       criticalD6Roller: input.criticalD6Roller,
     });
   const edgePayload = buildAttackResolvedEdgePayload(hitLocationResult);
-  // Missile racks resolve damage from a missile count (cluster, Streak, AMS).
+  // Cluster racks resolve damage from a projectile count (cluster, Streak, AMS).
   const glancing = resolveLowProfileGlancingHit({
     targetQuirks: input.targetState.unitQuirks,
     attackRoll: input.attackRollTotal,
     toHitNumber: input.weaponToHitNumber,
     damage: resolvedWeaponData.damage,
-    projectileResolved: isMissileRack,
+    projectileResolved: isClusterRack,
   });
   if (absorbedByPartialCover) {
     const absorbed = appendEvent(

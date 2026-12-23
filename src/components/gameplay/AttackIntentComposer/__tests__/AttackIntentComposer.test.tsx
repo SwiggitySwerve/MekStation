@@ -478,11 +478,9 @@ describe('AttackIntentComposer', () => {
     const attacker = { position: { q: 0, r: 0 }, facing: Facing.North };
     let candidate: { q: number; r: number } | null = null;
     let twistKey: 'left' | 'right' = 'right';
-    // Canonical twist mapping (`getTwistedFacing`): left = +1 hexside
-    // (North → Northeast), right = -1 (North → Northwest).
     for (const twist of [
-      { key: 'left' as const, facing: Facing.Northeast },
-      { key: 'right' as const, facing: Facing.Northwest },
+      { key: 'left' as const, facing: Facing.Northwest },
+      { key: 'right' as const, facing: Facing.Northeast },
     ]) {
       for (let q = -3; q <= 3 && !candidate; q++) {
         for (let r = -3; r <= 3 && !candidate; r++) {

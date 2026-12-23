@@ -199,7 +199,8 @@ export const SLOT_FORMULAS: readonly FormulaDefinition[] = [
     id: 'slots.engine.side',
     name: 'Engine Side Torso Slots',
     description: 'Per-side torso slots for XL/Light/XXL engines',
-    formula: 'XL IS=3, XL Clan=2, Light=2, XXL=3',
+    formula:
+      'XL IS=3, XL Clan=2, Light=2, XXL IS=6, XXL Clan=4; superheavy: half, rounded up',
     source: 'TechManual',
     pageReference: 49,
   },

@@ -42,7 +42,10 @@ import {
   calculateCalledShotModifier,
 } from './damageModifiers';
 import { calculateHeatModifier } from './environmentModifiers';
-import { calculateTargetingComputerModifier } from './equipmentModifiers';
+import {
+  calculateTargetingComputerModifier,
+  targetingComputerAidsShot,
+} from './equipmentModifiers';
 import {
   calculateAttackerMovementModifier,
   calculateTMM,
@@ -291,6 +294,7 @@ function getPilotWoundModifier(
 function collectAttackerConditionModifiers({
   rules,
   attacker,
+  target,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers = [...attacker.damageModifiers];
   const sensorHits = effectiveSensorHits(attacker);
@@ -308,7 +312,10 @@ function collectAttackerConditionModifiers({
   );
   appendModifier(
     modifiers,
-    calculateTargetingComputerModifier(attacker.targetingComputer ?? false),
+    calculateTargetingComputerModifier(
+      attacker.targetingComputer === true &&
+        targetingComputerAidsShot(attacker.weaponType, target.isAirborne),
+    ),
   );
   appendModifier(
     modifiers,

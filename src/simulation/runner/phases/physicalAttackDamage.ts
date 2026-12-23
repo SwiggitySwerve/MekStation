@@ -9,6 +9,7 @@ import {
   resolveCriticalHits,
   buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
+  type ICriticalResolutionResult,
 } from '@/utils/gameplay/criticalHitResolution';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
@@ -20,13 +21,16 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   determineDfaAttackerLegLocation,
   determinePhysicalHitLocation,
-  type IPhysicalDamageCluster,
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
-import { applyPhysicalDamage } from './physicalAttackDamageApplication';
-import { getOrSeedPhysicalCriticalManifest } from './physicalAttackDamageApplication';
+import {
+  applyPhysicalAmmoExplosions,
+  applyPhysicalDamage,
+  getOrSeedPhysicalCriticalManifest,
+} from './physicalAttackDamageApplication';
+import { appendUnitDestroyedEvent } from './utils';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 export function applyPhysicalDamageClusters(options: {
@@ -167,6 +171,10 @@ export function applyPhysicalCriticalHits(options: {
       currentState = options.events
         .slice(eventStart)
         .reduce(applyEvent, currentState);
+      currentState = explodeAmmunition(
+        { ...options, state: currentState },
+        criticalResult.events,
+      );
       continue;
     }
 
@@ -189,8 +197,11 @@ export function applyPhysicalCriticalHits(options: {
         [options.unitId]: unitAfterCritical,
       },
     };
-    currentState = applyCriticalPSRTriggers(
-      currentState,
+    currentState = explodeAmmunition(
+      {
+        ...options,
+        state: applyCriticalPSRTriggers(currentState, criticalResult.events),
+      },
       criticalResult.events,
     );
   }
@@ -198,35 +209,32 @@ export function applyPhysicalCriticalHits(options: {
   return currentState;
 }
 
-export function applyPhysicalDamageClusterLocations(options: {
-  state: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  unitId: string;
-  clusters: readonly IPhysicalDamageCluster[];
-  d6Roller: () => number;
-  optionalRules?: readonly string[];
-  sourceUnitId?: string;
-  manifestsByUnit?: Map<string, CriticalSlotManifest>;
-}): IGameState {
-  let currentState = options.state;
-  for (const cluster of options.clusters) {
-    currentState = applyPhysicalDamage({
-      state: currentState,
-      events: options.events,
-      gameId: options.gameId,
-      unitId: options.unitId,
-      hitLocation: cluster.location,
-      damage: cluster.damage,
-      d6Roller: options.d6Roller,
-      optionalRules: options.optionalRules,
-      manifestsByUnit: options.manifestsByUnit,
-      ...(options.sourceUnitId !== undefined
-        ? { sourceUnitId: options.sourceUnitId }
+/** Explode the ammunition these criticals hit, and report a unit it destroys. */
+function explodeAmmunition(
+  options: Omit<
+    Parameters<typeof applyPhysicalAmmoExplosions>[0],
+    'criticalEvents'
+  >,
+  criticalEvents: ICriticalResolutionResult['events'],
+): IGameState {
+  const { events, gameId, sourceUnitId, state, unitId } = options;
+  const after = applyPhysicalAmmoExplosions({ ...options, criticalEvents });
+  const unit = after.units[unitId];
+  if (unit.destroyed && !state.units[unitId].destroyed) {
+    appendUnitDestroyedEvent({
+      events,
+      gameId,
+      turn: state.turn,
+      phase: GamePhase.PhysicalAttack,
+      unitId,
+      cause: unit.destructionCause ?? 'ammo_explosion',
+      actorId: sourceUnitId ?? unitId,
+      ...(sourceUnitId !== undefined && sourceUnitId !== unitId
+        ? { killerUnitId: sourceUnitId }
         : {}),
     });
   }
-  return currentState;
+  return after;
 }
 
 export function applyDfaAttackerLegDamage(options: {

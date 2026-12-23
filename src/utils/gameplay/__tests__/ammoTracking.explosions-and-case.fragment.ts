@@ -8,9 +8,7 @@ import {
   hasAmmoForWeapon,
   getFireableWeapons,
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
   selectRandomAmmoBin,
@@ -20,9 +18,7 @@ import {
   isEnergyWeapon,
   normalizeAmmoWeaponType,
   IAmmoConstructionData,
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
@@ -118,177 +114,11 @@ describe('resolveAmmoExplosion', () => {
 // Tasks 6.7, 6.8, 6.9: CASE Protection
 // =============================================================================
 
-describe('calculateCASEEffects', () => {
-  it('CASE: no transfer, no pilot damage', () => {
-    const result = calculateCASEEffects(150, 'case');
-    expect(result.transferDamage).toBe(0);
-    expect(result.pilotDamage).toBe(0);
-  });
-
-  it('CASE II: 1 point transfer, no pilot damage', () => {
-    const result = calculateCASEEffects(150, 'case_ii');
-    expect(result.transferDamage).toBe(1);
-    expect(result.pilotDamage).toBe(0);
-  });
-
-  it('No CASE: full transfer, pilot takes 2 damage', () => {
-    const result = calculateCASEEffects(150, 'none');
-    expect(result.transferDamage).toBe(150);
-    expect(result.pilotDamage).toBe(2);
-  });
-
-  it('zero damage = no effects regardless of CASE', () => {
-    expect(calculateCASEEffects(0, 'none')).toEqual({
-      transferDamage: 0,
-      pilotDamage: 0,
-    });
-    expect(calculateCASEEffects(0, 'case')).toEqual({
-      transferDamage: 0,
-      pilotDamage: 0,
-    });
-    expect(calculateCASEEffects(0, 'case_ii')).toEqual({
-      transferDamage: 0,
-      pilotDamage: 0,
-    });
-  });
-});
-
-describe('resolveAmmoExplosion with CASE variants', () => {
-  const ammoState = { 'bin-1': makeAmmoBin({ remainingRounds: 10 }) };
-
-  it('CASE limits explosion to location', () => {
-    const result = resolveAmmoExplosion(ammoState, 'bin-1', 10, 'case');
-    expect(result!.totalDamage).toBe(100);
-    expect(result!.transferDamage).toBe(0);
-    expect(result!.pilotDamage).toBe(0);
-  });
-
-  it('CASE II transfers only 1 point', () => {
-    const result = resolveAmmoExplosion(ammoState, 'bin-1', 10, 'case_ii');
-    expect(result!.totalDamage).toBe(100);
-    expect(result!.transferDamage).toBe(1);
-    expect(result!.pilotDamage).toBe(0);
-  });
-
-  it('No CASE: full transfer + pilot damage', () => {
-    const result = resolveAmmoExplosion(ammoState, 'bin-1', 10, 'none');
-    expect(result!.totalDamage).toBe(100);
-    expect(result!.transferDamage).toBe(100);
-    expect(result!.pilotDamage).toBe(2);
-  });
-});
-
 describe('CASE-adjusted ammo explosion damage', () => {
   it('reports no protection when a location has no CASE entry', () => {
     const unit = makeCaseUnit();
 
     expect(caseProtectionForLocation(unit, 'right_torso')).toBe('none');
-  });
-
-  it('contains standard CASE damage to local internal structure before damage resolution', () => {
-    const unit = makeCaseUnit({
-      armor: { right_torso: 12 },
-      structure: { right_torso: 15 },
-      caseProtection: { right_torso: 'case' },
-    });
-
-    expect(
-      resolveCaseAdjustedAmmoExplosionDamage(unit, 'right_torso', 100),
-    ).toEqual({
-      caseProtection: 'case',
-      damageToApply: 15,
-    });
-  });
-
-  it('caps CASE II damage to 1 before local damage resolution', () => {
-    const unit = makeCaseUnit({
-      armor: { right_torso: 12 },
-      structure: { right_torso: 10 },
-      caseProtection: { right_torso: 'case_ii' },
-    });
-
-    expect(
-      resolveCaseAdjustedAmmoExplosionDamage(unit, 'right_torso', 100),
-    ).toEqual({
-      caseProtection: 'case_ii',
-      damageToApply: 1,
-    });
-  });
-
-  it('never applies more protected damage than the local internal structure can hold', () => {
-    const unit = makeCaseUnit({
-      armor: { right_torso: 4 },
-      structure: { right_torso: 3 },
-      caseProtection: { right_torso: 'case' },
-    });
-
-    expect(
-      resolveCaseAdjustedAmmoExplosionDamage(unit, 'right_torso', 100),
-    ).toEqual({
-      caseProtection: 'case',
-      damageToApply: 3,
-    });
-  });
-
-  it('blows out protected torso rear armor when the internal structure survives', () => {
-    const result = applyAmmoExplosionRearArmorBlowout(
-      {
-        armor: {
-          head: 0,
-          center_torso: 0,
-          center_torso_rear: 0,
-          left_torso: 0,
-          left_torso_rear: 0,
-          right_torso: 12,
-          right_torso_rear: 6,
-          left_arm: 0,
-          right_arm: 0,
-          left_leg: 0,
-          right_leg: 0,
-        },
-        rearArmor: {
-          center_torso: 0,
-          left_torso: 0,
-          right_torso: 6,
-        },
-        structure: {
-          head: 0,
-          center_torso: 0,
-          center_torso_rear: 0,
-          left_torso: 0,
-          left_torso_rear: 0,
-          right_torso: 15,
-          right_torso_rear: 15,
-          left_arm: 0,
-          right_arm: 0,
-          left_leg: 0,
-          right_leg: 0,
-        },
-        destroyedLocations: [],
-        pilotWounds: 0,
-        pilotConscious: true,
-        destroyed: false,
-      },
-      'right_torso',
-      'case',
-      10,
-    );
-
-    expect(result.state.armor.right_torso).toBe(12);
-    expect(result.state.armor.right_torso_rear).toBe(0);
-    expect(result.state.rearArmor.right_torso).toBe(0);
-    expect(result.state.structure.right_torso).toBe(15);
-    expect(result.locationDamages).toEqual([
-      expect.objectContaining({
-        location: 'right_torso_rear',
-        damage: 6,
-        armorDamage: 6,
-        structureDamage: 0,
-        armorRemaining: 0,
-        structureRemaining: 15,
-        destroyed: false,
-      }),
-    ]);
   });
 });
 
@@ -329,35 +159,6 @@ describe('getCASEProtection', () => {
     expect(
       getCASEProtection('right_torso', { right_torso: 'case_ii' }, true),
     ).toBe('case_ii');
-  });
-});
-
-// =============================================================================
-// Task 6.11: Gauss Rifle Explosion
-// =============================================================================
-
-describe('resolveGaussExplosion', () => {
-  it('always deals exactly 20 damage', () => {
-    const result = resolveGaussExplosion('right_arm', 'none');
-    expect(result.totalDamage).toBe(20);
-  });
-
-  it('respects CASE protection', () => {
-    const withCase = resolveGaussExplosion('right_torso', 'case');
-    expect(withCase.transferDamage).toBe(0);
-    expect(withCase.pilotDamage).toBe(0);
-  });
-
-  it('no CASE: transfers full 20 damage + pilot damage', () => {
-    const noCase = resolveGaussExplosion('right_torso', 'none');
-    expect(noCase.transferDamage).toBe(20);
-    expect(noCase.pilotDamage).toBe(2);
-  });
-
-  it('CASE II: transfers only 1 point', () => {
-    const caseII = resolveGaussExplosion('right_torso', 'case_ii');
-    expect(caseII.transferDamage).toBe(1);
-    expect(caseII.pilotDamage).toBe(0);
   });
 });
 

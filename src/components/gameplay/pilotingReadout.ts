@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { IPSRTriggerTarget } from '@/types/gameplay/GameSessionStateTypes';
 
+import { PSRTrigger } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
 import { rollComparison } from './rollReadout';
@@ -18,9 +19,22 @@ export function pilotingTargetLabel(check: IPSRTriggerTarget): string {
     : 'PSR required';
 }
 
-function checkLabel(reason: string, result?: string): string {
-  const fields = ['Piloting check'];
-  if (typeof reason === 'string' && reason.trim()) fields.push(reason);
+/** A MASC or Supercharger roll is no piloting check and has its own name. */
+export function boosterCheckName(reasonCode?: string): string | undefined {
+  if (reasonCode === PSRTrigger.MASCFailure) return 'MASC check';
+  if (reasonCode === PSRTrigger.SuperchargerFailure)
+    return 'Supercharger check';
+  return undefined;
+}
+
+function checkLabel(
+  { reason, reasonCode }: Pick<IPSRResolvedPayload, 'reason' | 'reasonCode'>,
+  result?: string,
+): string {
+  const booster = boosterCheckName(reasonCode);
+  const fields = [booster ?? 'Piloting check'];
+  if (!booster && typeof reason === 'string' && reason.trim())
+    fields.push(reason);
   if (result) fields.push(result);
   return fields.join(' · ');
 }
@@ -28,29 +42,29 @@ function checkLabel(reason: string, result?: string): string {
 export function pilotingTriggerText(check: IPSRTriggeredPayload): string {
   if (typeof check.reason !== 'string' || !check.reason.trim())
     return 'Piloting check';
-  return checkLabel(check.reason, pilotingTargetLabel(check));
+  return checkLabel(check, pilotingTargetLabel(check));
 }
 
 export function pilotingResultText(check: IPSRResolvedPayload): string {
-  const { reason, roll, targetNumber, passed } = check;
+  const { roll, targetNumber, passed } = check;
   if (check.automaticFailure === true)
-    return checkLabel(reason, pilotingTargetLabel(check));
+    return checkLabel(check, pilotingTargetLabel(check));
   if (roll === 0 && targetNumber === 0 && passed === false)
-    return checkLabel(reason, 'not rolled');
+    return checkLabel(check, 'not rolled');
   if (
     !Number.isFinite(roll) ||
     targetNumber === undefined ||
     !Number.isFinite(targetNumber) ||
     typeof passed !== 'boolean'
   )
-    return checkLabel(reason);
+    return checkLabel(check);
   const verdict = passed ? 'passed' : 'failed';
   const label = check.edgeSuperseded
     ? 'replaced by Edge'
     : check.edgeReroll
       ? `Edge reroll ${verdict}`
       : verdict;
-  return checkLabel(reason, label + rollComparison(roll, targetNumber));
+  return checkLabel(check, label + rollComparison(roll, targetNumber));
 }
 
 export function fallText({

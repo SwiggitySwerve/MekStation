@@ -31,27 +31,19 @@
  */
 
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import {
   GameEventType,
   GameSide,
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
 } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import { ISimulationConfig, ISimulationResult } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-  type IHydratedUnitData,
-} from '../runner/UnitHydration';
+import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
-
-const weaponLookup = buildWeaponLookupFromCatalogFiles(
-  WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-);
 
 /**
  * Build an Atlas-vs-Locust hydration map. Atlas plays as `player-1`
@@ -68,16 +60,12 @@ async function buildAtlasVsLocustHydration(): Promise<
   if (!atlas) throw new Error('Atlas catalog miss');
   if (!locust) throw new Error('Locust catalog miss');
 
-  const atlasWeapons = hydrateAIWeaponsFromFullUnit(atlas, weaponLookup);
-  const locustWeapons = hydrateAIWeaponsFromFullUnit(locust, weaponLookup);
-
   const map = new Map<string, IHydratedUnitData>();
   map.set('player-1', {
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: atlas,
-    aiWeapons: atlasWeapons,
     gunnery: 4,
     piloting: 5,
   });
@@ -86,7 +74,6 @@ async function buildAtlasVsLocustHydration(): Promise<
     side: GameSide.Opponent,
     position: { q: 0, r: 0 },
     fullUnit: locust,
-    aiWeapons: locustWeapons,
     gunnery: 4,
     piloting: 5,
   });
@@ -131,12 +118,12 @@ describe('Scenario: Atlas vs Locust (P6b — task 6.7)', () => {
     const locust = hydration.get('opponent-1')!;
 
     // Atlas: 4× ML + AC/20 + LRM-20 + SRM-6 = 7 mounts.
-    expect(atlas.aiWeapons).toHaveLength(7);
+    expect(runnerConstruction(atlas).weapons).toHaveLength(7);
     // Locust LCT-1V: 1× ML + 2× MG = 3 mounts.
-    expect(locust.aiWeapons).toHaveLength(3);
+    expect(runnerConstruction(locust).weapons).toHaveLength(3);
 
-    const locustWeaponBaseIds = locust.aiWeapons.map((w) =>
-      w.id.replace(/-\d+$/, ''),
+    const locustWeaponBaseIds = runnerConstruction(locust).weapons.map(
+      (w) => w.ammoWeaponType,
     );
     expect(locustWeaponBaseIds).toContain('medium-laser');
     expect(

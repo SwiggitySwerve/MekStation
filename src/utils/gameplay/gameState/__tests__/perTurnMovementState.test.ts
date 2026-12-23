@@ -115,7 +115,9 @@ describe('event-sourced per-turn movement reset', () => {
       const unit = runtimeMovementUnit({
         id: 'player-1',
         activeMASC: true,
+        mascUsedThisTurn: true,
         activeSupercharger: true,
+        superchargerUsedThisTurn: true,
         mascTurnsUsed: 2,
         superchargerTurnsUsed: 3,
       });

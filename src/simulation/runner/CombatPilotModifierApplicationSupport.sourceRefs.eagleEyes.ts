@@ -6,39 +6,6 @@ import { MEGAMEK_TRIPLE_CORE_PROCESSOR_SOURCE_REFS } from './CombatPilotModifier
 export const MEGAMEK_EAGLE_EYES_SOURCE_VERSION =
   '325b2504c7b7750ecdcb85468621fb2de2ad8e60';
 
-export const MEKSTATION_EAGLE_EYES_ACTIVE_PROBE_RANGE_SOURCE_REFS = [
-  pilotModifierApplicationSourceRef(
-    'megamek-source',
-    'MegaMek Entity.getBAPRange adds a +1 active-probe range bonus when the pilot has MISC_EAGLE_EYES.',
-    `https://github.com/MegaMek/megamek/blob/${MEGAMEK_EAGLE_EYES_SOURCE_VERSION}/megamek/src/megamek/common/units/Entity.java#L6033-L6056`,
-    MEGAMEK_EAGLE_EYES_SOURCE_VERSION,
-  ),
-  pilotModifierApplicationSourceRef(
-    'mekstation-deviation',
-    'MekStation represented active-probe ECM counter range accepts eagleEyesRangeBonus and adds one hex without changing base probe ranges.',
-    'src/utils/gameplay/electronicWarfare/probes.ts#L20-L37',
-    'MekStation working-tree',
-  ),
-  pilotModifierApplicationSourceRef(
-    'mekstation-deviation',
-    'MekStation buildElectronicWarfareState, called by createInitialState, seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
-    'src/simulation/runner/SimulationRunnerState.ts#L100-L114',
-    'MekStation working-tree',
-  ),
-  pilotModifierApplicationSourceRef(
-    'mekstation-deviation',
-    'MekStation electronic warfare coverage proves Eagle Eyes extends represented active-probe Guardian ECM countering by one hex.',
-    'src/utils/gameplay/__tests__/electronicWarfare.test.ts#L493-L547',
-    'MekStation working-tree',
-  ),
-  pilotModifierApplicationSourceRef(
-    'mekstation-deviation',
-    'MekStation GameCreated coverage proves hydrated eagle_eyes ability state is projected onto active probes as eagleEyesRangeBonus.',
-    'src/simulation/runner/__tests__/SimulationRunner.gameCreated.test.ts#L283-L321',
-    'MekStation working-tree',
-  ),
-] satisfies readonly ICombatFeatureSourceReference[];
-
 export const MEKSTATION_EAGLE_EYES_MINEFIELD_DETONATION_SOURCE_REFS = [
   pilotModifierApplicationSourceRef(
     'megamek-source',

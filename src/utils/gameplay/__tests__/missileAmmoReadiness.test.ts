@@ -460,10 +460,8 @@ it('keeps ordinary mode-specific ammunition usable in the live AI snapshot', () 
 });
 
 describe('engine and interactive-session live ammunition', () => {
-  // Open gap: session resolution still consumes by display name. Selection
-  // through the resolved identity does not establish successful session firing.
   it.each(['clan-srm-1', 'clan-srm-3', 'clan-srm-5', 'lrm-10'])(
-    'records the real session firing boundary for supplied %s',
+    'fires in a session from supplied %s ammunition',
     (id) => {
       const weapons = extractWeapons([{ equipmentId: id }], 'attacker', {});
       expect(weapons).toHaveLength(1);
@@ -547,31 +545,19 @@ describe('engine and interactive-session live ammunition', () => {
       }));
       const resolved = resolveAttack(session, event, roller);
       const added = resolved.events.slice(session.events.length);
-      if (id === 'lrm-10') {
-        expect(
-          added.some((entry) => entry.type === GameEventType.AttackInvalid),
-        ).toBe(false);
-        expect(
-          added.some((entry) => entry.type === GameEventType.AmmoConsumed),
-        ).toBe(true);
-        expect(
-          added.some((entry) => entry.type === GameEventType.AttackResolved),
-        ).toBe(true);
-        expect(
-          resolved.currentState.units.attacker.ammoState?.bin.remainingRounds,
-        ).toBe(9);
-        expect(roller).toHaveBeenCalledTimes(1);
-      } else {
-        expect(added).toHaveLength(1);
-        expect(added[0]).toMatchObject({
-          type: GameEventType.AttackInvalid,
-          payload: { reason: 'OutOfAmmo', weaponId: weapon.id },
-        });
-        expect(
-          resolved.currentState.units.attacker.ammoState?.bin.remainingRounds,
-        ).toBe(10);
-        expect(roller).not.toHaveBeenCalled();
-      }
+      expect(
+        added.some((entry) => entry.type === GameEventType.AttackInvalid),
+      ).toBe(false);
+      expect(
+        added.some((entry) => entry.type === GameEventType.AmmoConsumed),
+      ).toBe(true);
+      expect(
+        added.some((entry) => entry.type === GameEventType.AttackResolved),
+      ).toBe(true);
+      expect(
+        resolved.currentState.units.attacker.ammoState?.bin.remainingRounds,
+      ).toBe(9);
+      expect(roller).toHaveBeenCalledTimes(1);
       expect(JSON.stringify(session)).toBe(before);
     },
   );

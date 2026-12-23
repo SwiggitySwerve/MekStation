@@ -16,6 +16,7 @@ import type {
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
+import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
   initiativeScores,
@@ -229,7 +230,7 @@ function rowParts(
       return {
         icon: 'status',
         actor: unit(check.unitId),
-        text: 'Piloting check',
+        text: boosterCheckName(check.reasonCode) ?? 'Piloting check',
         result: check.passed ? 'Passed' : 'Failed',
         muted: check.passed,
       };

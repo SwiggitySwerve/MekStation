@@ -43,6 +43,7 @@ export function getEquipmentNeedingPlacement(
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  tonnage?: number,
 ): readonly IMountedEquipmentInstance[] {
   return selectEquipmentNeedingPlacement(
     equipment,
@@ -53,6 +54,7 @@ export function getEquipmentNeedingPlacement(
       gyroType,
       armActuators,
       cockpitType,
+      tonnage,
     ),
   );
 }
@@ -74,6 +76,7 @@ interface UseCriticalSlotPlacementArgs {
   readonly gyroType: GyroType;
   readonly armActuators?: ArmActuatorConfig;
   readonly cockpitType?: string;
+  readonly tonnage: number;
   readonly getLocationData: (
     location: MechLocation,
     excludedEquipmentId?: string,
@@ -107,6 +110,7 @@ export function useCriticalSlotPlacement({
   gyroType,
   armActuators,
   cockpitType,
+  tonnage,
   getLocationData,
   updateEquipmentLocation,
   clearEquipmentLocation,
@@ -125,8 +129,17 @@ export function useCriticalSlotPlacement({
         gyroType,
         armActuators,
         cockpitType,
+        tonnage,
       ),
-    [equipment, configuration, engineType, gyroType, armActuators, cockpitType],
+    [
+      equipment,
+      configuration,
+      engineType,
+      gyroType,
+      armActuators,
+      cockpitType,
+      tonnage,
+    ],
   );
   const placementOptions = useMemo(
     () =>

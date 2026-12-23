@@ -7,8 +7,8 @@
  * therefore give one id, so VAL-UNIV-015 issue fields
  * (`criticalSlots.<instanceId>`) are reproducible. Ids only need to be unique
  * within one unit: source ids start `mount:<location>:`, recovered ids start
- * `mount:recovered:`, and recovered mounts never share a cell, so no two
- * collide.
+ * `mount:recovered:`, and recovered mounts never share a cell, except the two
+ * ammunition bins of a superheavy slot, whose second id ends in `:2`.
  */
 
 /** Allocate once per equipment list. Equal types in one location count from 0. */
@@ -66,6 +66,7 @@ export function createSourceMountLinkWriter<
 export function recoveredMountInstanceId(
   equipmentId: string,
   parts: readonly { location: string; slots: readonly number[] }[],
+  copy = 0,
 ): string {
   if (!parts.some((part) => part.slots.length > 0))
     throw new Error(`Recovered mount ${equipmentId} occupies no critical slot`);
@@ -75,5 +76,5 @@ export function recoveredMountInstanceId(
         `${location}@${[...slots].sort((a, b) => a - b).join(',')}`,
     )
     .join('|');
-  return `mount:recovered:${equipmentId}:${cells}`;
+  return `mount:recovered:${equipmentId}:${cells}${copy > 0 ? `:${copy + 1}` : ''}`;
 }

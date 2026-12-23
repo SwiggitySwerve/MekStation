@@ -22,7 +22,10 @@ import {
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
-import { getECMProtectedFlag } from './electronicWarfare';
+import {
+  getECMProtectedFlag,
+  electronicWarfareFromUnits,
+} from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import {
   strictestApplicableMinimumRange,
@@ -41,10 +44,6 @@ import { calculateVolleyToHit } from './toHit/c3';
 import { filterTargetTerrainModifierForTarget } from './toHit/environmentModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 
-type EcmAwareAttackTargetUnit = IAttackParticipants['targetUnit'] & {
-  readonly ecmProtected?: boolean;
-};
-
 export function normalizeIndirectFireResolution(
   input: IndirectFireResolutionInput,
 ): IIndirectFireResolution | undefined {
@@ -60,17 +59,15 @@ function buildSemiGuidedTagContext(
   indirectFireResolution: IIndirectFireResolution | undefined,
 ) {
   if (!primaryWeapon) return undefined;
-  const targetEcmProtected = context.session.currentState.electronicWarfare
-    ? getECMProtectedFlag(
-        participants.attackerUnit.position,
-        participants.attackerUnit.side as string,
-        context.attackerId,
-        participants.targetUnit.position,
-        participants.targetUnit.side as string,
-        context.targetId,
-        context.session.currentState.electronicWarfare,
-      )
-    : (participants.targetUnit as EcmAwareAttackTargetUnit).ecmProtected;
+  const targetEcmProtected = getECMProtectedFlag(
+    participants.attackerUnit.position,
+    participants.attackerUnit.side as string,
+    context.attackerId,
+    participants.targetUnit.position,
+    participants.targetUnit.side as string,
+    context.targetId,
+    electronicWarfareFromUnits(context.session.currentState.units),
+  );
 
   return {
     isSemiGuided:

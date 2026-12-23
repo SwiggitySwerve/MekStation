@@ -1,13 +1,18 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import {
+  isTripodUnitData,
+  mekChassisIdentityFromUnitData,
+} from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import {
   getStructurePoints,
   STRUCTURE_POINTS_TABLE,
 } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/mechConfigHelpers';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
 
 import {
   CATALOG_TO_RUNNER_LOC,
@@ -57,18 +62,55 @@ export function hydrateArmorFromFullUnit(fullUnit: IFullUnit): {
   return { armor, totalArmor: total, locationCount };
 }
 
+/**
+ * Armor type for each combat location in `armor`, rear facings included. A
+ * patchwork unit states a type code per catalog location; any other unit has
+ * one type all over.
+ */
 export function hydrateArmorTypeByLocationFromFullUnit(
   fullUnit: IFullUnit,
   armor: Readonly<Record<string, number>>,
 ): IUnitGameState['armorTypeByLocation'] | undefined {
-  const armorType = (fullUnit.armor as { type?: unknown } | undefined)?.type;
+  const source = fullUnit.armor as
+    | { type?: unknown; typeByLocation?: Readonly<Record<string, number>> }
+    | undefined;
+  const armorType = source?.type;
   if (typeof armorType !== 'string' || armorType.length === 0) {
     return undefined;
   }
 
-  return Object.fromEntries(
-    Object.keys(armor).map((location) => [location, armorType]),
+  const patches = new Map(
+    Object.entries(source?.typeByLocation ?? {}).map(([location, code]) => [
+      CATALOG_TO_RUNNER_LOC[location],
+      decodeNativeArmorType(code, false),
+    ]),
   );
+  return Object.fromEntries(
+    Object.keys(armor).map((location) => [
+      location,
+      patches.get(location.replace(/_rear$/, '')) ?? armorType,
+    ]),
+  );
+}
+
+/**
+ * Whether hardened armor on a leg slows a BattleMech's run: either leg, the
+ * center leg of a tripod, any of a quad's four (MegaMek 48fcb2f64
+ * BipedMek.java:310, TripodMek.java:374, QuadMek.java:697).
+ */
+export function hasHardenedLegArmor(fullUnit: IFullUnit): boolean {
+  const types = hydrateArmorTypeByLocationFromFullUnit(
+    fullUnit,
+    hydrateArmorFromFullUnit(fullUnit).armor,
+  );
+  const identity = mekChassisIdentityFromUnitData(
+    fullUnit as Record<string, unknown>,
+  );
+  const legs = ['left_leg', 'right_leg', 'center_leg'];
+  if (identity === 'quad' || identity === 'quadvee') {
+    legs.push('left_arm', 'right_arm');
+  }
+  return legs.some((leg) => specialArmorFor(types?.[leg]) === 'hardened');
 }
 
 /**

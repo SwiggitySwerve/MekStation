@@ -29,7 +29,10 @@ import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
-import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
+import {
+  hexCoordinateSchema,
+  movementConversionModeSchema,
+} from './CombatLifecycleSharedSchemas';
 
 /** The six movement discriminants this pack owns. */
 export type CombatMovementEventType =
@@ -270,19 +273,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
         'rules_correction',
       ]),
       conversionMode: z
-        .union([
-          z.enum([
-            'mek',
-            'mech',
-            'airmek',
-            'airmech',
-            'fighter',
-            'vehicle',
-            'tracked',
-            'wheeled',
-          ]),
-          finiteNumber,
-        ])
+        .union([movementConversionModeSchema, finiteNumber])
         .nullable()
         .optional(),
       conversionStepCount: finiteNumber.optional(),
@@ -313,6 +304,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       facing: facingSchema.optional(),
       secondaryFacing: facingSchema.optional(),
+      twist: z.enum(['left', 'right']).optional(),
       torsoTwist: z.enum(['left', 'right']).optional(),
     })
     .strict(),

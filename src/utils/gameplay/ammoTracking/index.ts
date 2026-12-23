@@ -10,16 +10,14 @@ export {
 } from './state';
 export {
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
 } from './explosions';
 export {
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
+  resolveExplosionDamage,
+  startingArmorForCaseII,
 } from './caseProtection';
 export {
   BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE,
@@ -32,5 +30,4 @@ export type {
   IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,
-  IGaussExplosionResult,
 } from './types';

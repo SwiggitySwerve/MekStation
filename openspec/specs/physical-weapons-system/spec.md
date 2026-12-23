@@ -128,12 +128,12 @@ Physical weapon damage formulas SHALL be applied during combat resolution, not j
 #### Scenario: Sword combat damage
 
 - **WHEN** a 70-ton mech lands a sword attack
-- **THEN** sword damage SHALL be `floor(70 / 10) + 1 = 8`
+- **THEN** sword damage SHALL be `ceil(70 / 10) + 1 = 8`
 
 #### Scenario: Mace combat damage
 
 - **WHEN** a 70-ton mech lands a mace attack
-- **THEN** mace damage SHALL be `floor(70 × 2 / 5) = 28`
+- **THEN** mace damage SHALL be `ceil(70 / 4) = 18`
 
 ### Requirement: TSM Doubles Weight-Based Melee Damage
 
@@ -147,12 +147,12 @@ When Triple Strength Myomer (TSM) is active, all weight-based melee damage formu
 #### Scenario: TSM sword damage
 
 - **WHEN** a 70-ton mech with active TSM lands a sword attack
-- **THEN** sword damage SHALL be `floor((70 × 2) / 10) + 1 = 15`
+- **THEN** sword damage SHALL be `ceil((70 × 2) / 10) + 1 = 15`
 
 #### Scenario: TSM mace damage
 
 - **WHEN** a 70-ton mech with active TSM lands a mace attack
-- **THEN** mace damage SHALL be `floor((70 × 2) × 2 / 5) = 56`
+- **THEN** mace damage SHALL be `ceil((70 × 2) / 4) = 35`
 
 ### Requirement: Actuator Requirement Enforcement
 

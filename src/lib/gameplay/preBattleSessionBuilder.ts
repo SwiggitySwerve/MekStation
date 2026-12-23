@@ -290,10 +290,6 @@ function buildGameUnits(
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
         ...projectAssignedPilotAbilities(pilot),
-        heatSinks: playerAdapted[index]?.heatSinks,
-        heatSinkType: playerAdapted[index]?.heatSinkType,
-        initiativeEquipment: playerAdapted[index]?.initiativeEquipment,
-        c3Equipment: playerAdapted[index]?.c3Equipment,
         ...frozenCustomDefinition(playerAdapted[index]),
       };
     }),
@@ -312,10 +308,6 @@ function buildGameUnits(
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
         ...projectAssignedPilotAbilities(pilot),
-        heatSinks: opponentAdapted[index]?.heatSinks,
-        heatSinkType: opponentAdapted[index]?.heatSinkType,
-        initiativeEquipment: opponentAdapted[index]?.initiativeEquipment,
-        c3Equipment: opponentAdapted[index]?.c3Equipment,
         ...frozenCustomDefinition(opponentAdapted[index]),
       };
     }),

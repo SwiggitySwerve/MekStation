@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -22,7 +23,14 @@ import { applyInitialDamageToArmor } from './CompendiumAdapter.armor';
 
 type VehicleCombatConstruction = Pick<
   IAdaptedUnit,
-  'unitType' | 'armor' | 'structure' | 'bv' | 'walkMP' | 'runMP' | 'jumpMP'
+  | 'unitType'
+  | 'armor'
+  | 'armorTypeByLocation'
+  | 'structure'
+  | 'bv'
+  | 'walkMP'
+  | 'runMP'
+  | 'jumpMP'
 > & {
   vehicleInit: NonNullable<IAdaptedUnit['vehicleInit']>;
   equipment: readonly AdaptableEquipmentItem[];
@@ -39,6 +47,20 @@ const required = z.object({
   tonnage: z.number().positive(),
   movement: z.object({ cruiseMP: z.number().int().nonnegative() }),
 });
+
+/** One type per armored location: its patchwork code, or the vehicle's type. */
+function vehicleArmorTypes(
+  vehicle: ReturnType<typeof contractVehicleToBVUnit>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.keys(vehicle.armorByLocation).map((location) => {
+      const code = vehicle.armorTypeByLocation[location];
+      const patch =
+        code === undefined ? undefined : decodeNativeArmorType(code, false);
+      return [location, patch ?? vehicle.armorType];
+    }),
+  );
+}
 
 /** Transport catalog construction through the existing vehicle owners. */
 export function adaptVehicleConstruction(
@@ -98,6 +120,7 @@ export function adaptVehicleConstruction(
   return {
     unitType: vehicle.unitType,
     armor,
+    armorTypeByLocation: vehicleArmorTypes(vehicle),
     structure,
     vehicleInit,
     bv: bv.breakdown.final,

@@ -6,7 +6,10 @@ import {
   getCockpitTypeFromSystems,
 } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
+import {
+  EngineType,
+  resolveXXLEngineSide,
+} from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
@@ -128,9 +131,13 @@ function deriveTechBaseContext(
 function deriveEngineState(
   serialized: IRawSerializedUnit,
   techBase: TechBase,
+  engineTechBase: TechBase,
 ): EngineState {
   const engineType = serialized.engine?.type
-    ? mapEngineType(serialized.engine.type, techBase)
+    ? resolveXXLEngineSide(
+        mapEngineType(serialized.engine.type, techBase),
+        engineTechBase,
+      )
     : EngineType.STANDARD;
   const engineRating =
     serialized.engine?.rating ??
@@ -325,7 +332,11 @@ export function normalizeUnitConfiguration(
   const normalized = {
     ...deriveIdentityState(serialized, model, rulesLevel, techBase),
     ...configuration,
-    ...deriveEngineState(serialized, techBase),
+    ...deriveEngineState(
+      serialized,
+      techBase,
+      configuration.componentTechBases.engine,
+    ),
     gyroType: deriveGyroType(serialized),
     internalStructureType: deriveStructureType(serialized, techBase),
     ...(serialized.structure?.typeByLocation !== undefined ||

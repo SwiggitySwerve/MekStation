@@ -240,6 +240,7 @@ export function buildEligibilityBaseInput(options: {
     targetEvasionBonus: target.evasionBonus,
     attackerMovementModifier: context.attackerMovementModifier,
     hasTSM: context.hasTSM,
+    hasIndustrialTSM: context.hasIndustrialTSM,
     attackerRanThisTurn: context.attackerRanThisTurn,
     ...attackerMovementFields(attacker, context),
     limbsUsedThisTurn: context.limbsUsedThisTurn,

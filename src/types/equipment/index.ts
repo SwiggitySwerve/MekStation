@@ -19,7 +19,6 @@ export type { IMountedEquipmentInstance } from './MountedEquipment';
 export {
   createMountedEquipment,
   getTotalEquipmentWeight,
-  getTotalEquipmentSlots,
   getEquipmentByCategory,
 } from './MountedEquipment';
 

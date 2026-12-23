@@ -9,6 +9,7 @@ export {
   createMovementCapability,
   getMaxMP,
   getSprintMPForCapability,
+  getUnboostedRunMP,
   getHexMovementCost,
   getMovementStepCostBreakdown,
   calculatePathMovementCost,

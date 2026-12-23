@@ -8,9 +8,7 @@ import {
   hasAmmoForWeapon,
   getFireableWeapons,
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
   selectRandomAmmoBin,
@@ -20,9 +18,7 @@ import {
   isEnergyWeapon,
   normalizeAmmoWeaponType,
   IAmmoConstructionData,
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
@@ -227,7 +223,7 @@ describe('consumeAmmo', () => {
     );
   });
 
-  it('does not merge Clan and Inner Sphere ammo bins during normalized matching', () => {
+  it('feeds a weapon from Clan and Inner Sphere bins of its type (AmmoType.java:17147-17155)', () => {
     const ammoState = {
       'clan-uac5-1': makeAmmoBin({
         binId: 'clan-uac5-1',
@@ -236,7 +232,9 @@ describe('consumeAmmo', () => {
       }),
     };
 
-    expect(consumeAmmo(ammoState, 'unit-1', 'uac-5')).toBeNull();
+    expect(consumeAmmo(ammoState, 'unit-1', 'uac-5')).not.toBeNull();
+    expect(consumeAmmo(ammoState, 'unit-1', 'uac-10')).toBeNull();
+    expect(consumeAmmo(ammoState, 'unit-1', 'ac-5')).toBeNull();
     expect(
       consumeAmmo(ammoState, 'unit-1', 'Ultra AC/5 (Clan)'),
     ).not.toBeNull();

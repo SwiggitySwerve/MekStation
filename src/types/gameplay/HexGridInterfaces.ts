@@ -330,8 +330,12 @@ export interface IMovementValidation {
 export interface IMovementCapability {
   /** Walking MP */
   readonly walkMP: number;
-  /** Running MP (calculated: ceil(walkMP * 1.5)) */
+  /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
+  /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */
+  readonly hardenedLegArmor?: boolean;
+  /** Running MP without boosters, set while `runMP` counts an armed MASC or Supercharger. */
+  readonly unboostedRunMP?: number;
   /** Optional TacOps Sprint MP (calculated from walk MP and boosters) */
   readonly sprintMP?: number;
   /** Jump MP (0 if no jump jets) */
@@ -367,6 +371,13 @@ export interface IMovementCapability {
    * equipment state. Used to subtract the wing bonus from jump heat.
    */
   readonly partialWingJumpBonus?: number;
+  /**
+   * Jump MP from working jump jets, without a wing: set once destroyed jets
+   * have been taken off `jumpMP`.
+   */
+  readonly workingJumpJetMP?: number;
+  /** Walking MP Triple Strength Myomer has already added to `walkMP`. */
+  readonly tsmWalkBonus?: number;
 }
 
 /**

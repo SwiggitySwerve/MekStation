@@ -102,6 +102,7 @@ export const ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
   [EngineType.XL_CLAN]: 0.75, // 2 side torso crits
   [EngineType.LIGHT]: 0.75, // 2 side torso crits
   [EngineType.XXL]: 0.25, // 6 side torso crits (IS XXL)
+  [EngineType.XXL_CLAN]: 0.5, // 4 side torso crits
   [EngineType.COMPACT]: 1.0, // 0 side torso crits
   [EngineType.ICE]: 1.0,
   [EngineType.FUEL_CELL]: 1.0,
@@ -124,6 +125,7 @@ export const SUPERHEAVY_ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
   [EngineType.XL_CLAN]: 1.0, // 1 side torso crit (reduced from 2)
   [EngineType.LIGHT]: 1.0, // 1 side torso crit (reduced from 2)
   [EngineType.XXL]: 0.5, // 3 side torso crits (reduced from 6)
+  [EngineType.XXL_CLAN]: 0.75, // 2 side torso crits (reduced from 4)
   [EngineType.COMPACT]: 1.0,
   [EngineType.ICE]: 1.0,
   [EngineType.FUEL_CELL]: 1.0,

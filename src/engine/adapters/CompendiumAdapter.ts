@@ -15,10 +15,18 @@ import {
 } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
-import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from '@/simulation/runner/UnitHydrationAmmo';
+import {
+  hydrateArmorTypeByLocationFromFullUnit,
+  mechStructureByLocation,
+} from '@/simulation/runner/UnitHydrationArmor';
+import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
+import { criticalSlotsFromFullUnit } from '@/simulation/runner/UnitHydrationEquipment';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
 import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
@@ -41,9 +49,12 @@ import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
 import {
   applyInitialDamageToArmor,
   extractArmor,
+  recordedArmorTypes,
 } from './CompendiumAdapter.armor';
 import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
+import { mekEquipment, unitEquipment } from './CompendiumAdapter.equipment';
 import { recordField, stringField } from './CompendiumAdapter.fields';
+import { mountMekWeapons } from './CompendiumAdapter.mekMounts';
 import {
   type AdaptedMovementState,
   calculateMovement,
@@ -62,6 +73,7 @@ import {
   type AdaptableEquipmentItem,
   extractWeapons,
 } from './CompendiumAdapter.weapons';
+import { mekWeaponTechnology } from './CompendiumAdapter.weaponTechnology';
 
 export {
   canonicalizeWeaponId,
@@ -75,6 +87,7 @@ function adaptedUnitOptionalState(
   c3Equipment: IAdaptedUnit['c3Equipment'],
 ): Partial<IAdaptedUnit> {
   const {
+    hardenedLegArmor,
     movementMode,
     movementHeatProfile,
     movementTerrainProfile,
@@ -87,6 +100,7 @@ function adaptedUnitOptionalState(
   } = movement;
 
   return {
+    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
     ...(movementMode ? { movementMode } : {}),
     ...(movementHeatProfile ? { movementHeatProfile } : {}),
     ...(movementTerrainProfile ? { movementTerrainProfile } : {}),
@@ -103,7 +117,9 @@ function adaptedUnitOptionalState(
 }
 
 /**
- * Synchronously adapt pre-loaded unit data to an IAdaptedUnit.
+ * The one builder of a battle unit: every fact the combat rules read from a
+ * unit's construction is filled here, for live, hosted, campaign and
+ * simulated battles alike.
  */
 export function adaptUnitFromData(
   fullUnit: IFullUnit,
@@ -120,7 +136,12 @@ export function adaptUnitFromData(
   const hasDNICockpitMod = hydrateDNICockpitModFromFullUnit(fullUnit);
   const nativeHardware =
     hasDNICockpitMod !== undefined ? { hasDNICockpitMod } : {};
-  if (aerospace) return { ...aerospace, ...nativeHardware };
+  if (aerospace)
+    return {
+      ...aerospace,
+      ...nativeHardware,
+      ...unitEquipment(fullUnit),
+    };
   const side = options.side ?? GameSide.Player;
   const position = options.position ?? { q: 0, r: 0 };
   const facing =
@@ -137,6 +158,7 @@ export function adaptUnitFromData(
   const chassisIdentity = !vehicle
     ? mekChassisIdentityFromUnitData(unitData)
     : undefined;
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
   const isQuad = chassisIdentity === 'quad';
   const isTripod = chassisIdentity === 'tripod';
   const explicitConversionMode =
@@ -147,6 +169,10 @@ export function adaptUnitFromData(
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
   const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
+  const armorTypes = recordedArmorTypes(
+    vehicle?.armorTypeByLocation ??
+      hydrateArmorTypeByLocationFromFullUnit(fullUnit, armor),
+  );
 
   const structure =
     vehicle?.structure ??
@@ -158,11 +184,22 @@ export function adaptUnitFromData(
     vehicle?.equipment ??
     (unitData.equipment as AdaptableEquipmentItem[] | undefined) ??
     [];
-  const weapons = extractWeapons(
-    rawEquipment,
-    fullUnit.id,
-    vehicle ? { ...unitData, ...vehicle } : unitData,
-  );
+  const criticalSlots = criticalSlotsFromFullUnit(fullUnit);
+  const weapons = chassisIdentity
+    ? mountMekWeapons(
+        extractWeapons(
+          rawEquipment,
+          fullUnit.id,
+          unitData,
+          mekWeaponTechnology(unitData.techBase, criticalSlots),
+        ),
+        criticalSlots,
+      )
+    : extractWeapons(
+        rawEquipment,
+        fullUnit.id,
+        vehicle ? { ...unitData, ...vehicle } : unitData,
+      );
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const c3Equipment = hydrateC3EquipmentFromFullUnit(fullUnit);
   const movement = {
@@ -172,7 +209,10 @@ export function adaptUnitFromData(
       : {}),
   };
   const gyroType = gyroTypeFromUnitData(unitData);
-  const ammoState = hydrateAmmoStateFromFullUnit(fullUnit) ?? {};
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...oneShotAmmoState(weapons),
+  };
   const ammo = ammoFromWeapons(weapons, ammoState);
   // Real critical layout (catalog or saved custom unit), not the legacy
   // XL-shaped default manifest (L0-06).
@@ -180,7 +220,7 @@ export function adaptUnitFromData(
   const criticalSlotManifest = vehicle
     ? undefined
     : hydrateCriticalSlotManifestFromFullUnit(fullUnit, weapons);
-  const ammoConstruction = ammoConstructionFromState(ammoState);
+  const ammoConstruction = ammoConstructionFromState(ammoState, weapons);
 
   const adapted: IAdaptedUnit = {
     ...nativeHardware,
@@ -188,6 +228,9 @@ export function adaptUnitFromData(
     unitType: vehicle?.unitType ?? fullUnit.unitType,
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
+    ...unitEquipment(fullUnit),
+    ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),
@@ -201,6 +244,7 @@ export function adaptUnitFromData(
     heatSinks: heatSinks.count,
     heatSinkType: heatSinks.kind,
     armor,
+    ...armorTypes,
     structure,
     startingInternalStructure: { ...structure },
     destroyedLocations: [],

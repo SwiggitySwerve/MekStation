@@ -87,7 +87,7 @@ it('resolves a native display name through the physical alias owner', () => {
 });
 
 it.each(['cl-machine-gun-ammo-half', 'clmachinegunammo-half'])(
-  'keeps %s Clan-compatible on mixed-tech units without merging IS ammunition',
+  'feeds Clan and Inner Sphere machine guns from %s (AmmoType.java:17147-17155)',
   (id) => {
     const source = load('vehicles:scorpion-light-tank');
     const bins =
@@ -99,14 +99,17 @@ it.each(['cl-machine-gun-ammo-half', 'clmachinegunammo-half'])(
         ],
       }) ?? {};
     expect(getTotalAmmo(bins, 'clan-machine-gun')).toBe(100);
-    expect(getTotalAmmo(bins, 'machine-gun')).toBe(0);
+    expect(getTotalAmmo(bins, 'machine-gun')).toBe(100);
+    expect(getTotalAmmo(bins, 'heavy-machine-gun')).toBe(0);
   },
 );
 
 it('preserves the native Clan family for imported ammo rows without compatibility metadata', () => {
   const adapted = adaptUnitFromData(load('aerospace:avar-a'));
   expect(getTotalAmmo(adapted.ammoState ?? {}, 'clan-lrm-20')).toBe(12);
-  expect(getTotalAmmo(adapted.ammoState ?? {}, 'lrm-20')).toBe(0);
+  expect(
+    Object.values(adapted.ammoState ?? {}).map((bin) => bin.weaponType),
+  ).toContain('clan-lrm-20');
   expect(Object.values(adapted.ammo)).toContain(12);
 });
 

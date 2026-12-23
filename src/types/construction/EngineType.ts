@@ -17,7 +17,9 @@ export enum EngineType {
   XL_IS = 'XL Engine (IS)',
   XL_CLAN = 'XL Engine (Clan)',
   LIGHT = 'Light Engine',
+  /** Inner Sphere side; mek editor and combat state name the Clan side below. */
   XXL = 'XXL Engine',
+  XXL_CLAN = 'XXL Engine (Clan)',
   COMPACT = 'Compact Engine',
   ICE = 'Internal Combustion',
   FUEL_CELL = 'Fuel Cell',
@@ -69,7 +71,10 @@ export interface EngineDefinition {
   readonly weightMultiplier: number;
   /** Slots required in center torso (base, before rating brackets) */
   readonly ctSlots: number;
-  /** Slots required in each side torso (0 for CT-only engines) */
+  /**
+   * Slots required in each side torso of a standard chassis (0 for CT-only
+   * engines). Read it through getEngineSideTorsoSlots.
+   */
   readonly sideTorsoSlots: number;
   /** Can support fusion-powered equipment */
   readonly isFusion: boolean;
@@ -134,12 +139,24 @@ export const ENGINE_DEFINITIONS: readonly EngineDefinition[] = [
   {
     type: EngineType.XXL,
     name: 'XXL Engine',
-    techBase: TechBase.INNER_SPHERE, // Also available to Clan
+    techBase: TechBase.INNER_SPHERE,
     rulesLevel: RulesLevel.EXPERIMENTAL,
     // MegaMek 48fcb2f6 Engine.java divides by three before weight rounding.
     weightMultiplier: 1 / 3,
     ctSlots: 6,
-    sideTorsoSlots: 3,
+    sideTorsoSlots: 6,
+    isFusion: true,
+    supportsIntegralHeatSinks: true,
+    introductionYear: 3055,
+  },
+  {
+    type: EngineType.XXL_CLAN,
+    name: 'XXL Engine (Clan)',
+    techBase: TechBase.CLAN,
+    rulesLevel: RulesLevel.EXPERIMENTAL,
+    weightMultiplier: 1 / 3,
+    ctSlots: 6,
+    sideTorsoSlots: 4,
     isFusion: true,
     supportsIntegralHeatSinks: true,
     introductionYear: 3055,
@@ -201,6 +218,38 @@ export function getEngineDefinition(
   type: EngineType,
 ): EngineDefinition | undefined {
   return ENGINE_DEFINITIONS.find((def) => def.type === type);
+}
+
+/**
+ * Slots an engine takes in each side torso; a superheavy takes half, rounded up
+ * (MegaMek 48fcb2f64 Engine.java:650-687, getSideTorsoCriticalSlots).
+ */
+export function getEngineSideTorsoSlots(
+  type: EngineType,
+  superheavy = false,
+): number {
+  const slots = getEngineDefinition(type)?.sideTorsoSlots ?? 0;
+  return superheavy ? Math.ceil(slots / 2) : slots;
+}
+
+/** Either side of the XXL engine. */
+export function isXXLEngineType(type: VehicleEngineType | undefined): boolean {
+  return type === EngineType.XXL || type === EngineType.XXL_CLAN;
+}
+
+/**
+ * The XXL engine of the given side; every other engine is returned unchanged.
+ * Unit files and older drafts write one XXL name for both sides and state the
+ * side as the engine's component tech base.
+ */
+export function resolveXXLEngineSide(
+  type: EngineType,
+  engineTechBase: TechBase,
+): EngineType {
+  if (!isXXLEngineType(type)) return type;
+  return engineTechBase === TechBase.CLAN
+    ? EngineType.XXL_CLAN
+    : EngineType.XXL;
 }
 
 /**

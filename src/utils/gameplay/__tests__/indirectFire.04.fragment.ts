@@ -172,8 +172,8 @@ describe('Indirect Fire Edge Cases', () => {
 
   it('should handle all spotters being ineligible', () => {
     const spotters = [
-      makeSpotter({ entityId: 'runner', movementType: MovementType.Run }),
-      makeSpotter({ entityId: 'jumper', movementType: MovementType.Jump }),
+      makeSpotter({ entityId: 'sprinter', movementType: MovementType.Sprint }),
+      makeSpotter({ entityId: 'evader', movementType: MovementType.Evade }),
       makeSpotter({ entityId: 'dead', isOperational: false }),
       makeSpotter({ entityId: 'attacker-1' }), // same as attacker
       makeSpotter({ entityId: 'enemy', teamId: 'team-B' }),

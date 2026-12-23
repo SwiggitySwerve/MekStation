@@ -1,3 +1,5 @@
+import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+
 /** @spec openspec/specs/simulation-system/spec.md */
 import {
   StandStillAIPlayer,
@@ -34,7 +36,6 @@ describe('SimulationRunner GameCreated seed event', () => {
           { id: '1-clwatchdogcews', location: 'RIGHT_TORSO' },
         ],
       },
-      aiWeapons: [],
       gunnery: 3,
       piloting: 4,
     };
@@ -44,7 +45,7 @@ describe('SimulationRunner GameCreated seed event', () => {
       new Map([['player-1', hydrated]]),
     );
 
-    expect(state.electronicWarfare?.ecmSuites).toEqual([
+    expect(electronicWarfareFromUnits(state.units).ecmSuites).toEqual([
       {
         type: 'clan',
         mode: 'ecm',
@@ -54,7 +55,7 @@ describe('SimulationRunner GameCreated seed event', () => {
         position: { q: -2, r: 5 },
       },
     ]);
-    expect(state.electronicWarfare?.activeProbes).toEqual([
+    expect(electronicWarfareFromUnits(state.units).activeProbes).toEqual([
       {
         type: 'beagle',
         operational: true,
@@ -68,45 +69,6 @@ describe('SimulationRunner GameCreated seed event', () => {
         entityId: 'player-1',
         teamId: GameSide.Player,
         position: { q: -2, r: 5 },
-      },
-    ]);
-  });
-
-  it('seeds Eagle Eyes active-probe range bonus from hydrated pilot ability state', () => {
-    const hydrated: IHydratedUnitData = {
-      runnerUnitId: 'player-1',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      fullUnit: {
-        id: 'eagle-eyes-probe-test',
-        chassis: 'Raven',
-        variant: 'EW',
-        model: 'EW',
-        tonnage: 35,
-        techBase: 'Inner Sphere',
-        era: '3050',
-        unitType: 'BattleMech',
-        abilities: ['eagle_eyes'],
-        equipment: [{ id: '1-isbeagleactiveprobe', location: 'HEAD' }],
-      },
-      aiWeapons: [],
-      gunnery: 3,
-      piloting: 4,
-    };
-
-    const state = createInitialState(
-      makeConfig({ unitCount: { player: 1, opponent: 0 } }),
-      new Map([['player-1', hydrated]]),
-    );
-
-    expect(state.electronicWarfare?.activeProbes).toEqual([
-      {
-        type: 'beagle',
-        operational: true,
-        entityId: 'player-1',
-        teamId: GameSide.Player,
-        position: { q: -2, r: 5 },
-        eagleEyesRangeBonus: true,
       },
     ]);
   });

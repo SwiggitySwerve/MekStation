@@ -367,10 +367,7 @@ it('keeps unresolved canonical SPA rows visible unless a focused resolver consum
     },
     eagle_eyes: {
       level: 'integrated',
-      assignedResolvers: [
-        'eagle-eyes-active-probe-range-application',
-        'eagle-eyes-minefield-detonation-application',
-      ],
+      assignedResolvers: ['eagle-eyes-minefield-detonation-application'],
     },
     tm_nightwalker: {
       level: 'integrated',

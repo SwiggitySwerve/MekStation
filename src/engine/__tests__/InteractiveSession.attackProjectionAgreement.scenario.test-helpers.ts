@@ -10,10 +10,8 @@ import type {
 } from '@/types/gameplay';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  hydrateAIWeaponsFromFullUnit,
-} from '@/simulation/runner/UnitHydration';
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import {} from '@/simulation/runner/UnitHydration';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
@@ -31,7 +29,6 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
   addC3Network,
@@ -2910,9 +2907,6 @@ it('keeps represented multi-arc weapon mounts aligned between preview and commit
 // both the tactical-map projection and the committed attack path so the
 // two stay aligned for an arm weapon firing at a side-arc target.
 it('keeps hydrated arm-mounted weapon side-arc coverage aligned between preview and committed attacks (audit C-8)', () => {
-  const weaponLookup = buildWeaponLookupFromCatalogFiles(
-    WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],
-  );
   const fullUnit: IFullUnit = {
     id: 'synthetic-arm-arc-agreement',
     chassis: 'Synthetic',
@@ -2923,7 +2917,7 @@ it('keeps hydrated arm-mounted weapon side-arc coverage aligned between preview 
     unitType: 'BattleMech',
     equipment: [{ id: 'medium-laser', location: 'LEFT_ARM' }],
   };
-  const hydrated = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
+  const hydrated = adaptUnitFromData(fullUnit).weapons;
   expect(hydrated).toHaveLength(1);
   const [armLaser] = hydrated;
 
@@ -3864,80 +3858,87 @@ it('keeps LOS-blocked indirect-fire preview aligned with a committed spotter att
   ).toBe(true);
 });
 
-it('keeps run-moved indirect-fire spotter ineligibility aligned between preview and commit', () => {
-  let session = setupIndirectSessionAtWeaponAttack();
-  session = withUnitState(session, 's1', {
-    ...session.currentState.units.s1,
-    movementThisTurn: MovementType.Run,
-  });
-  const grid = makeIndirectFireGrid();
-  const attackerToken = makeToken({
-    unitId: 'a1',
-    isSelected: true,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-  });
-  const spotterToken = makeToken({
-    unitId: 's1',
-    position: { q: 5, r: 1 },
-    facing: Facing.North,
-  });
-  const targetToken = makeToken({
-    unitId: 't1',
-    side: GameSide.Opponent,
-    position: { q: 5, r: 0 },
-    facing: Facing.North,
-  });
+it.each([
+  [MovementType.Run, 3],
+  [MovementType.Jump, 4],
+] as const)(
+  'charges a spotter that used %s movement the same penalty in preview and commit',
+  (movementThisTurn, toHitPenalty) => {
+    let session = setupIndirectSessionAtWeaponAttack();
+    session = withUnitState(session, 's1', {
+      ...session.currentState.units.s1,
+      movementThisTurn,
+    });
+    const grid = makeIndirectFireGrid();
+    const attackerToken = makeToken({
+      unitId: 'a1',
+      isSelected: true,
+      position: { q: 0, r: 0 },
+      facing: Facing.Southeast,
+    });
+    const spotterToken = makeToken({
+      unitId: 's1',
+      position: { q: 5, r: 1 },
+      facing: Facing.North,
+    });
+    const targetToken = makeToken({
+      unitId: 't1',
+      side: GameSide.Opponent,
+      position: { q: 5, r: 0 },
+      facing: Facing.North,
+    });
 
-  const projection = deriveCombatRangeHexes({
-    attacker: attackerToken,
-    hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
-    grid,
-    tokens: [attackerToken, spotterToken, targetToken],
-    weapons: [
-      makeWeaponStatus({
-        id: 'lrm-15-1',
-        name: 'LRM-15',
-        heat: 5,
-        damage: 9,
-        ranges: { short: 7, medium: 14, long: 21 },
-      }),
-    ],
-    combatState: session.currentState,
-  }).find((hex) => hex.hex.q === 5 && hex.hex.r === 0);
+    const projection = deriveCombatRangeHexes({
+      attacker: attackerToken,
+      hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
+      grid,
+      tokens: [attackerToken, spotterToken, targetToken],
+      weapons: [
+        makeWeaponStatus({
+          id: 'lrm-15-1',
+          name: 'LRM-15',
+          heat: 5,
+          damage: 9,
+          ranges: { short: 7, medium: 14, long: 21 },
+        }),
+      ],
+      combatState: session.currentState,
+    }).find((hex) => hex.hex.q === 5 && hex.hex.r === 0);
 
-  expect(projection).toMatchObject({
-    attackable: false,
-    indirectFireAvailable: undefined,
-    indirectFireSpotterId: undefined,
-    indirectFireBasis: undefined,
-    indirectFireToHitPenalty: undefined,
-  });
+    expect(projection).toMatchObject({
+      attackable: true,
+      indirectFireAvailable: true,
+      indirectFireSpotterId: 's1',
+      indirectFireBasis: 'los',
+      indirectFireToHitPenalty: toHitPenalty,
+      indirectFireReason: `Indirect fire via spotter s1 (+${toHitPenalty})`,
+    });
 
-  const result = applyInteractiveSessionAttack({
-    session,
-    weaponsByUnit: buildIndirectWeaponsByUnit(),
-    attackerId: 'a1',
-    targetId: 't1',
-    weaponIds: ['lrm-15-1'],
-    grid,
-  });
+    const result = applyInteractiveSessionAttack({
+      session,
+      weaponsByUnit: buildIndirectWeaponsByUnit(),
+      attackerId: 'a1',
+      targetId: 't1',
+      weaponIds: ['lrm-15-1'],
+      grid,
+    });
 
-  expect(
-    result.events.some((event) => event.type === GameEventType.AttackInvalid),
-  ).toBe(true);
-  const declared = result.events.find(
-    (event) => event.type === GameEventType.AttackDeclared,
-  );
-  expect(declared).toBeUndefined();
-  const invalid = result.events.find(
-    (event) => event.type === GameEventType.AttackInvalid,
-  );
-  expect(invalid?.payload as IAttackInvalidPayload).toMatchObject({
-    reason: projection!.attackInvalidReason,
-    details: projection!.attackInvalidDetails,
-  });
-});
+    expect(
+      result.events.some((event) => event.type === GameEventType.AttackInvalid),
+    ).toBe(false);
+    const declared = result.events.find(
+      (event) => event.type === GameEventType.AttackDeclared,
+    )?.payload as IAttackDeclaredPayload | undefined;
+    expect(
+      declared?.modifiers.find((modifier) => modifier.name === 'Indirect fire'),
+    ).toMatchObject({ value: toHitPenalty });
+    expect(
+      result.events.find(
+        (event) => event.type === GameEventType.IndirectFireSpotterSelected,
+      )?.payload,
+    ).toMatchObject({ spotterId: 's1', toHitPenalty });
+  },
+);
 
 it.each([
   {

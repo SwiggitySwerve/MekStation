@@ -175,17 +175,29 @@ describe('physicalAttacks', () => {
       expect(result.finalToHit).toBe(6);
     });
 
-    it('should not allow if lower arm destroyed', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({
-          attackType: 'hatchet',
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.LOWER_ARM]: true },
-          },
-        }),
-      );
-      expect(result.allowed).toBe(false);
-    });
+    // ClubAttackAction.java:532-539 (48fcb2f64).
+    it.each([
+      ['retractable-blade', 5 - 2 + 4],
+      ['hatchet', 5 - 1 + 4],
+      ['wrecking-ball', 5 + 1],
+    ] as const)(
+      'adds 2 each for a destroyed upper and lower arm to a %s',
+      (attackType, finalToHit) => {
+        const result = calculateMeleeWeaponToHit(
+          makeInput({
+            pilotingSkill: 5,
+            attackType,
+            componentDamage: {
+              ...DEFAULT_COMPONENT_DAMAGE,
+              actuators: {
+                [ActuatorType.UPPER_ARM]: true,
+                [ActuatorType.LOWER_ARM]: true,
+              },
+            },
+          }),
+        );
+        expect(result).toMatchObject({ allowed: true, finalToHit });
+      },
+    );
   });
 });

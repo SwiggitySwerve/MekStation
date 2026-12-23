@@ -7,6 +7,7 @@ import type {
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import {
@@ -30,6 +31,7 @@ import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValid
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
+import { movementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { isOccupancyDisclosingMovementRejection } from '@/utils/gameplay/movementRejectionDisclosure';
 import {
   movementAttemptsStandUp,
@@ -194,7 +196,11 @@ export function translateDeclareMovement(
     standUpPsr.required &&
     standUpPsr.impossibleReason === undefined;
 
-  if (requiresStandUpDiceRoll && !authority.diceRoller) {
+  const boosterArmed =
+    unit.activeMASC === true || unit.activeSupercharger === true;
+
+  // The host rolls these itself, so the events cannot be written here.
+  if ((requiresStandUpDiceRoll || boosterArmed) && !authority.diceRoller) {
     const validation = validateMovementOnGrid(
       ctx,
       gridWithUnitOccupants(
@@ -214,18 +220,30 @@ export function translateDeclareMovement(
         ),
       );
     }
-    return {
-      ok: true,
-      events: [],
-      command: {
-        kind: 'applyMovement',
-        unitId: payload.unitId,
-        to: payload.to,
-        facing: payload.facing,
+    if (
+      requiresStandUpDiceRoll ||
+      movementBoosterChecks({
+        unit,
+        capability,
         movementType: payload.movementType,
-        ...(payload.path !== undefined ? { path: payload.path } : {}),
-      },
-    };
+        mpUsed: validation.mpCost,
+        heatPenalty: getHeatMovementPenalty(unit.heat),
+        optionalRules: session.config.optionalRules,
+      }).length > 0
+    ) {
+      return {
+        ok: true,
+        events: [],
+        command: {
+          kind: 'applyMovement',
+          unitId: payload.unitId,
+          to: payload.to,
+          facing: payload.facing,
+          movementType: payload.movementType,
+          ...(payload.path !== undefined ? { path: payload.path } : {}),
+        },
+      };
+    }
   }
 
   const eventCountBefore = session.events.length;
@@ -243,7 +261,10 @@ export function translateDeclareMovement(
   const emittedEvents = updatedSession.events.slice(eventCountBefore);
   if (
     !emittedEvents.some(
-      (event) => event.type === GameEventType.MovementDeclared,
+      (event) =>
+        event.type === GameEventType.MovementDeclared ||
+        // A failed MASC or Supercharger check: the unit stays and may replot.
+        event.type === GameEventType.PSRResolved,
     )
   ) {
     const invalidPayload = emittedEvents.find(
