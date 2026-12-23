@@ -492,7 +492,7 @@ The tactical map interface SHALL provide phase progression controls that disting
 - **AND** pressing the hint key while focus is on the page body or the map SHALL activate the same button
 - **AND** the hint key SHALL do nothing while a dialog is open or the control is disabled
 - **AND** a disabled advance button SHALL expose its reason to assistive technology
-- **AND** an advance that requires confirmation SHALL open a confirmation dialog before advancing
+- **AND** once every required action is resolved, one press SHALL advance without asking for confirmation
 
 #### Scenario: The rail and the dock agree on readiness
 - **GIVEN** it is the player's turn in the Movement, Weapon Attack or Physical Attack phase

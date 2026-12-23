@@ -16,7 +16,7 @@ Choose **Browse 3D models** during unit selection to find stock designs with a d
 
 From **Games**, choose **New Game (Demo)** to pilot an Atlas AS7-D against a Hunchback HBK-4G. Roll initiative to start. Reloading starts a fresh duel. The demo leaves your saved games and battle history alone.
 
-**Watch demo replay** opens a completed duel between the same designs. It starts at deployment. Use the arrows to step through the recording or drag the timeline to a particular event. On a phone, open **Replay details** for the event, rules and history. The demo recording stays the same even if you play your own duel differently.
+**Watch demo replay** opens a completed duel between the same designs. It starts at deployment. Use the arrows to step through the recording or drag the timeline to a particular event. **Battle Log** lists the fight turn by turn. Choose any line to go to that moment. On a phone, the current event appears under the map, and **Replay details** holds the log, rules and history. The demo recording stays the same even if you play your own duel differently.
 
 ## The Battle Screen
 
@@ -27,7 +27,7 @@ Quick Game, solo campaign and hosted player seats use the same controls. The map
 - Use the **upper left** controls to zoom, reset the view or enter fullscreen when your browser supports it. A mouse wheel over the map zooms. Drag to pan and pinch to zoom on touchscreens.
 - The arrows at the **bottom center** turn the board around the point you’re looking at. On Tabletop and isometric maps, each press turns the board by one hex side.
 - Choose the Mech name at the **bottom left** to open the team roster. Choose an ally to focus the camera and choose the same ally again to return to the battlefield. Use the paired arrows or swipe the name to cycle through allies. The acting unit and its draft stay the same. Use the Mech icon to inspect the named unit or **Record** in the roster on phones.
-- Use the **bottom right** to set up and commit your order or advance the stage. Passing an activation leaves the rest of your team free to act.
+- Use the **bottom right** to set up and commit your order or advance the stage. The stage can advance once every unit has acted, and one press or `Enter` does it. Passing an activation leaves the rest of your team free to act.
 
 ### Map Controls
 

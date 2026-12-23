@@ -487,7 +487,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
 
   // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
   // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
-  it('shows the winning decision, waits for both movements and clears arrows only on confirmed lock', () => {
+  it('shows the winning decision, waits for both movements and clears arrows only once movement locks', () => {
     atWindow(WIDE, 900, () => {
       const host = makeInteractiveSession(true);
       renderAdoptedSession(host);
@@ -566,11 +566,8 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       expect(
         screen.getAllByTestId('movement-arrow').length,
       ).toBeGreaterThanOrEqual(1);
-      clickSinglePlayerAdvance();
       expect(host.getState().phase).toBe(GamePhase.Movement);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Confirm Lock movement' }),
-      );
+      clickSinglePlayerAdvance();
       expect(host.getState().phase).toBe(GamePhase.WeaponAttack);
       expect(screen.queryByTestId('movement-arrow')).toBeNull();
       expect(screen.getByTestId('phase-name').getAttribute('title')).toMatch(
@@ -815,7 +812,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     ).not.toThrow();
   });
 
-  it('advances completed movement into the weapon phase after rail confirmation', () => {
+  it('advances completed movement into the weapon phase in one press', () => {
     const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
     const interactiveSession = makeInteractiveSession();
     renderAdoptedSession(interactiveSession);
@@ -839,20 +836,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
 
     clickSinglePlayerAdvance();
 
-    expect(screen.getByRole('dialog', { name: 'End Phase?' })).toBeVisible();
-    expect(interactiveSession.getState().phase).toBe(GamePhase.Movement);
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'End Phase?' })).getByRole(
-        'button',
-        { name: 'Cancel' },
-      ),
-    );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(interactiveSession.getState().phase).toBe(GamePhase.Movement);
-
-    clickSinglePlayerAdvance();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm End Phase' }));
-
     expect(confirm).not.toHaveBeenCalled();
     expect(interactiveSession.getState().phase).toBe(GamePhase.WeaponAttack);
     expect(screen.getByTestId('phase-name')).toHaveTextContent('Weapon');

@@ -97,22 +97,22 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
       <EventLogDisplay events={events} actorLookup={{ 'unit-a': 'Alpha' }} />,
     );
     expect(shownRows()).toEqual([
-      'T1 | unit-b | Heat +1 (total: 1)',
-      'T1 | Alpha | Unit moved (walk, 3 MP)',
+      'T1 | unit-b | Heat +1 from moving (total: 1)',
+      'T1 | Alpha | Walked (3 MP)',
     ]);
 
     rerender(
       <EventLogDisplay events={events} actorLookup={{ 'unit-a': 'Bravo' }} />,
     );
     expect(shownRows()).toEqual([
-      'T1 | unit-b | Heat +1 (total: 1)',
-      'T1 | Bravo | Unit moved (walk, 3 MP)',
+      'T1 | unit-b | Heat +1 from moving (total: 1)',
+      'T1 | Bravo | Walked (3 MP)',
     ]);
 
     rerender(<EventLogDisplay events={events} actorLookup={both} />);
     expect(shownRows()).toEqual([
-      'T1 | Charlie | Heat +1 (total: 1)',
-      'T1 | Bravo | Unit moved (walk, 3 MP)',
+      'T1 | Charlie | Heat +1 from moving (total: 1)',
+      'T1 | Bravo | Walked (3 MP)',
     ]);
   });
 
@@ -127,8 +127,8 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
       />,
     );
     expect(shownRows()).toEqual([
-      'T1 | Charlie | Heat +1 (total: 1)',
-      'T2 | Bravo | Unit moved (walk, 5 MP)',
+      'T1 | Charlie | Heat +1 from moving (total: 1)',
+      'T2 | Bravo | Walked (5 MP)',
     ]);
   });
 
@@ -137,7 +137,7 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
       <EventLogDisplay events={[moved(1, 3), heat(2, 1)]} actorLookup={both} />,
     );
     rerender(<EventLogDisplay events={[moved(1, 2)]} actorLookup={both} />);
-    expect(shownRows()).toEqual(['T1 | Bravo | Unit moved (walk, 2 MP)']);
+    expect(shownRows()).toEqual(['T1 | Bravo | Walked (2 MP)']);
   });
 
   it('applies a filter change', () => {
@@ -152,7 +152,7 @@ describe('EventLogDisplay rows redraw when what they show changes (perf P2)', ()
         actorLookup={both}
       />,
     );
-    expect(shownRows()).toEqual(['T1 | Bravo | Unit moved (walk, 3 MP)']);
+    expect(shownRows()).toEqual(['T1 | Bravo | Walked (3 MP)']);
   });
 });
 

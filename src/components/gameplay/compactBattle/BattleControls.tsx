@@ -273,7 +273,6 @@ export function BattleControls({
           ) : (
             <div data-map-fit-inset className={styles.advance}>
               <PhaseAdvanceControl
-                inlineConfirmation
                 key={`${state.turn}-${turnStage(state)}`}
                 control={panel ? { ...advance, hotkey: undefined } : advance}
               />

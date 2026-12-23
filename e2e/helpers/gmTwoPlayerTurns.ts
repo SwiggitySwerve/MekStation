@@ -124,18 +124,7 @@ export async function advancePhase(...pages: readonly Page[]): Promise<Page> {
     .toBe(true);
   const activePage = pages[activeIndex];
   if (!activePage) throw new Error('No player can advance the phase');
-  const control = battleAdvance(activePage);
-  await control.click();
-  // A lock that asks for inline confirmation sends nothing until the
-  // same control, now labelled "Confirm …", is clicked once more.
-  // One DOM read: a lock that committed may already have unmounted.
-  const confirming = await control.evaluateAll(
-    (nodes) => nodes.length === 1 && nodes[0]!.hasAttribute('data-confirming'),
-  );
-  if (confirming) {
-    await expect(control).toHaveAccessibleName(/^Confirm /);
-    await control.click();
-  }
+  await battleAdvance(activePage).click();
   return activePage;
 }
 

@@ -459,7 +459,7 @@ test.describe('Game Replay Page', () => {
       new RegExp(`/gameplay/games/${matchId}/replay$`),
     );
     await expect(page.getByTestId('replay-loaded-source')).toContainText(
-      'loaded from match log',
+      'Loaded from match log',
     );
     await expect(page.getByTestId('jsonl-loader-status')).toContainText(
       `match-log:${matchId}`,
@@ -1372,11 +1372,9 @@ test.describe('Replay Responsive Layout', () => {
     await detailsToggle.click();
     await expect(details).toBeVisible();
     await expect(details).toBeInViewport();
-    await expect(details.getByText('unitId:', { exact: true })).toBeInViewport({
-      ratio: 1,
-    });
-    await expect(details.getByText('(0, 0)', { exact: true })).toBeVisible();
-    await expect(details.getByText('(1, 0)', { exact: true })).toBeVisible();
+    await expect(
+      details.getByText('From 0,0 to 1,0', { exact: true }),
+    ).toBeInViewport({ ratio: 1 });
     await page.screenshot({
       path: testInfo.outputPath('replay-compact-740x360-details.png'),
       fullPage: false,
@@ -1401,16 +1399,16 @@ test.describe('Replay Responsive Layout', () => {
       animations: 'disabled',
     });
 
-    // Pick the All Events tab in the open dialog, then rotate to wide.
+    // Pick the Battle Log tab in the open dialog, then rotate to wide.
     await detailsToggle.click();
     await expect(details).toBeVisible();
-    const dialogAllTab = details.getByRole('button', {
-      name: 'All Events',
+    const dialogLogTab = details.getByRole('button', {
+      name: 'Battle Log',
       exact: true,
     });
-    await expectReachable(page, dialogAllTab, 'details All Events tab');
-    await dialogAllTab.click();
-    await expect(dialogAllTab).toHaveAttribute('aria-pressed', 'true');
+    await expectReachable(page, dialogLogTab, 'details Battle Log tab');
+    await dialogLogTab.click();
+    await expect(dialogLogTab).toHaveAttribute('aria-pressed', 'true');
     await expect(dialogCurrentTab).toHaveAttribute('aria-pressed', 'false');
     await expectSequence(page, 2);
     const scrubberValue = await page
@@ -1437,15 +1435,15 @@ test.describe('Replay Responsive Layout', () => {
       name: 'Current Event',
       exact: true,
     });
-    const inlineAllTab = page.getByRole('button', {
-      name: 'All Events',
+    const inlineLogTab = page.getByRole('button', {
+      name: 'Battle Log',
       exact: true,
     });
     await expect(inlineCurrentTab).toHaveCount(1);
-    await expect(inlineAllTab).toHaveCount(1);
+    await expect(inlineLogTab).toHaveCount(1);
     await expectReachable(page, inlineCurrentTab, 'inline Current Event tab');
-    await expectReachable(page, inlineAllTab, 'inline All Events tab');
-    await expect(inlineAllTab).toHaveAttribute('aria-pressed', 'true');
+    await expectReachable(page, inlineLogTab, 'inline Battle Log tab');
+    await expect(inlineLogTab).toHaveAttribute('aria-pressed', 'true');
     await expect(inlineCurrentTab).toHaveAttribute('aria-pressed', 'false');
     await page.screenshot({
       path: testInfo.outputPath('replay-desktop-1440x900-rotated.png'),
@@ -1453,10 +1451,10 @@ test.describe('Replay Responsive Layout', () => {
       animations: 'disabled',
     });
     // The selected row follows the playhead after keyboard and transport seeks.
-    const opening = page.getByRole('button', { name: /game created/i });
-    const movement = page.getByRole('button', { name: /movement declared/i });
-    const heat = page.getByRole('button', { name: /heat generated/i });
-    await inlineAllTab.focus();
+    const opening = page.getByRole('button', { name: /forces deployed/i });
+    const movement = page.getByRole('button', { name: /walked 1 MP/i });
+    const heat = page.getByRole('button', { name: /heat \+3/i });
+    await inlineLogTab.focus();
     await page.keyboard.press('Tab');
     await expect(opening).toBeFocused();
     await page.keyboard.press('Space');

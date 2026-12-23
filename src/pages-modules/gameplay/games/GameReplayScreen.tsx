@@ -15,7 +15,6 @@ import type {
   ReplayProjection,
   ReplayViewTab,
 } from '@/components/audit/replay/GameReplayPage.sections';
-import type { IBaseEvent } from '@/types/events';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { useReplayKeyboardShortcuts } from '@/components/audit/replay';
@@ -31,15 +30,15 @@ import {
   ReplayLoading,
 } from '@/components/audit/replay/GameReplayPage.states';
 import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
-import { replayShotDescription } from '@/components/audit/replay/replayShotDescription';
+import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
 import {
   PLAYBACK_SPEEDS,
   useHexMapStateFromEvents,
   useReplayMovementAnimations,
+  useSharedReplayPlayer,
 } from '@/hooks/replay';
 import { BREAKPOINTS, useMediaQuery } from '@/utils/responsive';
 
-import { useGameReplayProjection } from './useGameReplayProjection';
 import { useGameReplaySource } from './useGameReplaySource';
 
 const EMPTY_EVENTS: readonly IGameEvent[] = [];
@@ -106,16 +105,17 @@ export function GameReplayScreen({
   const directEvents = recording?.events ?? EMPTY_EVENTS;
   const replaySourceLabel =
     recording?.source === 'upload'
-      ? 'loaded from file'
+      ? 'Loaded from file'
       : recording?.source === 'demo'
         ? recording.name
         : recording?.source === 'match'
-          ? 'loaded from match log'
+          ? 'Loaded from match log'
           : null;
-  const { replay, activeEvents } = useGameReplayProjection(
+  const replay = useSharedReplayPlayer({
     gameId,
-    directEvents,
-  );
+    events: directEvents,
+    baseInterval: 1000,
+  });
   const hexMapState = useHexMapStateFromEvents(
     directEvents,
     replay.currentSequence,
@@ -123,15 +123,7 @@ export function GameReplayScreen({
   useReplayMovementAnimations(directEvents, replay.currentSequence, {
     mapId: 'replay',
   });
-  const currentDescription = useMemo(
-    () =>
-      replayShotDescription(
-        directEvents,
-        replay.currentIndex,
-        hexMapState.tokens,
-      ),
-    [directEvents, replay.currentIndex, hexMapState.tokens],
-  );
+  const currentLine = useReplayCurrentLine(directEvents, replay.currentIndex);
   const uploadSummary = useReplaySummary(directEvents);
   const battleRules = useReplayBattleRules(recording?.events ?? null);
   useReplayKeyboardBindings({
@@ -144,14 +136,7 @@ export function GameReplayScreen({
     setDetailsOpen(true);
   };
 
-  const { stop, jumpToEvent } = replay;
-  const handleEventClick = useCallback(
-    (event: IBaseEvent) => {
-      jumpToEvent(event.id);
-    },
-    [jumpToEvent],
-  );
-
+  const { stop } = replay;
   const handleEventsLoaded = useCallback(
     (events: readonly IGameEvent[], filename: string) => {
       stop();
@@ -179,7 +164,13 @@ export function GameReplayScreen({
       detailsOpen={detailsOpen}
     />
   );
-  const footer = <ReplayFooter replay={replay} events={directEvents} />;
+  const footer = (
+    <ReplayFooter
+      replay={replay}
+      events={directEvents}
+      currentLine={compact ? currentLine : undefined}
+    />
+  );
 
   return (
     <>
@@ -205,15 +196,14 @@ export function GameReplayScreen({
             onCloseDetails={() => setDetailsOpen(false)}
             battleRules={battleRules}
             activeTab={activeTab}
-            activeEvents={activeEvents}
-            currentDescription={currentDescription}
+            events={directEvents}
+            currentLine={currentLine}
             source={recording?.source ?? null}
             replay={replay}
             uploadSummary={uploadSummary}
             uploadedFilename={recording?.name ?? null}
             onClearUpload={handleClearActiveReplay}
             onEventsLoaded={handleEventsLoaded}
-            onEventClick={handleEventClick}
             onTabChange={setActiveTab}
           />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -239,6 +229,7 @@ export function GameReplayScreen({
                   )
                 }
                 replay={replay}
+                currentLine={currentLine}
                 events={directEvents}
               />
             </div>

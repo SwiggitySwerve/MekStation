@@ -22,7 +22,7 @@ interface EventRowProps {
   readonly onRowFocus?: (eventId: string, unitId?: string) => void;
 }
 
-const EVENT_ICON_NAMES: Readonly<
+export const EVENT_ICON_NAMES: Readonly<
   Record<IFormattedEventWithGrouping['icon'], AppIconName>
 > = {
   movement: 'arrow-right',
