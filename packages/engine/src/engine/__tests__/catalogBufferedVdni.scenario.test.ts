@@ -1,7 +1,7 @@
 /**
  * Buffered VDNI in a player's battle and in the simulator: a hit that scores a
- * critical slot hit wounds the pilot on 8+, once for the hit (MegaMek
- * 48fcb2f64 TWGameManager.java:20830-20855, which rolls for each slot).
+ * critical slot hit wounds the pilot on 8+, one roll for each slot (MegaMek
+ * 48fcb2f64 TWGameManager.java:20830-20855).
  */
 import type { IGameEvent, IGameUnit, IPilotHitPayload } from '@/types/gameplay';
 
@@ -145,14 +145,14 @@ describe.each([
     ]);
   });
 
-  it('rolls once when two slots are hit', () => {
-    // Critical roll of 10, two slots, then one feedback roll.
+  it('rolls for each of two slots hit', () => {
+    // Critical roll of 10, two slots, then two feedback rolls.
     const { events } = fire(
       bareChest(),
       ['bvdni'],
       shot(CHEST, [5, 5, 1, 1, 1, 2, ...WOUND, ...WOUND]),
     );
-    expect(pilotHits(events)).toHaveLength(1);
+    expect(pilotHits(events)).toHaveLength(2);
   });
 
   it('rolls nothing without a critical', () => {
@@ -215,7 +215,7 @@ describe.each([
 describe('buffered VDNI and two critical checks from one hit', () => {
   // The simulator rolls the structure critical and its feedback before the
   // check through armor.
-  it('rolls once in the simulator', () => {
+  it('rolls for each in the simulator', () => {
     const { events } = simulated(
       bareChest(),
       ['bvdni'],
@@ -227,8 +227,7 @@ describe('buffered VDNI and two critical checks from one hit', () => {
         ...WOUND,
       ],
     );
-    expect(pilotHits(events)).toEqual([
-      expect.objectContaining({ totalWounds: 1 }),
-    ]);
+    expect(pilotHits(events)).toHaveLength(2);
+    expect(pilotHits(events).at(-1)).toMatchObject({ totalWounds: 2 });
   });
 });

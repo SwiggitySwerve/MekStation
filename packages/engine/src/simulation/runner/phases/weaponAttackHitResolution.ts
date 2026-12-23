@@ -258,7 +258,7 @@ export function resolveWeaponHit(options: {
     damageResult.componentDamage ?? targetComponentDamage;
   const criticalEventsAfterDamage = [...(damageResult.criticalEvents ?? [])];
   let damageStateAfterCriticals = damageResult.state;
-  let neuralFeedbackPilotDamage = damageResult.neuralFeedbackPilotDamage;
+  let { neuralFeedbackPilotDamage = [] } = damageResult;
 
   const tacLocation = checkTACTrigger(hitLocationResult.roll.total, firingArc);
   const [firstHit] = damageResult.result.locationDamages;
@@ -292,18 +292,18 @@ export function resolveWeaponHit(options: {
         edgePointsRemaining: tacResult.edgePointsRemaining,
       };
     }
-    // One buffered VDNI roll a hit: `resolveDamage` made it if a critical of
-    // its own hit a slot.
-    if (damageResult.result.criticalHits.length === 0) {
-      const feedback = resolveNeuralFeedback({
-        state: damageStateAfterCriticals,
-        locationDamages: [],
-        criticalEvents: tacResult.events,
-        roller: d6Roller,
-      });
-      damageStateAfterCriticals = feedback.state;
-      neuralFeedbackPilotDamage ??= feedback.vdni;
-    }
+    // `resolveDamage` rolled for the slots its own criticals hit.
+    const feedback = resolveNeuralFeedback({
+      state: damageStateAfterCriticals,
+      locationDamages: [],
+      criticalEvents: tacResult.events,
+      roller: d6Roller,
+    });
+    damageStateAfterCriticals = feedback.state;
+    neuralFeedbackPilotDamage = [
+      ...neuralFeedbackPilotDamage,
+      ...feedback.vdni,
+    ];
   }
 
   const damageResultForCriticals = {

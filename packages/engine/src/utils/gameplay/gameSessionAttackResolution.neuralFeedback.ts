@@ -26,7 +26,7 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
 }): Log {
   let session = input.session;
   for (const feedback of [
-    input.damageResult.neuralFeedbackPilotDamage,
+    ...(input.damageResult.neuralFeedbackPilotDamage ?? []),
     input.damageResult.eiFeedbackPilotDamage,
   ]) {
     if (!feedback) continue;
@@ -61,7 +61,7 @@ export function appendNeuralFeedbackEvents<Log extends ICombatLog>(input: {
 
 /**
  * The damage result of a hit whose criticals were rolled after its damage, with
- * the wound a buffered VDNI passes on for them. `before` is the unit as the hit
+ * the wounds a buffered VDNI passes on for them. `before` is the unit as the hit
  * found it, `now` the unit after the criticals and what they set off.
  */
 export function withBufferedFeedback(input: {
@@ -89,7 +89,7 @@ export function withBufferedFeedback(input: {
     criticalEvents: input.criticalEvents,
     roller: input.roller,
   });
-  return feedback.vdni
+  return feedback.vdni.length
     ? { ...damageResult, neuralFeedbackPilotDamage: feedback.vdni }
     : damageResult;
 }

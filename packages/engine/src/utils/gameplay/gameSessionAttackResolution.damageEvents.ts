@@ -191,7 +191,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
 /**
  * Roll and record the criticals of one hit: one set for each location whose
  * structure was damaged, and one through armor on a location roll of 2. The
- * returned damage result carries the wound a buffered VDNI passes on for them.
+ * returned damage result carries the wounds a buffered VDNI passes on for them.
  */
 export function emitDamageCriticalEvents(input: {
   readonly session: IGameSession;
