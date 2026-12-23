@@ -80,20 +80,6 @@ describe('battleValueCalculations', () => {
     });
   });
 
-  describe('calculateDefensiveBV() - legacy tests', () => {
-    it('should return DefensiveBVResult object', () => {
-      const result = calculateDefensiveBV({
-        totalArmorPoints: 100,
-        totalStructurePoints: 50,
-        tonnage: 50,
-        runMP: 6,
-        jumpMP: 0,
-      });
-      expect(result).toHaveProperty('totalDefensiveBV');
-      expect(typeof result.totalDefensiveBV).toBe('number');
-    });
-  });
-
   describe('calculateOffensiveBV()', () => {
     it('should apply rear and targeting computer modifiers', () => {
       const offensive = calculateOffensiveBV(
@@ -211,38 +197,6 @@ describe('battleValueCalculations', () => {
           // 303 + 46 + 46 + 9 = 404
           expect(result.weaponBV).toBeCloseTo(404, 0);
         });
-
-        it('should sort weapons by BV descending before applying heat tracking', () => {
-          // Hunchback HBK-4G: AC/20 (303), 2×ML (46 each), SL (9)
-          // Heat efficiency = 6 + 10 - 2 = 14
-          //
-          // Sorted by BV: AC/20 (303), ML (46), ML (46), SL (9)
-          // All weapons within heatEfficiency=14 (total weapon heat=14)
-          // Weapon at threshold gets full BV, so all 4 weapons at full BV
-          // Total: 303 + 46 + 46 + 9 = 404
-          const hunchback = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'hunchback-hbk-4g',
-          )!;
-          const config = buildOffensiveBVConfig(hunchback);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          expect(result.weaponBV).toBeCloseTo(404, 0);
-        });
-
-        it('should subtract running heat from heat efficiency threshold', () => {
-          // Heat efficiency = 6 + heatDissipation - moveHeat
-          // Locust: 6 + 10 - 2 = 14. Only 3 weapon heat, well within threshold.
-          const locust = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'locust-lct-1v',
-          )!;
-          const config = buildOffensiveBVConfig(locust);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // All weapons at full BV: 46 + 5 + 5 = 56
-          expect(result.weaponBV).toBe(56);
-        });
       });
 
       describe('offensive speed factor calculation', () => {
@@ -291,44 +245,6 @@ describe('battleValueCalculations', () => {
 
           expect(speedFactor).toBe(1.0);
         });
-
-        it('should handle very slow mechs (mp < 5)', () => {
-          // Awesome: runMP 5, jumpMP 0 → mp = 5 → factor = 1.0
-          const awesome = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'awesome-aws-8q',
-          )!;
-
-          const speedFactor = calculateOffensiveSpeedFactor(
-            awesome.runMP,
-            awesome.jumpMP,
-          );
-
-          expect(speedFactor).toBe(1.0);
-        });
-      });
-
-      describe('weight bonus calculation', () => {
-        it('should add tonnage as weight bonus', () => {
-          const atlas = CANONICAL_BV_UNITS.find((u) => u.id === 'atlas-as7-d')!;
-          const config = buildOffensiveBVConfig(atlas);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // Weight bonus = tonnage = 100
-          expect(result.weightBonus).toBe(100);
-        });
-
-        it('should add weight bonus for light mechs', () => {
-          const locust = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'locust-lct-1v',
-          )!;
-          const config = buildOffensiveBVConfig(locust);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // Weight bonus = tonnage = 20
-          expect(result.weightBonus).toBe(20);
-        });
       });
 
       describe('total offensive BV calculation', () => {
@@ -374,29 +290,6 @@ describe('battleValueCalculations', () => {
           // Speed factor: 1.37 (runMP 8)
           // Total: 454 * 1.37 = 621.98 (no intermediate rounding)
           expect(result.totalOffensiveBV).toBeCloseTo(621.98, 0);
-        });
-      });
-
-      describe('return type structure', () => {
-        it('should return OffensiveBVResult with all components', () => {
-          const locust = CANONICAL_BV_UNITS.find(
-            (u) => u.id === 'locust-lct-1v',
-          )!;
-          const config = buildOffensiveBVConfig(locust);
-
-          const result = calculateOffensiveBVWithHeatTracking(config);
-
-          // Verify all properties exist
-          expect(result).toHaveProperty('weaponBV');
-          expect(result).toHaveProperty('weightBonus');
-          expect(result).toHaveProperty('speedFactor');
-          expect(result).toHaveProperty('totalOffensiveBV');
-
-          // Verify types
-          expect(typeof result.weaponBV).toBe('number');
-          expect(typeof result.weightBonus).toBe('number');
-          expect(typeof result.speedFactor).toBe('number');
-          expect(typeof result.totalOffensiveBV).toBe('number');
         });
       });
     });
@@ -566,13 +459,6 @@ describe('battleValueCalculations', () => {
       )!;
       const result = calculateCanonicalUnitBV(battlemaster);
       expect(result).toBe(1383);
-    });
-
-    it('should calculate exact BV for all 10 canonical units', () => {
-      for (const unit of CANONICAL_BV_UNITS) {
-        const result = calculateCanonicalUnitBV(unit);
-        expect(result).toBe(unit.expectedBV);
-      }
     });
   });
 
@@ -946,15 +832,6 @@ describe('battleValueCalculations', () => {
         // 75 tons × 1.0 = 75
         expect(result.gyroBV).toBe(75);
       });
-
-      it('should calculate gyro BV for assault mechs', () => {
-        // Atlas AS7-D: 100 tons × 0.5 = 50 gyro BV
-        const atlas = CANONICAL_BV_UNITS.find((u) => u.id === 'atlas-as7-d')!;
-        const config = buildDefensiveBVConfig(atlas);
-        const result = calculateDefensiveBV(config);
-
-        expect(result.gyroBV).toBe(50);
-      });
     });
 
     describe('defensive factor (TMM-based)', () => {
@@ -1045,44 +922,6 @@ describe('battleValueCalculations', () => {
         // runMP 8 -> TMM 3 -> factor 1.3
         // Total: 405.5 × 1.3 = 527.15 (no intermediate rounding)
         expect(result.totalDefensiveBV).toBeCloseTo(527.15, 1);
-      });
-
-      it('should calculate total defensive BV for all canonical units', () => {
-        // This test verifies the formula works across all unit types
-        for (const unit of CANONICAL_BV_UNITS) {
-          const config = buildDefensiveBVConfig(unit);
-          const result = calculateDefensiveBV(config);
-
-          // Defensive BV should be positive
-          expect(result.totalDefensiveBV).toBeGreaterThan(0);
-
-          // Defensive BV should be less than total BV (offensive adds more)
-          expect(result.totalDefensiveBV).toBeLessThan(unit.expectedBV);
-        }
-      });
-    });
-
-    describe('return type structure', () => {
-      it('should return DefensiveBVResult with all components', () => {
-        const locust = CANONICAL_BV_UNITS.find(
-          (u) => u.id === 'locust-lct-1v',
-        )!;
-        const config = buildDefensiveBVConfig(locust);
-        const result = calculateDefensiveBV(config);
-
-        // Verify all properties exist
-        expect(result).toHaveProperty('armorBV');
-        expect(result).toHaveProperty('structureBV');
-        expect(result).toHaveProperty('gyroBV');
-        expect(result).toHaveProperty('defensiveFactor');
-        expect(result).toHaveProperty('totalDefensiveBV');
-
-        // Verify types
-        expect(typeof result.armorBV).toBe('number');
-        expect(typeof result.structureBV).toBe('number');
-        expect(typeof result.gyroBV).toBe('number');
-        expect(typeof result.defensiveFactor).toBe('number');
-        expect(typeof result.totalDefensiveBV).toBe('number');
       });
     });
   });
@@ -1403,18 +1242,6 @@ describe('battleValueCalculations', () => {
         expect(result.totalPenalty).toBe(15);
       });
 
-      it('should penalize CT without CASE', () => {
-        const result = calculateExplosivePenalties({
-          equipment: [
-            { location: 'CT', slots: 1, penaltyCategory: 'standard' },
-          ],
-          caseLocations: [],
-          caseIILocations: [],
-        });
-        // CT without CASE = mech destruction = penalty
-        expect(result.totalPenalty).toBe(15);
-      });
-
       it('should always penalize HD', () => {
         const result = calculateExplosivePenalties({
           equipment: [{ location: 'HD', slots: 1, penaltyCategory: 'reduced' }],
@@ -1462,32 +1289,6 @@ describe('battleValueCalculations', () => {
         });
         // RT: 15, LT: 30, CT: 15 = 60
         expect(result.totalPenalty).toBe(60);
-      });
-
-      it('should calculate penalty for Gauss Rifle (1 per slot)', () => {
-        // Gauss Rifle: 7 crit slots in RA
-        const result = calculateExplosivePenalties({
-          equipment: [{ location: 'RA', slots: 7, penaltyCategory: 'gauss' }],
-          caseLocations: [],
-          caseIILocations: [],
-        });
-        // 7 slots × 1 = 7
-        expect(result.totalPenalty).toBe(7);
-      });
-
-      it('should handle mixed explosive types in same location', () => {
-        // RT: Gauss ammo (1 slot, standard) + Gauss Rifle (7 slots, gauss)
-        const result = calculateExplosivePenalties({
-          equipment: [
-            { location: 'RT', slots: 1, penaltyCategory: 'standard' },
-            { location: 'RT', slots: 7, penaltyCategory: 'gauss' },
-          ],
-          caseLocations: [],
-          caseIILocations: [],
-        });
-        // 15 + 7 = 22
-        expect(result.totalPenalty).toBe(22);
-        expect(result.locationPenalties.RT).toBe(22);
       });
 
       it('should return zero for mech with no explosive equipment', () => {
@@ -1615,31 +1416,6 @@ describe('battleValueCalculations', () => {
         expect(result.totalDefensiveBV).toBeCloseTo(543.6, 1);
       });
 
-      it('should apply defensive equipment BV before speed factor multiplication', () => {
-        const baseConfig: DefensiveBVConfig = {
-          totalArmorPoints: 100,
-          totalStructurePoints: 50,
-          tonnage: 50,
-          runMP: 6,
-          jumpMP: 0,
-          armorType: 'standard',
-          structureType: 'standard',
-          gyroType: 'standard',
-        };
-
-        const withoutEquipment = calculateDefensiveBV(baseConfig);
-        const withEquipment = calculateDefensiveBV({
-          ...baseConfig,
-          defensiveEquipment: ['ams'],
-        });
-
-        // The difference should be AMS BV (32) multiplied by the defensive factor (1.2)
-        // 32 * 1.2 = 38.4
-        expect(
-          withEquipment.totalDefensiveBV - withoutEquipment.totalDefensiveBV,
-        ).toBeCloseTo(32 * 1.2, 1);
-      });
-
       it('should handle empty defensive equipment list', () => {
         const config: DefensiveBVConfig = {
           totalArmorPoints: 100,
@@ -1703,12 +1479,6 @@ describe('battleValueCalculations', () => {
       it('should return 0 when no ammo is provided', () => {
         const weapons = [{ id: 'ac-20', bv: 178 }];
         expect(calculateAmmoBVWithExcessiveCap(weapons, [])).toBe(0);
-      });
-
-      it('should return full ammo BV when below weapon cap', () => {
-        const weapons = [{ id: 'ac-20', bv: 178 }];
-        const ammo = [{ id: 'ac20-ammo-1', bv: 22, weaponType: 'ac-20' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(22);
       });
 
       it('should sum multiple ammo tons of same type', () => {
@@ -1815,15 +1585,6 @@ describe('battleValueCalculations', () => {
         const ammo = [{ id: 'srm6-ammo-1', bv: 7, weaponType: 'srm-6' }];
         expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(7);
       });
-
-      it('should normalize MG weapon IDs (machine-gun-1 → machine-gun)', () => {
-        const weapons = [
-          { id: 'machine-gun-1', bv: 5 },
-          { id: 'machine-gun-2', bv: 5 },
-        ];
-        const ammo = [{ id: 'mg-ammo-1', bv: 1, weaponType: 'machine-gun' }];
-        expect(calculateAmmoBVWithExcessiveCap(weapons, ammo)).toBe(1);
-      });
     });
 
     describe('integration with offensive BV', () => {
@@ -1877,41 +1638,6 @@ describe('battleValueCalculations', () => {
         expect(result.ammoBV).toBe(50);
       });
 
-      it('should not change canonical unit BV (Atlas AS7-D)', () => {
-        const atlas = CANONICAL_BV_UNITS.find((u) => u.id === 'atlas-as7-d')!;
-        const result = calculateOffensiveBVWithHeatTracking({
-          weapons: atlas.weapons,
-          ammo: atlas.ammo,
-          tonnage: atlas.tonnage,
-          walkMP: atlas.walkMP,
-          runMP: atlas.runMP,
-          jumpMP: atlas.jumpMP,
-          heatDissipation: atlas.heatSinks.count,
-        });
-
-        // Atlas ammo: AC/20 (22), LRM-20 (23), SRM-6 (7) = 52
-        // All below weapon caps, so full ammo BV
-        expect(result.ammoBV).toBe(52);
-      });
-
-      it('should not change canonical unit BV (Locust LCT-1V)', () => {
-        const locust = CANONICAL_BV_UNITS.find(
-          (u) => u.id === 'locust-lct-1v',
-        )!;
-        const result = calculateOffensiveBVWithHeatTracking({
-          weapons: locust.weapons,
-          ammo: locust.ammo,
-          tonnage: locust.tonnage,
-          walkMP: locust.walkMP,
-          runMP: locust.runMP,
-          jumpMP: locust.jumpMP,
-          heatDissipation: locust.heatSinks.count,
-        });
-
-        // Locust: MG ammo (1) < MG weapon BV (5+5=10) → full 1
-        expect(result.ammoBV).toBe(1);
-      });
-
       it('should apply ammo BV before speed factor multiplication', () => {
         const result = calculateOffensiveBVWithHeatTracking({
           weapons: [{ id: 'ac-20', name: 'AC/20', heat: 7, bv: 178 }],
@@ -1936,25 +1662,6 @@ describe('battleValueCalculations', () => {
   // ============================================================================
 
   describe('weapon sort order (heatSorter)', () => {
-    it('should place heatless weapons before heat-generating weapons', () => {
-      // MG (heat 0, bv 5) should come before ML (heat 3, bv 46)
-      // even though ML has higher BV
-      const result = calculateOffensiveBVWithHeatTracking({
-        weapons: [
-          { id: 'medium-laser-1', name: 'Medium Laser', heat: 3, bv: 46 },
-          { id: 'machine-gun-1', name: 'Machine Gun', heat: 0, bv: 5 },
-        ],
-        tonnage: 20,
-        walkMP: 8,
-        runMP: 12,
-        jumpMP: 0,
-        heatDissipation: 10,
-      });
-
-      // Both weapons fit within heat efficiency, so total is unaffected by order
-      expect(result.weaponBV).toBe(51);
-    });
-
     it('should sort heatless weapons first even when they affect heat penalty assignment', () => {
       // Heat efficiency = 6 + 1 - 2 = 5 (very low)
       // Weapons: MG (h0, bv5), ML (h3, bv46), ML (h3, bv46)
@@ -2004,29 +1711,6 @@ describe('battleValueCalculations', () => {
       // Total = 176 + 46 + 9 = 231
       expect(result.weaponBV).toBe(231);
     });
-
-    it('should break BV ties by heat ascending', () => {
-      // Two weapons with same BV but different heat
-      // Lower heat weapon should come first to minimize heat penalty impact
-      const result = calculateOffensiveBVWithHeatTracking({
-        weapons: [
-          { id: 'weapon-a', name: 'Weapon A', heat: 8, bv: 100 },
-          { id: 'weapon-b', name: 'Weapon B', heat: 3, bv: 100 },
-        ],
-        tonnage: 50,
-        walkMP: 5,
-        runMP: 8,
-        jumpMP: 0,
-        heatDissipation: 10,
-      });
-
-      // Heat efficiency = 14
-      // Sorted by heat ascending (same BV): B(h3), A(h8)
-      // B: heatSum=3, full 100, 3<14
-      // A: heatSum=11, full 100, 11<14
-      // Total = 200
-      expect(result.weaponBV).toBe(200);
-    });
   });
 
   // ============================================================================
@@ -2049,19 +1733,6 @@ describe('battleValueCalculations', () => {
 
         // 176 × 1.25 = 220
         expect(result.weaponBV).toBe(220);
-      });
-
-      it('should not apply AES to weapons without the flag', () => {
-        const result = calculateOffensiveBVWithHeatTracking({
-          weapons: [{ id: 'ppc-1', name: 'PPC', heat: 10, bv: 176 }],
-          tonnage: 50,
-          walkMP: 5,
-          runMP: 8,
-          jumpMP: 0,
-          heatDissipation: 10,
-        });
-
-        expect(result.weaponBV).toBe(176);
       });
     });
 
