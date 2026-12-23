@@ -1,4 +1,6 @@
 import type {
+  CombatLocation,
+  ICriticalHitResolvedPayload,
   IEnvironmentalConditions,
   IGameEvent,
   IGameState,
@@ -7,6 +9,8 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { GameEventType } from '@/types/gameplay';
+import { normalizeLocation } from '@/utils/gameplay/criticalHitResolution/manifest';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
@@ -61,7 +65,7 @@ export function applyRunnerCombatLog(
     : { ...state };
   const written = write(runnerCombatLog(before, context));
   events.push(...written);
-  const after = written.reduce(applyEvent, before);
+  const after = written.map(onTorsoSlots).reduce(applyEvent, before);
 
   const nextManifest = after.units[unitId].criticalSlotManifest;
   if (nextManifest) manifestsByUnit?.set(unitId, nextManifest);
@@ -72,11 +76,22 @@ export function applyRunnerCombatLog(
 }
 
 /**
+ * A rear hit's critical is in the torso's slots (MegaMek 48fcb2f64 marks rear
+ * on the HitData, HitData.java:64). Fold it there; the logged event stays.
+ */
+function onTorsoSlots(event: IGameEvent): IGameEvent {
+  if (event.type !== GameEventType.CriticalHitResolved) return event;
+  const payload = event.payload as ICriticalHitResolvedPayload;
+  const location = normalizeLocation(payload.location as CombatLocation);
+  return { ...event, payload: { ...payload, location } };
+}
+
+/**
  * The runner's log and state in the shape the shared fall owner appends to.
  * The runner keeps the two in step itself, so the state is stamped as the
- * outcome of this copy of the log. The copy is dropped with the fall.
+ * outcome of this copy of the log. The copy is dropped with the rule.
  */
-function runnerCombatLog(
+export function runnerCombatLog(
   state: IGameState,
   context: IRunnerFallContext,
 ): ICombatLog {

@@ -251,6 +251,7 @@ export class ScenarioGeneratorService {
         difficultyMultiplier: effectiveDifficulty,
         faction: config.faction,
         era: config.era,
+        year: config.year,
         unitTypeMix: {
           [UnitTypeCategory.BattleMech]: 100,
         },
@@ -306,7 +307,11 @@ export class ScenarioGeneratorService {
       (m) =>
         scenarioModifiers.includes(m) &&
         biomeModifiers.includes(m) &&
-        (config.allowNegativeModifiers || m.effect !== ModifierEffect.Negative),
+        (config.allowNegativeModifiers ||
+          m.effect !== ModifierEffect.Negative) &&
+        !Object.keys(m.implementation.conditions ?? {}).some(
+          (field) => field in (config.conditions ?? {}),
+        ),
     );
 
     if (applicable.length === 0) {

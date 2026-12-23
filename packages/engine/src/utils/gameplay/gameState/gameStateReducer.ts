@@ -223,7 +223,7 @@ export function checkVictoryConditions(
   }
 
   if (hasReachedTurnLimit(state, config.turnLimit, 'after')) {
-    return resolveTurnLimitWinner();
+    return resolveTurnLimitWinner(state);
   }
 
   return null;

@@ -1,10 +1,14 @@
 import type { GameEngine } from '@/engine/GameEngine';
 
-import { getModifierConditions } from '@/constants/scenario/modifiers';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
-import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
+import {
+  createGridFromGeneratedMap,
+  createMinimalGrid,
+} from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import {
+  quickGameConditions,
+  quickGameMinefields,
   quickGameOpponentForce,
   quickGameScenarioRequest,
 } from '@/lib/quick-game/quickGameOpponent';
@@ -44,13 +48,18 @@ function createEngineForQuickGame(
     ? createGridFromGeneratedMap(mapRadius, game.scenario.generatedMap)
     : undefined;
 
+  const seed = seedOverride ?? Date.now();
   return createLiveBattleEngine({
-    seed: seedOverride ?? Date.now(),
+    seed,
     mapRadius,
     turnLimit: game.scenario?.turnLimit,
     grid,
-    environmentalConditions: getModifierConditions(
-      game.scenario?.modifiers ?? [],
+    environmentalConditions: quickGameConditions(game),
+    optionalRules: game.scenarioConfig.optionalRules,
+    minefields: quickGameMinefields(
+      game,
+      grid ?? createMinimalGrid(mapRadius),
+      seed,
     ),
   });
 }

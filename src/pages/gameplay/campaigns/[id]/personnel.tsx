@@ -23,6 +23,7 @@ import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
 import { PersonnelSidePanel } from '@/components/campaign/personnel/PersonnelSidePanel';
+import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker';
 import { Button, Card, EmptyState, PageLayout } from '@/components/ui';
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
@@ -235,6 +236,7 @@ export default function PersonnelPage(): React.ReactElement {
       {intent === 'assign-pilot' && typeof intentUnitId === 'string' && (
         <UnitPilotPicker unitId={intentUnitId} />
       )}
+      <PrisonersCard campaign={campaign} />
       {pilots.length === 0 ? (
         <EmptyState
           title="No pilots in this campaign roster"

@@ -109,5 +109,7 @@ export interface DayReport {
   readonly battlesNotFought?: readonly string[];
   /** What happened to people that day, one sentence each. */
   readonly personnelNews?: readonly string[];
+  /** One sentence for each contract, standing or prisoner event of the day. */
+  readonly news?: readonly string[];
   readonly campaign: ICampaign;
 }

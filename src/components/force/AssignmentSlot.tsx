@@ -41,6 +41,8 @@ export interface AssignmentSlotProps {
   onSelectUnit?: () => void;
   /** Called when assignment should be cleared */
   onClear?: () => void;
+  /** Called when this slot should become the lead */
+  onMakeLead?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -106,6 +108,7 @@ export function AssignmentSlot({
   onSelectPilot,
   onSelectUnit,
   onClear,
+  onMakeLead,
   className = '',
 }: AssignmentSlotProps): React.ReactElement {
   const hasPilot = !!pilot;
@@ -118,6 +121,11 @@ export function AssignmentSlot({
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
     onClear?.();
+  };
+
+  const handleMakeLead = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onMakeLead?.();
   };
 
   const handleSelectPilot = (e: React.MouseEvent) => {
@@ -248,6 +256,18 @@ export function AssignmentSlot({
             </div>
           </div>
         )}
+
+        {!isEmpty &&
+          assignment.position !== ForcePosition.Lead &&
+          onMakeLead && (
+            <button
+              type="button"
+              onClick={handleMakeLead}
+              className="border-border-theme-subtle hover:border-accent text-text-theme-secondary hover:text-accent mt-2 min-h-11 w-full rounded border px-3 text-sm transition-colors"
+            >
+              Make Lead
+            </button>
+          )}
 
         {/* Notes */}
         {assignment.notes && (

@@ -33,11 +33,14 @@ export function applyPhysicalAttackResolved(
   let units: IGameState['units'] = state.units;
 
   if (payload.hit) {
-    // The new producer records damage on the subsequent location events.
-    // Legacy producers also charged the summary, which their replays retain.
+    // Sequenced battles and the automatic runner record damage on the location
+    // events that go with this summary. Older battles also charged the summary,
+    // which their replays retain.
     units = applyPhysicalHitPayload(
       units,
-      state.sequencedTurns ? { ...payload, damage: 0 } : payload,
+      state.sequencedTurns || state.directResolution
+        ? { ...payload, damage: 0 }
+        : payload,
     );
   }
 

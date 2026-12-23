@@ -47,6 +47,8 @@ import type {
 import type { IMission } from './Mission';
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IMoraleTransition, IUnitPrestige, MoraleState } from './Prestige';
+import type { IPrisoner, IPrisonerRansomOffer } from './Prisoner';
+import type { IUnitMaintenance } from './quality/IUnitQuality';
 import type { IRefitOrder } from './Refit';
 import type { IRepairTicket } from './RepairTicket';
 import type { IRosterUnitProjection } from './RosterUnitProjection';
@@ -252,6 +254,8 @@ export interface SerializedCampaignBody {
   readonly unitConfigurations?: Readonly<Record<string, MechBuildConfig>>;
   /** Per-unit prestige scores (D7). */
   readonly unitPrestige?: readonly IUnitPrestige[];
+  /** How well each unit is kept, by unit id. */
+  readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
   /** Company morale state (D8). */
   readonly moraleState?: MoraleState;
   /** Company morale transition history (D9). */
@@ -260,6 +264,9 @@ export interface SerializedCampaignBody {
   readonly moraleCountedMatchIds?: readonly string[];
   /** Starmap "you are here" pin (`wire-starmap-into-campaign`). */
   readonly currentSystemId?: string;
+  /** Prisoners of war and the ransom offer open on them (`ICampaign`). */
+  readonly prisoners?: readonly IPrisoner[];
+  readonly prisonerRansomOffer?: IPrisonerRansomOffer;
   /**
    * Co-op session metadata (`wire-coop-campaign-route`, Wave 6.1). Absent
    * on single-player campaigns; present on host or guest mirror campaigns

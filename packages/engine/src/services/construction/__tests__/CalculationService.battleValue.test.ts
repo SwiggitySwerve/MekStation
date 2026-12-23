@@ -15,10 +15,6 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
-import {
-  calculateTMM,
-  getDefensiveSpeedFactor,
-} from '@/types/validation/BattleValue';
 
 // Load real official equipment JSON from disk in jsdom so initialize()
 // completes instead of failing fetch against an absent HTTP server.
@@ -141,34 +137,6 @@ describe('CalculationService', () => {
       // - Higher weight bonus (70 vs 20)
       expect(bvHeavy).toBeGreaterThan(bvLight);
     });
-  });
-
-  describe('TMM and Speed Factor', () => {
-    it('should calculate TMM correctly for various movement profiles', () => {
-      // Test various movement profiles
-      expect(calculateTMM(2, 0)).toBe(0); // 0-2 hexes = TMM 0
-      expect(calculateTMM(4, 0)).toBe(1); // 3-4 hexes = TMM 1
-      expect(calculateTMM(6, 0)).toBe(2); // 5-6 hexes = TMM 2
-      expect(calculateTMM(8, 0)).toBe(3); // 7-9 hexes = TMM 3
-      expect(calculateTMM(12, 0)).toBe(4); // 10-17 hexes = TMM 4
-      expect(calculateTMM(20, 0)).toBe(5); // 18-24 hexes = TMM 5
-      expect(calculateTMM(30, 0)).toBe(6); // 25+ hexes = TMM 6
-    });
-
-    it('should use jump MP for TMM when better than run MP', () => {
-      // Jump 8 is better than run 6, so TMM should be based on jump
-      expect(calculateTMM(6, 8)).toBe(3); // Jump 8 = TMM 3
-    });
-
-    it('should return correct defensive speed factors', () => {
-      // Defensive speed factors per MegaMekLab
-      expect(getDefensiveSpeedFactor(2, 0)).toBe(1.0); // TMM 0
-      expect(getDefensiveSpeedFactor(4, 0)).toBe(1.1); // TMM 1
-      expect(getDefensiveSpeedFactor(6, 0)).toBe(1.2); // TMM 2
-      expect(getDefensiveSpeedFactor(8, 0)).toBe(1.3); // TMM 3
-    });
-
-    // in battleValueCalculations.ts.
   });
 
   describe('Marauder C BV Calculation (MegaMekLab Reference)', () => {

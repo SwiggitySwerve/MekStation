@@ -128,6 +128,21 @@ describe('linkHostedEncounter', () => {
     });
   });
 
+  it('sends Force Enemy Retreat to the match and refuses a match without it', () => {
+    const id = newEncounter();
+    getEncounterRepository().updateEncounter(id, {
+      victoryConditions: [{ type: VictoryConditionType.Retreat }],
+    });
+    const { forceRetreat, ...without } = match(id).config;
+    expect(forceRetreat).toBe(true);
+    expect(
+      linkHostedEncounter(db(), identity(id), {
+        active: true,
+        config: without,
+      }),
+    ).toMatchObject({ kind: 'refused' });
+  });
+
   it('refuses a second encounter for the match and a second match for the encounter', () => {
     const first = newEncounter();
     const second = newEncounter();

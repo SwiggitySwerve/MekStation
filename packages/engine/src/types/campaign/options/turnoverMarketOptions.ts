@@ -66,16 +66,17 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   trackFactionStanding: {
     key: 'trackFactionStanding',
     group: OptionGroupId.FactionStanding,
-    label: 'Track Faction Standing',
-    description: 'Whether to track faction standing',
+    label: 'Faction Standing',
+    description:
+      'Contract results raise or lower regard with factions, which changes the pay and terms they offer.',
     type: 'boolean',
     defaultValue: defaults.trackFactionStanding,
   },
   regardChangeMultiplier: {
     key: 'regardChangeMultiplier',
     group: OptionGroupId.FactionStanding,
-    label: 'Regard Change Multiplier',
-    description: 'Multiplier for regard changes (1.0 = normal)',
+    label: 'Standing Change Rate',
+    description: 'How fast regard changes. 1 is normal.',
     type: 'number',
     min: 0,
     max: 10,
@@ -93,8 +94,8 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   unitMarketMethod: {
     key: 'unitMarketMethod',
     group: OptionGroupId.Markets,
-    label: 'Unit Market Method',
-    description: 'Unit market generation method',
+    label: 'Unit Market',
+    description: "'Mechs are offered for sale on the first of each month.",
     type: 'enum',
     enumValues: ['none', 'atb_monthly'],
     defaultValue: defaults.unitMarketMethod,

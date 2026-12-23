@@ -15,7 +15,6 @@ import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 export {
-  rateOfFireHits,
   resolveClusterModeHit,
   resolveSpecialProjectileHit,
 } from './weaponAttackFiringModeProjectiles';

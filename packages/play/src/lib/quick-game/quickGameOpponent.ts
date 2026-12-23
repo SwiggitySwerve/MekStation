@@ -1,3 +1,8 @@
+import type {
+  IEnvironmentalConditions,
+  IGameCreatedPayload,
+  IHexGrid,
+} from '@/types/gameplay';
 /**
  * The enemy force of a Quick Game: what is asked of the generator, the force
  * built from its answer, and how the two compare.
@@ -8,6 +13,11 @@ import type {
   IQuickGameScenarioConfig,
 } from '@/types/quickgame';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
+import {
+  getModifierById,
+  getModifierConditions,
+} from '@/constants/scenario/modifiers';
 import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
 import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates';
 import {
@@ -23,10 +33,15 @@ import {
   OpForSkillLevel,
   ScenarioObjectiveType,
 } from '@/types/scenario';
-import { Era } from '@/types/temporal/Era';
+import { getEraDefinition } from '@/types/temporal/Era';
 import { plural } from '@/utils/formatting/plural';
+import {
+  OPPONENT_DEPLOY_ROW,
+  PLAYER_DEPLOY_ROW,
+} from '@/utils/gameplay/deployPlacement';
+import { randomMinefields } from '@/utils/gameplay/minefields/randomMinefields';
 
-import { resolveQuickGameEnemyFaction } from './quickGameEnemyFaction';
+import { resolveQuickGameEnemy } from './quickGameEnemyFaction';
 
 const OBJECTIVES: Readonly<
   Record<
@@ -58,19 +73,65 @@ export function quickGameScenarioRequest(
   { playerForce, scenarioConfig }: IQuickGameInstance,
   seed: number,
 ): IScenarioGeneratorConfig {
+  const { faction, era } = resolveQuickGameEnemy(scenarioConfig);
   return {
     playerBV: playerForce.totalBV,
     playerUnitCount: playerForce.units.length,
-    faction: resolveQuickGameEnemyFaction(scenarioConfig),
-    era: Era.LATE_SUCCESSION_WARS,
+    faction,
+    era,
+    // Only a chosen era bars newer machines: an older save keeps its list.
+    year: scenarioConfig.era && getEraDefinition(era)?.endYear,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
+    conditions: scenarioConfig.conditions,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,
     biome: (scenarioConfig.biome as BiomeType) || undefined,
     scenarioType: objectiveOf(scenarioConfig),
     skillLevel: SKILLS[scenarioConfig.aiTier ?? 'Regular'],
     seed,
   };
+}
+
+/**
+ * The conditions this game is fought in: what its modifiers set, under what
+ * the player chose. Undefined on an ordinary clear day.
+ */
+export function quickGameConditions({
+  scenario,
+  scenarioConfig,
+}: Pick<IQuickGameInstance, 'scenario' | 'scenarioConfig'>):
+  | IEnvironmentalConditions
+  | undefined {
+  const drawn = getModifierConditions(scenario?.modifiers ?? []);
+  const chosen = scenarioConfig.conditions ?? {};
+  return drawn || Object.keys(chosen).length > 0
+    ? battleConditions({ ...drawn, ...chosen })
+    : undefined;
+}
+
+/** The mines this game's modifiers lay, clear of both deployment rows. */
+export function quickGameMinefields(
+  { scenario }: Pick<IQuickGameInstance, 'scenario'>,
+  grid: IHexGrid,
+  seed: number,
+): IGameCreatedPayload['minefields'] {
+  const laid = (scenario?.modifiers ?? [])
+    .map(({ id }) => getModifierById(id)?.implementation.minefields)
+    .find(Boolean);
+  if (!laid) return undefined;
+  const nearDeployment = Array.from(
+    grid.hexes.values(),
+    ({ coord }) => coord,
+  ).filter(
+    ({ r }) => r >= PLAYER_DEPLOY_ROW - 1 || r <= OPPONENT_DEPLOY_ROW + 1,
+  );
+  return randomMinefields(
+    grid,
+    seed,
+    laid.density,
+    { count: laid.count },
+    nearDeployment,
+  );
 }
 
 /** The generated enemy force as Quick Game units, valued with their pilots. */

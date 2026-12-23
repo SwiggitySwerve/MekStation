@@ -42,3 +42,15 @@ describe('MissionCard launch affordance', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('MissionCard salvage share', () => {
+  it('shows what the salvage engine will use, not the rolled terms', () => {
+    const mission = {
+      ...makeContract(MissionStatus.ACTIVE),
+      salvagePercent: 35,
+    };
+    render(<MissionCard campaignId="campaign-one" mission={mission} />);
+
+    expect(screen.getByText('35%')).toBeInTheDocument();
+  });
+});

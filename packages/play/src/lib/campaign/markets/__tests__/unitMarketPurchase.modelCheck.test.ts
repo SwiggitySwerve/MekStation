@@ -8,17 +8,11 @@
  * stock and predicts every purchase outcome from the four offer prices
  * written below, never from production helpers.
  *
- * Scope boundary: `purchaseUnit` currently has no non-test callers in the
- * live app; it is a standalone market module verified ahead of UI wiring.
- * The live user-reachable campaign market money path today is personnel
- * hiring (`campaignHireOfferCommand.ts`), covered separately in
- * `campaignHireOfferCommand.modelCheck.test.ts`.
- *
- * Characterized contract (current main, not an assumption): an offer's
- * `unitId` names a design (`unit-atlas-as7d`), so one purchase of a design
- * consumes every other live offer for that design, and a design already in any
- * force can't be bought. Duplicate clicks need no client identity: the offer
- * id is the payment identity (`tx-purchase-<offerId>`).
+ * An offer's `unitId` names a design, and each offer is one unit of it: two
+ * offers of a design can both be bought, also by a company that already has
+ * one. Duplicate clicks need no client identity: the offer id is the payment
+ * identity (`tx-purchase-<offerId>`) and gives the unit its id
+ * (`bought-<offerId>`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
@@ -74,7 +68,7 @@ const FIXTURES: readonly IOfferFixture[] = [
     pricePercent: 120,
     price: 300,
   },
-  // Same design as umo-a: a distinct offer, not a distinct unit.
+  // Same design as umo-a: a second unit.
   {
     offerId: 'umo-c',
     unitId: 'unit-atlas-as7d',
@@ -226,7 +220,7 @@ function predictPurchase(
   const offer = fixture(offerId);
   const admitted = !s.dayAdvanceInFlight;
   const live = !s.rolledOver;
-  const unowned = !s.oracle.ownedUnitIds.includes(offer.unitId);
+  const unowned = !s.oracle.boughtOfferIds.includes(offer.offerId);
   const affordable = s.oracle.balance >= offer.price;
   return {
     succeeds: admitted && live && unowned && affordable,
@@ -269,16 +263,19 @@ function buy(s: IPurchaseModelState, offerId: string): IPurchaseModelState {
   if (!actual) {
     if (s.oracle.boughtOfferIds.includes(offerId))
       coverage.add('repeat-click-refused');
-    else if (
-      s.oracle.ownedUnitIds.includes(offer.unitId) &&
-      offer.unitId !== PRE_OWNED_UNIT
-    )
-      coverage.add('same-design-other-offer-refused');
-    if (offer.unitId === PRE_OWNED_UNIT) coverage.add('owned-design-refused');
     if (prediction.onlyFundsBlocked) coverage.add('insufficient-funds');
     if (s.dayAdvanceInFlight) coverage.add('day-advance-refused');
     if (s.rolledOver) coverage.add('expired-refused');
   } else {
+    if (
+      FIXTURES.some(
+        (other) =>
+          other.unitId === offer.unitId &&
+          s.oracle.boughtOfferIds.includes(other.offerId),
+      )
+    )
+      coverage.add('same-design-bought-again');
+    if (offer.unitId === PRE_OWNED_UNIT) coverage.add('owned-design-bought');
     if (s.fundsRefusedOfferIds.includes(offerId))
       coverage.add('retry-after-funds-refusal-succeeds');
     if (s.campaign.unitMarket === undefined)
@@ -289,7 +286,7 @@ function buy(s: IPurchaseModelState, offerId: string): IPurchaseModelState {
     ? {
         balance: s.oracle.balance - offer.price,
         boughtOfferIds: [...s.oracle.boughtOfferIds, offerId].sort(),
-        ownedUnitIds: [...s.oracle.ownedUnitIds, offer.unitId].sort(),
+        ownedUnitIds: [...s.oracle.ownedUnitIds, `bought-${offerId}`].sort(),
       }
     : s.oracle;
   const fundsRefused =
@@ -494,18 +491,18 @@ describe('unit market purchase exhaustive model check (money and stock)', () => 
     }
     expect(result.proved).toBe(true);
     expect(result).toMatchObject({
-      statesExplored: 96,
-      transitionsExplored: 568,
-      maxDepthReached: 6,
+      statesExplored: 568,
+      transitionsExplored: 3296,
+      maxDepthReached: 8,
     });
     expect([...coverage].sort()).toEqual([
       'day-advance-refused',
       'expired-refused',
       'insufficient-funds',
-      'owned-design-refused',
+      'owned-design-bought',
       'repeat-click-refused',
       'retry-after-funds-refusal-succeeds',
-      'same-design-other-offer-refused',
+      'same-design-bought-again',
       'snapshot-only-purchase',
     ]);
   });

@@ -102,6 +102,7 @@
  */
 
 import { ICampaign } from '@/types/campaign/Campaign';
+import { RandomEventCategory } from '@/types/campaign/events/randomEventTypes';
 import { Money } from '@/types/campaign/Money';
 
 import type { ICampaignDayStores } from './campaignDayStores';
@@ -262,6 +263,23 @@ export function advanceDays(
 // Pipeline Integration
 // =============================================================================
 
+/** The events the day report tells in their own words. */
+const NEWS_EVENTS: ReadonlySet<string> = new Set([
+  'contract_battle_missed',
+  'contract_event',
+  'contract_installment',
+  'contract_morale_changed',
+  'contract_payment',
+  'contract_payment_mismatch',
+  'contract_reinforcements',
+  'faction_accolade',
+  'faction_censure',
+  'faction_standing_changed',
+  'prisoner_ransom_offer',
+  'prisoners_taken',
+  `random_event_${RandomEventCategory.PRISONER}`,
+]);
+
 /**
  * Convert a completed registry day into the legacy `DayReport`
  * shape consumed by the campaign store and UI panels. Filters the typed
@@ -312,7 +330,12 @@ export function convertToLegacyDayReport(
       };
     });
 
+  const news = result.events
+    .filter(({ type }) => NEWS_EVENTS.has(type))
+    .map(({ description }) => description);
+
   return {
+    ...(news.length ? { news } : {}),
     date: result.date,
     healedPersonnel,
     expiredContracts,

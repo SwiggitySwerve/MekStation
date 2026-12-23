@@ -1,7 +1,12 @@
 import {
   GamePhase,
+  GameSide,
   type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+
+/** The `config.optionalRules` id: the side that dealt more damage wins at the turn limit. */
+export const TURN_LIMIT_BY_DAMAGE = 'turn_limit_by_damage';
 
 /**
  * In alternating play, every unit can act during the last numbered round.
@@ -20,6 +25,64 @@ export function hasReachedTurnLimit(
 }
 
 /**
+ * The armor, internal structure and troopers a unit has left. Each family keeps
+ * them where its damage lands; a 'Mech's rear structure keys mirror the front.
+ */
+function pointsLeft(unit: IUnitGameState): number {
+  const sum = (points: object): number =>
+    Object.values(points as Record<string, number>).reduce(
+      (total, value) => total + Math.max(0, value),
+      0,
+    );
+  const combat = unit.combatState;
+  switch (combat?.kind) {
+    case 'vehicle':
+      return sum(combat.state.armor) + sum(combat.state.structure);
+    case 'aero':
+      return sum(combat.state.armorByArc) + Math.max(0, combat.state.currentSI);
+    case 'proto':
+      return (
+        sum(combat.state.armorByLocation) +
+        sum(combat.state.structureByLocation)
+      );
+    case 'platoon':
+      return combat.state.survivingTroopers;
+    case 'squad':
+      // A trooper is one point of structure inside the suit's armor.
+      return combat.state.troopers
+        .filter((trooper) => trooper.alive)
+        .reduce((total, trooper) => total + trooper.armorRemaining + 1, 0);
+    default:
+      return (
+        sum(unit.armor) +
+        sum(
+          Object.fromEntries(
+            Object.entries(unit.structure).filter(
+              ([location]) => !location.endsWith('_rear'),
+            ),
+          ),
+        )
+      );
+  }
+}
+
+/**
+ * What the opening adds to the battle's first state: with the option, the
+ * points each unit starts with, after any damage it deploys with.
+ */
+export function seedTurnLimitByDamage(
+  optionalRules: readonly string[] | undefined,
+  units: Readonly<Record<string, IUnitGameState>>,
+): Pick<IGameState, 'pointsAtOpening'> {
+  if (!optionalRules?.includes(TURN_LIMIT_BY_DAMAGE)) return {};
+  return {
+    pointsAtOpening: Object.fromEntries(
+      Object.values(units).map((unit) => [unit.id, pointsLeft(unit)]),
+    ),
+  };
+}
+
+/**
  * Single owner of the turn-limit outcome: the result when a battle reaches
  * its turn limit with units still standing on both sides and no scenario
  * objective has decided it.
@@ -32,8 +95,21 @@ export function hasReachedTurnLimit(
  * (`IVictoryConditionDef.victoryPoints` is never read), so the result is a
  * draw. Victory point resolution belongs here when that tally exists.
  *
- * Damage dealt and surviving-unit counts do not decide the result.
+ * MekStation's own option `TURN_LIMIT_BY_DAMAGE` instead gives the battle to
+ * the side whose enemy lost more armor, structure and troopers in this battle;
+ * equal losses are a draw. A destroyed or departed unit counts what it lost,
+ * not all it had. Surviving-unit counts never decide.
  */
-export function resolveTurnLimitWinner(): 'draw' {
-  return 'draw';
+export function resolveTurnLimitWinner(
+  state: Pick<IGameState, 'units' | 'pointsAtOpening'>,
+): GameSide | 'draw' {
+  const start = state.pointsAtOpening;
+  if (!start) return 'draw';
+  const lost = (side: GameSide): number =>
+    Object.values(state.units)
+      .filter((unit) => unit.side === side && start[unit.id] !== undefined)
+      .reduce((total, unit) => total + start[unit.id] - pointsLeft(unit), 0);
+  const margin = lost(GameSide.Opponent) - lost(GameSide.Player);
+  if (margin === 0) return 'draw';
+  return margin > 0 ? GameSide.Player : GameSide.Opponent;
 }

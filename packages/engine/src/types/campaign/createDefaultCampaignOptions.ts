@@ -43,6 +43,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     payForSalaries: true,
     payForAmmunition: true,
     maintenanceCycleDays: 7,
+    checkMaintenance: false,
     useLoanSystem: true,
     useTaxes: true,
     taxRate: 10,
@@ -50,7 +51,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     useRoleBasedSalaries: false,
     payForSecondaryRole: true,
     maxLoanPercent: 50,
-    defaultLoanRate: 5,
+    defaultLoanRate: 10,
     taxFrequency: 'annually',
     useFoodAndHousing: true,
     clanPriceMultiplier: 2.0,
@@ -96,9 +97,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     regardChangeMultiplier: 1.0,
 
     useAcquisitionSystem: false,
-    usePlanetaryModifiers: true,
+    planetAffectsParts: false,
     acquisitionTransitUnit: 'month',
     clanPartsPenalty: true,
+    restockParts: false,
+    restockLevelPercent: 100,
 
     rankSystemCode: 'MERC',
 

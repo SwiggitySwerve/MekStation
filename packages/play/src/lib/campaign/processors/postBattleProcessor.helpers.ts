@@ -34,6 +34,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
 import { battleInjuries, DAYS_PER_WOUND } from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
@@ -531,7 +532,7 @@ export function applyContractDelta(
   // A staged contract runs to its end date; a battle only counts towards it.
   if (hasContractLifecycleRule(mission, 'stagedCompletion')) {
     const recorded = recordContractResult(
-      mission,
+      settleBattle(mission, outcome),
       {
         matchId: outcome.matchId,
         appliedOn: campaign.currentDate.toISOString(),

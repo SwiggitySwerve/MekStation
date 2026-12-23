@@ -36,6 +36,10 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
+import {
+  forcedWithdrawalApplies,
+  runMoraleAndWithdrawalPass,
+} from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
@@ -196,6 +200,7 @@ export class GameEngine {
       },
     );
     session = startGame(session, GameSide.Player);
+    const withdraws = forcedWithdrawalApplies(gameConfig);
 
     const botPlayer = new BotPlayer(this.random);
 
@@ -222,6 +227,7 @@ export class GameEngine {
         gunneryByUnit,
         d6Roller,
       );
+      if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
       session = runAttackPhase(
@@ -274,6 +280,7 @@ export class GameEngine {
       session = resolvePendingPSRs(session, diceRoller, grid);
       session = rollSessionControlRolls(session, d6Roller);
       session = rollSessionPilotWakeUps(session, d6Roller);
+      if (withdraws) session = runMoraleAndWithdrawalPass(session);
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);
@@ -356,7 +363,7 @@ export class GameEngine {
     if (!playerAlive && !opponentAlive) return 'draw';
     if (!opponentAlive) return GameSide.Player;
     if (!playerAlive) return GameSide.Opponent;
-    return resolveTurnLimitWinner();
+    return resolveTurnLimitWinner(state);
   }
 
   private endSessionFromOutcome(

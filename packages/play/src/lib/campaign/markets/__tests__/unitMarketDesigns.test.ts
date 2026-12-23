@@ -1,0 +1,61 @@
+/** Every design on the unit market is a real catalog unit at its real price. */
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  calculateMechCost,
+  type IMechCostUnit,
+} from '@/lib/unit-cost/mechCost';
+import {
+  createEquipmentPriceLookup,
+  type IPricedEquipment,
+} from '@/lib/unit-cost/priceLookup';
+
+import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
+
+const DATA = path.join(process.cwd(), 'public/data');
+const read = <T>(file: string): T =>
+  JSON.parse(fs.readFileSync(path.join(DATA, file), 'utf8')) as T;
+
+function catalogItems(directory: string): IPricedEquipment[] {
+  return fs
+    .readdirSync(path.join(DATA, directory), { withFileTypes: true })
+    .flatMap((entry) => {
+      const file = path.join(directory, entry.name);
+      return entry.isDirectory()
+        ? catalogItems(file)
+        : (read<{ items?: IPricedEquipment[] }>(file).items ?? []);
+    });
+}
+
+const priceOf = createEquipmentPriceLookup(catalogItems('equipment/official'));
+const { units } = read<{
+  units: {
+    id: string;
+    chassis: string;
+    model: string;
+    year: number;
+    path: string;
+  }[];
+}>('units/battlemechs/index.json');
+
+it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
+  const entry = units.find(({ id }) => id === design.id)!;
+  expect({
+    id: entry.id,
+    name: `${entry.chassis} ${entry.model}`,
+    variant: entry.model,
+    year: entry.year,
+    ...calculateMechCost(
+      read<IMechCostUnit>(`units/battlemechs/${entry.path}`),
+      priceOf,
+    ),
+  }).toEqual({
+    id: design.id,
+    name: design.name,
+    variant: design.variant,
+    year: design.year,
+    total: design.baseCost,
+    unpriced: [],
+  });
+});

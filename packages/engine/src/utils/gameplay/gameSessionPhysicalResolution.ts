@@ -33,6 +33,7 @@ import {
   appendInvalidPhysicalResolution,
   selectedINarcPodForBrushOff,
 } from './gameSessionPhysicalSupport';
+import { appendDisplacementMines } from './minefields/sessionMines';
 import {
   physicalTargetObjectInvalidReason,
   resolvePhysicalAttack,
@@ -214,6 +215,12 @@ export function resolvePhysicalAttackDeclaration(options: {
       grid,
     });
   }
+
+  currentSession = appendDisplacementMines(currentSession, {
+    grid,
+    displacements,
+    d6Roller,
+  });
 
   return appendImpossibleDisplacementDestruction({
     session: currentSession,

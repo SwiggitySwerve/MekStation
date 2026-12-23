@@ -6,6 +6,7 @@ import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWr
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
@@ -112,6 +113,11 @@ export interface CampaignState {
   activityLog: IActivityLogEntry[];
 }
 
+interface IRosterPeople {
+  readonly units: readonly IRosterUnitProjection[];
+  readonly pilots: readonly ICampaignRosterEntry[];
+}
+
 export interface CampaignActions {
   createCampaign: (
     name: string,
@@ -138,7 +144,16 @@ export interface CampaignActions {
   advanceDays: (count: number) => MaybePromise<DayReport[] | null>;
   getCampaign: () => ICampaign | null;
   updateCampaign: (updates: Partial<ICampaign>) => MaybePromise<void>;
-  /** Commit prepared roster/force/damage changes together, rolling back a refused save. */
+  /**
+   * Commit a roster change with the campaign changes that belong to it,
+   * rolling back a refused save. `change` gives no roster to refuse.
+   */
+  commitRosterChange: (
+    expectedCampaign: ICampaign,
+    change: (roster: IRosterPeople) => IRosterPeople | undefined,
+    updates: Partial<ICampaign>,
+  ) => Promise<CampaignCommitResult>;
+  /** Commit one new roster unit with its force and damage. */
   commitRosterEnrollment: (
     expectedCampaign: ICampaign,
     unit: IRosterUnitProjection,

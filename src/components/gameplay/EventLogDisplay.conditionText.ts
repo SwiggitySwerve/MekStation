@@ -270,7 +270,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
     (p) =>
-      p.operation === 'detonate' && p.hex
+      (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
+      p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : 'Minefield changed',
   ),

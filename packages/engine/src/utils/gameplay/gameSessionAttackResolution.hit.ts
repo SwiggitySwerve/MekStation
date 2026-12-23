@@ -437,7 +437,7 @@ function applyHitGroup(
     turn: input.turn,
     targetId: input.targetId,
   });
-  currentSession = emitDamageCriticalEvents({
+  const criticals = emitDamageCriticalEvents({
     session: currentSession,
     damageResult,
     targetStateForDamage,
@@ -449,7 +449,7 @@ function applyHitGroup(
     buildTargetCriticalEdgeOptions,
   });
   currentSession = emitDamagePsrEvents({
-    session: currentSession,
+    session: criticals.session,
     damageResult,
     preAttackDamageThisPhase,
     turn: input.turn,
@@ -457,7 +457,7 @@ function applyHitGroup(
   });
   return emitPilotAndDestructionEvents({
     session: currentSession,
-    damageResult,
+    damageResult: criticals.damageResult,
     turn: input.turn,
     targetId: input.targetId,
   });

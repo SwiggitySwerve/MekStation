@@ -5,6 +5,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { CampaignOptionValue } from '@/types/campaign/options/workingOptions';
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
+import { CampaignPresetFileControls } from '@/components/campaign/command/CampaignPresetFileControls';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -64,6 +65,7 @@ export default function CampaignOptionsPage(): React.ReactElement {
           onChange={handleChange}
         />
       )}
+      {!feedback && <CampaignPresetFileControls />}
     </CampaignPageFrameFromShell>
   );
 }

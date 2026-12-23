@@ -38,8 +38,14 @@ export function partsNeeded(
   queue: readonly IRepairTicket[] | undefined,
   inventory: IPartsInventory | undefined,
   orders: IShoppingList | undefined,
+  /** Spare parts to hold on top of the open repairs. */
+  spares: readonly IPartNeed[] = [],
 ): readonly IPartNeed[] {
   const needs = new Map<string, IPartNeed>();
+  for (const spare of spares) {
+    const known = needs.get(spare.partId)?.quantity ?? 0;
+    needs.set(spare.partId, { ...spare, quantity: known + spare.quantity });
+  }
   for (const ticket of (queue ?? []).filter(isActiveRepairTicket)) {
     for (const part of ticket.partsRequired) {
       if (part.matched || part.quantity <= 0) continue;

@@ -98,8 +98,11 @@ describe('planBattleOutcome', () => {
     );
     expect(plan.events.map((e) => e.type)).toEqual([
       'post_battle_applied',
+      'prisoners_taken',
       'contract_fulfilled',
       'contract_payment',
+      'faction_standing_changed',
+      'faction_standing_changed',
     ]);
     expect(plan.events[0]?.data?.battleRecordPilotIds).toEqual(['pilot-1']);
     expect(plan.summary).toEqual({

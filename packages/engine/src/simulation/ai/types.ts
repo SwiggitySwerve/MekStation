@@ -153,6 +153,8 @@ export interface IAIUnitState {
     Record<string, import('@/types/gameplay').IAmmoSlotState>
   >;
   readonly iNarcHomingTeams?: readonly string[];
+  /** Its Blue Shield is up, which halves PPC hits. */
+  readonly blueShieldActive?: boolean;
 
   /** Current position */
   readonly position: IHexCoordinate;
@@ -246,6 +248,8 @@ export interface IAIUnitState {
   readonly abilities?: readonly string[];
   /** Animal Mimicry applies to this mover's woods costs. */
   readonly animalMimicGait?: boolean;
+  /** What this mover's Environmental Specialist was taken for. */
+  readonly environmentalSpecialty?: string;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.2: fraction of
