@@ -382,6 +382,37 @@ describe('GlobalStyleProvider', () => {
     });
   });
 
+  it.each([
+    ['full', false],
+    ['reduced', false],
+    ['none', true],
+  ] as const)(
+    'stops interface transitions only at animation level none (%s)',
+    (level, still) => {
+      act(() => useAppearanceStore.getState().setAnimationLevel(level));
+      render(
+        <GlobalStyleProvider>
+          <div>Test</div>
+        </GlobalStyleProvider>,
+      );
+      expect(document.body.classList.contains('reduce-motion')).toBe(still);
+    },
+  );
+
+  it('follows the High Contrast setting', () => {
+    render(
+      <GlobalStyleProvider>
+        <div>Test</div>
+      </GlobalStyleProvider>,
+    );
+    for (const enabled of [true, false]) {
+      act(() => useAccessibilityStore.getState().setHighContrast(enabled));
+      for (const element of [document.documentElement, document.body]) {
+        expect(element.classList.contains('high-contrast')).toBe(enabled);
+      }
+    }
+  });
+
   describe('Children Rendering', () => {
     it('should render children', () => {
       const { getByText } = render(

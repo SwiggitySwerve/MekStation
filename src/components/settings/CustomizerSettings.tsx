@@ -4,11 +4,7 @@ import { ArmorDiagramModePreview } from '@/components/customizer/armor/ArmorDiag
 import { ArmorDiagramSettings } from '@/components/customizer/armor/ArmorDiagramSettings';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 
-import {
-  SettingsSection,
-  SettingsSectionProps,
-  Toggle,
-} from './SettingsShared';
+import { SettingsSection, SettingsSectionProps } from './SettingsShared';
 
 export function CustomizerSettings({
   isExpanded,
@@ -20,12 +16,6 @@ export function CustomizerSettings({
   );
   const setArmorDiagramMode = useCustomizerSettingsStore(
     (s) => s.setArmorDiagramMode,
-  );
-  const showArmorDiagramSelector = useCustomizerSettingsStore(
-    (s) => s.showArmorDiagramSelector,
-  );
-  const setShowArmorDiagramSelector = useCustomizerSettingsStore(
-    (s) => s.setShowArmorDiagramSelector,
   );
 
   return (
@@ -61,13 +51,6 @@ export function CustomizerSettings({
           <ArmorDiagramSettings />
         </div>
       )}
-
-      <Toggle
-        label="Show Design Selector (UAT)"
-        description="Display the design variant dropdown in the armor tab for testing"
-        checked={showArmorDiagramSelector}
-        onChange={setShowArmorDiagramSelector}
-      />
     </SettingsSection>
   );
 }

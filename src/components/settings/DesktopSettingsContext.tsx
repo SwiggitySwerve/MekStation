@@ -10,6 +10,7 @@
  * 3. The provider automatically handles menu commands
  */
 
+import dynamic from 'next/dynamic';
 import React, {
   createContext,
   useContext,
@@ -19,8 +20,17 @@ import React, {
   ReactNode,
 } from 'react';
 
+// Loaded only inside the desktop app.
+const DesktopBridge = dynamic(
+  () =>
+    import('@/components/desktop/DesktopBridge').then(
+      (module) => module.DesktopBridge,
+    ),
+  { ssr: false },
+);
+
 import { DesktopSettingsDialog } from './DesktopSettingsDialog';
-import { useElectron, MenuCommand, isElectron } from './useElectron';
+import { useElectron, isElectron } from './useElectron';
 
 // Context types
 interface DesktopSettingsContextType {
@@ -55,6 +65,8 @@ export function DesktopSettingsProvider({
 }: DesktopSettingsProviderProps): React.ReactElement {
   const api = useElectron();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // Set after mount: the server renders the page without a desktop.
+  const [bridgeReady, setBridgeReady] = useState(false);
 
   // Open/close settings dialog
   const openSettings = useCallback(() => {
@@ -65,30 +77,12 @@ export function DesktopSettingsProvider({
     setIsSettingsOpen(false);
   }, []);
 
-  // Handle menu commands from main process
+  // The desktop menu and tray ask for Preferences.
   useEffect(() => {
     if (!api) return;
-
-    const handleMenuCommand = (command: MenuCommand) => {
-      switch (command) {
-        case 'file:preferences':
-          openSettings();
-          break;
-        // Other menu commands can be handled here or in specific components
-      }
-    };
-
-    api.onMenuCommand(handleMenuCommand);
-
-    // Also listen for direct open-settings event
-    api.onOpenSettings(() => {
-      openSettings();
-    });
-
-    return () => {
-      api.removeAllListeners('menu:command');
-      api.removeAllListeners('app:open-settings');
-    };
+    api.onOpenSettings(openSettings);
+    setBridgeReady(true);
+    return () => api.removeAllListeners('app:open-settings');
   }, [api, openSettings]);
 
   const contextValue: DesktopSettingsContextType = {
@@ -101,6 +95,7 @@ export function DesktopSettingsProvider({
   return (
     <DesktopSettingsContext.Provider value={contextValue}>
       {children}
+      {api && bridgeReady && <DesktopBridge api={api} />}
       {/* Render the settings dialog */}
       <DesktopSettingsDialog isOpen={isSettingsOpen} onClose={closeSettings} />
     </DesktopSettingsContext.Provider>

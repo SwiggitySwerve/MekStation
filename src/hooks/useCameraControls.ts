@@ -10,7 +10,7 @@
  *   - Reduced-motion handling lives here so the single primitive
  *     (`centerOn`) gets the "animate" flag right once. Every consumer
  *     that calls `centerOn` gets snap-instead-of-ease for free when
- *     `prefers-reduced-motion: reduce` is set.
+ *     the player prefers reduced motion.
  *
  * The hook does NOT own any state of its own — it forwards actions
  * to an underlying `MapInteractionState` passed in by the map host.
@@ -21,10 +21,12 @@
  * @spec openspec/changes/add-minimap-and-camera-controls/specs/camera-controls/spec.md
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { MapInteractionState } from '@/components/gameplay/HexMapDisplay/useMapInteraction';
 import type { IHexCoordinate } from '@/types/gameplay';
+
+import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
 /**
  * Per `camera-controls` spec "Keyboard zoom": 10% per keystroke.
@@ -79,45 +81,13 @@ export interface CameraControls {
 }
 
 /**
- * Hook that reads the OS `prefers-reduced-motion` media query. A
- * plain boolean wouldn't react to user-initiated changes mid-session;
- * the listener keeps the flag live.
- */
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = (): void => setReduced(mq.matches);
-    // Modern browsers
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', update);
-      return () => mq.removeEventListener('change', update);
-    }
-    // Legacy Safari fallback — same shape as GameplayLayout's media listener.
-    const legacy = mq as MediaQueryList & {
-      addListener?: (cb: () => void) => void;
-      removeListener?: (cb: () => void) => void;
-    };
-    legacy.addListener?.(update);
-    return () => legacy.removeListener?.(update);
-  }, []);
-
-  return reduced;
-}
-
-/**
  * Build the facade over a `MapInteractionState`. The map host passes
  * its interaction state in — this hook is host-agnostic.
  */
 export function useCameraControls(
   interaction: MapInteractionState,
 ): CameraControls {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const panBy = useCallback(
     (dx: number, dy: number) => interaction.panBy(dx, dy),

@@ -8,16 +8,17 @@
  * - Platform-aware menu construction (macOS vs Windows/Linux)
  * - Standard keyboard shortcuts (Cmd/Ctrl based on platform)
  * - Dynamic recent files submenu
- * - Menu state updates (enable/disable items)
+ * - Page commands enabled only while the page can run them
  * - IPC communication with renderer for menu commands
  */
 
-import { Menu, MenuItem, BrowserWindow, app, shell } from 'electron';
+import { Menu, app } from 'electron';
 
 import {
   IRecentFile,
   MenuCommand,
-  MENU_IPC_CHANNELS,
+  PAGE_MENU_COMMANDS,
+  PageMenuCommand,
 } from '../types/BaseTypes';
 
 /**
@@ -25,29 +26,9 @@ import {
  */
 interface IMenuManagerConfig {
   readonly developmentMode: boolean;
-  readonly onMenuCommand: (command: MenuCommand, ...args: unknown[]) => void;
+  readonly onMenuCommand: (command: MenuCommand) => void;
   readonly onOpenRecent: (fileId: string) => void;
 }
-
-/**
- * Menu state for enabling/disabling items
- */
-interface IMenuState {
-  readonly canUndo: boolean;
-  readonly canRedo: boolean;
-  readonly hasUnit: boolean;
-  readonly hasSelection: boolean;
-}
-
-/**
- * Default menu state
- */
-const DEFAULT_MENU_STATE: IMenuState = {
-  canUndo: false,
-  canRedo: false,
-  hasUnit: false,
-  hasSelection: false,
-};
 
 /**
  * MenuManager handles native application menu construction and updates
@@ -55,7 +36,7 @@ const DEFAULT_MENU_STATE: IMenuState = {
 export class MenuManager {
   private readonly config: IMenuManagerConfig;
   private recentFiles: readonly IRecentFile[] = [];
-  private menuState: IMenuState = DEFAULT_MENU_STATE;
+  private pageCommands: ReadonlySet<PageMenuCommand> = new Set();
   private menu: Menu | null = null;
 
   constructor(config: IMenuManagerConfig) {
@@ -80,11 +61,30 @@ export class MenuManager {
   }
 
   /**
-   * Update menu state (enable/disable items)
+   * Enable exactly the page commands the page can run now. Changes the live
+   * items: a rebuild would close a menu the user has open.
    */
-  updateMenuState(state: Partial<IMenuState>): void {
-    this.menuState = { ...this.menuState, ...state };
-    this.buildMenu();
+  setPageCommands(commands: readonly PageMenuCommand[]): void {
+    this.pageCommands = new Set(commands);
+    for (const command of PAGE_MENU_COMMANDS) {
+      const item = this.menu?.getMenuItemById(command);
+      if (item) item.enabled = this.pageCommands.has(command);
+    }
+  }
+
+  /** A menu item the page carries out. */
+  private pageItem(
+    label: string,
+    command: PageMenuCommand,
+    accelerator: string,
+  ): Electron.MenuItemConstructorOptions {
+    return {
+      id: command,
+      label,
+      accelerator,
+      enabled: this.pageCommands.has(command),
+      click: () => this.sendCommand(command),
+    };
   }
 
   /**
@@ -118,9 +118,6 @@ export class MenuManager {
 
     // View menu
     template.push(this.createViewMenu(modifier));
-
-    // Unit menu
-    template.push(this.createUnitMenu(modifier));
 
     // Window menu (macOS standard)
     if (isMac) {
@@ -169,48 +166,19 @@ export class MenuManager {
     const recentFilesSubmenu = this.createRecentFilesSubmenu();
 
     const submenu: Electron.MenuItemConstructorOptions[] = [
-      {
-        label: 'New Unit',
-        accelerator: `${modifier}+N`,
-        click: () => this.sendCommand('file:new'),
-      },
-      {
-        label: 'Open...',
-        accelerator: `${modifier}+O`,
-        click: () => this.sendCommand('file:open'),
-      },
+      this.pageItem('New Unit...', 'file:new', `${modifier}+N`),
+      this.pageItem('Open...', 'file:open', `${modifier}+O`),
       {
         label: 'Open Recent',
         submenu: recentFilesSubmenu,
       },
       { type: 'separator' },
-      {
-        label: 'Save',
-        accelerator: `${modifier}+S`,
-        click: () => this.sendCommand('file:save'),
-      },
-      {
-        label: 'Save As...',
-        accelerator: `${modifier}+Shift+S`,
-        click: () => this.sendCommand('file:save-as'),
-      },
+      this.pageItem('Save...', 'file:save', `${modifier}+S`),
       { type: 'separator' },
-      {
-        label: 'Import...',
-        accelerator: `${modifier}+I`,
-        click: () => this.sendCommand('file:import'),
-      },
-      {
-        label: 'Export...',
-        accelerator: `${modifier}+E`,
-        click: () => this.sendCommand('file:export'),
-      },
+      this.pageItem('Import...', 'file:import', `${modifier}+I`),
+      this.pageItem('Export...', 'file:export', `${modifier}+E`),
       { type: 'separator' },
-      {
-        label: 'Print...',
-        accelerator: `${modifier}+P`,
-        click: () => this.sendCommand('file:print'),
-      },
+      this.pageItem('Print...', 'file:print', `${modifier}+P`),
     ];
 
     // On Windows/Linux, add preferences and quit to File menu
@@ -285,17 +253,19 @@ export class MenuManager {
     return {
       label: 'Edit',
       submenu: [
+        // The page handles these keys itself, so that a text field keeps its
+        // own undo. The menu only shows them.
         {
-          label: 'Undo',
-          accelerator: `${modifier}+Z`,
-          enabled: this.menuState.canUndo,
-          click: () => this.sendCommand('edit:undo'),
+          ...this.pageItem('Undo', 'edit:undo', `${modifier}+Z`),
+          registerAccelerator: false,
         },
         {
-          label: 'Redo',
-          accelerator: process.platform === 'darwin' ? 'Cmd+Shift+Z' : 'Ctrl+Y',
-          enabled: this.menuState.canRedo,
-          click: () => this.sendCommand('edit:redo'),
+          ...this.pageItem(
+            'Redo',
+            'edit:redo',
+            process.platform === 'darwin' ? 'Cmd+Shift+Z' : 'Ctrl+Y',
+          ),
+          registerAccelerator: false,
         },
         { type: 'separator' },
         {
@@ -319,6 +289,8 @@ export class MenuManager {
           accelerator: `${modifier}+A`,
           role: 'selectAll',
         },
+        { type: 'separator' },
+        this.pageItem('Duplicate Unit', 'edit:duplicate-unit', `${modifier}+D`),
       ],
     };
   }
@@ -333,17 +305,17 @@ export class MenuManager {
       {
         label: 'Zoom In',
         accelerator: `${modifier}+=`,
-        click: () => this.sendCommand('view:zoom-in'),
+        role: 'zoomIn',
       },
       {
         label: 'Zoom Out',
         accelerator: `${modifier}+-`,
-        click: () => this.sendCommand('view:zoom-out'),
+        role: 'zoomOut',
       },
       {
         label: 'Reset Zoom',
         accelerator: `${modifier}+0`,
-        click: () => this.sendCommand('view:zoom-reset'),
+        role: 'resetZoom',
       },
       { type: 'separator' },
       {
@@ -371,42 +343,6 @@ export class MenuManager {
     return {
       label: 'View',
       submenu,
-    };
-  }
-
-  /**
-   * Create Unit menu
-   */
-  private createUnitMenu(
-    modifier: string,
-  ): Electron.MenuItemConstructorOptions {
-    return {
-      label: 'Unit',
-      submenu: [
-        {
-          label: 'New Unit...',
-          accelerator: `${modifier}+Shift+N`,
-          click: () => this.sendCommand('unit:new'),
-        },
-        {
-          label: 'Duplicate Unit',
-          accelerator: `${modifier}+D`,
-          enabled: this.menuState.hasUnit,
-          click: () => this.sendCommand('unit:duplicate'),
-        },
-        { type: 'separator' },
-        {
-          label: 'Delete Unit',
-          enabled: this.menuState.hasUnit,
-          click: () => this.sendCommand('unit:delete'),
-        },
-        { type: 'separator' },
-        {
-          label: 'Unit Properties...',
-          enabled: this.menuState.hasUnit,
-          click: () => this.sendCommand('unit:properties'),
-        },
-      ],
     };
   }
 
@@ -467,9 +403,7 @@ export class MenuManager {
   /**
    * Send a menu command
    */
-  private sendCommand(command: MenuCommand, ...args: unknown[]): void {
-    this.config.onMenuCommand(command, ...args);
+  private sendCommand(command: MenuCommand): void {
+    this.config.onMenuCommand(command);
   }
 }
-
-export type { IMenuManagerConfig, IMenuState };

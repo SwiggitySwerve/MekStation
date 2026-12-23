@@ -214,7 +214,7 @@ describe('Settings Page', () => {
 
       expect(
         screen.getByText(
-          'Colors apply immediately and save automatically on this device. Preview and save font, motion, and spacing changes below.',
+          'Colors apply immediately and save automatically on this device. Preview and save font and motion changes below.',
         ),
       ).toBeInTheDocument();
     });
@@ -223,9 +223,7 @@ describe('Settings Page', () => {
       renderSettings();
       clickSectionHeader('UI Behavior');
 
-      expect(
-        screen.getByText('Collapse Sidebar by Default'),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Confirm Before Closing')).toBeInTheDocument();
     });
 
     it('switches to accessibility section showing its toggles', () => {
@@ -306,17 +304,6 @@ describe('Settings Page', () => {
       }
     });
 
-    it('renders compact mode toggle', () => {
-      renderSettings();
-
-      expect(screen.getByText('Compact Mode')).toBeInTheDocument();
-      const switches = screen.getAllByRole('switch');
-      const compactSwitch = switches.find(
-        (s) => s.getAttribute('aria-checked') === 'false',
-      );
-      expect(compactSwitch).toBeDefined();
-    });
-
     it('shows "Appearance settings saved" when no unsaved changes', () => {
       renderSettings();
 
@@ -362,9 +349,6 @@ describe('Settings Page', () => {
       clickSectionHeader('Customizer');
 
       expect(screen.getByTestId('armor-diagram-preview')).toBeInTheDocument();
-      expect(
-        screen.getByText('Show Design Selector (UAT)'),
-      ).toBeInTheDocument();
     });
   });
 
@@ -407,13 +391,10 @@ describe('Settings Page', () => {
   });
 
   describe('UI Behavior Section', () => {
-    it('renders all 3 toggles when expanded', () => {
+    it('renders both toggles when expanded', () => {
       renderSettings();
       clickSectionHeader('UI Behavior');
 
-      expect(
-        screen.getByText('Collapse Sidebar by Default'),
-      ).toBeInTheDocument();
       expect(screen.getByText('Confirm Before Closing')).toBeInTheDocument();
       expect(screen.getByText('Show Tooltips')).toBeInTheDocument();
     });

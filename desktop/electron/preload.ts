@@ -21,7 +21,7 @@ import type {
   IExportDataResult,
   IRecentFile,
   ISettingsChangeEvent,
-  MenuCommand,
+  PageMenuCommand,
   UnitType,
 } from '../types/BaseTypes';
 
@@ -45,8 +45,7 @@ const RECENT_FILES_IPC_CHANNELS = {
 
 const MENU_IPC_CHANNELS = {
   COMMAND: 'menu:command',
-  UPDATE_RECENT: 'menu:update-recent',
-  UPDATE_STATE: 'menu:update-state',
+  SET_PAGE_COMMANDS: 'menu:set-page-commands',
 } as const satisfies typeof SharedTypes.MENU_IPC_CHANNELS;
 
 const APP_IPC_CHANNELS = {
@@ -102,13 +101,8 @@ interface IElectronAPI {
   onRecentFilesUpdate(callback: (files: readonly IRecentFile[]) => void): void;
 
   // Menu operations
-  updateMenuState(state: {
-    canUndo?: boolean;
-    canRedo?: boolean;
-    hasUnit?: boolean;
-    hasSelection?: boolean;
-  }): void;
-  onMenuCommand(callback: (command: MenuCommand) => void): void;
+  setPageMenuCommands(commands: readonly PageMenuCommand[]): void;
+  onMenuCommand(callback: (command: PageMenuCommand) => void): void;
 
   // Service operations
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
@@ -117,11 +111,7 @@ interface IElectronAPI {
   exportData(browserData: string): Promise<IExportDataResult>;
 
   // Event listeners
-  onAutoSaveTrigger(callback: () => void): void;
-  onImportUnitFile(callback: (filePath: string) => void): void;
-  onImportUnitUrl(callback: (url: string) => void): void;
   onOpenUnit(callback: (unitId: string) => void): void;
-  onCreateNewUnit(callback: () => void): void;
   onOpenSettings(callback: () => void): void;
 
   // Remove event listeners
@@ -260,16 +250,11 @@ const electronAPI: IElectronAPI = {
   },
 
   // Menu operations
-  updateMenuState(state: {
-    canUndo?: boolean;
-    canRedo?: boolean;
-    hasUnit?: boolean;
-    hasSelection?: boolean;
-  }): void {
-    ipcRenderer.invoke(MENU_IPC_CHANNELS.UPDATE_STATE, state);
+  setPageMenuCommands(commands: readonly PageMenuCommand[]): void {
+    void ipcRenderer.invoke(MENU_IPC_CHANNELS.SET_PAGE_COMMANDS, commands);
   },
 
-  onMenuCommand(callback: (command: MenuCommand) => void): void {
+  onMenuCommand(callback: (command: PageMenuCommand) => void): void {
     ipcRenderer.on(MENU_IPC_CHANNELS.COMMAND, (_event, command) =>
       callback(command),
     );
@@ -289,26 +274,8 @@ const electronAPI: IElectronAPI = {
   },
 
   // Event listeners
-  onAutoSaveTrigger(callback: () => void): void {
-    ipcRenderer.on('auto-save-trigger', callback);
-  },
-
-  onImportUnitFile(callback: (filePath: string) => void): void {
-    ipcRenderer.on('import-unit-file', (_event, filePath) =>
-      callback(filePath),
-    );
-  },
-
-  onImportUnitUrl(callback: (url: string) => void): void {
-    ipcRenderer.on('import-unit-url', (_event, url) => callback(url));
-  },
-
   onOpenUnit(callback: (unitId: string) => void): void {
     ipcRenderer.on('open-unit', (_event, unitId) => callback(unitId));
-  },
-
-  onCreateNewUnit(callback: () => void): void {
-    ipcRenderer.on('create-new-unit', callback);
   },
 
   onOpenSettings(callback: () => void): void {

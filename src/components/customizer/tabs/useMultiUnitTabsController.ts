@@ -12,6 +12,7 @@ import {
   type CustomizerTabId,
 } from '@/hooks/useCustomizerRouter';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
 import type { CreateUnit } from './NewTabModal.constants';
 
@@ -226,7 +227,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
       const tabInfo = tabs.find((tab) => tab.id === tabId);
       const modified = isTabModified(tabId, tabInfo?.unitType);
 
-      if (modified) {
+      if (modified && useUIBehaviorStore.getState().confirmOnClose) {
         openCloseDialog(tabId, tabInfo?.name ?? 'Unknown Unit');
         return;
       }

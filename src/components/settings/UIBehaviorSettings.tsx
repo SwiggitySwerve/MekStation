@@ -13,12 +13,6 @@ export function UIBehaviorSettings({
   onToggle,
   onRef,
 }: SettingsSectionProps): React.ReactElement {
-  const sidebarDefaultCollapsed = useUIBehaviorStore(
-    (s) => s.sidebarDefaultCollapsed,
-  );
-  const setSidebarDefaultCollapsed = useUIBehaviorStore(
-    (s) => s.setSidebarDefaultCollapsed,
-  );
   const confirmOnClose = useUIBehaviorStore((s) => s.confirmOnClose);
   const setConfirmOnClose = useUIBehaviorStore((s) => s.setConfirmOnClose);
   const showTooltips = useUIBehaviorStore((s) => s.showTooltips);
@@ -34,15 +28,8 @@ export function UIBehaviorSettings({
       onRef={onRef}
     >
       <Toggle
-        label="Collapse Sidebar by Default"
-        description="Start with the sidebar in collapsed state"
-        checked={sidebarDefaultCollapsed}
-        onChange={setSidebarDefaultCollapsed}
-      />
-
-      <Toggle
         label="Confirm Before Closing"
-        description="Show a confirmation when closing tabs with unsaved changes"
+        description="Show a confirmation when closing tabs with unsaved changes. When off, closing a tab discards them."
         checked={confirmOnClose}
         onChange={setConfirmOnClose}
       />

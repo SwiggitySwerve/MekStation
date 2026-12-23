@@ -239,3 +239,44 @@ describe('desktop IPC file sandbox', () => {
     expect(exportData).toHaveBeenCalledWith('{}');
   });
 });
+
+describe('desktop menu and recent unit messages from the page', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  it('lets the page enable only known page commands', async () => {
+    const setPageCommands = jest.fn();
+    setupHandlers('unused', {
+      getMenuManager: () => ({ setPageCommands }) as never,
+    });
+    const handler = handlerFor('menu:set-page-commands');
+
+    await handler(null, ['file:save', 'file:quit', 7, 'edit:undo']);
+    await handler(null, 'file:save');
+
+    expect(setPageCommands.mock.calls).toEqual([
+      [['file:save', 'edit:undo']],
+      [[]],
+    ]);
+  });
+
+  it('refuses a recent unit without text for its id, name and path', async () => {
+    const add = jest.fn(async () => ({ success: true }));
+    setupHandlers('unused', {
+      getRecentFilesService: () => ({ add }) as never,
+    });
+    const handler = handlerFor('recent-files:add');
+    const unit = { id: 'a', name: 'Atlas', path: 'b', unitType: 'BattleMech' };
+
+    expect(await handler(null, { ...unit, name: { evil: true } })).toEqual({
+      success: false,
+      error: 'Invalid recent file',
+    });
+    expect(await handler(null, null)).toMatchObject({ success: false });
+    expect(add).not.toHaveBeenCalled();
+    await handler(null, unit);
+    expect(add).toHaveBeenCalledWith(unit);
+  });
+});

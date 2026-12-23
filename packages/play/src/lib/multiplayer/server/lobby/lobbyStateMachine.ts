@@ -308,12 +308,12 @@ export function setReady(
  *
  * `kind: 'spectator'` seats (M3 — `add-matchmaking-and-spectator`) are
  * excluded from the gate entirely: a spectator never blocks or enables
- * launch. A match must still have at least one playing seat — a roster
- * of spectators alone cannot launch.
+ * launch. At least one playing seat must be human: only a player can
+ * advance a phase, so a battle between computer seats would never move.
  */
 export function canLaunch(seats: readonly IMatchSeat[]): boolean {
   const playing = seats.filter((s) => s.kind !== 'spectator');
-  if (playing.length === 0) return false;
+  if (!playing.some((s) => s.kind === 'human')) return false;
   return playing.every((s) => {
     switch (s.kind) {
       case 'ai':
