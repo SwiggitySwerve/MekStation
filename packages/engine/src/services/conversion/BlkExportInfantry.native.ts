@@ -65,9 +65,7 @@ export interface ResolvedInfantryBlkFacts {
 export const isNonUnitDivisor = (value: number): boolean =>
   Number.isFinite(value) && Math.abs(value - 1) > 1e-9;
 
-export function squadMotionToBlk(
-  motionType: SquadMotionType,
-): string | undefined {
+function squadMotionToBlk(motionType: SquadMotionType): string | undefined {
   if (motionType === SquadMotionType.UMU) return 'UMU';
   if (
     motionType === SquadMotionType.BEAST ||
@@ -100,7 +98,7 @@ function motionStringMatchesEnum(
   return expected !== undefined && mode === parseBlkMovementMode(expected);
 }
 
-export function checkBeastMotion(
+function checkBeastMotion(
   motionType: SquadMotionType,
   motionStr: string,
   errors: string[],

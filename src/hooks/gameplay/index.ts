@@ -8,7 +8,4 @@
  */
 
 export { usePhaseQueueProjection } from './usePhaseQueueProjection';
-export type {
-  IPhaseBlocker,
-  IPhaseQueueProjection,
-} from './usePhaseQueueProjection';
+export type { IPhaseQueueProjection } from './usePhaseQueueProjection';

@@ -24,5 +24,3 @@ export function BattleArmorModularWeaponsTab({
     </div>
   );
 }
-
-export default BattleArmorModularWeaponsTab;

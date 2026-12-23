@@ -87,5 +87,3 @@ export function PhaseChangeMarkers({
     </div>
   );
 }
-
-export default PhaseChangeMarkers;

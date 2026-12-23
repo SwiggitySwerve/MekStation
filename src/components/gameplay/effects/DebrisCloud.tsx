@@ -7,7 +7,7 @@ import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { isUnitDestroyedEvent, toDomToken } from './damageEffectHelpers';
 import { useEventEffects, type ScheduleEffect } from './useEventEffects';
 
-export const DEBRIS_CLOUD_DURATION_MS = 800;
+const DEBRIS_CLOUD_DURATION_MS = 800;
 const REDUCED_MOTION_DEBRIS_MS = 80;
 
 interface ActiveDebrisCloud {
@@ -120,5 +120,3 @@ export function DebrisCloud({
     </g>
   );
 }
-
-export default DebrisCloud;

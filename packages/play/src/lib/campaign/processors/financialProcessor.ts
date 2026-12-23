@@ -23,7 +23,6 @@ import {
   IDayProcessorResult,
   IDayEvent,
   DayPhase,
-  getDayPipeline,
   isFirstOfMonth,
   isFirstOfQuarter,
   isFirstOfYear,
@@ -428,8 +427,4 @@ export function createFinancialProcessor(
       return { events, campaign: updatedCampaign };
     },
   };
-}
-
-export function registerFinancialProcessor(stores: ICampaignDayStores): void {
-  getDayPipeline().register(createFinancialProcessor(stores));
 }

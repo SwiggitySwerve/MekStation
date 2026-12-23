@@ -28,7 +28,6 @@ import {
 export {
   completeHostedEncounter,
   HOSTED_ENCOUNTER_LINKS_TABLE,
-  type HostedEncounterCompletion,
 } from './hostedEncounterCompletion';
 
 /** Everything the link binds. Values come from the verified durable match. */
@@ -109,7 +108,7 @@ export function hostedEncounterLinkDigest(
 }
 
 /** The stored match must have been created from this encounter's settings. */
-export function hostedEncounterConfigError(
+function hostedEncounterConfigError(
   encounter: IEncounter,
   match: Pick<
     IMatchConfig,

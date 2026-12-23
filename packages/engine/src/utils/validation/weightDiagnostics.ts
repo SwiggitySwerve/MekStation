@@ -61,64 +61,6 @@ export function formatWeightExpectedLimit(
     : `<= ${formatTonnage(limit)}`;
 }
 
-/** Project overweight fields in the per-unit "mass limit" wording. */
-export function formatStandardOverweightDiagnostic(
-  assessment: IUnitWeightAssessment,
-  kilogramStandard: boolean,
-): IOverweightSuggestionDiagnosticFields {
-  const { allocated, design, limit, excess, remaining } = assessment;
-  const isFamilyTolerance = limit !== design;
-
-  if (kilogramStandard) {
-    const allocatedText = formatKilograms(allocated);
-    const designText = formatKilograms(design);
-    const limitText = formatKilograms(limit);
-    const excessText = formatKilograms(excess);
-    const designOverageText = formatKilograms(-remaining);
-
-    return {
-      message: isFamilyTolerance
-        ? `Total weight (${allocatedText}) exceeds mass limit (${limitText}; ${designText} design)`
-        : `Total weight (${allocatedText}) exceeds mass (${designText})`,
-      expected: `<= ${limitText}`,
-      actual: allocatedText,
-      suggestion: isFamilyTolerance
-        ? `Remove at least ${excessText} of equipment to meet the ${limitText} limit (${designOverageText} to reach ${designText} design)`
-        : `Remove ${excessText} of equipment`,
-    };
-  }
-
-  return {
-    message: isFamilyTolerance
-      ? `Total weight (${formatTonnage(allocated)}t) exceeds tonnage limit (${formatTonnage(limit)}t; ${formatTonnage(design)}t design)`
-      : `Total weight (${formatTonnage(allocated)}t) exceeds tonnage (${formatTonnage(design)}t)`,
-    expected: `<= ${formatTonnage(limit)}`,
-    actual: formatTonnage(allocated),
-    suggestion: isFamilyTolerance
-      ? `Remove at least ${formatTonnage(excess, 1)} tons of equipment to meet the ${formatTonnage(limit)}t limit (${formatTonnage(-remaining, 1)} tons to reach ${formatTonnage(design)}t design)`
-      : `Remove ${formatTonnage(excess, 1)} tons of equipment`,
-  };
-}
-
-/** Project low-remaining warning text. */
-export function formatRemainingWeightWarning(
-  remaining: number,
-  kilogramStandard: boolean,
-): string {
-  return kilogramStandard
-    ? `Only ${formatKilograms(remaining)} remaining`
-    : `Only ${formatTonnage(remaining, 2)} tons remaining`;
-}
-
-/** Project expected-precision copy for an unreadable weight value. */
-export function formatWeightRoundingExpected(
-  kilogramStandard: boolean,
-): string {
-  return kilogramStandard
-    ? 'non-negative finite weight (1 kg precision)'
-    : 'non-negative finite weight (0.01 t precision)';
-}
-
 /** Project overweight fields for `WeightOverflowValidation`. */
 export function formatUniversalOverweightDiagnostic(
   assessment: IUnitWeightAssessment,
@@ -157,38 +99,5 @@ export function formatUniversalOverweightDiagnostic(
     suggestion: isFamilyTolerance
       ? `Remove at least ${excessText} tons to meet the ${formatTonnage(limit)} ton limit (${designOverageText} tons to reach ${formatTonnage(design)} tons design)`
       : 'Remove equipment or reduce armor/components to meet weight limit',
-  };
-}
-
-/** Project overweight fields in the short form without a suggestion. */
-export function formatIntegrityOverweightDiagnostic(
-  assessment: IUnitWeightAssessment,
-  kilogramStandard: boolean,
-): IOverweightDiagnosticFields {
-  const { allocated, design, limit, excess, remaining } = assessment;
-  const isFamilyTolerance = limit !== design;
-
-  if (kilogramStandard) {
-    const allocatedText = formatKilograms(allocated);
-    const designText = formatKilograms(design);
-    const limitText = formatKilograms(limit);
-    const excessText = formatKilograms(excess);
-    const designOverageText = formatKilograms(-remaining);
-
-    return {
-      message: isFamilyTolerance
-        ? `Total weight (${allocatedText}) exceeds mass limit (${limitText}; ${designText} design, ${excessText} over limit / ${designOverageText} over design)`
-        : `Total weight (${allocatedText}) exceeds mass (${designText})`,
-      expected: `<= ${limitText}`,
-      actual: allocatedText,
-    };
-  }
-
-  return {
-    message: isFamilyTolerance
-      ? `Total weight (${formatTonnage(allocated)}t) exceeds tonnage limit (${formatTonnage(limit)}t; ${formatTonnage(design)}t design, ${formatTonnage(excess)}t over limit / ${formatTonnage(-remaining)}t over design)`
-      : `Total weight (${formatTonnage(allocated)}t) exceeds tonnage (${formatTonnage(design)}t)`,
-    expected: `<= ${formatTonnage(limit)}`,
-    actual: formatTonnage(allocated),
   };
 }

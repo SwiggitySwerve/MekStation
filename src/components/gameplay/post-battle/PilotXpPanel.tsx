@@ -197,5 +197,3 @@ export function PilotXpPanel({
     </Card>
   );
 }
-
-export default PilotXpPanel;

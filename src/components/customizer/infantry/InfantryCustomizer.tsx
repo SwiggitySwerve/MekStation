@@ -176,5 +176,3 @@ export function InfantryCustomizer({
     </InfantryStoreContext.Provider>
   );
 }
-
-export default InfantryCustomizer;

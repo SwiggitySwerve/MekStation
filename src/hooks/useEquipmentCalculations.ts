@@ -216,5 +216,3 @@ export function useRemainingCapacity(
     };
   }, [tonnage, usedStructuralWeight, equipment]);
 }
-
-export default useEquipmentCalculations;

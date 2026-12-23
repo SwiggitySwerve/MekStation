@@ -187,7 +187,7 @@ function recoveredCheckpoint(
 /**
  * True iff the store exposes the `listActiveMatches` recovery hook.
  */
-export function isRecoverableMatchStore(
+function isRecoverableMatchStore(
   store: IMatchStore,
 ): store is IRecoverableMatchStore {
   return (

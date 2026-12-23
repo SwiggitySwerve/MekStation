@@ -43,7 +43,7 @@ import {
 } from './sqliteHistoryTypes';
 
 /** Issues of a review with no battle yet are filed under this id. */
-export function soloOperationHistoryId(campaignId: string): string {
+function soloOperationHistoryId(campaignId: string): string {
   return `solo-operation:campaign/${campaignId}`;
 }
 

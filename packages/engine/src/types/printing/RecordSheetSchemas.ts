@@ -20,7 +20,7 @@ import {
 
 const numberOrStringSchema = z.union([z.number(), z.string()]);
 
-export const RecordSheetHeaderSchema = z.object({
+const RecordSheetHeaderSchema = z.object({
   unitName: z.string(),
   chassis: z.string(),
   model: z.string(),
@@ -36,7 +36,7 @@ export const RecordSheetHeaderSchema = z.object({
   cost: z.number().optional(),
 });
 
-export const RecordSheetMovementSchema = z.object({
+const RecordSheetMovementSchema = z.object({
   walkMP: z.number(),
   runMP: z.number(),
   jumpMP: z.number(),
@@ -46,7 +46,7 @@ export const RecordSheetMovementSchema = z.object({
   hasSupercharger: z.boolean(),
 });
 
-export const LocationArmorSchema = z.object({
+const LocationArmorSchema = z.object({
   location: z.string(),
   abbreviation: z.string(),
   current: z.number(),
@@ -55,25 +55,25 @@ export const LocationArmorSchema = z.object({
   rearMaximum: z.number().optional(),
 });
 
-export const RecordSheetArmorSchema = z.object({
+const RecordSheetArmorSchema = z.object({
   type: z.string(),
   totalPoints: z.number(),
   locations: z.array(LocationArmorSchema),
 });
 
-export const LocationStructureSchema = z.object({
+const LocationStructureSchema = z.object({
   location: z.string(),
   abbreviation: z.string(),
   points: z.number(),
 });
 
-export const RecordSheetStructureSchema = z.object({
+const RecordSheetStructureSchema = z.object({
   type: z.string(),
   totalPoints: z.number(),
   locations: z.array(LocationStructureSchema),
 });
 
-export const RecordSheetEquipmentSchema = z.object({
+const RecordSheetEquipmentSchema = z.object({
   id: z.string(),
   name: z.string(),
   location: z.string(),
@@ -92,7 +92,7 @@ export const RecordSheetEquipmentSchema = z.object({
   ammoCount: z.number().optional(),
 });
 
-export const RecordSheetHeatSinksSchema = z.object({
+const RecordSheetHeatSinksSchema = z.object({
   type: z.string(),
   count: z.number(),
   capacity: z.number(),
@@ -100,7 +100,7 @@ export const RecordSheetHeatSinksSchema = z.object({
   external: z.number(),
 });
 
-export const RecordSheetCriticalSlotSchema = z.object({
+const RecordSheetCriticalSlotSchema = z.object({
   slotNumber: z.number(),
   content: z.string(),
   isSystem: z.boolean(),
@@ -109,13 +109,13 @@ export const RecordSheetCriticalSlotSchema = z.object({
   equipmentId: z.string().optional(),
 });
 
-export const LocationCriticalsSchema = z.object({
+const LocationCriticalsSchema = z.object({
   location: z.string(),
   abbreviation: z.string(),
   slots: z.array(RecordSheetCriticalSlotSchema),
 });
 
-export const RecordSheetPilotSchema = z.object({
+const RecordSheetPilotSchema = z.object({
   name: z.string(),
   gunnery: z.number(),
   piloting: z.number(),
@@ -123,7 +123,7 @@ export const RecordSheetPilotSchema = z.object({
   edge: z.number().optional(),
 });
 
-export const RecordSheetSPAEntrySchema = z.object({
+const RecordSheetSPAEntrySchema = z.object({
   abilityId: z.string(),
   displayName: z.string(),
   category: z.string(),
@@ -168,7 +168,7 @@ export const MechRecordSheetCrewSchema = z
     });
   });
 
-export const MechRecordSheetDataSchema = z.object({
+const MechRecordSheetDataSchema = z.object({
   unitType: z.literal('mech'),
   header: RecordSheetHeaderSchema,
   movement: RecordSheetMovementSchema,
@@ -183,7 +183,7 @@ export const MechRecordSheetDataSchema = z.object({
   mechType: z.enum(['biped', 'quad', 'tripod', 'lam', 'quadvee']),
 });
 
-export const VehicleCrewMemberSchema = z.object({
+const VehicleCrewMemberSchema = z.object({
   role: z.enum(['driver', 'gunner', 'commander']),
   name: z.string().optional(),
   gunnery: z.number(),
@@ -243,7 +243,7 @@ export const AerospaceRecordSheetDataSchema = z.object({
   specialAbilities: z.array(RecordSheetSPAEntrySchema).optional(),
 });
 
-export const BattleArmorTrooperSchema = z.object({
+const BattleArmorTrooperSchema = z.object({
   index: z.number(),
   armorPips: z.number(),
   maximumArmorPips: z.number(),
@@ -278,7 +278,7 @@ export const BattleArmorRecordSheetDataSchema = z.object({
   specialAbilities: z.array(RecordSheetSPAEntrySchema).optional(),
 });
 
-export const InfantryFieldGunSheetSchema = z.object({
+const InfantryFieldGunSheetSchema = z.object({
   name: z.string(),
   count: z.number(),
   damage: numberOrStringSchema,
@@ -290,12 +290,12 @@ export const InfantryFieldGunSheetSchema = z.object({
   ammoRounds: z.number().optional(),
 });
 
-export const InfantryPlatoonCompositionSheetSchema = z.object({
+const InfantryPlatoonCompositionSheetSchema = z.object({
   squads: z.number(),
   troopersPerSquad: z.number(),
 });
 
-export const InfantryWeaponSheetSchema = z.object({
+const InfantryWeaponSheetSchema = z.object({
   name: z.string(),
   damage: numberOrStringSchema,
   infantryDamage: z.number().nonnegative().optional(),
@@ -310,11 +310,10 @@ export const InfantryWeaponSheetSchema = z.object({
   special: z.array(z.string()).optional(),
 });
 
-export const InfantrySecondaryWeaponSheetSchema =
-  InfantryWeaponSheetSchema.extend({
-    perTrooperRatio: z.number(),
-    count: z.number().optional(),
-  });
+const InfantrySecondaryWeaponSheetSchema = InfantryWeaponSheetSchema.extend({
+  perTrooperRatio: z.number(),
+  count: z.number().optional(),
+});
 
 export const InfantryRecordSheetDataSchema = z.object({
   unitType: z.literal('infantry'),
@@ -342,7 +341,7 @@ const protoArmorValueSchema = z.object({
   maximum: z.number(),
 });
 
-export const ProtoMechUnitSchema = z.object({
+const ProtoMechUnitSchema = z.object({
   index: z.number(),
   armorByLocation: z.object({
     Head: protoArmorValueSchema,

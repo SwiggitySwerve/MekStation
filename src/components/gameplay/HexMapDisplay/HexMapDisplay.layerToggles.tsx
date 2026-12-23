@@ -22,8 +22,6 @@ import {
 } from './HexMapDisplay.controlIcons';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 
-export type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
-
 type OverlayToggleProjectionChannel =
   | 'movement'
   | 'terrain-elevation'

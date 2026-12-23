@@ -81,13 +81,3 @@ export async function readCampaignJournalHead(
     if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return head;
   }
 }
-
-/** The highest committed sequence, read from the stream start, or -1 for an empty stream. */
-export async function readCampaignJournalHighestSequence(
-  journal: IEventJournal<ICampaignJournalEnvelope>,
-  campaignId: string,
-): Promise<number> {
-  return (
-    (await readCampaignJournalHead(journal, campaignId, null))?.sequence ?? -1
-  );
-}

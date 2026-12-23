@@ -31,8 +31,8 @@ import {
 } from './tokenVisuals';
 
 // BA tokens are deliberately smaller than mech tokens.
-export const BA_TOKEN_RADIUS = HEX_SIZE * 0.35;
-export const BA_RING_RADIUS = HEX_SIZE * 0.45;
+const BA_TOKEN_RADIUS = HEX_SIZE * 0.35;
+const BA_RING_RADIUS = HEX_SIZE * 0.45;
 
 // Dot layout constants for the trooper-pip cluster.
 const DOT_LEADER_R = 5;

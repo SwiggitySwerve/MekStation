@@ -256,5 +256,3 @@ export function KeyboardShortcutsHelp({
     </div>
   );
 }
-
-export default ReplayKeyboardHandler;

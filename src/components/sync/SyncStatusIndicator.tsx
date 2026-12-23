@@ -123,5 +123,3 @@ export function SyncStatusIndicator({
     </button>
   );
 }
-
-export default SyncStatusIndicator;

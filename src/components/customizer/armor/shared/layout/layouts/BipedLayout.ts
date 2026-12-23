@@ -302,7 +302,7 @@ export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
 // All Biped Layouts
 // ============================================================================
 
-export const BIPED_LAYOUTS: MechLayoutConfig[] = [
+const BIPED_LAYOUTS: MechLayoutConfig[] = [
   GEOMETRIC_BIPED_LAYOUT,
   REALISTIC_BIPED_LAYOUT,
   MEGAMEK_BIPED_LAYOUT,

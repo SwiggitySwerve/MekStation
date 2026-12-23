@@ -25,7 +25,7 @@ import {
 } from './LocalSeatCredentialRepository';
 
 /** Root-recommended defaults pending owner answers (CF-LSC0-15). */
-export const LOCAL_SEAT_POLICY = {
+const LOCAL_SEAT_POLICY = {
   attemptWindowMs: 60_000,
   maxMintAttemptsPerWindow: 10,
   maxOperatorAttemptsPerWindow: 5,
@@ -112,7 +112,7 @@ async function verifyPrimaryVaultPassword(
 }
 
 /** Fixed route-wide window; one instance per guarded route. */
-export class AttemptWindow {
+class AttemptWindow {
   private startMs: number | null = null;
   private count = 0;
   constructor(private readonly max: number) {}

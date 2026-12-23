@@ -291,5 +291,3 @@ export function EventTimelineItem({
     </Card>
   );
 }
-
-export default EventTimelineItem;

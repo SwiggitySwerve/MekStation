@@ -17,7 +17,6 @@ import {
 } from '@/constants/terrain';
 import {
   IHexCoordinate,
-  Facing,
   IHexTerrain,
   type MapIsometricRotationStep,
   TerrainType,
@@ -89,41 +88,9 @@ export function hexPath(
   return `M${points.join('L')}${full ? 'Z' : ''}`;
 }
 
-/**
- * Get rotation angle for facing.
- */
-export function getFacingRotation(facing: Facing): number {
-  const facingAngles: Record<Facing, number> = {
-    [Facing.North]: 0,
-    [Facing.Northeast]: 60,
-    [Facing.Southeast]: 120,
-    [Facing.South]: 180,
-    [Facing.Southwest]: 240,
-    [Facing.Northwest]: 300,
-  };
-  return facingAngles[facing] ?? 0;
-}
-
 // =============================================================================
 // Hex Comparison
 // =============================================================================
-
-/**
- * Check if two hex coordinates are equal.
- */
-export function hexEquals(a: IHexCoordinate, b: IHexCoordinate): boolean {
-  return a.q === b.q && a.r === b.r;
-}
-
-/**
- * Check if a hex is in a list.
- */
-export function hexInList(
-  hex: IHexCoordinate,
-  list: readonly IHexCoordinate[],
-): boolean {
-  return list.some((h) => hexEquals(h, hex));
-}
 
 // =============================================================================
 // Terrain Helpers

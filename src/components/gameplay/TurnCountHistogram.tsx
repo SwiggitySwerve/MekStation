@@ -265,5 +265,3 @@ export function TurnCountHistogram({
     </div>
   );
 }
-
-export default TurnCountHistogram;

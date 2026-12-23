@@ -26,10 +26,7 @@ import {
 } from './equipmentColors.types';
 
 // Re-export the shared type + map so existing consumers keep working.
-export {
-  EQUIPMENT_CATEGORY_COLORS,
-  type CategoryColorDefinition,
-} from './equipmentColors.types';
+export { EQUIPMENT_CATEGORY_COLORS } from './equipmentColors.types';
 
 export { classifyEquipmentByName };
 export {
@@ -37,7 +34,6 @@ export {
   detectAmmoSubType,
   MISSILE_AMMO_COLORS,
   BALLISTIC_AMMO_COLORS,
-  type AmmoSubType,
 } from './equipmentColors.ammo';
 export const HEATSINK_COLORS: CategoryColorDefinition = {
   label: 'Heat Sink',
@@ -100,7 +96,7 @@ export function getCategoryAccentClass(category: EquipmentCategory): string {
 }
 
 /** Global class (globals.css) that stripes an ammunition bar like its slots. */
-export const AMMO_EDGE_CLASS = 'ammo-accent';
+const AMMO_EDGE_CLASS = 'ammo-accent';
 
 /**
  * Accent bar class by name: heat sinks take the heat-sink cyan and
@@ -126,15 +122,6 @@ export function getEquipmentSlotClassesByName(name: string): string {
   }
 
   return getCategorySlotClasses(category);
-}
-
-export function getEquipmentSlotClasses(
-  category: EquipmentCategory,
-  name: string,
-): string {
-  return classifyEquipmentByName(name) === 'heatsink'
-    ? getEquipmentSlotClassesByName(name)
-    : getCategorySlotClasses(category);
 }
 
 /** Neutral equipment surface with the same category edge as the loadout rail. */

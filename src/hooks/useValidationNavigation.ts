@@ -11,7 +11,6 @@ import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { IUnitValidationError } from '@/types/validation/UnitValidationInterfaces';
 import {
-  CATEGORY_TAB_MAP,
   countValidationIssuesByTab,
   getTabForCategory,
   getTabLabel,
@@ -98,5 +97,3 @@ export function useValidationNavigation(
     hasWarningsOnTab,
   };
 }
-
-export { CATEGORY_TAB_MAP, getTabForCategory, getTabLabel };

@@ -67,7 +67,7 @@ export function addCommonWeaponAliases(
  * Add slug-style ID aliases (e.g., 'ultra-ac-5' → 'uac-5')
  * Handles legacy ID formats commonly found in unit JSON files
  */
-export function addWeaponSlugAliases(
+function addWeaponSlugAliases(
   id: string,
   name: string,
   isClan: boolean,

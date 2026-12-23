@@ -14,16 +14,14 @@ import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
  * Registry mapping weapon categories to equipment categories.
  * To add a new weapon category, simply add a new entry to this registry.
  */
-export const WEAPON_TO_EQUIPMENT_CATEGORY: Record<
-  WeaponCategory,
-  EquipmentCategory
-> = {
-  [WeaponCategory.ENERGY]: EquipmentCategory.ENERGY_WEAPON,
-  [WeaponCategory.BALLISTIC]: EquipmentCategory.BALLISTIC_WEAPON,
-  [WeaponCategory.MISSILE]: EquipmentCategory.MISSILE_WEAPON,
-  [WeaponCategory.ARTILLERY]: EquipmentCategory.ARTILLERY,
-  [WeaponCategory.PHYSICAL]: EquipmentCategory.PHYSICAL_WEAPON,
-};
+const WEAPON_TO_EQUIPMENT_CATEGORY: Record<WeaponCategory, EquipmentCategory> =
+  {
+    [WeaponCategory.ENERGY]: EquipmentCategory.ENERGY_WEAPON,
+    [WeaponCategory.BALLISTIC]: EquipmentCategory.BALLISTIC_WEAPON,
+    [WeaponCategory.MISSILE]: EquipmentCategory.MISSILE_WEAPON,
+    [WeaponCategory.ARTILLERY]: EquipmentCategory.ARTILLERY,
+    [WeaponCategory.PHYSICAL]: EquipmentCategory.PHYSICAL_WEAPON,
+  };
 
 /**
  * Convert a weapon category to its corresponding equipment category.

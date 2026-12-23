@@ -194,9 +194,7 @@ export function buildCombinedBattleArmorUnit(
 }
 
 /** Read and fail-closed-validate a Battle Armor BLK document (common + BA fields). */
-export function readBattleArmorDocument<
-  TParsed extends ParsedBattleArmorFields,
->(
+function readBattleArmorDocument<TParsed extends ParsedBattleArmorFields>(
   document: IBlkDocument,
   adapter: BattleArmorSourceAdapter<TParsed>,
 ): ResolvedBattleArmorSource<TParsed> {

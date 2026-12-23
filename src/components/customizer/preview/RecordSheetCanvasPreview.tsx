@@ -32,7 +32,7 @@ interface UseRecordSheetCanvasRendererInput {
   errorMessage: string;
 }
 
-export async function exportUnitRecordSheetPDF(
+async function exportUnitRecordSheetPDF(
   unitObject: IRecordSheetUnitInput,
   paperSize: PaperSize,
   service = getRecordSheetService(),
@@ -76,7 +76,7 @@ export async function renderUnitRecordSheetPreview({
   }
 }
 
-export function drawRecordSheetRenderError(
+function drawRecordSheetRenderError(
   canvas: HTMLCanvasElement,
   paperSize: PaperSize,
 ): void {

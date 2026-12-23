@@ -69,7 +69,7 @@ export const ARMOR_ISSUE_WORDS: Readonly<Record<ArmorLocationIssue, string>> = {
 };
 
 /** The plate's accessible name: location, points and max, then the split. */
-export function blueprintPlateLabel(
+function blueprintPlateLabel(
   location: MechLocation,
   view: BlueprintView,
   values: PlateValues,

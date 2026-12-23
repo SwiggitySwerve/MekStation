@@ -4,8 +4,4 @@
  * Centralized exports for reusable common components.
  */
 
-export {
-  ErrorBoundary,
-  withErrorBoundary,
-  useErrorBoundary,
-} from './ErrorBoundary';
+export { ErrorBoundary } from './ErrorBoundary';

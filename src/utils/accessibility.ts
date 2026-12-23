@@ -195,15 +195,3 @@ export const SR_ONLY_CLASSES =
 /* ========================================================================== */
 /*  Live Region Component Props                                                */
 /* ========================================================================== */
-
-/**
- * Props for a reusable live region component pattern.
- */
-export interface ILiveRegionProps {
-  /** Message to announce */
-  readonly message: string;
-  /** Politeness level */
-  readonly priority?: 'polite' | 'assertive';
-  /** Whether the region should be visible */
-  readonly visible?: boolean;
-}

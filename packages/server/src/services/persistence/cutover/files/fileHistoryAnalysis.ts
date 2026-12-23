@@ -54,7 +54,7 @@ const STATUS_RANK: readonly FileHistoryStatus[] = [
   FileHistoryStatus.InvalidExport,
 ];
 
-export const FILE_HISTORY_LIMITS: readonly string[] = Object.freeze([
+const FILE_HISTORY_LIMITS: readonly string[] = Object.freeze([
   'Review-exact only: stateDigest is the replay surface digest of the admitted event history. No session is hydrated and no seeded continuation is proven.',
   `Producers above ${REPLAY_FIDELITY_READER_MAX_VERSION} are unresolved; the viewer refuses them with reload-required.`,
   'Snapshot events are bound as simulation-report-jsonl lines because no snapshot source format is registered; SnapshotManager.loadSnapshot is path-based and is not invoked.',

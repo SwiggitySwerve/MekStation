@@ -46,23 +46,4 @@ export const SourceProvenanceContract = SourceProvenanceContractSchema;
 export const TechnologyAdvancementsContract =
   TechnologyAdvancementsContractSchema;
 
-// Inferred boundary types. The generator emits a `type <Name>Contract`
-// alongside each schema; we re-export them under the conventional `I`
-// prefix used elsewhere in `packages/engine/src/types/`.
-export type IWeaponContract = z.infer<typeof WeaponContractSchema>;
 export type IUnitContract = z.infer<typeof UnitContractSchema>;
-export type IAmmunitionContract = z.infer<typeof AmmunitionContractSchema>;
-export type IElectronicsContract = z.infer<typeof ElectronicsContractSchema>;
-export type IMiscEquipmentContract = z.infer<
-  typeof MiscEquipmentContractSchema
->;
-export type IPhysicalWeaponContract = z.infer<
-  typeof PhysicalWeaponContractSchema
->;
-export type INameMappingsContract = z.infer<typeof NameMappingsContractSchema>;
-export type ISourceProvenanceContract = z.infer<
-  typeof SourceProvenanceContractSchema
->;
-export type ITechnologyAdvancementsContract = z.infer<
-  typeof TechnologyAdvancementsContractSchema
->;

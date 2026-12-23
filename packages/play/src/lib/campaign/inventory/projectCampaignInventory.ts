@@ -149,7 +149,7 @@ function mapInjuryLevel(
  *
  * @param rosterPilots - roster entries from `useCampaignRosterStore`
  */
-export function projectMedicalBay(
+function projectMedicalBay(
   rosterPilots: readonly ICampaignRosterEntry[],
 ): readonly IMedicalBayItem[] {
   const items: IMedicalBayItem[] = [];

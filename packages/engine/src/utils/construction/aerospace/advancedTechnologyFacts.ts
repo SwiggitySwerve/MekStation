@@ -63,7 +63,7 @@ const ex = (year: number) => ({ year });
  * Derive `ITechnology.findMinimumRulesLevel(clan)` (`ITechnology.java:185-197`)
  * from a single side's `JavaSideProgression` + `staticTechLevel`.
  */
-export function minRulesLevelForSide(
+function minRulesLevelForSide(
   side: JavaSideProgression | undefined,
   staticTechLevel: SimpleRulesOrdinal,
 ): SimpleRulesOrdinal {
@@ -84,7 +84,7 @@ export function minRulesLevelForSide(
  * Derive `ITechnology.findMinimumRulesLevel()` (`ITechnology.java:204-216`)
  * across both sides (universe-wide, used on mixed-tech units).
  */
-export function minRulesLevelAnySide(
+function minRulesLevelAnySide(
   isSide: JavaSideProgression | undefined,
   clanSide: JavaSideProgression | undefined,
   staticTechLevel: SimpleRulesOrdinal,
@@ -228,7 +228,7 @@ const TA_SPACE_STATION_MODULAR = buildSystemFact({
 });
 
 /** `SpaceStation.MODULAR_MINIMUM_WEIGHT` (`SpaceStation.java:46,130`). */
-export const SPACE_STATION_MODULAR_MIN_WEIGHT = 100000;
+const SPACE_STATION_MODULAR_MIN_WEIGHT = 100000;
 
 export function resolveLargeAerospaceChassisFact(params: {
   readonly family: AdvancedAerospaceTechFamily;
@@ -327,7 +327,7 @@ export const TA_NONE_STRUCTURE = buildSystemFact({
 });
 
 /** `EquipmentType.T_ARMOR_AEROSPACE` (`EquipmentType.java:126`). */
-export const T_ARMOR_AEROSPACE_CODE = 41;
+const T_ARMOR_AEROSPACE_CODE = 41;
 /** `Dropship.COLLAR_NO_BOOM` (`Dropship.java:120`). */
 export const DROPSHIP_COLLAR_NO_BOOM = 2;
 

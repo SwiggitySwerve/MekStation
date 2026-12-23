@@ -24,11 +24,7 @@ interface StatCardProps {
   icon?: React.ReactNode;
 }
 
-export function StatCard({
-  label,
-  value,
-  icon,
-}: StatCardProps): React.ReactElement {
+function StatCard({ label, value, icon }: StatCardProps): React.ReactElement {
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between">

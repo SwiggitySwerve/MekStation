@@ -137,5 +137,3 @@ export function ArmorPipRail({
     </div>
   );
 }
-
-export default ArmorPipRail;

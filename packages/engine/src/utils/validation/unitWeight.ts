@@ -267,7 +267,7 @@ export type UnitWeightEvaluation =
     };
 
 /** Validate a present installed/used weight input while preserving raw negative values. */
-export function inspectUsedWeightInput(
+function inspectUsedWeightInput(
   rawUsed: unknown,
 ): IWeightInputIssue | undefined {
   if (typeof rawUsed !== 'number' || !Number.isFinite(rawUsed)) {
@@ -283,7 +283,7 @@ export function inspectUsedWeightInput(
 }
 
 /** Validate a present chassis capacity/tonnage input while preserving raw non-positive values. */
-export function inspectCapacityInput(
+function inspectCapacityInput(
   rawCapacity: unknown,
 ): IWeightInputIssue | undefined {
   if (typeof rawCapacity !== 'number' || !Number.isFinite(rawCapacity)) {

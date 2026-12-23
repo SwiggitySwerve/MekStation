@@ -39,8 +39,8 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 
-export const MATCH_AUTHORITATIVE_PROJECTOR_ID = 'match.authoritative';
-export const MATCH_AUTHORITATIVE_PROJECTOR_VERSION = 1;
+const MATCH_AUTHORITATIVE_PROJECTOR_ID = 'match.authoritative';
+const MATCH_AUTHORITATIVE_PROJECTOR_VERSION = 1;
 
 const MATCH_EVENT_TYPES: readonly string[] = Object.values(GameEventType);
 
@@ -142,7 +142,7 @@ export const MATCH_SESSION_SCHEMA_REGISTRY = new ReplaySchemaRegistry({
   })),
 });
 
-export const MATCH_SESSION_PIPELINE_FINGERPRINT =
+const MATCH_SESSION_PIPELINE_FINGERPRINT =
   MATCH_SESSION_SCHEMA_REGISTRY.fingerprintPipeline(
     MATCH_EVENT_TYPES.map((eventType) => ({ eventType, schemaVersion: 1 })),
   );

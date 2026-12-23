@@ -329,5 +329,3 @@ export const LineOfSightOverlay = React.memo(
   LineOfSightOverlayComponent,
   areLineOfSightOverlayPropsEqual,
 );
-
-export default LineOfSightOverlay;

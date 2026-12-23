@@ -42,7 +42,7 @@ export interface ValidationIssue {
 }
 
 /** Info-level rule results are listed, and styled, as notes. */
-export function issueKind(severity: ValidationIconSeverity): BuildStatusKind {
+function issueKind(severity: ValidationIconSeverity): BuildStatusKind {
   return severity === 'info' ? 'note' : severity;
 }
 
@@ -50,7 +50,6 @@ const ITEM_LABEL = Object.fromEntries(
   BUILD_STATUS_GROUPS.map((group) => [group.kind, group.itemLabel]),
 ) as Record<BuildStatusKind, string>;
 
-export { noteText };
 export type { ValidationNote };
 
 export { plural };

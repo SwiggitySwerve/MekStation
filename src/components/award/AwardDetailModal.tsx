@@ -278,5 +278,3 @@ export function AwardDetailModal({
     </div>
   );
 }
-
-export default AwardDetailModal;

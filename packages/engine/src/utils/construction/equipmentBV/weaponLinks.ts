@@ -214,10 +214,7 @@ export function linkPPCCapacitorBVWeapons<
 }
 
 /** MekFileParser.java:499-528: source-order, same-location MRM links. */
-export function linkApolloBVWeapons<
-  Location,
-  Link extends { location: Location },
->(
+function linkApolloBVWeapons<Location, Link extends { location: Location }>(
   weapons: {
     id: string;
     location: Location;

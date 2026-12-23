@@ -44,7 +44,7 @@ export type ProtoMechGuidanceInput = Pick<
 >;
 
 /** Controls in the ProtoMech tabs (`PROTOMECH_TABS`). */
-export const PROTO_FIELDS = {
+const PROTO_FIELDS = {
   tonnage: {
     tabId: 'structure',
     tabLabel: 'Structure',

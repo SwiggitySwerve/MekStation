@@ -10,7 +10,7 @@ import { Money } from '@/types/campaign/Money';
 
 import { removeExpiredOffers } from './personnelMarket';
 
-export const COOP_MARKET_REFUSAL =
+const COOP_MARKET_REFUSAL =
   'Use the co-op proposal controls for market changes.';
 
 /** Used by local actions and seeding; never by authoritative co-op proposals. */
@@ -81,10 +81,7 @@ export function marketFundsRefusal(
     : undefined;
 }
 
-export function contractExpired(
-  endDate: string | undefined,
-  date: Date,
-): boolean {
+function contractExpired(endDate: string | undefined, date: Date): boolean {
   return !!endDate && endDate.slice(0, 10) < date.toISOString().split('T')[0];
 }
 
@@ -107,7 +104,7 @@ interface IBoundPersonnelRoster {
   readonly pilots: readonly { readonly pilotId: string }[];
 }
 
-export function isPersonnelOfferConsumed(
+function isPersonnelOfferConsumed(
   campaign: ICampaign,
   offerId: string,
   roster?: IBoundPersonnelRoster,
@@ -121,7 +118,7 @@ export function isPersonnelOfferConsumed(
   );
 }
 
-export function isUnitOfferConsumed(
+function isUnitOfferConsumed(
   campaign: ICampaign,
   offer: IUnitMarketOffer,
 ): boolean {

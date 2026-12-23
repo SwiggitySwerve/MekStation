@@ -160,5 +160,3 @@ export function VehicleBVBreakdownDialog({
     </BreakdownDialogShell>
   );
 }
-
-export default VehicleBVBreakdownDialog;

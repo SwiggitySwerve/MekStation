@@ -328,13 +328,10 @@ export const PACK_SUBSYSTEMS = [
   'experience',
 ] as const;
 
-export type PackSubsystem = (typeof PACK_SUBSYSTEMS)[number];
-
 const packSubsystemSchema = z.enum(PACK_SUBSYSTEMS);
 
 /** Closed `postLoadActions` vocabulary (design D8) — deliberately hard to grow. */
-export const POST_LOAD_ACTIONS = ['advance-day'] as const;
-export type PostLoadAction = (typeof POST_LOAD_ACTIONS)[number];
+const POST_LOAD_ACTIONS = ['advance-day'] as const;
 
 const postLoadActionSchema = z.enum(POST_LOAD_ACTIONS);
 

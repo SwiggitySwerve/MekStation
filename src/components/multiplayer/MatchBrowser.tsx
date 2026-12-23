@@ -24,7 +24,7 @@ import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilit
 // =============================================================================
 
 /** Auto-refresh cadence for the joinable-lobby list (design D7). */
-export const MATCH_BROWSER_REFRESH_MS = 15_000;
+const MATCH_BROWSER_REFRESH_MS = 15_000;
 
 // =============================================================================
 // Types

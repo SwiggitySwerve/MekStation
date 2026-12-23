@@ -219,7 +219,7 @@ export function scanCampaigns(
  * assignment, so it stays optional. An unreadable save names no unit; the
  * battle scan reports it.
  */
-export function deployedRosterUnits(
+function deployedRosterUnits(
   reader: SqliteLinkReader,
 ): Map<string, Set<string>> {
   const deployed = new Map<string, Set<string>>();

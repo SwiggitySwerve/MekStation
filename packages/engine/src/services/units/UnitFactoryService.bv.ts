@@ -75,7 +75,7 @@ function hasRequiredMechBVStructure(data: ISerializedUnit): boolean {
  * factory configurations. Returns `Number.NaN` when required facts are missing,
  * invalid, or unresolved.
  */
-export function computeSerializedUnitBV(
+function computeSerializedUnitBV(
   data: ISerializedUnit,
   engine: Pick<IEngineConfiguration, 'type' | 'rating'>,
   gyro: Pick<IGyroConfiguration, 'type' | 'weight'>,

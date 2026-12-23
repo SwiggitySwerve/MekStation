@@ -217,5 +217,3 @@ export function ScenarioGenerator({
     </div>
   );
 }
-
-export default ScenarioGenerator;

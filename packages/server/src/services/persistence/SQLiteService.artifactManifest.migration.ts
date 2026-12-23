@@ -63,7 +63,7 @@ const digest = (column: string): string =>
  * unknown kind would be an artifact nothing knows how to invalidate, which
  * is the same as not recording it.
  */
-export const EVENT_HISTORY_ARTIFACT_KINDS = [
+const EVENT_HISTORY_ARTIFACT_KINDS = [
   'replay',
   'export',
   'checkpoint',

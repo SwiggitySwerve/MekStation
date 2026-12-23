@@ -139,7 +139,7 @@ export function missionPayoutOutcome(
 /**
  * Check if a value is a valid MissionStatus
  */
-export function isValidMissionStatus(value: unknown): value is MissionStatus {
+function isValidMissionStatus(value: unknown): value is MissionStatus {
   return Object.values(MissionStatus).includes(value as MissionStatus);
 }
 
@@ -160,11 +160,4 @@ export function parseMissionStatus(value: unknown): MissionStatus | undefined {
     default:
       return undefined;
   }
-}
-
-/**
- * Display name for MissionStatus
- */
-export function displayMissionStatus(status: MissionStatus): string {
-  return status;
 }

@@ -188,5 +188,3 @@ export function CasualtyPanel({
     </Card>
   );
 }
-
-export default CasualtyPanel;

@@ -15,7 +15,7 @@ export interface IMechCrewSeat {
 /** MM 48fcb2f64 Crew.java:218, the maximum a crew can have in any skill. */
 export const MAX_CREW_SKILL = 8;
 /** Native seats of the largest roster (SUPERHEAVY_TRIPOD, CrewType.java:53). */
-export const MAX_CREW_SLOTS = 3;
+const MAX_CREW_SLOTS = 3;
 
 const SUPERHEAVY_ABOVE_TONS = 100;
 

@@ -22,13 +22,7 @@ export {
   QUAD_LOCATION_LABELS,
   FIGHTER_LOCATION_LABELS,
   TRIPOD_LOCATION_LABELS,
-  LAM_LOCATION_LABELS,
   getLocationLabel,
 } from './MechSilhouette.labels';
 
-export {
-  getLocationCenter,
-  getTorsoSplit,
-  TORSO_LOCATIONS,
-  hasTorsoRear,
-} from './MechSilhouette.utils';
+export { getLocationCenter, hasTorsoRear } from './MechSilhouette.utils';

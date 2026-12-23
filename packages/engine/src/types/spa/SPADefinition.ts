@@ -133,13 +133,3 @@ export interface ISPAIdAlias {
 // =============================================================================
 // Helper predicates
 // =============================================================================
-
-/** Narrowing helper — true iff the ability is purchasable. */
-export function isPurchasableSPA(spa: ISPADefinition): boolean {
-  return spa.xpCost !== null;
-}
-
-/** Narrowing helper — true iff the ability has any combat effect. */
-export function isCombatActiveSPA(spa: ISPADefinition): boolean {
-  return spa.pipelines.length > 0;
-}

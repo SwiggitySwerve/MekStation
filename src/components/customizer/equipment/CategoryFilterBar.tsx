@@ -70,5 +70,3 @@ export function CategoryFilterBar({
     </div>
   );
 }
-
-export default CategoryFilterBar;

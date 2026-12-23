@@ -112,11 +112,6 @@ export function assertPrivateRecordCreate(input: IPrivateRecordCreate): void {
   }
 }
 
-/** True when the stored opaque ref matches the required randomness shape. */
-export function isOpaqueRef(value: string): boolean {
-  return OPAQUE_REF_PATTERN.test(value);
-}
-
 /** Parses a stored kind; unknown values are corrupt storage. */
 export function parseStoredKind(value: string): PrivateRecordKind {
   if (!isPrivateRecordKind(value)) {

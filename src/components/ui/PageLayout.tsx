@@ -206,5 +206,3 @@ export function EmptyState({
     </div>
   );
 }
-
-export default PageLayout;

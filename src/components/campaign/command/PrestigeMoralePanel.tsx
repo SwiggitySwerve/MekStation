@@ -214,5 +214,3 @@ export function PrestigeMoralePanel({
     </div>
   );
 }
-
-export default PrestigeMoralePanel;

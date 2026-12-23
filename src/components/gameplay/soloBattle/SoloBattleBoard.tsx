@@ -597,5 +597,3 @@ function LegacySoloBoard({
     </BattleMiniatures>
   );
 }
-
-export default SoloBattleBoard;

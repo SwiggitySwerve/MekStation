@@ -23,31 +23,20 @@ import { BV_MOUNT_MARKERS } from './equipmentBV/normalizationPatterns';
 import { resolveRegistryId, techRouteId } from './equipmentBVCatalogData';
 import { getEquipmentEntry } from './equipmentBVResolver';
 import {
-  DATE_NONE,
-  DEFAULT_VALIDATION_YEAR_SENTINEL,
-  getOmniIntroductionYear,
-  hasOriginalBuildYear,
   INTRO_YEAR_MARGIN,
   isExplicitValidationYear,
   isIntroducedByValidationYear,
   omniIntroductionErrors,
   resolveValidationYears,
   selectEffectiveValidationYear,
-  type IValidationYearOptions,
 } from './validationYear';
 
 export {
-  DATE_NONE,
-  DEFAULT_VALIDATION_YEAR_SENTINEL,
-  getOmniIntroductionYear,
-  hasOriginalBuildYear,
   INTRO_YEAR_MARGIN,
   isExplicitValidationYear,
   isIntroducedByValidationYear,
   omniIntroductionErrors,
   resolveValidationYears,
-  selectEffectiveValidationYear,
-  type IValidationYearOptions,
 };
 
 export type EquipmentTechSide = 'INNER_SPHERE' | 'CLAN' | 'BOTH';
@@ -154,7 +143,7 @@ const CANONICAL_EQUIPMENT_TECH_SIDES: Readonly<
  * while preserving direct catalog IDs such as `b-pod`
  * (aligned with `equipmentBV/normalization.ts:146-148`).
  */
-export function stripEquipmentMountDecorators(raw: string): string {
+function stripEquipmentMountDecorators(raw: string): string {
   const base = raw.split(':')[0].trim();
   if (!base) return '';
   if (loadEquipmentCatalog().has(base.toLowerCase())) {

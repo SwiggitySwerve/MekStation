@@ -16,7 +16,7 @@ export interface PhaseMarker {
   readonly kind: PhaseMarkerKind;
 }
 
-export const PHASE_LABEL: Readonly<Record<GamePhase, string>> = {
+const PHASE_LABEL: Readonly<Record<GamePhase, string>> = {
   [GamePhase.Initiative]: 'Initiative',
   [GamePhase.Movement]: 'Movement',
   [GamePhase.WeaponAttack]: 'Weapon Attack',

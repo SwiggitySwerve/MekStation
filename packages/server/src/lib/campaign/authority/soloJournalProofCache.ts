@@ -66,8 +66,6 @@ export interface IBoundedProofCacheStats {
   readonly evictions: number;
 }
 
-export type IBoundedProofLruStats = IBoundedProofCacheStats;
-
 function updateTypedField(hash: Hash, value: unknown): void {
   if (value === null) {
     hash.update('N;');

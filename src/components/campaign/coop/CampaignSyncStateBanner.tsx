@@ -46,5 +46,3 @@ export function CampaignSyncStateBanner({
     />
   );
 }
-
-export default CampaignSyncStateBanner;

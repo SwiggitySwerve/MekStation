@@ -133,7 +133,7 @@ function addInternalAmmunitionAliases(
  * Add slug-style ID aliases for ammunition
  * Handles legacy ID formats like 'ultra-ac-5-ammo' → 'uac-5-ammo'
  */
-export function addAmmunitionSlugAliases(
+function addAmmunitionSlugAliases(
   id: string,
   isClan: boolean,
   nameToIdMap: Map<string, string>,

@@ -180,10 +180,3 @@ export function buildNetworkedTacticalAuthorityProjection(
     ],
   };
 }
-
-export function authorityHasControl(
-  projection: ICommandAuthorityProjection,
-  control: CommandAuthorityControl,
-): boolean {
-  return projection.enabledControls.includes(control);
-}

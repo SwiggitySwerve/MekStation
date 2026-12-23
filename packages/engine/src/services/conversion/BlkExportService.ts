@@ -6,17 +6,9 @@ import {
 import {
   BlkExportService as BlkExportServiceCore,
   type ExportableBlkUnit,
-  type ExportableNativeUnit,
-  type ExportableUnitState,
-  type IBlkExportResult,
 } from './BlkExportServiceCore';
 
-export type {
-  ExportableBlkUnit,
-  ExportableNativeUnit,
-  ExportableUnitState,
-  IBlkExportResult,
-};
+export type { ExportableBlkUnit };
 
 export class BlkExportService extends BlkExportServiceCore {}
 
@@ -25,8 +17,4 @@ const blkExportServiceFactory: SingletonFactory<BlkExportService> =
 
 export function getBlkExportService(): BlkExportService {
   return blkExportServiceFactory.get();
-}
-
-export function resetBlkExportService(): void {
-  blkExportServiceFactory.reset();
 }

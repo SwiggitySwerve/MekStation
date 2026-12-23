@@ -357,8 +357,6 @@ export const PROTO_VALIDATION_RULE_IDS = [
   RULE_PROTO_TECH_BASE,
 ] as const;
 
-export type ProtoValidationRuleId = (typeof PROTO_VALIDATION_RULE_IDS)[number];
-
 /** Aggregated result across all VAL-PROTO-* rules */
 export interface ProtoMechValidationResult {
   isValid: boolean;

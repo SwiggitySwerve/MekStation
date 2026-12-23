@@ -398,5 +398,3 @@ export function CompactFilterBar({
     </div>
   );
 }
-
-export default CompactFilterBar;

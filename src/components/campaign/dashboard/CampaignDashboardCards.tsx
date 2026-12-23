@@ -9,19 +9,9 @@ export {
   OperationsQueueCard,
   QuickActionsCard,
 } from './CampaignDashboardActivityCards';
-export type {
-  IActivityLogCardProps,
-  IDayAdvanceCardProps,
-  IOperationsQueueCardProps,
-  IQuickActionsCardProps,
-} from './CampaignDashboardActivityCards';
+
 export {
   ActiveContractCard,
   FinancesCard,
   ForceSnapshotCard,
-} from './CampaignDashboardSummaryCards';
-export type {
-  IActiveContractCardProps,
-  IFinancesCardProps,
-  IForceSnapshotCardProps,
 } from './CampaignDashboardSummaryCards';

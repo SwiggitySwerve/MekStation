@@ -18,7 +18,6 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import {
   filterCommandsByPhase,
-  type GamePhase,
   type ITacticalCommand,
   type ITacticalCommandContext,
 } from '@/types/gameplay';
@@ -168,9 +167,3 @@ export function groupCommandsByCategory(
     }))
     .filter((g) => g.commands.length > 0);
 }
-
-/**
- * Type re-export for downstream consumers that don't want to reach
- * into the gameplay types barrel.
- */
-export type { GamePhase, ITacticalCommand, ITacticalCommandContext };

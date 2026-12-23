@@ -88,16 +88,6 @@ export interface ICampaignJoinResult {
   readonly disconnect: () => void;
 }
 
-export {
-  PROGRESSION_BLOCKED_BEHIND,
-  PROGRESSION_BLOCKED_BRANCH_NOT_ACTIVE,
-  PROGRESSION_BLOCKED_CORRECTION_PENDING,
-  PROGRESSION_BLOCKED_REPLACEMENT_UNVERIFIED,
-  type CampaignProgressionGate,
-  type ICampaignParticipantConvergence,
-  type ICampaignProgressionReaders,
-} from './CampaignProgressionGate';
-
 /** What recording a participant's acknowledgement did. */
 export type CampaignAckOutcome =
   | 'applied'

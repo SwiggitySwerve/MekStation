@@ -60,13 +60,7 @@ import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 // (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
 // keep resolving `UnitReadiness` / `ICampaignMissionRecord` /
 // `CampaignRosterStore` from this module.
-export type {
-  CampaignRosterActions,
-  CampaignRosterState,
-  CampaignRosterStore,
-  ICampaignMissionRecord,
-  UnitReadiness,
-} from './campaignRosterStore.types';
+export type { UnitReadiness } from './campaignRosterStore.types';
 
 // =============================================================================
 // Store

@@ -27,5 +27,3 @@ export function AerospaceDiagram({
 }: AerospaceDiagramProps): React.ReactElement {
   return <AerospaceArmorDiagram className={className} />;
 }
-
-export default AerospaceDiagram;

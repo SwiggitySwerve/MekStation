@@ -363,12 +363,6 @@ export type ICampaignEventOf<T extends CampaignEventType> =
 export type ICampaignEvent<T extends CampaignEventType = CampaignEventType> =
   T extends CampaignEventType ? ICampaignEventOf<T> : never;
 
-/** Narrowed alias for a `FundsChanged` campaign event. */
-export type ICampaignFundsChangedEvent = ICampaignEvent<'FundsChanged'>;
-/** Narrowed alias for a `CampaignSnapshotPublished` campaign event. */
-export type ICampaignSnapshotEvent =
-  ICampaignEvent<'CampaignSnapshotPublished'>;
-
 /**
  * True iff `value` is a closed-vocabulary campaign event scope. Rejects
  * empty team/player ids, unknown prefixes, non-strings, and objects.

@@ -140,5 +140,3 @@ export function ArmorAllocationInput({
     />
   );
 }
-
-export default ArmorAllocationInput;

@@ -42,13 +42,6 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// Re-export the handler-local interface so existing consumers can
-// still `import { IJumpShip } from './JumpShipUnitHandler'` (or via
-// the barrel `index.ts`). The canonical definition now lives in
-// `./JumpShipUnitHandler.types` to break the orchestrator <->
-// leaf circular import.
-export type { IJumpShip };
-
 // ============================================================================
 // JumpShip Unit Handler
 // ============================================================================

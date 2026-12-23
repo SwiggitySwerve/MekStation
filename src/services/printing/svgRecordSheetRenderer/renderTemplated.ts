@@ -162,7 +162,7 @@ async function renderViaTemplate(
 export const CANONICAL_TEMPLATE_MARKER = 'data-template-source';
 
 /** The marker value the canonical small-unit template path stamps. */
-export const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
+const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
 
 /**
  * Render a Wave-2 small-unit family (infantry / battle armor) through

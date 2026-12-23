@@ -119,7 +119,7 @@ function artifactFromFact(fact: CampaignFoldFact): IAffectedArtifact | null {
 }
 
 /** IDs created or changed after the cutoff. Never a family name. */
-export function nameCampaignArtifactsAfterCutoff(
+function nameCampaignArtifactsAfterCutoff(
   fold: readonly CampaignFoldFact[],
   cutoffRevision: number,
 ): readonly IAffectedArtifact[] {
@@ -137,7 +137,7 @@ export function nameCampaignArtifactsAfterCutoff(
   return Object.freeze(Array.from(named.values()));
 }
 
-export async function foldFactsFromCampaignJournal(
+async function foldFactsFromCampaignJournal(
   journal: IEventJournal<ICampaignJournalEnvelope>,
   campaignId: string,
 ): Promise<readonly CampaignFoldFact[]> {

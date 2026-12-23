@@ -87,7 +87,7 @@ function defaultCapabilityDb(): Database.Database {
  * re-derives from. Dropping the double and always-allowing those deps
  * is how a not-authorized ack would become applied.
  */
-export function depsFromAuthorization(
+function depsFromAuthorization(
   authorization: IParticipantAckAuthorization,
   nowIso: string,
 ): IProjectCampaignStreamDeps {

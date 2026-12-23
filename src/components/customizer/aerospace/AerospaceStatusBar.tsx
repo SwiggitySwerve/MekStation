@@ -327,5 +327,3 @@ export function AerospaceStatusBar({
     </UnitStatusBar>
   );
 }
-
-export default AerospaceStatusBar;

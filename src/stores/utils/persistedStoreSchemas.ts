@@ -40,9 +40,6 @@ export const AccessibilityPersistedSchema = z.object({
   highContrast: z.boolean(),
   reduceMotion: z.boolean(),
 });
-export type AccessibilityPersisted = z.infer<
-  typeof AccessibilityPersistedSchema
->;
 
 // =============================================================================
 // mekstation-appearance  (useAppearanceStore — partialized)
@@ -72,7 +69,6 @@ export const UIBehaviorPersistedSchema = z.object({
   confirmOnClose: z.boolean(),
   showTooltips: z.boolean(),
 });
-export type UIBehaviorPersisted = z.infer<typeof UIBehaviorPersistedSchema>;
 
 // =============================================================================
 // mekstation-customizer-settings  (useCustomizerSettingsStore — partialized)
@@ -100,9 +96,6 @@ export const TacticalSettingsPersistedSchema = z.object({
   highContrast: z.boolean().optional(),
   battleView3d: z.boolean().optional(),
 });
-export type TacticalSettingsPersisted = z.infer<
-  typeof TacticalSettingsPersistedSchema
->;
 
 // =============================================================================
 // mekstation-customizer-settings  (useCustomizerSettingsStore — partialized)
@@ -119,6 +112,3 @@ export const CustomizerSettingsPersistedSchema = z.object({
     'megamek',
   ]),
 });
-export type CustomizerSettingsPersisted = z.infer<
-  typeof CustomizerSettingsPersistedSchema
->;

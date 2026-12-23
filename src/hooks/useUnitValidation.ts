@@ -240,31 +240,6 @@ export function useUnitValidation(
   };
 }
 
-/**
- * Get a simple validation summary string
- */
-export function getValidationSummary(state: UnitValidationState): string {
-  if (state.isLoading) {
-    return 'Validating...';
-  }
-  if (state.isValidating) {
-    return 'Validating...';
-  }
-  if (state.isValid) {
-    return 'Valid';
-  }
-  const parts: string[] = [];
-  if (state.errorCount > 0) {
-    parts.push(`${state.errorCount} error${state.errorCount !== 1 ? 's' : ''}`);
-  }
-  if (state.warningCount > 0) {
-    parts.push(
-      `${state.warningCount} warning${state.warningCount !== 1 ? 's' : ''}`,
-    );
-  }
-  return parts.join(', ') || 'Invalid';
-}
-
 // =============================================================================
 // Backwards Compatibility Layer
 // =============================================================================
@@ -273,7 +248,7 @@ export function getValidationSummary(state: UnitValidationState): string {
  * Severity levels for validation issues (backwards compatible)
  * @deprecated Use UnitValidationSeverity from UnitValidationInterfaces instead
  */
-export enum ValidationSeverity {
+enum ValidationSeverity {
   ERROR = 'error',
   WARNING = 'warning',
   INFO = 'info',
@@ -300,94 +275,4 @@ export interface ValidationResult {
   warningCount: number;
   infoCount: number;
   issues: ValidationIssue[];
-}
-
-/**
- * Map UnitValidationSeverity to ValidationSeverity
- */
-function mapSeverity(severity: UnitValidationSeverity): ValidationSeverity {
-  switch (severity) {
-    case UnitValidationSeverity.CRITICAL_ERROR:
-    case UnitValidationSeverity.ERROR:
-      return ValidationSeverity.ERROR;
-    case UnitValidationSeverity.WARNING:
-      return ValidationSeverity.WARNING;
-    case UnitValidationSeverity.INFO:
-    default:
-      return ValidationSeverity.INFO;
-  }
-}
-
-/**
- * Convert UnitValidationState to backwards-compatible ValidationResult
- */
-function toValidationResult(state: UnitValidationState): ValidationResult {
-  const issues: ValidationIssue[] = [];
-
-  if (state.result) {
-    for (const ruleResult of state.result.results) {
-      for (const error of ruleResult.errors) {
-        issues.push({
-          id: error.ruleId,
-          severity: mapSeverity(error.severity),
-          message: error.message,
-          details: error.details ? JSON.stringify(error.details) : undefined,
-        });
-      }
-      for (const warning of ruleResult.warnings) {
-        issues.push({
-          id: warning.ruleId,
-          severity: ValidationSeverity.WARNING,
-          message: warning.message,
-          details: warning.details
-            ? JSON.stringify(warning.details)
-            : undefined,
-        });
-      }
-      for (const info of ruleResult.infos) {
-        issues.push({
-          id: info.ruleId,
-          severity: ValidationSeverity.INFO,
-          message: info.message,
-          details: info.details ? JSON.stringify(info.details) : undefined,
-        });
-      }
-    }
-  }
-
-  return {
-    isValid: state.isValid,
-    hasWarnings: state.warningCount > 0,
-    errorCount: state.errorCount,
-    warningCount: state.warningCount,
-    infoCount: state.infoCount,
-    issues,
-  };
-}
-
-/**
- * Get validation issues for preview rendering context
- * @deprecated Use useUnitValidation() instead
- */
-export function usePreviewValidation(): ValidationResult {
-  const state = useUnitValidation();
-  return useMemo(() => toValidationResult(state), [state]);
-}
-
-/**
- * Get validation issues for export context
- * @deprecated Use useUnitValidation() instead
- */
-export function useExportValidation(): ValidationResult {
-  const state = useUnitValidation();
-  return useMemo(() => toValidationResult(state), [state]);
-}
-
-/**
- * Get validation issues for gameplay context
- * @deprecated Use useUnitValidation() instead
- */
-export function useGameplayValidation(): ValidationResult {
-  const state = useUnitValidation();
-  return useMemo(() => toValidationResult(state), [state]);
 }

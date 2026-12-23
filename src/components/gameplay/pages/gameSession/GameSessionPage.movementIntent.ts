@@ -95,9 +95,7 @@ import {
  * exists yet. A pure read of the intent slice — the single source of truth for
  * where the path is currently anchored.
  */
-export function composedLegs(
-  intent: IMovementIntentState,
-): readonly ILocomotionLeg[] {
+function composedLegs(intent: IMovementIntentState): readonly ILocomotionLeg[] {
   const locomotion = intent.items.find((item) => item.kind === 'locomotion');
   return locomotion && locomotion.kind === 'locomotion' ? locomotion.legs : [];
 }

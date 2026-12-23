@@ -132,5 +132,3 @@ export function PeerList({
     </div>
   );
 }
-
-export default PeerList;

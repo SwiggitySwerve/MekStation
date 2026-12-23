@@ -177,8 +177,3 @@ export interface ICreateEventParams<T = unknown> {
   /** Optional causality reference */
   causedBy?: ICausedBy;
 }
-
-/**
- * Sequence provider function type.
- */
-export type SequenceProvider = () => number;

@@ -45,20 +45,3 @@ export function validateWarShip(unit: IWarShip): {
 
   return { errors, warnings, infos };
 }
-
-export function calculateWarShipBV(unit: IWarShip): number {
-  let bv = 0;
-
-  bv += unit.totalArmorPoints * 5;
-  bv += unit.structuralIntegrity * 50;
-  bv += 500;
-  if (unit.hasLFBattery) bv += 200;
-
-  for (const bay of unit.transportBays) {
-    bv += bay.capacity * 10;
-  }
-
-  bv *= 1 + unit.movement.safeThrust * 0.05;
-
-  return Math.round(bv);
-}

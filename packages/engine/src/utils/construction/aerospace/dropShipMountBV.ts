@@ -61,7 +61,7 @@ const CAPITAL_LOCATIONS: Readonly<Record<string, CapitalArc>> = {
   RBS: CapitalArc.RIGHT_BROADSIDE,
 };
 /** Native physical/rear arc mapping shared by BV and capital sheet consumers. */
-export function largeAerospaceMountArc(
+function largeAerospaceMountArc(
   mount: {
     readonly equipmentId: string;
     readonly location?: string;

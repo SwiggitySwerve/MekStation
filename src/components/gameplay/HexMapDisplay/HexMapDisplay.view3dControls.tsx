@@ -8,8 +8,7 @@ import {
   TOOLBAR_PANEL_CLASS,
 } from './HexMapDisplay.controlParts';
 
-export const ORBIT_HINT =
-  'Orbit shows movement. Tabletop adds attack overlays.';
+const ORBIT_HINT = 'Orbit shows movement. Tabletop adds attack overlays.';
 
 /**
  * The opt-in Orbit toggle: a free-camera WebGL inspection of the battle. It

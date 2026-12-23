@@ -2,7 +2,6 @@
  * Construction Types Barrel Export
  */
 
-export { createEmptyArmorAllocation } from './ArmorAllocation';
 export * from './EngineType';
 export * from './GyroType';
 export * from './InternalStructureType';

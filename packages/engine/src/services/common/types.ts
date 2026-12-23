@@ -61,10 +61,6 @@ export function invalidResult(errors: IValidationError[]): IValidationResult {
 // UNIT TYPES
 // ============================================================================
 
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-// Re-export canonical UnitType from BattleMechInterfaces
-export { UnitType };
-
 // Re-export unit index and query types from canonical location
 export type {
   IUnitIndexEntry,
@@ -100,14 +96,3 @@ export interface IImportResult {
 // ============================================================================
 // PAGINATION TYPES
 // ============================================================================
-
-/**
- * Paginated result wrapper
- */
-export interface IPaginatedResult<T> {
-  readonly items: readonly T[];
-  readonly total: number;
-  readonly page: number;
-  readonly pageSize: number;
-  readonly totalPages: number;
-}

@@ -6,15 +6,6 @@
  */
 
 export {
-  CAMPAIGN_DATE_FIELDS,
-  CAMPAIGN_MAP_FIELDS,
-  type CampaignDateField,
-  type CampaignDateKeys,
-  type CampaignMapField,
-  type CampaignMapKeys,
-  type KeysOfType,
-} from './campaignFieldMap';
-export {
   buildSerializedCampaign,
   toCampaignSummary,
   withoutCampaignHouseRules,
@@ -28,10 +19,7 @@ export {
   type ICampaignListOmission,
   type ICampaignListResult,
 } from './campaignListOmissions';
-export {
-  CURRENT_CAMPAIGN_SCHEMA_VERSION,
-  migrateSerializedCampaign,
-} from './campaignMigration';
+export { migrateSerializedCampaign } from './campaignMigration';
 export { getDeviceId } from './deviceId';
 export {
   deserializeCampaignBody,

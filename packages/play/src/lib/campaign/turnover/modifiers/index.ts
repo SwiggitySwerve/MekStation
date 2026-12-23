@@ -1,5 +1,3 @@
-export type { TurnoverModifierResult } from './types';
-
 export {
   getFounderModifier,
   getRecentPromotionModifier,

@@ -33,8 +33,8 @@ import {
   tokenSideBodyColor,
 } from './tokenVisuals';
 
-export const INF_TOKEN_RADIUS = HEX_SIZE * 0.38;
-export const INF_RING_RADIUS = HEX_SIZE * 0.5;
+const INF_TOKEN_RADIUS = HEX_SIZE * 0.38;
+const INF_RING_RADIUS = HEX_SIZE * 0.5;
 
 /** Short 2-char label for each motive type shown in the badge. */
 function motiveLabel(m: InfantryMotiveType | undefined): string {

@@ -98,7 +98,7 @@ export interface VehicleMountedWeightState
 }
 
 /** One owner for Basic/Advanced Fire Control catalog identities. */
-export function isFireControlMountId(id: string): boolean {
+function isFireControlMountId(id: string): boolean {
   return id === 'basic-fire-control' || id === 'advanced-fire-control';
 }
 

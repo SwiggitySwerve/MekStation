@@ -59,7 +59,7 @@ function resolveCatalogEquipmentTechBase(
 }
 
 /** One live date accessor; catalog date corrections need no validator changes. */
-export function getMechComponentIntroductionDates(
+function getMechComponentIntroductionDates(
   unit: IValidatableUnit,
 ): readonly { name: string; introductionYear?: number }[] {
   const mixed = unit.techBaseMode === TechBaseMode.MIXED;

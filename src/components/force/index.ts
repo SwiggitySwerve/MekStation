@@ -5,16 +5,10 @@
  */
 
 export { ForceBuilder } from './ForceBuilder';
-export type { ForceBuilderProps } from './ForceBuilder';
-
-export { AssignmentSlot } from './AssignmentSlot';
-export type { AssignmentSlotProps } from './AssignmentSlot';
 
 export { PilotSelector } from './PilotSelector';
-export type { PilotSelectorProps } from './PilotSelector';
 
 export { UnitSelector } from './UnitSelector';
-export type { UnitSelectorProps, UnitInfo } from './UnitSelector';
+export type { UnitInfo } from './UnitSelector';
 
 export { ForceCard } from './ForceCard';
-export type { ForceCardProps } from './ForceCard';

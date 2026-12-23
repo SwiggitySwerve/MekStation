@@ -68,14 +68,6 @@ export function isSquadHomogeneous(unit: IBattleArmorUnit): boolean {
   }
 }
 
-/**
- * Return the canonical default squad size for a tech base.
- * IS = 4, Clan = 5.
- */
-export function getDefaultSquadSize(techBase: TechBase): number {
-  return defaultSquadSize(techBase);
-}
-
 /** BLKBattleArmorFile.java:81-84, BattleArmor.java:1185-1197 (48fcb2f64). */
 export function isValidBattleArmorSquadSize(squadSize: number): boolean {
   return (

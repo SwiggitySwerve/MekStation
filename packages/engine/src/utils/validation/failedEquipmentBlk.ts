@@ -24,7 +24,6 @@ import {
   stripBlkEquipmentLine,
   stripBlkSlotlessEquipmentLine,
   type BlkLoaderFamily,
-  type IStrippedBlkEquipmentLine,
 } from './failedEquipmentBlkSyntax';
 import {
   resolveSourceEquipmentIdentity,
@@ -36,13 +35,6 @@ import {
   deriveBlkFailedEquipmentProfile,
   type IFailedEquipmentEvaluation,
 } from './failedEquipmentPolicy';
-
-export {
-  stripBlkEquipmentLine,
-  stripBlkSlotlessEquipmentLine,
-  type BlkLoaderFamily,
-  type IStrippedBlkEquipmentLine,
-};
 
 export interface IBlkFailedEquipmentOptions {
   readonly ignoreList?: readonly string[];

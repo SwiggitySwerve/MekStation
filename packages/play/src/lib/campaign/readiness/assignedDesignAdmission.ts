@@ -29,10 +29,7 @@ import {
   type IAssignedDesignEntry,
 } from './assignedDesignVerdict';
 
-export type {
-  AssignedDesignVerdict,
-  IAssignedDesignAdmissions,
-} from './assignedDesignVerdict';
+export type { IAssignedDesignAdmissions } from './assignedDesignVerdict';
 
 export type AssignedDesignReader = (
   campaignId: string,

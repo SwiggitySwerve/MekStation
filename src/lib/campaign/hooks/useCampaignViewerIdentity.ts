@@ -51,7 +51,7 @@ function resolveViewerParticipantId(sessionId: string): string | undefined {
  * means solo: the journal feed is a membership read, and a solo campaign
  * has no membership row to name, so we do not invent a viewer.
  */
-export function resolveCampaignViewerIdentity(
+function resolveCampaignViewerIdentity(
   coopSession: ICoopSession | undefined,
 ): CampaignViewerIdentity {
   if (!coopSession) return { kind: 'none' };

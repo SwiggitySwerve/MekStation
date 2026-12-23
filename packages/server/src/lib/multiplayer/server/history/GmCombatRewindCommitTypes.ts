@@ -70,8 +70,6 @@ export function refuseCommit(
   return Object.freeze({ kind: 'refused', reason, detail });
 }
 
-export { campaignHasTakenDelivery } from './CombatOutcomeDelivery';
-
 function isCommitRefusal(value: string): value is GmCombatRewindCommitRefusal {
   return (GM_COMBAT_REWIND_COMMIT_REFUSALS as readonly string[]).includes(
     value,

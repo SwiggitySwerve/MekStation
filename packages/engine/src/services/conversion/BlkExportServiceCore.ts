@@ -51,12 +51,7 @@ import {
 
 // Re-export leaf types so existing consumers (BlkExportService.ts shim,
 // exporters.ts file, and downstream importers) keep working unchanged.
-export type {
-  ExportableBlkUnit,
-  ExportableNativeUnit,
-  ExportableUnitState,
-  IBlkExportResult,
-} from './BlkExportServiceCore.types';
+export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
  * BLK Export Service
@@ -122,8 +117,4 @@ const blkExportServiceFactory: SingletonFactory<BlkExportService> =
 
 export function getBlkExportService(): BlkExportService {
   return blkExportServiceFactory.get();
-}
-
-export function resetBlkExportService(): void {
-  blkExportServiceFactory.reset();
 }

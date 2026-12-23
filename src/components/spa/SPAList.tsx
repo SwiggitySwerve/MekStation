@@ -154,5 +154,3 @@ export function SPAList({
     </div>
   );
 }
-
-export default SPAList;

@@ -98,17 +98,6 @@ export interface IAssignment {
 }
 
 /**
- * Request to create a new assignment.
- */
-export interface ICreateAssignmentRequest {
-  readonly pilotId?: string;
-  readonly unitId?: string;
-  readonly position?: ForcePosition;
-  readonly slot: number;
-  readonly notes?: string;
-}
-
-/**
  * Request to update an assignment.
  */
 export interface IUpdateAssignmentRequest {

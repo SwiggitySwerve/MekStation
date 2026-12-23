@@ -109,12 +109,7 @@ import type { ICampaignDayStores } from './campaignDayStores';
 import { nextCampaignDay } from './campaignCalendar';
 import { processContracts } from './contractProcessing';
 import { processDailyCosts } from './dailyCostsProcessing';
-import {
-  describeDayProcessorFailure,
-  IDayPipelineCompleted,
-  IDayPipelineResult,
-  IDayEvent,
-} from './dayPipeline';
+import { IDayPipelineCompleted, IDayEvent } from './dayPipeline';
 import {
   DailyCostBreakdown,
   DayReport,
@@ -312,25 +307,4 @@ export function convertToLegacyDayReport(
     turnoverDepartures,
     campaign: result.campaign,
   };
-}
-
-/**
- * Run one day through the registry pipeline and adapt the result to the
- * legacy `DayReport` shape. This is the canonical store path; `advanceDay`
- * above is the registry-free fallback.
- *
- * @param campaign - The campaign to advance
- * @param pipeline - An object exposing `processDay` (the day registry)
- * @returns A legacy `DayReport` for the advanced day
- * @throws When a day processor threw: the day did not happen
- */
-export function advanceDayViaPipeline(
-  campaign: ICampaign,
-  pipeline: { processDay(campaign: ICampaign): IDayPipelineResult },
-): DayReport {
-  const result = pipeline.processDay(campaign);
-  if (result.failure) {
-    throw new Error(describeDayProcessorFailure(result.failure));
-  }
-  return convertToLegacyDayReport(result);
 }

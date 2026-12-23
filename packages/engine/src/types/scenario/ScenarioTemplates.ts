@@ -149,19 +149,3 @@ export interface IScenarioTemplate {
   /** Tags for categorization */
   readonly tags: readonly string[];
 }
-
-/**
- * Type guard for IScenarioTemplate.
- */
-export function isScenarioTemplate(obj: unknown): obj is IScenarioTemplate {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const template = obj as IScenarioTemplate;
-  return (
-    typeof template.id === 'string' &&
-    typeof template.name === 'string' &&
-    typeof template.objectiveType === 'string' &&
-    Array.isArray(template.victoryConditions) &&
-    typeof template.playerDeployment === 'object' &&
-    typeof template.enemyDeployment === 'object'
-  );
-}

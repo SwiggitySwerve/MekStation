@@ -29,15 +29,15 @@ import {
 } from '@/utils/construction/vehicle/engine';
 
 /** Pinned `ASFWeightLimits` upper ceilings for Light and Medium fighters (`EntityWeightClass.java:100`). */
-export const ASF_LIGHT_MAX_TONNAGE = 45;
-export const ASF_MEDIUM_MAX_TONNAGE = 70;
+const ASF_LIGHT_MAX_TONNAGE = 45;
+const ASF_MEDIUM_MAX_TONNAGE = 70;
 
 /** Pinned `dropshipWeightLimits` (`EntityWeightClass.java:101-102`). */
-export const DROPSHIP_SMALL_MAX_TONNAGE = 2499;
-export const DROPSHIP_MEDIUM_MAX_TONNAGE = 9999;
+const DROPSHIP_SMALL_MAX_TONNAGE = 2499;
+const DROPSHIP_MEDIUM_MAX_TONNAGE = 9999;
 
 /** Pinned `jumpshipWeightLimits` (`EntityWeightClass.java:103-104`). */
-export const CAPITAL_SMALL_MAX_TONNAGE = 749999;
+const CAPITAL_SMALL_MAX_TONNAGE = 749999;
 
 export interface AerospaceWeightClassOptions {
   readonly unitType?: UnitType | string;

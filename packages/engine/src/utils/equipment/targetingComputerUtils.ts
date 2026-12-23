@@ -22,8 +22,6 @@ import { generateUUID } from '@/utils/uuid';
 
 import { TARGETING_COMPUTER_IDS } from './equipmentConstants';
 
-export const TARGETING_COMPUTER_EQUIPMENT_IDS = TARGETING_COMPUTER_IDS;
-
 const TARGETING_COMPUTER_FALLBACKS: Record<string, IElectronics> = {
   'targeting-computer': {
     id: 'targeting-computer',

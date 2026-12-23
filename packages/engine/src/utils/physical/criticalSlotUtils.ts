@@ -127,11 +127,3 @@ export function parsePipeSeparatedCritEntry(
   }
   return [entry] as const;
 }
-
-/**
- * Count the number of individual items in a critical slot entry.
- * Pipe-separated entries (superheavy double-slot) count as 2.
- */
-export function countCritItems(entry: string): number {
-  return entry.includes('|') ? 2 : 1;
-}

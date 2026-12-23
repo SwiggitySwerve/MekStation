@@ -14,7 +14,7 @@ import { GameEventType } from '@/types/gameplay';
 export const DAMAGE_EFFECT_SMOKE_SYMBOL_ID = 'damage-effect-smoke-symbol';
 export const DAMAGE_EFFECT_FIRE_SYMBOL_ID = 'damage-effect-fire-symbol';
 
-export const EFFECT_LOCATION_ORDER = [
+const EFFECT_LOCATION_ORDER = [
   'head',
   'leftArm',
   'rightArm',
@@ -192,7 +192,7 @@ export function isLocationDestroyedEvent(
   return event.type === GameEventType.LocationDestroyed;
 }
 
-export function isCriticalHitResolvedEvent(
+function isCriticalHitResolvedEvent(
   event: IGameEvent,
 ): event is CriticalHitResolvedEvent {
   return event.type === GameEventType.CriticalHitResolved;
@@ -262,7 +262,7 @@ export function damageLocationShortLabel(
   return `${LOCATION_SHORT_LABELS[known]}${isRear ? 'R' : ''}`;
 }
 
-export function compareEffectLocations(
+function compareEffectLocations(
   left: EffectLocation,
   right: EffectLocation,
 ): number {

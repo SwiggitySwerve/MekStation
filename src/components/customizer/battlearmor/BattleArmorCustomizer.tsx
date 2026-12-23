@@ -190,5 +190,3 @@ export function BattleArmorCustomizer({
     </BattleArmorStoreContext.Provider>
   );
 }
-
-export default BattleArmorCustomizer;

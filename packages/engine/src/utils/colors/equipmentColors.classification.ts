@@ -12,7 +12,7 @@ import { EquipmentCategory } from '@/types/equipment';
 /**
  * Patterns for classifying equipment by name.
  */
-export const EQUIPMENT_NAME_PATTERNS: Record<
+const EQUIPMENT_NAME_PATTERNS: Record<
   EquipmentCategory | 'heatsink',
   readonly string[]
 > = {

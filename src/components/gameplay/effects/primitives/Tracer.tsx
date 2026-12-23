@@ -93,5 +93,3 @@ export function Tracer({
     </g>
   );
 }
-
-export default Tracer;

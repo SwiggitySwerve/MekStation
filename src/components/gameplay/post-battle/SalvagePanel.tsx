@@ -181,5 +181,3 @@ export function SalvagePanel({
     </Card>
   );
 }
-
-export default SalvagePanel;

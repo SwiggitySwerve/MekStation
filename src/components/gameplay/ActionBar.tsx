@@ -196,5 +196,3 @@ export function ActionBar({
     </div>
   );
 }
-
-export default ActionBar;

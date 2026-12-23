@@ -384,5 +384,3 @@ export function RoomCodeDialog({
     </div>
   );
 }
-
-export default RoomCodeDialog;

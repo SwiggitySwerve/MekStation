@@ -31,10 +31,6 @@ export const JAVA_APPROXIMATE_MARGIN = 5;
 export const JAVA_PATCHWORK_ARMOR_CODE = 7;
 /** MegaMek 48fcb2f64 EquipmentType.java:124 (T_ARMOR_PRIMITIVE_FIGHTER). */
 export const JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE = 39;
-export {
-  JAVA_SV_BAR_MIN_CODE,
-  JAVA_SV_BAR_MAX_CODE,
-} from './SupportArmorCodes';
 
 export type JavaArmorTechBase = 'IS' | 'CLAN' | 'ALL';
 

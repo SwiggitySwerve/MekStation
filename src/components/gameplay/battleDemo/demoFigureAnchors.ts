@@ -235,7 +235,7 @@ function muzzleOn(samples: readonly ISample[]): IPoint | undefined {
 }
 
 /** The marker plate's centre, the same for every heading. */
-export function demoMarkerOffset(): IPoint {
+function demoMarkerOffset(): IPoint {
   return projectTabletopVertex(0, 0, MARKER_LIFT, 0);
 }
 

@@ -21,7 +21,7 @@ import { withoutReplacedComponent } from './repairQueueBuilder';
  * Canonical transition table for repair ticket statuses.
  * `completed` and `cancelled` are terminal absorbing states.
  */
-export const REPAIR_TICKET_TRANSITIONS: Readonly<
+const REPAIR_TICKET_TRANSITIONS: Readonly<
   Record<RepairTicketStatus, readonly RepairTicketStatus[]>
 > = Object.freeze({
   queued: Object.freeze([

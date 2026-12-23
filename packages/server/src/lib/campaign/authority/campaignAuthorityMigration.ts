@@ -85,11 +85,6 @@ export function campaignSchemaPipelineFingerprint(): string {
   return memoizedFingerprint;
 }
 
-/** Test seam: clear the fingerprint memo (pack contents never change at runtime). */
-export function resetCampaignSchemaPipelineFingerprintForTests(): void {
-  memoizedFingerprint = null;
-}
-
 function baseMarker(
   campaignId: string,
 ): Omit<ICampaignCutoverMarker, 'state' | 'importedBaseline'> {

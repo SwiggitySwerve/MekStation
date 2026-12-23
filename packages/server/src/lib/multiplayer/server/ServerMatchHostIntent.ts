@@ -104,7 +104,7 @@ export interface IJournalAuthorityHostHandle {
  * path still rechecks membership, using envelope.playerId only as the
  * in-process actor name, never as a client grant of authority.
  */
-export const SERVER_INTERNAL_INTENT_CALLER: unique symbol = Symbol(
+const SERVER_INTERNAL_INTENT_CALLER: unique symbol = Symbol(
   'SERVER_INTERNAL_INTENT_CALLER',
 );
 
