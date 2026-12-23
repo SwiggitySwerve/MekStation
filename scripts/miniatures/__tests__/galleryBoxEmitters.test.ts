@@ -24,6 +24,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -51,7 +52,7 @@ itWithModels(
     });
     expect(record.approved).toBe(false);
     expect(record.variants).toHaveLength(3);
-    expect(record.variants.every((v) => v.clear)).toBe(true);
+    await expectListedGaps(record);
     for (const level of ['studio', 'board'] as const) {
       const { table, warnings, removals, stockPlacements } =
         record.levels[level];

@@ -29,7 +29,7 @@ import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
   MatchBatchAppendResult,
-} from '@/lib/multiplayer/server/matchCommandBatch';
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';

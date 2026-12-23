@@ -23,7 +23,7 @@ import { vehicle } from '../families/vehicle';
 import { blkUnit } from './helpers';
 
 jest.mock(
-  '../../../packages/server/src/services/equipment/EquipmentFileReader',
+  '../../../packages/engine/src/services/equipment/EquipmentFileReader',
   () => ({
     readJsonFile: async (file: string) =>
       JSON.parse(

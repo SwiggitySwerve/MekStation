@@ -9,6 +9,7 @@
  * @spec openspec/specs/game-session-management/spec.md
  */
 
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -20,7 +21,6 @@ import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {
   decideCommandBatch,
   digestCommandPostState,
-  type IDecideCommandBatchDeps,
 } from '../ServerMatchHostDecision';
 import {
   digestLockRoster,

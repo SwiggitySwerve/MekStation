@@ -6,7 +6,10 @@
 import type { ICustomFormulaStorage } from '@/services/equipment/FormulaRegistry';
 import type { IStoredFormula } from '@/types/equipment/VariableEquipment';
 
-import { getIndexedDBService, STORES } from './IndexedDBService';
+import {
+  getIndexedDBService,
+  STORES,
+} from '@/services/persistence/IndexedDBService';
 
 export const customFormulaStorage: ICustomFormulaStorage = {
   load: async () => {

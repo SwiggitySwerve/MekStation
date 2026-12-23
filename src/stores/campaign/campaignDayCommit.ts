@@ -45,6 +45,7 @@ import type {
 } from './useCampaignStore.types';
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
+import { campaignDayStores } from './campaignDayStores';
 import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import {
   captureDayAdvanceSnapshot,
@@ -344,7 +345,7 @@ export function commitDay(
     day.outcomeErrorToasts.forEach((message) =>
       toast({ message, variant: 'error' }),
     );
-    persistDayAwardGrants(day.events);
+    persistDayAwardGrants(day.events, campaignDayStores);
     return result.committed ? day.committedReport : null;
   };
   return isPromiseLike(saveResult)
@@ -372,7 +373,7 @@ export function computeDays(
   snapshot: IDayAdvanceSnapshot,
   advance: ICampaignAdvance,
 ): readonly IComputedDay[] {
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const { pendingBattleOutcomes, processedBattleIds, outcomeApplyErrors } =
     get();
   let start: IDayStart = {

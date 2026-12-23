@@ -144,8 +144,9 @@ export function EditedMiniature({
       bodySurfaces: bare.surfaces,
       table: matched.table,
       loadout: loadout.equipment,
+      tonnage,
     }).parts;
-  }, [useBare, matched, bare.surfaces, loadout.equipment]);
+  }, [useBare, matched, bare.surfaces, loadout.equipment, tonnage]);
 
   if (index === undefined) {
     return (

@@ -5,7 +5,7 @@
     "server": ["engine", "play"],
     "web": ["engine", "play"]
   },
-  "finished": [],
+  "finished": ["engine"],
   "paths": {
     "packages/engine/src": "engine",
     "packages/play/src": "play",
@@ -32,33 +32,5 @@
     "src/pages/shared.tsx": "web",
     "src/pages/units": "web"
   },
-  "changes": [
-    "paths src/constants: engine -> web",
-    "paths src/lib/campaign/authority: server -> web",
-    "paths src/lib/campaign/battle: server -> web",
-    "paths src/lib/campaign/delivery: server -> web",
-    "paths src/lib/campaign/grants: server -> web",
-    "paths src/lib/campaign/rebuild: server -> web",
-    "paths src/lib/campaign/sync: server -> web",
-    "paths src/lib/events/audit: play -> web",
-    "paths src/lib/events/checkpoints: server -> web",
-    "paths src/lib/events/journal: server -> web",
-    "paths src/lib/events/privacy: server -> web",
-    "paths src/lib/events: engine -> web",
-    "paths src/lib/multiplayer/server/delivery: play -> web",
-    "paths src/lib/multiplayer/server/lobby: play -> web",
-    "paths src/lib/multiplayer/server/projection: play -> web",
-    "paths src/lib/multiplayer/server: server -> web",
-    "paths src/lib: play -> web",
-    "paths src/replay-library: server -> web",
-    "paths src/services/campaignPersistence: server -> web",
-    "paths src/services/encounter: play -> web",
-    "paths src/services/forces: server -> web",
-    "paths src/services/persistence: server -> web",
-    "paths src/services/pilots: server -> web",
-    "paths src/services/vault: server -> web",
-    "paths src/services: engine -> web",
-    "paths src/simulation: engine -> web",
-    "paths src/utils: engine -> web"
-  ]
+  "changes": ["finished: (nothing) -> engine"]
 }

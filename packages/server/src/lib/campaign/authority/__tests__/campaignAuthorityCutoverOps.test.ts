@@ -12,6 +12,7 @@
  * with which typed answer, what they persist, and what a second run does.
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
@@ -20,7 +21,6 @@ import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal'
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventStore';
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 import type { ICampaignMarkerIo } from '../campaignLegacyAdoption';
 
 import { JournalCampaignEventStore } from '../../sync/JournalCampaignEventStore';

@@ -1,5 +1,5 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -7,7 +7,12 @@ import {
   LEVELS,
   MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
+import {
+  applyFrame,
+  invertFrame,
+  type IFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
@@ -20,6 +25,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -28,6 +34,31 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const id = 'jupiter-2';
 const reference = 'jupiter-unknown';
 const print = galleryPrintFixture(reference, undefined, id);
+
+/** Width and height of one artist shell along the seat's own axes. */
+function artistBox(
+  mesh: ReturnType<typeof stripMesh>,
+  triangles: readonly number[],
+  rest: IFrame,
+): { width: number; height: number } {
+  const inverse = invertFrame({ ...rest, scale: 1 });
+  const box = new Box3();
+  for (const t of triangles)
+    for (let k = 0; k < 3; k++) {
+      const p = mesh.indices[t * 3 + k] * 3;
+      box.expandByPoint(
+        new Vector3(
+          ...applyFrame(inverse, [
+            mesh.positions[p],
+            mesh.positions[p + 1],
+            mesh.positions[p + 2],
+          ]),
+        ),
+      );
+    }
+  const size = box.getSize(new Vector3());
+  return { width: size.x, height: size.z };
+}
 
 itWithModels(
   'uses the two recessed bores for roll and the surviving armor for depth on both Jupiter arms',
@@ -81,11 +112,18 @@ itWithModels(
     const result = await prepareBody(job, recipes, directory, false);
     const { record } = result;
     expect(record.checks).toMatchObject({
-      geometry: true,
+      removals: true,
+      sections: true,
+      custom: true,
+      registration: true,
       paired: 6,
       requested: 6,
     });
-    expect(result.row.clear).toBe(4);
+    expect(record.review).toEqual([]);
+    await expectListedGaps(record);
+    expect(record.variants).toHaveLength(4);
+    expect(result.row.clear).toBe(4 - listedVariants(record).length);
+    const p = await print();
     verifyGalleryResult(job, result, false);
     for (const level of LEVELS) {
       const data = record.levels[level];
@@ -97,16 +135,34 @@ itWithModels(
           (s) => s.id === piece.hardpointId,
         )!;
         expect(seat.barrelFit?.estimated).toBeUndefined();
+        // The artist's two bores stand 1.294 apart with radius 0.468.
+        // The sleeve is scaled to the table box, and its mouths with it.
+        const { original, strip } = p[level];
+        const source = stripMesh(original, G.Upper);
+        const stock = strip.removals.find(
+          (r) => r.location === seat.location,
+        )!.stockPiece!;
+        if (!('shells' in stock)) throw Error('missing original sleeve');
+        const shell = witnessedShell(source, stock.shells[0])!;
+        const raw = artistBox(source, shell.triangles, seat.anchor.rest);
+        const table = gunExtents(piece.style, level, {
+          tonnage: job.body.tonnage,
+          chassisId: data.table.chassisId,
+        });
+        const across = Math.sqrt(
+          (table.width / raw.width) * (table.height / raw.height),
+        );
         const [a, b] = piece.mouths!.map((m) => new Vector3(...m.origin));
-        expect(a.distanceTo(b)).toBeCloseTo(1.294, 2);
+        expect(a.distanceTo(b)).toBeCloseTo(1.294 * across, 2);
         const mid = a.clone().lerp(b, 0.5);
         expect(mid.distanceTo(new Vector3(...seatContact(seat)))).toBeCloseTo(
           level === MountLevel.Studio ? 2.055 : 2.263,
           3,
         );
         for (const mouth of piece.mouths!) {
-          expect(mouth.radius).toBeCloseTo(0.468, 2);
-          expect(mouth.direction).toEqual(seat.anchor.rest.forward);
+          expect(mouth.radius).toBeCloseTo(0.468 * across, 2);
+          for (const [i, v] of seat.anchor.rest.forward.entries())
+            expect(mouth.direction[i]).toBeCloseTo(v, 10);
         }
       }
       const corrupt = (stockPieces: typeof pieces) => () =>

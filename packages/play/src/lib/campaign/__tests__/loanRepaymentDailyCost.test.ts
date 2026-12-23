@@ -53,7 +53,10 @@ describe('loan repayment via the daily-cost pipeline', () => {
 
   it('debits the loan dailyRepayment from the balance', () => {
     const campaign = loanOnlyCampaign();
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     // 100,000 over 10 days at 0% = 10,000 per day.
     expect(result.costs.loanRepayment.amount).toBeCloseTo(10_000);
@@ -62,13 +65,19 @@ describe('loan repayment via the daily-cost pipeline', () => {
 
   it('includes loan repayment in the total daily cost', () => {
     const campaign = loanOnlyCampaign();
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
     expect(result.costs.total.amount).toBeCloseTo(10_000);
   });
 
   it('decreases the loan remainingBalance by one instalment', () => {
     const campaign = loanOnlyCampaign();
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
     const loan = result.loans[0];
     expect(loan.remainingBalance).toBeCloseTo(90_000);
     expect(loan.status).toBe('active');
@@ -79,7 +88,10 @@ describe('loan repayment via the daily-cost pipeline', () => {
 
     // Advance ten days — the 10-day, 100k loan repays fully.
     for (let day = 0; day < 10; day++) {
-      const result = processDailyCosts(campaign);
+      const result = processDailyCosts(
+        campaign,
+        useCampaignRosterStore.getState().pilots,
+      );
       campaign = {
         ...campaign,
         finances: result.finances,
@@ -97,7 +109,10 @@ describe('loan repayment via the daily-cost pipeline', () => {
 
     // Run the loan to completion.
     for (let day = 0; day < 10; day++) {
-      const result = processDailyCosts(campaign);
+      const result = processDailyCosts(
+        campaign,
+        useCampaignRosterStore.getState().pilots,
+      );
       campaign = {
         ...campaign,
         finances: result.finances,
@@ -107,7 +122,10 @@ describe('loan repayment via the daily-cost pipeline', () => {
     const balanceAfterRepayment = campaign.finances.balance.amount;
 
     // One more day — a repaid loan contributes nothing further.
-    const extra = processDailyCosts(campaign);
+    const extra = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
     expect(extra.costs.loanRepayment.amount).toBe(0);
     expect(extra.finances.balance.amount).toBeCloseTo(balanceAfterRepayment);
   });
@@ -134,7 +152,10 @@ describe('loan repayment via the daily-cost pipeline', () => {
 
     let totalRepaid = 0;
     for (let day = 0; day < 3; day++) {
-      const result = processDailyCosts(campaign);
+      const result = processDailyCosts(
+        campaign,
+        useCampaignRosterStore.getState().pilots,
+      );
       totalRepaid += result.costs.loanRepayment.amount;
       campaign = {
         ...campaign,

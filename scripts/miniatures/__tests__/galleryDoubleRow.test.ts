@@ -12,6 +12,7 @@ import type { IRemoval } from '../gallery/types';
 import { readGalleryJobs } from '../gallery/inputs';
 import { pairedBoardSocket } from '../gallery/pods';
 import { prepareBody } from '../gallery/prepare';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -158,8 +159,15 @@ itWithModels(
       expect(diameters[1]).toBeCloseTo(diameters[0], 4);
       expect(diameters[1]).toBeGreaterThan(1.45);
     }
-    expect(record.checks.registration).toBe(true);
-    expect(record.checks.geometry).toBe(true);
+    expect(record.checks).toMatchObject({
+      removals: true,
+      sections: true,
+      custom: true,
+      registration: true,
+    });
+    expect(record.review).toEqual([]);
+    // This also measures every drawn tube of the stock racks.
+    await expectListedGaps(record);
     expect(record.approved).toBe(false);
   },
   90000,

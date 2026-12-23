@@ -29,6 +29,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -137,6 +138,7 @@ for (const [id, location, section, count] of [
         count === 7 ? 'gallant-glt-10-0' : 'wendigo-a',
       );
       const print = count === 7 ? await galleryPrintFixture(id)() : undefined;
+      const sizing = { tonnage: job.body.tonnage };
       for (const name of LEVELS) {
         const { removals, warnings, table, registrationIssues, sectionIssues } =
           record.levels[name];
@@ -178,7 +180,12 @@ for (const [id, location, section, count] of [
             origin: applyFrame(frame, [0, pod.front, 0]),
           });
           const armor = transformByFrame(print[name].strip.surfaces, local);
-          const replacement = seatHardware(seat, ['missile.lrm.s3.r20'], name);
+          const replacement = seatHardware(
+            seat,
+            ['missile.lrm.s3.r20'],
+            name,
+            sizing,
+          );
           const tubes = transformByFrame(replacement.weapons[0], local);
           const backing = frontFace(
             stripMesh(armor, G.Upper),
@@ -226,8 +233,12 @@ for (const [id, location, section, count] of [
           };
           const stock = ['missile.mml.s2.r7'] as const;
           expect(
-            surfaceDigest(seatHardware(seat, stock, name).weapons[0]),
-          ).toBe(surfaceDigest(seatHardware(original, stock, name).weapons[0]));
+            surfaceDigest(seatHardware(seat, stock, name, sizing).weapons[0]),
+          ).toBe(
+            surfaceDigest(
+              seatHardware(original, stock, name, sizing).weapons[0],
+            ),
+          );
         } else {
           expect(pod.profile!.shieldClearance).toBeUndefined();
           expect(seat.anchor.rest.forward[2]).toBeCloseTo(0.51449, 4);
@@ -259,11 +270,15 @@ for (const [id, location, section, count] of [
         expect(registrationIssues).toEqual([]);
         expect(sectionIssues).toEqual([]);
       }
-      expect(row.clear).toBe(row.variants);
+      await expectListedGaps(record);
+      expect(row.clear).toBe(row.variants - listedVariants(record).length);
       expect(record.checks.custom).toBe(true);
       expect(record.checks.registration).toBe(true);
       expect(record.approved).toBe(false);
-      if (count === 15) expect(record.checks.geometry).toBe(true);
+      if (count === 15) {
+        expect(record.checks.removals).toBe(true);
+        expect(record.review).toEqual([]);
+      }
     },
     120000,
   );

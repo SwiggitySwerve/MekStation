@@ -1,0 +1,318 @@
+import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHistoryBranchContract';
+/**
+ * Live combat intent admission for immutable-branch / supersession
+ * command semantics (umbrella 14.2).
+ *
+ * The host must serve the active branch before the authenticated viewer's
+ * expected head can be checked (see matchIntentIdentity). Null
+ * servedBranchId is the original identity (`main` from the baseline,
+ * `root` from journal genesis). A host still serving that identity
+ * while the store activated a replacement is stale: answering would
+ * append onto history the authority has already left. After a rewind
+ * rebuild the host serves the activated candidate, so that head is the
+ * live path and the match can be extended (14.4).
+ *
+ * Active only when the store exposes IEventHistoryBranchPort and that
+ * port is ready. Method presence alone is not enough: DurableMatchStore
+ * always binds the six members, but the campaign database they read
+ * may never have been opened. Crashing a live match for that is worse
+ * than skipping admission — a store that cannot read a head cannot
+ * have activated a replacement.
+ *
+ * Rewind cuts (any payload carrying targetRevision) stay on the GM
+ * commit HTTP route. If one reaches this path, only the match host
+ * passes; a player is GM_ONLY. A player RewindRequest is the one
+ * non-mutating door: it derives no event and answers
+ * accepted-for-gm-review.
+ *
+ * Persisted corruption is a THIRD answer, not a crash. Both consults
+ * refuse a head not naming an effective branch with a typed
+ * `branch-integrity` error — correctly: the event-store delta's "Branch
+ * Activation Is Verified, Compare-and-Swap, and Atomic" lands the
+ * supersession and the replacement head in ONE transaction, so such a
+ * head is state no activation can produce. Propagating it out of
+ * handleIntent would kill a live match, so it becomes MATCH_QUARANTINED
+ * — that delta's "typed truthful blocked state", already the wire's
+ * word for a KNOWN match whose authority was refused. Not STALE_BRANCH,
+ * which owes an active head to resync to; not PROJECTION_REBUILDING,
+ * which promises a retry wins.
+ */
+import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
+import {
+  hasHistoryBranchStore,
+  isHistoryBranchStoreReady,
+} from '@/lib/events/storeCapabilityPorts';
+import { hasMatchStreamRebuildReader } from '@/lib/multiplayer/server/IMatchStore';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+
+import { nextMatchSequenceAfter } from './history/matchStoreBranchSegmentReader';
+import {
+  INTENT_REFUSAL_REASONS,
+  intentRefusalMessage as errorMessage,
+} from './intentRefusal';
+
+/**
+ * What a client refused over persisted history corruption is told. Not
+ * a recovery action: there is none it can take until the authority
+ * repairs the branch tables.
+ */
+export const HISTORY_INTEGRITY_BLOCKED_REASON =
+  INTENT_REFUSAL_REASONS.MATCH_QUARANTINED;
+
+/**
+ * LAW-40: total Record over the live-path refusal codes. A new code
+ * without a reason sentence fails compilation, and the count row
+ * fails if a member is added or dropped silently.
+ */
+export const LIVE_BRANCH_ADMISSION_PHRASING = {
+  STALE_BRANCH: INTENT_REFUSAL_REASONS.STALE_BRANCH,
+  GM_ONLY: INTENT_REFUSAL_REASONS.GM_ONLY,
+  MATCH_QUARANTINED: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
+} as const satisfies Record<LiveBranchAdmissionCode, string>;
+
+export type LiveBranchAdmissionCode =
+  | 'STALE_BRANCH'
+  | 'GM_ONLY'
+  | 'MATCH_QUARANTINED';
+
+export const ACCEPTED_FOR_GM_REVIEW = 'accepted-for-gm-review' as const;
+
+export interface IBranchAdmissionHost {
+  readonly matchId: string;
+  readonly store: IMatchStore;
+  readonly sendRefusal: (message: IServerMessage) => void;
+  /** Null = host still serves the root/baseline live-path identity. */
+  readonly servedBranchId: string | null;
+  /** A socket receives only a resync instruction, never the authority head. */
+  readonly privateHead?: boolean;
+}
+
+/**
+ * Intent-path entry so handleIntent stays a two-line call.
+ *
+ * Projects the host down to the admission view (the intent context
+ * carries many other fields this consult must not see), and treats a
+ * non-string principal as the in-process caller — that path has no
+ * wire identity, so the envelope's playerId is the actor name.
+ * Returning frames means refuse; null means keep validating.
+ */
+export async function refuseLiveBranchFromIntent(
+  host: IBranchAdmissionHost,
+  envelope: IIntent,
+  verifiedPrincipalId: string | symbol,
+): Promise<readonly IServerMessage[] | null> {
+  const view: IBranchAdmissionHost = {
+    matchId: host.matchId,
+    store: host.store,
+    sendRefusal: host.sendRefusal,
+    servedBranchId: host.servedBranchId,
+    privateHead: host.privateHead,
+  };
+  const actorId =
+    typeof verifiedPrincipalId === 'string'
+      ? verifiedPrincipalId
+      : envelope.playerId;
+  return refuseLiveBranchAdmission(view, envelope, actorId);
+}
+
+/**
+ * Refuse illegal live-path shapes, or accept a RewindRequest, before
+ * validate/reduce. Null means the existing intent path continues.
+ */
+export async function refuseLiveBranchAdmission(
+  ctx: IBranchAdmissionHost,
+  envelope: IIntent,
+  actorId: string,
+): Promise<readonly IServerMessage[] | null> {
+  if (!hasHistoryBranchStore(ctx.store)) return null;
+  if (!isHistoryBranchStoreReady(ctx.store)) return null;
+
+  if (envelope.intent.kind === 'RewindRequest') {
+    return answerAcceptedForGmReview(ctx, envelope);
+  }
+
+  let hostPlayerId: string;
+  try {
+    hostPlayerId = (await ctx.store.getMatchMeta(ctx.matchId)).hostPlayerId;
+  } catch {
+    return null;
+  }
+
+  if (namesRewindCut(envelope.intent) && actorId !== hostPlayerId) {
+    return refuse(ctx, envelope, 'GM_ONLY');
+  }
+  if (namesRewindCut(envelope.intent)) return null;
+
+  // Shipped IEventHistoryBranchPort keys every read by stream, then id.
+  const stream = { streamType: 'match' as const, streamId: ctx.matchId };
+  let head: IEventHistoryEffectiveHead | null;
+  try {
+    head = ctx.store.readEffectiveHead(stream);
+  } catch (error) {
+    if (!isBranchIntegrityFailure(error)) throw error;
+    return refuse(ctx, envelope, 'MATCH_QUARANTINED');
+  }
+  if (head === null) return null;
+
+  const events = await ctx.store.getEvents(ctx.matchId);
+  const last = events.length === 0 ? undefined : events[events.length - 1];
+  // The live head revision is the store's next sequence - the same
+  // offset the commit-time check and the mirror carry, named once.
+  const revision = nextMatchSequenceAfter(
+    last === undefined ? null : last.sequence,
+  );
+
+  // The head's own branch status is deliberately NOT re-read. That arm
+  // answered STALE_BRANCH on a `superseded` head; it is unreachable BY
+  // CONSTRUCTION (readEffectiveHead refuses unless the branch it names
+  // is effective; the in-memory port drops the head row in the same call
+  // that moves a branch off `effective`) and could only fire BETWEEN
+  // these two reads, reporting the branch the authority just LEFT as the
+  // active head — what the gm-combat delta's "Player command targets
+  // stale branch" forbids ("`STALE_BRANCH` with the active head").
+  //
+  // Admit the default live-path ids or the branch this host serves.
+  // A host still serving root while the store activated a candidate
+  // stays STALE_BRANCH (14.2 unrebuilt row).
+  const onLivePath =
+    isLivePathBranchId(head.branchId) || head.branchId === ctx.servedBranchId;
+  if (!onLivePath) {
+    return refuseStale(ctx, envelope, head, revision);
+  }
+  return null;
+}
+
+/**
+ * Refuses an engine-mutating command while a correction lease is
+ * rebuilding this match's authoritative history (task 2.2; umbrella
+ * 14.3).
+ *
+ * A STREAM-level refusal, deliberately shaped like the rollback-blocked
+ * one above rather than like `rejectCommand`: the whole content of the
+ * refusal is that this stream's history is being replaced, which is true
+ * regardless of who asked and of whether they were entitled to ask. It
+ * therefore runs before the authorization gate, and writes no
+ * `action_audit` row — that row requires a server-derived viewer this
+ * function has deliberately not resolved.
+ *
+ * Placed AFTER lobby routing, and that placement is the guarantee, not a
+ * convention: seat occupancy, readiness and launch return above, so a
+ * rewind cannot lock players out of their own lobby for its duration.
+ *
+ * Nothing is queued. The verdict is a synchronous read and the function
+ * returns the frames — there is no timer and no promise a caller holds,
+ * so "refused during rebuild" cannot quietly become "applied after
+ * activation".
+ *
+ * Only the retry ACTION rides out on the wire. The lease id, owner and
+ * fencing epoch are authority facts (design D5) and naming a rebuild's
+ * owner to a player is a disclosure this refusal does not need to make.
+ *
+ * A store without the rebuild capability answers null: no durable lease
+ * table means no correction can be in progress. The combat wire names a
+ * viewer-specific head. Its generation and cursor are checked separately
+ * by admitMatchIntent after authorization.
+ */
+export function refuseDuringHistoryRebuild(
+  ctx: IBranchAdmissionHost,
+  envelope: IIntent,
+): readonly IServerMessage[] | null {
+  if (!hasMatchStreamRebuildReader(ctx.store)) return null;
+  // This consult reads the stream's effective head too, so it is the
+  // FIRST place persisted corruption surfaces on the intent path, ahead
+  // of the branch admission. Same translation, same reason.
+  let rebuilding: StreamRebuildRefusal | null;
+  try {
+    rebuilding = ctx.store.readMatchStreamRebuild(ctx.matchId);
+  } catch (error) {
+    if (!isBranchIntegrityFailure(error)) throw error;
+    return refuse(ctx, envelope, 'MATCH_QUARANTINED');
+  }
+  if (rebuilding === null) return null;
+  const err = errorMessage(
+    ctx.matchId,
+    rebuilding.code,
+    rebuilding.action,
+    envelope.intentId,
+  );
+  ctx.sendRefusal(err);
+  return [err];
+}
+
+/**
+ * A rewind cut is any intent that names targetRevision. RewindRequest
+ * is the player-safe request and is handled above, not here.
+ */
+export function namesRewindCut(intent: IIntent['intent']): boolean {
+  if (intent.kind === 'RewindRequest') return false;
+  if (!Object.prototype.hasOwnProperty.call(intent, 'targetRevision')) {
+    return false;
+  }
+  return typeof Reflect.get(intent, 'targetRevision') === 'number';
+}
+
+/**
+ * Persisted corruption only. Every other `EventHistoryBranchError` code
+ * names a caller mistake this path cannot make, and folding those into
+ * a quarantine frame would hide a real defect — they rethrow.
+ */
+function isBranchIntegrityFailure(error: unknown): boolean {
+  return (
+    error instanceof EventHistoryBranchError &&
+    error.code === 'branch-integrity'
+  );
+}
+
+function refuseStale(
+  ctx: IBranchAdmissionHost,
+  envelope: IIntent,
+  head: IEventHistoryEffectiveHead,
+  revision: number,
+): readonly IServerMessage[] {
+  return refuse(ctx, envelope, 'STALE_BRANCH', {
+    branchId: head.branchId,
+    revision,
+  });
+}
+
+function refuse(
+  ctx: IBranchAdmissionHost,
+  envelope: IIntent,
+  code: LiveBranchAdmissionCode,
+  activeHead?: { readonly branchId: string; readonly revision: number },
+): readonly IServerMessage[] {
+  const err: Extract<IServerMessage, { kind: 'Error' }> = {
+    ...errorMessage(
+      ctx.matchId,
+      code,
+      LIVE_BRANCH_ADMISSION_PHRASING[code],
+      envelope.intentId,
+    ),
+    ...(activeHead != null && !ctx.privateHead
+      ? { conflictHead: activeHead }
+      : {}),
+  };
+  ctx.sendRefusal(err);
+  return [err];
+}
+
+function answerAcceptedForGmReview(
+  ctx: IBranchAdmissionHost,
+  envelope: IIntent,
+): readonly IServerMessage[] {
+  // IntentAck is reserved for verified committed orders. A review request
+  // derives no event and keeps its existing private response.
+  // Private-record write is not wired from this host (non-claim).
+  const err = errorMessage(
+    ctx.matchId,
+    'INVALID_INTENT',
+    ACCEPTED_FOR_GM_REVIEW,
+    envelope.intentId,
+  );
+  ctx.sendRefusal(err);
+  return [err];
+}

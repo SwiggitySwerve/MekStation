@@ -20,6 +20,7 @@
  */
 
 import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import {
@@ -27,7 +28,6 @@ import {
   evaluateShadowParity,
   importCampaignBaseline,
   rollbackToSnapshotAuthority,
-  type ICampaignCutoverMarker,
 } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import { executeCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';

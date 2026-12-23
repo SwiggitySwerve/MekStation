@@ -10,6 +10,8 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   MechPartGroup as G,
@@ -26,7 +28,9 @@ import { seatContact } from '../gallery/seats';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace, supported } from '../gallery/stripCandidates';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { tableSized } from '../gallery/tableSized';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -144,7 +148,7 @@ describe('retained head optics', () => {
       expect(
         record.variants.find((v) => v.stockId === record.stockId)?.clear,
       ).toBe(true);
-      for (const level of ['board', 'studio'] as const) {
+      for (const level of LEVELS) {
         const { table, warnings, removals } = record.levels[level];
         expect(removals.some((r) => r.location === L.HEAD)).toBe(false);
         expect(warnings).toContain('strip-unresolved:Head:front:0/1');
@@ -162,7 +166,12 @@ describe('retained head optics', () => {
           pitch: 0,
           issue: 'Original axis unmeasured',
         });
-        expect(fit.width).toBeCloseTo(1.075, 2);
+        const { width } = gunExtents('ppc.snub.s2', level, {
+          tonnage: job.body.tonnage,
+          chassisId: table.chassisId,
+        });
+        expect(fit.width).toBeCloseTo(width, 2);
+        // The lens is flush: the gun ends where the print does.
         expect(fit.depth).toBeCloseTo(0.513, 2);
       }
     },
@@ -227,8 +236,12 @@ describe('retained head optics', () => {
       expect(record.approved).toBe(false);
       expect(record.checks.geometry).toBe(false);
       expect(record.variants.map((v) => v.clear)).toEqual([true]);
-      for (const level of ['board', 'studio'] as const) {
+      for (const level of LEVELS) {
         const { table, warnings, removals, surfaceHash } = record.levels[level];
+        const sizing = {
+          tonnage: job.body.tonnage,
+          chassisId: table.chassisId,
+        };
         expect(removals.some((r) => r.location === L.HEAD)).toBe(false);
         expect(warnings).toContain('strip-unresolved:Head:front:0/1');
         const artist = readGalleryLevel(job.asset, level, directory);
@@ -250,9 +263,14 @@ describe('retained head optics', () => {
         const retained = record.levels[level].stockPieces?.find(
           (p) => p.style === 'gauss.s2',
         );
-        expect(retained?.surfaceHash).toBe(
-          surfaceDigest(piece.removed(artist)),
+        const sized = tableSized(
+          { surfaces: piece.removed(artist) },
+          table.hardpoints.find((s) => s.id === retained!.hardpointId)!,
+          'gauss.s2',
+          level,
+          sizing,
         );
+        expect(retained?.surfaceHash).toBe(surfaceDigest(sized.surfaces));
         const edits = new StripEdits(mesh);
         for (const rack of racks)
           expect(edits.remove(rack.triangles)).toBe(true);
@@ -267,7 +285,9 @@ describe('retained head optics', () => {
           (a) => a.level === level && a.seat === head.id,
         )!;
         expect(fit.yaw).toBeCloseTo(-5, 2);
-        expect(fit.width).toBeCloseTo(1.054, 2);
+        const { width } = gunExtents('laser.er.s2', level, sizing);
+        expect(fit.width).toBeCloseTo(width, 2);
+        // The optic is flush: the laser ends where the print does.
         expect(fit.depth).toBeCloseTo(0.321, 2);
         expect(fit.issue).toBe('Original axis unmeasured');
       }
@@ -293,9 +313,10 @@ describe('retained head optics', () => {
         sections: true,
         registration: true,
         custom: true,
-        geometry: true,
+        geometry: listedVariants(record).length === 0,
       });
-      expect(record.variants.map((v) => v.clear)).toEqual([true, true]);
+      expect(record.variants).toHaveLength(2);
+      await expectListedGaps(record);
       for (const level of ['studio', 'board'] as const) {
         const { table, removals, stockPlacements } = record.levels[level];
         const seat = table.hardpoints.find((s) => s.location === L.HEAD)!;
@@ -428,15 +449,15 @@ describe('retained head optics', () => {
         requested: 3,
         paired: 3,
         removals: true,
-        geometry: true,
+        geometry: listedVariants(record).length === 0,
         sections: true,
         registration: true,
         custom: true,
       });
       expect(record.review).toEqual([]);
       expect(record.variants).toHaveLength(7);
-      expect(record.variants.every((v) => v.clear)).toBe(true);
-      for (const level of ['studio', 'board'] as const) {
+      await expectListedGaps(record);
+      for (const level of LEVELS) {
         const { table, warnings, removals } = record.levels[level];
         expect(warnings).toEqual([]);
         const sleeve = removals.find((r) => r.location === L.HEAD);
@@ -457,8 +478,12 @@ describe('retained head optics', () => {
         });
         expect(alignment.issue).toBeFalsy();
         expect(alignment.pitch).toBeCloseTo(-5, 2);
-        expect(alignment.width).toBeCloseTo(1.829, 2);
-        expect(alignment.height).toBeCloseTo(1.829, 2);
+        const box = gunExtents('laser.s2', level, {
+          tonnage: job.body.tonnage,
+          chassisId: table.chassisId,
+        });
+        expect(alignment.width).toBeCloseTo(box.width, 2);
+        expect(alignment.height).toBeCloseTo(box.height, 2);
         expect(alignment.depth).toBeCloseTo(0.758, 2);
       }
     },

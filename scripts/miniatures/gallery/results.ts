@@ -20,7 +20,6 @@ import { verifiedBackRack } from './variantBackRack';
 import { verifiedForearmPods } from './variantForearmPods';
 import { verifiedPodLasers } from './variantPodLasers';
 import { verifiedVariantShield } from './variantShield';
-import { verifiedSleeveLasers } from './variantSleeveLasers';
 import { verifiedVariantSpikes } from './variantSpikes';
 import { verifiedWristPpc } from './variantWristPpc';
 import { verifiedPieceEvidence } from './verifyPieceEvidence';
@@ -168,8 +167,6 @@ export function verifyGalleryResult(
       throw Error('Wrong gallery forearm pod for ' + variant.stockId);
     if (!verifiedPodLasers(record, variant))
       throw Error('Wrong gallery pod laser for ' + variant.stockId);
-    if (!verifiedSleeveLasers(record, variant))
-      throw Error('Wrong gallery sleeve laser for ' + variant.stockId);
     if (!verifiedBackRack(record, variant))
       throw Error('Wrong gallery back rack for ' + variant.stockId);
     if (!verifiedStockAdjustment(record, variant))

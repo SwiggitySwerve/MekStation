@@ -28,7 +28,7 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type {
   GmCombatRewindCommitRefusal,
   GmCombatRewindCommitResult,

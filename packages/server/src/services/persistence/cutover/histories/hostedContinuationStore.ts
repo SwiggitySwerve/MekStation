@@ -13,7 +13,7 @@
  * @spec openspec/specs/event-store/spec.md
  */
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
-import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatch';
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';

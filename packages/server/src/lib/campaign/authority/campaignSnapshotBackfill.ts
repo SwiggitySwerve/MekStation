@@ -33,8 +33,9 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/design.md (Migration Plan step 5)
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+import type { ICampaignSessionForceClaim } from '@/lib/campaign/coop/campaignForceRecords';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
-import type { ICampaignSessionForceClaim } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { listCampaignSessionForceClaims } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
@@ -43,10 +44,7 @@ import { listActiveCampaignSessionParticipants } from '@/services/campaignPersis
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import type { ICampaignMarkerIo } from './campaignLegacyAdoption';
 
-import {
-  importCampaignBaseline,
-  type ICampaignCutoverMarker,
-} from './campaignAuthorityMigration';
+import { importCampaignBaseline } from './campaignAuthorityMigration';
 
 /** One reason the durable records do not settle who owns something. */
 export type CampaignOwnershipAmbiguity =

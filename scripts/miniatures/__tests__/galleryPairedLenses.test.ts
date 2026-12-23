@@ -10,6 +10,8 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -28,6 +30,7 @@ import { barrelShells, supported } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { pairedArmLenses } from '../gallery/stripPairedLenses';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -164,17 +167,22 @@ itWithModels(
       'titan-ti-1ak-highshooter',
       'titan-ti-1ar',
     ]);
-    expect(
-      record.variants
-        .filter((v) => !v.clear)
-        .map(({ stockId, studio, board }) => ({ stockId, studio, board })),
-    ).toEqual([]);
-    expect(record.checks.custom).toBe(true);
+    await expectListedGaps(record);
+    // At table size the custom guns on the inboard bores are blocked.
+    expect(record.checks.custom).toBe(false);
+    expect(record.levels.studio.customIssues).toEqual([
+      'blocked:la-front[0]',
+      'blocked:ra-front[0]',
+    ]);
+    expect(record.levels.board.customIssues).toEqual(['blocked:la-front[0]']);
+    expect(record.checks.removals).toBe(true);
+    expect(record.checks.registration).toBe(true);
     expect(record.checks.sections).toBe(true);
+    expect(record.review).toEqual([]);
     expect(record.checks.paired).toBe(14);
     expect(record.checks.requested).toBe(14);
     expect(record.approved).toBe(false);
-    for (const level of ['studio', 'board'] as const) {
+    for (const level of [MountLevel.Studio, MountLevel.Board]) {
       const fit = record.levels[level];
       for (const arm of [L.LEFT_ARM, L.RIGHT_ARM]) {
         const guns = fit.stockPlacements.filter((p) =>
@@ -193,13 +201,20 @@ itWithModels(
           expect(seat.barrelFit).toBeDefined();
           expect(seat.barrelFit?.estimated).toBeFalsy();
         }
+        // The inboard bore is the one wider printed barrel. Every laser is
+        // drawn at the same table width.
+        const wide = seats.filter(
+          (s) => s.barrelFit!.width * s.anchor.rest.scale > 1.85,
+        );
+        expect(wide).toHaveLength(1);
         const inside = record.alignment.filter(
-          (p) =>
-            p.level === level &&
-            p.instanceId?.includes(':' + arm + ':') &&
-            (p.width ?? 0) > 1.85,
+          (p) => p.level === level && p.seat === wide[0].id,
         );
         expect(inside).toHaveLength(1);
+        expect(inside[0].width).toBeCloseTo(
+          gunExtents('laser.s2', level, { tonnage: job.body.tonnage }).width,
+          4,
+        );
         expect(inside[0].depth).toBeCloseTo(0.254, 3);
         expect(inside[0].pitch).toBeCloseTo(
           arm === L.LEFT_ARM ? -4.8303 : -4.8114,
@@ -250,7 +265,7 @@ itWithModels(
           m.location === L.LEFT_ARM || (titan && m.location === L.RIGHT_ARM),
       );
       const levels = [];
-      for (const level of ['studio', 'board'] as const) {
+      for (const level of [MountLevel.Studio, MountLevel.Board]) {
         const original = readGalleryLevel(asset, level, directory);
         const result = stripGalleryWeapons(original, geometry, arms);
         levels.push(result);

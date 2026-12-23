@@ -1,4 +1,4 @@
-import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 /**
  * Encounter Service Tests

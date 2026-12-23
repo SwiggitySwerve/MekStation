@@ -1,3 +1,4 @@
+import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { IDayEvent, IDayProcessor } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract, IMission } from '@/types/campaign/Mission';
@@ -9,10 +10,10 @@ import {
 } from '@/lib/campaign/campaignCalendar';
 import {
   contractProcessor,
-  dailyCostsProcessor,
+  createDailyCostsProcessor,
   repairProgressProcessor,
 } from '@/lib/campaign/processors';
-import { financialProcessor } from '@/lib/campaign/processors/financialProcessor';
+import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -60,16 +61,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * player looks at a route. The journey itself runs every registered processor
  * (useCampaignStore.dayActions travelToSystem) and never this list.
  */
-const ESTIMATE_PROCESSORS = [
-  repairProgressProcessor,
-  contractProcessor,
-  dailyCostsProcessor,
-  financialProcessor,
-] as const satisfies readonly IDayProcessor[];
+const estimateProcessors = (
+  stores: ICampaignDayStores,
+): readonly IDayProcessor[] =>
+  [
+    repairProgressProcessor,
+    contractProcessor,
+    createDailyCostsProcessor(stores),
+    createFinancialProcessor(stores),
+  ].sort((a, b) => a.phase - b.phase);
 
 export function buildStarmapTravelPreview(
   campaign: ICampaign,
   destinationSystemId: string,
+  stores: ICampaignDayStores,
   options: IBuildStarmapTravelPreviewOptions = {},
 ): IStarmapTravelPreview {
   const rules = options.rules ?? DEFAULT_STARMAP_TRAVEL_RULES;
@@ -177,6 +182,7 @@ export function buildStarmapTravelPreview(
     campaignWithTravelFee,
     elapsedDays,
     generatedAt,
+    stores,
   );
   const deadlineWarnings = buildDeadlineWarnings(
     campaign,
@@ -253,10 +259,11 @@ function projectTravelDays(
   campaign: ICampaign,
   days: number,
   generatedAt: string,
+  stores: ICampaignDayStores,
 ): { readonly campaign: ICampaign; readonly events: readonly IDayEvent[] } {
   let current = campaign;
   const events: IDayEvent[] = [];
-  const processors = [...ESTIMATE_PROCESSORS].sort((a, b) => a.phase - b.phase);
+  const processors = estimateProcessors(stores);
 
   for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
     const processedDate = current.currentDate;

@@ -7,6 +7,7 @@ import '../styles/globals.css';
 // Import only browser-safe services directly to avoid Node.js-only SQLite
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { formulaRegistry } from '@/services/equipment/FormulaRegistry';
+import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
 import { logger } from '@/utils/logger';
 
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
@@ -15,14 +16,13 @@ import TopBar from '../components/common/TopBar';
 import { GlobalStyleProvider } from '../components/GlobalStyleProvider';
 import { InstallPrompt } from '../components/pwa/InstallPrompt';
 import { DesktopSettingsProvider } from '../components/settings/DesktopSettingsContext';
-import { ToastProvider } from '../components/shared/Toast';
 import '../lib/p2p/localBattleHost';
+import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
 import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
 import { customFormulaStorage } from '../services/persistence/customFormulaStorage';
-import { getIndexedDBService } from '../services/persistence/IndexedDBService';
 
 formulaRegistry.useStorage(customFormulaStorage);
 

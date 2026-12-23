@@ -79,10 +79,17 @@ export function measureStock(
     stockIssues,
   } = scene;
   const selected = body.variantIds.indexOf(stockId);
-  const base = { assetId: asset.id, level, bodySurfaces: surfaces, table };
+  const base = {
+    assetId: asset.id,
+    level,
+    bodySurfaces: surfaces,
+    table,
+    tonnage: body.tonnage,
+  };
   const loadout = loadouts[selected];
   const standard = assembleCustomMount({ ...base, loadout });
   const artistStock = recoverStockPieces({
+    tonnage: body.tonnage,
     asset,
     level,
     stockId,
@@ -153,6 +160,7 @@ export function measureStock(
       surfaces,
       table,
       level,
+      body.tonnage,
       hardware,
       active,
     );

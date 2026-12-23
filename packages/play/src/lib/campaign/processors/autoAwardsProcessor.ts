@@ -1,10 +1,10 @@
-import { usePilotStore } from '@/stores/usePilotStore';
-import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 import {
   AutoAwardTrigger,
   IAwardGrantEvent,
 } from '@/types/campaign/awards/autoAwardTypes';
 import { ICampaign } from '@/types/campaign/Campaign';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { processAutoAwards } from '../awards/autoAwardEngine';
 import { stackAwardGrants } from '../awards/planAutoAwards';
@@ -24,7 +24,7 @@ import {
  * (`markUnsavedPilotAwards`), so a list load keeps them.
  *
  * Council #2 ruling: vault is the single source of truth for awards. We
- * write directly to `usePilotStore` via `setState` (mirrors the pattern
+ * write directly to the vault via `setState` (mirrors the pattern
  * used by `useCampaignRosterStore.applyPilotPatches`) so the change is
  * observable synchronously by selectors and tests.
  *
@@ -49,6 +49,7 @@ import {
 function writeAwardGrants(
   campaign: ICampaign,
   grantEvents: IAwardGrantEvent[],
+  stores: ICampaignDayStores,
 ): readonly string[] {
   if (grantEvents.length === 0) return [];
 
@@ -56,7 +57,7 @@ function writeAwardGrants(
   // by the test suite.
   const now = new Date().toISOString();
   const granted: string[] = [];
-  usePilotStore.setState((state) => {
+  stores.vault.setState((state) => {
     const updated = stackAwardGrants(state.pilots, campaign.id, grantEvents);
     return {
       pilots: state.pilots.map((p) => {
@@ -68,7 +69,7 @@ function writeAwardGrants(
     };
   });
   // A list load answered before the save is sent must not drop the grant.
-  markUnsavedPilotAwards(granted);
+  stores.markUnsavedPilotAwards(granted);
 
   return [...new Set(grantEvents.map((event) => event.personId))];
 }
@@ -89,8 +90,11 @@ function writeAwardGrants(
  * next pilot list load would bring it back. The store calls
  * `persistDayAwardGrants` once the day stands.
  */
-export function persistPilotAwards(pilotIds: Iterable<string>): void {
-  const pilotStore = usePilotStore.getState();
+export function persistPilotAwards(
+  pilotIds: Iterable<string>,
+  stores: ICampaignDayStores,
+): void {
+  const pilotStore = stores.vault.getState();
   for (const pilotId of new Set(pilotIds)) {
     void pilotStore.savePilotAwards(pilotId);
   }
@@ -102,7 +106,10 @@ export function persistPilotAwards(pilotIds: Iterable<string>): void {
  * (`post_battle_applied` events). Called by the store after the day's save,
  * never by the pipeline.
  */
-export function persistDayAwardGrants(events: readonly IDayEvent[]): void {
+export function persistDayAwardGrants(
+  events: readonly IDayEvent[],
+  stores: ICampaignDayStores,
+): void {
   const pilotIds: string[] = [];
   for (const event of events) {
     if (event.type === 'award_granted') {
@@ -117,7 +124,7 @@ export function persistDayAwardGrants(events: readonly IDayEvent[]): void {
       }
     }
   }
-  persistPilotAwards(pilotIds);
+  persistPilotAwards(pilotIds, stores);
 }
 
 /** What one grant run did: the day events and the vault pilots it wrote. */
@@ -138,12 +145,13 @@ export interface IAwardGrantResult {
 export function grantAutoAwards(
   campaign: ICampaign,
   trigger: AutoAwardTrigger,
+  stores: ICampaignDayStores,
   participantPilotIds?: readonly string[],
 ): IAwardGrantResult {
-  const grantEvents = processAutoAwards(campaign, trigger, {
+  const grantEvents = processAutoAwards(campaign, trigger, stores, {
     participantPilotIds,
   });
-  const pilotIds = writeAwardGrants(campaign, grantEvents);
+  const pilotIds = writeAwardGrants(campaign, grantEvents, stores);
   const events: IDayEvent[] = grantEvents.map((event) => ({
     type: 'award_granted',
     description: `${event.awardName} awarded to personnel ${event.personId}`,
@@ -159,18 +167,22 @@ export function grantAutoAwards(
   return { events, pilotIds };
 }
 
-export const autoAwardsProcessor: IDayProcessor = {
-  id: 'auto-awards',
-  phase: DayPhase.PERSONNEL,
-  displayName: 'Auto Awards',
-  process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    if (!isFirstOfMonth(date)) {
-      return { events: [], campaign };
-    }
+export function createAutoAwardsProcessor(
+  stores: ICampaignDayStores,
+): IDayProcessor {
+  return {
+    id: 'auto-awards',
+    phase: DayPhase.PERSONNEL,
+    displayName: 'Auto Awards',
+    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+      if (!isFirstOfMonth(date)) {
+        return { events: [], campaign };
+      }
 
-    // In memory only: the store persists the grants (persistDayAwardGrants)
-    // once the day is saved, so a failed day leaves nothing on the server.
-    const { events } = grantAutoAwards(campaign, 'monthly');
-    return { events: [...events], campaign };
-  },
-};
+      // In memory only: the store persists the grants (persistDayAwardGrants)
+      // once the day is saved, so a failed day leaves nothing on the server.
+      const { events } = grantAutoAwards(campaign, 'monthly', stores);
+      return { events: [...events], campaign };
+    },
+  };
+}

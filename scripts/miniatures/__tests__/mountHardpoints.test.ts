@@ -2,10 +2,15 @@
  * Prepared hardpoint generator checks: `checkPreparedHardpoints` agrees with
  * the committed JSON, missing seat sections or approved-body `bodyCuts.json`
  * entries fail naming body and seat, and unknown seats/sections are refused.
+ * The up-to-date comparison covers the muzzles recorded in `bodyCuts.json`.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
@@ -15,6 +20,7 @@ import {
   checkedGalleryUnit,
   checkPreparedHardpoints,
   physicalSectionsForBody,
+  PREPARED_HARDPOINTS_FILE,
   readBodyCuts,
   readSeatSections,
   type IBodyCutConfig,
@@ -98,6 +104,44 @@ describe('prepared hardpoint generator', () => {
     const result = checkPreparedHardpoints();
     expect(result.upToDate).toBe(true);
     expect(result.tables).toHaveLength(5);
+  });
+
+  it('writes the muzzles of bodyCuts.json into the Panther table', () => {
+    const panther = checkPreparedHardpoints().tables.find(
+      (table) => table.chassisId === 'panther-alley-cat-1',
+    )!;
+    expect(
+      panther.hardpoints.flatMap(({ id, muzzle }) =>
+        muzzle === undefined ? [] : [[id, muzzle]],
+      ),
+    ).toEqual([
+      ['right-forearm', 21.452],
+      ['right-forearm-turned', 21.452],
+    ]);
+  });
+
+  it('reports the committed JSON as stale when a muzzle is wrong or missing', () => {
+    // The committed file is only read. Each wrong one is a copy in a temp
+    // directory.
+    const committed = readFileSync(PREPARED_HARDPOINTS_FILE, 'utf8');
+    const directory = mkdtempSync(join(tmpdir(), 'hardpoints-'));
+    try {
+      const copy = join(directory, 'preparedHardpoints.json');
+      const upToDate = (text: string) => {
+        writeFileSync(copy, text);
+        return checkPreparedHardpoints(copy).upToDate;
+      };
+      expect(upToDate(committed)).toBe(true);
+      for (const wrong of [
+        committed.replace('"muzzle": 21.452', '"muzzle": 21.5'),
+        committed.replace(/,\n\s*"muzzle": 21\.452/, ''),
+      ]) {
+        expect(wrong).not.toBe(committed);
+        expect(upToDate(wrong)).toBe(false);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('fails and names the body and seat when a seat lacks a section mapping', () => {

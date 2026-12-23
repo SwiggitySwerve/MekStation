@@ -8,12 +8,12 @@ import type {
   IParticipantAckRequest,
   IParticipantDeliveryCursor,
   ParticipantAckResult,
-} from '@/lib/campaign/delivery/participantDeliveryCursor';
+} from '@/lib/events/storeCapabilityPorts';
 import type {
   BindParticipantResult,
   CampaignSeat,
   ICampaignSessionMembership,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+} from '@/lib/events/storeCapabilityPorts';
 
 import {
   PRODUCTION_BRANCH_CREATION_SEAM,

@@ -6,6 +6,7 @@ import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/section
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
 import { exactGalleryPrint } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -22,21 +23,25 @@ itWithModels(
     const prepared = await prepareBody(job, recipes, directory, false);
     const { record, row } = prepared;
     const variant = record.variants.find((v) => v.stockId === donor)!;
+    // The lance is fitted beside two torso lasers which have no point.
+    const torsoLasers = [
+      'missing:mount:Left Torso:medium-pulse-laser:1',
+      'missing:mount:Right Torso:medium-pulse-laser:1',
+    ];
     expect(variant).toMatchObject({
-      clear: true,
+      clear: false,
       heldTool: instance,
       warnings: [],
       unresolved: [],
-      studio: [],
-      board: [],
+      studio: torsoLasers,
+      board: torsoLasers,
     });
     expect(variant.secondTool).toBeUndefined();
     expect(variant.weapons).toHaveLength(4);
-    expect(row.clear).toBe(6);
     expect(record.checks).toMatchObject({
       paired: 5,
       requested: 5,
-      geometry: true,
+      geometry: false,
     });
     expect(record.approved).toBe(false);
     expect(record.variants.filter((v) => v.lance)).toEqual([variant]);
@@ -127,6 +132,10 @@ itWithModels(
       });
       invalid({ lance: { ...proof, [level]: undefined } });
     }
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
   },
   120_000,
 );
@@ -142,7 +151,21 @@ itWithModels(
     expect(v.heldTool).toBeUndefined();
     expect(v.secondTool).toBeUndefined();
     expect(v.lance).toBeUndefined();
-    expect(prepared.row.clear).toBe(5);
+    const torsoLasers = [
+      'missing:mount:Left Torso:medium-pulse-laser:1',
+      'missing:mount:Right Torso:medium-pulse-laser:1',
+    ];
+    expect(v.studio).toEqual(torsoLasers);
+    expect(v.board).toEqual(torsoLasers);
+    const { variants } = prepared.record;
+    const listed = listedVariants(prepared.record);
+    expect(
+      variants
+        .filter((x) => !x.clear)
+        .map((x) => x.stockId)
+        .sort(),
+    ).toEqual(listed);
+    expect(prepared.row.clear).toBe(variants.length - listed.length);
     verifyGalleryResult(job, prepared, false);
   },
   120_000,

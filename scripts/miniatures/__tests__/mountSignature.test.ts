@@ -26,6 +26,12 @@ import { stockMounts, stockRoster } from '../mounts/checks';
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+jest.mock('@/engine/adapters/CompendiumAdapter', () => {
+  const real = jest.requireActual<
+    typeof import('@/engine/adapters/CompendiumAdapter')
+  >('@/engine/adapters/CompendiumAdapter');
+  return { ...real, adaptUnitFromData: jest.fn(real.adaptUnitFromData) };
+});
 // The game's own loader, with only its network read swapped for the disk.
 jest.mock('@/services/units/CanonicalUnitService', () => {
   const actual = jest.requireActual<
@@ -112,9 +118,54 @@ it('keeps the recorded signature of every installed mount', async () => {
   }
 });
 
-it('refuses a stock roster with mixed facing, naming the design and rows', async () => {
-  // One centre-torso medium laser faces forward and its twin faces rear.
+const LASERS = [
+  'centurion-cn9-a-medium-laser-1',
+  'centurion-cn9-a-medium-laser-2',
+];
+
+it('signs the Centurion CN9-A with one laser forward and its twin to the rear', async () => {
+  // Its last two centre-torso slots read "Medium Laser", "Medium Laser (R)".
+  const weapons = adapted('centurion-cn9-a');
+  const twins = weapons.filter((w) => w.location === 'CENTER_TORSO');
+  expect(twins.map((w) => [w.id, w.mountingArc])).toEqual([
+    [LASERS[0], FiringArc.Front],
+    [LASERS[1], FiringArc.Rear],
+  ]);
+  const facing = (rear?: string) =>
+    mountSignature(
+      weapons.map((w) => ({
+        ...w,
+        mountingArc: w.id === rear ? FiringArc.Rear : FiringArc.Front,
+      })),
+      [],
+    );
+  const { rosterHash } = await stockRoster('centurion-cn9-a', 50);
+  expect(rosterHash).toBe(facing(LASERS[1]));
+  expect(rosterHash).not.toBe(facing(LASERS[0]));
+  expect(rosterHash).not.toBe(facing());
+});
+
+it('refuses rows without an arc that the stock record cannot settle, naming the design and rows', async () => {
+  const unit = getNodeCanonicalUnitService().getByIdSync(
+    'centurion-cn9-a',
+    options,
+  )!;
+  const real = adaptUnitFromData(unit, options);
+  const bare = real.weapons.map((w) => ({ ...w, mountingArc: undefined }));
+  // The stock record faces one twin forward and one to the rear.
+  jest
+    .mocked(adaptUnitFromData)
+    .mockReturnValueOnce({ ...real, weapons: bare });
   await expect(stockRoster('centurion-cn9-a', 50)).rejects.toThrow(
-    /centurion-cn9-a.*centurion-cn9-a-medium-laser-1@CENTER_TORSO, centurion-cn9-a-medium-laser-2@CENTER_TORSO/s,
+    `centurion-cn9-a: unresolved facing or identity in ${LASERS.map((id) => id + '@CENTER_TORSO').join(', ')}`,
+  );
+  // A weapon that the stock record does not have.
+  const [cannon, ...others] = real.weapons;
+  const unknown = { ...cannon, name: 'PPC', mountingArc: undefined };
+  jest
+    .mocked(adaptUnitFromData)
+    .mockReturnValueOnce({ ...real, weapons: [unknown, ...others] });
+  await expect(stockRoster('centurion-cn9-a', 50)).rejects.toThrow(
+    `unresolved facing or identity in ${cannon.id}@${cannon.location}`,
   );
 });

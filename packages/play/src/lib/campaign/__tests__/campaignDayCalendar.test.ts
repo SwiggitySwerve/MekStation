@@ -14,6 +14,8 @@
  * that reports the bug as a flake.
  */
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+
 import { advanceDay } from '../dayAdvancement';
 import { buildPopulatedCampaign } from '../persistence/__tests__/campaignFixture';
 
@@ -41,7 +43,7 @@ describe('campaign day advancement across a DST boundary', () => {
     let campaign = { ...buildPopulatedCampaign(), currentDate: start };
 
     for (let day = 0; day < 100; day += 1) {
-      campaign = advanceDay(campaign).campaign;
+      campaign = advanceDay(campaign, campaignDayStores).campaign;
     }
 
     const expected = new Date(start);
@@ -58,7 +60,7 @@ describe('campaign day advancement across a DST boundary', () => {
     let campaign = { ...buildPopulatedCampaign(), currentDate: start };
 
     for (let day = 0; day < 20; day += 1) {
-      campaign = advanceDay(campaign).campaign;
+      campaign = advanceDay(campaign, campaignDayStores).campaign;
     }
 
     expect(campaign.currentDate.getHours()).toBe(12);
@@ -71,7 +73,7 @@ describe('campaign day advancement across a DST boundary', () => {
       currentDate: start,
     };
 
-    const advanced = advanceDay(campaign).campaign;
+    const advanced = advanceDay(campaign, campaignDayStores).campaign;
 
     const expected = new Date(start);
     expected.setDate(expected.getDate() + 1);

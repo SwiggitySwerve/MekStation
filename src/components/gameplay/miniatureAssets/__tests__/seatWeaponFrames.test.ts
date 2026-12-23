@@ -17,6 +17,8 @@ import { seatHardware } from '../seatHardware';
 import { surfaceDigest } from '../surfaces';
 import { LEVELS, transformByFrame } from '../weaponGeometry';
 
+const SIZING = { tonnage: 65 };
+
 const rest = {
   origin: [16, 2, 30],
   forward: [0.6, 0.8, 0],
@@ -46,25 +48,33 @@ describe.each(LEVELS)('weapon-specific carrier frames on %s', (level) => {
       { ...base, anchor: { ...base.anchor, rest: IDENTITY_FRAME } },
       ['laser.s3'],
       level,
+      SIZING,
     );
-    const assembled = seatHardware(calibrated, ['laser.s3'], level);
-    const ordinary = seatHardware(base, ['laser.s3'], level);
+    const assembled = seatHardware(calibrated, ['laser.s3'], level, SIZING);
+    const ordinary = seatHardware(base, ['laser.s3'], level, SIZING);
     expect(surfaceDigest(assembled.supports)).toEqual(
       surfaceDigest(ordinary.supports),
     );
+    // The pose places the gun; a table-size gun takes no seat scale.
     expect(surfaceDigest(assembled.weapons[0])).toBe(
       surfaceDigest(
-        transformByFrame(canonical.weapons[0], composeFrames(rest, turned)),
+        transformByFrame(canonical.weapons[0], {
+          ...composeFrames(rest, turned),
+          scale: 1,
+        }),
       ),
     );
     expect(surfaceDigest(assembled.weapons[0])).not.toEqual(
       surfaceDigest(ordinary.weapons[0]),
     );
   });
-  it('does not rotate a different style, an empty saddle or a shared bracket', () => {
-    for (const styles of [['ppc.s2'], [], ['laser.s3', 'laser.s3']] as const) {
+  it('does not rotate a different style or an empty saddle, and shares no bracket', () => {
+    expect(() =>
+      seatHardware(calibrated, ['laser.s3', 'laser.s3'], level, SIZING),
+    ).toThrow(/One gun per connection point/);
+    for (const styles of [['ppc.s2'], []] as const) {
       const digest = (s: ISeatHardpoint) => {
-        const hw = seatHardware(s, styles, level);
+        const hw = seatHardware(s, styles, level, SIZING);
         return surfaceDigest([...hw.supports, ...hw.weapons.flat()]);
       };
       expect(digest(calibrated)).toEqual(digest(base));

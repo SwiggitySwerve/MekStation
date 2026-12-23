@@ -3,9 +3,12 @@
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
+import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   ChassisSource,
@@ -19,8 +22,25 @@ import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { refineSeats, exerciseLoadout } from '../gallery/refine';
-import { crosses, meshTree } from '../mounts/checks';
+import { readGalleryJobs } from '../gallery/inputs';
+import { prepareBody } from '../gallery/prepare';
+import {
+  atStudioSeats,
+  exerciseLoadout,
+  movableSeats,
+  refineSeats,
+  seatPlaces,
+} from '../gallery/refine';
+import { detailComparison } from '../gallery/registration';
+import { seatContact } from '../gallery/seats';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest.requireActual('./localEquipment.test-support'),
+);
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const SIZING = { tonnage: TONNAGE };
 
 const moved = (x: number): ISeatHardpoint => ({
   id: 'la-front',
@@ -49,46 +69,144 @@ const sets: IMiniatureMount[][] = ['PPC', 'Medium Laser'].map((name) => [
 const xOf = (t: IChassisHardpointTable) =>
   (t.hardpoints[0] as ISeatHardpoint).anchor.rest.origin[0];
 
+/** The seat at another place, scale or both. */
+const at = (x: number, scale = 1, id = 'la-front'): ISeatHardpoint => {
+  const seat = moved(x);
+  return {
+    ...seat,
+    id,
+    anchor: {
+      ...seat.anchor,
+      seatId: id,
+      rest: { ...seat.anchor.rest, scale },
+    },
+  };
+};
+const one = (...hardpoints: ISeatHardpoint[]) => ({ ...table, hardpoints });
+/** A printed gun whose collar reaches one unit around x = 0. */
+const collar = (t: { readonly hardpoints: readonly ISeatHardpoint[] }) =>
+  new Map(
+    t.hardpoints
+      .filter((s) => Math.abs(seatContact(s)[0]) <= 1)
+      .map((s) => [s, 'printed gun'] as const),
+  );
+const xs = (seats: readonly ISeatHardpoint[]) =>
+  seats.map((s) => s.anchor.rest.origin[0]);
+
 describe('automatic placement retries', () => {
   it.each(LEVELS)(
-    'fits the shared plate and its guns to the printed collar beside a second barrel on %s',
+    'puts one gun of the table size on the printed collar and leaves a second off on %s',
     (level) => {
-      const seat = (x: number) => ({
-        ...moved(x),
+      const seat = {
+        ...moved(0),
         collarFront: 1,
         barrelFit: { width: 2, height: 1.5, front: 1.2 },
-      });
-      const pair = seatHardware(
-        seat(0),
-        ['autocannon.lb-x.s2.r10', 'laser.s2'],
-        level,
+      };
+      const guns: IMiniatureMount[] = ['Medium Laser', 'Small Laser'].map(
+        (name) => ({
+          instanceId: name,
+          equipmentId: name,
+          location: L.LEFT_ARM,
+          name,
+        }),
       );
-      const neighbor = seatHardware(seat(-2.2), ['laser.s2'], level);
-      const shell = meshTree(neighbor.weapons[0]);
-      const plate = meshTree(pair.supports);
-      expect(crosses(plate, shell)).toBe(false);
-      expect(pair.weapons).toHaveLength(2);
-      for (const gun of pair.weapons) {
-        expect(crosses(plate, meshTree(gun))).toBe(true);
-        expect(crosses(shell, meshTree(gun))).toBe(false);
-      }
+      for (const target of [seat, moved(0)])
+        expect(() =>
+          seatHardware(target, ['laser.s2', 'laser.s1'], level, SIZING),
+        ).toThrow('One gun per connection point: la-front');
       expect(
-        crosses(meshTree(pair.weapons[0]), meshTree(pair.weapons[1])),
-      ).toBe(false);
-      const { lo, hi } = groupBounds(
-        [...pair.supports, ...pair.weapons.flat()],
-        MechPartGroup.Upper,
-      );
-      expect(hi[0] - lo[0]).toBeCloseTo(2, 4);
-      expect(hi[2] - lo[2]).toBeCloseTo(1.5, 4);
-      const ordinary = seatHardware(
-        moved(0),
-        ['autocannon.lb-x.s2.r10', 'laser.s2'],
-        level,
-      );
-      const wide = groupBounds(ordinary.supports, MechPartGroup.Upper);
-      expect(wide.hi[0] - wide.lo[0]).toBeGreaterThan(2.8);
+        assembleCustomMount({
+          assetId: 'artist',
+          level,
+          bodySurfaces: [],
+          tonnage: TONNAGE,
+          table: one(seat),
+          loadout: guns,
+        }).placements,
+      ).toHaveLength(1);
+      const [gun] = seatHardware(seat, ['laser.s2'], level, SIZING).weapons;
+      const { lo, hi } = groupBounds(gun, MechPartGroup.Upper);
+      const size = gunExtents('laser.s2', level, SIZING);
+      expect(hi[0] - lo[0]).toBeCloseTo(size.width, 4);
+      expect(hi[2] - lo[2]).toBeCloseTo(size.height, 4);
     },
+  );
+  it('keeps the size of a moved seat at its new contact', () => {
+    const places = seatPlaces(one(at(-1, 0.5)), () => new Map());
+    const [found] = places('la-front', [at(-4, 1.25)]);
+    expect(found.anchor.rest.scale).toBe(0.5);
+    expect(seatContact(found)).toEqual(seatContact(at(-4, 1.25)));
+  });
+  it('keeps a seat with a printed gun on its collar, and a free one not', () => {
+    const paired = seatPlaces(one(at(0)), collar);
+    expect(xs(paired('la-front', [at(0.5), at(3)]))).toEqual([
+      expect.closeTo(0.5, 9),
+    ]);
+    const free = seatPlaces(one(at(5)), collar);
+    expect(xs(free('la-front', [at(3), at(9)]))).toEqual([3, 9]);
+  });
+  it('gives the board the studio place first and only places near it', () => {
+    const places = seatPlaces(one(at(2.5)), () => new Map(), [at(2)]);
+    expect(xs(places('la-front', [at(2.75), at(4)]))).toEqual([2, 2.75]);
+    expect(xs(places('la-front', []))).toEqual([2]);
+  });
+  it('puts the free seats of the board where the studio has them', () => {
+    const measured = {
+      ...at(-7, 1, 'rt-front'),
+      barrelFit: { width: 2, height: 2, front: 1 },
+    };
+    const studio = [
+      at(2),
+      { ...at(3, 1, 'la-front-2'), customOnly: true },
+      measured,
+      at(8, 1, 'ct-front'),
+      at(6, 1, 'll-front'),
+    ];
+    const board = [
+      at(6),
+      { ...measured, anchor: at(-4, 1, 'rt-front').anchor },
+      at(8.5, 1, 'ct-front'),
+      at(1, 1, 'll-front'),
+    ];
+    const seats = atStudioSeats(board, studio, (s) => s.id === 'll-front');
+    expect(seats.map((s) => s.id)).toEqual([
+      'la-front',
+      'la-front-2',
+      'rt-front',
+      'ct-front',
+      'll-front',
+    ]);
+    // Differing: the studio's. Within the tolerance, measured, or told to
+    // stay: the board's own.
+    expect(xs(seats)).toEqual([2, 3, -4, 8.5, 1]);
+  });
+  it('does not move a launcher whose pitch was measured', () => {
+    expect(movableSeats(one({ ...moved(0), launcherGrade: 0.5 }))).toEqual([]);
+  });
+  itWithModels.each(['perseus-p1', 'tundra-wolf-2', 'buccaneer-bcn-3r'])(
+    'keeps one set of seats on both levels of %s, its printed guns on their collars',
+    async (id) => {
+      const {
+        jobs: [job],
+        recipes,
+        directory,
+      } = readGalleryJobs([id]);
+      const { record } = await prepareBody(job, recipes, directory, false);
+      const { studio, board } = record.levels;
+      expect(
+        detailComparison(
+          studio.table.hardpoints,
+          board.table.hardpoints,
+        ).filter((d) => d.issue),
+      ).toEqual([]);
+      expect(studio.registrationIssues).toEqual([]);
+      expect(board.registrationIssues).toEqual([]);
+      expect(record.checks).toMatchObject({
+        registration: true,
+        sections: true,
+      });
+    },
+    180000,
   );
   it('chooses a better measured patch without moving a blocked gun onto an already good variant', () => {
     const verify = (

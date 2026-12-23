@@ -15,6 +15,7 @@ import type {
 import type { IPilot } from '@/types/pilot';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
@@ -40,12 +41,15 @@ import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import { applyOutcomePrestige } from '../../prestige/applyOutcomePrestige';
 import * as autoAwardsModule from '../autoAwardsProcessor';
-import { autoAwardsProcessor } from '../autoAwardsProcessor';
+import { createAutoAwardsProcessor } from '../autoAwardsProcessor';
 import {
   applyPostBattle,
-  postBattleProcessor,
+  createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 jest.mock('../../prestige/applyOutcomePrestige', () => {
   const actual = jest.requireActual(
@@ -313,7 +317,11 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
   });
 
   it('applyPostBattle (review page, retry) saves the grant at once, one save per pilot', () => {
-    const result = applyPostBattle(outcome('match-1'), campaign());
+    const result = applyPostBattle(
+      outcome('match-1'),
+      campaign(),
+      campaignDayStores,
+    );
     expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
     expect(grantEvents(result.events)).toHaveLength(2);
     expect(saves.mock.calls).toEqual([[VAULT]]);
@@ -341,7 +349,11 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       ],
       [vaultPilot(VAULT), vaultPilot(BENCH)],
     );
-    const battle = applyPostBattle(outcome('match-1'), campaign());
+    const battle = applyPostBattle(
+      outcome('match-1'),
+      campaign(),
+      campaignDayStores,
+    );
     expect(awardIds(BENCH)).toEqual([]);
     expect(grantEvents(battle.events).map((d) => d.personId)).not.toContain(
       BENCH,
@@ -370,6 +382,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
         fighters: [{ unitId: 'unit-x', pilotRef: 'not-on-roster', kills: 1 }],
       }),
       campaign(),
+      campaignDayStores,
     );
 
     expect(result.summary.pilotsUpdated).toEqual([]);
@@ -379,13 +392,17 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
   });
 
   it('a re-apply after the ledger lost the matchId grants nothing again (timesEarned stays 1)', () => {
-    applyPostBattle(outcome('match-1'), campaign());
+    applyPostBattle(outcome('match-1'), campaign(), campaignDayStores);
     // The campaign save never landed: the roster and ledger start over, the
     // vault kept the grant.
     useCampaignRosterStore.setState({
       pilots: [rosterEntry(VAULT), rosterEntry(NPC)],
     });
-    const again = applyPostBattle(outcome('match-1'), campaign());
+    const again = applyPostBattle(
+      outcome('match-1'),
+      campaign(),
+      campaignDayStores,
+    );
 
     expect(grantEvents(again.events)).toEqual([]);
     expect(
@@ -477,7 +494,11 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
 
   it('applyPostBattle is scoped the same way', () => {
     seedVeteran();
-    const result = applyPostBattle(outcome('match-vet'), campaign());
+    const result = applyPostBattle(
+      outcome('match-vet'),
+      campaign(),
+      campaignDayStores,
+    );
     expect(
       [...new Set(grantEvents(result.events).map((d) => d.category))].sort(),
     ).toEqual(['injury', 'kill', 'scenario']);
@@ -496,7 +517,7 @@ describe('PR3b: bestAwardOnly holds post-battle (G8)', () => {
         },
       },
     });
-    applyPostBattle(outcome('match-ace'), best);
+    applyPostBattle(outcome('match-ace'), best, campaignDayStores);
     expect(awardIds()).toEqual(['ace', 'campaign-initiate']);
   });
 });
@@ -511,7 +532,11 @@ describe('PR3b: a co-op guest grants nothing (G7, P4(a))', () => {
     });
 
   it('applyPostBattle on a guest grants and saves nothing', () => {
-    const result = applyPostBattle(outcome('match-guest'), guest());
+    const result = applyPostBattle(
+      outcome('match-guest'),
+      guest(),
+      campaignDayStores,
+    );
     expect(awards()).toEqual([]);
     expect(grantEvents(result.events)).toEqual([]);
     expect(saves).not.toHaveBeenCalled();
@@ -530,6 +555,7 @@ describe('PR3b: a co-op guest grants nothing (G7, P4(a))', () => {
     applyPostBattle(
       outcome('match-host'),
       campaign({ coopSession: createHostCoopSession('ROOM-H', 'host-match') }),
+      campaignDayStores,
     );
     expect(awardIds()).toEqual(['campaign-initiate', 'first-blood']);
   });
@@ -564,6 +590,7 @@ describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', (
         ],
       }),
       host,
+      campaignDayStores,
     );
 
     expect(result.summary.errors).toEqual([]);

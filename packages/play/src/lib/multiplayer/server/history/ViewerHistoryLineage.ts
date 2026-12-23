@@ -12,15 +12,15 @@
  */
 
 import type { ActionAuditActorRole } from '@/lib/events/audit/IActionAuditRepository';
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactManifest';
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type {
   IEventHistoryBranch,
   IEventHistoryEffectiveHead,
   IEventHistoryStreamRef,
   IEventHistorySupersession,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
+import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryBranchContract';
 
 export type ViewerLineageAudience = 'gm' | 'player';
 

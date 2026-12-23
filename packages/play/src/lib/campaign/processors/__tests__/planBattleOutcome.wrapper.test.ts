@@ -8,6 +8,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { logger } from '@/utils/logger';
@@ -81,7 +82,11 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
         published.push(e),
       );
       seed(scenario.roster, scenario.pilots, saves);
-      const applied = applyPostBattle(scenario.outcome, scenario.campaign);
+      const applied = applyPostBattle(
+        scenario.outcome,
+        scenario.campaign,
+        campaignDayStores,
+      );
       await Promise.resolve();
       unsubscribe();
 

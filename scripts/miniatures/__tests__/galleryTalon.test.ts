@@ -26,6 +26,9 @@ import {
 } from '../gallery/stripMesh';
 import { handTalon } from '../gallery/stripTalon';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 70;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -140,6 +143,7 @@ for (const [level, tips] of [
       );
       expect(record.surfaceHash).toBe(surfaceDigest(input.strip.surfaces));
       const base = {
+        tonnage: TONNAGE,
         assetId: id,
         bodySurfaces: input.strip.surfaces,
         table: record.table,

@@ -5,6 +5,7 @@ import type {
   JournalAuthorityRecovery,
   ShadowComparisonRecord,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
 import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
@@ -60,7 +61,6 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
-import type { IDecideCommandBatchDeps } from './ServerMatchHostDecision';
 
 import {
   runLegacyShadowComparison,

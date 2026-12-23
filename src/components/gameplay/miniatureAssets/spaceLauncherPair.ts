@@ -7,6 +7,7 @@ import type {
   ISeatHardpoint,
 } from '../miniatureHierarchy/hardpoints';
 import type { ModuleStyle } from './weapons';
+import type { IGunSizing } from './weaponSize';
 
 import { composeFrames, invertFrame } from '../miniatureHierarchy/frames';
 import { isPrimarySeat } from '../miniatureHierarchy/hardpoints';
@@ -44,6 +45,7 @@ export function isMeasuredBore(
 export function spaceLauncherPair(
   request: IAssignedWeapon,
   requests: readonly IAssignedWeapon[],
+  sizing: IGunSizing,
 ): ISeatHardpoint {
   const { seat, style, ranked } = request;
   if (ranked.length < 3 || !isMeasuredBore(seat) || !isLauncherStyle(style))
@@ -73,13 +75,14 @@ export function spaceLauncherPair(
 
   // Use the first bore's axes, so turning the arm cannot change the choice.
   // Bound both detail meshes together before measuring any clear gap.
-  const inverse = invertFrame(first.anchor.rest);
+  // Guns are drawn in body units, so keep the frame in body units too.
+  const inverse = invertFrame({ ...first.anchor.rest, scale: 1 });
   const bounds = (s: ISeatHardpoint) => {
     const rest = composeFrames(inverse, s.anchor.rest);
     const placed = { ...s, anchor: { ...s.anchor, rest } };
     const box = groupBounds(
       LEVELS.flatMap(
-        (level) => seatHardware(placed, [style], level).weapons[0],
+        (level) => seatHardware(placed, [style], level, sizing).weapons[0],
       ),
       s.group,
     );

@@ -16,7 +16,13 @@ import { FACE_CHEEK_INSET, FACE_RIM } from './layout';
 import { LAUNCHERS } from './rackVariants';
 export { grenade, mortar } from './rackVariants';
 
-import { CELL_RETURN_DEPTH, cellCavity, cellGrid, cells } from './rackCells';
+import {
+  CELL_RETURN_DEPTH,
+  cellCavity,
+  cellGrid,
+  cells,
+  MIN_PITCH,
+} from './rackCells';
 export {
   CELL_DEPTH,
   CELL_BEVEL_DEPTH,
@@ -26,6 +32,7 @@ export {
   CELL_END_DEPTH,
   CELL_END_RADIUS,
   cellBoreRadius,
+  MIN_PITCH,
   cellSideCount,
   cellCavity,
   type ICells,
@@ -47,11 +54,22 @@ export function face(
   split: boolean,
   minimumDepth = 0,
   visibleDepth?: number,
+  mouth?: number,
 ): void {
   const perimeter = FACE_RIM;
-  const width = w - 2 * perimeter,
-    height = h - 2 * perimeter;
-  const r = Math.min(width / cols, height / Math.ceil(n / cols));
+  // A table tube never shrinks: a bay too small for its tubes is overflowed.
+  const pitch = (mouth ?? 0) / MIN_PITCH;
+  const rows = Math.ceil(n / cols);
+  const across = cols * pitch + (split ? 0.23 : 0),
+    up = rows * pitch;
+  // The frame stands outside the tubes, or its bars would cross them.
+  if (mouth !== undefined) {
+    w = Math.max(w, across + 2 * perimeter);
+    h = Math.max(h, up + 2 * perimeter);
+  }
+  const width = Math.max(w - 2 * perimeter, across),
+    height = Math.max(h - 2 * perimeter, up);
+  const r = Math.min(width / cols, height / rows);
   const shoulder = front - r * 0.456;
   plate(
     f,
@@ -117,6 +135,7 @@ export function face(
     split,
     maxBoreDepth,
     preserveBevel: visibleDepth !== undefined,
+    boreRadius: mouth === undefined ? undefined : mouth / 2,
   });
 }
 

@@ -9,6 +9,7 @@
 
 import * as Y from 'yjs';
 
+import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import {
   GameEventType,
   GameSide,
@@ -32,7 +33,6 @@ import {
   GAME_SESSION_EVENTS_ARRAY,
   applyReplayStreamEvents,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
 } from '../gameSessionChannel';
 import { createHostIntentRouter } from '../hostIntentRouter';
 import { buildDeclareMovementIntent } from '../intentTranslation';

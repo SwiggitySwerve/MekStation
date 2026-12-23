@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
@@ -127,7 +128,11 @@ describe('autoAwardEngine', () => {
         options: { ...campaign.options, autoAwardConfig: undefined },
       });
       // Store empty — no entries needed; config guard fires first.
-      const events = processAutoAwards(campaignNoConfig, 'manual');
+      const events = processAutoAwards(
+        campaignNoConfig,
+        'manual',
+        campaignDayStores,
+      );
       expect(events).toEqual([]);
     });
 
@@ -140,13 +145,17 @@ describe('autoAwardEngine', () => {
         options: { ...campaign.options, autoAwardConfig: config },
       });
       // Store empty — enableAutoAwards guard fires before store read.
-      const events = processAutoAwards(campaignWithConfig, 'manual');
+      const events = processAutoAwards(
+        campaignWithConfig,
+        'manual',
+        campaignDayStores,
+      );
       expect(events).toEqual([]);
     });
 
     it('returns empty array when roster store is empty', () => {
       // Stores cleared by afterEach; no setState needed here.
-      const events = processAutoAwards(campaign, 'manual');
+      const events = processAutoAwards(campaign, 'manual', campaignDayStores);
       expect(events).toEqual([]);
     });
 
@@ -166,7 +175,7 @@ describe('autoAwardEngine', () => {
       });
       // usePilotStore stays empty → pilot===null → NPC skip.
 
-      const events = processAutoAwards(campaign, 'manual');
+      const events = processAutoAwards(campaign, 'manual', campaignDayStores);
       // In PR2 all pilots are null → all category checkers return [] → no events
       expect(events).toEqual([]);
     });
@@ -181,7 +190,7 @@ describe('autoAwardEngine', () => {
         campaignId: 'campaign-test',
       });
 
-      const events = processAutoAwards(campaign, 'manual');
+      const events = processAutoAwards(campaign, 'manual', campaignDayStores);
       expect(events).toEqual([]);
     });
 
@@ -207,7 +216,11 @@ describe('autoAwardEngine', () => {
         campaignId: 'campaign-test',
       });
 
-      const events = processAutoAwards(campaignWithConfig, 'manual');
+      const events = processAutoAwards(
+        campaignWithConfig,
+        'manual',
+        campaignDayStores,
+      );
 
       const killEvents = events.filter(
         (e) => e.category === AutoAwardCategory.KILL,
@@ -238,7 +251,11 @@ describe('autoAwardEngine', () => {
         campaignId: 'campaign-test',
       });
 
-      const events = processAutoAwards(campaignWithConfig, 'manual');
+      const events = processAutoAwards(
+        campaignWithConfig,
+        'manual',
+        campaignDayStores,
+      );
       expect(events).toEqual([]);
     });
 
@@ -267,7 +284,11 @@ describe('autoAwardEngine', () => {
       // vault stays empty → pilot===null → checkers skip.
 
       // PR2: pilot===null → all checkers return [] → no events even for posthumous
-      const events = processAutoAwards(campaignWithConfig, 'manual');
+      const events = processAutoAwards(
+        campaignWithConfig,
+        'manual',
+        campaignDayStores,
+      );
       expect(events).toEqual([]);
     });
 
@@ -286,7 +307,7 @@ describe('autoAwardEngine', () => {
         campaignId: 'campaign-test',
       });
 
-      const events = processAutoAwards(campaign, 'manual');
+      const events = processAutoAwards(campaign, 'manual', campaignDayStores);
       expect(events).toEqual([]);
     });
 
@@ -304,7 +325,7 @@ describe('autoAwardEngine', () => {
       });
 
       // PR2: pilot===null → no events; but both persons are eligible (entry pairs produced)
-      const events = processAutoAwards(campaign, 'manual');
+      const events = processAutoAwards(campaign, 'manual', campaignDayStores);
       expect(events).toEqual([]);
     });
 
@@ -318,9 +339,21 @@ describe('autoAwardEngine', () => {
         campaignId: 'campaign-test',
       });
 
-      const manualEvents = processAutoAwards(campaign, 'manual');
-      const monthlyEvents = processAutoAwards(campaign, 'monthly');
-      const postMissionEvents = processAutoAwards(campaign, 'post_mission');
+      const manualEvents = processAutoAwards(
+        campaign,
+        'manual',
+        campaignDayStores,
+      );
+      const monthlyEvents = processAutoAwards(
+        campaign,
+        'monthly',
+        campaignDayStores,
+      );
+      const postMissionEvents = processAutoAwards(
+        campaign,
+        'post_mission',
+        campaignDayStores,
+      );
 
       // PR2: no events produced, but trigger handling is correct (no throw)
       expect(manualEvents).toEqual([]);
@@ -342,7 +375,9 @@ describe('autoAwardEngine', () => {
         campaignId: 'campaign-test',
       });
 
-      expect(() => processAutoAwards(campaignWithDate, 'manual')).not.toThrow();
+      expect(() =>
+        processAutoAwards(campaignWithDate, 'manual', campaignDayStores),
+      ).not.toThrow();
     });
 
     it('grants awards to support roles (they are not civilians)', () => {

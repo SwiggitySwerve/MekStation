@@ -16,6 +16,7 @@ import type {
   CampaignManifestVerdict,
   ICampaignProgressionReaders,
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
+import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
@@ -34,7 +35,6 @@ import { listActiveCampaignSessionParticipants } from '@/services/campaignPersis
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { DurableMatchStore } from './DurableMatchStore';
-import type { ICoordinatedCorrectionSaga } from './history/CoordinatedOutcomeCorrectionSaga';
 
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {

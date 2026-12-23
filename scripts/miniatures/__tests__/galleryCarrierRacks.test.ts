@@ -18,6 +18,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -44,14 +45,15 @@ function sources() {
 }
 
 itWithModels(
-  'keeps both printed torpedo plates on each sloping Balius carrier, with the extra laser off the plates',
+  'keeps both printed torpedo plates on each sloping Balius carrier, and the extra laser on the left torso',
   async () => {
     const { job, recipes, directory } = sources();
     const { record } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('balius-u');
     expect(record.checks.paired).toBe(4);
     expect(record.approved).toBe(false);
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(2);
+    expect(record.variants).toHaveLength(2);
+    await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
       const { table, stockPlacements } = level;
       expect(level.sectionIssues).toEqual([]);

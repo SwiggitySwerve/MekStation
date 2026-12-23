@@ -5,10 +5,9 @@
  */
 import type Database from 'better-sqlite3';
 
-import {
-  commandRequestFields,
-  type IMatchCommandReceipt,
-} from './matchCommandBatch';
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
+import { commandRequestFields } from './matchCommandBatch';
 
 interface ICommandReceiptRow {
   readonly match_id: string;

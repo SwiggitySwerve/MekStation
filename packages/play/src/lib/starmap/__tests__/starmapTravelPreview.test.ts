@@ -1,5 +1,6 @@
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign, createContract } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
@@ -32,9 +33,14 @@ function makeCampaign() {
 describe('starmap travel preview', () => {
   it('builds a pure rules-backed route preview without mutating campaign state', () => {
     const campaign = makeCampaign();
-    const preview = buildStarmapTravelPreview(campaign, 'luthien', {
-      generatedAt: '3025-01-01T12:00:00.000Z',
-    });
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+      {
+        generatedAt: '3025-01-01T12:00:00.000Z',
+      },
+    );
 
     expect(preview.status).toBe('ready');
     expect(preview.fromSystem.name).toBe('Terra');
@@ -50,9 +56,14 @@ describe('starmap travel preview', () => {
 
   it('departs with the fee paid and the destination set, on the same date', () => {
     const campaign = makeCampaign();
-    const preview = buildStarmapTravelPreview(campaign, 'luthien', {
-      generatedAt: '3025-01-01T12:00:00.000Z',
-    });
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+      {
+        generatedAt: '3025-01-01T12:00:00.000Z',
+      },
+    );
 
     const departed = departForSystem(campaign, preview);
     expect(departed.currentSystemId).toBe('luthien');
@@ -104,9 +115,14 @@ describe('starmap travel preview', () => {
       },
     };
 
-    const preview = buildStarmapTravelPreview(campaign, 'outreach', {
-      generatedAt: '3025-01-01T12:00:00.000Z',
-    });
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'outreach',
+      campaignDayStores,
+      {
+        generatedAt: '3025-01-01T12:00:00.000Z',
+      },
+    );
 
     expect(preview.status).toBe('ready');
     expect(preview.progressSummary.repairProgressEvents).toBeGreaterThan(0);
@@ -155,9 +171,14 @@ describe('starmap travel preview', () => {
       missions: new Map([[contract.id, contract]]),
     };
 
-    const preview = buildStarmapTravelPreview(campaign, 'luthien', {
-      generatedAt: '3025-01-01T12:00:00.000Z',
-    });
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+      {
+        generatedAt: '3025-01-01T12:00:00.000Z',
+      },
+    );
 
     expect(preview.deadlineWarnings).toHaveLength(1);
     expect(preview.deadlineWarnings[0]).toMatchObject({
@@ -170,13 +191,18 @@ describe('starmap travel preview', () => {
 
   it('blocks route approval when custom travel rules make the order illegal', () => {
     const campaign = makeCampaign();
-    const preview = buildStarmapTravelPreview(campaign, 'luthien', {
-      generatedAt: '3025-01-01T12:00:00.000Z',
-      rules: {
-        ...DEFAULT_STARMAP_TRAVEL_RULES,
-        maxJumpsPerTravelOrder: 1,
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+      {
+        generatedAt: '3025-01-01T12:00:00.000Z',
+        rules: {
+          ...DEFAULT_STARMAP_TRAVEL_RULES,
+          maxJumpsPerTravelOrder: 1,
+        },
       },
-    });
+    );
 
     expect(preview.status).toBe('blocked');
     expect(preview.reasons.join(' ')).toContain('above the 1-jump');
@@ -184,9 +210,14 @@ describe('starmap travel preview', () => {
 
   it('blocks current-system destinations with a zero-day same-date preview', () => {
     const campaign = makeCampaign();
-    const preview = buildStarmapTravelPreview(campaign, 'terra', {
-      generatedAt: '3025-01-01T12:00:00.000Z',
-    });
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'terra',
+      campaignDayStores,
+      {
+        generatedAt: '3025-01-01T12:00:00.000Z',
+      },
+    );
 
     expect(preview.status).toBe('blocked');
     expect(preview.jumpCount).toBe(0);

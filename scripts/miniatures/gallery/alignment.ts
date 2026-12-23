@@ -8,14 +8,11 @@ import { Vector3 } from 'three';
 import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
-import {
-  fittedBarrelSize,
-  isBellNozzle,
-} from '@/components/gameplay/miniatureAssets/fitBarrel';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   isLauncherStyle,
@@ -41,13 +38,13 @@ import { matchesBarrelFrame } from './barrels';
 import {
   collarMatches,
   collarStyleMatches,
-  differentSize,
   type detailComparison,
 } from './registration';
 import { HEEL_INSET } from './seats';
 
 interface IAlignmentInput {
   readonly level: MountLevel;
+  readonly sizing: IGunSizing;
   readonly seats: readonly ISeatHardpoint[];
   readonly placements: readonly ICustomWeaponPlacement[];
   readonly loadout: readonly IMiniatureMount[];
@@ -193,7 +190,7 @@ function axisSource(seat: ISeatHardpoint) {
 
 type DisplayedFit = Pick<
   IAlignmentInput,
-  'level' | 'seats' | 'placements' | 'loadout' | 'locate'
+  'level' | 'sizing' | 'seats' | 'placements' | 'loadout' | 'locate'
 >;
 
 /** Measure the assembled group together so a shared seat reports the
@@ -206,6 +203,7 @@ function* fittedSeats(input: DisplayedFit, artist?: IArtistStock) {
       seat,
       occupants.map((p) => p.style),
       input.level,
+      input.sizing,
     );
     const project = (i: number) => {
       const frame = slotFrames?.[i];
@@ -344,51 +342,6 @@ export function stockAlignment(input: IAlignmentInput): IStockAlignment[] {
         );
       if (root?.cappedRack && root.face)
         flags.push('Shallow replacement on the raised edge of a capped panel');
-      const barrel = seat.barrelFit;
-      if (
-        barrel &&
-        occupants.length === 1 &&
-        !isLauncherStyle(style) &&
-        !piece
-      ) {
-        const fitted = fittedBarrelSize(barrel, style);
-        if (extent && isBellNozzle(style)) {
-          // The nominal mount describes the socket. A bell keeps its
-          // proportions and can project beyond a shallow socket.
-          const scale = seat.anchor.rest.scale;
-          const depth = (fitted.front - HEEL_INSET) * scale;
-          if (
-            differentSize(extent.width, fitted.width * scale) ||
-            differentSize(extent.height, fitted.height * scale)
-          )
-            flags.push(
-              'Compare nozzle width and height with the original housing',
-            );
-          const extra = extent.depth - depth;
-          if (Math.abs(extra) > 0.001)
-            flags.push(
-              'Nozzle ' +
-                (extra > 0 ? 'extends ' : 'falls short by ') +
-                Math.abs(extra).toFixed(3) +
-                ' model units' +
-                (extra > 0 ? ' beyond the fitted face' : ''),
-            );
-        }
-        if (fitted.front > barrel.front) {
-          const shift = (fitted.front - barrel.front) * seat.anchor.rest.scale;
-          flags.push(
-            'Extended ' +
-              shift.toFixed(3) +
-              ' model units to clear the housing lip',
-          );
-        }
-        if (fitted.width < barrel.width)
-          flags.push(
-            'Housing narrowed to ' +
-              ((fitted.width / barrel.width) * 100).toFixed(1) +
-              '% for clearance',
-          );
-      }
       if (!root && (nearby.length || measured))
         flags.push('No matching socket');
       if (measured && occupants.length > 1)
@@ -407,7 +360,7 @@ export function stockAlignment(input: IAlignmentInput): IStockAlignment[] {
           ? 'Measured pod'
           : piece?.mouths && isLauncherStyle(style)
             ? 'Measured launcher'
-            : barrel?.estimated && !nearby.length
+            : seat.barrelFit?.estimated && !nearby.length
               ? 'Estimated barrel size'
               : source,
         ...orientation,

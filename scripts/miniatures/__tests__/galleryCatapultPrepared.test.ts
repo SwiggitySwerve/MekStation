@@ -29,6 +29,10 @@ import {
   preparedBodyModels,
 } from './preparedBody.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
   GLTFLoader: class {},
 }));
@@ -135,9 +139,15 @@ describeWithModels('Catapult C1b and C5A on the prepared C1 body', () => {
       expect(status.weapons).toHaveLength(want.length);
       for (const level of LEVELS) {
         const body = bare[level];
-        const input = { assetId: BODY, level, bodySurfaces: body, table };
+        const input = {
+          tonnage: TONNAGE,
+          assetId: BODY,
+          level,
+          bodySurfaces: body,
+          table,
+        };
         expect(
-          createGalleryVerifier(body, table, level).checkLoadout(
+          createGalleryVerifier(body, table, level, TONNAGE).checkLoadout(
             roster.loadout,
           ),
         ).toEqual([]);
@@ -169,6 +179,7 @@ describeWithModels('Catapult C1b and C5A on the prepared C1 body', () => {
       for (const level of LEVELS) {
         const body = bare[level];
         const input = {
+          tonnage: TONNAGE,
           assetId: BODY,
           level,
           bodySurfaces: body,
@@ -177,7 +188,7 @@ describeWithModels('Catapult C1b and C5A on the prepared C1 body', () => {
         };
         const hardware = new Map<string, IMiniatureSurface[]>();
         const fit = assembleCustomMount(input, (seat, styles, l) => {
-          const h = seatHardware(seat, styles, l);
+          const h = seatHardware(seat, styles, l, SIZING);
           hardware.set(seat.id, [...h.supports, ...h.weapons.flat()]);
           return h;
         });
@@ -201,7 +212,7 @@ describeWithModels('Catapult C1b and C5A on the prepared C1 body', () => {
             { ...input, omittedSections: lost },
             (seat, styles, l) => {
               kept.push(seat.id);
-              return seatHardware(seat, styles, l);
+              return seatHardware(seat, styles, l, SIZING);
             },
           );
           const where = `${id} ${level} ${section}`;

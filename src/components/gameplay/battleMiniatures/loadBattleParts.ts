@@ -132,6 +132,7 @@ async function loadBareBodyAssembly(
       bodySurfaces,
       table,
       loadout: weighed,
+      tonnage,
     });
     return registerArtistSurfaces(boardScale(assembled.parts, tonnage), {
       kind: 'custom',

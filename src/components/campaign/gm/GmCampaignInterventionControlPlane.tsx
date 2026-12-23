@@ -23,6 +23,7 @@ import {
 import { buildRosterRecoveryPatchesFromExternalEffects } from '@/lib/interventions/GmRosterRecoveryProjection';
 import { registerGmTimeCascadeInterventionImplementer } from '@/lib/interventions/GmTimeCascadeInterventionImplementer';
 import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 import {
@@ -87,7 +88,7 @@ export function GmCampaignInterventionControlPlane({
   }, []);
   const timeLedger = useMemo(() => {
     const next = new InterventionLedger<IGmTimeCascadeInterventionState>();
-    registerGmTimeCascadeInterventionImplementer(next);
+    registerGmTimeCascadeInterventionImplementer(next, campaignDayStores);
     return next;
   }, []);
   const actionLedger = useMemo(() => new ActionLedger(), []);
