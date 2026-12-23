@@ -131,7 +131,7 @@ const GUARDED: Record<string, RegExp> = {
   // Loopback relay: upstream is the project baseURL that playwright.config.ts
   // guards, and the relay itself takes an OS ephemeral port (never 3773).
   'e2e/customizer-record-sheet-offline.spec.ts':
-    /new URL\(info\.project\.use\.baseURL!\)[\s\S]*connect\(Number\(target\.port\), '127\.0\.0\.1'\)[\s\S]*relay\.listen\(0, '127\.0\.0\.1'\)/,
+    /new URL\(info\.project\.use\.baseURL!\)[\s\S]*connect\(Number\(target\.port\), target\.hostname\)[\s\S]*relay\.listen\(0, '127\.0\.0\.1'\)/,
 };
 const EXEMPT: Record<string, string> = {
   'e2e/campaign-journal-two-process-convergence.spec.ts':
