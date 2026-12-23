@@ -33,73 +33,73 @@ PR-blocking CI gate.
 ## Commands
 
 ```powershell
-npm.cmd run qc:validate
-npm.cmd run qc:app-completion
-npm.cmd run qc:app-completion:release
-npm.cmd run qc:select -- --surface=maintenance-code-health
-npm.cmd run qc:select -- --risk=rules-parity
-npm.cmd run qc:select -- --lens=ux
-npm.cmd run qc:select -- --claim=ui.tactical.movement-preview
-npm.cmd run qc:select -- --claim=combat.catalog.battlemech
-npm.cmd run qc:select -- --module=src/components/gameplay
-npm.cmd run qc:select -- --submodule=movement
-npm.cmd run qc:select -- --text=tactical
-npm.cmd run qc:run -- --surface=gameplay-tactical-map-combat --quick
-npm.cmd run qc:scenarios:validate
-npm.cmd run qc:scenarios -- --tier=core
-npm.cmd run qc:scenarios -- --surface=gameplay-tactical-map-combat --tier=standard
-npm.cmd run qc:journeys:validate
-npm.cmd run qc:ui-flow-shell:validate
-npm.cmd run qc:ui-flow-shell -- --journey=contract-campaign
-npm.cmd run qc:gm:campaign-ledger:validate
-npm.cmd run qc:gm:campaign-ledger
-npm.cmd run qc:gm:time-cascade:validate
-npm.cmd run qc:gm:time-cascade
-npm.cmd run qc:tactical:projection:validate
-npm.cmd run qc:tactical:projection
-npm.cmd run qc:wave4:family-data:validate
-npm.cmd run qc:openspec-ci:validate
-npm.cmd run qc:logging:validate
-npm.cmd run qc:graph -- --query=mek-build
-npm.cmd run qc:graph -- --kind=surface --query=tactical
-npm.cmd run qc:graph -- --query=desktop-api-security:lifecycle
-npm.cmd run qc:journeys -- --journey=all --tier=smoke
-npm.cmd run qc:campaign-long:validate
-npm.cmd run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2
-npm.cmd run qc:combat-4v4:validate
-npm.cmd run qc:journeys:bugs -- --since=latest --min-severity=medium
-npm.cmd run qc:logs -- --run-id=latest --level=warn,error
-npm.cmd run qc:logs -- --run-id=latest --level=warn,error --exclude-probes
-npm.cmd run verify:qc:scenarios
-npm.cmd run verify:qc:app-shell
-npm.cmd run verify:qc:journeys
-npm.cmd run verify:qc:ui-flow-shell
-npm.cmd run verify:qc:gm:campaign-ledger
-npm.cmd run verify:qc:gm:time-cascade
-npm.cmd run verify:qc:campaign-operations
-npm.cmd run verify:qc:campaign-economy
-npm.cmd run verify:qc:campaign-long
-npm.cmd run verify:qc:combat-4v4
-npm.cmd run verify:qc:partial:quick
-npm.cmd run verify:qc:tactical:projection
-npm.cmd run verify:qc:tactical:quick
-npm.cmd run verify:qc:tactical:visual
-npm.cmd run verify:qc:combat:catalog-rules
-npm.cmd run verify:qc:combat
-npm.cmd run verify:qc:maintenance
-npm.cmd run maintain:scan:gate
+npm run qc:validate
+npm run qc:app-completion
+npm run qc:app-completion:release
+npm run qc:select -- --surface=maintenance-code-health
+npm run qc:select -- --risk=rules-parity
+npm run qc:select -- --lens=ux
+npm run qc:select -- --claim=ui.tactical.movement-preview
+npm run qc:select -- --claim=combat.catalog.battlemech
+npm run qc:select -- --module=src/components/gameplay
+npm run qc:select -- --submodule=movement
+npm run qc:select -- --text=tactical
+npm run qc:run -- --surface=gameplay-tactical-map-combat --quick
+npm run qc:scenarios:validate
+npm run qc:scenarios -- --tier=core
+npm run qc:scenarios -- --surface=gameplay-tactical-map-combat --tier=standard
+npm run qc:journeys:validate
+npm run qc:ui-flow-shell:validate
+npm run qc:ui-flow-shell -- --journey=contract-campaign
+npm run qc:gm:campaign-ledger:validate
+npm run qc:gm:campaign-ledger
+npm run qc:gm:time-cascade:validate
+npm run qc:gm:time-cascade
+npm run qc:tactical:projection:validate
+npm run qc:tactical:projection
+npm run qc:wave4:family-data:validate
+npm run qc:openspec-ci:validate
+npm run qc:logging:validate
+npm run qc:graph -- --query=mek-build
+npm run qc:graph -- --kind=surface --query=tactical
+npm run qc:graph -- --query=desktop-api-security:lifecycle
+npm run qc:journeys -- --journey=all --tier=smoke
+npm run qc:campaign-long:validate
+npm run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2
+npm run qc:combat-4v4:validate
+npm run qc:journeys:bugs -- --since=latest --min-severity=medium
+npm run qc:logs -- --run-id=latest --level=warn,error
+npm run qc:logs -- --run-id=latest --level=warn,error --exclude-probes
+npm run verify:qc:scenarios
+npm run verify:qc:app-shell
+npm run verify:qc:journeys
+npm run verify:qc:ui-flow-shell
+npm run verify:qc:gm:campaign-ledger
+npm run verify:qc:gm:time-cascade
+npm run verify:qc:campaign-operations
+npm run verify:qc:campaign-economy
+npm run verify:qc:campaign-long
+npm run verify:qc:combat-4v4
+npm run verify:qc:partial:quick
+npm run verify:qc:tactical:projection
+npm run verify:qc:tactical:quick
+npm run verify:qc:tactical:visual
+npm run verify:qc:combat:catalog-rules
+npm run verify:qc:combat
+npm run verify:qc:maintenance
+npm run maintain:scan:gate
 node scripts/qc/validate-maintenance-warning-ledger.mjs
-npm.cmd run maintain:scan -- --scope=src --format=summary
-npm.cmd run verify:qc
-npm.cmd run verify:rules
-npm.cmd run verify:app-completion
-npm.cmd run verify:app-completion:release
-npm.cmd run qc:ux-audit
-npm.cmd run qc:ux-audit:deep
-npm.cmd run qc:ux-audit:prod
-npm.cmd run qc:flow -- --list
-npm.cmd run qc:flow -- campaign-create-to-launch
-npm.cmd run qc:flow:validate
+npm run maintain:scan -- --scope=src --format=summary
+npm run verify:qc
+npm run verify:rules
+npm run verify:app-completion
+npm run verify:app-completion:release
+npm run qc:ux-audit
+npm run qc:ux-audit:deep
+npm run qc:ux-audit:prod
+npm run qc:flow -- --list
+npm run qc:flow -- campaign-create-to-launch
+npm run qc:flow:validate
 ```
 
 Use the plain `warn,error` log scan to audit every warning-class event,
@@ -194,7 +194,7 @@ flowchart TD
      `/e2e/*` harness ownership; `verify:qc:app-shell` passed 30 Chromium
      checks.
    - 2026-06-29 Wave 1 route ownership is also available on demand through
-     `npm.cmd run qc:app-shell-routes:validate`, which reports primary,
+     `npm run qc:app-shell-routes:validate`, which reports primary,
      recovery, delegated, known-gap, and test-harness route counts before the
      slower Chromium refresh/deep-link proof runs.
    - 2026-06-29 global not-found recovery now has a MekStation shell page and
@@ -407,7 +407,7 @@ flowchart TD
 
 1. `desktop-api-security`
    - The 2026-06-23 desktop lane now proves the packaged runtime path with
-     `npm.cmd run electron:test:build`: Next production build, Electron
+     `npm run electron:test:build`: Next production build, Electron
      TypeScript, isolated Electron-ABI standalone rebuild, Electron
      `better-sqlite3` runtime load, root Node standalone runtime load, output
      verification, Windows electron-builder packaging, packaged security audit,
