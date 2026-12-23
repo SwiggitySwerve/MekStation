@@ -14,7 +14,7 @@
  * The split between keepalive and ordinary-save delivery there depends on the
  * reload()→pagehide interval of the run and is NOT a criterion or a regression
  * signal. The criteria are 0 lost, 0 undelivered, 0 unattributable, and a losing
- * control. See campaign-save-loss/PR2-IMPLEMENTATION.md, "Harness note".
+ * control.
  * @tags @campaign
  */
 import { expect, test } from '@playwright/test';
