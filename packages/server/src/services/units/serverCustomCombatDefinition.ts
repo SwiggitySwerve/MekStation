@@ -11,6 +11,11 @@
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
 
+import {
+  parseCustomCombatDefinition,
+  isCustomCombatReference as isCustomCombatId,
+} from '@/services/units/customCombatDefinition';
+import { readCustomRevisionData } from '@/services/units/customCombatRevision';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
@@ -18,12 +23,6 @@ import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
-
-import {
-  parseCustomCombatDefinition,
-  isCustomCombatReference as isCustomCombatId,
-} from './customCombatDefinition';
-import { readCustomRevisionData } from './customCombatRevision';
 
 export function readServerCustomCombatDefinition(
   id: string,

@@ -1,11 +1,10 @@
+import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { readServerCustomCombatDefinitionVersion } from '@/services/units/serverCustomCombatDefinition';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
-
-import type { IMatchUnitBootstrapEntry } from './IMatchStore';
 
 /** Library version each deploying custom unit launches from, by unit id. */
 export type CoopPinnedCustomVersions = ReadonlyMap<string, number>;
