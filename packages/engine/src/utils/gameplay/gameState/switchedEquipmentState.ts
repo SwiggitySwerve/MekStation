@@ -21,12 +21,14 @@ import {
 
 type Gear = Pick<
   IUnitGameState,
+  | 'capacitorWeaponIds'
   | 'criticalSlotManifest'
   | 'destroyedLocations'
   | 'blueShieldOn'
   | 'blueShieldBurnedOut'
   | 'ppcCapacitors'
   | 'shutdown'
+  | 'weaponLocationById'
 >;
 
 /** A vibroblade is ordered by its arm, in the order's `weaponId`. */
@@ -88,9 +90,17 @@ export interface IPpcCapacitorMount {
 
 /**
  * Each capacitor slot with the PPC it feeds: the PPCs and the capacitors of a
- * location pair up in slot order (MekFileParser.java:472-487).
+ * location pair up in slot order (MekFileParser.java:472-487). A vehicle or a
+ * fighter has no slots, so no critical finds its capacitor.
  */
 export function ppcCapacitorMounts(unit: Gear): readonly IPpcCapacitorMount[] {
+  if (unit.capacitorWeaponIds)
+    return unit.capacitorWeaponIds.map((weaponId) => ({
+      weaponId,
+      location: unit.weaponLocationById?.[weaponId] ?? '',
+      slotIndex: -1,
+      working: true,
+    }));
   return Object.entries(unit.criticalSlotManifest ?? {}).flatMap(
     ([location, entries]) => {
       const ppcs = Array.from(

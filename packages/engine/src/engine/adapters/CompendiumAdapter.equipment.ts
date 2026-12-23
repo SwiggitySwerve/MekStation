@@ -1,5 +1,6 @@
-/** Mounted equipment and quirks the combat rules read from a unit in battle. */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+/** Mounted equipment and quirks the combat rules read from a unit in battle. */
+import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 
@@ -22,6 +23,7 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from '@/simulation/runner/UnitHydrationMovement';
+import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { recordField } from './CompendiumAdapter.fields';
@@ -76,11 +78,35 @@ function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
   return typeof type === 'string' && /^industrial/i.test(type);
 }
 
+const locationKey = (location: unknown): string =>
+  typeof location === 'string'
+    ? location.toLowerCase().replace(/[^a-z0-9]/g, '')
+    : '';
+
+/** The first PPCs of a location get its capacitors (MekFileParser.java:472-487). */
+function capacitorWeaponIds(
+  fullUnit: IFullUnit,
+  weapons: readonly IWeapon[],
+): readonly string[] {
+  const { equipment } = fullUnit as Record<string, unknown>;
+  const free = weapons.filter(({ name }) => isPpcWeapon(name));
+  return (Array.isArray(equipment) ? equipment : []).flatMap((entry) => {
+    const mount = recordField(entry);
+    if (!/^ppc-?capacitor/i.test(String(mount?.id))) return [];
+    const index = free.findIndex(
+      (weapon) => locationKey(weapon.location) === locationKey(mount?.location),
+    );
+    return index < 0 ? [] : [free.splice(index, 1)[0].id];
+  });
+}
+
 /** What a combat vehicle or a fighter mounts of the gear a 'Mech also can. */
 export function vehicleOrFighterEquipment(
   fullUnit: IFullUnit,
+  weapons: readonly IWeapon[],
 ): ConstructionFacts {
   return stated({
+    capacitorWeaponIds: capacitorWeaponIds(fullUnit, weapons),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     // A VTOL cannot use a supercharger (VTOL.java:700-707).
     hasSupercharger:

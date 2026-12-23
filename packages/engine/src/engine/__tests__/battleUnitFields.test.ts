@@ -113,6 +113,7 @@ const SOURCE = {
   },
   caseProtection: { unit: `${MEKS}/1-age-of-war/advanced/Guillotine GLT-3N` },
   weaponLocationById: { unit: ATLAS },
+  capacitorWeaponIds: { unit: 'vehicles/Goblin Medium Tank X' },
   apolloWeaponIds: { unit: `${MEKS}/5-civil-war/standard/Akuma AKU-2XC` },
   // False says the unit was checked and has no such cockpit.
   hasDNICockpitMod: { unit: ATLAS },

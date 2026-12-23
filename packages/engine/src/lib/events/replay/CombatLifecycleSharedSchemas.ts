@@ -747,6 +747,7 @@ export const gameUnitSchema = z
     rightArmHasClaw: z.boolean().optional(),
     hasStealthArmor: z.boolean().optional(),
     hasBlueShield: z.boolean().optional(),
+    capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
     conversionMode: z

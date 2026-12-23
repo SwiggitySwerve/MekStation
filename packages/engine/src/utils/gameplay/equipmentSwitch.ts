@@ -40,6 +40,8 @@ const LOCATION_LABEL: Readonly<Record<string, string>> = {
   right_arm: 'Right Arm',
   left_leg: 'Left Leg',
   right_leg: 'Right Leg',
+  TURRET: 'Turret',
+  NOSE: 'Nose',
 };
 
 function capacitorOrders(
@@ -186,11 +188,19 @@ export function loseChargedPpcOnTwo(
   const unit = session.currentState.units[unitId];
   if (attackRoll !== 2 || !holdsCharge(unit?.ppcCapacitors?.[weaponId]))
     return session;
-  const slot = Object.entries(unit.criticalSlotManifest ?? {})
-    .flatMap(([location, entries]) =>
-      entries.map((entry) => ({ ...entry, location })),
-    )
-    .find((entry) => entry.weaponId === weaponId && !entry.destroyed);
+  const slot =
+    Object.entries(unit.criticalSlotManifest ?? {})
+      .flatMap(([location, entries]) =>
+        entries.map((entry) => ({ ...entry, location })),
+      )
+      .find((entry) => entry.weaponId === weaponId && !entry.destroyed) ??
+    (unit.capacitorWeaponIds?.includes(weaponId)
+      ? {
+          location: unit.weaponLocationById?.[weaponId] ?? '',
+          slotIndex: 0,
+          componentName: 'PPC',
+        }
+      : undefined);
   if (!slot) return session;
   return appendEvent(
     session,

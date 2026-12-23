@@ -34,6 +34,7 @@ import {
   createVehicleImmobilizedEvent,
 } from './gameEvents';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
+import { holdsCharge } from './gameState/switchedEquipmentState';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
@@ -162,10 +163,12 @@ function resolveOneVehicleCritical(
         ? jammedGun(input.d6Roller, jammable)
         : undefined;
   // A weapon that explodes does so as it is destroyed (TWGameManager.java:
-  // 22634-22637).
+  // 22634-22637), a charged PPC for 15 (TWRulesExplosions.java:163-173).
   const explosion =
     critResult.applied.kind === 'weapon_destroyed' && gun
-      ? weaponExplosionDamage(gun.name)
+      ? holdsCharge(unit.ppcCapacitors?.[gun.id])
+        ? 15
+        : weaponExplosionDamage(gun.name)
       : 0;
   const critical = emitVehicleCriticalEvents(
     input.output,
