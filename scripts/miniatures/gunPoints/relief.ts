@@ -1,8 +1,10 @@
 /**
  * What the search does about guns which touch or are blocked, in this order:
- * carry the muzzle of a flush lens a little further out, move seats apart, and
- * measure where seats are crowded, so that the extra points of the search take
- * a gun which leaves such a seat.
+ * move seats apart, give the guns without a seat their extra points, carry the
+ * muzzle of a flush lens a little further out, and measure where seats are
+ * crowded, so that further extra points take a gun which leaves such a seat.
+ * A gun without a seat comes first: it is not drawn at all, and the time of a
+ * run is limited.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
@@ -341,12 +343,18 @@ function settleLimits(state: ISearchState, mech: IMech): void {
 }
 
 /**
- * Do what can be done on the seats there are. Returns what to call once the
- * extra points are chosen.
+ * Do what can be done on the seats there are, with `fill` choosing the extra
+ * points. Returns what to call once all of them are chosen.
  */
-export function relieveTouching(state: ISearchState, mech: IMech): () => void {
-  liftLenses(state, mech);
+export function relieveTouching(
+  state: ISearchState,
+  mech: IMech,
+  fill: (only?: ReadonlySet<MechLocation>) => void,
+): () => void {
   separateTouching(state);
+  fill();
+  liftLenses(state, mech);
   limitSeats(state, mech);
+  fill(new Set(state.points.filter((p) => p.crowded).map((p) => p.location)));
   return () => settleLimits(state, mech);
 }

@@ -1,8 +1,8 @@
 /**
  * Choose one set of connection points for a print which serves all its stock
- * variants: first see to guns which touch or are blocked (relief.ts), then add
- * extra points, one at a time, where guns have no point or should leave a
- * crowded seat. A step is kept only when the gallery's check finds something
+ * variants: add extra points, one at a time, where guns have no point or should
+ * leave a crowded seat, and see to guns which touch or are blocked
+ * (relief.ts). A step is kept only when the gallery's check finds something
  * solved and nothing new.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -198,7 +198,7 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
 
   function fill(location: MechLocation, facing: HardpointFacing): void {
     const key = noteKey(location, facing);
-    const note: ISearchNote = {
+    const note: ISearchNote = notes.get(key) ?? {
       location,
       facing,
       aims: 0,
@@ -308,20 +308,25 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
     }
   }
 
-  const settleRelief = relieveTouching(state, mech);
-  const wanted = new Map<string, [MechLocation, HardpointFacing]>();
-  for (const group of groups)
-    for (const gun of state.outcome(group).open) {
-      const location = gun.mount.location as MechLocation;
-      wanted.set(noteKey(location, facingOf(gun)), [location, facingOf(gun)]);
-    }
   const rank = (location: string) =>
     ORDER.findIndex((part) => location.includes(part)) + 1 || ORDER.length + 1;
-  for (const [location, facing] of [...wanted.values()].sort(
-    ([a, f], [b, g]) =>
-      rank(a) - rank(b) || f.localeCompare(g) || a.localeCompare(b),
-  ))
-    fill(location, facing);
+  /** Fill every location which has open guns, or only those named. */
+  function fillOpen(only?: ReadonlySet<MechLocation>): void {
+    const wanted = new Map<string, [MechLocation, HardpointFacing]>();
+    for (const group of groups)
+      for (const gun of state.outcome(group).open) {
+        const location = gun.mount.location as MechLocation;
+        if (only && !only.has(location)) continue;
+        wanted.set(noteKey(location, facingOf(gun)), [location, facingOf(gun)]);
+      }
+    for (const [location, facing] of [...wanted.values()].sort(
+      ([a, f], [b, g]) =>
+        rank(a) - rank(b) || f.localeCompare(g) || a.localeCompare(b),
+    ))
+      fill(location, facing);
+  }
+
+  const settleRelief = relieveTouching(state, mech, fillOpen);
   renumber();
   settleRelief();
   return { points, tables: state.tables(), notes, stuck };
