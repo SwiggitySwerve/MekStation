@@ -166,10 +166,12 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
       .readdirSync('.')
       .filter((name) => rootFile.test(name)))
       if (fs.readFileSync(file, 'utf8').includes(FLAG)) offenders.push(file);
-    // The shared server module reads it, this test names it, and the validator names it only
+    // The shared server module reads it, serverEnvironment.ts keeps `.env`
+    // files from setting it, this test names it, and the validator names it only
     // to strip it from its rejection probes; only the Dockerfile sets it.
     expect(offenders.map((f) => f.replace(/\\/g, '/')).sort()).toEqual([
       'packages/server/src/lib/server/multiplayerHttpServer.js',
+      'packages/server/src/lib/server/serverEnvironment.ts',
       'scripts/__tests__/validate-multiplayer-packaged-socket.test.ts',
       'scripts/validate-multiplayer-packaged-socket.mjs',
     ]);
