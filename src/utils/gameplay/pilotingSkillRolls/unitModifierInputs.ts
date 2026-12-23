@@ -14,6 +14,7 @@ export type IPsrUnitModifierInputs = Required<
     | 'isTripodMek'
     | 'destroyedLocations'
     | 'unitType'
+    | 'pilotConscious'
   >;
 
 /**
@@ -36,5 +37,6 @@ export function buildPsrUnitModifierInputs(
     isTripodMek: state.isTripod ?? unit.isTripod,
     destroyedLocations: state.destroyedLocations,
     unitType: state.unitType ?? unit.unitType,
+    pilotConscious: state.pilotConscious,
   };
 }

@@ -127,6 +127,7 @@ export function resolveRunnerPSRs(options: {
         isTripodMek: currentUnit.isTripod,
         destroyedLocations: currentUnit.destroyedLocations,
         unitType: currentUnit.unitType,
+        pilotConscious: currentUnit.pilotConscious,
       },
     );
     results.push(result);
@@ -166,6 +167,7 @@ export function resolveRunnerPSRs(options: {
             isTripodMek: currentUnit.isTripod,
             destroyedLocations: currentUnit.destroyedLocations,
             unitType: currentUnit.unitType,
+            pilotConscious: currentUnit.pilotConscious,
           },
         ),
         edgeReroll: true,

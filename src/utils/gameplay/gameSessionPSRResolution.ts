@@ -92,7 +92,7 @@ function createPsrUnitResolutionContext(
   grid: IHexGrid | undefined,
 ): IPsrUnitResolutionContext | undefined {
   const unitState = session.currentState.units[unitId];
-  if (unitState.destroyed || !unitState.pilotConscious) return undefined;
+  if (unitState.destroyed) return undefined;
 
   const pendingPSRs = unitState.pendingPSRs ?? [];
   if (pendingPSRs.length === 0) return undefined;

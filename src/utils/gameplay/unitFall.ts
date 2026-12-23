@@ -28,6 +28,8 @@ import {
   resolveCriticalHits,
 } from './criticalHitResolution';
 import {
+  armorNegatedHit,
+  hardenedCriticalModifier,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolveDamage,
   resolvePilotConsciousnessCheck,
@@ -310,17 +312,20 @@ function appendFallCluster(
     );
   }
 
-  const throughArmorLocation = cluster.throughArmor
-    ? checkTACTrigger(
-        2,
-        firingArcToString(fallDirectionToArc(fall.fallDirection)),
-      )
-    : null;
+  const [firstHit] = damageResult.result.locationDamages;
+  const throughArmorLocation =
+    cluster.throughArmor && !armorNegatedHit(firstHit)
+      ? checkTACTrigger(
+          2,
+          firingArcToString(fallDirectionToArc(fall.fallDirection)),
+        )
+      : null;
   return throughArmorLocation
     ? appendFallCritical(
         { ...step, session: current },
         throughArmorLocation,
         true,
+        hardenedCriticalModifier(firstHit, damageState.armorTypeByLocation),
       )
     : current;
 }
@@ -335,6 +340,7 @@ function appendFallCritical(
   step: IFallStep,
   location: CombatLocation,
   throughArmor: boolean,
+  criticalHitModifier = 0,
 ): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { turn } = session.currentState;
@@ -350,6 +356,7 @@ function appendFallCritical(
     edgePointsRemaining: unit.edgePointsRemaining,
     turn,
     unitId,
+    criticalHitModifier,
   };
   const result = throughArmor
     ? processTAC(

@@ -51,6 +51,7 @@ interface IScenario {
   readonly structure?: number;
   readonly damage: number;
   readonly location?: 'center_torso' | 'head';
+  readonly quirks?: readonly string[];
 }
 
 interface IOutcome {
@@ -71,6 +72,7 @@ function sessionFor(scenario: IScenario): IGameSession {
     pilotRef: id,
     gunnery: 4,
     piloting: 5,
+    unitQuirks: scenario.quirks,
     armorByLocation: { ...legs, [location]: scenario.armor },
     structureByLocation: {
       left_leg: scenario.structure ?? 21,
@@ -343,6 +345,21 @@ describe.each(WEAPON_SITES)('through-armor hits: %s', (_name, hit) => {
 
     expect(outcome.unit.armor.center_torso).toBe(15);
     expect(criticals(outcome)).toBe(1);
+  });
+
+  it.each([
+    // [each die, quirks, criticals]: -2 for the armor, +2 for a prototype.
+    [4, [], 0],
+    [4, ['prototype'], 1],
+    [3, ['prototype'], 0],
+  ])('adds the hardened -2 to the unit quirk: %i %j', (die, quirks, count) => {
+    const dice = [1, 1, die, die, die, die];
+    const outcome = hit(
+      { type: 'HARDENED', armor: 20, damage: 10, quirks },
+      dice,
+    );
+
+    expect(criticals(outcome)).toBe(count);
   });
 
   it('Ferro-Lamellor armor that stops the whole hit stops the critical', () => {

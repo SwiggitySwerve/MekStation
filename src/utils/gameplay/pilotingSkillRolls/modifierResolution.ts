@@ -44,6 +44,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly pilotingSkill?: number;
+  /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
+  readonly pilotConscious?: boolean;
 }
 
 export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
@@ -66,6 +68,7 @@ export interface INormalizedPSRResolutionOptions extends Pick<
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly pilotingSkill?: number;
+  readonly pilotConscious?: boolean;
 }
 
 type LegacyCalculatePSRModifiersArgs = readonly [
@@ -146,6 +149,7 @@ export function normalizeResolutionOptions(
     destroyedLocations: options.destroyedLocations,
     unitType: options.unitType ?? fallbackUnitType,
     pilotingSkill: options.pilotingSkill ?? fallbackPilotingSkill,
+    pilotConscious: options.pilotConscious,
   };
 }
 

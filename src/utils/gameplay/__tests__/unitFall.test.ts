@@ -44,6 +44,9 @@ const FALLS = [1, 1, 1];
 const TORSO = [3, 4];
 const PILOT_SAFE = [6, 6];
 
+/** A check rolled 12, landing on the front; an unconscious pilot is hurt. */
+const OUT_COLD = [6, 6, 1, ...TORSO, 6, 6];
+
 function script(values: readonly number[]) {
   let drawn = 0;
   const roller = () => {
@@ -76,6 +79,24 @@ function battle(
       [turnUnit('p', overrides), turnUnit('o')],
     ),
     GameSide.Player,
+  );
+}
+
+function knockedOut(session: IGameSession): IGameSession {
+  return appendEvent(
+    session,
+    createPilotHitEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      session.currentState.phase,
+      'p',
+      2,
+      2,
+      'heat',
+      true,
+      false,
+    ),
   );
 }
 
@@ -277,6 +298,48 @@ describe('a fall after a failed check', () => {
     expect(unit.componentDamage?.engineHits).toBe(1);
   });
 
+  it.each([
+    // A 9 scores one critical; hardened armor that held takes 2 off the roll.
+    ['STANDARD', 1],
+    ['HARDENED', 0],
+  ])('rolls through %s armor for %i engine criticals', (type, engineHits) => {
+    const { unit } = resolve(
+      owesCheck(battle({ armorTypeByLocation: { center_torso: type } })),
+      [
+        ...FALLS,
+        ...[1, 1],
+        ...[4, 5],
+        ...(engineHits > 0 ? [1, 1] : []),
+        ...PILOT_SAFE,
+      ],
+    );
+    expect(unit.componentDamage?.engineHits).toBe(engineHits);
+  });
+
+  it('cannot break through Ferro-Lamellor armor that stopped the group', () => {
+    // 60 tons falls for 5 and 1; the armor reduces the 1 to nothing.
+    const { added } = resolve(
+      owesCheck(
+        battle({
+          tonnage: 60,
+          armorTypeByLocation: { center_torso: 'FERRO_LAMELLOR' },
+        }),
+      ),
+      [...FALLS, ...TORSO, ...[1, 1], ...PILOT_SAFE],
+    );
+    expect(hitsOf(added)).toHaveLength(2);
+    expect(payloadsOf(added, Event.CriticalHitResolved)).toEqual([]);
+  });
+
+  it('drops a unit whose pilot is out cold, whatever the dice say', () => {
+    const { added, unit } = resolve(owesCheck(knockedOut(battle())), OUT_COLD);
+    expect(payloadsOf(added, Event.PSRResolved)).toMatchObject([
+      { automaticFailure: true, passed: false },
+    ]);
+    expect(unit.prone).toBe(true);
+    expect(unit.armor.center_torso).toBe(19);
+  });
+
   it('sets off ammunition that a critical hits', () => {
     const before = owesCheck(
       battle({
@@ -440,33 +503,45 @@ describe('a failed attempt to stand', () => {
 });
 
 describe('the simulation runner', () => {
-  it('drops a unit exactly as the session does with the same dice', () => {
-    const before = owesCheck(battle({ tonnage: 80 }), { height: 1 });
-    const dice = [
-      ...[1, 1, 5],
-      ...[3, 4],
-      ...[5, 4],
-      ...[1, 1],
-      ...[2, 6],
-      // No critical through the armor, then the pilot is hurt but awake.
-      ...[2, 2],
-      ...[1, 2],
-      ...[6, 6],
-    ];
-    const session = resolve(before, dice);
+  it.each([
+    [
+      'awake',
+      battle({ tonnage: 80 }),
+      { height: 1 },
+      [
+        ...[1, 1, 5],
+        ...[3, 4],
+        ...[5, 4],
+        ...[1, 1],
+        ...[2, 6],
+        // No critical through the armor, then the pilot is hurt but awake.
+        ...[2, 2],
+        ...[1, 2],
+        ...[6, 6],
+      ],
+    ],
+    ['out cold', knockedOut(battle()), undefined, OUT_COLD],
+  ])(
+    'drops a unit with its pilot %s exactly as the session does with the same dice',
+    (_pilot, standing, drop, dice) => {
+      const before = owesCheck(standing, drop);
+      const session = resolve(before, dice);
 
-    const events = [...before.events];
-    let drawn = 0;
-    const state = runPSRPhase({
-      state: before.currentState,
-      events,
-      gameId: before.id,
-      random: { next: () => (dice[drawn++] - 0.5) / 6 } as SeededRandom,
-    });
-    const log = (entries: readonly IGameEvent[]) =>
-      entries.map(({ payload, phase, type }) => ({ payload, phase, type }));
-    expect(drawn).toBe(dice.length);
-    expect(log(events.slice(before.events.length))).toEqual(log(session.added));
-    expect(state.units.p).toEqual(session.unit);
-  });
+      const events = [...before.events];
+      let drawn = 0;
+      const state = runPSRPhase({
+        state: before.currentState,
+        events,
+        gameId: before.id,
+        random: { next: () => (dice[drawn++] - 0.5) / 6 } as SeededRandom,
+      });
+      const log = (entries: readonly IGameEvent[]) =>
+        entries.map(({ payload, phase, type }) => ({ payload, phase, type }));
+      expect(drawn).toBe(dice.length);
+      expect(log(events.slice(before.events.length))).toEqual(
+        log(session.added),
+      );
+      expect(state.units.p).toEqual(session.unit);
+    },
+  );
 });

@@ -27,7 +27,7 @@ export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
 
   for (const unitId of unitIds) {
     const unitState = currentSession.currentState.units[unitId];
-    if (unitState.destroyed || !unitState.pilotConscious) continue;
+    if (unitState.destroyed) continue;
 
     const damagePSR = checkPhaseDamagePSR(unitState);
     if (damagePSR) {
