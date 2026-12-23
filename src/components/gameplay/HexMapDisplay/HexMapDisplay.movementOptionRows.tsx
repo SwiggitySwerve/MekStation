@@ -6,12 +6,13 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
+
 import {
   formatMovementOptionTitle,
   movementOptionAltitudeControlMpCostsAttribute,
   movementOptionAltitudeControlStepCountsAttribute,
   movementOptionAutomaticLandingsAttribute,
-  movementOptionBlockedDetail,
   movementOptionBlockedReasonsAttribute,
   movementOptionConversionMpCostsAttribute,
   movementOptionConversionStepCountsAttribute,

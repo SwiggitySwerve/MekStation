@@ -2,14 +2,14 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
 import { MechLocation } from '@/types/construction';
-
-import type { ResolvedPosition } from '../shared/layout';
-
 import {
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
-} from '../shared/ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { ResolvedPosition } from '../shared/layout';
+
 import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
 
 interface BuildPremiumLocationModelArgs {

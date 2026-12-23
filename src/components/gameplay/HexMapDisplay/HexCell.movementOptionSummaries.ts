@@ -6,6 +6,7 @@ import type {
 
 import { movementRangeOptionFor } from '@/lib/gameplay/planning/movementRangeOptions';
 import { MovementType } from '@/types/gameplay';
+import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
 
 const MOVEMENT_TYPE_LABELS = {
   [MovementType.Walk]: 'W',
@@ -121,17 +122,6 @@ export function formatMovementOptionCostBadgeLabel(
   const labels = displayOptions.map(movementCostCode);
 
   return `${Array.from(new Set(labels)).join('/')} MP`;
-}
-
-export function movementOptionBlockedDetail(
-  option: IMovementRangeModeOption,
-): string | undefined {
-  if (option.reachable) return undefined;
-  return (
-    option.movementInvalidDetails ??
-    option.blockedReason ??
-    option.movementInvalidReason
-  );
 }
 
 export function movementOptionBlockedReasonsAttribute(

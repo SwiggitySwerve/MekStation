@@ -2,15 +2,15 @@ import React from 'react';
 
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
-import type { ResolvedPosition } from '../shared/layout';
-
 import {
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
   lightenColor,
   SELECTED_COLOR,
-} from '../shared/ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { ResolvedPosition } from '../shared/layout';
 
 interface ProgressRingProps {
   cx: number;

@@ -1,10 +1,6 @@
 import React from 'react';
 
 import { MechLocation } from '@/types/construction';
-
-import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
-
-import { ArmorCapacityFill } from '../shared/ArmorCapacityFill';
 import {
   darkenColor,
   getArmorStatusColor,
@@ -13,7 +9,11 @@ import {
   lightenColor,
   SELECTED_COLOR,
   SELECTED_STROKE,
-} from '../shared/ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
+
+import { ArmorCapacityFill } from '../shared/ArmorCapacityFill';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
 import { ResolvedPosition } from '../shared/layout';
 import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';

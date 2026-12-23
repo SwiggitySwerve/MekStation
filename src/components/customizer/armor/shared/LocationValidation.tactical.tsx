@@ -1,13 +1,14 @@
 import React from 'react';
 
-import type { LocationContentProps } from './LocationTypes';
-
 import {
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
   darkenColor,
-} from './ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { LocationContentProps } from './LocationTypes';
+
 import { LEDDigit, BarGauge, CornerBrackets } from './LocationRenderer';
 
 export function TacticalLocationContent({

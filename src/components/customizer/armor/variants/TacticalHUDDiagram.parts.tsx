@@ -1,8 +1,9 @@
 import React from 'react';
 
+import { darkenColor } from '@/utils/armor/armorColors';
+
 import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
 
-import { darkenColor } from '../shared/ArmorFills';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
 import {
   resolveTacticalLocationViewModel,

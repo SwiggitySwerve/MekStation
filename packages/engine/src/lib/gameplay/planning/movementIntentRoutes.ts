@@ -48,7 +48,7 @@ import {
   type IMovementRangeHex,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { hexEquals } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import {
   calculateGroundPathTurningMpCost,
   facingForPathEnd,
@@ -552,7 +552,7 @@ export function buildIntentEnvelopeHexes({
         duplicateStandingCost,
       );
       if (!rangeHex.reachable || effectiveRangeCost > remaining) continue;
-      const key = `${rangeHex.hex.q},${rangeHex.hex.r}`;
+      const key = coordToKey(rangeHex.hex);
       const entries = byHex.get(key) ?? [];
       entries.push(rangeHex);
       byHex.set(key, entries);

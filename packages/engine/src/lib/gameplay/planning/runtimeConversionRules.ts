@@ -7,6 +7,10 @@ import {
   type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
+import {
+  normalizedConversionMode,
+  type RuntimeConversionMode,
+} from '@/utils/gameplay/movement/runtimeConversionMode';
 import { parseWaterDepth } from '@/utils/gameplay/waterDepth';
 
 const ARM_LOCATIONS: readonly CombatLocation[] = ['left_arm', 'right_arm'];
@@ -27,36 +31,6 @@ const QUADVEE_CONVERSION_ACTUATORS = [
   ActuatorType.LOWER_LEG,
   ActuatorType.FOOT,
 ] as const;
-
-type NormalizedCommandConversionMode = 'mek' | 'airmek' | 'fighter' | 'vehicle';
-
-const LAM_NUMERIC_CONVERSION_MODES: Readonly<
-  Partial<Record<number, NormalizedCommandConversionMode>>
-> = {
-  0: 'mek',
-  1: 'airmek',
-  2: 'fighter',
-};
-
-const QUADVEE_NUMERIC_CONVERSION_MODES: Readonly<
-  Partial<Record<number, NormalizedCommandConversionMode>>
-> = {
-  0: 'mek',
-  1: 'vehicle',
-};
-
-const STRING_CONVERSION_MODE_ALIASES: Readonly<
-  Record<string, NormalizedCommandConversionMode>
-> = {
-  mek: 'mek',
-  mech: 'mek',
-  airmek: 'airmek',
-  airmech: 'airmek',
-  fighter: 'fighter',
-  vehicle: 'vehicle',
-  tracked: 'vehicle',
-  wheeled: 'vehicle',
-};
 
 export interface IRuntimeConversionCommandMetadata {
   readonly conversionStepCount: number;
@@ -148,21 +122,18 @@ export function runtimeLamAirMekAutomaticLandingPatch(
 export function normalizedCommandConversionMode(
   value: MovementConversionMode | number | undefined,
   profile: MovementUnitHeightProfile | undefined,
-): NormalizedCommandConversionMode | undefined {
+): RuntimeConversionMode | undefined {
   if (!profile) return undefined;
   if (value === undefined) return 'mek';
-
-  if (typeof value === 'number') {
-    const numericModes =
-      profile.kind === 'lam'
-        ? LAM_NUMERIC_CONVERSION_MODES
-        : profile.kind === 'quadvee'
-          ? QUADVEE_NUMERIC_CONVERSION_MODES
-          : undefined;
-    return numericModes?.[value];
+  // The engine reads numeric 0 as 'mek' for any profile; commands do not.
+  if (
+    typeof value === 'number' &&
+    profile.kind !== 'lam' &&
+    profile.kind !== 'quadvee'
+  ) {
+    return undefined;
   }
-
-  return STRING_CONVERSION_MODE_ALIASES[value];
+  return normalizedConversionMode(value, profile);
 }
 
 function normalizeNonNegativeInteger(value: number | undefined): number {

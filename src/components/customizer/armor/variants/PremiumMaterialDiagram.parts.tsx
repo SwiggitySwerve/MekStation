@@ -4,9 +4,10 @@ import type { MechLocation } from '@/types/construction';
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
+import { darkenColor, lightenColor } from '@/utils/armor/armorColors';
+
 import type { ResolvedPosition } from '../shared/layout';
 
-import { darkenColor, lightenColor } from '../shared/ArmorFills';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
 import {
   buildPremiumLocationModel,

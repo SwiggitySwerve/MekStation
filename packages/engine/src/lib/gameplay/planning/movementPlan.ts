@@ -12,12 +12,13 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
-import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
-import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay/HexGridInterfaces';
+import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   getMaxMP,
   movementDeclarationLockInvalidState,
 } from '@/utils/gameplay/movement';
+import { facingForPathEnd } from '@/utils/gameplay/movement/eventPath';
 
 export interface IEffectiveMovementMps {
   readonly walkMP: number;
@@ -30,10 +31,6 @@ interface MovementPlanParams {
   readonly selectedUnitState: IGameSession['currentState']['units'][string];
   readonly movementRangeLookup: ReadonlyMap<string, IMovementRangeHex>;
   readonly movementType: MovementType;
-}
-
-function movementRangeKey(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
 }
 
 export function getEffectiveMovementMps(
@@ -193,24 +190,6 @@ export function buildMovementModeSeedPlanFromCommandPayload({
   return buildMovementModeSeedPlan({ selectedUnitState, movementType });
 }
 
-function facingFromPath(
-  path: readonly IHexCoordinate[],
-  fallback: Facing,
-): Facing {
-  if (path.length < 2) return fallback;
-  const prev = path[path.length - 2];
-  const last = path[path.length - 1];
-  const dq = last.q - prev.q;
-  const dr = last.r - prev.r;
-  for (let i = 0; i < AXIAL_DIRECTION_DELTAS.length; i++) {
-    const delta = AXIAL_DIRECTION_DELTAS[i];
-    if (delta.q === dq && delta.r === dr) {
-      return i as Facing;
-    }
-  }
-  return fallback;
-}
-
 export function movementPathFromRangeHex(
   movementRangeHex: IMovementRangeHex,
   origin: IHexCoordinate,
@@ -290,7 +269,7 @@ export function mergeRunMovementRangeHexes(
 ): readonly IMovementRangeHex[] {
   const grouped = new Map<string, IMovementRangeHex[]>();
   const addRangeHex = (movementRangeHex: IMovementRangeHex): void => {
-    const key = movementRangeKey(movementRangeHex.hex);
+    const key = coordToKey(movementRangeHex.hex);
     const entries = grouped.get(key);
     if (entries) {
       entries.push(movementRangeHex);
@@ -317,7 +296,7 @@ export function mergeJumpMovementRangeHexes(
 ): readonly IMovementRangeHex[] {
   const alternativeOptions = new Map<string, IMovementRangeHex[]>();
   const addAlternative = (movementRangeHex: IMovementRangeHex): void => {
-    const key = movementRangeKey(movementRangeHex.hex);
+    const key = coordToKey(movementRangeHex.hex);
     const entries = alternativeOptions.get(key);
     if (entries) {
       entries.push(movementRangeHex);
@@ -332,7 +311,7 @@ export function mergeJumpMovementRangeHexes(
   return jump.map((jumpRangeHex) => {
     const candidates = [
       jumpRangeHex,
-      ...(alternativeOptions.get(movementRangeKey(jumpRangeHex.hex)) ?? []),
+      ...(alternativeOptions.get(coordToKey(jumpRangeHex.hex)) ?? []),
     ];
     return withPrimaryMovementOptions(jumpRangeHex, candidates);
   });
@@ -343,11 +322,9 @@ export function appendHoveredMovementProjection(
   hoveredMovementProjection: IMovementRangeHex | null,
 ): readonly IMovementRangeHex[] {
   if (!hoveredMovementProjection) return movementRangeHexes;
-  const hoveredKey = movementRangeKey(hoveredMovementProjection.hex);
+  const hoveredKey = coordToKey(hoveredMovementProjection.hex);
   if (
-    movementRangeHexes.some(
-      (entry) => movementRangeKey(entry.hex) === hoveredKey,
-    )
+    movementRangeHexes.some((entry) => coordToKey(entry.hex) === hoveredKey)
   ) {
     return movementRangeHexes;
   }
@@ -360,7 +337,7 @@ export function buildMovementPlan({
   movementRangeLookup,
   movementType,
 }: MovementPlanParams): IPlannedMovement | null {
-  const projectedMovement = movementRangeLookup.get(movementRangeKey(hex));
+  const projectedMovement = movementRangeLookup.get(coordToKey(hex));
   if (!projectedMovement?.reachable) {
     return null;
   }
@@ -371,7 +348,7 @@ export function buildMovementPlan({
   return {
     unitId: selectedUnitState.id,
     destination: projectedMovement.hex,
-    facing: facingFromPath(path, selectedUnitState.facing),
+    facing: facingForPathEnd(path, selectedUnitState.facing),
     movementType: projectedMovement.movementType ?? movementType,
     path,
     mpCost: projectedMovement.mpCost,

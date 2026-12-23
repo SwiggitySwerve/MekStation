@@ -1,9 +1,16 @@
 import React from 'react';
 
+import {
+  SELECTED_STROKE,
+  darkenColor,
+  getArmorStatusColor,
+  getTorsoFrontStatusColor,
+  getTorsoRearStatusColor,
+} from '@/utils/armor/armorColors';
+
 import type { LocationContentProps } from './LocationTypes';
 
 import { ArmorCapacityFill } from './ArmorCapacityFill';
-import * as ArmorFills from './ArmorFills';
 
 export function CleanTechLocationContent(
   props: LocationContentProps,
@@ -15,10 +22,10 @@ export function CleanTechLocationContent(
   const resolvedRearMaximum = rearMaximum ?? Math.round(maximum * 0.25);
 
   const frontColor = showRear
-    ? ArmorFills.getTorsoFrontStatusColor(current, maximum)
-    : ArmorFills.getArmorStatusColor(current, maximum);
-  const rearColor = ArmorFills.getTorsoRearStatusColor(rear, maximum);
-  const strokeColor = isSelected ? ArmorFills.SELECTED_STROKE : '#475569';
+    ? getTorsoFrontStatusColor(current, maximum)
+    : getArmorStatusColor(current, maximum);
+  const rearColor = getTorsoRearStatusColor(rear, maximum);
+  const strokeColor = isSelected ? SELECTED_STROKE : '#475569';
   const strokeWidth = isSelected ? 2.5 : 1;
 
   const dividerHeight = showRear ? 2 : 0;
@@ -35,7 +42,7 @@ export function CleanTechLocationContent(
         current={current}
         maximum={frontMaximum}
         color={frontColor}
-        emptyColor={ArmorFills.darkenColor(frontColor, 0.58)}
+        emptyColor={darkenColor(frontColor, 0.58)}
         marker={`${label}-front`}
         radius={6}
         className="transition-all duration-150"
@@ -112,7 +119,7 @@ export function CleanTechLocationContent(
             current={rear}
             maximum={resolvedRearMaximum}
             color={rearColor}
-            emptyColor={ArmorFills.darkenColor(rearColor, 0.58)}
+            emptyColor={darkenColor(rearColor, 0.58)}
             marker={`${label}-rear`}
             section="rear"
             radius={6}

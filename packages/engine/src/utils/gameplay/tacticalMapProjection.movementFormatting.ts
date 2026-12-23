@@ -172,7 +172,7 @@ export function formatMovementOptionElevation(
   return parts.join(' ');
 }
 
-function movementOptionBlockedDetail(
+export function movementOptionBlockedDetail(
   option: IMovementRangeModeOption,
 ): string | undefined {
   if (option.reachable) return undefined;

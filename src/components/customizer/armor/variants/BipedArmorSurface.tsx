@@ -6,7 +6,7 @@ import {
   getArmorStatusColor,
   lightenColor,
   MEGAMEK_COLORS,
-} from '../shared/ArmorFills';
+} from '@/utils/armor/armorColors';
 
 export const BIPED_ARMOR_INK = { primary: '#ffffff', secondary: '#e2e8f0' };
 

@@ -3,6 +3,7 @@ import React, { useId, useState } from 'react';
 import type { ArmorDiagramVariant } from '@/stores/useCustomizerSettingsStore';
 
 import { MechLocation } from '@/types/construction';
+import { getArmorStatusColor } from '@/utils/armor/armorColors';
 
 import {
   ArmorLocationTable,
@@ -10,7 +11,6 @@ import {
 } from '../ArmorLocationTable';
 import { ArmorAllocationFooter } from '../shared/ArmorAllocationFooter';
 import { ArmorDiagramSvgFrame } from '../shared/ArmorDiagramSvgFrame';
-import { getArmorStatusColor } from '../shared/ArmorFills';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
 import {
   BIPED_ARMOR_LOCATIONS,

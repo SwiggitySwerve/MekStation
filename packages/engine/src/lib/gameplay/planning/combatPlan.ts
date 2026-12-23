@@ -33,6 +33,7 @@ import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
 } from '@/utils/gameplay/electronicWarfare';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponToForecastInput } from '@/utils/gameplay/toHit/forecast';
@@ -89,7 +90,7 @@ export function isMovementPlanReady(
   selected: ISelectedUnitProjection | null,
 ): boolean {
   if (!plannedMovement || !selected) return false;
-  return !sameHex(plannedMovement.destination, selected.state.position);
+  return !hexEquals(plannedMovement.destination, selected.state.position);
 }
 
 export function movementPlanMetrics(
@@ -295,10 +296,6 @@ export function forecastWeaponsForPlan(
   return weapons
     .filter((weapon) => attackPlan.selectedWeapons.includes(weapon.id))
     .map(weaponToForecastInput);
-}
-
-function sameHex(a: IHexCoordinate, b: IHexCoordinate): boolean {
-  return a.q === b.q && a.r === b.r;
 }
 
 function buildCombatProjectionTokens({

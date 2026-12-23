@@ -10,6 +10,7 @@ import {
   type IMovementRangeHex,
   MovementType,
 } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   gridWithUnitOccupants,
   resolveRuntimeMovementCapability,
@@ -192,7 +193,7 @@ export function buildMovementRangeLookup(
 ): Map<string, IMovementRangeHex> {
   const lookup = new Map<string, IMovementRangeHex>();
   for (const entry of movementRangeHexes) {
-    lookup.set(`${entry.hex.q},${entry.hex.r}`, entry);
+    lookup.set(coordToKey(entry.hex), entry);
   }
   return lookup;
 }
@@ -202,7 +203,7 @@ export function buildReachableKeySet(
 ): Set<string> {
   const keys = new Set<string>();
   for (const rangeHex of movementRangeHexes) {
-    if (rangeHex.reachable) keys.add(`${rangeHex.hex.q},${rangeHex.hex.r}`);
+    if (rangeHex.reachable) keys.add(coordToKey(rangeHex.hex));
   }
   return keys;
 }
@@ -243,7 +244,7 @@ export function deriveHoveredMovementProjection(params: {
     !movementGrid ||
     !canProjectMovement ||
     movementType === MovementType.Stationary ||
-    baseMovementRangeLookup.has(`${hoveredHex.q},${hoveredHex.r}`)
+    baseMovementRangeLookup.has(coordToKey(hoveredHex))
   ) {
     return null;
   }
@@ -264,7 +265,7 @@ export function getHoveredMovementRangeHex(
   movementRangeLookup: Map<string, IMovementRangeHex>,
 ): IMovementRangeHex | undefined {
   if (!hoveredHex) return undefined;
-  return movementRangeLookup.get(`${hoveredHex.q},${hoveredHex.r}`);
+  return movementRangeLookup.get(coordToKey(hoveredHex));
 }
 
 export function getHoveredPath(
@@ -308,7 +309,7 @@ export function getHoverUnreachable(params: {
     canProjectMovement &&
     hoveredHex !== null &&
     movementRangeHexes.length > 0 &&
-    !reachableKeySet.has(`${hoveredHex.q},${hoveredHex.r}`)
+    !reachableKeySet.has(coordToKey(hoveredHex))
   );
 }
 
