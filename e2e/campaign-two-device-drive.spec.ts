@@ -206,7 +206,7 @@ async function issuerKeyPair(): Promise<{
   publicKey: string;
   privateKey: CryptoKey;
 }> {
-  const pair = (await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+  const pair = (await webcrypto.subtle.generateKey('Ed25519', true, [
     'sign',
     'verify',
   ])) as CryptoKeyPair;
