@@ -9,6 +9,7 @@ import { hangingBacks } from '../gallery/gunBacks';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { atStudioSeats } from '../gallery/refine';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -47,16 +48,19 @@ itWithModels(
       expect(studio.filter((s) => s.heelDepth !== undefined)).toEqual([]);
     const [studio, board] = jest
       .mocked(hangingBacks)
-      .mock.results.map((result) => (result.value as string[][]).flat());
-    expect(studio).toContain('back:lt-front[0]');
-    expect(studio).not.toContain('back:rt-front[0]');
-    expect(board).toContain('back:rt-front[0]');
-    // They are issues of the variant, so it is not clear.
-    for (const variant of record.variants) {
-      expect(variant.studio).toContain('back:lt-front[0]');
-      expect(variant.board).toContain('back:rt-front[0]');
-      expect(variant.clear).toBe(false);
+      .mock.results.map((result) =>
+        (result.value as { seat: string }[][]).flat().map((h) => h.seat),
+      );
+    expect(studio).toContain('lt-front');
+    expect(studio).not.toContain('rt-front');
+    expect(board).toContain('rt-front');
+    // They are recorded with the variant, and are none of its issues.
+    for (const { hanging, studio: issues, board: low } of record.variants) {
+      expect(hanging.studio.map((h) => h.seat)).toContain('lt-front');
+      expect(hanging.board.map((h) => h.seat)).toContain('rt-front');
+      expect([...issues, ...low].filter((x) => x.includes('back'))).toEqual([]);
     }
+    await expectListedGaps(record);
   },
   60_000,
 );

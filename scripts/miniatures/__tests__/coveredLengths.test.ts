@@ -133,6 +133,7 @@ function settle(
   rows: Loadout[],
   studio?: readonly ISeatHardpoint[],
   sections?: (t: GalleryTable) => string[],
+  lensless?: readonly Place[],
 ) {
   const real = verifier(faults, sections);
   const placer = tableLengths(real);
@@ -149,6 +150,7 @@ function settle(
       placements,
       sizing: { tonnage: 55 },
       studio,
+      lensless,
     },
   );
   const at = (id: Place) =>
@@ -369,6 +371,18 @@ describe('the length of a lens', () => {
     // The board shows no fault and follows the studio all the same.
     const board = settle(start(), {}, all, got.table.hardpoints);
     expect(board.at('ct')).toEqual(['la']);
+  });
+
+  it('is passed over where its gun was seen to hover', () => {
+    const rows = [guns('ct', 'la', 'ra')];
+    const seats = table(seat('ct'), seat('la', lens), seat('ra', lens));
+    const got = settle(seats, {}, rows, undefined, () => [], ['ct']);
+    expect(got.at('ct')).toEqual(['la', 'ra']);
+    expect(got.drawn).toEqual([{ ct: TABLE, la: 2, ra: 2 }]);
+    // Only a lens: a barrel's length stays.
+    const barrel = table(seat('ct'), seat('la', lens), seat('ra', measured(3)));
+    const kept = settle(barrel, {}, rows, undefined, () => [], ['ct']);
+    expect(kept.drawn[0].ct).toBe(3);
   });
 
   it('stays where the fault is old', () => {

@@ -573,22 +573,6 @@ describe("what the gallery's own check found", () => {
     ]);
   });
 
-  it('names a gun whose back stands in the air, in a line the list can hold', () => {
-    const { found: gap, failures } = report(both(['back:arm[0]']));
-    expect(gap).toEqual([
-      expect.objectContaining({
-        kind: StockGapKind.Back,
-        gun: 'Medium Laser',
-        location: 'Right Arm',
-      }),
-    ]);
-    expect(failures.join()).not.toContain('back:arm[0] at');
-    expect(readMissingList(JSON.parse(formatMissingList(gap)))).toEqual(gap);
-    expect(packGapErrors(['probe'], gap)).toEqual([
-      expect.stringContaining('back Medium Laser (Right Arm)'),
-    ]);
-  });
-
   it('names a printed part without a location of its own', () => {
     expect(found('collision:arm[0]/printed-hand')).toEqual([
       ['collision', 'Medium Laser + printed-hand', 'Right Arm'],
@@ -686,6 +670,7 @@ describe('moved seats', () => {
 describe('the run over the released bodies', () => {
   const directory = mkdtempSync(join(tmpdir(), 'mek-weapon-sizes-'));
   const list = join(directory, 'list.json');
+  const hanging = join(directory, 'hanging.json');
   let output = '';
 
   beforeAll(() => {
@@ -710,7 +695,7 @@ describe('the run over the released bodies', () => {
       });
     const before = process.exitCode;
     try {
-      await main(['--list', list, ...args]);
+      await main(['--list', list, '--hanging', hanging, ...args]);
       return Number(process.exitCode ?? 0);
     } finally {
       process.exitCode = before;
@@ -744,5 +729,57 @@ describe('the run over the released bodies', () => {
     expect(output).toContain(
       'wasp-wsp-1l wasp-wsp-1: the roster cannot draw SRM 4 (Right Arm)',
     );
+  });
+
+  it('holds the hanging guns of a gallery run to their own list', async () => {
+    const other = '3.00: far lt-front, PPC';
+    writeFileSync(hanging, JSON.stringify([other]));
+    // The released bodies were never measured: their lines stay.
+    expect(await run('--write-missing')).toBe(0);
+    expect(JSON.parse(readFileSync(hanging, 'utf8'))).toEqual([other]);
+    const candidates = mkdtempSync(join(directory, 'candidates-'));
+    const record = (gap: number) =>
+      writeFileSync(
+        join(candidates, 'probe.json'),
+        JSON.stringify({
+          modelId: 'probe',
+          tonnage: 55,
+          levels: { studio: { table }, board: { table } },
+          variants: [
+            {
+              stockId: 'probe-1',
+              weapons: [],
+              unresolved: [],
+              warnings: [],
+              studio: [],
+              board: [],
+              hanging: {
+                studio: [],
+                board: [{ gun: 'a', seat: 'arm', gap, open: false }],
+              },
+            },
+          ],
+        }),
+      );
+    jest.mocked(rosters.readGalleryRoster).mockImplementation(async (id) => ({
+      loadout: id === 'probe-1' ? [gun('a')] : [],
+      warnings: [],
+      unresolved: [],
+    }));
+    record(0.8);
+    writeFileSync(list, '{}');
+    expect(await run('--candidates', candidates)).toBe(1);
+    expect(output).toContain(
+      'probe probe-1: Medium Laser on arm hangs 0.80 and is not listed',
+    );
+    expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
+    expect(JSON.parse(readFileSync(hanging, 'utf8'))).toEqual([
+      other,
+      '0.80: probe arm, Medium Laser',
+    ]);
+    expect(await run('--candidates', candidates)).toBe(0);
+    record(0.9);
+    expect(await run('--candidates', candidates)).toBe(1);
+    expect(output).toContain('farther than the listed 0.80');
   });
 });

@@ -280,6 +280,7 @@ describe('fitting the available artist appearances', () => {
               ...(i ? errors('missing:') : []),
             ]),
             stockBacks: loadouts.map(() => []),
+            hovering: [],
             customPlacements: [],
             png: undefined,
           };
@@ -347,6 +348,25 @@ describe('fitting the available artist appearances', () => {
         [second, 'studio'],
         [second, 'board'],
       ]);
+    },
+  );
+  it.each([
+    ['studio', ['studio', 'studio', 'board']],
+    ['board', ['studio', 'board', 'studio', 'board']],
+  ])(
+    'measures both levels again without the lens a %s gun hovers at',
+    async (at, order) => {
+      const plain = fit.getMockImplementation()!;
+      fit.mockImplementation(async (input, level, ...rest) => ({
+        ...(await plain(input, level, ...rest)),
+        hovering:
+          level === at && !input.lensless?.includes('chest') ? ['chest'] : [],
+      }));
+      expect((await run()).record.modelId).toBe(first);
+      expect(fit.mock.calls.map(([, level]) => level)).toEqual(order);
+      const passes = fit.mock.calls.map(([input]) => input.lensless);
+      expect(passes.slice(0, -2).flat()).toEqual([]);
+      expect(passes.slice(-2)).toEqual([['chest'], ['chest']]);
     },
   );
   it('stops at a passing default and skips retries for unresolved equipment alone', async () => {

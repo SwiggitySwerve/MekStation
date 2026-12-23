@@ -1,8 +1,8 @@
 /**
  * The backs of the drawn guns. A gun wider than the armor under it can have
  * corners which stand in the air. Where armor lies close behind every one, the
- * seat gets a longer heel; what still hangs is named. This runs once, on the
- * final seats: it never chooses or moves one.
+ * seat gets a longer heel; what still hangs is measured. This runs once, on
+ * the final seats: it never chooses or moves one.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -22,7 +22,7 @@ import {
 
 import { assembleCustomMount, seatHardware, valueKey } from '../meshMemory';
 import { meshTree } from '../mounts/checks';
-import { StockGapKind } from './fittingIssues';
+import { takesLens } from './coveredLengths';
 import { trySeat, type GalleryTable, type Loadout } from './refine';
 import { createGalleryVerifier } from './verify';
 
@@ -50,6 +50,24 @@ interface IDrawnSeat {
   readonly styles: readonly ModuleStyle[];
   readonly sizing: IGunSizing;
   readonly instanceIds: readonly string[];
+  /** A gun alone here which is as long as a flush lens elsewhere. */
+  readonly lens: boolean;
+}
+
+/** How far the back of a gun is from the armor of its own motion group. */
+interface IGap {
+  /** From its worst corner straight back to the armor or, where there is none
+   * behind it, to the nearest armor at all, in body units. */
+  readonly gap: number;
+  /** A corner has no armor behind it. */
+  readonly open: boolean;
+}
+
+/** A stock gun whose back stands in the air. */
+export interface IHangingGun extends IGap {
+  /** Its instance in the loadout. */
+  readonly gun: string;
+  readonly seat: string;
 }
 
 function drawnSeats(
@@ -57,7 +75,7 @@ function drawnSeats(
   loadout: Loadout,
   { level, tonnage }: IScene,
 ): IDrawnSeat[] {
-  const seats: Omit<IDrawnSeat, 'instanceIds'>[] = [];
+  const seats: Omit<IDrawnSeat, 'instanceIds' | 'lens'>[] = [];
   const { placements } = assembleCustomMount(
     {
       assetId: table.chassisId,
@@ -72,8 +90,10 @@ function drawnSeats(
       return seatHardware(seat, styles, at, sizing);
     },
   );
+  const rule = { tonnage, chassisId: table.chassisId };
   return seats.map((drawn) => ({
     ...drawn,
+    lens: takesLens(drawn.seat.id, table.hardpoints, placements, rule),
     instanceIds: placements
       .filter((p) => p.hardpointId === drawn.seat.id)
       .map((p) => p.instanceId),
@@ -133,6 +153,26 @@ function firstHit(node: Tree, ray: Ray, hit = new Vector3()): number {
   return Math.min(firstHit(node.l!, ray, hit), firstHit(node.r!, ray, hit));
 }
 
+/** Distance to the nearest surface, where it is less than `limit`. */
+function nearest(
+  node: Tree,
+  at: Vector3,
+  limit = Infinity,
+  scratch = new Vector3(),
+): number {
+  if (node.box.distanceToPoint(at) >= limit) return limit;
+  if (node.items)
+    return node.items.reduce(
+      (near, { pts }) =>
+        Math.min(
+          near,
+          new Triangle(...pts).closestPointToPoint(at, scratch).distanceTo(at),
+        ),
+      limit,
+    );
+  return nearest(node.r!, at, nearest(node.l!, at, limit, scratch), scratch);
+}
+
 /** Whether a point is inside closed armor, by the solid angle around it. Shells
  * overlap and some are turned inside out, so no single hit can tell. */
 function inside(mesh: readonly IMiniatureSurface[], at: Vector3): boolean {
@@ -152,10 +192,12 @@ function inside(mesh: readonly IMiniatureSurface[], at: Vector3): boolean {
   return Math.abs(angle) > Math.PI;
 }
 
-/** How far the worst back corner of each gun on a seat is in front of the
- * armor of its own motion group. A printed bay's leaning plate has no flat
- * back and is part of the bay. */
-type Hang = (drawn: IDrawnSeat, heelDepth?: number) => number[];
+/** The gap behind each gun on a seat. A printed bay's leaning plate has no
+ * flat back and is part of the bay. */
+type Hang = (drawn: IDrawnSeat, heelDepth?: number) => IGap[];
+
+const rests = ({ gap, open }: IGap) => !open && gap === 0;
+const hangs = ({ gap, open }: IGap) => open || gap > HANG_LIMIT;
 
 function createHang({ body, level }: IScene): Hang {
   const armor = new Map<
@@ -163,7 +205,7 @@ function createHang({ body, level }: IScene): Hang {
     { mesh: readonly IMiniatureSurface[]; tree: Tree }
   >();
   // Most variants of a mech share their guns.
-  const known = new Map<string, number[]>();
+  const known = new Map<string, IGap[]>();
   return ({ seat, styles, sizing }, depth = seat.heelDepth ?? 0) => {
     const key = valueKey([seat, styles, sizing, depth]);
     const before = known.get(key);
@@ -188,12 +230,23 @@ function createHang({ body, level }: IScene): Hang {
       const heel = styles.length === 1 ? depth : 0;
       const corners = backCorners(gun, forward, heel, seat).map((corner) => {
         const at = new Vector3(...corner);
-        if (held.some(({ tree }) => touches(tree, at))) return 0;
+        const least = (to: (tree: Tree) => number) =>
+          Math.min(...held.map(({ tree }) => to(tree)));
+        if (
+          held.some(({ tree }) => touches(tree, at)) ||
+          held.some(({ mesh }) => inside(mesh, at))
+        )
+          return { gap: 0, open: false };
         const ray = new Ray(at, back);
-        const gap = Math.min(...held.map(({ tree }) => firstHit(tree, ray)));
-        return held.some(({ mesh }) => inside(mesh, at)) ? 0 : gap;
+        const gap = least((tree) => firstHit(tree, ray));
+        return Number.isFinite(gap)
+          ? { gap, open: false }
+          : { gap: least((tree) => nearest(tree, at)), open: true };
       });
-      return Math.max(0, ...corners);
+      return {
+        gap: Math.max(0, ...corners.map((c) => c.gap)),
+        open: corners.some((c) => c.open),
+      };
     });
     known.set(key, gaps);
     return gaps;
@@ -212,21 +265,38 @@ export function hangingBacks(
   loadouts: readonly Loadout[],
   scene: IScene,
   asPrinted: (loadout: number) => readonly string[] = () => [],
-): string[][] {
+): IHangingGun[][] {
   const hang = createHang(scene);
   return loadouts.map((loadout, n) =>
     drawnSeats(table, loadout, scene).flatMap((drawn) =>
-      hang(drawn).flatMap((gap, i) =>
-        gap > HANG_LIMIT && !asPrinted(n).includes(drawn.instanceIds[i])
-          ? [`${StockGapKind.Back}:${drawn.seat.id}[${i}]`]
-          : [],
-      ),
+      hang(drawn).flatMap((found, i) => {
+        const gun = drawn.instanceIds[i];
+        return hangs(found) && !asPrinted(n).includes(gun)
+          ? [{ gun, seat: drawn.seat.id, ...found }]
+          : [];
+      }),
     ),
   );
 }
 
+/** The seats whose gun is as short as a lens elsewhere and does not rest on
+ * the armor. A gun which stands out so little is a loose plate wherever a gap
+ * shows behind it, so it may not have that length there. */
+export function hoveringLenses(
+  table: GalleryTable,
+  loadouts: readonly Loadout[],
+  scene: IScene,
+): string[] {
+  const hang = createHang(scene);
+  const hovering = loadouts
+    .flatMap((loadout) => drawnSeats(table, loadout, scene))
+    .filter((drawn) => drawn.lens && !hang(drawn).every(rests));
+  return Array.from(new Set(hovering.map(({ seat }) => seat.id)));
+}
+
 /** Gives each seat with a hanging stock gun the heel which carries every stock
- * gun there into the armor, where that is short and changes no other check. */
+ * gun there into the armor, where that is short and changes no other check. A
+ * gun as short as a lens gets one for any gap, in a trial build too. */
 export function withHeels(
   table: GalleryTable,
   stock: readonly Loadout[],
@@ -234,9 +304,11 @@ export function withHeels(
   scene: IScene,
 ): GalleryTable {
   const hang = createHang(scene);
-  const drawn = stock
-    .flatMap((loadout) => drawnSeats(table, loadout, scene))
-    .filter(({ styles }) => styles.length === 1);
+  const on = (loadouts: readonly Loadout[]) =>
+    loadouts.flatMap((loadout) => drawnSeats(table, loadout, scene));
+  const drawn = [...on(stock), ...on(trials).filter((d) => d.lens)].filter(
+    ({ styles }) => styles.length === 1,
+  );
   const rows = [...trials, ...stock];
   let checks:
     | {
@@ -248,12 +320,13 @@ export function withHeels(
   for (const seat of table.hardpoints) {
     const guns = drawn.filter((d) => d.seat.id === seat.id);
     if (!guns.length || seat.heelDepth !== undefined) continue;
-    const gap = Math.max(...guns.flatMap((d) => hang(d)));
-    const heelDepth = gap + HEEL_SINK;
+    const gaps = guns.map((d) => ({ ...hang(d)[0], lens: d.lens }));
+    const heelDepth = Math.max(...gaps.map((g) => g.gap)) + HEEL_SINK;
     if (
-      gap <= HANG_LIMIT ||
+      !gaps.some((g) => (g.lens ? !rests(g) : hangs(g))) ||
+      gaps.some((g) => g.open) ||
       heelDepth > HEEL_LIMIT ||
-      guns.some((d) => hang(d, heelDepth)[0] > 0)
+      !guns.every((d) => hang(d, heelDepth).every(rests))
     )
       continue;
     if (!checks) {

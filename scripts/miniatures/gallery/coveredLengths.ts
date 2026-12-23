@@ -73,11 +73,30 @@ function sameLength(table: GalleryTable, id: string): string[] {
     .map(([other]) => other);
 }
 
+/** Whether the gun on a seat is as long as a flush lens elsewhere. */
+export function takesLens(
+  id: string,
+  seats: readonly ISeatHardpoint[],
+  placements: Placements,
+  sizing: IGunSizing,
+): boolean {
+  const seat = seats.find((s) => s.id === id)!;
+  const giver = lengthGiver(seat, seats, placements, sizing);
+  return lenses(seats).some((lens) => lens === giver && lens !== id);
+}
+
+const lenses = (seats: readonly ISeatHardpoint[]) =>
+  seats
+    .filter(({ barrelFit }) => barrelFit && isShallow(barrelFit))
+    .map(({ id }) => id);
+
 interface ISettleContext {
   readonly sizing: IGunSizing;
   placements(table: GalleryTable, loadout: Loadout): Placements;
   /** The settled seats of the studio, which the board follows. */
   readonly studio?: readonly ISeatHardpoint[];
+  /** The seats whose gun does not rest on the armor at a lens's length. */
+  readonly lensless?: readonly string[];
 }
 
 /** Lets the guns of a placed table take their barrels' lengths, except where
@@ -88,20 +107,24 @@ export function settleLengths(
   placed: ISeatFit & { readonly sectionIssues: string[] },
   loadouts: readonly Loadout[],
   verifier: ISupportVerifier,
-  { placements, sizing, studio }: ISettleContext,
+  { placements, sizing, studio, lensless = [] }: ISettleContext,
 ): ISeatFit & { readonly sectionIssues: string[] } {
   const check = (table: GalleryTable) => ({
     table,
     issues: loadouts.map((row) => verifier.checkLoadout(row, table)),
   });
-  const exceptions = new Map(studio?.map((s) => [s.id, s.coveredLengths]));
+  const { hardpoints } = placed.table;
+  const exceptions = new Map(
+    studio?.map((s) => [s.id, s.coveredLengths]) ??
+      lensless.map((id) => [id, lenses(hardpoints).filter((s) => s !== id)]),
+  );
   let fit = check(
     withSeats(placed.table, (seat) => {
       const coveredLengths = exceptions.get(seat.id);
       return coveredLengths ? { ...seat, coveredLengths } : seat;
     }),
   );
-  for (const { id } of studio ? [] : placed.table.hardpoints) {
+  for (const { id } of studio ? [] : hardpoints) {
     const issue = `${StockGapKind.Blocked}:${id}[0]`;
     const giverIn = (table: GalleryTable, loadout: Loadout) =>
       lengthGiver(
@@ -119,14 +142,8 @@ export function settleLengths(
         );
         if (fresh.includes(issue)) return true;
         if (!fresh.length) return false;
-        const giver = giverIn(table, loadouts[i]);
-        return table.hardpoints.some(
-          (s) =>
-            s.id === giver &&
-            s.id !== id &&
-            !!s.barrelFit &&
-            isShallow(s.barrelFit),
-        );
+        const guns = placements(table, loadouts[i]);
+        return takesLens(id, table.hardpoints, guns, sizing);
       });
     let trial = fit;
     for (let i = spoiled(trial); i >= 0; i = spoiled(trial)) {

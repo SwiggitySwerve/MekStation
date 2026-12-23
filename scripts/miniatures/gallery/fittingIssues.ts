@@ -20,8 +20,6 @@ export enum StockGapKind {
   Blocked = 'blocked',
   /** The gun hits the mech when the waist turns. */
   Twist = 'twist',
-  /** A corner of the gun's back stands in the air. */
-  Back = 'back',
 }
 
 /** The kinds which only a check against the drawn mech can find. */
@@ -29,11 +27,10 @@ export const CONTACT_KINDS = [
   StockGapKind.Collision,
   StockGapKind.Blocked,
   StockGapKind.Twist,
-  StockGapKind.Back,
 ] as const;
 
-/** The gaps a gun can have: no place, into another gun, a covered muzzle,
- * into the mech when the waist turns, or a back which stands in the air. */
+/** The gaps a gun can have: no place, into another gun, a covered muzzle, or
+ * into the mech when the waist turns. */
 export const isGunGap = (issue: string): boolean =>
   [StockGapKind.Missing, ...CONTACT_KINDS].some((k) =>
     issue.startsWith(k + ':'),
@@ -50,12 +47,6 @@ function names(issue: string, parts: readonly string[]): boolean {
       ),
     );
 }
-
-/** The issues which name none of these parts. */
-export const besides = (
-  issues: readonly string[],
-  parts: readonly string[],
-): string[] => issues.filter((issue) => !names(issue, parts));
 
 const gapsOnly = (issues: readonly string[], own: readonly string[]) =>
   issues.every((issue) => isGunGap(issue) && !names(issue, own));

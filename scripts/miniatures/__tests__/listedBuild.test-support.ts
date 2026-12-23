@@ -6,7 +6,11 @@
 import type { measureLevel } from '../gallery/measure';
 
 import { weaponSizeReport, withRosters } from '../weaponSizeCheck';
-import { listedGaps, listedVariants } from './listedGaps.test-support';
+import {
+  listedGaps,
+  listedVariants,
+  wrongHangs,
+} from './listedGaps.test-support';
 
 type Measured = Pick<
   Awaited<ReturnType<typeof measureLevel>>,
@@ -24,12 +28,11 @@ export async function expectListedBuild(
   tools: readonly string[] = [],
 ): Promise<void> {
   expect(stockIssues).toHaveLength(stockIds.length);
-  const issues = stockIssues.map((row, i) => [...row, ...stockBacks[i]]);
   const build = {
     modelId,
     variants: stockIds.map((stockId) => ({ stockId })),
   } as Parameters<typeof listedGaps>[0];
-  expect(stockIds.filter((_, i) => issues[i].length).sort()).toEqual(
+  expect(stockIds.filter((_, i) => stockIssues[i].length).sort()).toEqual(
     listedVariants(build),
   );
   const rows = await withRosters(
@@ -39,7 +42,8 @@ export async function expectListedBuild(
       table: record.table,
       tonnage,
       // One table stands for both levels here.
-      issues: { studio: issues[i], board: issues[i] },
+      issues: { studio: stockIssues[i], board: stockIssues[i] },
+      hanging: { studio: stockBacks[i], board: [] },
     })),
   );
   const found = new Set<string>();
@@ -53,4 +57,5 @@ export async function expectListedBuild(
   }));
   expect(Array.from(found).sort()).toEqual([...tools].sort());
   expect(weaponSizeReport(drawn, listedGaps(build)).failures).toEqual([]);
+  expect(wrongHangs(drawn)).toEqual([]);
 }

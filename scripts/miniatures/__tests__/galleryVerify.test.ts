@@ -123,19 +123,6 @@ const table: IChassisHardpointTable = {
 };
 
 describe('gallery loadout verification', () => {
-  it('names no hanging back, so that backs choose no seat', () => {
-    // A seat well in front of the chest: the whole back stands in the air.
-    const air = { ...table, hardpoints: [seat('port', [-3, 1.5, 12])] };
-    const issues = createGalleryVerifier(
-      body,
-      air,
-      MountLevel.Board,
-      TONNAGE,
-    ).checkLoadout([laser]);
-    expect(issues).toContain('floating:port[0]');
-    expect(issues.filter((issue) => issue.startsWith('back:'))).toEqual([]);
-  });
-
   it.each([MountLevel.Board, MountLevel.Studio])(
     'accepts connected weapons and ignores internal gear at %s detail',
     (level) => {

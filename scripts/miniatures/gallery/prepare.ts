@@ -4,6 +4,8 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
+import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
 import {
   LEVELS,
   MountLevel,
@@ -18,7 +20,7 @@ import { stockAlignment, swapAlignment } from './alignment';
 import { pairedArmCradle } from './armCradle';
 import { pairedAssassinPods } from './assassinPods';
 import { pairedCheekBank } from './cheekBank';
-import { besides, isGunGap } from './fittingIssues';
+import { isGunGap } from './fittingIssues';
 import { measureLevel } from './measure';
 import { pairedArmOptics } from './pairedArmOptics';
 import { registerPreviewContacts } from './previewRegistration';
@@ -109,6 +111,29 @@ export async function prepareBody(
   return withOutcomes(chosen, outcomes);
 }
 
+/** Both levels of a print. A gun which hovers at the length of a lens, at
+ * either level, passes it over at both, and the print is measured again. */
+async function measureLevels(
+  input: Parameters<typeof measureLevel>[0],
+  print: Readonly<Record<MountLevel, Parameters<typeof measureLevel>[2]>>,
+) {
+  const lensless = new Set<string>();
+  const measured = (level: MountLevel, studio?: readonly ISeatHardpoint[]) =>
+    withContext(`${input.asset.id} ${level}`, async () => {
+      const passed = { ...input, lensless: Array.from(lensless) };
+      const found = await measureLevel(passed, level, print[level], studio);
+      for (const id of found.hovering) lensless.add(id);
+      return found;
+    });
+  for (;;) {
+    const before = lensless.size;
+    const high = await measured(MountLevel.Studio);
+    if (lensless.size > before) continue;
+    const low = await measured(MountLevel.Board, high.record.table.hardpoints);
+    if (lensless.size === before) return { high, low };
+  }
+}
+
 async function fitPrint(
   body: IGalleryJob['body'],
   choice: IGalleryPrint,
@@ -141,17 +166,7 @@ async function fitPrint(
     retainedRack: pairedRetainedRack(choice),
     assassinPods: pairedAssassinPods(choice),
   };
-  const high = await withContext(asset.id + ' studio', () =>
-    measureLevel(input, MountLevel.Studio, arm?.studio ?? choice.studio),
-  );
-  const low = await withContext(asset.id + ' board', () =>
-    measureLevel(
-      input,
-      MountLevel.Board,
-      arm?.board ?? choice.board,
-      high.record.table.hardpoints,
-    ),
-  );
+  const { high, low } = await measureLevels(input, arm ?? choice);
   const { levels, details } = registerPreviewContacts(
     geometry,
     loadouts,
@@ -175,13 +190,13 @@ async function fitPrint(
       board,
     });
     const { roster, status } = attachment ?? item;
-    const found = attachment ?? { studio, board };
+    const fitted = attachment ?? { studio, board };
     // A back the fitting holds itself was never measured.
     const own = attachment?.own ?? [];
-    const fitted = {
-      studio: [...found.studio, ...besides(high.stockBacks[i], own)],
-      board: [...found.board, ...besides(low.stockBacks[i], own)],
-    };
+    const backs = ({ stockBacks }: typeof high) =>
+      stockBacks[i].filter(
+        (h) => !own.includes(h.seat) && !own.includes(h.gun),
+      );
     const { weapons, disagreement } = status;
     const warnings = [...roster.warnings];
     if (disagreement) warnings.push('roster-disagreement:' + id);
@@ -195,6 +210,7 @@ async function fitPrint(
       ...attachment?.evidence,
       studio: [...fitted.studio],
       board: [...fitted.board],
+      hanging: { studio: backs(high), board: backs(low) },
       clear: placementClear(status, fitted.studio, fitted.board),
     };
   });

@@ -65,7 +65,13 @@ import { clearArmShards } from './cutsShard';
 import { registerGrilleWalls } from './cutsShoulderWalls';
 import { dervishHipArmour } from './dervishHipArmour';
 import { finalizeLimbCuts } from './finalizeLimbCuts';
-import { hangingBacks, unheeled, withHeels } from './gunBacks';
+import {
+  hangingBacks,
+  hoveringLenses,
+  unheeled,
+  withHeels,
+  type IHangingGun,
+} from './gunBacks';
 import {
   measureStock,
   type IStockLoadouts,
@@ -124,6 +130,8 @@ interface IMeasureInput extends IStockLoadouts {
   readonly assassinPods?: readonly IAssassinPod[];
   readonly armOptic?: IArmOptic;
   readonly bank?: ICheekBank;
+  /** The seats which an earlier pass found hovering at a lens's length. */
+  readonly lensless?: readonly string[];
 }
 
 interface IMeasuredLevel {
@@ -154,9 +162,11 @@ interface IMeasuredLevel {
     };
   };
   readonly stockIssues: readonly string[][];
-  /** The stock guns whose back stands in the air, per loadout. Kept apart:
-   * the verifier which finds `stockIssues` never sees them. */
-  readonly stockBacks: readonly string[][];
+  /** The stock guns whose back stands in the air, per loadout. They are no
+   * issues of the variant, and are listed by themselves. */
+  readonly stockBacks: readonly IHangingGun[][];
+  /** The seats whose gun hovers at the length of a lens. */
+  readonly hovering: readonly string[];
   readonly customPlacements: readonly ICustomWeaponPlacement[];
   readonly artistStock?: IArtistStock;
   readonly png: Buffer | undefined;
@@ -582,6 +592,7 @@ export async function measureLevel(
       assembleCustomMount({ ...source, table, loadout }).placements,
     sizing,
     studio: reference,
+    lensless: input.lensless,
   });
   const {
     table: finalized,
@@ -633,6 +644,7 @@ export async function measureLevel(
   // is close behind it; a heel changes no issue and moves nothing.
   const scenery = { body: handed, level, tonnage: body.tonnage };
   const table = withHeels(plated, loadouts, [probe, custom], scenery);
+  const hovering = hoveringLenses(table, rows, scenery);
   const issues = hardpointTableErrors(table);
   for (const mount of probe) {
     const facing = mount.isRearMounted
@@ -745,6 +757,7 @@ export async function measureLevel(
     },
     stockIssues,
     stockBacks,
+    hovering,
     customPlacements: fitted.placements,
     artistStock,
     grip,

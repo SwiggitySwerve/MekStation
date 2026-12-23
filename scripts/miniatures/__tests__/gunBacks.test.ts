@@ -29,14 +29,13 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import { fittingGate } from '../gallery/fittingIssues';
 import {
-  besides,
-  fittingGate,
-  isGunGap,
-  keepsOnlyGaps,
-  StockGapKind,
-} from '../gallery/fittingIssues';
-import { hangingBacks, unheeled, withHeels } from '../gallery/gunBacks';
+  hangingBacks,
+  hoveringLenses,
+  unheeled,
+  withHeels,
+} from '../gallery/gunBacks';
 import { type GalleryTable } from '../gallery/refine';
 import { createGalleryVerifier } from '../gallery/verify';
 
@@ -160,19 +159,40 @@ const backs = (
   level: MountLevel,
   body: readonly IMiniatureSurface[],
   at = seat(),
-) => hangingBacks(tableOf(at), [[medium]], scene(level, ...body))[0];
+) => named(hangingBacks(tableOf(at), [[medium]], scene(level, ...body)))[0];
+
+/** Each hanging gun as its seat and instance. */
+const named = (found: ReturnType<typeof hangingBacks>) =>
+  found.map((row) => row.map(({ seat: at, gun: id }) => `${at} ${id}`));
 
 describe.each(LEVELS)('the back of a gun at %s detail', (level) => {
   it('is named where it is wider than its ledge, not where it is flush', () => {
-    expect(backs(level, [ledge(), floor(0.8)])).toEqual(['back:port[0]']);
+    expect(backs(level, [ledge(), floor(0.8)])).toEqual(['port a']);
     expect(backs(level, [ledge(20), floor(0.8)])).toEqual([]);
   });
 
   it('is named beyond 0.5 in front of the armor', () => {
     expect(backs(level, [ledge(), floor(0.49)])).toEqual([]);
-    expect(backs(level, [ledge(), floor(0.51)])).toEqual(['back:port[0]']);
+    expect(backs(level, [ledge(), floor(0.51)])).toEqual(['port a']);
     // Nothing at all behind the corner.
-    expect(backs(level, [ledge()])).toEqual(['back:port[0]']);
+    expect(backs(level, [ledge()])).toEqual(['port a']);
+  });
+
+  it('is measured straight back to the armor', () => {
+    const measured = (...body: IMiniatureSurface[]) =>
+      hangingBacks(tableOf(seat()), [[medium]], scene(level, ...body))[0][0];
+    const behind = measured(ledge(), floor(0.8));
+    expect(behind).toEqual({
+      gun: 'a',
+      seat: 'port',
+      gap: expect.closeTo(0.8, 4),
+      open: false,
+    });
+    // With nothing behind it, to the nearest armor: here the ledge's edge.
+    const { hi } = outline(level);
+    const aside = measured(ledge());
+    expect(aside.open).toBe(true);
+    expect(aside.gap).toBeCloseTo(hi[0], 3);
   });
 
   it('rests where armor holds it, however the shells are built', () => {
@@ -185,31 +205,27 @@ describe.each(LEVELS)('the back of a gun at %s detail', (level) => {
 
   it('takes no armor of another motion group', () => {
     expect(backs(level, [ledge(), floor(0.8), ledge(20, G.Lower)])).toEqual([
-      'back:port[0]',
+      'port a',
     ]);
   });
 
   it('rests on an edge 0.02 away', () => {
     const { hi } = outline(level);
     expect(backs(level, [ledge(hi[0] - 0.01), floor(0.8)])).toEqual([]);
-    expect(backs(level, [ledge(hi[0] - 0.05), floor(0.8)])).toEqual([
-      'back:port[0]',
-    ]);
+    expect(backs(level, [ledge(hi[0] - 0.05), floor(0.8)])).toEqual(['port a']);
   });
 
   it('is named although a heel too short reaches back from it', () => {
     const short = seat('port', undefined, { heelDepth: 0.2 });
-    expect(backs(level, [ledge(), floor(0.8)], short)).toEqual([
-      'back:port[0]',
-    ]);
+    expect(backs(level, [ledge(), floor(0.8)], short)).toEqual(['port a']);
   });
 
   it('is named for each gun of a pair, but not on the artist pieces', () => {
     const pair = paired();
     const loadouts = [[medium, gun('b')]];
     const at = scene(level, ledge(), floor(0.8));
-    expect(hangingBacks(tableOf(pair), loadouts, at)).toEqual([
-      ['back:port[1]'],
+    expect(named(hangingBacks(tableOf(pair), loadouts, at))).toEqual([
+      ['port b'],
     ]);
     expect(hangingBacks(tableOf(pair), loadouts, at, () => ['b'])).toEqual([
       [],
@@ -232,7 +248,7 @@ describe.each(LEVELS)('a longer heel at %s detail', (level) => {
       table,
       fitted,
       depth: fitted.hardpoints[0].heelDepth,
-      hanging: hangingBacks(fitted, stock, at),
+      hanging: named(hangingBacks(fitted, stock, at)),
     };
   };
 
@@ -251,7 +267,7 @@ describe.each(LEVELS)('a longer heel at %s detail', (level) => {
     for (const body of [[ledge(), floor(1.16)], [ledge()]]) {
       const { table, fitted, hanging } = run(body);
       expect(fitted).toBe(table);
-      expect(hanging).toEqual([['back:port[0]']]);
+      expect(hanging).toEqual([['port a']]);
     }
   });
 
@@ -265,7 +281,7 @@ describe.each(LEVELS)('a longer heel at %s detail', (level) => {
     const stock = [[medium], [medium, gun('b')]];
     const { depth, hanging } = run([ledge(), floor(0.8)], stock, tableOf(pair));
     expect(depth).toBeCloseTo(0.85, 4);
-    expect(hanging).toEqual([[], ['back:port[1]']]);
+    expect(hanging).toEqual([[], ['port b']]);
   });
 
   it('is refused where it changes the section check', () => {
@@ -301,7 +317,7 @@ describe.each(LEVELS)('a longer heel at %s detail', (level) => {
     const open = run([ledge(), near], stock);
     expect(open.fitted).toBe(open.table);
     // No heel at all: the narrow gun stays named with the wide one.
-    expect(open.hanging).toEqual([['back:port[0]'], ['back:port[0]']]);
+    expect(open.hanging).toEqual([['port a'], ['port big']]);
   });
 
   it('is refused where it comes out behind a thin plate', () => {
@@ -329,7 +345,7 @@ describe.each(LEVELS)('a longer heel at %s detail', (level) => {
     const own = tableOf(seat('port', undefined, { heelDepth: 1 }));
     const kept = run([ledge(), plate, floor(1.6)], [[medium]], own);
     expect(kept.fitted).toBe(own);
-    expect(kept.hanging).toEqual([['back:port[0]']]);
+    expect(kept.hanging).toEqual([['port a']]);
   });
 
   it('is refused where it would change an issue already found', () => {
@@ -347,16 +363,51 @@ describe.each(LEVELS)('a longer heel at %s detail', (level) => {
   });
 });
 
-describe('the back kind in a fitting', () => {
-  it('is a gap of a gun', () => {
-    expect(StockGapKind.Back).toBe('back');
-    expect(isGunGap('back:arm[0]')).toBe(true);
-    const variant = { clear: false, studio: ['back:arm[0]'], board: [] };
-    expect(keepsOnlyGaps(variant, ['chest'])).toBe(true);
-    expect(keepsOnlyGaps(variant, ['arm'])).toBe(false);
+// The gun on the port is as short as the flush lens on the other seat.
+describe.each(LEVELS)('a gun as short as a lens at %s detail', (level) => {
+  const lens = seat('lens', [40, 0, 12], {
+    location: L.RIGHT_TORSO,
+    section: S.RIGHT_TORSO,
+    barrelFit: { width: 9, height: 9, front: 2 },
+  });
+  const twin = { ...gun('b'), location: L.RIGHT_TORSO };
+  const under = armor([20, 60], [-4, 0.5], [-5, 30]);
+  const table = tableOf(seat(), lens);
+  const both = [[medium, twin]];
+  const run = (gap: number, stock = both, trials: typeof both = []) => {
+    const at = scene(level, ledge(), floor(gap), under);
+    const fitted = withHeels(table, stock, trials, at);
+    const rows = [...trials, ...stock];
+    return {
+      depth: fitted.hardpoints[0].heelDepth,
+      bare: hoveringLenses(table, rows, at),
+      hovering: hoveringLenses(fitted, rows, at),
+    };
+  };
+
+  it('gets a heel for any gap behind it', () => {
+    const { depth, bare, hovering } = run(0.3);
+    expect(bare).toEqual(['port']);
+    expect(depth).toBeCloseTo(0.35, 4);
+    expect(hovering).toEqual([]);
+    // Alone it has the table's length, and so close to the armor it rests.
+    expect(run(0.3, [[medium]])).toEqual({ bare: [], hovering: [] });
   });
 
-  it('drops only what names a part the fitting holds itself', () => {
+  it('is named where no heel closes the gap', () => {
+    const { depth, hovering } = run(1.5);
+    expect(depth).toBeUndefined();
+    expect(hovering).toEqual(['port']);
+  });
+
+  it('counts in a trial build too', () => {
+    expect(run(0.3, [[medium]], both).depth).toBeCloseTo(0.35, 4);
+    expect(run(1.5, [[medium]], both).hovering).toEqual(['port']);
+  });
+});
+
+describe('the parts a fitting holds itself', () => {
+  it('are kept for the last build which was accepted', () => {
     const gate = fittingGate(['collision:arm[0]/chest[0]']);
     expect(gate.own).toEqual([]);
     expect(gate.allows(MountLevel.Studio, ['blocked:x[0]'], ['pod'])).toBe(
@@ -365,8 +416,5 @@ describe('the back kind in a fitting', () => {
     expect(gate.own).toEqual([]);
     expect(gate.allows(MountLevel.Studio, [], ['pod', 'gun-1'])).toBe(true);
     expect(gate.own).toEqual(['pod', 'gun-1']);
-    expect(
-      besides(['back:pod[0]', 'back:pod-2[0]', 'back:chest[1]'], gate.own),
-    ).toEqual(['back:pod-2[0]', 'back:chest[1]']);
   });
 });
