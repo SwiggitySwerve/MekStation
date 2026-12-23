@@ -667,6 +667,8 @@ export interface IUnitGameState {
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   /** Launchers with an Apollo fire control system, working or not. */
   readonly apolloWeaponIds?: readonly string[];
+  /** Damage, reach and ammunition of each weapon, working or not. */
+  readonly weaponFirepowerById?: IGameUnit['weaponFirepowerById'];
   readonly edgePointsRemaining?: number;
   /**
    * Pilot SPA ids available to attack/to-hit resolvers. Kept as catalog ids
