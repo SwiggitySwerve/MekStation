@@ -62,6 +62,7 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **Check the rules against the published books.** The app follows a pinned MegaMek revision. No one has compared the results with the printed editions and errata. The gyro step and patchwork armor on fixed-wing units are not measured against MegaMek either.
 - **Remaining piloting-roll and phase-damage differences from MegaMek.** _Where:_ the open changes `close-combat-psr-parity-gaps` and `align-runner-phase-damage-and-heat-psr`.
 - **Six GM battle corrections.** Position, damage, heat, initiative, rescue and objective edits stay disabled until each writes an event, because the next event would erase them.
+- **Show where a vehicle's turret points.** The vehicle token can draw a turned turret, but nothing in the running app sets `turretFacing`; only a story and tests do. It also counts eight directions, while the board has six. _Where:_ `src/components/gameplay/UnitToken/VehicleToken.tsx`, `cardinal8ToRotationDeg` in `packages/engine/src/lib/gameplay/facingRules.ts`.
 - **Two tactical settings do nothing.** `autoCycleActiveUnit` is saved but never read and has no control. `autoCenterOnActivation` exists only in a comment. Build or remove them. _Where:_ `src/stores/useTacticalSettingsStore.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.

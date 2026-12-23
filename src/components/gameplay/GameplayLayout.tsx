@@ -18,7 +18,6 @@ import {
   selectSecondaryTargetIds,
 } from '@/stores/useGameplayStore.attackIntent';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
   Facing,
   GamePhase,

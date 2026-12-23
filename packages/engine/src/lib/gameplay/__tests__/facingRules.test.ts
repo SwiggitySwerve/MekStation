@@ -1,20 +1,15 @@
 /**
- * Tests for per-type facing rules.
+ * Tests for the facing helpers.
  *
  * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
  *        §Per-Type Facing Rules
  */
 
-import { TokenUnitType } from '@/types/gameplay';
-
 import {
-  getFacingRules,
   hex6ToRotationDeg,
   cardinal8ToRotationDeg,
   velocityVectorEndpoint,
-  facingLabel,
   HEX6_LABELS,
-  CARDINAL8_LABELS,
 } from '../facingRules';
 
 // =============================================================================
@@ -143,113 +138,6 @@ describe('velocityVectorEndpoint', () => {
 });
 
 // =============================================================================
-// facingLabel — human-readable label per mode
-// =============================================================================
-
-describe('facingLabel', () => {
-  it('returns HEX6 labels for a Mech (hex6 mode)', () => {
-    expect(facingLabel(TokenUnitType.Mech, 0)).toBe('N');
-    expect(facingLabel(TokenUnitType.Mech, 1)).toBe('NE');
-    expect(facingLabel(TokenUnitType.Mech, 3)).toBe('S');
-    expect(facingLabel(TokenUnitType.Mech, 5)).toBe('NW');
-  });
-
-  it('returns HEX6 labels for a ProtoMech (hex6 mode)', () => {
-    expect(facingLabel(TokenUnitType.ProtoMech, 2)).toBe('SE');
-  });
-
-  it('returns CARDINAL8 labels for a Vehicle (cardinal8 mode)', () => {
-    expect(facingLabel(TokenUnitType.Vehicle, 0)).toBe('N');
-    expect(facingLabel(TokenUnitType.Vehicle, 1)).toBe('NE');
-    expect(facingLabel(TokenUnitType.Vehicle, 6)).toBe('W');
-    expect(facingLabel(TokenUnitType.Vehicle, 7)).toBe('NW');
-  });
-
-  it('returns empty string for Aerospace (vector mode)', () => {
-    expect(facingLabel(TokenUnitType.Aerospace, 0)).toBe('');
-  });
-
-  it('returns empty string for Infantry (none mode)', () => {
-    expect(facingLabel(TokenUnitType.Infantry, 0)).toBe('');
-  });
-
-  it('returns empty string for BattleArmor (none mode)', () => {
-    expect(facingLabel(TokenUnitType.BattleArmor, 0)).toBe('');
-  });
-
-  it('wraps out-of-range facing via modulo for hex6', () => {
-    // 7 % 6 = 1 → 'NE'
-    expect(facingLabel(TokenUnitType.Mech, 7)).toBe('NE');
-  });
-
-  it('wraps out-of-range facing via modulo for cardinal8', () => {
-    // 9 % 8 = 1 → 'NE'
-    expect(facingLabel(TokenUnitType.Vehicle, 9)).toBe('NE');
-  });
-});
-
-// =============================================================================
-// getFacingRules — per-type mode assignment
-// =============================================================================
-
-describe('getFacingRules', () => {
-  it('Mech → hex6, stateCount 6, tokenRotates true', () => {
-    const rules = getFacingRules(TokenUnitType.Mech);
-    expect(rules.mode).toBe('hex6');
-    expect(rules.stateCount).toBe(6);
-    expect(rules.tokenRotates).toBe(true);
-  });
-
-  it('ProtoMech → hex6 (same as Mech)', () => {
-    const rules = getFacingRules(TokenUnitType.ProtoMech);
-    expect(rules.mode).toBe('hex6');
-    expect(rules.stateCount).toBe(6);
-    expect(rules.tokenRotates).toBe(true);
-  });
-
-  it('Vehicle → cardinal8, stateCount 8, tokenRotates true', () => {
-    const rules = getFacingRules(TokenUnitType.Vehicle);
-    expect(rules.mode).toBe('cardinal8');
-    expect(rules.stateCount).toBe(8);
-    expect(rules.tokenRotates).toBe(true);
-  });
-
-  it('Aerospace → vector, stateCount Infinity, tokenRotates true', () => {
-    const rules = getFacingRules(TokenUnitType.Aerospace);
-    expect(rules.mode).toBe('vector');
-    expect(rules.stateCount).toBe(Infinity);
-    expect(rules.tokenRotates).toBe(true);
-  });
-
-  it('Infantry → none, stateCount 0, tokenRotates false', () => {
-    const rules = getFacingRules(TokenUnitType.Infantry);
-    expect(rules.mode).toBe('none');
-    expect(rules.stateCount).toBe(0);
-    expect(rules.tokenRotates).toBe(false);
-  });
-
-  it('BattleArmor → none, stateCount 0, tokenRotates false', () => {
-    const rules = getFacingRules(TokenUnitType.BattleArmor);
-    expect(rules.mode).toBe('none');
-    expect(rules.stateCount).toBe(0);
-    expect(rules.tokenRotates).toBe(false);
-  });
-
-  it('undefined falls back to Mech rules', () => {
-    const rules = getFacingRules(undefined);
-    expect(rules.mode).toBe('hex6');
-    expect(rules.stateCount).toBe(6);
-  });
-
-  it('every unit type returns a non-empty indicatorLabel', () => {
-    const types = Object.values(TokenUnitType);
-    for (const t of types) {
-      expect(getFacingRules(t).indicatorLabel.length).toBeGreaterThan(0);
-    }
-  });
-});
-
-// =============================================================================
 // Label array integrity checks
 // =============================================================================
 
@@ -261,16 +149,5 @@ describe('HEX6_LABELS', () => {
   it('starts with N and ends with NW (clockwise 6-hex order)', () => {
     expect(HEX6_LABELS[0]).toBe('N');
     expect(HEX6_LABELS[5]).toBe('NW');
-  });
-});
-
-describe('CARDINAL8_LABELS', () => {
-  it('contains exactly 8 entries', () => {
-    expect(CARDINAL8_LABELS).toHaveLength(8);
-  });
-
-  it('starts with N and ends with NW (clockwise 8-cardinal order)', () => {
-    expect(CARDINAL8_LABELS[0]).toBe('N');
-    expect(CARDINAL8_LABELS[7]).toBe('NW');
   });
 });

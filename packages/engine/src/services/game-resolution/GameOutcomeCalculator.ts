@@ -15,7 +15,6 @@ import {
   GameStatus,
   IGameConfig,
   IUnitGameState,
-  IUnitDestroyedPayload,
   IDamageAppliedPayload,
   ICriticalHitPayload,
 } from '@/types/gameplay';
@@ -76,7 +75,6 @@ interface IOutcomeDecision {
 export interface ICombatStats {
   readonly playerDamageDealt: number;
   readonly opponentDamageDealt: number;
-  readonly killsByUnit: Record<string, string[]>;
   readonly criticalHits: number;
 }
 
@@ -369,19 +367,9 @@ export function calculateCombatStats(
     events,
     units,
   );
-  const killsByUnit: Record<string, string[]> = {};
-
-  for (const event of events) {
-    if (event.type === GameEventType.UnitDestroyed) {
-      const _payload = event.payload as IUnitDestroyedPayload;
-      void _payload; // Intentionally unused until kill tracking is implemented.
-    }
-  }
-
   return {
     playerDamageDealt,
     opponentDamageDealt,
-    killsByUnit,
     criticalHits: countCriticalHits(events),
   };
 }
