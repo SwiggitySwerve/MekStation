@@ -284,7 +284,7 @@ export function createClearanceCheck(
     let fits = cache.get(input.seat);
     if (!fits) cache.set(input.seat, (fits = new Map()));
     const size = input.sizing ?? sizing;
-    const key = JSON.stringify([input.styles, size.twinReach]);
+    const key = JSON.stringify([input.styles, size]);
     const previous = fits.get(key);
     if (previous) return previous;
     const high = input.seat.group === G.Upper;
