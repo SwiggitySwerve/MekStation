@@ -358,7 +358,6 @@ M._load = function (request, ...rest) {
     bindMultiplayerSocketConnection: echo,
     bindCampaignSyncConnection: echo,
     createCampaignSessionMembershipPort: () => ({}),
-    createCampaignForceClaimPort: () => ({}),
     clearStaleE2EFaultSentinels: () => 0,
     getSQLiteService: () => ({ initialize() {} }),
   };

@@ -1,4 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 /**
  * Co-op mission launch route probes for the staged multiplayer/co-op work.
  *
@@ -302,6 +308,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       if (!mission) throw new Error('Missing mission fixture');
       mockGetCampaign.mockReturnValue({
         ...campaign,
+        forces: new Map([
+          ['force-guest', makeForce('force-guest', ['u-guest-1'])],
+        ]),
         missions: new Map([
           [mission.id, { ...mission, scenarioIds: ['recorded-encounter'] }],
         ]),
@@ -358,7 +367,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       playerId: 'guest',
       role: 'guest',
       choice: 'deploy',
-      force: makeForce('guest-force', ['u-guest-1']),
+      forceId: 'guest-force',
     });
     mockDayAdvanceInFlight = true;
     await act(async () => {
@@ -467,7 +476,10 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
           ],
         ]),
         id: 'campaign-coop-1',
-        forces: new Map([[rootForce.id, rootForce]]),
+        forces: new Map([
+          [rootForce.id, rootForce],
+          ['force-guest', makeForce('force-guest', ['u-guest-1'])],
+        ]),
         coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
       };
       mockGetCampaign.mockReturnValue(campaign);
@@ -477,7 +489,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         playerId: 'guest',
         role: 'guest',
         choice: 'deploy',
-        force: makeForce('force-guest', ['u-guest-1']),
+        forceId: 'force-guest',
       });
 
       await act(async () => {
@@ -506,20 +518,23 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
           scenarioId: 'mission-alpha',
         },
       });
-      expect(contributions).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            playerId: 'host',
-            role: 'host',
-            participation: hostChoice,
-          }),
-          expect.objectContaining({
-            playerId: 'guest',
-            role: 'guest',
-            participation: 'deploy',
-          }),
-        ]),
-      );
+      // From Command HQ the host brings no force.
+      expect(contributions).toEqual([
+        ...(hostChoice === 'deploy'
+          ? [
+              expect.objectContaining({
+                playerId: 'host',
+                role: 'host',
+                participation: 'deploy',
+              }),
+            ]
+          : []),
+        expect.objectContaining({
+          playerId: 'guest',
+          role: 'guest',
+          participation: 'deploy',
+        }),
+      ]);
       expect(mockRouterPush).toHaveBeenCalledWith(
         '/gameplay/encounters/encounter-coop-1?campaignId=campaign-coop-1&missionId=mission-alpha',
       );
@@ -802,7 +817,10 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
         ],
       ]),
       id: 'campaign-coop-1',
-      forces: new Map([[rootForce.id, rootForce]]),
+      forces: new Map([
+        [rootForce.id, rootForce],
+        ['force-guest', makeForce('force-guest', [GUEST_UNIT])],
+      ]),
       coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
     });
     publishCoopParticipation({
@@ -811,7 +829,7 @@ describe('CoopMissionLaunchPage - custom-source authority revalidation', () => {
       playerId: 'guest',
       role: 'guest',
       choice: 'deploy',
-      force: makeForce('force-guest', [GUEST_UNIT]),
+      forceId: 'force-guest',
     });
 
     await act(async () => {
@@ -976,11 +994,12 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       kind: 'CampaignParticipation',
       matchId: MATCH,
       ts: TS,
-      playerId: 'guest',
+      // The server names players by their real ids.
+      playerId: 'pid-guest-1',
       role: 'guest',
       participation: {
         missionId: 'mission-alpha',
-        forceId: 'force-guest',
+        ...(choice === 'deploy' ? { forceId: 'force-guest' } : {}),
         choice,
       },
     };
@@ -1160,7 +1179,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     await act(async () =>
       screen.getByTestId('participation-command-hq').click(),
     );
-    await act(async () => socket.inject(refusal('conflicting-choice')));
+    await act(async () => socket.inject(refusal('foreign-force')));
 
     const alert = await screen.findByTestId('coop-participation-refusal');
     expect(alert).toHaveTextContent(/refused/i);
@@ -1192,6 +1211,81 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  it('sends each force pick, and the game master picks for another player', async () => {
+    const { rootForce } = await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('command-hq')));
+
+    fireEvent.change(await screen.findByTestId('mission-force-pid-guest-1'), {
+      target: { value: 'force-guest' },
+    });
+    fireEvent.change(screen.getByTestId('mission-force-own'), {
+      target: { value: 'force-guest' },
+    });
+
+    const frames = participations(socket);
+    expect(frames[0]).toMatchObject({
+      asDefault: true,
+      participation: { choice: 'deploy', forceId: rootForce.id },
+    });
+    expect(frames.slice(1)).toEqual([
+      expect.objectContaining({
+        forPlayerId: 'pid-guest-1',
+        participation: {
+          missionId: 'mission-alpha',
+          choice: 'deploy',
+          forceId: 'force-guest',
+        },
+      }),
+      expect.objectContaining({
+        participation: {
+          missionId: 'mission-alpha',
+          choice: 'deploy',
+          forceId: 'force-guest',
+        },
+      }),
+    ]);
+    expect(frames[2]).not.toHaveProperty('asDefault');
+  });
+
+  it('shows the pick the game master made for this player', async () => {
+    const { rootForce } = await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(ownPick('force-guest', 'deploy')));
+    expect(screen.getByTestId('mission-force-own')).toHaveValue('force-guest');
+  });
+
+  it('forgets a removed player, so nobody waits for them', async () => {
+    await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(guestPick('deploy')));
+    expect(
+      await screen.findByTestId('mission-force-pid-guest-1'),
+    ).toBeInTheDocument();
+    await act(async () =>
+      socket.inject({
+        kind: 'CampaignEvent',
+        matchId: MATCH,
+        ts: TS,
+        event: {
+          type: 'ParticipantRemoved',
+          sequence: 3,
+          campaignId: CAMPAIGN,
+          ts: TS,
+          authorPlayerId: 'pid-gm-1',
+          scope: 'campaign',
+          payload: { participantId: 'pid-guest-1' },
+        },
+      }),
+    );
+    expect(screen.queryByTestId('mission-force-pid-guest-1')).toBeNull();
   });
 
   it('ignores refusals that are not about participation or this match', async () => {

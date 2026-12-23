@@ -41,6 +41,7 @@ const INVENTORY_CAMPAIGN_DISCRIMINANTS = [
   'RosterUnitChanged',
   'SalvageAllocated',
   'ParticipantRemoved',
+  'MissionForceChosen',
   'CampaignSnapshotPublished',
 ] as const;
 
@@ -117,6 +118,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['participantId'],
     (p) => (p['unexpected'] = true),
     (p) => (p['reason'] = 42),
+  ],
+  MissionForceChosen: [
+    (p) => delete p['playerId'],
+    (p) => (p['unexpected'] = true),
+    (p) => (p['choice'] = 'reserve'),
   ],
   CampaignSnapshotPublished: [
     (p) => delete (p['state'] as MutablePayload)['salvagePool'],

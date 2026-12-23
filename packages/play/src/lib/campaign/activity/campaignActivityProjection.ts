@@ -134,6 +134,7 @@ function describeCampaignFact(
   switch (event.type) {
     case 'CampaignDayAdvanced':
     case 'CampaignSnapshotPublished':
+    case 'MissionForceChosen':
       return null;
     case 'FundsChanged': {
       const { delta, reason, balance } = event.payload;

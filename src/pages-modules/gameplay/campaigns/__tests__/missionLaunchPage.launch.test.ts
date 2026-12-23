@@ -1,4 +1,4 @@
-import type { ICoopParticipationRecord } from '@/lib/campaign/coop/coopRuntimeSession';
+import type { ICoopForceContribution } from '@/lib/campaign/coop/composeCoopEncounter';
 import type { LaunchCoopMissionResult } from '@/lib/campaign/coop/launchCoopMission';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 /**
@@ -238,17 +238,13 @@ function coopInput() {
     campaignKey: campaign.id,
     missionKey: mission.id,
     matchId: 'match-1',
-    localForce: force,
-    localPlayerId: 'host',
     localChoice: 'deploy' as const,
-    otherRecord: {
-      matchId: 'match-1',
-      missionId: mission.id,
-      playerId: 'guest',
-      role: 'guest' as const,
-      choice: 'deploy' as const,
+    contributions: (['host', 'guest'] as const).map((playerId) => ({
+      playerId,
+      role: playerId,
+      participation: 'deploy' as const,
       force,
-    },
+    })),
     readinessProjection: readyProjection(),
     router: { push: jest.fn(async () => true) },
     store,
@@ -560,14 +556,10 @@ describe('launchMissionFromPage', () => {
       missions: new Map([[mission.id, mission]]),
       coopSession: createHostCoopSession('ROOM1', 'match-1'),
     };
-    const otherRecord: ICoopParticipationRecord = {
-      matchId: 'match-1',
-      missionId: 'mission-1',
-      playerId: 'guest',
-      role: 'guest',
-      choice: 'deploy',
-      force,
-    };
+    const contributions: readonly ICoopForceContribution[] = [
+      { playerId: 'host', role: 'host', participation: 'deploy', force },
+      { playerId: 'guest', role: 'guest', participation: 'deploy', force },
+    ];
     const setLaunchError = jest.fn();
     const router = { push: jest.fn() };
 
@@ -576,9 +568,7 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord,
-      localPlayerId: 'host',
+      contributions,
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -638,9 +628,7 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord,
-      localPlayerId: 'host',
+      contributions,
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -661,9 +649,7 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord,
-      localPlayerId: 'host',
+      contributions,
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -712,16 +698,10 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: 'match-1',
-      localForce: force,
-      otherRecord: {
-        matchId: 'match-1',
-        missionId: 'mission-1',
-        playerId: 'guest',
-        role: 'guest',
-        choice: 'deploy',
-        force,
-      },
-      localPlayerId: 'host',
+      contributions: [
+        { playerId: 'host', role: 'host', participation: 'deploy', force },
+        { playerId: 'guest', role: 'guest', participation: 'deploy', force },
+      ],
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -780,8 +760,6 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: null,
-      localForce: force,
-      localPlayerId: 'host',
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,
@@ -848,8 +826,6 @@ describe('launchMissionFromPage', () => {
       campaignKey: campaign.id,
       missionKey: 'mission-1',
       matchId: null,
-      localForce: force,
-      localPlayerId: 'host',
       localChoice: 'deploy',
       readinessProjection: readyProjection(),
       router,

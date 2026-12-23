@@ -123,6 +123,13 @@ export function campaignEventEntityRefs(
         },
       );
       break;
+    case 'MissionForceChosen':
+      refs.push({
+        entityType: CAMPAIGN_ENTITY_TYPES.mission,
+        entityId: event.payload.missionId,
+        role: 'force-chosen',
+      });
+      break;
     case 'CampaignDayAdvanced':
     case 'FundsChanged':
       break;

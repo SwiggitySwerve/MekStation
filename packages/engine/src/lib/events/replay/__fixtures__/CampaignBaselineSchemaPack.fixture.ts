@@ -64,6 +64,12 @@ export const VALID_CAMPAIGN_EVENT_PAYLOADS: Readonly<
     participantId: 'player-unavailable',
     reason: 'unavailable',
   },
+  MissionForceChosen: {
+    missionId: 'mission-1',
+    playerId: 'player-1',
+    choice: 'deploy',
+    forceId: 'force-1',
+  },
   CampaignSnapshotPublished: {
     state: {
       campaignId: 'campaign-snapshot',

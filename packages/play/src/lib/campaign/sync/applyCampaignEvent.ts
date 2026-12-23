@@ -96,6 +96,8 @@ const CAMPAIGN_EVENT_REDUCERS: CampaignEventReducerMap = {
   SalvageAllocated: applySalvageAllocated,
   ParticipantRemoved: (state) => state,
   CampaignMissionLaunched: (state) => state,
+  // Read by `foldMissionForces`, beside the ledger.
+  MissionForceChosen: (state) => state,
 };
 
 function reduceCampaignEvent<T extends CampaignEventType>(

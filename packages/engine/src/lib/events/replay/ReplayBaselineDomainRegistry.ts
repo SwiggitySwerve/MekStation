@@ -80,7 +80,7 @@ const COMBAT_COMPOSITION_COMPLETENESS: [
 void COMBAT_COMPOSITION_COMPLETENESS;
 
 /**
- * The eight canonical campaign discriminants as runtime values.
+ * The canonical campaign discriminants as runtime values.
  * `CampaignEventType` is a type-only string union with no runtime
  * object, so the values are pinned here; the two `satisfies`/`Exclude`
  * guards make the pin two-way exhaustive against the live union.
@@ -94,6 +94,7 @@ const CANONICAL_CAMPAIGN_EVENT_TYPES = [
   'SalvageAllocated',
   'ParticipantRemoved',
   'CampaignMissionLaunched',
+  'MissionForceChosen',
   'CampaignSnapshotPublished',
 ] as const satisfies readonly CampaignEventType[];
 

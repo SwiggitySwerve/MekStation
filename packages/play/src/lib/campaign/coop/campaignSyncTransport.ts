@@ -75,7 +75,14 @@ export interface ICampaignSyncTransport {
   sendHostIntent(
     intent: CampaignHostCommand | ICampaignReconcileBattleIntent,
   ): void;
-  sendParticipation(participation: ICampaignParticipationPayload): void;
+  /**
+   * `forPlayerId`: the game master picks for that player. `asDefault`: keep
+   * the pick that stands, if there is one.
+   */
+  sendParticipation(
+    participation: ICampaignParticipationPayload,
+    options?: { readonly forPlayerId?: string; readonly asDefault?: boolean },
+  ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   onError(handler: (error: unknown) => void): () => void;
   /** Local lifecycle signal; late subscribers are called immediately. */
@@ -398,12 +405,13 @@ export function connectCampaignSyncTransport(
         intent,
       });
     },
-    sendParticipation: (participation) => {
+    sendParticipation: (participation, extra = {}) => {
       sendEnvelope({
         kind: 'CampaignParticipation',
         matchId: options.matchId,
         ts: nowIso(),
         playerId: options.playerId,
+        ...extra,
         participation,
       });
     },

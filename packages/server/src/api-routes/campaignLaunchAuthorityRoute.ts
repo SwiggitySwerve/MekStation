@@ -184,8 +184,7 @@ function readMissionContext(
   ) {
     return { kind: 'legacy' };
   }
-  // Durable claims cannot reconstruct deploy/HQ choices after host loss.
-  // This read door never recovers a host or guesses a missing choice.
+  // This read door never recovers a host.
   if (
     !entry ||
     entry.host.isClosed() ||
@@ -197,7 +196,6 @@ function readMissionContext(
   return {
     kind: 'signed',
     records: entry.getParticipationRecords(input.missionId),
-    claims,
     members: listActiveCampaignSessionParticipants(
       input.campaignId,
       input.sessionId,

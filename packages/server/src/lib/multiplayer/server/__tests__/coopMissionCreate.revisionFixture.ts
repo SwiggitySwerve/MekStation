@@ -306,7 +306,7 @@ export async function openRevisionFixture(
       .parse(registered.body);
     const entry = getCampaignHostRegistry().get(matchId);
     assert.ok(entry);
-    acceptFixtureParticipation(entry, [
+    await acceptFixtureParticipation(entry, [
       { playerId: host.playerId, forceId: 'force-host', choice: 'deploy' },
       { playerId: guest.playerId, forceId: 'force-guest', choice: 'deploy' },
     ]);

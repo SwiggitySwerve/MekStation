@@ -1,21 +1,17 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+
+import type { CoopParticipant } from '@/lib/campaign/coop/coopParticipants';
 
 import { Button } from '@/components/ui';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
-import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import {
-  coopParticipantsSchema,
-  type CoopParticipant,
-  type CoopParticipants,
-} from '@/lib/campaign/coop/coopParticipants';
 import {
   getCoopMatchId,
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
 
-/** How often the list is read again, so joins and drops show up. */
-const REFRESH_MS = 10_000;
+import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
+
 /** How long a removal may go unanswered before it is reported as failed. */
 const REMOVAL_TIMEOUT_MS = 30_000;
 
@@ -28,13 +24,6 @@ export function CoopPlayersPanel({
   const matchId =
     coopSession?.mode === 'host' ? getCoopMatchId(coopSession) : undefined;
   return matchId ? <HostPlayers key={matchId} matchId={matchId} /> : null;
-}
-
-function memberName(member: CoopParticipant): string {
-  if (member.displayName) return member.displayName;
-  return member.isGameMaster
-    ? 'You'
-    : `Player ${member.participantId.slice(0, 8)}`;
 }
 
 /** Ask the authority to remove a player; true once it acknowledged. */
@@ -81,33 +70,10 @@ function HostPlayers({
 }: {
   readonly matchId: string;
 }): React.ReactElement | null {
-  const [list, setList] = useState<CoopParticipants | null>(null);
+  const { list, refresh } = useCoopParticipants(matchId);
   const [leaving, setLeaving] = useState<CoopParticipant | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  // A failed read keeps the last list; the next one tries again.
-  const refresh = useCallback(async (): Promise<void> => {
-    const token = readCoopCampaignToken(matchId);
-    if (!token) return;
-    try {
-      const response = await fetch(
-        `/api/multiplayer/matches/${encodeURIComponent(matchId)}/participants`,
-        { headers: { Authorization: `Bearer ${token.wireToken}` } },
-      );
-      if (!response.ok) return;
-      const parsed = coopParticipantsSchema.safeParse(await response.json());
-      if (parsed.success) setList(parsed.data);
-    } catch {
-      return;
-    }
-  }, [matchId]);
-
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
 
   if (!list) return null;
 
@@ -149,7 +115,7 @@ function HostPlayers({
           >
             <div className="min-w-0">
               <p className="text-text-theme-primary text-sm break-words">
-                {memberName(member)}
+                {coopMemberName(member)}
               </p>
               <p className="text-text-theme-secondary text-xs">
                 {member.isGameMaster && <span>Game Master · </span>}
@@ -186,7 +152,7 @@ function HostPlayers({
           }
         >
           <p className="text-text-theme-secondary text-sm">
-            {memberName(leaving)} stops receiving this campaign and is
+            {coopMemberName(leaving)} stops receiving this campaign and is
             disconnected from any battle being fought. They cannot rejoin this
             session, even with the room code. To let them back in, end the
             session, host it again and send them the new room code.

@@ -24,7 +24,7 @@ import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import {
-  admitBoundCampaignParticipation,
+  participationConnectionRefusal,
   captureCampaignConnectionBaseline,
 } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
@@ -145,23 +145,6 @@ export interface ICampaignSeatBindOutcome {
     | 'revoked';
 }
 
-/**
- * Durable force ownership, narrowed to the one question this layer asks.
- *
- * Optional for the same reason membership is: the tests that bind a
- * socket have no database, and a session without durable ownership
- * behaves exactly as it did before this port existed.
- */
-export interface ICampaignForceClaimPort {
-  readonly claim: (input: {
-    readonly campaignId: string;
-    readonly sessionId: string;
-    readonly missionId: string;
-    readonly forceId: string;
-    readonly participantId: string;
-  }) => { readonly kind: 'claimed' | 'already-held' | 'held-by-other' };
-}
-
 export interface IBindCampaignSyncConnectionDeps {
   socket: IWireCampaignSocket;
   matchId: string;
@@ -194,7 +177,6 @@ export interface IBindCampaignSyncConnectionDeps {
    * hiding inside the store.
    */
   membership?: ICampaignSessionMembershipPort | null;
-  forceClaims?: ICampaignForceClaimPort | null;
   /**
    * Durable replica for the room-code guest path. Omitted sockets try
    * the process database; explicit null keeps joinGuest (unit tests
@@ -290,7 +272,6 @@ export async function bindCampaignSyncConnection({
   replicaStore,
   roomCodeGrantIssuer,
   membership,
-  forceClaims,
   artifactUse,
   applicationReceipts,
 }: IBindCampaignSyncConnectionDeps): Promise<IBoundCampaignSyncConnection | null> {
@@ -373,7 +354,6 @@ export async function bindCampaignSyncConnection({
       replicaStore,
       roomCodeGrantIssuer,
       membership,
-      forceClaims,
       artifactUse,
       application,
     });
@@ -400,7 +380,6 @@ interface IHandleInboundDeps {
   replicaStore?: SQLiteCampaignReplicaStore | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
-  forceClaims?: ICampaignForceClaimPort | null;
   artifactUse?: CampaignArtifactUseReader;
   application: CampaignApplicationConnection | null;
 }
@@ -421,7 +400,6 @@ async function handleInbound({
   replicaStore,
   roomCodeGrantIssuer,
   membership,
-  forceClaims,
   artifactUse,
   application,
 }: IHandleInboundDeps): Promise<void> {
@@ -537,7 +515,6 @@ async function handleInbound({
       replicaStore,
       roomCodeGrantIssuer,
       membership,
-      forceClaims,
       artifactUse,
       application,
     });
@@ -568,7 +545,6 @@ interface IDispatchCampaignEnvelopeDeps {
   replicaStore?: SQLiteCampaignReplicaStore | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
-  forceClaims?: ICampaignForceClaimPort | null;
   artifactUse?: CampaignArtifactUseReader;
   application: CampaignApplicationConnection | null;
 }
@@ -588,7 +564,6 @@ async function dispatchCampaignEnvelope({
   replicaStore,
   roomCodeGrantIssuer,
   membership,
-  forceClaims,
   artifactUse,
   application,
 }: IDispatchCampaignEnvelopeDeps): Promise<void> {
@@ -708,13 +683,13 @@ async function dispatchCampaignEnvelope({
       });
       return;
     case 'CampaignParticipation':
-      handleCampaignParticipation({
+      await handleCampaignParticipation({
         envelope,
         socket,
         entry,
         matchId,
         verifiedPlayerId,
-        forceClaims,
+        membership,
       });
       return;
     case 'CampaignAck':
@@ -1698,68 +1673,64 @@ async function handleCampaignDecision({
   });
 }
 
-function handleCampaignParticipation({
+async function handleCampaignParticipation({
   envelope,
   socket,
   entry,
   matchId,
   verifiedPlayerId,
-  forceClaims,
+  membership,
 }: {
   envelope: Extract<ICampaignClientMessage, { kind: 'CampaignParticipation' }>;
   socket: IWireCampaignSocket;
   entry: ICampaignHostRegistryEntry;
   matchId: string;
   verifiedPlayerId: string;
-  forceClaims?: ICampaignForceClaimPort | null;
-}): void {
-  const admitted = admitBoundCampaignParticipation({
+  membership?: ICampaignSessionMembershipPort | null;
+}): Promise<void> {
+  const { missionId, choice, forceId } = envelope.participation;
+  const refused = participationConnectionRefusal(
     socket,
     entry,
     verifiedPlayerId,
-    payload: envelope.participation,
-  });
-  if (!admitted.ok) {
-    send(socket, errorFrame(matchId, admitted.code, admitted.reason));
+  );
+  if (refused) {
+    send(socket, errorFrame(matchId, refused.code, refused.reason));
     return;
   }
-  // The in-memory rule already refused a force a teammate holds THIS
-  // session. The durable claim is what makes that survive a restart,
-  // which is when the in-memory records are gone and the force would
-  // otherwise be free for the taking. Writing it is also what settles a
-  // race: the insert either wins or names the holder, where two
-  // read-then-admit checks could both pass.
-  if (!admitted.idempotent) {
-    const claimed = forceClaims?.claim({
-      campaignId: entry.campaignId,
-      sessionId: matchId,
-      missionId: admitted.record.missionId,
-      forceId: admitted.record.force.id,
-      participantId: admitted.record.playerId,
-    });
-    if (claimed?.kind === 'held-by-other') {
-      send(socket, errorFrame(matchId, 'INVALID_INTENT', 'foreign-force'));
-      return;
-    }
-  }
-  const acceptance = {
-    kind: 'CampaignParticipation' as const,
-    matchId,
-    ts: nowIso(),
-    playerId: admitted.record.playerId,
-    role: admitted.record.role,
-    participation: {
-      missionId: admitted.record.missionId,
-      forceId: admitted.record.force.id,
-      choice: admitted.record.choice,
+  const chosen = await entry.host.chooseMissionForce({
+    actorId: verifiedPlayerId,
+    pick: {
+      missionId,
+      playerId: envelope.forPlayerId ?? verifiedPlayerId,
+      choice,
+      ...(forceId === undefined ? {} : { forceId }),
     },
-  };
-  if (admitted.idempotent) {
-    send(socket, acceptance);
-    return;
+    asDefault: envelope.asDefault,
+    isParticipant: (playerId) =>
+      !membership || membership.isActive(entry.campaignId, matchId, playerId),
+  });
+  if (!chosen.ok)
+    send(socket, errorFrame(matchId, 'INVALID_INTENT', chosen.reason));
+  // Every pick of the mission, because one pick can move another player's
+  // force. When nothing changed only who asked hears what stands.
+  const changed = chosen.ok && !chosen.unchanged;
+  for (const record of entry.getParticipationRecords(missionId)) {
+    const frame = {
+      kind: 'CampaignParticipation' as const,
+      matchId,
+      ts: nowIso(),
+      playerId: record.playerId,
+      role: record.role,
+      participation: {
+        missionId,
+        choice: record.choice,
+        ...(record.force ? { forceId: record.force.id } : {}),
+      },
+    };
+    if (changed) broadcast(matchId, frame);
+    else send(socket, frame);
   }
-  entry.publishParticipation(admitted.record);
-  broadcast(matchId, acceptance);
 }
 
 function sendCampaignEvent(

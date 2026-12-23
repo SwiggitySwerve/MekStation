@@ -94,16 +94,7 @@ export async function joinRecordedCoopMission(
 export async function prepareCoopMission(
   input: ICoopLaunchMissionInput,
 ): Promise<CoopMissionLaunchOperation> {
-  const {
-    campaign,
-    missionKey,
-    matchId,
-    store,
-    localForce,
-    localChoice,
-    localPlayerId,
-    otherRecord,
-  } = input;
+  const { campaign, missionKey, matchId, store, contributions } = input;
   const { launchCoopMission, prepareCoopMissionLaunch } =
     await import('@/lib/campaign/coop/launchCoopMission');
   useCampaignPersistenceStore.getState().clearLaunchConflict();
@@ -113,20 +104,7 @@ export async function prepareCoopMission(
     missionKey,
     matchId,
     encounter: buildLaunchEncounter(campaign, missionKey),
-    contributions: [
-      {
-        playerId: localPlayerId,
-        role: campaign.coopSession.mode,
-        force: localForce,
-        choice: localChoice,
-      },
-      otherRecord,
-    ].map((entry) => ({
-      playerId: entry.playerId,
-      role: entry.role,
-      force: entry.force,
-      participation: entry.choice,
-    })),
+    contributions,
     selectedUnits: Object.values(
       runtime?.host.getState().rosterUnits ?? {},
     ).map((unit) => ({
