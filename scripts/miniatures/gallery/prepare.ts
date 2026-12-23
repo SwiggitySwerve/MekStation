@@ -18,7 +18,7 @@ import { stockAlignment, swapAlignment } from './alignment';
 import { pairedArmCradle } from './armCradle';
 import { pairedAssassinPods } from './assassinPods';
 import { pairedCheekBank } from './cheekBank';
-import { isGunGap } from './fittingIssues';
+import { besides, isGunGap } from './fittingIssues';
 import { measureLevel } from './measure';
 import { pairedArmOptics } from './pairedArmOptics';
 import { registerPreviewContacts } from './previewRegistration';
@@ -175,7 +175,13 @@ async function fitPrint(
       board,
     });
     const { roster, status } = attachment ?? item;
-    const fitted = attachment ?? { studio, board };
+    const found = attachment ?? { studio, board };
+    // A back the fitting holds itself was never measured.
+    const own = attachment?.own ?? [];
+    const fitted = {
+      studio: [...found.studio, ...besides(high.stockBacks[i], own)],
+      board: [...found.board, ...besides(low.stockBacks[i], own)],
+    };
     const { weapons, disagreement } = status;
     const warnings = [...roster.warnings];
     if (disagreement) warnings.push('roster-disagreement:' + id);

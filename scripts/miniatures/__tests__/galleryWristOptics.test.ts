@@ -86,10 +86,15 @@ itWithModels(
         loadouts: [source.loadout],
         views: false,
       };
-      const { record, stockIssues } = await measureLevel(input, level, data);
+      const { record, stockIssues, stockBacks } = await measureLevel(
+        input,
+        level,
+        data,
+      );
       await expectListedBuild(asset.id, TONNAGE, [stockId], {
         record,
         stockIssues,
+        stockBacks,
       });
       expect(record.sectionIssues).toEqual([]);
       expect(record.registrationIssues).toEqual([]);
@@ -151,7 +156,7 @@ itWithModels(
       expect(frame.origin[2]).toBeCloseTo(35.19, 1);
       expect(width).toBeCloseTo(2.328, 2);
       expect(reach).toBeCloseTo(1.77, 1);
-      const { record, stockIssues } = await measureLevel(
+      const { record, stockIssues, stockBacks } = await measureLevel(
         {
           asset,
           body: job.body,
@@ -166,6 +171,7 @@ itWithModels(
       await expectListedBuild(asset.id, TONNAGE, [stockId], {
         record,
         stockIssues,
+        stockBacks,
       });
       expect(record.sectionIssues).toEqual([]);
       expect(record.registrationIssues).toEqual([]);

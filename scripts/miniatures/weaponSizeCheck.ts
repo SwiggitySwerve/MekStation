@@ -95,7 +95,7 @@ export interface ISizedVariant {
   /** Stock weapons the roster cannot put into the loadout or draw. */
   readonly withheld?: readonly IMiniatureMount[];
   /** What the gallery's own check of the drawn variant found at each level.
-   * It alone sees guns that run into something. */
+   * It alone sees guns that run into something, and backs that hang. */
   readonly issues?: Readonly<Partial<Record<MountLevel, readonly string[]>>>;
   /** The guns a hand fit holds, by instance. This check cannot replay the
    * fit, so only the gallery knows whether one of them lacks a place. */
@@ -264,7 +264,7 @@ function inspect({
       `the roster cannot draw ${mount.name} (${place(mount)})`,
     );
   const guns = loadout.filter((m) => weaponModuleStyle(m));
-  /** The guns whose barrel gives a gun its length at the first level. */
+  /** The seat whose barrel gives a gun its length at the first level. */
   const givers = new Map<string, string>();
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
@@ -350,13 +350,15 @@ function inspect({
       );
     }
     const seats = customMountSeats(table);
+    const rule = { tonnage, chassisId: table.chassisId };
     for (const { instanceId, hardpointId } of placements) {
-      const giver = lengthGiver(
-        seats.find((s) => s.id === hardpointId)!,
-        seats,
-        placements,
-      );
-      const from = giver === undefined ? 'the table' : onSeat(giver).join();
+      const from =
+        lengthGiver(
+          seats.find((s) => s.id === hardpointId)!,
+          seats,
+          placements,
+          rule,
+        ) ?? 'the table';
       const first = givers.get(instanceId) ?? from;
       givers.set(instanceId, first);
       if (first !== from)
@@ -364,10 +366,7 @@ function inspect({
           `${variant}: length of ${name(instanceId)} on ${hardpointId} comes from ${first} at ${LEVELS[0]} and from ${from} at ${level}`,
         );
     }
-    const sizingAt = placedSizing(seats, placements, {
-      tonnage,
-      chassisId: table.chassisId,
-    });
+    const sizingAt = placedSizing(seats, placements, rule);
     for (const [seatId, [seat, styles, size]] of drawn) {
       if (styles.length > 1) {
         const ids = onSeat(seatId);

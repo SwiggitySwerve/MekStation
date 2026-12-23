@@ -279,6 +279,7 @@ describe('fitting the available artist appearances', () => {
               ...errors('stock:' + i),
               ...(i ? errors('missing:') : []),
             ]),
+            stockBacks: loadouts.map(() => []),
             customPlacements: [],
             png: undefined,
           };

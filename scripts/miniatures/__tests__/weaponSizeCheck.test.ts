@@ -300,12 +300,60 @@ describe('a gun as long as its twin', () => {
     expect(check({ ...barrelFit, front: 4.1 })).toEqual([]);
     expect(check({ ...barrelFit, estimated: true })).toEqual([
       expect.stringMatching(
-        /length of Medium Laser on arm comes from c at board and from b at studio/,
+        /length of Medium Laser on arm comes from right-leg at board and from left-arm at studio/,
       ),
       expect.stringMatching(
-        /length of Medium Laser on left-arm comes from c at board and from b at studio/,
+        /length of Medium Laser on left-arm comes from right-leg at board and from left-arm at studio/,
       ),
     ]);
+  });
+
+  it('follows the seat of a barrel, not the gun which stands on it', () => {
+    // Two guns share a location, whose seats are in another order on the
+    // board, so they change places.
+    const second: ISeatHardpoint = {
+      ...left,
+      id: 'left-arm-2',
+      anchor: { ...left.anchor, seatId: 'left-arm-2' },
+      barrelFit: { ...barrelFit, front: 7 },
+    };
+    const both = [...guns, { ...gun('c'), location: MechLocation.LEFT_ARM }];
+    const failures = weaponSizeFailures({
+      ...row(both, [seat, left, second]),
+      boardTable: { ...table, hardpoints: [seat, second, left] },
+    });
+    // The third gun keeps its length. Each of the two gets another barrel.
+    expect(failures).toHaveLength(2);
+    expect(failures.join()).toMatch(
+      / on left-arm comes .* on left-arm-2 comes /,
+    );
+  });
+
+  it('leaves out launchers, which take no length from a barrel', () => {
+    const rack = (id: string, location: MechLocation) => ({
+      ...gun(id, 'lrm-5', 'LRM 5'),
+      location,
+    });
+    const racks = [
+      rack('a', MechLocation.RIGHT_ARM),
+      rack('b', MechLocation.LEFT_ARM),
+      rack('c', MechLocation.RIGHT_LEG),
+    ];
+    const leg = { ...left, id: 'leg', location: MechLocation.RIGHT_LEG };
+    const at = (estimated?: true) => ({
+      ...table,
+      hardpoints: [
+        seat,
+        { ...left, barrelFit: { ...barrelFit, estimated } },
+        leg,
+      ],
+    });
+    const failures = weaponSizeFailures({
+      ...row(racks),
+      table: at(),
+      boardTable: at(true),
+    });
+    expect(failures.filter((f) => f.includes('comes from'))).toEqual([]);
   });
 });
 
@@ -522,6 +570,22 @@ describe("what the gallery's own check found", () => {
       ['collision', 'Medium Laser + Small Laser', 'Right Arm + Center Torso'],
       ['blocked', 'Small Laser', 'Center Torso'],
       ['twist', 'Medium Laser', 'Right Arm'],
+    ]);
+  });
+
+  it('names a gun whose back stands in the air, in a line the list can hold', () => {
+    const { found: gap, failures } = report(both(['back:arm[0]']));
+    expect(gap).toEqual([
+      expect.objectContaining({
+        kind: StockGapKind.Back,
+        gun: 'Medium Laser',
+        location: 'Right Arm',
+      }),
+    ]);
+    expect(failures.join()).not.toContain('back:arm[0] at');
+    expect(readMissingList(JSON.parse(formatMissingList(gap)))).toEqual(gap);
+    expect(packGapErrors(['probe'], gap)).toEqual([
+      expect.stringContaining('back Medium Laser (Right Arm)'),
     ]);
   });
 

@@ -20,6 +20,8 @@ export enum StockGapKind {
   Blocked = 'blocked',
   /** The gun hits the mech when the waist turns. */
   Twist = 'twist',
+  /** A corner of the gun's back stands in the air. */
+  Back = 'back',
 }
 
 /** The kinds which only a check against the drawn mech can find. */
@@ -27,10 +29,11 @@ export const CONTACT_KINDS = [
   StockGapKind.Collision,
   StockGapKind.Blocked,
   StockGapKind.Twist,
+  StockGapKind.Back,
 ] as const;
 
-/** The gaps a gun can have: no place, into another gun, a covered muzzle, or
- * into the mech when the waist turns. */
+/** The gaps a gun can have: no place, into another gun, a covered muzzle,
+ * into the mech when the waist turns, or a back which stands in the air. */
 export const isGunGap = (issue: string): boolean =>
   [StockGapKind.Missing, ...CONTACT_KINDS].some((k) =>
     issue.startsWith(k + ':'),
@@ -48,6 +51,12 @@ function names(issue: string, parts: readonly string[]): boolean {
     );
 }
 
+/** The issues which name none of these parts. */
+export const besides = (
+  issues: readonly string[],
+  parts: readonly string[],
+): string[] => issues.filter((issue) => !names(issue, parts));
+
 const gapsOnly = (issues: readonly string[], own: readonly string[]) =>
   issues.every((issue) => isGunGap(issue) && !names(issue, own));
 
@@ -59,6 +68,8 @@ export const donorGaps = (issues: readonly string[]): string[] =>
 export interface IFittingGate {
   /** The fitted build's issues, or the plain ones where none were judged. */
   readonly fitted: Readonly<Record<MountLevel, readonly string[]>>;
+  /** The guns, tools and seats of the last build which was accepted. */
+  readonly own: readonly string[];
   /** Judge one level of a fitted build and keep its issues if it passes. */
   allows(
     level: MountLevel,
@@ -74,8 +85,12 @@ export function fittingGate(
   board: readonly string[] = [],
 ): IFittingGate {
   const fitted = { studio, board };
+  let held: readonly string[] = [];
   return {
     fitted,
+    get own() {
+      return held;
+    },
     allows(
       level,
       issues,
@@ -88,6 +103,7 @@ export function fittingGate(
       )
         return false;
       fitted[level] = issues;
+      held = own;
       return true;
     },
   };

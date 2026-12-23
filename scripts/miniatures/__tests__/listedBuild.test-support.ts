@@ -10,7 +10,7 @@ import { listedGaps, listedVariants } from './listedGaps.test-support';
 
 type Measured = Pick<
   Awaited<ReturnType<typeof measureLevel>>,
-  'record' | 'stockIssues'
+  'record' | 'stockIssues' | 'stockBacks'
 >;
 
 /** `stockIds` name the loadouts in the order they were measured. A level
@@ -20,15 +20,16 @@ export async function expectListedBuild(
   modelId: string,
   tonnage: number,
   stockIds: readonly string[],
-  { record, stockIssues }: Measured,
+  { record, stockIssues, stockBacks }: Measured,
   tools: readonly string[] = [],
 ): Promise<void> {
   expect(stockIssues).toHaveLength(stockIds.length);
+  const issues = stockIssues.map((row, i) => [...row, ...stockBacks[i]]);
   const build = {
     modelId,
     variants: stockIds.map((stockId) => ({ stockId })),
   } as Parameters<typeof listedGaps>[0];
-  expect(stockIds.filter((_, i) => stockIssues[i].length).sort()).toEqual(
+  expect(stockIds.filter((_, i) => issues[i].length).sort()).toEqual(
     listedVariants(build),
   );
   const rows = await withRosters(
@@ -38,7 +39,7 @@ export async function expectListedBuild(
       table: record.table,
       tonnage,
       // One table stands for both levels here.
-      issues: { studio: stockIssues[i], board: stockIssues[i] },
+      issues: { studio: issues[i], board: issues[i] },
     })),
   );
   const found = new Set<string>();

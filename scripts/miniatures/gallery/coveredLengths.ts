@@ -2,7 +2,9 @@
  * The length of a printed barrel can end inside the body where a gun of the
  * table's thickness stands: an estimate inside a hand, or a twin's stub
  * behind a ridge. The gun then takes the next length which shows its muzzle,
- * at last the table's. No length ever moves a gun from its place.
+ * at last the table's. A length from a flush lens is passed over in the same
+ * way for any new fault of its gun. No length ever moves a gun from its
+ * place.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -13,12 +15,14 @@ import { lengthGiver } from '@/components/gameplay/miniatureAssets/loadoutSizing
 import {
   isShallow,
   SIZE_TOLERANCE,
+  type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 
 import type { ISupportVerifier } from './refineSupport';
 
 import { StockGapKind } from './fittingIssues';
 import {
+  mentions,
   noNewIssues,
   type GalleryTable,
   type ISeatFit,
@@ -70,19 +74,21 @@ function sameLength(table: GalleryTable, id: string): string[] {
 }
 
 interface ISettleContext {
+  readonly sizing: IGunSizing;
   placements(table: GalleryTable, loadout: Loadout): Placements;
   /** The settled seats of the studio, which the board follows. */
   readonly studio?: readonly ISeatHardpoint[];
 }
 
 /** Lets the guns of a placed table take their barrels' lengths, except where
- * one covers a muzzle that the table's length shows. The board takes the
- * studio's exceptions, so that both levels draw one length. */
+ * one covers a muzzle that the table's length shows, or the length of a lens
+ * brings the gun a new fault. The board takes the studio's exceptions, so that
+ * both levels draw one length. */
 export function settleLengths(
   placed: ISeatFit & { readonly sectionIssues: string[] },
   loadouts: readonly Loadout[],
   verifier: ISupportVerifier,
-  { placements, studio }: ISettleContext,
+  { placements, sizing, studio }: ISettleContext,
 ): ISeatFit & { readonly sectionIssues: string[] } {
   const check = (table: GalleryTable) => ({
     table,
@@ -97,19 +103,36 @@ export function settleLengths(
   );
   for (const { id } of studio ? [] : placed.table.hardpoints) {
     const issue = `${StockGapKind.Blocked}:${id}[0]`;
-    const covered = ({ issues }: typeof fit) =>
-      issues.findIndex(
-        (row, i) => row.includes(issue) && !placed.issues[i].includes(issue),
+    const giverIn = (table: GalleryTable, loadout: Loadout) =>
+      lengthGiver(
+        table.hardpoints.find((s) => s.id === id)!,
+        table.hardpoints,
+        placements(table, loadout),
+        sizing,
       );
+    /** The first loadout whose length does not suit the gun: it covers the
+     * muzzle or, a lens's, brings the gun any other new fault. */
+    const spoiled = ({ table, issues }: typeof fit) =>
+      issues.findIndex((row, i) => {
+        const fresh = row.filter(
+          (x) => !placed.issues[i].includes(x) && mentions([x], id),
+        );
+        if (fresh.includes(issue)) return true;
+        if (!fresh.length) return false;
+        const giver = giverIn(table, loadouts[i]);
+        return table.hardpoints.some(
+          (s) =>
+            s.id === giver &&
+            s.id !== id &&
+            !!s.barrelFit &&
+            isShallow(s.barrelFit),
+        );
+      });
     let trial = fit;
-    for (let i = covered(trial); i >= 0; i = covered(trial)) {
+    for (let i = spoiled(trial); i >= 0; i = spoiled(trial)) {
       const { table } = trial;
       const seat = table.hardpoints.find((s) => s.id === id)!;
-      const giver = lengthGiver(
-        seat,
-        table.hardpoints,
-        placements(table, loadouts[i]),
-      );
+      const giver = giverIn(table, loadouts[i]);
       if (!giver || seat.coveredLengths?.includes(giver)) break;
       const coveredLengths = [
         ...new Set([
@@ -125,7 +148,7 @@ export function settleLengths(
     const before = fit.issues;
     if (
       trial !== fit &&
-      covered(trial) < 0 &&
+      spoiled(trial) < 0 &&
       trial.issues.every((row, i) => noNewIssues(before[i], row)) &&
       noNewIssues(
         verifier.checkSections(fit.table),

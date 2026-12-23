@@ -6,25 +6,35 @@
 import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { ModuleStyle } from './weapons';
 
-import { artistReach, isShallow, type IGunSizing } from './weaponSize';
+import { isLauncherStyle } from './weapons/layout';
+import {
+  artistReach,
+  isPortFace,
+  isShallow,
+  standsOut,
+  type IGunSizing,
+} from './weaponSize';
 
 /** How good a printed barrel is as the length of a weapon. */
 enum Source {
   Measured,
   Estimated,
+  Lens,
   None,
 }
 
 const isCovered = (seat: ISeatHardpoint, giver: ISeatHardpoint) =>
   seat.coveredLengths?.includes(giver.id) ?? false;
 
-/** A flush lens and a covered estimate have no length to give, and a
- * recorded muzzle belongs to the place it was recorded for. */
+/** A face of ports and a covered estimate have no length to give, and a
+ * recorded muzzle belongs to the place it was recorded for. The length of a
+ * flush lens ranks last, after every barrel. */
 function sourceOf(seat: ISeatHardpoint): Source {
   const fit = seat.barrelFit;
-  if (!fit || seat.muzzle !== undefined || isShallow(fit)) return Source.None;
-  if (!fit.estimated) return Source.Measured;
-  return isCovered(seat, seat) ? Source.None : Source.Estimated;
+  if (!fit || seat.muzzle !== undefined || isPortFace(fit)) return Source.None;
+  if (fit.estimated && isCovered(seat, seat)) return Source.None;
+  if (isShallow(fit)) return Source.Lens;
+  return fit.estimated ? Source.Estimated : Source.Measured;
 }
 
 const side = (location: string) => /\b(Left|Right)\b/.exec(location)?.[0];
@@ -44,12 +54,19 @@ function twinOf(
   seat: ISeatHardpoint,
   style: ModuleStyle,
   seats: readonly ISeatHardpoint[],
+  sizing: IGunSizing,
 ): ISeatHardpoint | undefined {
   const own = sourceOf(seat);
   // A lens and a recorded muzzle have their own place.
-  if (own === Source.None && artistReach(seat, style) !== undefined) return;
+  if (own >= Source.Lens && artistReach(seat, style) !== undefined) return;
   return seats
-    .filter((s) => sourceOf(s) < own && !isCovered(seat, s))
+    .filter(
+      (s) =>
+        sourceOf(s) < own &&
+        !isCovered(seat, s) &&
+        (sourceOf(s) !== Source.Lens ||
+          standsOut(seat, style, artistReach(s, style) ?? 0, sizing)),
+    )
     .sort(
       (a, b) =>
         sourceOf(a) - sourceOf(b) ||
@@ -65,15 +82,18 @@ type Guns = Iterable<readonly [ISeatHardpoint, readonly ModuleStyle[]]>;
 /**
  * The seat which gives the gun on each seat its length, by seat id. Only guns
  * alone on an ordinary seat take part: an extra point was measured with the
- * table's length, and guns which share a bracket have the table's too.
+ * table's length, and guns which share a bracket have the table's too, as has
+ * every launcher.
  */
 function twins(
   guns: Guns,
+  sizing: IGunSizing,
 ): Map<string, { giver: ISeatHardpoint; style: ModuleStyle }> {
   const groups = new Map<ModuleStyle, ISeatHardpoint[]>();
   for (const [seat, styles] of guns) {
     const [style] = styles;
-    if (styles.length !== 1 || seat.extraPoint) continue;
+    if (styles.length !== 1 || seat.extraPoint || isLauncherStyle(style))
+      continue;
     groups.set(style, [...(groups.get(style) ?? []), seat]);
   }
   const found = new Map<
@@ -82,7 +102,7 @@ function twins(
   >();
   for (const [style, seats] of groups)
     for (const seat of seats) {
-      const giver = twinOf(seat, style, seats);
+      const giver = twinOf(seat, style, seats, sizing);
       if (giver) found.set(seat.id, { giver, style });
     }
   return found;
@@ -90,7 +110,7 @@ function twins(
 
 /** The size of the gun on each seat, given every gun of the mech. */
 export function loadoutSizing(guns: Guns, sizing: IGunSizing): SeatSizing {
-  const found = twins(guns);
+  const found = twins(guns, sizing);
   return (seat) => {
     const twin = found.get(seat.id);
     if (!twin) return sizing;
@@ -118,8 +138,9 @@ export function lengthGiver(
   seat: ISeatHardpoint,
   seats: readonly ISeatHardpoint[],
   placements: readonly IPlacedGun[],
+  sizing: IGunSizing,
 ): string | undefined {
-  const twin = twins(placedGuns(seats, placements)).get(seat.id);
+  const twin = twins(placedGuns(seats, placements), sizing).get(seat.id);
   if (twin) return twin.giver.id;
   const [gun, second] = placements.filter((p) => p.hardpointId === seat.id);
   if (gun && !second && artistReach(seat, gun.style) !== undefined)
