@@ -9,7 +9,7 @@ Source-of-truth specs, change tracking, and planning for the OpenSpec workflow (
 | **`specs/`** | Canonical specifications (`specs/<name>/spec.md`). Index: `specs/README.md`. |
 | **`changes/`** | Active changes — one directory per in-flight change (kebab-case). |
 | **`changes/archive/`** | Completed changes. Folders are typically prefixed with `YYYY-MM-DD-` for sorting. |
-| **`planning/`** | [Active rework plan](planning/ACTIVE-CHANGES-ROADMAP.md) and historical plans. |
+| **`planning/`** | One design note that is still unbuilt: [reusable miniature weapon connections](planning/miniature-weapon-mounts.md). Other open work is in [`docs/OPEN-WORK.md`](../docs/OPEN-WORK.md). |
 | **`templates/`** | OpenSpec templates and `TEMPLATE_GUIDE.md`. |
 | **`scripts/`** | Terminology and validation helpers (`scripts/README.md`). |
 | **`.sessions/`** | OpenSpec CLI session state (checked in for continuity; safe to ignore locally if your workflow differs). |
@@ -19,4 +19,3 @@ Source-of-truth specs, change tracking, and planning for the OpenSpec workflow (
 
 - **New work**: `openspec new change "<kebab-name>"` → materializes under `changes/<kebab-name>/`.
 - **Archive**: When a change is finished, it belongs under `changes/archive/` with a date prefix, not a second top-level `archive/` tree.
-- **Execution plans** live in `planning/`, not mixed with `changes/`, so `changes/` only contains real OpenSpec change directories plus `archive/`.
