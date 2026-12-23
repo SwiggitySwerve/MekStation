@@ -25,6 +25,8 @@ import {
   DayPhase,
   getDayPipeline,
   isFirstOfMonth,
+  isFirstOfQuarter,
+  isFirstOfYear,
 } from '../dayPipeline';
 
 interface FinancialStepResult {
@@ -245,7 +247,21 @@ function processLoanPayments(
   return { events, campaign: updatedCampaign };
 }
 
+/** Whether tax is collected on this day under the campaign's setting. */
+function isTaxDay(campaign: ICampaign, date: Date): boolean {
+  switch (campaign.options.taxFrequency) {
+    case 'monthly':
+      return isFirstOfMonth(date);
+    case 'quarterly':
+      return isFirstOfQuarter(date);
+    default:
+      return isFirstOfYear(date);
+  }
+}
+
 function processTaxes(campaign: ICampaign, date: Date): FinancialStepResult {
+  if (!isTaxDay(campaign, date)) return { events: [], campaign };
+
   const taxAmount = calculateTaxes(campaign);
 
   if (taxAmount.isZero()) {
@@ -258,7 +274,7 @@ function processTaxes(campaign: ICampaign, date: Date): FinancialStepResult {
     type: TransactionType.Tax,
     amount: taxAmount,
     date,
-    description: `Monthly taxes (${campaign.options.taxRate}% on profits)`,
+    description: `Taxes (${campaign.options.taxRate}% on profits)`,
   };
 
   const updatedCampaign: ICampaign = {

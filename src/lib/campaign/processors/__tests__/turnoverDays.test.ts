@@ -1,6 +1,8 @@
+import { createLoan } from '@/lib/finances/loanService';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { Money } from '@/types/campaign/Money';
 
 import {
   makeRosterPilot,
@@ -42,5 +44,19 @@ describe('turnover on the first of the month', () => {
     expect(
       events.filter((event) => event.type === 'turnover_departure'),
     ).toHaveLength(2);
+  });
+
+  it('keeps the company loans when a departure is settled', () => {
+    const start = '3025-02-01T00:00:00Z';
+    const loans = [createLoan(new Money(50_000), 0.05, 12, new Date(start))];
+    const base = createCampaign('Indebted Co.', 'mercenary', EVERYONE_LEAVES);
+    const { campaign, events } = playDay(
+      { ...base, finances: { ...base.finances, loans } },
+      start,
+    );
+    expect(events.some((event) => event.type === 'turnover_departure')).toBe(
+      true,
+    );
+    expect(campaign.finances.loans).toEqual(loans);
   });
 });

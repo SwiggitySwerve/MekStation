@@ -22,15 +22,10 @@ import {
   getDayPipeline,
   isMonday,
   isFirstOfMonth,
+  isFirstOfQuarter,
   isFirstOfYear,
 } from '../dayPipeline';
 import { runTurnoverChecks } from '../turnover/turnoverCheck';
-
-const QUARTER_MONTHS = new Set([0, 3, 6, 9]);
-
-function isFirstOfQuarter(date: Date): boolean {
-  return date.getUTCDate() === 1 && QUARTER_MONTHS.has(date.getUTCMonth());
-}
 
 /** Saves from before the on/off option have no value there and stay on. */
 export function shouldRunTurnover(
@@ -116,6 +111,7 @@ export function applyTurnoverResults(
   return {
     ...campaign,
     finances: {
+      ...campaign.finances,
       transactions: [...campaign.finances.transactions, ...newTransactions],
       balance: updatedBalance,
     },
