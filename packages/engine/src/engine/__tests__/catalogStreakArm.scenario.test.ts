@@ -4,9 +4,9 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
-import { runWeaponAttackForUnit } from '@/simulation/runner/phases/weaponAttackUnit';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 

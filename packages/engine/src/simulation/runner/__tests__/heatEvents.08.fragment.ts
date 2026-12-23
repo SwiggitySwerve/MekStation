@@ -236,6 +236,7 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
       const head = events.find(
         (e) =>
           e.type === GameEventType.PilotHit &&
+          (e.payload as IPilotHitPayload).unitId === 'opponent-1' &&
           (e.payload as IPilotHitPayload).source === 'head_hit',
       );
       if (head) {
@@ -248,6 +249,7 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
       const ph = seenEvents.find(
         (e) =>
           e.type === GameEventType.PilotHit &&
+          (e.payload as IPilotHitPayload).unitId === 'opponent-1' &&
           (e.payload as IPilotHitPayload).source === 'head_hit',
       );
       const payload = ph!.payload as IPilotHitPayload;

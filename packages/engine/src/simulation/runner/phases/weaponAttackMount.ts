@@ -18,7 +18,6 @@ import { createMinimalWeapon } from '../SimulationRunnerSupport';
 import {
   appendWeaponAttackInvalidEvent,
   declaredAttackPayloadMaps,
-  isInactiveWeaponPhaseUnit,
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import { findINarcNemesisRedirectTarget } from './weaponAttackDesignatorMarkers';
@@ -31,10 +30,14 @@ import {
   resolveRunnerWeaponRoster,
 } from './weaponAttackMountLegality';
 import { buildWeaponAttackShotContext } from './weaponAttackShotContext';
-import { runWeaponAttackShots } from './weaponAttackShots';
+import {
+  declareWeaponAttackShot,
+  type IDeclaredWeaponShot,
+} from './weaponAttackShots';
 import { validateDeclaredAttackTarget } from './weaponAttackTargetValidation';
 
-export function runWeaponAttackMount(options: {
+/** Declares one weapon's fire; undefined when it may not fire. */
+export function declareWeaponAttackMount(options: {
   readonly currentState: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -52,11 +55,7 @@ export function runWeaponAttackMount(options: {
   readonly getOrSeedManifest: WeaponAttackManifestResolver;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly environmentalConditions?: IEnvironmentalConditions;
-}): { readonly state: IGameState; readonly stopUnitAttack: boolean } {
-  if (isInactiveWeaponPhaseUnit(options.currentState.units[options.unitId])) {
-    return { state: options.currentState, stopUnitAttack: true };
-  }
-
+}): IDeclaredWeaponShot | undefined {
   let targetId = attackTargetIdForWeapon(options.attackEvent, options.weaponId);
   const targetValidation = validateDeclaredAttackTarget({
     currentState: options.currentState,
@@ -68,7 +67,7 @@ export function runWeaponAttackMount(options: {
     declaredWeaponIds: [options.weaponId],
   });
   if (!targetValidation.permitted) {
-    return { state: options.currentState, stopUnitAttack: false };
+    return undefined;
   }
 
   const hydratedWeapon = options.weaponLookup.get(options.weaponId);
@@ -84,7 +83,7 @@ export function runWeaponAttackMount(options: {
       details:
         'Declared weapon id was not present in the hydrated catalog weapon map',
     });
-    return { state: options.currentState, stopUnitAttack: false };
+    return undefined;
   }
 
   const fireMode = requestedWeaponFireMode(
@@ -127,12 +126,7 @@ export function runWeaponAttackMount(options: {
 
   const attackerNow = options.currentState.units[options.unitId];
   const targetNow = options.currentState.units[targetId];
-  if (isInactiveWeaponPhaseUnit(attackerNow)) {
-    return { state: options.currentState, stopUnitAttack: true };
-  }
-  if (isUnavailableWeaponAttackTarget(targetNow)) {
-    return { state: options.currentState, stopUnitAttack: true };
-  }
+  if (isUnavailableWeaponAttackTarget(targetNow)) return undefined;
 
   const weaponRoster = resolveRunnerWeaponRoster(
     options.hydratedWeapons && options.hydratedWeapons.length > 0
@@ -168,7 +162,7 @@ export function runWeaponAttackMount(options: {
         ? { details: preShotLegality.details }
         : {}),
     });
-    return { state: options.currentState, stopUnitAttack: false };
+    return undefined;
   }
 
   const shotContext = buildWeaponAttackShotContext({
@@ -181,7 +175,7 @@ export function runWeaponAttackMount(options: {
     ammoWeaponType,
   });
   if (shotContext === undefined) {
-    return { state: options.currentState, stopUnitAttack: false };
+    return undefined;
   }
   if (preShotLegality.deferredWaterInvalid !== undefined) {
     appendWeaponAttackInvalidEvent({
@@ -194,41 +188,38 @@ export function runWeaponAttackMount(options: {
       reason: preShotLegality.deferredWaterInvalid.reason,
       details: preShotLegality.deferredWaterInvalid.details,
     });
-    return { state: options.currentState, stopUnitAttack: false };
+    return undefined;
   }
 
-  return {
-    state: runWeaponAttackShots({
-      currentState: options.currentState,
-      events: options.events,
-      gameId: options.gameId,
-      attackerId: options.unitId,
-      targetId,
-      weaponId: options.weaponId,
-      baseWeapon,
-      selectedMode,
-      d6Roller: options.d6Roller,
-      indirectFireResolution: shotContext.indirectFireResolution,
-      targetHex: targetNow.position,
-      indirectFirePenalty: shotContext.indirectFirePenalty,
-      ammoWeaponType,
-      declaredAttack: shotContext.declaredAttack,
-      declaredWeaponModes,
-      declaredSelectedAMSWeaponIds,
-      rangeBracket: shotContext.rangeBracket,
-      firingArc: shotContext.firingArc,
-      targetPartialCover: shotContext.targetPartialCover,
-      damageableCoverProvider: shotContext.damageableCoverProvider,
-      grid: options.grid,
-      optionalRules: options.optionalRules,
-      getOrSeedManifest: options.getOrSeedManifest,
-      manifestsByUnit: options.manifestsByUnit,
-      weaponsByUnit: options.weaponsByUnit,
-      selectedAMSWeaponId,
-      distance: shotContext.distance,
-    }),
-    stopUnitAttack: false,
+  const shot: IDeclaredWeaponShot = {
+    events: options.events,
+    gameId: options.gameId,
+    attackerId: options.unitId,
+    targetId,
+    weaponId: options.weaponId,
+    baseWeapon,
+    selectedMode,
+    d6Roller: options.d6Roller,
+    indirectFireResolution: shotContext.indirectFireResolution,
+    targetHex: targetNow.position,
+    indirectFirePenalty: shotContext.indirectFirePenalty,
+    ammoWeaponType,
+    declaredAttack: shotContext.declaredAttack,
+    declaredWeaponModes,
+    declaredSelectedAMSWeaponIds,
+    rangeBracket: shotContext.rangeBracket,
+    firingArc: shotContext.firingArc,
+    targetPartialCover: shotContext.targetPartialCover,
+    damageableCoverProvider: shotContext.damageableCoverProvider,
+    grid: options.grid,
+    optionalRules: options.optionalRules,
+    getOrSeedManifest: options.getOrSeedManifest,
+    manifestsByUnit: options.manifestsByUnit,
+    weaponsByUnit: options.weaponsByUnit,
+    selectedAMSWeaponId,
+    distance: shotContext.distance,
   };
+  return declareWeaponAttackShot(options.currentState, shot) ? shot : undefined;
 }
 
 function attackTargetIdForWeapon(

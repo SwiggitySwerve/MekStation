@@ -7,7 +7,7 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runWeaponAttackForUnit } from '@/simulation/runner/phases/weaponAttackUnit';
+import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';

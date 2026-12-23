@@ -21,6 +21,7 @@ import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IAIUnitState, IWeapon } from '../../ai/types';
 import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
+import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
 import { withAttackSight } from '../../ai/AIAttackSight';
 import { toAIUnitState } from '../SimulationRunnerSupport';
@@ -32,7 +33,7 @@ import {
   selectPrimaryWeaponAttackTargetId,
   weaponPhaseEnemyUnits,
 } from './weaponAttackContext';
-import { runWeaponAttackMount } from './weaponAttackMount';
+import { declareWeaponAttackMount } from './weaponAttackMount';
 import { legalDeclaredTargetIdsForPrimarySelection } from './weaponAttackMountLegality';
 
 /** Turn the torso as the attack asks and record it, as a session does. */
@@ -72,7 +73,7 @@ function clearTurretJamInstead(
     events,
     gameId,
   }: Pick<
-    Parameters<typeof runWeaponAttackForUnit>[0],
+    Parameters<typeof declareWeaponAttacksForUnit>[0],
     'currentState' | 'events' | 'gameId'
   >,
   unit: IGameState['units'][string],
@@ -87,7 +88,11 @@ function clearTurretJamInstead(
   };
 }
 
-export function runWeaponAttackForUnit(options: {
+/**
+ * Chooses and declares one unit's fire. Nothing is resolved here; the state
+ * changes only by a torso twist or a cleared turret.
+ */
+export function declareWeaponAttacksForUnit(options: {
   readonly currentState: IGameState;
   readonly unitId: string;
   readonly botPlayer: IAIPlayer;
@@ -101,10 +106,13 @@ export function runWeaponAttackForUnit(options: {
   readonly getOrSeedManifest: WeaponAttackManifestResolver;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
-}): IGameState {
+}): {
+  readonly state: IGameState;
+  readonly shots: readonly IDeclaredWeaponShot[];
+} {
   const unit = options.currentState.units[options.unitId];
   if (isInactiveWeaponPhaseUnit(unit) || sensorsDestroyedReason(unit)) {
-    return options.currentState;
+    return { state: options.currentState, shots: [] };
   }
 
   const aiUnit = toAIUnitState(
@@ -127,7 +135,7 @@ export function runWeaponAttackForUnit(options: {
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
   if (!hasDeclaredWeaponAttackEvent(attackEvent)) {
-    return clearTurretJamInstead(options, unit);
+    return { state: clearTurretJamInstead(options, unit), shots: [] };
   }
 
   const plannedState = applyPlannedTorsoTwist(options, attackEvent);
@@ -150,11 +158,11 @@ export function runWeaponAttackForUnit(options: {
     }),
   );
 
-  let currentState = plannedState;
+  const shots: IDeclaredWeaponShot[] = [];
   const seenDeclaredWeaponIds = new Set<string>();
   for (const weaponId of declaredWeaponIds) {
-    const mountResult = runWeaponAttackMount({
-      currentState,
+    const shot = declareWeaponAttackMount({
+      currentState: plannedState,
       events: options.events,
       gameId: options.gameId,
       unitId: options.unitId,
@@ -173,8 +181,7 @@ export function runWeaponAttackForUnit(options: {
       environmentalConditions: options.environmentalConditions,
     });
     seenDeclaredWeaponIds.add(weaponId);
-    currentState = mountResult.state;
-    if (mountResult.stopUnitAttack) break;
+    if (shot) shots.push(shot);
   }
-  return currentState;
+  return { state: plannedState, shots };
 }

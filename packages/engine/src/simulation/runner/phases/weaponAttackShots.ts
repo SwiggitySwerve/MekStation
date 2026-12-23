@@ -13,6 +13,7 @@ import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
+import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
@@ -23,7 +24,6 @@ import { createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import {
   appendWeaponAttackInvalidEvent,
-  isInactiveWeaponPhaseUnit,
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import {
@@ -45,8 +45,8 @@ import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 
-export function runWeaponAttackShots(options: {
-  readonly currentState: IGameState;
+/** One weapon's fire as declared; damage taken since does not change it. */
+export interface IDeclaredWeaponShot {
   readonly events: IGameEvent[];
   readonly gameId: string;
   readonly attackerId: string;
@@ -81,51 +81,52 @@ export function runWeaponAttackShots(options: {
   readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]> | undefined;
   readonly selectedAMSWeaponId: string | undefined;
   readonly distance: number;
-}): IGameState {
+}
+
+/** Whether a round is left for the shot; the log says so when none is. */
+function hasRoundFor(
+  currentState: IGameState,
+  shot: IDeclaredWeaponShot,
+): boolean {
+  const { attackerId, baseWeapon, events, gameId, targetId, weaponId } = shot;
+  if (
+    hasAmmoForValidShot(
+      currentState.units[attackerId],
+      baseWeapon,
+      shot.selectedMode,
+    )
+  ) {
+    return true;
+  }
+  appendWeaponAttackInvalidEvent({
+    events,
+    gameId,
+    turn: currentState.turn,
+    attackerId,
+    targetId,
+    weaponId,
+    reason: 'OutOfAmmo',
+  });
+  return false;
+}
+
+/** Records the declaration. False when the weapon has no round to fire. */
+export function declareWeaponAttackShot(
+  currentState: IGameState,
+  shot: IDeclaredWeaponShot,
+): boolean {
   const {
-    ammoWeaponType,
-    baseWeapon,
-    d6Roller,
+    attackerId,
     declaredAttack,
     declaredSelectedAMSWeaponIds,
     declaredWeaponModes,
-    distance,
     events,
     firingArc,
     gameId,
-    getOrSeedManifest,
-    grid,
-    indirectFirePenalty,
-    indirectFireResolution,
-    manifestsByUnit,
-    optionalRules,
-    rangeBracket,
-    selectedAMSWeaponId,
-    selectedMode,
-    targetHex,
     targetId,
-    targetPartialCover,
     weaponId,
-    weaponsByUnit,
-  } = options;
-  const unitId = options.attackerId;
-  let currentState = options.currentState;
-
-  const attackerBefore = currentState.units[unitId];
-  const targetBefore = currentState.units[targetId];
-
-  if (!hasAmmoForValidShot(attackerBefore, baseWeapon, selectedMode)) {
-    appendWeaponAttackInvalidEvent({
-      events,
-      gameId,
-      turn: currentState.turn,
-      attackerId: unitId,
-      targetId,
-      weaponId,
-      reason: 'OutOfAmmo',
-    });
-    return currentState;
-  }
+  } = shot;
+  if (!hasRoundFor(currentState, shot)) return false;
 
   events.push(
     createGameEvent(
@@ -135,7 +136,7 @@ export function runWeaponAttackShots(options: {
       currentState.turn,
       GamePhase.WeaponAttack,
       {
-        attackerId: unitId,
+        attackerId,
         targetId,
         weapons: [weaponId],
         ...(declaredWeaponModes ? { weaponModes: declaredWeaponModes } : {}),
@@ -144,10 +145,10 @@ export function runWeaponAttackShots(options: {
           : {}),
         toHitNumber: declaredAttack.toHitNumber,
         modifiers: declaredAttack.modifiers,
-        range: bracketToPayloadRange(rangeBracket),
+        range: bracketToPayloadRange(shot.rangeBracket),
         firingArc,
       },
-      unitId,
+      attackerId,
     ),
   );
 
@@ -155,12 +156,77 @@ export function runWeaponAttackShots(options: {
     events,
     gameId,
     turn: currentState.turn,
-    attackerId: unitId,
+    attackerId,
     weaponId,
-    targetHex,
-    toHitPenalty: indirectFirePenalty,
-    indirectFireResolution,
+    targetHex: shot.targetHex,
+    toHitPenalty: shot.indirectFirePenalty,
+    indirectFireResolution: shot.indirectFireResolution,
   });
+  return true;
+}
+
+/** An indirect shot misses once its spotter is gone; the log names it. */
+function hasLostSpotter(
+  currentState: IGameState,
+  shot: IDeclaredWeaponShot,
+): boolean {
+  const { attackerId, events, gameId, indirectFireResolution } = shot;
+  const spotterId =
+    indirectFireResolution?.permitted && indirectFireResolution.isIndirect
+      ? indirectFireResolution.spotterId
+      : undefined;
+  if (!spotterId || !currentState.units[spotterId]?.destroyed) return false;
+  events.push(
+    createIndirectFireSpotterLostEvent(
+      gameId,
+      events.length,
+      currentState.turn,
+      attackerId,
+      spotterId,
+      shot.weaponId,
+      shot.targetHex,
+      'los',
+      'Spotter destroyed before resolution',
+    ),
+  );
+  return true;
+}
+
+/**
+ * Resolves a declared shot on the board as it now stands. The shooter may have
+ * been destroyed since: weapon fire is simultaneous.
+ */
+export function resolveDeclaredWeaponShot(
+  state: IGameState,
+  shot: IDeclaredWeaponShot,
+): IGameState {
+  const {
+    ammoWeaponType,
+    attackerId: unitId,
+    baseWeapon,
+    d6Roller,
+    declaredAttack,
+    declaredWeaponModes,
+    distance,
+    events,
+    firingArc,
+    gameId,
+    getOrSeedManifest,
+    grid,
+    indirectFireResolution,
+    manifestsByUnit,
+    optionalRules,
+    selectedAMSWeaponId,
+    selectedMode,
+    targetId,
+    targetPartialCover,
+    weaponId,
+    weaponsByUnit,
+  } = shot;
+  if (!hasRoundFor(state, shot)) return state;
+  let currentState = state;
+  const attackerBefore = currentState.units[unitId];
+  const targetBefore = currentState.units[targetId];
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
   const attackRoll = d6Roller() + d6Roller();
@@ -180,7 +246,8 @@ export function runWeaponAttackShots(options: {
     currentState = markWeaponJammed(currentState, unitId, baseWeapon.id);
   }
 
-  if (attackRoll < declaredAttack.toHitNumber) {
+  const spotterLost = hasLostSpotter(currentState, shot);
+  if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
     return resolveWeaponAttackMiss({
       currentState,
       events,
@@ -287,8 +354,7 @@ export function runWeaponAttackShots(options: {
     const isFirstHit = resolvedHits === 0;
     if (
       !isFirstHit &&
-      (isInactiveWeaponPhaseUnit(currentState.units[unitId]) ||
-        isUnavailableWeaponAttackTarget(currentState.units[targetId]))
+      isUnavailableWeaponAttackTarget(currentState.units[targetId])
     ) {
       break;
     }
@@ -313,7 +379,7 @@ export function runWeaponAttackShots(options: {
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
       partialCover: targetPartialCover,
-      damageableCoverProvider: options.damageableCoverProvider,
+      damageableCoverProvider: shot.damageableCoverProvider,
       grid,
       hullDown: targetBefore.hullDown ?? false,
       d6Roller,
