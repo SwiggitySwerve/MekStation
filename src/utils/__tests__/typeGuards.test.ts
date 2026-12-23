@@ -2,6 +2,8 @@
  * Type Guards Tests
  *
  * Tests for type guard implementations for safe type narrowing.
+ *
+ * @spec openspec/specs/core-entity-types/spec.md
  */
 
 import { RulesLevel } from '@/types/enums/RulesLevel';
@@ -111,6 +113,7 @@ describe('isSlottedComponent', () => {
   it('should return false for non-integer slots', () => {
     expect(isSlottedComponent({ criticalSlots: 1.5 })).toBe(false);
     expect(isSlottedComponent({ criticalSlots: 2.7 })).toBe(false);
+    expect(isSlottedComponent({ criticalSlots: NaN })).toBe(false);
   });
 });
 
@@ -162,6 +165,11 @@ describe('isTechBaseEntity', () => {
     expect(isTechBaseEntity(null)).toBe(false);
     expect(isTechBaseEntity(undefined)).toBe(false);
     expect(isTechBaseEntity({})).toBe(false);
+  });
+
+  it('should return false when either property is missing', () => {
+    expect(isTechBaseEntity({ techBase: TechBase.INNER_SPHERE })).toBe(false);
+    expect(isTechBaseEntity({ rulesLevel: RulesLevel.STANDARD })).toBe(false);
   });
 
   it('should return false for invalid tech base', () => {
@@ -222,6 +230,12 @@ describe('isTemporalEntity', () => {
     ).toBe(false);
   });
 
+  it('should return false for non-number extinction year', () => {
+    expect(
+      isTemporalEntity({ introductionYear: 2500, extinctionYear: '3050' }),
+    ).toBe(false);
+  });
+
   it('should allow undefined extinction year', () => {
     expect(
       isTemporalEntity({ introductionYear: 3025, extinctionYear: undefined }),
@@ -242,6 +256,11 @@ describe('isValuedComponent', () => {
   it('should return false for invalid values', () => {
     expect(isValuedComponent(null)).toBe(false);
     expect(isValuedComponent({})).toBe(false);
+  });
+
+  it('should return false when either property is missing', () => {
+    expect(isValuedComponent({ costCBills: 1000 })).toBe(false);
+    expect(isValuedComponent({ battleValue: 500 })).toBe(false);
   });
 
   it('should return false for negative values', () => {
@@ -285,6 +304,7 @@ describe('isDocumentedEntity', () => {
 
   it('should return false for non-integer pageReference', () => {
     expect(isDocumentedEntity({ pageReference: 12.5 })).toBe(false);
+    expect(isDocumentedEntity({ pageReference: 'page 49' })).toBe(false);
   });
 });
 
@@ -293,9 +313,8 @@ describe('isDocumentedEntity', () => {
 // =============================================================================
 
 describe('isValidTechBase', () => {
-  it('should return true for valid tech bases', () => {
-    expect(isValidTechBase(TechBase.INNER_SPHERE)).toBe(true);
-    expect(isValidTechBase(TechBase.CLAN)).toBe(true);
+  it.each(Object.values(TechBase))('should accept %s', (value) => {
+    expect(isValidTechBase(value)).toBe(true);
   });
 
   it('should return false for invalid tech bases', () => {
@@ -305,10 +324,8 @@ describe('isValidTechBase', () => {
 });
 
 describe('isValidRulesLevel', () => {
-  it('should return true for valid rules levels', () => {
-    expect(isValidRulesLevel(RulesLevel.INTRODUCTORY)).toBe(true);
-    expect(isValidRulesLevel(RulesLevel.STANDARD)).toBe(true);
-    expect(isValidRulesLevel(RulesLevel.ADVANCED)).toBe(true);
+  it.each(Object.values(RulesLevel))('should accept %s', (value) => {
+    expect(isValidRulesLevel(value)).toBe(true);
   });
 
   it('should return false for invalid rules levels', () => {
@@ -317,10 +334,8 @@ describe('isValidRulesLevel', () => {
 });
 
 describe('isValidEra', () => {
-  it('should return true for valid eras', () => {
-    expect(isValidEra(Era.STAR_LEAGUE)).toBe(true);
-    expect(isValidEra(Era.LATE_SUCCESSION_WARS)).toBe(true);
-    expect(isValidEra(Era.CLAN_INVASION)).toBe(true);
+  it.each(Object.values(Era))('should accept %s', (value) => {
+    expect(isValidEra(value)).toBe(true);
   });
 
   it('should return false for invalid eras', () => {

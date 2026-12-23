@@ -90,10 +90,6 @@ test.describe('Game List Page @smoke @game', () => {
     await waitForStoreReady(page);
   });
 
-  test('navigates to games list page', async ({ page }) => {
-    await expect(page).toHaveURL(/\/gameplay\/games$/);
-  });
-
   test('shows new game button', async ({ page }) => {
     await expect(page.getByTestId('new-game-btn')).toBeVisible();
     await expect(

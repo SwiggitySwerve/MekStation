@@ -198,12 +198,12 @@ export interface IAttackResolvedPayload {
 
 /**
  * Fog-of-war redacted attack resolution. Sent to the target owner when the
- * attacker is hidden; weapon and attacker identifiers are intentionally absent.
+ * attacker is hidden; the attacker, the weapon and the number the shot needed
+ * are intentionally absent.
  */
 export interface IRedactedAttackResolvedPayload {
   readonly targetId: string;
   readonly roll: number;
-  readonly toHitNumber: number;
   readonly hit: boolean;
   readonly location?: string;
   readonly damage?: number;

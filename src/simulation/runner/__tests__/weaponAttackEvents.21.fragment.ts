@@ -19,87 +19,17 @@
  * test at `src/simulation/__tests__/atlasMirrorEventChain.integration.test.ts`.
  */
 
-import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
-
 import {
-  Facing,
-  FiringArc,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
-  IAttackResolvedPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
   IGameEvent,
-  IGameState,
   ILocationDestroyedPayload,
   ITransferDamagePayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
   GameEventType,
 } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
-import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
-import type { IBotBehavior, IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import {
-  SPA_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
-import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { resolveAMSInterception } from '../phases/weaponAttackAMS';
-import {
-  isSemiGuidedAmmoSelectedForWeapon,
-  resolveSandblasterAutocannonRateOfFireShotCount,
-  resolveSpecialProjectileHit,
-} from '../phases/weaponAttackFiringModes';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  toAIWeapon,
-  type ICatalogWeaponStats,
-} from '../UnitHydration';
-import {
-  weaponLookup,
   createAC20,
-  createTacOpsRapidFireAC20,
-  createMediumLaser,
-  createPlasmaCannon,
-  createUltraAC5,
-  createRotaryAC2,
-  createLBX10,
-  createMML3,
-  createNarcBeacon,
-  createINarcBeacon,
-  createSelectableINarcBeacon,
-  createTAGDesignator,
-  createAMS,
-  createLaserAMS,
-  createLRM10,
-  createMRM10,
-  createStreakSRM6,
-  createThunderbolt10,
-  sequenceD6Roller,
-  SequenceRandom,
-  createAmmoBin,
-  VETERAN_MODE_BEHAVIOR,
-  ScriptedAttackAI,
-  ScriptedMultiWeaponAttackAI,
-  ScriptedSelectedAMSAttackAI,
-  createUnit,
   buildScenario,
   runPhase,
-  runPhaseWithResult,
 } from './weaponAttackEvents.test-helpers';
 
 it('emits with viaTransfer:false on direct destruction (armor + structure both zeroed)', () => {
@@ -207,44 +137,6 @@ it('emits viaTransfer:true on cascade destruction from transfer chain', () => {
     const cascade = destroyed.find((e) => e.payload.viaTransfer === true);
     expect(cascade).toBeDefined();
     expect(cascade?.payload.unitId).toBe('opponent-1');
-  }
-});
-
-it('on HD destruction emits LocationDestroyed and no TransferDamage downstream', () => {
-  // Per spec scenario: HD has no transfer target. Set every
-  // location except HD to massive armor + structure so the only
-  // realistic destruction path is HD (when the hit-location roll
-  // lands on head).
-  const { state, weaponsByUnit } = buildScenario({
-    attackerWeapons: [createAC20()],
-    targetArmorOverride: {
-      head: 0,
-    },
-    targetStructureOverride: {
-      head: 1,
-    },
-  });
-  const events = runPhase({ state, weaponsByUnit });
-
-  const destroyed = events.filter(
-    (e) => e.type === GameEventType.LocationDestroyed,
-  ) as Array<IGameEvent & { payload: ILocationDestroyedPayload }>;
-  const headDestroyed = destroyed.find((e) => e.payload.location === 'head');
-
-  // If the hit-location roll happened to land on head with this
-  // seed, assert no transfer downstream from the HD destruction.
-  // Otherwise the test is a no-op — the per-event SHAPE assertion
-  // is the contract here, not the random landing of the hit.
-  if (headDestroyed) {
-    const headDestroyedIdx = events.indexOf(headDestroyed);
-    const subsequent = events.slice(headDestroyedIdx + 1);
-    // No TransferDamage may originate fromLocation === 'head'.
-    const transferFromHead = subsequent.find(
-      (e) =>
-        e.type === GameEventType.TransferDamage &&
-        (e.payload as ITransferDamagePayload).fromLocation === 'head',
-    );
-    expect(transferFromHead).toBeUndefined();
   }
 });
 

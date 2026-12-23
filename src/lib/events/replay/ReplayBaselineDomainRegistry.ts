@@ -1,11 +1,12 @@
 /**
  * Complete domain registry composition (replay-safety PR 11).
  *
- * Composes the campaign pack and all eight combat packs into one
+ * Composes the campaign pack and all nine combat packs into one
  * baseline registration set and proves it exactly covers every
  * canonical replay discriminant: the eight `CampaignEventType` members
- * plus the 81 `GameEventType` members (80 frozen + `PhysicalAttackLocked`
- * per the 2026-08-21 schema-pack-inventory amendment).
+ * plus the 82 `GameEventType` members (80 frozen + `PhysicalAttackLocked`
+ * per the 2026-08-21 schema-pack-inventory amendment, and
+ * `UnitControlChanged` for co-op missions).
  *
  * Completeness is guarded twice:
  *
@@ -33,6 +34,7 @@ import type { CampaignEventType } from '@/types/campaign/CampaignSync';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { CombatBattleArmorEventType } from './CombatBattleArmorBaselineSchemaPack';
+import type { CombatControlEventType } from './CombatControlBaselineSchemaPack';
 import type { CombatDamageEventType } from './CombatDamageBaselineSchemaPack';
 import type { CombatLifecycleEventType } from './CombatLifecycleBaselineSchemaPack';
 import type { CombatMissionEventType } from './CombatMissionBaselineSchemaPack';
@@ -44,6 +46,7 @@ import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
 import { CAMPAIGN_BASELINE_SCHEMA_PACK } from './CampaignBaselineSchemaPack';
 import { COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK } from './CombatBattleArmorBaselineSchemaPack';
+import { COMBAT_CONTROL_BASELINE_SCHEMA_PACK } from './CombatControlBaselineSchemaPack';
 import { COMBAT_DAMAGE_BASELINE_SCHEMA_PACK } from './CombatDamageBaselineSchemaPack';
 import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from './CombatLifecycleBaselineSchemaPack';
 import { COMBAT_MISSION_BASELINE_SCHEMA_PACK } from './CombatMissionBaselineSchemaPack';
@@ -53,7 +56,7 @@ import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from './CombatRangedBaselineSchema
 import { COMBAT_VEHICLE_BASELINE_SCHEMA_PACK } from './CombatVehicleBaselineSchemaPack';
 import { ReplaySchemaRegistry } from './ReplaySchemaRegistry';
 
-/** Union of every discriminant the eight combat packs claim to own. */
+/** Union of every discriminant the nine combat packs claim to own. */
 type ComposedCombatEventType =
   | CombatLifecycleEventType
   | CombatMovementEventType
@@ -62,7 +65,8 @@ type ComposedCombatEventType =
   | CombatPhysicalEventType
   | CombatVehicleEventType
   | CombatMissionEventType
-  | CombatBattleArmorEventType;
+  | CombatBattleArmorEventType
+  | CombatControlEventType;
 
 /**
  * Compile-time completeness guard: both directions must be `never`. A
@@ -122,6 +126,7 @@ export const REPLAY_BASELINE_DOMAIN_SCHEMA_PACK: readonly IReplayEventSchemaRegi
     ...COMBAT_VEHICLE_BASELINE_SCHEMA_PACK,
     ...COMBAT_MISSION_BASELINE_SCHEMA_PACK,
     ...COMBAT_BATTLE_ARMOR_BASELINE_SCHEMA_PACK,
+    ...COMBAT_CONTROL_BASELINE_SCHEMA_PACK,
   ]);
 
 /**

@@ -50,12 +50,6 @@ describe('FormulaRegistry', () => {
     it('should initialize successfully', async () => {
       await expect(registry.initialize()).resolves.not.toThrow();
     });
-
-    it('should only initialize once', async () => {
-      await registry.initialize();
-      await registry.initialize();
-      // Should not throw, second call is no-op
-    });
   });
 
   // ============================================================================

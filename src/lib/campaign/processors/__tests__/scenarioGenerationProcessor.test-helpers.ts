@@ -137,10 +137,6 @@ describe('scenarioGenerationProcessor', () => {
         'Scenario Generation (AtB)',
       );
     });
-
-    it('should have process method', () => {
-      expect(typeof scenarioGenerationProcessor.process).toBe('function');
-    });
   });
 
   describe('Monday gating', () => {

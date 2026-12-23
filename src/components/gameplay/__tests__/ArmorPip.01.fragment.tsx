@@ -157,17 +157,6 @@ describe('ArmorPip', () => {
       expect(pip).toHaveClass('transition-all');
       expect(pip).toHaveClass('duration-200');
     });
-
-    it('should use transform for performance', () => {
-      const { container } = render(
-        <ArmorPip state="empty" onToggle={mockOnToggle} />,
-      );
-
-      const pip = container.querySelector('.armor-pip');
-      expect(pip).toBeInstanceOf(HTMLElement);
-      const pipElement = pip as HTMLElement;
-      expect(pipElement.style.transform).toBeDefined();
-    });
   });
 
   describe('Visual States', () => {

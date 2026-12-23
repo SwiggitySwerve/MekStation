@@ -135,6 +135,9 @@ it.each([
   ['support-laser-registry', 'Support Laser', 2],
   ['grenade-launcher-registry', 'Grenade Launcher', 1],
   ['infantrylrm-registry', 'LRM Launcher (Corean Farshot)', 3],
+  // Editor options are the same weapons, so they get the same numbers.
+  ['inf-support-laser', 'Support Laser', 2],
+  ['inf-lrm5', 'LRM Launcher', 3],
 ] as const)(
   'prices the individual point-blank flags for %s',
   (id, name, expected) => {

@@ -76,6 +76,20 @@ describe('catalog infantry record-sheet weapons', () => {
     expect(computeDamagePerTrooper(data)).toBe(0.602857142857143);
   });
 
+  it('prints the pinned Hammel Marksman long range', () => {
+    // InfantrySniperRifleHammelMarksman.java:70 infantryRange 4;
+    // InfantryWeapon.java:191-193 getLongRange() = infantryRange * 3.
+    const data = catalogSheet('foot-platoon-affs-sniper-detachment-2505+');
+    expect(data.primaryWeapon).toMatchObject({
+      name: 'Sniper Rifle (Hammel Marksman)',
+      infantryDamage: 0.28,
+      minimumRange: 0,
+      shortRange: 0,
+      mediumRange: 0,
+      longRange: 12,
+    });
+  });
+
   it('matches pinned MegaMek damage per trooper for every catalog unit', () => {
     const expected = pinned.damagePerTrooper as Record<string, number>;
     expect(index).toHaveLength(Object.keys(expected).length);

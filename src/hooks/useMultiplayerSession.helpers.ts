@@ -22,7 +22,6 @@ import {
 } from '@/lib/multiplayer/tacticalLifecycleState';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { isReplayFidelityReloadRequired } from '@/types/gameplay/ReplayFidelityVersion';
-import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 
 import type {
   IMatchClosedInfo,
@@ -290,9 +289,8 @@ function handleMatchPaused(
   // no longer names a seat drops the earlier peer grace.
   const peerPending =
     paused.reason === 'peer-pending' || paused.pendingSlots.length > 0;
-  const remainingMs = peerPending
-    ? (paused.graceRemainingMs ?? RECONNECT_GRACE_MS)
-    : 0;
+  // A seat without a grace is past it: the match waits with no countdown.
+  const remainingMs = paused.graceRemainingMs ?? 0;
   if (peerPending) {
     const isHost =
       context.lobbyStateRef.current?.hostPlayerId != null &&

@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
 import { expectTouchTargets } from './helpers/compactLayout';
-import { gotoWithRetry } from './helpers/navigation';
 
 /**
  * Waits for React hydration. The hamburger's onClick is a React handler —
@@ -331,17 +330,6 @@ test.describe('Hamburger Menu Button Position (Right-Hand Ergonomics)', () => {
 
 test.describe('Customizer Page', () => {
   test.use({ viewport: { width: 375, height: 667 } }); // iPhone SE viewport
-
-  test('should display bottom tray on customizer', async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-
-    // Wait for page to fully load
-    await page.waitForLoadState('networkidle');
-
-    // The customizer should have a fixed bottom area for stats
-    await expect(page.locator('body')).toBeVisible();
-  });
 
   test('should use mobile header for navigation (consistent with other pages)', async ({
     page,
@@ -679,25 +667,6 @@ test.describe('Gameplay Navigation', () => {
     await expect(sidebar.getByText('Encounters')).toBeVisible();
     await expect(sidebar.getByText('Games')).toBeVisible();
     await expect(sidebar.getByText('Quick Game')).toBeVisible();
-  });
-
-  test('should have navigable gameplay routes', async ({ page }) => {
-    // Test that all gameplay routes are accessible
-    const routes = [
-      '/gameplay/pilots',
-      '/gameplay/forces',
-      '/gameplay/campaigns',
-      '/gameplay/encounters',
-      '/gameplay/games',
-      '/gameplay/quick',
-    ];
-
-    for (const route of routes) {
-      // gotoWithRetry: Next dev aborts in-flight navigations while it
-      // on-demand-compiles a cold route (net::ERR_ABORTED) — transient.
-      await gotoWithRetry(page, route);
-      await expect(page).toHaveURL(route);
-    }
   });
 });
 

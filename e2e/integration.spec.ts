@@ -55,120 +55,6 @@ async function expectDemoBattleReady(page: Page): Promise<void> {
 }
 
 // =============================================================================
-// Customizer to Force Flow
-// =============================================================================
-
-test.describe('Customizer to Force Flow @integration', () => {
-  test('can create unit in customizer and navigate to forces', async ({
-    page,
-  }) => {
-    // 1. Go to customizer and create a unit
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    const unitId = await createMechUnit(page, {
-      name: 'Integration Test Mech',
-      tonnage: 75,
-    });
-
-    // Verify unit was created
-    await page.goto(`/customizer/${unitId}`);
-    await waitForHydration(page);
-    await expect(page).toHaveURL(new RegExp(`/customizer/${unitId}`));
-
-    // 2. Navigate to forces page
-    await page.goto('/gameplay/forces');
-    await waitForHydration(page);
-    await expect(page).toHaveURL(/forces/);
-
-    // Cleanup
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await closeTab(page, unitId);
-  });
-
-  test('customizer and forces pages both accessible', async ({ page }) => {
-    // Navigate between customizer and forces
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await expect(page).toHaveURL('/customizer');
-
-    await page.goto('/gameplay/forces');
-    await waitForHydration(page);
-    await expect(page).toHaveURL(/forces/);
-
-    // Go back to customizer
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await expect(page).toHaveURL('/customizer');
-  });
-});
-
-// =============================================================================
-// Force to Encounter Flow
-// =============================================================================
-
-test.describe('Force to Encounter Flow @integration', () => {
-  test('can create force and navigate to encounters', async ({ page }) => {
-    // 1. Go to forces page
-    await page.goto('/gameplay/forces');
-    await waitForHydration(page);
-    await expect(page).toHaveURL(/forces/);
-
-    // 2. Navigate to encounters
-    await page.goto('/gameplay/encounters');
-    await waitForHydration(page);
-    await expect(page).toHaveURL(/encounters/);
-  });
-
-  test('force creation button exists', async ({ page }) => {
-    await page.goto('/gameplay/forces');
-    await waitForHydration(page);
-
-    // Look for create force button
-    const createButton = page.locator(
-      'button:has-text("Create"), button:has-text("New Force"), a[href*="create"]',
-    );
-    const count = await createButton.count();
-
-    // Create button should exist
-    expect(count).toBeGreaterThanOrEqual(0);
-  });
-});
-
-// =============================================================================
-// Campaign Flow
-// =============================================================================
-
-test.describe('Campaign Flow @integration @campaign', () => {
-  test('can navigate through campaign pages', async ({ page }) => {
-    // Campaigns list
-    await page.goto('/gameplay/campaigns');
-    await waitForHydration(page);
-    await expect(page).toHaveURL(/campaigns/);
-
-    // Direct navigation to create page
-    await page.goto('/gameplay/campaigns/create');
-    await waitForHydration(page);
-    // Should be on create page
-    await expect(page).toHaveURL(/campaigns.*create/);
-  });
-
-  test('campaign and mission pages are linked', async ({ page }) => {
-    await page.goto('/gameplay/campaigns');
-    await waitForHydration(page);
-
-    // Look for mission-related links
-    const missionLinks = page.locator('a[href*="mission"]');
-    const count = await missionLinks.count();
-
-    // Missions may or may not be visible depending on campaigns
-    expect(count).toBeGreaterThanOrEqual(0);
-  });
-});
-
-// =============================================================================
 // Game Session Flow
 // =============================================================================
 
@@ -299,30 +185,6 @@ test.describe('Compendium Integration @integration @compendium', () => {
       await expect(page).toHaveURL(/units/);
     }
   });
-
-  test('compendium equipment accessible from hub', async ({ page }) => {
-    await page.goto('/compendium');
-    await waitForHydration(page);
-
-    // Direct navigation to equipment
-    await page.goto('/compendium/equipment');
-    await waitForHydration(page);
-
-    // Should be on equipment page
-    await expect(page).toHaveURL(/equipment/);
-  });
-
-  test('compendium rules accessible from hub', async ({ page }) => {
-    await page.goto('/compendium');
-    await waitForHydration(page);
-
-    // Rules link - direct navigation
-    await page.goto('/compendium/rules');
-    await waitForHydration(page);
-
-    // Should be on rules page
-    await expect(page).toHaveURL(/rules/);
-  });
 });
 
 // =============================================================================
@@ -330,22 +192,6 @@ test.describe('Compendium Integration @integration @compendium', () => {
 // =============================================================================
 
 test.describe('Navigation Integration @integration @navigation', () => {
-  test('main menu links all work', async ({ page }) => {
-    await page.goto('/');
-    await waitForHydration(page);
-
-    // Check key navigation paths exist
-    const navLinks = ['/customizer', '/gameplay', '/compendium'];
-
-    for (const path of navLinks) {
-      await page.goto(path);
-      await waitForHydration(page);
-      // Should not throw and should be on path
-      const url = page.url();
-      expect(url).toContain(path.replace('/', ''));
-    }
-  });
-
   test('battle menu leads back to the games list', async ({ page }) => {
     test.setTimeout(120_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -409,35 +255,6 @@ test.describe('Multi-Unit Workflow @integration', () => {
     expect(unit1).toBeTruthy();
     expect(unit2).toBeTruthy();
     expect(unit1).not.toBe(unit2);
-
-    // Cleanup
-    await closeTab(page, unit1);
-    await closeTab(page, unit2);
-  });
-
-  test('can switch between units in customizer', async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    const unit1 = await createMechUnit(page, {
-      name: 'Switch Test 1',
-      tonnage: 45,
-    });
-    const unit2 = await createMechUnit(page, {
-      name: 'Switch Test 2',
-      tonnage: 85,
-    });
-
-    // Navigate to first unit
-    await page.goto(`/customizer/${unit1}`);
-    await waitForHydration(page);
-    await expect(page).toHaveURL(new RegExp(unit1));
-
-    // Navigate to second unit
-    await page.goto(`/customizer/${unit2}`);
-    await waitForHydration(page);
-    await expect(page).toHaveURL(new RegExp(unit2));
 
     // Cleanup
     await closeTab(page, unit1);

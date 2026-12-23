@@ -73,8 +73,21 @@ function readPinnedWeapons(input) {
   return facts;
 }
 
+const traitsMask = (row) =>
+  Number(row.infantrySupport) | (Number(row.infantryArchaic) << 1);
+
 function generate(input, catalog) {
   const facts = readPinnedWeapons(input);
+  if (
+    Object.values(facts).some(
+      (row) =>
+        typeof row.infantrySupport !== 'boolean' ||
+        typeof row.infantryArchaic !== 'boolean',
+    )
+  )
+    throw Error(
+      'Regenerate pinned facts with WeaponBVFlags.java for F_INF_SUPPORT and F_INF_ARCHAIC',
+    );
   const { canonical, aliases, unmapped, ambiguous } = mapFlags(
     facts,
     catalog,
@@ -83,12 +96,17 @@ function generate(input, catalog) {
   // Resolve the new fact independently: an ambiguous infantry alias must not
   // erase an already represented direct-fire or linking flag.
   const infantry = mapFlags(facts, catalog, (row) => Number(row.infantry) << 4);
+  // Infantry weapon traits by catalog id, for catalog infantry weapons only.
+  const traits = mapFlags(facts, catalog, traitsMask);
+  const infantryTraits = new Map(
+    [...traits.canonical].filter(([id]) => infantry.canonical.get(id) === 16),
+  );
   const packed = (map) =>
     [...map]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, bits]) => `${name}:${bits}`)
       .join(' ');
-  const source = `// Generated from MegaMek 48fcb2f64 WeaponType flags; regenerate with\n// scripts/equipment-catalog/weapon-bv-flags.mjs <pinned-facts.json> <output.ts>.\n// Packed tables keep generated facts separate from the lookup rule.\nconst canonical = unpack(${JSON.stringify(packed(canonical))});\nconst native = unpack(${JSON.stringify(packed(aliases))});\nconst infantryCanonical = unpack(${JSON.stringify(packed(infantry.canonical))});\nconst infantryNative = unpack(${JSON.stringify(packed(infantry.aliases))});\nconst bits = { directFire: 1, artemis: 2, riscLaser: 4, apollo: 8, infantry: 16 } as const;\n\nfunction unpack(data: string): ReadonlyMap<string, number> {\n  return new Map(data.split(' ').map(item => {\n    const [id, value] = item.split(':');\n    return [id, Number(value)] as const;\n  }));\n}\n\nexport function hasNativeWeaponBVFlag(id: string, flag: keyof typeof bits): boolean | undefined {\n  const [ids, names] = flag === 'infantry' ? [infantryCanonical, infantryNative] : [canonical, native];\n  const value = ids.get(id) ?? names.get(id.toLowerCase().replace(/[^a-z0-9]/g, ''));\n  return value === undefined ? undefined : (value & bits[flag]) !== 0;\n}\n`;
+  const source = `// Generated from MegaMek 48fcb2f64 WeaponType flags; regenerate with\n// scripts/equipment-catalog/weapon-bv-flags.mjs <pinned-facts.json> <output.ts>.\n// Packed tables keep generated facts separate from the lookup rule.\nconst canonical = unpack(${JSON.stringify(packed(canonical))});\nconst native = unpack(${JSON.stringify(packed(aliases))});\nconst infantryCanonical = unpack(${JSON.stringify(packed(infantry.canonical))});\nconst infantryNative = unpack(${JSON.stringify(packed(infantry.aliases))});\nconst bits = { directFire: 1, artemis: 2, riscLaser: 4, apollo: 8, infantry: 16 } as const;\n\nfunction unpack(data: string): ReadonlyMap<string, number> {\n  return new Map(data.split(' ').map(item => {\n    const [id, value] = item.split(':');\n    return [id, Number(value)] as const;\n  }));\n}\n\nexport function hasNativeWeaponBVFlag(id: string, flag: keyof typeof bits): boolean | undefined {\n  const [ids, names] = flag === 'infantry' ? [infantryCanonical, infantryNative] : [canonical, native];\n  const value = ids.get(id) ?? names.get(id.toLowerCase().replace(/[^a-z0-9]/g, ''));\n  return value === undefined ? undefined : (value & bits[flag]) !== 0;\n}\n\n// WeaponType.F_INF_SUPPORT (1) and F_INF_ARCHAIC (2), by catalog id.\nconst infantryTraits = unpack(${JSON.stringify(packed(infantryTraits))});\n\n/** Pinned support/archaic flags of a catalog infantry weapon; undefined for any other id. */\nexport function getNativeInfantryWeaponTraits(id: string): { readonly support: boolean; readonly archaic: boolean } | undefined {\n  const value = infantryTraits.get(id);\n  return value === undefined ? undefined : { support: (value & 1) !== 0, archaic: (value & 2) !== 0 };\n}\n`;
   return {
     source,
     unmapped,
@@ -96,6 +114,7 @@ function generate(input, catalog) {
       canonical: canonical.size,
       native: aliases.size,
       ambiguous: ambiguous.size,
+      infantryTraits: infantryTraits.size,
     },
   };
 }

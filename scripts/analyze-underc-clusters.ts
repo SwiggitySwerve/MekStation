@@ -1,48 +1,39 @@
+import * as fs from 'fs';
+
 /**
  * Analyze undercalculated units for fixable clusters.
  * Group by chassis and by equipment patterns.
  */
-import * as fs from 'fs';
-import * as path from 'path';
+import type {
+  BattleMechIndex,
+  BvValidationReport,
+  BvResultWithBreakdown,
+} from './bv-analysis-helpers';
 
+import { resolveEquipmentBV } from '../src/utils/construction/equipmentBVResolver';
 import {
-  resolveEquipmentBV,
-  normalizeEquipmentId,
-} from '../src/utils/construction/equipmentBVResolver';
+  createBattleMechUnitLoader,
+  hasBvBreakdown,
+} from './bv-analysis-helpers';
 
-const report = JSON.parse(
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync('public/data/units/battlemechs/index.json', 'utf8'),
 );
 
-function loadUnit(unitId: string): any {
-  const ie = idx.units.find((e: any) => e.id === unitId);
-  if (!ie?.path) return null;
-  try {
-    return JSON.parse(
-      fs.readFileSync(
-        path.join('public/data/units/battlemechs', ie.path),
-        'utf8',
-      ),
-    );
-  } catch {
-    return null;
-  }
-}
+const loadUnit = createBattleMechUnitLoader(idx);
 
-const valid = report.allResults.filter(
-  (x: any) => x.status !== 'error' && x.percentDiff !== null && x.breakdown,
-);
+const valid = report.allResults.filter(hasBvBreakdown);
 const under = valid
-  .filter((x: any) => x.percentDiff < -1)
-  .sort((a: any, b: any) => a.percentDiff - b.percentDiff);
+  .filter((x) => x.percentDiff < -1)
+  .sort((a, b) => a.percentDiff - b.percentDiff);
 
 console.log(`=== ${under.length} UNDERCALCULATED UNITS (>1%) ===\n`);
 
 // Group by chassis
-const byChassis = new Map<string, any[]>();
+const byChassis = new Map<string, BvResultWithBreakdown[]>();
 for (const u of under) {
   const chassis = u.chassis;
   if (!byChassis.has(chassis)) byChassis.set(chassis, []);
@@ -55,9 +46,9 @@ const clusters = [...byChassis.entries()]
   .sort((a, b) => b[1].length - a[1].length);
 for (const [chassis, units] of clusters) {
   const avgPct =
-    units.reduce((s: number, u: any) => s + u.percentDiff, 0) / units.length;
+    units.reduce((s: number, u) => s + u.percentDiff, 0) / units.length;
   console.log(
-    `  ${chassis} (${units.length} units, avg ${avgPct.toFixed(1)}%): ${units.map((u: any) => u.model).join(', ')}`,
+    `  ${chassis} (${units.length} units, avg ${avgPct.toFixed(1)}%): ${units.map((u) => u.model).join(', ')}`,
   );
 }
 
@@ -80,38 +71,6 @@ for (const u of under) {
       if (!entry.units.includes(u.unitId)) entry.units.push(u.unitId);
     }
   }
-
-  // Check crit slots for weapons not in equipment list
-  if (unit.criticalSlots) {
-    for (const [loc, slots] of Object.entries(unit.criticalSlots)) {
-      if (!Array.isArray(slots)) continue;
-      for (const s of slots as string[]) {
-        if (!s || typeof s !== 'string') continue;
-        const lo = s.toLowerCase();
-        // Skip non-weapon entries
-        if (
-          lo.includes('actuator') ||
-          lo.includes('engine') ||
-          lo.includes('gyro') ||
-          lo.includes('life support') ||
-          lo.includes('sensors') ||
-          lo.includes('cockpit') ||
-          lo.includes('heat sink') ||
-          lo.includes('endo') ||
-          lo.includes('ferro') ||
-          lo.includes('structure') ||
-          lo === 'hip' ||
-          lo.includes('shoulder') ||
-          lo.includes('ammo') ||
-          lo.includes('case') ||
-          lo.includes('jump jet') ||
-          lo.includes('foot') ||
-          lo.includes('armored')
-        )
-          continue;
-      }
-    }
-  }
 }
 
 // Sort by unit count
@@ -130,15 +89,11 @@ let clanCount = 0,
   isCount = 0,
   mixedCount = 0;
 let hasUnresolvedWeapon = 0,
-  allEnergy = 0,
-  hasStreakOrPulse = 0;
-let avgHEOver = 0,
-  avgHEUnder = 0;
+  allEnergy = 0;
 
 for (const u of under) {
   const unit = loadUnit(u.unitId);
   if (!unit) continue;
-  const b = u.breakdown;
 
   if (unit.techBase === 'CLAN') clanCount++;
   else if (unit.techBase === 'MIXED') mixedCount++;
@@ -197,7 +152,7 @@ for (const u of under) {
   const b = u.breakdown;
   const unit = loadUnit(u.unitId);
   if (!unit) continue;
-  const hasAmmoWeapons = (unit.equipment || []).some((eq: any) => {
+  const hasAmmoWeapons = (unit.equipment || []).some((eq) => {
     const lo = eq.id.toLowerCase();
     return (
       lo.includes('ac') ||

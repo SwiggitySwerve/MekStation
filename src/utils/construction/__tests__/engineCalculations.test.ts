@@ -207,3 +207,25 @@ describe('getAllValidEngineRatings', () => {
     expect(ratings.every((r) => r % 5 === 0)).toBe(true);
   });
 });
+
+describe('engine table rows and fallbacks', () => {
+  it.each([
+    [10, 0.5],
+    [50, 1.5],
+    [250, 12.5],
+    [400, 52.5],
+    [500, 462.5],
+  ])('rating %i weighs %d t in the standard table', (rating, weight) => {
+    expect(getBaseEngineWeight(rating)).toBe(weight);
+  });
+
+  it('gives an unknown engine type the standard weight and 6 CT slots', () => {
+    const unknown = 'INVALID' as unknown as EngineType;
+    expect(calculateEngineWeight(250, unknown)).toBe(getBaseEngineWeight(250));
+    expect(getEngineCTSlots(250, unknown)).toBe(6);
+  });
+
+  it('passes rating errors on to the tonnage check', () => {
+    expect(validateEngineForTonnage(503, 50).isValid).toBe(false);
+  });
+});

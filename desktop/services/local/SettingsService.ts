@@ -109,18 +109,6 @@ export class SettingsService extends EventEmitter implements IService {
       this.isValidWindowBounds(value)
         ? Result.success(undefined)
         : Result.error('Invalid window bounds structure'),
-    enableAutoBackup: validateBooleanSetting('enableAutoBackup'),
-    backupIntervalMinutes: validateNumberRange(
-      'Backup interval must be between 1 and 1440 minutes',
-      1,
-      1440,
-    ),
-    maxBackupCount: validateNumberRange(
-      'Max backup count must be between 1 and 100',
-      1,
-      100,
-    ),
-    backupDirectory: validateStringSetting('backupDirectory'),
     checkForUpdatesAutomatically: validateBooleanSetting(
       'checkForUpdatesAutomatically',
     ),
@@ -431,9 +419,14 @@ export class SettingsService extends EventEmitter implements IService {
       ...(saved.windowBounds || {}),
     };
 
+    // Settings this version no longer has, such as backups, are dropped.
+    const known = Object.fromEntries(
+      Object.entries(saved).filter(([key]) => key in DEFAULT_DESKTOP_SETTINGS),
+    );
+
     return {
       ...DEFAULT_DESKTOP_SETTINGS,
-      ...saved,
+      ...known,
       windowBounds,
       version: DESKTOP_SETTINGS_VERSION,
     };

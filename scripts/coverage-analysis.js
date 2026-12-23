@@ -1,5 +1,4 @@
 const fs = require('fs');
-const path = require('path');
 
 const coverage = JSON.parse(
   fs.readFileSync('coverage/coverage-summary.json', 'utf8'),

@@ -88,7 +88,7 @@ export function nightlySuites(tests) {
 // selects by the generated --test-list inside the grep-filtered census.
 
 // The committed screenshot baselines are win32-only, so CI never compares them:
-// toHaveScreenshot specs (audit-capture, visual-regression) run as page checks.
+// toHaveScreenshot specs (visual-regression) run as page checks.
 // Nightly and every PR suite, the data-keyed one included (#3448), use this.
 export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 
