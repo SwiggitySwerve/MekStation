@@ -899,6 +899,11 @@ export interface IGameState {
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
   /**
+   * Armor, structure and troopers each unit had at the opening, kept only when
+   * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.
+   */
+  readonly pointsAtOpening?: Readonly<Record<string, number>>;
+  /**
    * The Cripple victory condition, from the opening. Absent: the battle has no
    * such condition. Owner: `objectives/crippleVictory.ts`.
    */

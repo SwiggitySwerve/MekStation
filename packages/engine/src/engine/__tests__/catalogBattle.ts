@@ -109,6 +109,8 @@ export interface ICatalogBattleSetting {
   readonly targetPilot?: Partial<IGameUnit>;
   /** Weather, light and gravity; a clear day when left out. */
   readonly conditions?: IEnvironmentalConditions;
+  /** The last turn of the battle; none when left out. */
+  readonly turnLimit?: number;
 }
 
 function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
@@ -147,7 +149,7 @@ export function catalogBattle(
   };
   const session = new InteractiveSession(
     20,
-    0,
+    setting.turnLimit ?? 0,
     new SeededRandom(7),
     gridWith(setting),
     [attacker, ...friends],

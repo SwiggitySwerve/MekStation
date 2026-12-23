@@ -429,7 +429,11 @@ export class SimulationRunner {
     }
 
     const durationMs = Date.now() - startTime;
-    const winner = determineWinner(currentState, settings.turnLimit);
+    const winner = determineWinner(
+      currentState,
+      settings.turnLimit,
+      haltedByCriticalAnomaly,
+    );
 
     // Phase 0.5 — engine-layer match terminal state. Survivor counts are
     // derived from the same `isUnitOperable` predicate used by

@@ -41,7 +41,7 @@ export function crippleThreshold(
 
 /** What decides a battle, for its screen: a short label and the full rule. */
 export function battleGoal(
-  state: Pick<IGameState, 'crippleVictory' | 'objectives'>,
+  state: Pick<IGameState, 'crippleVictory' | 'objectives' | 'pointsAtOpening'>,
   turnLimit: number,
 ): { readonly label: string; readonly detail: string } {
   const share = state.crippleVictory?.threshold;
@@ -57,7 +57,11 @@ export function battleGoal(
   if (turnLimit <= 0) return { label, detail };
   return {
     label: `${label} · ${turnLimit} Turns`,
-    detail: `${detail} After turn ${turnLimit} the battle is a draw.`,
+    detail: `${detail} After turn ${turnLimit} ${
+      state.pointsAtOpening
+        ? 'the side that dealt more damage wins; equal damage is a draw'
+        : 'the battle is a draw'
+    }.`,
   };
 }
 

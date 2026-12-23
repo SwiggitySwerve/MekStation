@@ -13,6 +13,7 @@ import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
+import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
@@ -60,6 +61,7 @@ export function applyGameCreated(
       ? { rangedRules: payload.config.houseRules.values }
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
+    ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     status: GameStatus.Setup,
     units: weathered,
     // Per `add-scenario-objective-engine`: seed the objective map from

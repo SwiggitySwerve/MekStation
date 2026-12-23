@@ -356,7 +356,7 @@ export class GameEngine {
     if (!playerAlive && !opponentAlive) return 'draw';
     if (!opponentAlive) return GameSide.Player;
     if (!playerAlive) return GameSide.Opponent;
-    return resolveTurnLimitWinner();
+    return resolveTurnLimitWinner(state);
   }
 
   private endSessionFromOutcome(

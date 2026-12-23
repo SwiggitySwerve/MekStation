@@ -12,6 +12,7 @@ import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion'
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -63,6 +64,7 @@ export function createRunnerOpening({
     ),
     rangedRules: opening.config.houseRules!.values,
     ...seedCrippleVictory(opening.config.victoryConditions, initialState.units),
+    ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
   };
   return { opening, state };
 }

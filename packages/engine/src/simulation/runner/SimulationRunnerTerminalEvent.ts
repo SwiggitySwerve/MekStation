@@ -70,7 +70,7 @@ export function appendRunnerGameEndedEvent(options: {
   const payload: IGameEndedPayload = {
     winner:
       reason === 'turn_limit'
-        ? resolveTurnLimitWinner()
+        ? resolveTurnLimitWinner(state)
         : toGameEndedWinner(winner),
     reason,
     turns: state.turn,
