@@ -66,6 +66,8 @@ export function projectRepairBay(
     unitId: ticket.unitId,
     kind: ticket.kind,
     location: ticket.location ?? null,
+    ...(ticket.componentName && { componentName: ticket.componentName }),
+    ...(ticket.partsRequired.length === 0 && { needsNoParts: true as const }),
     expectedHours: ticket.expectedHours,
     partsReady: ticket.partsRequired.every((part) => part.matched),
     status: ticket.status,

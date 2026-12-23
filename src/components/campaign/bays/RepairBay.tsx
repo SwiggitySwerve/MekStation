@@ -90,9 +90,11 @@ export function RepairTicketRow({
     ? status === 'in-progress'
       ? 'Parts in stores'
       : 'Parts in stores, fitted when work starts'
-    : ticket.partsReady
-      ? 'Parts Ready'
-      : 'Parts Needed';
+    : ticket.needsNoParts
+      ? 'No Parts Needed'
+      : ticket.partsReady
+        ? 'Parts Ready'
+        : 'Parts Needed';
 
   return (
     <Card className="p-3" data-testid={`repair-ticket-${ticket.ticketId}`}>
@@ -101,6 +103,11 @@ export function RepairTicketRow({
           <Badge className="bg-accent/20 text-accent">
             {repairKindDisplayLabel(ticket.kind)}
           </Badge>
+          {ticket.componentName && (
+            <span className="text-text-theme-primary text-sm">
+              {ticket.componentName}
+            </span>
+          )}
           {ticket.location && (
             <span className="text-text-theme-secondary text-xs">
               {unitLocationDisplayLabel(ticket.location)}

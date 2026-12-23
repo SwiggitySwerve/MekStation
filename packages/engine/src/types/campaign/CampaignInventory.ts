@@ -47,6 +47,10 @@ export interface IRepairBayItem {
   readonly kind: 'armor' | 'structure' | 'component' | 'ammo' | 'heat-recovery';
   /** Mech location, or null for location-less tickets (e.g. ammo bins). */
   readonly location: string | null;
+  /** The damaged part, on component work. */
+  readonly componentName?: string;
+  /** Set when the work takes no spare part, such as motive system damage. */
+  readonly needsNoParts?: true;
   /** Estimated tech-hours to complete the work. */
   readonly expectedHours: number;
   /** True when every required part has been matched from inventory/salvage. */
