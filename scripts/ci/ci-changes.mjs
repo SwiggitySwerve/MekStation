@@ -145,7 +145,7 @@ const PACKAGING = [
   /^scripts\/hydrate-next-standalone-multiplayer-server\.mjs$/,
   /^scripts\/mm-data\/sync-browser-config\.mjs$/,
   /^config\/mm-data-assets\.json$/,
-  /^scripts\/ci\/(budget-(artifacts|census|config)\.mjs|zip\.cjs)$/,
+  /^scripts\/ci\/(package-contents\.mjs)$/,
   /^\.github\/actions\/setup-node-and-install\//,
   /^\.github\/workflows\/pr-checks\.yml$/,
 ];

@@ -151,17 +151,7 @@ jobs:
           CI_GATES: ${{ toJSON(steps.changes.outputs) }}
           PR_LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BUDGET_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci/static-checks.mjs
-
-      - name: Upload deterministic budget census
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-repository
-          path: ${{ runner.temp }}/budget-output/repository.json
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Upload schema-bridge report
         if: ${{ always() && steps.changes.outputs.code == 'true' }}
@@ -186,8 +176,8 @@ jobs:
   # that build (folded in from Build and Linux Pack, CI-SPEED round 2; it
   # runs after the budgets, so they still measure an idle runner). The
   # win/mac legs pack the `web-build` job's build instead. Code-only; the
-  # 100-game proof runs only outside pull requests. Last, the advisory
-  # budget reporter and the tsrs side-check run here, off Static's path.
+  # 100-game proof runs only outside pull requests. Last, the tsrs
+  # side-check runs here, off Static's path.
   # ---------------------------------------------------------------
   simulation-checks:
     name: Simulation Checks and Linux Pack
@@ -199,8 +189,6 @@ jobs:
     # compilers.
     permissions:
       contents: read
-      actions: read
-      pull-requests: read
     env:
       electron_config_cache: ${{ github.workspace }}/.cache/electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
@@ -329,18 +317,9 @@ jobs:
         working-directory: desktop
         run: npm run build
 
-      - name: Census complete web artifact bytes (advisory)
+      - name: Check the web build is complete
         if: ${{ !cancelled() }}
-        run: node scripts/ci/budget-artifacts.mjs --kind web --report "$RUNNER_TEMP/budget-output/web.json"
-
-      - name: Upload complete package census
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-web
-          path: ${{ runner.temp }}/budget-output/web.json
-          if-no-files-found: error
-          retention-days: 7
+        run: node scripts/ci/package-contents.mjs web
 
       # The rebuild script keeps its own content-keyed cache in
       # desktop/.electron-native-cache (Electron and Node versions, runner
@@ -416,10 +395,8 @@ jobs:
           # The scheduled run keeps 9 so the release compression path stays
           # exercised; level 3 measured 34x faster than 9 with an identical
           # unpacked tar, and level 1 was no faster (C7 build-2x C1).
-          # $GITHUB_ENV carries it to the installer census, which records it.
           if [ "$GITHUB_EVENT_NAME" != 'schedule' ]; then
             export ELECTRON_BUILDER_COMPRESSION_LEVEL=3
-            echo "ELECTRON_BUILDER_COMPRESSION_LEVEL=3" >> "$GITHUB_ENV"
           fi
           # @electron/get fetches fresh checksums even for cached Electron zips.
           for attempt in 1 2 3; do
@@ -464,50 +441,9 @@ jobs:
           mkdir -p desktop/release-upload
           cp desktop/release/*.tar.gz desktop/release-upload/
 
-      - name: Census complete Linux installer bytes (advisory)
+      - name: Check the Linux installer is complete
         if: ${{ !cancelled() && needs.detect-changes.outputs.packaging == 'true' }}
-        shell: bash
-        run: node scripts/ci/budget-artifacts.mjs --kind installers --report "$RUNNER_TEMP/budget-output/installers.json"
-
-      - name: Upload complete installer census
-        if: ${{ always() && needs.detect-changes.outputs.packaging == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-installers
-          path: ${{ runner.temp }}/budget-output/installers.json
-          if-no-files-found: error
-          retention-days: 7
-
-      # Advisory budget reports, moved here from Static Checks (off its
-      # critical path), after the timing budgets, build and pack so they
-      # change none of them. They run on main pushes / scheduled / manual runs
-      # only (skipped on pull_request to keep PR critical path under 5
-      # minutes). continue-on-error keeps the reporter from ever failing this
-      # job.
-      - name: Prepare source-head graphs and prove advisory reporting read-only
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/budget-github.mjs
-
-      - name: Upload canonical reporter inputs
-        if: ${{ always() && github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-inputs
-          path: ${{ runner.temp }}/budget-output/inputs.json
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload in-Actions reporter dry-run proof
-        if: ${{ always() && github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ci-budget-report-proof
-          path: ${{ runner.temp }}/budget-output/report-dry-run.json
-          if-no-files-found: warn
-          retention-days: 7
+        run: node scripts/ci/package-contents.mjs installers
 
       # next-env.d.ts imports the generated route types, so both compilers
       # need them, as they had after Static Checks generated them; typegen
@@ -675,7 +611,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ci-budget-jest-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}
+          name: jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}
           path: jest-results-*.json
           if-no-files-found: warn
           retention-days: 7
@@ -830,7 +766,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ci-budget-jest-suites
+          name: jest-results-suites
           path: jest-results-*.json
           if-no-files-found: ignore
           retention-days: 7
@@ -1031,7 +967,7 @@ jobs:
   # draft it reports under another name, so the required check stays
   # "Expected": waiting, not red, and never passed by a partial run. Both
   # names come from the event, and a re-run keeps its event, so a draft's run
-  # can never turn into the required check later. budget-aggregate.mjs also
+  # can never turn into the required check later. required-check.mjs also
   # fails a draft run that carries the required name.
   # Runs UNCONDITIONALLY (if: always()): GitHub counts a needs-skipped
   # required check as passing, so without it a failed fan-out job would
@@ -1069,10 +1005,8 @@ jobs:
       - name: Checkout aggregator contract
         uses: actions/checkout@v6
         with:
-          # The assertion reads only these two files (Node built-ins only).
-          sparse-checkout: |
-            scripts/ci/budget-aggregate.mjs
-            config/ci/budgets.json
+          # The assertion needs only this file (Node built-ins only).
+          sparse-checkout: scripts/ci/required-check.mjs
           sparse-checkout-cone-mode: false
       - name: Assert every fan-out check succeeded or was gated off
         env:
@@ -1087,7 +1021,7 @@ jobs:
           # the retry succeeds; nothing else.
           RETRIES_JSON: '{"build-test-mac-retry":"build-test"}'
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/budget-aggregate.mjs
+        run: node scripts/ci/required-check.mjs
 
   # web-build builds the production app and the Electron TypeScript for the
   # win/mac Build Test legs, gated exactly like them, so they wait for this
@@ -1287,8 +1221,8 @@ jobs:
   # Test / win passed and Build Test / mac never got a runner. A real failure, a
   # timeout or a superseded run never retries. Lint and Test accepts a
   # cancelled or abandoned build-test only with this job's success, so every
-  # merge is still arm64-tested. Its 4 minutes follow the budget rule
-  # ceil(2 x median / 60) over 10 acquired mac legs (median 98 s).
+  # merge is still arm64-tested. Its 4 minutes are
+  # twice the median of 10 acquired mac legs (98 s), rounded up.
   build-test-mac-retry:
     name: Build Test / ${{ matrix.platform }} retry
     needs: [detect-changes, build-test]

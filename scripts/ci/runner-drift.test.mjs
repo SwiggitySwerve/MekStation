@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-import { expandJob } from './budget-workflow.mjs';
 import {
   annotationLines,
   CLEAN_TITLE,
@@ -21,6 +20,7 @@ import {
   resultFile,
   upkeepIssue,
 } from './runner-drift.mjs';
+import { expandJob } from './workflow-graph.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const workflow = (file) =>

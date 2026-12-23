@@ -139,8 +139,8 @@ async function startQuickGameSetup(page: Page): Promise<void> {
 }
 
 async function addDemoUnits(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /Atlas AS7-D/i }).click();
-  await page.getByRole('button', { name: /Marauder MAD-3R/i }).click();
+  await page.getByRole('button', { name: /^Atlas AS7-D \d/i }).click();
+  await page.getByRole('button', { name: /^Marauder MAD-3R \d/i }).click();
   await expect(page.getByTestId('next-step-btn')).toBeEnabled();
 }
 
@@ -200,7 +200,7 @@ test.describe('Quick Play Page', () => {
         page.getByRole('heading', { name: 'Available Units' }),
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: /Atlas AS7-D/i }),
+        page.getByRole('button', { name: /^Atlas AS7-D \d/i }),
       ).toBeVisible();
     },
   );
