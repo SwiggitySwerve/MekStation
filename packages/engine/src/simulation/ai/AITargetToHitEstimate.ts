@@ -202,6 +202,7 @@ function evaluateShot(
     ),
     target: buildTargetToHitState(ctx.target, ctx.partialCover, ctx.grid),
     rangeBracket: c3Bracket ?? rangeBracket,
+    directRangeBracket: rangeBracket,
     c3BenefitApplied: c3Bracket !== undefined,
     range: ctx.distance,
     minRange: strictestApplicableMinimumRange(

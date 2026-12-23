@@ -220,6 +220,7 @@ function emitPilotHit(
       edgePointsRemaining: live.edgePointsRemaining,
       turn: output.turn,
       unitId: input.targetId,
+      pilotConscious: input.targetState.pilotConscious,
     },
   );
   output.emit(

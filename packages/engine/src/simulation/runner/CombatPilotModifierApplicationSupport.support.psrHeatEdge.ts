@@ -121,7 +121,7 @@ export const PILOT_MODIFIER_RESOLVER_PSR_HEAT_EDGE_SUPPORT = {
   ),
   'rpg-toughness-consciousness-application': integrated(
     'rpg-toughness-consciousness-application',
-    'resolvePilotConsciousnessCheck and resolvePilotWakeUpCheck consume explicit numeric pilotToughness state as target-number relief, pre-battle builders hydrate only explicit assigned-pilot rpgToughness/RPG Toughness snapshots, and legacy toughness ability aliases do not imply numeric RPG Toughness',
+    'resolvePilotConsciousnessCheck consumes explicit numeric pilotToughness state as target-number relief, pre-battle builders hydrate only explicit assigned-pilot rpgToughness/RPG Toughness snapshots, and legacy toughness ability aliases do not imply numeric RPG Toughness',
     [
       ...MEGAMEK_CONSCIOUSNESS_TOUGHNESS_SOURCE_REFS,
       ...MEKSTATION_RPG_TOUGHNESS_PREBATTLE_SOURCE_REFS,

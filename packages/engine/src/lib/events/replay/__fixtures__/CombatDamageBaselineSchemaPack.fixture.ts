@@ -63,6 +63,12 @@ export const VALID_COMBAT_DAMAGE_EVENT_PAYLOADS: Readonly<
     edgeReroll: false,
     rolls: [2, 3],
   },
+  pilot_wake_up_rolled: {
+    unitId: 'opponent-1-marauder-mad-3r',
+    targetNumber: 5,
+    roll: 8,
+    awake: true,
+  },
   unit_destroyed: {
     unitId: 'opponent-1-marauder-mad-3r',
     cause: 'ct_destroyed',

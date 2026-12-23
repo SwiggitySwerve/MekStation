@@ -311,6 +311,6 @@ it('applies LB-X cluster-mode -1 to-hit adjustment in declared attack math', () 
     'integrated',
   );
   expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['lb-x-ac'].evidence).toContain(
-    'selectedModeToHitModifier',
+    'calculateWeaponAccuracyModifiers',
   );
 });

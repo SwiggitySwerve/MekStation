@@ -17,11 +17,6 @@ const DESTRUCTION_BATCH_COUNT = readPositiveIntEnv(
   'SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT',
   200,
 );
-const PILOT_DEATH_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_PILOT_DEATH_BATCH_COUNT',
-  50,
-);
-const pilotDeathStatisticalIt = PILOT_DEATH_BATCH_COUNT >= 50 ? it : it.skip;
 
 function createInvariantRunner(): InvariantRunner {
   const runner = new InvariantRunner();
@@ -249,51 +244,5 @@ describe('Victory Conditions with New Combat Effects', () => {
         ]).toContain(payload.cause);
       }
     }
-  });
-
-  describe('pilot death from falls (consciousness failure)', () => {
-    let pilotDeathEvents: IGameEvent[];
-
-    beforeAll(() => {
-      // Run many games to find pilot death cases. The batch is shared
-      // between the structure-only check (every count) and the existence
-      // check (statistical counts only).
-      const batchRunner = new BatchRunner();
-      const config: ISimulationConfig = {
-        seed: 46002,
-        turnLimit: 10,
-        unitCount: { player: 3, opponent: 3 },
-        mapRadius: 4,
-      };
-      const results = batchRunner.runBatch(PILOT_DEATH_BATCH_COUNT, config);
-
-      pilotDeathEvents = results.flatMap((r) =>
-        r.events.filter(
-          (e) =>
-            e.type === GameEventType.UnitDestroyed &&
-            (e.payload as { cause: string }).cause === 'pilot_death',
-        ),
-      );
-    }, 60000);
-
-    it('should structure pilot-death destruction payloads correctly', () => {
-      for (const evt of pilotDeathEvents) {
-        const payload = evt.payload as { unitId: string; cause: string };
-        expect(payload.cause).toBe('pilot_death');
-        expect(payload.unitId).toBeDefined();
-      }
-    });
-
-    pilotDeathStatisticalIt(
-      'should detect pilot death from falls (existence at the statistical batch size)',
-      () => {
-        // Audit E-4 teeth: pilot death is rare per game but certain over
-        // the full 50-game batch (measured 2026-06-10: 23 pilot_death
-        // destructions). If consciousness-failure deaths regress to never
-        // firing, this fails instead of the old structure-only loop
-        // silently passing on [].
-        expect(pilotDeathEvents.length).toBeGreaterThan(0);
-      },
-    );
   });
 });

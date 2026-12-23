@@ -220,7 +220,8 @@ describe('Triple Strength Myomer walking (BipedMek.java:192-201)', () => {
     battle.heatTo(9);
     battle.loseLeftLeg();
     const capability = battle.session.getMovementCapability('attacker');
-    expect(capability?.walkMP).toBe(4);
+    // One leg leaves 1 MP (BipedMek.java:143-146).
+    expect(capability?.walkMP).toBe(1);
   });
 
   it('adds the bonus once however often the capability is resolved', () => {

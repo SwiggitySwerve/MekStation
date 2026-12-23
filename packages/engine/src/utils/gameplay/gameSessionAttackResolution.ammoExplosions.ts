@@ -239,6 +239,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
       edgePointsRemaining: unit.edgePointsRemaining,
       turn: session.currentState.turn,
       unitId,
+      pilotConscious: unit.pilotConscious,
     },
   );
   const consciousnessPassed =

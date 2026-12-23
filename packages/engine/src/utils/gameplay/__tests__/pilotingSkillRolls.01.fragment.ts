@@ -103,33 +103,14 @@ describe('Piloting Skill Rolls', () => {
       expect(result.passed).toBe(false); // 7 < 8
     });
 
-    it('should add pilot wounds modifier (+1 per wound)', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
-      const roller = makeDiceSequence([4, 3]); // total = 7
-      const result = resolvePSR(5, psr, DEFAULT_COMP_DAMAGE, 2, roller);
-
-      expect(result.targetNumber).toBe(7); // 5 + 2
-      expect(result.passed).toBe(true); // 7 >= 7
-    });
-
-    it('should stack gyro + pilot wound modifiers', () => {
-      const psr: IPendingPSR = createDamagePSR('unit-1');
-      const compDamage: IComponentDamageState = {
-        ...DEFAULT_COMP_DAMAGE,
-        gyroHits: 1,
-      };
-      const roller = makeDiceSequence([5, 5]); // total = 10
-      const result = resolvePSR(5, psr, compDamage, 2, roller);
-
-      expect(result.targetNumber).toBe(10); // 5 + 3 (gyro) + 2 (wounds)
-      expect(result.passed).toBe(true); // 10 >= 10
-    });
-
     it('should add actuator damage modifiers', () => {
       const psr: IPendingPSR = createDamagePSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
-        actuators: { [ActuatorType.HIP]: true, [ActuatorType.FOOT]: true },
+        actuatorsByLocation: {
+          left_leg: { [ActuatorType.HIP]: true },
+          right_leg: { [ActuatorType.FOOT]: true },
+        },
       };
       const roller = makeDiceSequence([5, 5]); // total = 10
       const result = resolvePSR(5, psr, compDamage, 0, roller);
@@ -263,11 +244,10 @@ describe('Piloting Skill Rolls', () => {
       expect(result.modifiers).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ name: 'Gyro damage', value: 3 }),
-          expect.objectContaining({ name: 'Pilot wounds', value: 1 }),
           expect.objectContaining({ value: 4, source: PSRTrigger.DFAMiss }),
         ]),
       );
-      expect(result.targetNumber).toBe(13); // 5 + 3 + 1 + 4
+      expect(result.targetNumber).toBe(12); // 5 + 3 + 4; the wound adds nothing
     });
 
     it('does not apply Stable to non-kick/push PSR target numbers', () => {

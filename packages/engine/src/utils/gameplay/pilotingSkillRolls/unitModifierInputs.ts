@@ -2,6 +2,8 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import type { IPSRResolutionOptions } from './modifierResolution';
 
+import { destroyedSensorSlots } from '../sensorDamage';
+
 /** The unit facts `calculatePSRModifiers` reads, besides damage and skill. */
 export type IPsrUnitModifierInputs = Required<
   Pick<IPSRResolutionOptions, 'unitQuirks' | 'pilotAbilities' | 'isQuadMek'>
@@ -42,15 +44,7 @@ export function buildPsrUnitModifierInputs(
     unitType: state.unitType ?? unit?.unitType,
     cockpitType: state.cockpitType,
     ...(state.cockpitType !== undefined
-      ? { headSensorHits: destroyedHeadSensors(state) }
+      ? { headSensorHits: destroyedSensorSlots(state, 'head') }
       : {}),
   };
-}
-
-/** A head that is gone took its sensors with it. */
-function destroyedHeadSensors(state: IUnitGameState): number {
-  const headGone = state.destroyedLocations?.includes('head') ?? false;
-  return (state.criticalSlotManifest?.head ?? []).filter(
-    (slot) => slot.componentType === 'sensor' && (headGone || slot.destroyed),
-  ).length;
 }

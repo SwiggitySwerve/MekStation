@@ -59,16 +59,33 @@ import {
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
 
 describe('runAttackPhase to-hit modifier integration', () => {
+  it("lets a 'Mech without sensors declare nothing", () => {
+    const events = runModifierScenario({
+      state: createWeaponAttackState({
+        attacker: {
+          componentDamage: { ...DEFAULT_COMPONENT_DAMAGE, sensorHits: 2 },
+        },
+      }),
+    });
+
+    expect(
+      events.filter(({ type }) => type === GameEventType.AttackDeclared),
+    ).toEqual([]);
+  });
+
   it('threads wounds, sensor hits, actuator damage, and attacker prone into AttackDeclared', () => {
     const events = runModifierScenario({
       state: createWeaponAttackState({
         attacker: {
           pilotWounds: 1,
           prone: true,
+          weaponLocationById: { [MEDIUM_LASER_ID]: 'RIGHT_ARM' },
           componentDamage: {
             ...DEFAULT_COMPONENT_DAMAGE,
             sensorHits: 1,
-            actuators: { [ActuatorType.UPPER_ARM]: true },
+            actuatorsByLocation: {
+              right_arm: { [ActuatorType.UPPER_ARM]: true },
+            },
           },
         },
       }),
@@ -84,7 +101,7 @@ describe('runAttackPhase to-hit modifier integration', () => {
       targetId: 'opponent-1',
       weapons: [MEDIUM_LASER_ID],
       range: 'short',
-      toHitNumber: 9,
+      toHitNumber: 10,
     });
     expectModifier(payload, {
       name: 'Pilot Wounds',
@@ -93,7 +110,7 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
     expectModifier(payload, {
       name: 'Sensor Damage',
-      value: 1,
+      value: 2,
       source: 'damage',
     });
     expectModifier(payload, {

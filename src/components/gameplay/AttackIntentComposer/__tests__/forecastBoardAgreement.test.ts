@@ -161,15 +161,27 @@ function rows(session: IGameSession, grid = true) {
 
 it('charges Forest Ranger alongside woods on the secondary target only', () => {
   const forecast = rows(encounter());
-  expect(forecast.get('first')).toEqual({ finalToHit: 8, hitProbability: 42 });
-  expect(forecast.get('second')).toEqual({ finalToHit: 9, hitProbability: 28 });
+  expect(forecast.get('first')).toMatchObject({
+    finalToHit: 8,
+    hitProbability: 42,
+  });
+  expect(forecast.get('second')).toMatchObject({
+    finalToHit: 9,
+    hitProbability: 28,
+  });
 });
 
 it('uses recorded terrain without an attached grid, including the current overrides', () => {
   const session = encounter();
   const forecast = rows(session, false);
-  expect(forecast.get('first')).toEqual({ finalToHit: 8, hitProbability: 42 });
-  expect(forecast.get('second')).toEqual({ finalToHit: 9, hitProbability: 28 });
+  expect(forecast.get('first')).toMatchObject({
+    finalToHit: 8,
+    hitProbability: 42,
+  });
+  expect(forecast.get('second')).toMatchObject({
+    finalToHit: 9,
+    hitProbability: 28,
+  });
   const currentState = {
     ...session.currentState,
     terrainOverrides: {

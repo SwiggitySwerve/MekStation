@@ -78,22 +78,21 @@ describe('Piloting Skill Rolls', () => {
       expect(gyroMod!.value).toBe(6); // 2 * 3
     });
 
-    it('should include pilot wounds +1 per wound', () => {
+    it('lets a wounded pilot roll as well as a healthy one', () => {
       const psr: IPendingPSR = createDamagePSR('unit-1');
-      const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 3);
-      const pilotMod = mods.find((m) => m.source === 'pilot');
-      expect(pilotMod).toBeDefined();
-      expect(pilotMod!.value).toBe(3);
+      expect(calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 3)).toEqual([]);
     });
 
     it('should include hip actuator +2', () => {
       const psr: IPendingPSR = createDamagePSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
-        actuators: { [ActuatorType.HIP]: true },
+        actuatorsByLocation: { left_leg: { [ActuatorType.HIP]: true } },
       };
       const mods = calculatePSRModifiers(psr, compDamage, 0);
-      const hipMod = mods.find((m) => m.name === 'Hip actuator destroyed');
+      const hipMod = mods.find(
+        (m) => m.name === 'Left leg: hip actuator destroyed',
+      );
       expect(hipMod).toBeDefined();
       expect(hipMod!.value).toBe(2);
     });
@@ -102,10 +101,12 @@ describe('Piloting Skill Rolls', () => {
       const psr: IPendingPSR = createDamagePSR('unit-1');
       const compDamage: IComponentDamageState = {
         ...DEFAULT_COMP_DAMAGE,
-        actuators: {
-          [ActuatorType.UPPER_LEG]: true,
-          [ActuatorType.LOWER_LEG]: true,
-          [ActuatorType.FOOT]: true,
+        actuatorsByLocation: {
+          left_leg: {
+            [ActuatorType.UPPER_LEG]: true,
+            [ActuatorType.LOWER_LEG]: true,
+            [ActuatorType.FOOT]: true,
+          },
         },
       };
       const mods = calculatePSRModifiers(psr, compDamage, 0);
