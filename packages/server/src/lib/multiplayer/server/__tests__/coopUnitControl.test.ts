@@ -5,7 +5,7 @@
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import '@/lib/p2p/localBattleHost';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {

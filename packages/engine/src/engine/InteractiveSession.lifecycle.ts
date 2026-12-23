@@ -1,15 +1,15 @@
-import type { IDeriveCombatOutcomeOptions } from '@/lib/combat/outcome/combatOutcome';
-import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
+import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
+import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/combatOutcome';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
 
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import {
   calculateGameOutcome,
   isGameEnded,
-} from '@/services/game-resolution/GameOutcomeCalculator';
+} from '@/lib/battle-session/GameOutcomeCalculator';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { CombatNotCompleteError } from '@/types/combat/CombatOutcome';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { endGame } from '@/utils/gameplay/gameSession';

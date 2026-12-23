@@ -11,7 +11,7 @@ import {
   applyQuickGameUnitSkills,
   computeQuickGameForceTotals,
   createQuickGameUnitRecord,
-} from '@/lib/battle/quickGameBV';
+} from '@/lib/battle-session/quickGameBV';
 import { GameStatus, GamePhase, type IGameEvent } from '@/types/gameplay';
 import {
   IQuickGameUnitRequest,

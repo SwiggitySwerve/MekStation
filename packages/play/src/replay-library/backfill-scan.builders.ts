@@ -3,7 +3,7 @@ import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
   ISwarmReplayManifestEntry,
-} from '@/replay-library/types';
+} from '@/lib/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
 import { GameSide, ReplaySource } from '@/types/gameplay';

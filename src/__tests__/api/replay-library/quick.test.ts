@@ -33,7 +33,7 @@ import path from 'node:path';
 import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
-} from '@/replay-library/types';
+} from '@/lib/replay-library/types';
 import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 
 import { buildReplayLibraryPayload } from '@/components/quickgame/quickGameResults.derived';

@@ -11,7 +11,7 @@ import {
   type SystemComponentType,
 } from '@/utils/colors/slotColors';
 import { getSlotFill } from '@/utils/colors/slotFills';
-import { abbreviateEquipmentName } from '@/utils/equipmentNameAbbreviations';
+import { abbreviateEquipmentName } from '@/utils/equipment/equipmentNameAbbreviations';
 
 import type { SlotContent } from './criticalSlotTypes';
 

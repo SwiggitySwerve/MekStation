@@ -2,7 +2,7 @@
  * Weapon forecast for the solo battle board: the projection the engine
  * stamps on a declared attack, shown before the player proposes it.
  */
-import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
+import type { ISoloCombatProfile } from '@/lib/battle-session/soloRoster';
 import type {
   ICombatWeaponRangeOption,
   IGameSession,

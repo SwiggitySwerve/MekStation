@@ -87,11 +87,11 @@ test('solo modules moved out of the solo folders select the journey from either 
   // path and a move lists both, so each old and new path must select alone.
   for (const file of [
     'src/components/gameplay/soloBattle/soloBattleWeaponForecast.ts',
-    'packages/engine/src/lib/gameplay/soloBattleWeaponForecast.ts',
+    'packages/engine/src/lib/battle-session/soloBattleWeaponForecast.ts',
     'src/components/gameplay/soloReview/soloReplayOpening.ts',
     'src/hooks/replay/soloReplayOpening.ts',
     'src/components/gameplay/soloBattle/soloBattleBoard.model.ts',
-    'packages/engine/src/lib/gameplay/soloRoster.ts',
+    'packages/engine/src/lib/battle-session/soloRoster.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]),
@@ -104,7 +104,7 @@ test('solo modules moved out of the solo folders select the journey from either 
     );
   }
   for (const file of [
-    'packages/engine/src/lib/gameplay/preBattleSessionBuilder.ts',
+    'packages/engine/src/lib/battle-session/preBattleSessionBuilder.ts',
     'src/hooks/replay/useSharedReplayPlayer.ts',
   ])
     assert.ok(!flowSpecsForChanges(map, [file]).specs.includes(spec), file);
@@ -509,7 +509,7 @@ test('guided battle and shared layout helpers select their browser journeys', ()
     'src/components/gameplay/battleDemo/DemoDamageTable.tsx',
     'src/pages/gameplay/demo.tsx',
     'src/pages-modules/gameplay/GuidedBattlePage.tsx',
-    'packages/engine/src/utils/equipmentNameAbbreviations.ts',
+    'packages/engine/src/utils/equipment/equipmentNameAbbreviations.ts',
     'e2e/helpers/guideLayout.ts',
   ])
     assert.ok(

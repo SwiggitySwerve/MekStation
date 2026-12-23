@@ -23,7 +23,7 @@ import * as path from 'path';
 import type {
   IUnitIndexEntry,
   IUnitQueryCriteria,
-} from '@/services/common/types';
+} from '@/services/core/types';
 
 import {
   MISSING_FAMILY_TTL_MS,

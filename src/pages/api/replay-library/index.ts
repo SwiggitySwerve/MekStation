@@ -16,7 +16,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IReplayManifestEntry } from '@/replay-library/types';
+import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import { type ApiErrorResponse } from '@/pages-modules/api/routeHelpers';
 import { readReplayIndex } from '@/replay-library/index-reader';

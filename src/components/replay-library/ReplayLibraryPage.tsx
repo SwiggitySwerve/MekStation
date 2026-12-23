@@ -10,7 +10,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { IReplayManifestEntry } from '@/replay-library/types';
+import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import {
   ReplayBlockedHistoryPanel,

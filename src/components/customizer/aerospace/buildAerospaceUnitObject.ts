@@ -16,7 +16,6 @@ import type {
 } from '@/unit-editor/aerospaceState';
 
 import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
-import { getAerospaceEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import {
   getAerospaceArcs,
@@ -29,6 +28,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { aerospaceBVUnitFromState } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { resolveAerospaceActiveEngineType } from '@/utils/construction/aerospace/engineRating';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { getAerospaceEquipmentLocationAbbr } from '@/utils/equipment/equipmentLocations';
 
 import {
   buildRecordSheetUnitIdentity,

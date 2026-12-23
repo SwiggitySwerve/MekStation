@@ -1,4 +1,4 @@
-import type { IPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import type { IPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 /**
  * Persist the exact opening before navigation. A campaign link must first
@@ -12,7 +12,7 @@ import {
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
   linkEncounterSession,
   completeEncounterSession,

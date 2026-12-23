@@ -9,7 +9,7 @@ import type {
 } from '@/lib/p2p/lobbyChannel';
 import type { ISyncRoomActions } from '@/lib/p2p/types';
 import type { ISyncRoom } from '@/lib/p2p/types';
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type {
   ILobbyState,
   ISelectedUnit,

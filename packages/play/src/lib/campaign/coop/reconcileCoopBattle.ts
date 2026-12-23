@@ -34,7 +34,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import {
   isSalvageEligibleAfterExit,
   readDeltaExitReason,
-} from '@/lib/combat/outcome/deltaExitReason';
+} from '@/lib/battle-session/outcome/deltaExitReason';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
 // =============================================================================

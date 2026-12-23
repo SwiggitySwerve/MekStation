@@ -4,7 +4,7 @@ import {
   createSealedChoiceReveal,
   isSealedChoiceRevealPoint,
   sealedDeclarationsRevealedBy,
-} from '@/lib/gameplay/sealedChoices';
+} from '@/lib/battle-session/sealedChoices';
 import { GamePhase } from '@/types/gameplay';
 import {
   createAttackDeclaredEvent,

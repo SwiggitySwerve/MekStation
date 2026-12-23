@@ -19,7 +19,7 @@
 
 import * as fs from 'fs';
 
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitFamily, UnitLookupOptions } from '@/types/unit/UnitIndex';
 

@@ -1,7 +1,7 @@
 import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { IGameState, IUnitGameState, IUnitToken } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameSide } from '@/types/gameplay';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';

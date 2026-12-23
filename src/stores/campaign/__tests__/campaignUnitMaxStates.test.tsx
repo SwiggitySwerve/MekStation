@@ -19,9 +19,9 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
@@ -47,7 +47,7 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: jest.fn(), getVersion: jest.fn() },
 }));
 
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
 
@@ -801,7 +801,7 @@ describe('campaign unit max-state population', () => {
           jest.mocked(fetchAssignedDesign).mockImplementation(answer);
         } else {
           const actual = jest.requireActual(
-            '@/services/campaignPersistence/fetchAssignedDesign',
+            '@/lib/campaign/fetchAssignedDesign',
           ) as { fetchAssignedDesign: typeof fetchAssignedDesign };
           jest
             .mocked(fetchAssignedDesign)

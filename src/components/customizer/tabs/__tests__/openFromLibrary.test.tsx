@@ -15,7 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
 
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { UnitLoadDialog } from '@/components/customizer/dialogs/UnitLoadDialog';

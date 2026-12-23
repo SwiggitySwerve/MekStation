@@ -33,7 +33,7 @@ import path from 'node:path';
 import type {
   IEncounterReplayManifestEntry,
   IReplayManifestEntry,
-} from '@/replay-library/types';
+} from '@/lib/replay-library/types';
 
 import { ENCOUNTER_SESSION_BODY_LIMIT } from '@/services/encounter/encounterLifecycleClient';
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';

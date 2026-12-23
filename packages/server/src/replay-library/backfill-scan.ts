@@ -4,13 +4,13 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 
 import type {
+  IReplayManifestEntry,
+  ISwarmReplayManifestEntry,
+} from '@/lib/replay-library/types';
+import type {
   IDerivedBaseFields,
   IFileSummary,
 } from '@/replay-library/backfill-scan.types';
-import type {
-  IReplayManifestEntry,
-  ISwarmReplayManifestEntry,
-} from '@/replay-library/types';
 import type {
   GameEventType,
   IGameEndedPayload,
@@ -18,12 +18,15 @@ import type {
 } from '@/types/gameplay';
 
 import {
+  replayTurnCount,
+  replayBvTotal,
+} from '@/lib/replay-library/eventMetadata';
+import {
   buildEncounterEntry,
   buildPlaceholderEntry,
   buildQuickEntry,
   buildSwarmEntry,
 } from '@/replay-library/backfill-scan.builders';
-import { replayTurnCount, replayBvTotal } from '@/replay-library/eventMetadata';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 export type {

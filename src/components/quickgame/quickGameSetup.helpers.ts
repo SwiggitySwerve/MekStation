@@ -1,6 +1,6 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
-import { resolveQuickGameDefinitionBV } from '@/lib/battle/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 

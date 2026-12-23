@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
 import { formatTons } from '@/utils/formatting';
-import { getLocationShorthand } from '@/utils/locationUtils';
+import { getLocationShorthand } from '@/utils/mech/locationUtils';
 
 import { trayStyles } from './GlobalLoadoutTray.styles';
 import { LoadoutEquipmentItem } from './GlobalLoadoutTray.types';

@@ -16,13 +16,13 @@ import type { IGameSession, IGameUnit } from '@/types/gameplay';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
   usePreBattleLaunch,
   type BattleMode,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import {
   linkEncounterSession,
   completeEncounterSession,
@@ -105,7 +105,7 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
 }));
 
 const DESIGN = 'custom-launch-atlas';
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
 const CAMPAIGN = 'campaign-revision';

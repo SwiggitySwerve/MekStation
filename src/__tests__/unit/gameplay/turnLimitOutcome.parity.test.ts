@@ -19,7 +19,7 @@ import { deriveReplayState } from '@/hooks/replay/useSharedReplayPlayer.helpers'
 import {
   calculateGameOutcome,
   determineWinner as determineCalculatorWinner,
-} from '@/services/game-resolution/GameOutcomeCalculator';
+} from '@/lib/battle-session/GameOutcomeCalculator';
 import { determineWinner as determineRunnerWinner } from '@/simulation/runner/SimulationRunnerState';
 import { appendRunnerGameEndedEvent } from '@/simulation/runner/SimulationRunnerTerminalEvent';
 import {

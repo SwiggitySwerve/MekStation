@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { replayBvTotal } from '@/replay-library/eventMetadata';
+import { replayBvTotal } from '@/lib/replay-library/eventMetadata';
 
 /** Read only: missing, unreadable, or unrecorded BV is unknown. */
 export async function readRecordedBv(

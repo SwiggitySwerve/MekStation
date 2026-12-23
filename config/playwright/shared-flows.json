@@ -168,7 +168,7 @@
         "packages/play/src/lib/campaign/repair/**",
         "packages/play/src/lib/campaign/processors/repairProgressProcessor.ts",
         "packages/play/src/lib/campaign/partsInventory.ts",
-        "src/lib/gameplay/solo*.ts",
+        "src/lib/battle-session/solo*.ts",
         "src/services/campaignPersistence/Solo*.ts",
         "src/types/campaign/Solo*.ts",
         "packages/engine/src/utils/gameplay/adaptedUnitProjection.ts",
@@ -256,7 +256,7 @@
       "paths": [
         "src/components/gameplay/battleDemo/**",
         "src/components/common/gameplayNavItems.tsx",
-        "packages/engine/src/utils/equipmentNameAbbreviations.ts",
+        "packages/engine/src/utils/equipment/equipmentNameAbbreviations.ts",
         "src/pages/gameplay/{index,demo,games/index}.tsx",
         "src/pages-modules/gameplay/{GuidedBattle*,guidedBattle*}",
         "e2e/helpers/{compactLayout,guideLayout}.ts"

@@ -17,8 +17,8 @@ import {
 
 const ROOT = process.cwd();
 const PROJECTIONS = [
-  'packages/engine/src/lib/gameplay/soloRoster.ts',
-  'packages/engine/src/lib/gameplay/soloBattleWeaponForecast.ts',
+  'packages/engine/src/lib/battle-session/soloRoster.ts',
+  'packages/engine/src/lib/battle-session/soloBattleWeaponForecast.ts',
 ];
 const SOLO_MODULES = [
   ...PROJECTIONS,

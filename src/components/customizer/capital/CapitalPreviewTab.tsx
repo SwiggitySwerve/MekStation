@@ -3,7 +3,7 @@ import React, { useContext, useEffect, useState } from 'react';
 
 import type { ICapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
 
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import { type ICapitalRecordSheetData } from '@/services/printing/recordsheet/dataExtractors.capital';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';

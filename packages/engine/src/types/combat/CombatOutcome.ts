@@ -148,7 +148,7 @@ export interface IUnitCombatDelta {
    * Pilot state snapshot used by the campaign roster pipeline. `killed`
    * and `finalStatus: KIA` mean the pilot reached 6 hits or the unit was
    * destroyed by a pilot kill or a destroyed head, never after ejecting
-   * (`isPilotKilled` in `packages/engine/src/lib/combat/outcome/combatOutcome.ts`).
+   * (`isPilotKilled` in `packages/engine/src/lib/battle-session/outcome/combatOutcome.ts`).
    */
   readonly pilotState: {
     readonly conscious: boolean;

@@ -23,7 +23,7 @@ import {
   sendLoggedSuccessApiError,
   type ApiDataResponse,
 } from '@/pages-modules/api/routeHelpers';
-import { IEquipmentQueryCriteria } from '@/services/common/types';
+import { IEquipmentQueryCriteria } from '@/services/core/types';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';

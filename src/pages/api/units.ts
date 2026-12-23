@@ -25,7 +25,7 @@ import {
   sendLoggedSuccessApiError,
   type ApiDataResponse,
 } from '@/pages-modules/api/routeHelpers';
-import { IUnitQueryCriteria } from '@/services/common/types';
+import { IUnitQueryCriteria } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { Era } from '@/types/enums/Era';

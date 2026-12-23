@@ -4,7 +4,7 @@ import React from 'react';
 
 import type { IRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
 
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import { PaperSize } from '@/types/printing';
 
 import { PreviewTabFrame } from '../PreviewTabFrame';

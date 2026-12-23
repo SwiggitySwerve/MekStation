@@ -6,7 +6,7 @@
  * pointer (the production plumbing established by the prior
  * `add-battlearmor-combat-behavior` change).  The resolver synthesizes a
  * thin `IBASquadCombatState` view from the older shape so it can drive
- * `calculateSwarmDamage` (the PR-L formula in `packages/engine/src/lib/combat/baCombat.ts`)
+ * `calculateSwarmDamage` (the PR-L formula in `packages/engine/src/utils/gameplay/battlearmor/baCombat.ts`)
  * and then emits one `SwarmDamage` event per attached squad.
  *
  * Determinism:
@@ -35,7 +35,7 @@ import type {
 } from '@/types/gameplay';
 
 import { applyInteractiveSessionSwarmFire } from '@/engine/InteractiveSession.actions';
-import { type IBASwarmFireSquadDef } from '@/lib/combat/baCombat';
+import { type IBASwarmFireSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
 
 /**
  * Inputs for `resolveSwarmFireForAttachedSquads` — the live session plus the
@@ -68,7 +68,7 @@ export interface IResolveSwarmFireOptions {
  * Synthesize an `IBASquadCombatState` view from the older
  * `IBattleArmorCombatState` shape so the PR-L `calculateSwarmDamage`
  * formula can read it without a migration.  The two shapes co-exist
- * during PR-L / PR-L2 — see the header comment of `packages/engine/src/lib/combat/baCombat.ts`.
+ * during PR-L / PR-L2 — see the header comment of `packages/engine/src/utils/gameplay/battlearmor/baCombat.ts`.
  */
 function adaptOldSquadState(
   old: IBattleArmorCombatState,

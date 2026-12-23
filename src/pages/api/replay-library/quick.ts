@@ -37,11 +37,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { isReplayBvTotal } from '@/lib/replay-library/eventMetadata';
 import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
 } from '@/pages-modules/api/routeHelpers';
-import { isReplayBvTotal } from '@/replay-library/eventMetadata';
 import { readReplayIndex } from '@/replay-library/index-reader';
 import { repairQuickManifestMetadata } from '@/replay-library/index-writer';
 import {

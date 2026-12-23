@@ -9,12 +9,12 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IPilot } from '@/types/pilot';
 
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
-import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import {
   buildPreparedBattleData,
   getAssignedUnitIds,
-} from '@/lib/gameplay/preBattleSessionBuilder';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+} from '@/lib/battle-session/preBattleSessionBuilder';
+import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';

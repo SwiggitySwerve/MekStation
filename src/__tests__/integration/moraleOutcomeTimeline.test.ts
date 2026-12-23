@@ -16,12 +16,12 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
  * (`w4-k2/pr4c/capturedAt-timeline.json`).
  */
 import { toast } from '@/components/shared/Toast';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { pruneTerminalRepairTickets } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { resetEventStore } from '@/services/events';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';

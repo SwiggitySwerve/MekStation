@@ -19,10 +19,10 @@
  * the mutant this test is built to catch.
  */
 import { toast } from '@/components/shared/Toast';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { resetEventStore } from '@/services/events';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';

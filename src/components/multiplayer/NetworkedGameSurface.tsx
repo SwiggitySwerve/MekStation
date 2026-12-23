@@ -123,7 +123,7 @@ import {
 // =============================================================================
 
 export interface INetworkedGameSurfaceProps {
-  readonly playerAdapted?: readonly import('@/lib/gameplay/soloRoster').ISoloCombatProfile[];
+  readonly playerAdapted?: readonly import('@/lib/battle-session/soloRoster').ISoloCombatProfile[];
   /** Live room fills its frame. Embedded co-op callers size themselves. */
   readonly fitViewport?: boolean;
   /** Hub navigation and room identity stay available before and during play. */

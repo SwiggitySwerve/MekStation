@@ -6,7 +6,7 @@ import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, LockState, MovementType } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';

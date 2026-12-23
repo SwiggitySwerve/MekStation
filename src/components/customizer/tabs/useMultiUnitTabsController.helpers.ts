@@ -9,7 +9,7 @@ import type {
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { rememberRecentUnit } from '@/components/desktop/recentUnits';
-import { IUnitIndexEntry } from '@/services/common/types';
+import { IUnitIndexEntry } from '@/services/core/types';
 import {
   unitLoaderService,
   type FamilyEditorState,

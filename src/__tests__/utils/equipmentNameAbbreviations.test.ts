@@ -5,7 +5,7 @@
 import {
   abbreviateBattleWeapon,
   abbreviateEquipmentName,
-} from '@/utils/equipmentNameAbbreviations';
+} from '@/utils/equipment/equipmentNameAbbreviations';
 
 describe('battle log weapon shorthand', () => {
   it.each([

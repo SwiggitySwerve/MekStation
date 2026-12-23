@@ -13,8 +13,8 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
-import { createSealedChoiceReveal } from '@/lib/gameplay/sealedChoices';
-import { filterSealedChoices } from '@/lib/gameplay/sealedChoices';
+import { createSealedChoiceReveal } from '@/lib/battle-session/sealedChoices';
+import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { readUnitOwners } from '@/lib/multiplayer/coopUnitControl';
 import {
   AuthorizedViewerResolver,

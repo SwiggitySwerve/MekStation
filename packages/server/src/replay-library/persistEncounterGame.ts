@@ -41,10 +41,10 @@
 // Turbopack's chunking still walks value re-exports in the barrel even
 // when the import is `import type`, hence the deep path.
 
-import type { IEncounterReplayManifestEntry } from '@/replay-library/types';
+import type { IEncounterReplayManifestEntry } from '@/lib/replay-library/types';
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
 
-import { replayBvTotal } from '@/replay-library/eventMetadata';
+import { replayBvTotal } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 

@@ -13,7 +13,7 @@ import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates'
 import {
   computeQuickGameForceTotals,
   createQuickGameUnitRecord,
-} from '@/lib/battle/quickGameBV';
+} from '@/lib/battle-session/quickGameBV';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators';
 import {
   type BiomeType,

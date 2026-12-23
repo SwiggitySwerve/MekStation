@@ -7,7 +7,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameUnit, IGameSession, IGameEvent } from '@/types/gameplay';
 
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { selectPlannableWeapons } from '@/simulation/ai/AttackAIWeaponSelection';
 import { toAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {

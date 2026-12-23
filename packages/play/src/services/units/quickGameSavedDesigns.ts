@@ -1,7 +1,7 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import { resolveQuickGameDefinitionBV } from '@/lib/battle/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';

@@ -51,14 +51,14 @@ import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort'
 
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { GameEngine } from '@/engine/GameEngine';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { readOrdinaryCampaignRules } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';

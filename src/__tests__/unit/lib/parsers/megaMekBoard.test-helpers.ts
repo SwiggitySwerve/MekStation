@@ -6,7 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { parseMegaMekBoard } from '@/lib/parsers/megaMekBoard';
+import { parseMegaMekBoard } from '@/services/conversion/megaMekBoard';
 import { Facing } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
@@ -402,7 +402,7 @@ end`;
     it('should parse sample.board fixture', () => {
       const fixturePath = join(
         __dirname,
-        '../../../../../packages/engine/src/lib/parsers/__fixtures__/sample.board',
+        '../../../../../packages/engine/src/services/conversion/__fixtures__/sample.board',
       );
       const content = readFileSync(fixturePath, 'utf-8');
       const result = parseMegaMekBoard(content);

@@ -4,7 +4,7 @@ import {
   calculateSwarmDamage,
   type IBALegAttackSquadDef,
   type IBASwarmFireSquadDef,
-} from '@/lib/combat/baCombat';
+} from '@/utils/gameplay/battlearmor/baCombat';
 import {
   createLegAttackResolvedEvent,
   createSwarmDamageEvent,
@@ -149,6 +149,6 @@ export function applyInteractiveSessionLegAttack(
 }
 
 // Re-export the squad-def type so callers can build it without reaching
-// into `@/lib/combat/baCombat` directly. Mirrors the IBASwarmFireSquadDef
+// into `@/utils/gameplay/battlearmor/baCombat` directly. Mirrors the IBASwarmFireSquadDef
 // re-export pattern established by PR-L2.
 export type { IBALegAttackSquadDef };

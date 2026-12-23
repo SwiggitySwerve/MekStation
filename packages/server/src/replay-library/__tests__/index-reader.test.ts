@@ -18,7 +18,7 @@ import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
   ISwarmReplayManifestEntry,
-} from '@/replay-library/types';
+} from '@/lib/replay-library/types';
 
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { disableTestMode, enableTestMode, logger } from '@/utils/logger';

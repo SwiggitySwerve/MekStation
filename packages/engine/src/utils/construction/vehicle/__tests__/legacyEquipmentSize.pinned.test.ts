@@ -26,7 +26,7 @@ import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
-import { parseEquipmentSizeNumber } from '@/utils/equipmentSize';
+import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
 
 import { computeVehicleCrewFigures } from '../crew';
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';

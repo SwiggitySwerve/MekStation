@@ -30,7 +30,7 @@ import path from 'node:path';
 import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
-} from '@/replay-library/types';
+} from '@/lib/replay-library/types';
 
 import { ReplaySource } from '@/types/gameplay';
 

@@ -10,7 +10,7 @@ import {
   FileError,
   ConfigurationError,
   isServiceError,
-} from '@/services/common/errors';
+} from '@/services/core/errors';
 
 describe('Service Errors', () => {
   // ============================================================================

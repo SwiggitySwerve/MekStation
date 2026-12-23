@@ -765,7 +765,7 @@ describe('gameplay-view-model-boundary', () => {
       "import { useGameplayStore } from '@/stores/useGameplayStore';",
       "import { projectX } from '@/utils/gameplay/tacticalMapProjection';",
       "import { hexDistance } from '@/utils/gameplay/hexMath';",
-      "import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';",
+      "import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';",
       "import { Sibling } from './Sibling';",
     ].join('\n');
     expect(boundaryHits({ [view]: source })).toEqual([]);

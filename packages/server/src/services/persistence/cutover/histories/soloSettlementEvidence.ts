@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
 import {
   campaignRosterDeltas,
   type ICampaignBattle,
@@ -15,7 +16,6 @@ import {
 import { attributeSoloDeployment } from '@/lib/campaign/battle/planSoloSettlement';
 import { soloSettlementDesignDigest } from '@/lib/campaign/battle/soloSettlementDesign';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
-import { deriveUnitCombatDeltas } from '@/lib/combat/outcome/combatOutcome';
 import { storedSoloOwnerId } from '@/services/campaignPersistence/SoloCampaignStore';
 import { readSoloSettlement } from '@/services/campaignPersistence/SoloSettlementStore';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';

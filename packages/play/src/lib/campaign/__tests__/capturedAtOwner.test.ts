@@ -24,7 +24,7 @@ const ROOT = process.cwd();
 // producer must be reviewed just like a reader in a new module.
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   'types/combat/CombatOutcome.ts': ['readonly capturedAt: string;'],
-  'lib/combat/outcome/combatOutcome.ts': [
+  'lib/battle-session/outcome/combatOutcome.ts': [
     'readonly capturedAt?: string;',
     'capturedAt: options.capturedAt ?? new Date().toISOString(),',
   ],

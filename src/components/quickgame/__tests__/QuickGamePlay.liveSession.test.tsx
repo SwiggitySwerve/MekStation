@@ -9,7 +9,7 @@ import {
 import React from 'react';
 
 import { hydrateRecoverableSessionFromMatchLog } from '@/engine/InteractiveSession.persistence';
-import { navigateToGameSession } from '@/lib/gameplay/tacticalNavigation';
+import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 import { GameStatus, GameSide, type IGameSession } from '@/types/gameplay';
 import { QuickGameStep } from '@/types/quickgame';
 import {
@@ -80,8 +80,8 @@ jest.mock('@/stores/useGameplayStore', () => ({
   ) => selector(mockGameplayState),
 }));
 
-jest.mock('@/lib/gameplay/tacticalNavigation', () => {
-  const actual = jest.requireActual('@/lib/gameplay/tacticalNavigation');
+jest.mock('@/lib/battle-session/tacticalNavigation', () => {
+  const actual = jest.requireActual('@/lib/battle-session/tacticalNavigation');
   return {
     ...actual,
     navigateToGameSession: jest.fn(actual.navigateToGameSession),

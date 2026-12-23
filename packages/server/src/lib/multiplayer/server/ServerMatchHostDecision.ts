@@ -22,7 +22,7 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { canonicalizeParsedJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { digestCanonicalText } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {

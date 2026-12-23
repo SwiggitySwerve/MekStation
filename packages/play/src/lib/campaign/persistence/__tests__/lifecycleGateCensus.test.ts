@@ -122,7 +122,7 @@ describe('reader gate census', () => {
         fetches: 4,
         headers: 4,
       },
-      'services/campaignPersistence/fetchAssignedDesign.ts': {
+      'lib/campaign/fetchAssignedDesign.ts': {
         fetches: 1,
         headers: 1,
       },

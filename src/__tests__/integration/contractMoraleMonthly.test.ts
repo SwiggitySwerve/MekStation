@@ -14,6 +14,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
  * settles it, `postBattleProcessor.helpers.ts:333-351`), so the battles that reach a check are withdrawals.
  */
 import { toast } from '@/components/shared/Toast';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { buildOutcomePaymentTerms } from '@/lib/campaign/contracts/contractPayment';
 import { DayPipelineRegistry, DayPhase } from '@/lib/campaign/dayPipeline';
@@ -27,7 +28,6 @@ import {
   type IMoraleScenario,
 } from '@/lib/campaign/scenario/contractMorale';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { resetEventStore } from '@/services/events';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';

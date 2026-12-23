@@ -20,7 +20,7 @@ import type { IAssignment, IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import {
   type CampaignDesignReader,
   resolveBrowserDesignFamily,

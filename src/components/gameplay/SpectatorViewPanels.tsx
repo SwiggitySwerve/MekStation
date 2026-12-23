@@ -13,7 +13,7 @@ import { GamePhase, GameSide, IGameSession } from '@/types/gameplay';
 
 /**
  * Re-export of the unified `unitStateToToken` adapter (lives in
- * `packages/engine/src/lib/gameplay/unitStateToToken.ts`). Kept as a re-export so existing
+ * `packages/engine/src/lib/battle-session/unitStateToToken.ts`). Kept as a re-export so existing
  * callers (`SpectatorView`) keep their `import { unitStateToToken } from
  * './SpectatorViewPanels'` line working without churn.
  *
@@ -22,7 +22,7 @@ import { GamePhase, GameSide, IGameSession } from '@/types/gameplay';
  * GameplayLayout copy and was the immediate cause of per-type token fields
  * never reaching the renderer in spectator view.
  */
-export { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+export { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 
 export function speedToInterval(speed: 1 | 2 | 4): number {
   return 1200 / speed;
