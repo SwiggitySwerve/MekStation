@@ -161,6 +161,12 @@ const lopsided = (s: Shell) =>
 /** How far a corner of a divided face may stray from the face it came from. */
 const ON_FACE = 1e-4;
 
+/** The most surface a divided face may lose to rounding, in square units and
+ * whatever the size of the face. Measured on the Dervish's casting: over both
+ * levels its leg losses divide 1,716 faces that must stay whole, of up to 12
+ * square units, and none loses more than 0.000002. */
+const LOST_AREA = 1e-5;
+
 const triangles = (surfaces: Surfaces, group: G): Triangle[] =>
   surfaces
     .filter((s) => s.group === group)
@@ -201,8 +207,7 @@ function covered(face: Triangle, pieces: readonly Triangle[]): boolean {
         [t.a, t.b, t.c].some((p) => p.distanceTo(corner) <= ON_FACE),
       ),
     ) &&
-    own.reduce((sum, t) => sum + t.getArea(), 0) >=
-      face.getArea() * (1 - 1e-3) - 1e-5
+    own.reduce((sum, t) => sum + t.getArea(), 0) >= face.getArea() - LOST_AREA
   );
 }
 

@@ -707,19 +707,15 @@ describe('handing the hip tops to the legs', () => {
 
   /** A pelvis cast in one piece with both legs, drawn in x and z and two
    * units deep: two columns up to the waist at x 3 to 5, with edges round them
-   * at 9.5, and a bridge between them. With `seamed` the bridge has a joint on
-   * the centre line. */
-  function pelvisAndLegs(seamed = false): V[][] {
+   * at 9.5 if `ringed`, and a bridge between them. With `seamed` the bridge
+   * has a joint on the centre line. */
+  function pelvisAndLegs(seamed = false, ringed = true): V[][] {
+    const heights = ringed ? [0, 5, 8, 9.5, 10] : [0, 5, 8, 10];
     const quads: [number, number, number, number][] = [];
     for (const { sign } of BODY_SIDES) {
-      for (const [a, b, z0, z1] of [
-        [3, 5, 0, 5],
-        [3, 5, 5, 8],
-        [3, 5, 8, 9.5],
-        [3, 5, 9.5, 10],
-        [2, 3, 5, 8],
-      ] as const)
-        quads.push([...mirrored(sign, [a, b]), z0, z1]);
+      for (const [k, z] of heights.slice(1).entries())
+        quads.push([...mirrored(sign, [3, 5]), heights[k], z]);
+      quads.push([...mirrored(sign, [2, 3]), 5, 8]);
       if (seamed) quads.push([...mirrored(sign, [0, 2]), 5, 8]);
     }
     if (!seamed) quads.push([-2, 2, 5, 8]);
@@ -789,11 +785,11 @@ describe('handing the hip tops to the legs', () => {
   const chest = box([-8, 8], [-2, 2], [7.9, 20]);
   /** Hand over onto the one-piece casting and ship these cuts. */
   const shipped =
-    (cuts: readonly ISectionCut[], seamed = false) =>
+    (cuts: readonly ISectionCut[], seamed = false, ringed = true) =>
     () =>
       handOver(
         [
-          surface(G.Lower, pelvisAndLegs(seamed)),
+          surface(G.Lower, pelvisAndLegs(seamed, ringed)),
           surface(G.Upper, top(-1), top(1), chest),
         ],
         legs(4),
@@ -843,24 +839,30 @@ describe('handing the hip tops to the legs', () => {
     );
   });
 
-  it('refuses a thin remnant cut along edges the casting already has', () => {
-    // At 9.5 and at the waist the cut makes no corner that was not there.
-    for (const z of [9.5, 10])
-      expect(shipped(legs(z))).toThrow(
+  it.each([
+    ['round the columns', 9.5, true],
+    ['at the waist', 10, true],
+    // The highest corner that goes is at 8, a whole top's height down.
+    ['at the waist of plain columns', 10, false],
+  ])(
+    'refuses a thin remnant cut along edges the casting already has %s',
+    (_, z, ringed) => {
+      expect(shipped(legs(z), false, ringed)).toThrow(
         /losing (left|right)-thigh cuts a hip top or its casting/,
       );
-  });
+    },
+  );
 
   it('refuses a leg loss that takes a band out of the pelvis', () => {
     // The bridge keeps its corners above and below the band, not its area.
-    const { plane, ...band } = knife(right.thigh, 1, 6.5, -1);
-    const [lo, hi] = [band.bounds!.lo, band.bounds!.hi];
-    expect(
-      shipped([
-        ...legs(4),
-        { ...band, plane, bounds: { lo: [lo[0], lo[1], 6], hi } },
-      ]),
-    ).toThrow(/losing right-thigh cuts a hip top or its casting/);
+    const band = (top: number, x: readonly [number, number]): ISectionCut => ({
+      ...knife(right.thigh, 1, top),
+      bounds: { lo: [x[0], -5, 6], hi: [x[1], 5, 15] },
+    });
+    const refusal = /losing right-thigh cuts a hip top or its casting/;
+    expect(shipped([...legs(4), band(6.5, [-1, 20])])).toThrow(refusal);
+    // A slit on the far side alone, under a thousandth of the bridge's face.
+    expect(shipped([...legs(4), band(6.01, [-1, -0.25])])).toThrow(refusal);
   });
 
   it('refuses a leg loss that also takes the pelvis or the other leg', () => {
