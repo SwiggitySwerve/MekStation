@@ -33,6 +33,8 @@ import {
   launcherSleeves,
   heelSurface,
   pairedFaces,
+  sideBracket,
+  sideRest,
 } from './seatParts';
 import { groupBounds } from './surfaces';
 import {
@@ -337,6 +339,19 @@ function buildSeat(
   if (styles.length > 1)
     throw Error('One gun per connection point: ' + seat.id);
   const [style] = styles;
+
+  // On the side or the top of a limb the gun lies on the armor with one side.
+  const side = seat.extraPoint?.side;
+  if (side) {
+    const mesh = gun(style);
+    const box = groupBounds(mesh, seat.group);
+    const { length } = seat.extraPoint;
+    const at = sideRest(box, side, length);
+    support((f) => sideBracket(f, box, side, length), rest);
+    weapons.push(place(mesh, rest, at));
+    const slotFrames = [{ ...rest, origin: applyFrame(rest, at) }];
+    return { supports, weapons, slotFrames };
+  }
 
   // The printed bay stays as body armour; its tubes take the table size.
   if (podFace && isLauncherStyle(style)) {

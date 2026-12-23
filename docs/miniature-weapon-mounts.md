@@ -381,7 +381,11 @@ A connection point SHALL hold one gun. The one exception is a reviewed pair: a r
 
 ### Requirement: Extra connection points fill only what the ordinary seats cannot
 
-An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, but only where no reviewed pair or paired bay takes it. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun. The tied-bore and spaced-rack choices SHALL NOT see them.
+An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, but only where no reviewed pair or paired bay takes it. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun and a launcher with a point on the side or the top of its limb. The tied-bore and spaced-rack choices SHALL NOT see them.
+
+An extra point MAY name the `side` of the gun (`left`, `right` or `bottom`) which lies on the armor. Such a point stands beside or on top of a limb. The gun's side SHALL touch the point whatever the gun's size, its middle SHALL be level with the point, its muzzle SHALL end `length` in front of the point, and a bracket behind it SHALL reach into the armor. The back of such a gun is not held against the armor. A launcher SHALL take a point of this kind before a spare printed gun barrel, where it would hang off the end of the limb; guns SHALL fill the ordinary seats first. Of two launchers there the taller SHALL take the later point.
+
+The Orion (`orion-on1-k`) has two such points on each forearm: `la-side` and `ra-side` on the outer face, at the height of the bore, and `la-top` and `ra-top` on the ridge. Every muzzle ends with the forearm. They hold every weapon of the size table, and every pair of launchers which has room in the slots of one arm.
 
 #### Scenario: A bay holds both launchers
 
@@ -392,6 +396,11 @@ An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height 
 
 - **WHEN** a body gains front extra points and a loadout fits its ordinary seats
 - **THEN** the assembled model SHALL be the same as without the extra points
+
+#### Scenario: A launcher alone on an arm with a point beside it
+
+- **WHEN** the only weapon of an arm is a launcher and the arm has a gun barrel and an extra point which names a side
+- **THEN** the launcher SHALL lie on that point at full size, and the barrel SHALL stay empty
 
 #### Scenario: Guns left over
 
@@ -415,7 +424,7 @@ An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height 
 
 ### Requirement: Moved connection points
 
-Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and the length of an estimated stub, a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
+Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and the length of an estimated stub, a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The artist's printed barrel is matched with the seat as it was measured, and the footprint left by the barrel with its new place. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
 
 #### Scenario: A seat is centred
 

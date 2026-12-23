@@ -14,7 +14,6 @@ import { canTransferRetractedRail } from './retractedTransfer';
 import { canFitStockAdjustment } from './stockAdjustment';
 import { canFitArmLaunchers } from './variantArmLaunchers';
 import { canFitBackRack } from './variantBackRack';
-import { canFitForearmPods } from './variantForearmPods';
 import { canFitPodLasers } from './variantPodLasers';
 import { canFitVariantShield } from './variantShield';
 import { canFitSpikes } from './variantSpikes';
@@ -34,7 +33,6 @@ type Result = Measurement | { readonly error: string };
 const variantFits = [
   { key: 'armLaunchers', label: 'arm launcher', eligible: canFitArmLaunchers },
   { key: 'backRack', label: 'back rack', eligible: canFitBackRack },
-  { key: 'forearmPods', label: 'forearm pod', eligible: canFitForearmPods },
   { key: 'lance', label: 'lance', eligible: canFitMantisLance },
   { key: 'podLasers', label: 'pod laser', eligible: canFitPodLasers },
   { key: 'rail', label: 'rail', eligible: canTransferRetractedRail },

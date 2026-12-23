@@ -39,6 +39,13 @@ export enum SeatRole {
   CLEAR_ONLY = 'clear-only',
 }
 
+/** A side of a gun in its own axes: right is to the right of its bore. */
+export enum GunSide {
+  Left = 'left',
+  Right = 'right',
+  Bottom = 'bottom',
+}
+
 export enum SectionCutMode {
   REMOVE_SHELLS = 'remove-shells',
   CLIP_AND_CAP = 'clip-and-cap',
@@ -180,6 +187,11 @@ export interface IHardpoint {
     readonly width: number;
     readonly height: number;
     readonly length: number;
+    /** The side with which a gun lies on the armor, for a point beside or on
+     * top of a limb. The origin is then where that side touches, whatever the
+     * gun's size, and every muzzle ends `length` in front of it. Without a
+     * side the back of the gun stands on the point. */
+    readonly side?: GunSide;
   };
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;

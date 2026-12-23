@@ -1,0 +1,134 @@
+{
+  "body": "orion-on1-k",
+  "tonnage": 75,
+  "surfaceHash": {
+    "studio": "42044f87658ba03873269c9d00f6ff0abe90cd7d39f9c97181e1906240ed3751",
+    "board": "cebb0244a46161c9c4ba64e151405a940e7b03837a3cbb368b38c78f6ffedeaf"
+  },
+  "seats": [
+    {
+      "id": "rt-front",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-front",
+        "rest": {
+          "origin": [8.161, 5.93, 37.932],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "barrelFit": {
+        "width": 2.7649999999999997,
+        "height": 2.7666998606128943,
+        "front": 6.8154906210190935
+      },
+      "collarFront": 1,
+      "existing": true,
+      "moved": {
+        "from": [8.161, 5.93, 37.832],
+        "why": "The rotary cannon and the Sniper are the largest guns here. On the map model the lower inner corner of their backs passed the slanted corner of the gun housing by a hair. Raised by 0.1, every stock gun stands on the housing; barrel, collar and length stay."
+      }
+    },
+    {
+      "id": "la-side",
+      "section": "left-forearm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-side",
+        "rest": {
+          "origin": [-21.46, 6.57, 29.65],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 8.65,
+        "height": 7.45,
+        "length": 11.33,
+        "side": "right"
+      },
+      "existing": false
+    },
+    {
+      "id": "la-top",
+      "section": "left-forearm",
+      "location": "Left Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "la-top",
+        "rest": {
+          "origin": [-18.2, 6.57, 33.0],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 8.65,
+        "height": 7.45,
+        "length": 11.33,
+        "side": "bottom"
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-side",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-side",
+        "rest": {
+          "origin": [20.52, 6.57, 29.02],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 8.65,
+        "height": 7.45,
+        "length": 11.33,
+        "side": "left"
+      },
+      "existing": false
+    },
+    {
+      "id": "ra-top",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "ra-top",
+        "rest": {
+          "origin": [17.6, 6.57, 31.85],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 8.65,
+        "height": 7.45,
+        "length": 11.33,
+        "side": "bottom"
+      },
+      "existing": false
+    }
+  ]
+}

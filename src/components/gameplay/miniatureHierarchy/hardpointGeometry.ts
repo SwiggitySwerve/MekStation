@@ -7,6 +7,7 @@
 
 import { applyFrame, cross, type FrameVec3 } from './frames';
 import { validateLayouts } from './hardpointLayouts';
+import { GunSide } from './hardpointTypes';
 import {
   MATERIAL_VALUES,
   isRecord,
@@ -139,6 +140,11 @@ function validateExtraPoint(
     errors.push(
       `${where}: extraPoint needs a positive width, height and length on a plain seat`,
     );
+  else if (
+    room.side !== undefined &&
+    !Object.values(GunSide).some((side) => side === room.side)
+  )
+    errors.push(`${where}: extraPoint names an unknown side of the gun`);
 }
 
 /** A seat may stand somewhere else at one detail level. */

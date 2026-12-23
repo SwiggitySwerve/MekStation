@@ -37,7 +37,6 @@ import { stripMesh } from '../gallery/stripMesh';
 import { wellGraph } from '../gallery/stripWells';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
-import { missingArmRacks } from './orionArmRacks.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -374,9 +373,7 @@ itWithModels(
         ...record.probeIssues,
       ]).toEqual([]);
       expect(stockIssues).toHaveLength(body.variantIds.length);
-      const racks = missingArmRacks(stock);
-      expect(racks.flat()).toHaveLength(16);
-      expect(stockIssues).toEqual(racks);
+      expect(stockIssues).toEqual(stock.map(() => []));
       reference = table.hardpoints;
     }
     expect(banks).toEqual([

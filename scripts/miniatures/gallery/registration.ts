@@ -158,6 +158,9 @@ export function matchedStockRemovals(
   ).size;
 }
 
+const measuredSeat = (seat: ISeatHardpoint) =>
+  (seat.moved?.was as ISeatHardpoint | undefined) ?? seat;
+
 /** A gun can be firmly attached to a different part of the model. Measure
  * the actual stock plug against the footprint left by the artist weapon. */
 export function collarMatches(
@@ -181,7 +184,9 @@ export function collarMatches(
       return false;
     if (
       root.axis &&
-      (!matchesBarrel(seat, root.axis) ||
+      // A moved seat was fitted to this barrel before the move. Where it
+      // stands now is held against the footprint below.
+      (!matchesBarrel(measuredSeat(seat), root.axis) ||
         placements.filter((p) => p.hardpointId === seat.id).length !== 1)
     )
       return false;
