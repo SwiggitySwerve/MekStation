@@ -87,11 +87,35 @@ The two sheets compare the artist print, empty sockets, restored stock weapons, 
 
 #### Read a fit
 
-Each seat has an origin, forward and up vectors and a scale in the [model frame](../../src/components/gameplay/miniatureHierarchy/frames.ts). Positive X goes right, Y forward and Z up. The report measures yaw relative to the intended front or rear, pitch above horizontal and roll around the firing axis. A vertical barrel has no independent yaw or roll. Width and height span the actual fitted mesh. Depth measures how far it projects from the contact plane along the seat. Keep a pilot or heel inside the backing when checking the visible reach.
+Each seat has an origin, forward and up vectors and a scale in the [model frame](../../src/components/gameplay/miniatureHierarchy/frames.ts). Positive X goes right, Y forward and Z up. The report measures yaw relative to the intended front or rear, pitch above horizontal and roll around the firing axis. A vertical barrel has no independent yaw or roll. The scale places the seat’s hardware and never sizes a gun. Width and height span the actual fitted mesh. Depth measures how far it projects from the contact plane along the seat. Keep a pilot or heel inside the backing when checking the visible reach.
 
-A launcher's face can slope even when its bores point straight ahead. Compare each opening with the corresponding opening on the print, including the corners behind lips or tabs. The stock insert uses the measured positions where available. A different rack may rearrange its tubes within the same housing. The [layout rules](../../src/components/gameplay/miniatureAssets/weapons/layout.ts) still govern prescribed rows and columns.
+A launcher's face can slope even when its bores point straight ahead. Compare each opening with the corresponding opening on the print, including the corners behind lips or tabs. The stock insert uses the measured positions where available. A different rack may rearrange its tubes within the same housing. Its tubes keep the size from the weapon size table, so a rack too large for the housing spreads past it. The [layout rules](../../src/components/gameplay/miniatureAssets/weapons/layout.ts) still govern prescribed rows and columns.
 
 An artist tool needs its own support and damage chain. A hand-held sword leaves with the hand. A wrist blade stays on its forearm if the hand is lost. A pair of claws or lances has two independently checked owners. A borrowed bracket is recorded only on the variant that needs it, with the donor identities, fitted transform, support, blade and loss evidence. The displayed carrier's removal count stays unchanged. A missing style, ambiguous source or unsupported grip remains visible in the report.
+
+### Weapon sizes and connection points
+
+A weapon has one size per weight class of the mech: light (and ultralight), medium, heavy, assault, and one step larger above assault. The numbers are in [weaponSizes.json](../../src/components/gameplay/miniatureAssets/weaponSizes.json), and [weaponSize.ts](../../src/components/gameplay/miniatureAssets/weaponSize.ts) is the only reader. The printed barrel, the room and the number of guns never change a size. One exception sets a length: a gun alone on a seat with a measured barrel, or a recorded muzzle, keeps the artist's length. A connection point holds one gun, except a reviewed pair that fits both at full size. The [requirements](../../openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md) state the rules in full.
+
+To change the numbers, edit the reviewed size table and remake the committed data. `--check` compares the two without writing.
+
+```sh
+node --import tsx scripts/miniatures/weaponSizes.ts --from <table.json>
+node --import tsx scripts/miniatures/weaponSizes.ts --from <table.json> --check
+```
+
+Extra points and corrected seat positions are measured per body into `mounts/points/<body>.json`, with the digests of the surfaces they were measured on. [points.ts](mounts/points.ts) merges them into the gallery tables and the prepared tables. A file for a changed body fails.
+
+The weapon size check assembles every stock variant at both detail levels and needs no model files. It reads the committed tables, and with `--candidates` also the records of a gallery run. It names each gun left off, each point with two guns, each weapon it cannot draw, each moved seat and each gun or printed-bay tube drawn at another size. The known gaps are committed in [missingStockGuns.json](mounts/missingStockGuns.json); the check fails on a gap that is not listed and on a listed one that is gone. A wrong size cannot be listed. It does not replay hand fits or the artist's cut-out guns. No CI step runs it yet.
+
+```sh
+npm run miniatures:weapon-sizes
+npm run miniatures:weapon-sizes -- --candidates ../gallery-review/candidates
+```
+
+After a gap is closed, or a new one is accepted, add `--write-missing` to write the list anew for the bodies of the run, and read the difference before committing it.
+
+These sizes apply to what the custom assembler and the gallery preparation draw. The approved mount files and gallery prints in the installed pack are unchanged. The installed mount pack has no bare bodies, so the game assembles no mech from it and shows none of the new sizes on released units. Some stock guns of the released bodies still have no connection point. The list above and the requirements name them.
 
 ### What changes between variants
 
