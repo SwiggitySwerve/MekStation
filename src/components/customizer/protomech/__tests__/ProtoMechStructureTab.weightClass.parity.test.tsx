@@ -7,7 +7,6 @@
 import { render, screen } from '@testing-library/react';
 
 import { ProtoMechStructureTab } from '@/components/customizer/protomech/ProtoMechStructureTab';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
@@ -17,6 +16,7 @@ import {
   ProtoMechStoreContext,
 } from '@/stores/useProtoMechStore';
 import { ProtoWeightClass } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 afterEach(() => clearAllProtoMechStores(true));
 

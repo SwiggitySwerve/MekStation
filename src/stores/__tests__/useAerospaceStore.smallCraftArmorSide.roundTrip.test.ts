@@ -15,10 +15,10 @@ import {
   buildDuplicateAerospaceState,
   mergeAerospaceDraftState,
 } from '@/stores/aerospaceStoreRegistry';
-import { pickPersistedAerospaceState } from '@/stores/unitDraftPersistence';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
+import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 

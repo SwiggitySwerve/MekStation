@@ -4,4 +4,4 @@
  * and the guard deserves unit coverage.
  */
 
-export { default } from '@/pages-modules/api/e2ePerformanceProbeRoute';
+export { default } from '@/api-routes/e2ePerformanceProbeRoute';

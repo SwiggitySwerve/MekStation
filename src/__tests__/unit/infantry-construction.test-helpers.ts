@@ -9,10 +9,6 @@ import {
   INFANTRY_CONSTRUCTION_FIXTURES,
   FIELD_GUN_AC5_PLATOON,
 } from '@/__tests__/fixtures/infantry-construction-fixtures';
-import {
-  createDefaultInfantryState,
-  calculateInfantryTransportWeight,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
   InfantryMotive,
@@ -31,6 +27,10 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultInfantryState,
+  calculateInfantryTransportWeight,
+} from '@/unit-editor/infantryState';
 import {
   FIELD_GUN_CATALOG,
   buildFieldGun,

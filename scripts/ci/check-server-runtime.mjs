@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} from '../../packages/play/src/lib/server/serverRuntimeBundles.js';
+} from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 
 const PACKED_IMAGE_DIR = 'next-standalone';
 

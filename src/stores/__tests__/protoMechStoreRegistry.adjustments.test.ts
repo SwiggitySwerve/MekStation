@@ -1,12 +1,12 @@
 import {
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  computeProtoMechBVFromState,
+  createDefaultProtoMechState,
+} from '@/unit-editor/protoMechState';
 
 afterEach(() => clearAllProtoMechStores(true));
 

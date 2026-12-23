@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { usePageMenuCommands } from '@/components/desktop/pageMenuCommands';
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import { RecordSheetArmorValueError } from '@/services/printing/recordsheet/armorValueGuard';
 import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';

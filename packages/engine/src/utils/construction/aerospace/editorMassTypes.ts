@@ -2,7 +2,6 @@
  * Shared types for the live-editor aerospace construction mass adapter.
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -10,6 +9,7 @@ import type {
   AerospaceEngineType,
   ISmallCraftCrew,
 } from '@/types/unit/AerospaceInterfaces';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 export type AerospaceEditorVerifier =
   | 'TestAero'

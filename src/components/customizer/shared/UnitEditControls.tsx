@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { useStore, type StoreApi } from 'zustand';
 
-import type { UnitStore } from '@/stores/unitState';
+import type { UnitStore } from '@/unit-editor/unitState';
 
 import { usePageMenuCommand } from '@/components/desktop/pageMenuCommands';
 import { useToast } from '@/components/shared/Toast';

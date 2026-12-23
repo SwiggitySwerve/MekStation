@@ -2,7 +2,6 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { extractProtoMechData } from '@/services/printing/recordsheet/dataExtractors.protoMech';
 import { computeProtoMechPipCounts } from '@/services/printing/svgRecordSheetRenderer/protomech/bindings';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   clearAllProtoMechStores,
   createAndRegisterProtoMech,
@@ -11,6 +10,7 @@ import {
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis as C } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 // Pinned ProtoMek.java:785-826. Explicit table expectations, not a copy of the implementation.
 const cases = [

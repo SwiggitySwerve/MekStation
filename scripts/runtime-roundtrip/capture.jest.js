@@ -29,8 +29,8 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { getEditorDraftFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createUnitFromFullState } from '@/stores/unitStoreRegistry';
+import { getEditorDraftFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 
 // The mocks (the mechBV probe among them) are registered by config/jest/runtime-roundtrip.config.js's
 // setupFilesAfterEnv before this file loads, so the formatter's import order here does not matter.

@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { parseMegaMekBoard } from '../packages/engine/src/lib/parsers/megaMekBoard';
+import { parseMegaMekBoard } from '../packages/engine/src/services/conversion/megaMekBoard';
 
 const DEFAULT_MEGAMEK_ROOT = 'E:/Projects/megamek/megamek';
 

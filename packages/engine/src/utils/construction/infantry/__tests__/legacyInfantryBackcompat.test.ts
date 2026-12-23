@@ -1,8 +1,3 @@
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -10,6 +5,11 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   loadCatalogDoc,

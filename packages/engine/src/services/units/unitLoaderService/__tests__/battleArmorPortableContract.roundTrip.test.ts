@@ -11,7 +11,6 @@
  *   - `TestBattleArmor.java:435-525,1170-1314` (per-trooper mass & squad totals)
  */
 
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
@@ -19,6 +18,7 @@ import {
   BattleArmorChassisType,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

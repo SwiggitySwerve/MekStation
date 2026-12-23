@@ -46,8 +46,8 @@ export const SERVER_RUNTIME_PREFIXES = [
 ];
 
 export const SERVER_DYNAMIC_NODE_FS_ALLOWLIST = new Set([
-  'packages/server/src/replay-library/persistEncounterGame.ts',
-  'packages/server/src/replay-library/persistQuickGame.ts',
+  'packages/server/src/lib/replay-library/persistEncounterGame.ts',
+  'packages/server/src/lib/replay-library/persistQuickGame.ts',
 ]);
 
 export const BROWSER_ONLY_MODULES = new Set([

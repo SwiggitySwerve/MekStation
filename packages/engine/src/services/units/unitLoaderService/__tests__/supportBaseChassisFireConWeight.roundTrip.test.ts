@@ -18,7 +18,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import {
@@ -28,12 +28,12 @@ import {
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import { pickPersistedVehicleState } from '@/stores/unitDraftPersistence';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { pickPersistedVehicleState } from '@/unit-editor/unitDraftPersistence';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { computeVehicleMountedWeightFigures } from '@/utils/construction/vehicle/mountedWeight';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';

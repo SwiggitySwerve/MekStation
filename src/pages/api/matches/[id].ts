@@ -23,7 +23,7 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import {
   initializeApiDatabase as initMatchLogDb,
   rejectMissingQueryString as readMatchId,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { readMatchLog } from '@/services/matchLog/MatchLogService';
 import {
   isReplayLogAboveReaderMax,

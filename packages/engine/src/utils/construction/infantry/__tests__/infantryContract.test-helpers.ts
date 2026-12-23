@@ -9,10 +9,6 @@ import {
   mapRulesLevel,
   mapTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
-import {
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { CURRENT_UNIT_SCHEMA_VERSION } from '@/types/contracts/generated/unit.zod';
 import { RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
@@ -25,6 +21,10 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import {
   buildFieldGun,
   findFieldGunCatalogEntry,

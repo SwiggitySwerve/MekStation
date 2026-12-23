@@ -3,7 +3,7 @@
  * are on the engine's `editorMass.smallCraftZeroQuarters.test.ts`.
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';

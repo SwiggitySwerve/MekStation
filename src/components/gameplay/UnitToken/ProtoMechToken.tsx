@@ -16,7 +16,7 @@ import React from 'react';
 import type { IProtoMechToken } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
-import { hex6ToRotationDeg } from '@/lib/gameplay/facingRules';
+import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 

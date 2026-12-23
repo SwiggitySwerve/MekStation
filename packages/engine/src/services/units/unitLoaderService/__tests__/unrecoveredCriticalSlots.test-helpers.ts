@@ -1,13 +1,13 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
+import type { UnitState } from '@/unit-editor/unitState';
 
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { Era } from '@/types/temporal/Era';
 import {
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/unitEditSnapshot';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import {
   SOURCE_ONLY_FACTS,
   serializeCustomUnitState,

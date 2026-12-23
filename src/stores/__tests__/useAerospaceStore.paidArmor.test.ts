@@ -22,16 +22,16 @@ import path from 'node:path';
 
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import {
-  createDefaultAerospaceState,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import {
+  createDefaultAerospaceState,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 

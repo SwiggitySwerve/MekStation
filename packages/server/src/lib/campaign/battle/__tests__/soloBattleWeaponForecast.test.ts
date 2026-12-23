@@ -7,6 +7,10 @@ import type { IGameSession, IHexGrid, IUnitGameState } from '@/types/gameplay';
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
 
 import {
+  weaponOptions,
+  type IWeaponOption,
+} from '@/lib/battle-session/soloBattleWeaponForecast';
+import {
   open,
   opponentId,
   playerId,
@@ -17,10 +21,6 @@ import {
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import {
-  weaponOptions,
-  type IWeaponOption,
-} from '@/lib/gameplay/soloBattleWeaponForecast';
 import {
   Facing,
   FiringArc,

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import {
   mapAerospaceDefinitionToState,

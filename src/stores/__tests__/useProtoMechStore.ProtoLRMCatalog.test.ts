@@ -2,10 +2,10 @@ import { serveLrmCatalog } from '@/services/equipment/__tests__/ProtoLRMCatalog.
 import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { EquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({

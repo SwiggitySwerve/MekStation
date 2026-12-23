@@ -1,7 +1,3 @@
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-} from '@/stores/infantryState';
 /**
  * A platoon built in the editor is priced by the formula library platoons use.
  * Expected values are worked by hand from InfantryBVCalculator.java:65-240 and
@@ -11,6 +7,10 @@ import {
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/enums/Era';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';

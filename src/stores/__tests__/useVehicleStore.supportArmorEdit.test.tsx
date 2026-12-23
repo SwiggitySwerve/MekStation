@@ -30,11 +30,6 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-  type VehicleState,
-} from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
@@ -42,6 +37,11 @@ import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+  type VehicleState,
+} from '@/unit-editor/vehicleState';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { getVehicleArmorEditorFigures } from '@/utils/construction/vehicle/editorArmor';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';

@@ -1,12 +1,12 @@
 import { readFileSync } from 'fs';
 
+import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { Era } from '@/types/temporal/Era';
 import {
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { pickPersistedInfantryState } from '@/stores/unitDraftPersistence';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/infantryState';
+import { pickPersistedInfantryState } from '@/unit-editor/unitDraftPersistence';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

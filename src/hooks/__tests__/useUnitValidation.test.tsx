@@ -3,13 +3,16 @@ import { writeFileSync } from 'node:fs';
 import { createElement, type ReactNode } from 'react';
 
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 
 import {
   useUnitValidation,

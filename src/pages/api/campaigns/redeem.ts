@@ -18,13 +18,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { RedeemRefusalReason } from '@/lib/campaign/grants/redeemCampaignGrant';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import { redeemCampaignGrant } from '@/lib/campaign/grants/redeemCampaignGrant';
-import { refuseCampaignLifecycle } from '@/pages-modules/api/campaignLifecycleGate';
+import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
 import {
   initializeApiDatabase,
   sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
+import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
+import { redeemCampaignGrant } from '@/lib/campaign/grants/redeemCampaignGrant';
 import {
   readCampaign,
   storeRedeemedReplica,

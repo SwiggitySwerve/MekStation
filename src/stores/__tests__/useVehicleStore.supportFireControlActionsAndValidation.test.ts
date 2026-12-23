@@ -11,13 +11,13 @@ import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { pickPersistedVehicleState } from '@/stores/unitDraftPersistence';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { clearAllVehicleStores } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums';
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { pickPersistedVehicleState } from '@/unit-editor/unitDraftPersistence';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   makeSupportValidationInput,
   readCanonicalVehicle,

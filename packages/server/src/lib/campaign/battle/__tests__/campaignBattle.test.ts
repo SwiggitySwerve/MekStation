@@ -6,11 +6,11 @@ import { findBattle } from '@/__tests__/helpers/findBattle';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
+import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
 import {
   GameSide,
   GameStatus,

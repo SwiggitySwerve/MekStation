@@ -20,20 +20,10 @@ import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceSafeThrustForRating,
-  createDefaultAerospaceState,
-  engineTypeForAerospaceEngine,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
-import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
   hydrateOrCreateAerospace,
 } from '@/stores/aerospaceStoreRegistry';
-import { pickPersistedAerospaceState } from '@/stores/unitDraftPersistence';
-import { getEditorDraftFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -45,6 +35,16 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceSafeThrustForRating,
+  createDefaultAerospaceState,
+  engineTypeForAerospaceEngine,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
+import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
+import { getEditorDraftFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 
 function loadCatalogAerospaceState(fileName: string, id?: string) {

@@ -7,10 +7,10 @@
 
 import React, { type InputHTMLAttributes } from 'react';
 
-import { type IAerospaceArmorAllocation } from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+import { type IAerospaceArmorAllocation } from '@/unit-editor/aerospaceState';
 import { maxArcArmorPointsForLocation } from '@/utils/construction/aerospace/armorArcCalculations';
 import { formatTons } from '@/utils/formatting';
 

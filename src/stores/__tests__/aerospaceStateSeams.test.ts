@@ -18,7 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import aerospaceFixtures from '@/services/units/handlers/__tests__/fixtures/aerospace-capital-validity.json';
 import fixedWingFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';

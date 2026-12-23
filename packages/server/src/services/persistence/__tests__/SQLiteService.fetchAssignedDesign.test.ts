@@ -1,5 +1,5 @@
 // The browser reader of an assigned design must load without the server's database.
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 
 describe('browser safety', () => {
   it('loads with SQLite unavailable', () => {
@@ -12,9 +12,7 @@ describe('browser safety', () => {
       });
       expect(
         (
-          jest.requireActual(
-            '@/services/campaignPersistence/fetchAssignedDesign',
-          ) as {
+          jest.requireActual('@/lib/campaign/fetchAssignedDesign') as {
             fetchAssignedDesign: unknown;
           }
         ).fetchAssignedDesign,

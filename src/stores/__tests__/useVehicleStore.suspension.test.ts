@@ -1,9 +1,9 @@
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType as M } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   computeEngineRating,
   validateVehicleEngine,

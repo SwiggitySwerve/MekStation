@@ -19,7 +19,7 @@ import {
 } from '@/engine/__tests__/InteractiveSession.attackProjection.f3CoverAndCategory.test-helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import { GameSide, TokenUnitType } from '@/types/gameplay';

@@ -3,17 +3,17 @@
  * (pinned MegaMek 48fcb2f64).
  */
 
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
 import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   loadCatalogDoc,

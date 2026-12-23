@@ -7,12 +7,12 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { campaignPilotRecordsSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import {
   initializeApiDatabase,
   rejectUnexpectedMethod,
   sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
+import { campaignPilotRecordsSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';

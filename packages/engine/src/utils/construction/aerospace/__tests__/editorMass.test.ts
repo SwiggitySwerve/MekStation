@@ -1,7 +1,7 @@
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';

@@ -16,6 +16,30 @@ MekStation is one app in four parts. Each part may import only the parts listed 
 - `npm run test:engine`, `test:play`, `test:server` and `test:web` each run one part's tests. See [`docs/ci/tests.md`](../docs/ci/tests.md).
 - The packages have no version, install or build step of their own. The app is built as a whole.
 
+## Folders
+
+A subject keeps one folder name in every package: `lib/campaign` in play holds what needs no database, `lib/campaign` in the server holds the rest. `lib` holds the subjects of the game, `services` holds what loads, stores or converts things such as units, forces and pilots.
+
+| Package | Folder                   | Holds                                                                                                |
+| ------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| engine  | `types`, `constants`     | Shared types and tables                                                                              |
+| engine  | `utils/gameplay`         | The rules of battle                                                                                  |
+| engine  | `utils/construction`     | The rules of building a unit, weight and Battle Value                                                |
+| engine  | `utils` (the rest)       | Small helpers, and the colours and symbols the screens show                                          |
+| engine  | `engine`                 | The running battle                                                                                   |
+| engine  | `simulation`             | The computer player and automatic battles                                                            |
+| engine  | `lib/battle-session`     | What prepares a battle, what a player sees of it, and how it ended                                   |
+| engine  | `lib` (the rest)         | Campaign basics, money, pilot abilities, fog of war, the event record and the replay list            |
+| engine  | `services`               | Units and equipment: catalog, loading, validation, file formats and random forces                    |
+| engine  | `unit-editor`            | The unit being edited: its state, drafts and save state, without any store                           |
+| play    | `lib`                    | Campaigns, online matches, corrections by the game master, the star map and event history            |
+| play    | `lib/multiplayer/server` | The match host. It needs no database, so it is here and not in the server                            |
+| play    | `services`               | Encounters, forces, pilots, saved units and the vault, up to the point where a database is needed    |
+| server  | `api-routes`             | The bodies of the API routes; the route files are in `src/pages/api`                                 |
+| server  | `lib`                    | The subjects of play, stored and shared: campaigns, matches, history, saved replays and test reports |
+| server  | `lib/server`, `lib/api`  | The HTTP server itself, and who may call it                                                          |
+| server  | `services`               | SQLite storage, and the check that a converted unit equals its source file                           |
+
 ## The server on its own
 
 `npm run start:server` serves every route in `src/pages/api` and the multiplayer WebSocket from `server/src`, without Next, React or any page. It listens where the app does (127.0.0.1:3600, or `PORT`), keeps the app's refusals, and stores in `./data` unless `DATABASE_PATH` and `MULTIPLAYER_DB_PATH` say otherwise.

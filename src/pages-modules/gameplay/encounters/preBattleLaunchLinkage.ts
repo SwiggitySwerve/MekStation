@@ -2,7 +2,7 @@ import type { IEncounter } from '@/types/encounter/EncounterInterfaces';
 import type { IForce } from '@/types/force';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
-import { isReplayBvTotal } from '@/replay-library/eventMetadata';
+import { isReplayBvTotal } from '@/lib/replay-library/eventMetadata';
 import { calculateForceTotals } from '@/types/quickgame/QuickGameInterfaces';
 
 export interface IPreBattleLaunchLinkageInput {

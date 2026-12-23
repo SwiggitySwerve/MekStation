@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import {

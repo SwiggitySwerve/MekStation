@@ -3,13 +3,13 @@
  */
 import { describe, it, expect } from '@jest/globals';
 
-import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
-import { validateSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitRecovery';
 import {
   buildCompletedSession,
   injectKillEvents,
-} from '@/lib/combat/outcome/__tests__/combatOutcome.fixtures.test-helpers';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+} from '@/lib/battle-session/outcome/__tests__/combatOutcome.fixtures.test-helpers';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
+import { validateSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitRecovery';
 
 describe('outcome salvage provenance', () => {
   it('carries real session damage into a recovery that requires canonical confirmation', () => {

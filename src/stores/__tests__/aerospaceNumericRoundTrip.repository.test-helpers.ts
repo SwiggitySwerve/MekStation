@@ -1,5 +1,5 @@
-import type { AerospaceState } from '@/stores/aerospaceState';
 import type { IUnitContract } from '@/types/contracts';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';

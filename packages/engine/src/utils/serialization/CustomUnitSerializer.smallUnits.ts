@@ -1,6 +1,6 @@
-import type { BattleArmorState } from '@/stores/battleArmorState';
-import type { InfantryState } from '@/stores/infantryState';
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { projectBattleArmorDefinition } from '@/services/units/unitLoaderService/battleArmorDefinitionProjection';
 import { projectInfantryEditorDefinition } from '@/services/units/unitLoaderService/infantryDefinitionProjection';
@@ -8,7 +8,6 @@ import {
   mapProtoMechDefinitionToState,
   mapBattleArmorDefinitionToState,
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { savedSourceDefinition } from '@/stores/unitSaveLineage';
 import {
   applyUnitTechBaseIdentity,
   serializeTechBaseMode,
@@ -31,6 +30,7 @@ import {
   protoMechEditorSchema,
   infantryEditorSchema,
 } from '@/types/unit/SmallUnitSerialization';
+import { savedSourceDefinition } from '@/unit-editor/unitSaveLineage';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { protoArmorContractType } from '@/utils/construction/protomech/armorType';
 import {

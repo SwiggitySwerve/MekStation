@@ -44,6 +44,15 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
+  refuseCampaignLifecycle,
+  varyByLifecycleRules,
+} from '@/api-routes/campaignLifecycleGate';
+import {
+  initializeApiDatabase as initCampaignDb,
+  rejectMissingQueryString as readCampaignId,
+  sendCaughtApiError as sendCampaignError,
+} from '@/api-routes/routeHelpers';
+import {
   REPLICA_NOT_SOURCE_REFUSAL_REASON,
   UNKNOWN_AUTHORITY_ROLE_REASON,
 } from '@/lib/campaign/authority/campaignAuthority';
@@ -62,15 +71,6 @@ import {
   getCampaignHostRegistry,
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import {
-  refuseCampaignLifecycle,
-  varyByLifecycleRules,
-} from '@/pages-modules/api/campaignLifecycleGate';
-import {
-  initializeApiDatabase as initCampaignDb,
-  rejectMissingQueryString as readCampaignId,
-  sendCaughtApiError as sendCampaignError,
-} from '@/pages-modules/api/routeHelpers';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   deleteCampaign,

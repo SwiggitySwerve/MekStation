@@ -16,11 +16,11 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import supportLocationFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   parseSupportBlk,
   supportHandler,

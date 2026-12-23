@@ -36,15 +36,15 @@ import { projectAerospaceBlkDefinition } from '@/services/units/importBLKDefinit
 import { BlkProjectionError } from '@/services/units/importBLKDefinition.helpers';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import {
-  createDefaultAerospaceState,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
+import {
+  createDefaultAerospaceState,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
 import { validateFixedWingSupport } from '@/utils/construction/aerospace/fixedWingSupport';

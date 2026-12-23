@@ -17,15 +17,15 @@ import { VEHICLE_TEMPLATES } from '@/components/customizer/tabs/NewTabModal.cons
 import { UnitSetupForm } from '@/components/customizer/tabs/UnitSetupForm';
 import { VehicleStatusBar } from '@/components/customizer/vehicle/VehicleStatusBar';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
-import {
-  setCruiseMPLogic,
-  setEngineRatingLogic,
-} from '@/stores/useVehicleStore.actions';
-import { calculateFlankMP } from '@/stores/useVehicleStore.helpers';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  setCruiseMPLogic,
+  setEngineRatingLogic,
+} from '@/unit-editor/vehicleActions';
+import { calculateFlankMP } from '@/unit-editor/vehicleSelectors';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   computeFlankMP,
   validateVehicleEngine,

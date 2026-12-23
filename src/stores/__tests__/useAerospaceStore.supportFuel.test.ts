@@ -9,10 +9,6 @@ import fixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-su
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import {
-  createDefaultAerospaceState,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { UnitContract } from '@/types/contracts';
@@ -24,6 +20,10 @@ import {
   AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
+import {
+  createDefaultAerospaceState,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
 import { validateFixedWingSupportEditorFuel } from '@/utils/construction/aerospace/fixedWingSupportFuel';
 import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fixedWingSupportWeight';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';

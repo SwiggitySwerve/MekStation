@@ -1,5 +1,5 @@
 /** Match historical field-gun rows once, preserving explicit removals and duplicate counts. */
-import type { InfantryFieldGunAssignment } from '@/stores/infantryState';
+import type { InfantryFieldGunAssignment } from '@/unit-editor/infantryState';
 
 import type { IInfantryArmorSource } from './libraryMappingHelpers';
 

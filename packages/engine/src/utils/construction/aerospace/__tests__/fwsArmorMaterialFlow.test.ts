@@ -23,7 +23,6 @@ import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnsupportedUnitConfigurationError } from '@/services/units/unitLoaderService/movementConfiguration';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
@@ -34,6 +33,7 @@ import {
   serializeAerospaceArmorIdentity,
 } from '@/types/unit/AerospaceSerialization';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
   buildFwsBlk,
   importFwsOrThrow,

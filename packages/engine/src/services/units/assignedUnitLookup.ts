@@ -21,8 +21,8 @@ import type {
 import type { IAssignment } from '@/types/force';
 
 import { matchesAssignedConstruction } from '@/lib/campaign/assignedDesignIdentity';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import {
   type IFullUnit,
   getCanonicalUnitService,

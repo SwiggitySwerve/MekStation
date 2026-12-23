@@ -11,11 +11,11 @@ import {
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation as L } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { computeVehicleWeightBreakdown } from '../weightComposition';

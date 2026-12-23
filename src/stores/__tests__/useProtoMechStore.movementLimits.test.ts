@@ -12,10 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { Era } from '@/types/temporal/Era';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 const DIR = path.join(process.cwd(), 'public/data/units/protomechs');

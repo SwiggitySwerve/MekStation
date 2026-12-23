@@ -253,7 +253,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     const dir = createTempRepo({
       'src/lib/multiplayer/server/BadHost.ts':
         "import { useState } from 'react';\nexport const x = useState;\n",
-      'src/pages-modules/api/BadApi.ts':
+      'packages/server/src/api-routes/BadApi.ts':
         "import { useGameplayStore } from '@/stores/useGameplayStore';\nexport const y = useGameplayStore;\n",
     });
     const result = auditAgentInvariants({ root: dir });

@@ -1,7 +1,10 @@
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 export const seats = [

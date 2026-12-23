@@ -1,9 +1,9 @@
 import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 

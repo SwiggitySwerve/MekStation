@@ -2,12 +2,12 @@ import fs from 'fs';
 
 import { exportAerospace } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';

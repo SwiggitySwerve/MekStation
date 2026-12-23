@@ -1,5 +1,5 @@
-import { type InfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
+import { type InfantryState } from '@/unit-editor/infantryState';
 import {
   loadCatalogDoc,
   openFromContract,

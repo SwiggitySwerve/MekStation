@@ -5,7 +5,7 @@
 
 import type React from 'react';
 
-import type { ICombatStats, IGameOutcome } from '@/services/game-resolution';
+import type { ICombatStats, IGameOutcome } from '@/lib/battle-session';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 

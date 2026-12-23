@@ -1,9 +1,9 @@
+import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   createDefaultProtoMechState,
   computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/protoMechState';
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 
 jest.mock('@/utils/construction/protomech/protoMechBV', () => {

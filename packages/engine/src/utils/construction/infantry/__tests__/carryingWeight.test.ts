@@ -14,13 +14,6 @@
  *   - `PrintInfantry.java:128` (`String.format("%.1f tons", infantry.getWeight())`)
  */
 
-import {
-  calculateInfantryTransportWeight,
-  computeInfantryStateBV,
-  computeInfantryStateCarryingWeight,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { TechBase } from '@/types/enums/TechBase';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -29,6 +22,13 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  calculateInfantryTransportWeight,
+  computeInfantryStateBV,
+  computeInfantryStateCarryingWeight,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { loadCatalogInfantry } from '@/utils/construction/infantry/__tests__/carryingWeight.test-helpers';
 import {
   computeInfantryCarryingWeightFromContract,

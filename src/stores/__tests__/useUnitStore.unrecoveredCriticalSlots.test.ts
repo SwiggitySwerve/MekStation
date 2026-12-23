@@ -16,12 +16,12 @@ import {
 } from '@/services/units/unitLoaderService/__tests__/unrecoveredCriticalSlots.test-helpers';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { getUnitDraftFingerprint } from '@/stores/unit/unitEditSnapshot';
 import {
   clearAllStores,
   hydrateOrCreateUnit,
 } from '@/stores/unitStoreRegistry';
 import { createUnitStore } from '@/stores/useUnitStore';
+import { getUnitDraftFingerprint } from '@/unit-editor/unitEditSnapshot';
 
 import scarecrow from '../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';

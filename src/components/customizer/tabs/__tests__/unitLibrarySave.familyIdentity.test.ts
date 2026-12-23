@@ -14,11 +14,11 @@ import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
 import { getProtoMechStore } from '@/stores/protoMechStoreRegistry';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 import {

@@ -1,7 +1,7 @@
 import { computeVehicleWeightBreakdown as facade } from '@/components/customizer/vehicle/VehicleStatusBar.utils';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   computeVehicleWeightBreakdown,
   type VehicleWeightState,

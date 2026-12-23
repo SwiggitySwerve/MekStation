@@ -1,4 +1,4 @@
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { adoptRosterUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
@@ -15,7 +15,6 @@ import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import {
   UNIT_TEMPLATES,
@@ -25,6 +24,7 @@ import { MechLocation } from '@/types/construction';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 

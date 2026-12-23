@@ -55,7 +55,7 @@ let mockReadinessAuthority: ReadinessAuthority = { kind: 'snapshot' };
 let mockDayAdvanceInFlight = false;
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
 }));
 

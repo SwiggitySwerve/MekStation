@@ -1,6 +1,6 @@
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import * as protoBV from '@/utils/construction/protomech/protoMechBV';
 
 import {

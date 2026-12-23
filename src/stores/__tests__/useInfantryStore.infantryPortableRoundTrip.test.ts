@@ -3,10 +3,6 @@
  * unedited round trips are in the engine's `infantryPortableRoundTrip.test.ts`.
  */
 
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
@@ -15,6 +11,10 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   loadCatalogDoc,

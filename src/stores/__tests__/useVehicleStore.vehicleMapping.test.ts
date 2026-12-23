@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { VehicleStore } from '@/stores/vehicleState';
+import type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import { exportVehicle } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -12,9 +12,9 @@ import fixtures from '@/services/units/unitLoaderService/__tests__/fixtures/vehi
 import { supported } from '@/services/units/unitLoaderService/__tests__/vehicleMapping.test-helpers';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { selectVehicleWeightClass } from '@/stores/useVehicleStore.helpers';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { selectVehicleWeightClass } from '@/unit-editor/vehicleSelectors';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({

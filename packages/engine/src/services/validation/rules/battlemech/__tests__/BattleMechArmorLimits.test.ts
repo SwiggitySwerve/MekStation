@@ -7,7 +7,6 @@ import {
   resetUnitValidationRules,
 } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era, RulesLevel, TechBase } from '@/types/enums';
@@ -16,6 +15,10 @@ import {
   type IValidatableUnit,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import {

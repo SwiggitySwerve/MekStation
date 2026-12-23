@@ -18,7 +18,7 @@ The wrapper applies roster patches and [career records](postBattleProcessor.batt
 
 ## Solo settlement
 
-[applySoloBattle](../../../../../server/src/lib/campaign/battle/soloSettlement.ts) reads the local vault and campaign on the same database handle. [The solo planner](../battle/planSoloSettlement.ts) requires every deployed player unit and pilot to match the saved opening. Missing or conflicting credit, an unattributed player delta or an unsupported settlement aborts the entire transaction. The source commits pilot changes with the campaign, journal checkpoint when applicable, review closure and application receipt. An interrupted transaction leaves the battle available to apply. An authorized retry after a committed write returns the original receipt.
+[applySoloBattle](../../../../../server/src/lib/campaign/battle/soloSettlement.ts) reads the local vault and campaign on the same database handle. [The solo planner](../../../../../server/src/lib/campaign/battle/planSoloSettlement.ts) requires every deployed player unit and pilot to match the saved opening. Missing or conflicting credit, an unattributed player delta or an unsupported settlement aborts the entire transaction. The source commits pilot changes with the campaign, journal checkpoint when applicable, review closure and application receipt. An interrupted transaction leaves the battle available to apply. An authorized retry after a committed write returns the original receipt.
 
 ## Awards
 

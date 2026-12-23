@@ -5,7 +5,7 @@ import {
   LoadUnitSource,
 } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { IUnitIndexEntry } from '@/services/common/types';
+import { IUnitIndexEntry } from '@/services/core/types';
 
 import type { CreateUnit } from './NewTabModal.constants';
 

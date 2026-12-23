@@ -18,7 +18,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { BlkParserService } from '@/services/conversion/BlkParserService';

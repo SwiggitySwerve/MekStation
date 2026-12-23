@@ -17,7 +17,6 @@
 
 import { exportAerospace } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { PINNED_BLKS } from '@/services/units/unitLoaderService/__tests__/aerospaceNumericRoundTrip.fixtures';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
@@ -26,6 +25,7 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
   loadCatalogState,
   importAerospaceBlk,

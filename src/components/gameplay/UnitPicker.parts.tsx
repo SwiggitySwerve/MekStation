@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';

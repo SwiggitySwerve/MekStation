@@ -582,7 +582,7 @@ persisted in drafts and written into the saved record, so it must not go stale.
 rules for it: `readSavedProtoChassis` reads a saved `Ultraheavy` as a Biped of the saved
 tonnage, and `legacyProtoChassisLabel` projects a Biped above 9 t back to `Ultraheavy` in the
 save fingerprints (`unitSaveStateAdapters.ts`), so stored draft and library fingerprints stay
-byte-identical (`stores/unitSaveState.rules.md`).
+byte-identical (`unit-editor/unitSaveState.rules.md`).
 
 ## Native total mass
 

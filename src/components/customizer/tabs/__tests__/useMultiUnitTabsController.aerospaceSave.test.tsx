@@ -29,7 +29,6 @@ import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderServic
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { aerospaceEngineRatingForDesign } from '@/stores/aerospaceState';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import {
   AerospaceStoreContext,
@@ -47,6 +46,7 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { aerospaceEngineRatingForDesign } from '@/unit-editor/aerospaceState';
 import {
   getEditorSaveEra,
   serializeCustomAerospaceState,

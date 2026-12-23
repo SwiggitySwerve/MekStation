@@ -14,8 +14,8 @@ import type { IGameSession } from '@/types/gameplay';
 import { GameEngine } from '@/engine/GameEngine';
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { runBatch } from '@/simulation/QuickResolveService';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -54,7 +54,7 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { getById: jest.fn(), getVersion: jest.fn() },
 }));
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
 

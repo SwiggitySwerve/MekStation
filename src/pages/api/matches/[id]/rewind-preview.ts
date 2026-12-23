@@ -66,6 +66,20 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
+import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
+import {
+  FOG_DISABLED_STATE,
+  isPreviewBody,
+  readEffectiveRevision,
+  refused,
+  statusForRefusal,
+  viewerIdsFor,
+} from '@/api-routes/rewindPreviewRouteSupport';
+import {
+  initializeApiDatabase,
+  rejectMissingQueryString,
+  sendCaughtApiError,
+} from '@/api-routes/routeHelpers';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
@@ -88,20 +102,6 @@ import {
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
-import { HostAsGmMembershipSource } from '@/pages-modules/api/hostAsGmMembershipSource';
-import {
-  FOG_DISABLED_STATE,
-  isPreviewBody,
-  readEffectiveRevision,
-  refused,
-  statusForRefusal,
-  viewerIdsFor,
-} from '@/pages-modules/api/rewindPreviewRouteSupport';
-import {
-  initializeApiDatabase,
-  rejectMissingQueryString,
-  sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { nowIso } from '@/types/multiplayer/Protocol';
 

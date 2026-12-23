@@ -5,11 +5,11 @@ import type { TabInfo } from '@/stores/useTabManagerStore';
 import { restoreLibraryVersionToDraft } from '@/components/customizer/tabs/restoreLibraryVersionToDraft';
 import { getSavedHistoryDisabledReason } from '@/components/customizer/tabs/savedHistoryAccess';
 import { useSavedHistoryDialog } from '@/components/customizer/tabs/useSavedHistoryDialog';
-import { createLibrarySaveReceipt } from '@/stores/unit/unitEditSnapshot';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
 
 const showToastMock = jest.fn();
 

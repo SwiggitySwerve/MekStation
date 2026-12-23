@@ -5,11 +5,11 @@ import { z } from 'zod';
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { getEraForYear } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { contractVehicleToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 import {
   calculateVehicleBVFromUnit,

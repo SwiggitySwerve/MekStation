@@ -6,13 +6,13 @@
  */
 
 import {
-  createEmptyVehicleArmorAllocation,
-  getTotalVehicleArmor,
-} from '@/stores/vehicleState';
-import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
+import {
+  createEmptyVehicleArmorAllocation,
+  getTotalVehicleArmor,
+} from '@/unit-editor/vehicleState';
 
 const allocation = {
   ...createEmptyVehicleArmorAllocation(),

@@ -21,11 +21,6 @@ import React from 'react';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
-  createDefaultAerospaceState,
-  createEmptyAerospaceArmorAllocation,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
-import {
   AerospaceStoreContext,
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
@@ -33,6 +28,11 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
+import {
+  createDefaultAerospaceState,
+  createEmptyAerospaceArmorAllocation,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
 
 import { AerospaceStatusBar } from '../AerospaceStatusBar';
 

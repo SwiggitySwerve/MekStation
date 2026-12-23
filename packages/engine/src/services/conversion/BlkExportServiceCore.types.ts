@@ -3,11 +3,6 @@
  * between BlkExportServiceCore.ts and BlkExportServiceCore.exporters.ts.
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
-import type { BattleArmorState } from '@/stores/battleArmorState';
-import type { InfantryState } from '@/stores/infantryState';
-import type { ProtoMechState } from '@/stores/protoMechState';
-import type { VehicleState } from '@/stores/vehicleState';
 import type {
   IAerospace,
   IConventionalFighter,
@@ -23,6 +18,11 @@ import type {
   IVehicle,
   IVTOL,
 } from '@/types/unit/VehicleInterfaces';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 /**
  * Result of exporting to BLK format

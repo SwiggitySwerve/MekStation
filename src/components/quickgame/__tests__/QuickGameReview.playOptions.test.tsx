@@ -10,7 +10,7 @@ import React from 'react';
 import type { IBattleModifier } from '@/types/scenario';
 
 import { MINEFIELD, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
-import { navigateToGameSession } from '@/lib/gameplay/tacticalNavigation';
+import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 
 const mockRouterPush = jest.fn();
 const mockNavigateToGameSession = navigateToGameSession as jest.MockedFunction<
@@ -25,7 +25,7 @@ jest.mock('next/router', () => ({
   }),
 }));
 
-jest.mock('@/lib/gameplay/tacticalNavigation', () => ({
+jest.mock('@/lib/battle-session/tacticalNavigation', () => ({
   navigateToGameSession: jest.fn(),
 }));
 

@@ -25,14 +25,14 @@ import {
   trooperLines,
   importBlkOrThrow,
 } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
-import {
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { computeInfantryCarryingWeightFromContract } from '@/utils/construction/infantry/carryingWeight';
 import {

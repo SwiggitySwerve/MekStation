@@ -1,9 +1,9 @@
+import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   createDefaultProtoMechState,
   computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/protoMechState';
 import { computeProtoEngineRating } from '@/utils/construction/protomech/index';
 
 describe('Pinned undamaged ProtoMech running movement', () => {

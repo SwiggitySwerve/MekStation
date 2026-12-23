@@ -24,7 +24,7 @@ import {
 import { logger } from '@/utils/logger';
 import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
-import type { IUnitIndexEntry } from '../common/types';
+import type { IUnitIndexEntry } from '../core/types';
 
 import {
   getPersonnelUnitWeightClass,

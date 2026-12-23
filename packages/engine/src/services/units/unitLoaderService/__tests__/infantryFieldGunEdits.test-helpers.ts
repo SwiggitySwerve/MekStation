@@ -1,12 +1,12 @@
 import fs from 'fs';
 
+import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { Era } from '@/types/temporal/Era';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';

@@ -29,13 +29,13 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { GameEngine } from '@/engine/GameEngine';
+import { MECH_LOCATIONS } from '@/lib/battle-session/DamageCalculator';
 import {
   flushMatchLogWrites,
   matchLogStorage,
 } from '@/lib/p2p/matchLogStorage';
 import { useGameSessionCallbacks } from '@/pages-modules/gameplay/games/gameSessionPage.helpers';
 import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
-import { MECH_LOCATIONS } from '@/services/game-resolution/DamageCalculator';
 import {
   useGameplaySelector,
   useGameplayStore,

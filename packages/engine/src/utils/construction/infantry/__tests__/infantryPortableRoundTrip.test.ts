@@ -1,9 +1,9 @@
+import { UnitContract } from '@/types/contracts';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { UnitContract } from '@/types/contracts';
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   loadCatalogDoc,

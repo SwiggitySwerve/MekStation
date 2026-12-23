@@ -6,14 +6,14 @@
  * The contract:
  *   - Axial origin `{q:0, r:0}` → `'0101'`
  *   - Round-trip identity with `convertOffsetToAxial` from
- *     `packages/engine/src/lib/parsers/megaMekBoard.ts:30` over the in-range MegaMek
+ *     `packages/engine/src/services/conversion/megaMekBoard.ts:30` over the in-range MegaMek
  *     board coordinate space.
  *   - Output is always exactly 4 chars (zero-padded col + row).
  */
 
 import { coordToBoardLabel } from '../hexMath';
 
-// Mirror of the inverse helper at packages/engine/src/lib/parsers/megaMekBoard.ts:30
+// Mirror of the inverse helper at packages/engine/src/services/conversion/megaMekBoard.ts:30
 // — duplicated locally so this test can run without parser imports.
 function convertOffsetToAxial(
   col: number,

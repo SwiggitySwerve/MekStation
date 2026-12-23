@@ -24,12 +24,6 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { projectAerospaceBlkDefinition } from '@/services/units/importBLKDefinition.aerospace';
-import {
-  aerospaceEngineRatingForDesign as storeRatingForDesign,
-  aerospaceEngineTypeForEngine as storeEngineTypeForEngine,
-  aerospaceSafeThrustForRating as storeSafeThrustForRating,
-  engineTypeForAerospaceEngine as storeEngineForAero,
-} from '@/stores/aerospaceState';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import {
@@ -41,6 +35,12 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  aerospaceEngineRatingForDesign as storeRatingForDesign,
+  aerospaceEngineTypeForEngine as storeEngineTypeForEngine,
+  aerospaceSafeThrustForRating as storeSafeThrustForRating,
+  engineTypeForAerospaceEngine as storeEngineForAero,
+} from '@/unit-editor/aerospaceState';
 
 import {
   aerospaceEngineRatingForDesign,

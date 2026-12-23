@@ -3,7 +3,6 @@
  * clear on a global armor type choice.
  */
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   clearAllAerospaceStores,
   hydrateOrCreateAerospace,
@@ -11,6 +10,7 @@ import {
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 afterEach(() => clearAllAerospaceStores());
 

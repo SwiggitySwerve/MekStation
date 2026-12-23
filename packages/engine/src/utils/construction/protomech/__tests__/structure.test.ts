@@ -1,6 +1,6 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 describe.each(['ProtoMek', 'ProtoMech', 'Protomech'])(
   '%s malformed tonnage',

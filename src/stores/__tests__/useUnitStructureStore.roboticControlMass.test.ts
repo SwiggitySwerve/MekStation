@@ -7,8 +7,8 @@ import {
   id,
   loader,
 } from '@/services/units/unitLoaderService/__tests__/roboticControlMass.test-helpers';
-import { createCalculatedEquipment } from '@/stores/unit/unitEquipmentAddition';
 import { applyTonnageChange } from '@/stores/unit/useUnitStructureStore.helpers';
+import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 
 import revenant from '../../../public/data/units/battlemechs/5-civil-war/experimental/Revenant UBM-1A.json';
 

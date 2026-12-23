@@ -7,12 +7,12 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import ares from '../../../public/data/units/battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus.json';

@@ -18,12 +18,12 @@
  * - `AeroUtil.java:314-345,361-366` (`removeQuarters` for `<= 25 t`)
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { TechBase } from '@/types/enums/TechBase';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
   loadCanonicalDefinition,
   loadCanonicalState,

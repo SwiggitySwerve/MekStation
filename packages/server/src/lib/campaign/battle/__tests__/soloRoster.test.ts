@@ -6,13 +6,16 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 
 import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
 import {
+  shotWeaponName,
+  mountKey,
+} from '@/lib/battle-session/battleWeaponNames';
+import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
+import {
   open,
   opponentId,
   playerId,
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import { shotWeaponName, mountKey } from '@/lib/gameplay/battleWeaponNames';
-import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
 
 let battle: ICampaignBattle;
 

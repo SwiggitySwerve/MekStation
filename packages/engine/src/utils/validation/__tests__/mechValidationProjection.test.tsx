@@ -1,5 +1,5 @@
-import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
 
 import { getMechConstructionSelections } from '../mechValidationProjection';

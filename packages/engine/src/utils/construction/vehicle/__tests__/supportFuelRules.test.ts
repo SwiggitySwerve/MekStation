@@ -29,7 +29,6 @@ import supportValidityFixtures from '@/services/units/handlers/__tests__/fixture
 import { createMockBlkDocument } from '@/services/units/handlers/__tests__/SupportVehicleUnitHandler.test-helpers';
 import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -39,6 +38,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   parseSupportBlk,
   supportHandler,

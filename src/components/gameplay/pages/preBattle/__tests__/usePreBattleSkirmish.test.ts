@@ -16,7 +16,7 @@ import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBa
 
 const mockCompleteEncounterSession = jest.fn();
 const mockPreparedBattleData = jest.fn();
-jest.mock('@/lib/gameplay/preBattleSessionBuilder', () => ({
+jest.mock('@/lib/battle-session/preBattleSessionBuilder', () => ({
   getAssignedUnitIds: () => ['unit'],
   buildPreparedBattleData: () => mockPreparedBattleData(),
 }));

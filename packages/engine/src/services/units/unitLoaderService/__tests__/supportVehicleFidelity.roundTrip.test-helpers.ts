@@ -17,7 +17,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { Era } from '@/types/temporal/Era';

@@ -4,15 +4,15 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
-import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
-import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
 import {
   ENEMY,
   STAYER,
   eject,
   retreat,
   outcomeAfter,
-} from '@/lib/combat/outcome/__tests__/combatOutcomeExits.test-helpers';
+} from '@/lib/battle-session/outcome/__tests__/combatOutcomeExits.test-helpers';
+import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
 import {
   UnitFinalStatus,
   type ICombatOutcome,

@@ -19,7 +19,6 @@
  *   - `megamek/src/megamek/common/loaders/BLKFile.java:1950-1989`
  */
 
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
@@ -30,6 +29,7 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import {
   getEditorSaveEra,

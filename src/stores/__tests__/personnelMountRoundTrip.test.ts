@@ -14,10 +14,10 @@
  * - `TestInfantry.java:584-629`
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
-import type { InfantryState } from '@/stores/infantryState';
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import {
   getBlkExportService,
@@ -37,7 +37,6 @@ import {
 } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
@@ -45,6 +44,7 @@ import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/sourceMassAdapter';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry/infantryBVAdapter';

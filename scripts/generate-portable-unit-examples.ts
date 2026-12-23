@@ -15,9 +15,9 @@ import {
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {
   getEditorSaveEra,

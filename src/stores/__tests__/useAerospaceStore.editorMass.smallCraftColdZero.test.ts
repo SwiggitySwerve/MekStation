@@ -4,7 +4,7 @@
  * `editorMass.smallCraftColdZero.test.ts`.
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import {
   getSQLiteService,
@@ -13,8 +13,8 @@ import {
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import {
   loadCanonicalState,
   saveAndColdReopen,

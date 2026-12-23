@@ -15,10 +15,6 @@
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { projectInfantryEditorDefinition } from '@/services/units/unitLoaderService/infantryDefinitionProjection';
-import {
-  computeInfantryStateBV,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -26,6 +22,10 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   computeInfantryCarryingWeightFromContract,

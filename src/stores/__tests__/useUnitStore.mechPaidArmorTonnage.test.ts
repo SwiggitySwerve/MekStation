@@ -26,7 +26,6 @@ import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapte
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
 import { createUnitStore } from '@/stores/useUnitStore';
 import {
   createEmptyArmorAllocation,
@@ -35,6 +34,7 @@ import {
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import {
   getEditorSaveEra,

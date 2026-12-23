@@ -1,10 +1,10 @@
-import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis as C } from '@/types/unit/ProtoMechInterfaces';
+import {
+  createDefaultProtoMechState,
+  computeProtoMechBVFromState,
+} from '@/unit-editor/protoMechState';
 import { computeProtoArmorLimits } from '@/utils/construction/protomech';
 import { locations } from '@/utils/construction/protomech/__tests__/armor.test-helpers';
 

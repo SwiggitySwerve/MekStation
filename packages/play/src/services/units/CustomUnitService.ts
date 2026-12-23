@@ -6,12 +6,12 @@
 
 import { v4 as uuidv4 } from 'uuid';
 
-import { NotFoundError } from '@/services/common/errors';
-import { IUnitIndexEntry } from '@/services/common/types';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { NotFoundError } from '@/services/core/errors';
+import { IUnitIndexEntry } from '@/services/core/types';
 import {
   getIndexedDBService,
   STORES,

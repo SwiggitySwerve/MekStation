@@ -12,8 +12,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { AerospaceState } from '@/stores/aerospaceState';
 import type { IEquipmentItem } from '@/types/equipment';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 import type { AerospaceEditorMassAvailable } from '@/utils/construction/aerospace/editorMass';
 
 import { exportAerospace } from '@/services/conversion/BlkExportServiceCore.exporters';

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -10,13 +10,13 @@ import {
   getEditableUnitSnapshot,
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
+} from '@/unit-editor/unitEditSnapshot';
 import {
   normalizeUnitSaveEquipmentIds,
   stringifyUnitSaveFingerprint,
-} from '@/stores/unitSaveFingerprints';
-import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
+} from '@/unit-editor/unitSaveFingerprints';
+import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { SOURCE_ONLY_FACTS } from '@/utils/serialization/CustomUnitSerializer';
 
 import crab from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';

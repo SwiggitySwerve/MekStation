@@ -10,11 +10,11 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 
-import { ValidationError } from '../common/errors';
+import { ValidationError } from '../core/errors';
 import {
   IVariableEquipmentContext,
   ICalculatedEquipmentProperties,
-} from '../common/types';
+} from '../core/types';
 import {
   formulaEvaluator,
   IFormulaEvaluator,

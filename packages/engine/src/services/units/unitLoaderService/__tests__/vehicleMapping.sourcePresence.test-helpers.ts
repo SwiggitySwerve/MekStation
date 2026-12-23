@@ -7,7 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';

@@ -9,12 +9,12 @@ import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getUnitTypeRegistry } from '@/services/units/UnitTypeRegistry';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
 import {
   calculateInfantryTransportWeight,
   createDefaultInfantryState,
-} from '@/stores/infantryState';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
+} from '@/unit-editor/infantryState';
 import {
   constructionCharge,
   incompleteSourceMassReason,

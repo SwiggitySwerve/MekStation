@@ -27,19 +27,19 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
+import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
+import {
+  initializeApiDatabase as initCampaignDb,
+  rejectMissingQueryString as readCampaignId,
+  sendCaughtApiError as sendCampaignError,
+} from '@/api-routes/routeHelpers';
 import {
   CAMPAIGN_ALREADY_ADOPTED_REASON,
   maybeAdoptLegacyCampaign,
 } from '@/lib/campaign/authority/campaignLegacyAdoption';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { refuseCampaignLifecycle } from '@/pages-modules/api/campaignLifecycleGate';
-import { SOLO_WORKSPACE_REFUSAL } from '@/pages-modules/api/legacySoloWorkspaceGuard';
-import {
-  initializeApiDatabase as initCampaignDb,
-  rejectMissingQueryString as readCampaignId,
-  sendCaughtApiError as sendCampaignError,
-} from '@/pages-modules/api/routeHelpers';
 import {
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,

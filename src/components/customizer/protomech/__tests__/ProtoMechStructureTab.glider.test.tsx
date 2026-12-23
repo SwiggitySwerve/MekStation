@@ -12,12 +12,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   createProtoMechStore,
   ProtoMechStoreContext,
 } from '@/stores/useProtoMechStore';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechStructureTab } from '../ProtoMechStructureTab';
 

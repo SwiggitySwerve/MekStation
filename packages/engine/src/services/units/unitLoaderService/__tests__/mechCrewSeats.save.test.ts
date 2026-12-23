@@ -3,9 +3,9 @@
  * unit contract, SQLite custom_units row and the production loader.
  */
 
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
 import { UnitContract } from '@/types/contracts';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';

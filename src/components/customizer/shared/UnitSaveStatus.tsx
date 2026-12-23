@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import type { SaveState } from '@/stores/unitSaveState';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { SaveState } from '@/unit-editor/unitSaveState';
 
-import { getUnitSaveState } from '@/stores/unitSaveState';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
+import { getUnitSaveState } from '@/unit-editor/unitSaveState';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 
 import {
   getLibrarySaveEditor,

@@ -11,7 +11,7 @@
  * - `MiscType.java:11500-11821` (manipulators)
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import {
   formatBattleArmorEquipmentLine,

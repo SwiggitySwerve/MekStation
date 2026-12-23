@@ -23,11 +23,6 @@
  */
 
 import {
-  getTotalAerospaceArmor,
-  type AerospaceState,
-  type IAerospaceArmorAllocation,
-} from '@/stores/aerospaceState';
-import {
   ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
@@ -37,6 +32,11 @@ import {
 } from '@/types/construction/SupportArmorCodes';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import {
+  getTotalAerospaceArmor,
+  type AerospaceState,
+  type IAerospaceArmorAllocation,
+} from '@/unit-editor/aerospaceState';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import {

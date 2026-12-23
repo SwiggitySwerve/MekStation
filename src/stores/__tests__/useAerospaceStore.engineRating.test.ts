@@ -3,12 +3,12 @@
  * authority is on the engine's `engineRating.test.ts`.
  */
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';
 import { resolveActiveEngineType } from '@/utils/construction/aerospace/editorMassMappings';
 import {

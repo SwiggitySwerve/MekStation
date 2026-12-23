@@ -9,12 +9,12 @@ import * as path from 'path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   projectCustomCombatSnapshot,
   recordedCustomCombatSnapshotSchema,
 } from '@/types/contracts/CustomCombatSnapshot';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { mapToVehicleState } from '../vehicleMapping';
 import {

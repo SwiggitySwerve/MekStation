@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/hostedEncounterLinkRoute';
+export { default } from '@/api-routes/hostedEncounterLinkRoute';

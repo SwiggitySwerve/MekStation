@@ -19,11 +19,11 @@ import {
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { ForcePosition, ForceType, type IAssignment } from '@/types/force';
 import { Era } from '@/types/temporal/Era';
 import { formatUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { calculateUnitBV as computeCanonicalBV } from '@/utils/construction/bvAdapter';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {

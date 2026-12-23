@@ -16,11 +16,11 @@ import {
   parseCatalogQuery,
   readCatalogResponse,
   type CatalogApiResponse,
-} from '@/pages-modules/api/catalogRoute';
+} from '@/api-routes/catalogRoute';
 import {
   rejectNonGetDataRequest as rejectCatalogNonGet,
   sendLoggedSuccessApiError,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 
 export default async function handler(
   req: NextApiRequest,

@@ -4,14 +4,14 @@ import {
 } from '@/services/units/handlers/__tests__/ProtoMechEquipmentSource.test-helpers';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import {
+  createDefaultProtoMechState,
+  computeProtoMechBVFromState,
+} from '@/unit-editor/protoMechState';
 import * as protoBV from '@/utils/construction/protomech/protoMechBV';
 
 jest.mock('@/utils/construction/protomech/protoMechBV', () => {

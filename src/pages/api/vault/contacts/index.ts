@@ -13,7 +13,7 @@ import {
   rejectUnexpectedMethod,
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getContactService } from '@/services/vault/ContactService';
 
 interface CreateContactRequest {

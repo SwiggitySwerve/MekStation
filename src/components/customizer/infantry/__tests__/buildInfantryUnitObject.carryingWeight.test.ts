@@ -18,17 +18,17 @@ import {
   projectCustomUnitMetadata,
 } from '@/services/units/customUnitMetadata';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
-import {
-  calculateInfantryTransportWeight,
-  computeInfantryStateCarryingWeight,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { type IUnitContract } from '@/types/contracts';
 import { getEraForYear } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
+import {
+  calculateInfantryTransportWeight,
+  computeInfantryStateCarryingWeight,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { loadCatalogInfantry } from '@/utils/construction/infantry/__tests__/carryingWeight.test-helpers';
 import {

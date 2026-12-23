@@ -5,11 +5,11 @@ import { getBlkExportService } from '@/services/conversion/BlkExportService';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
 import {
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
+} from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
 export const INFANTRY_DIR = 'public/data/units/infantry';

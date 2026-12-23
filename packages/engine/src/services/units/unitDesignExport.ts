@@ -18,8 +18,8 @@
  * Capital ships stay view-only.
  */
 
-import type { UnitState } from '@/stores/unitState';
 import type { IUnitContract } from '@/types/contracts';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { getBlkExportService } from '@/services/conversion/BlkExportService';
 import { getMTFExportService } from '@/services/conversion/MTFExportService';

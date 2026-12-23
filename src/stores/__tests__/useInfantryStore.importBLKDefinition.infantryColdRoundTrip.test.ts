@@ -7,9 +7,9 @@ import {
   trooperLines,
   importBlkOrThrow,
 } from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
-import { computeInfantryStateBV } from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import { computeInfantryStateBV } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   computeInfantryCarryingWeightFromContract,

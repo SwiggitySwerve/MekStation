@@ -4,13 +4,13 @@ import path from 'path';
 import { exportInfantry } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
+import { UnitContract } from '@/types/contracts';
+import { Era } from '@/types/temporal/Era';
 import {
   createDefaultInfantryState,
   computeInfantryStateBV,
   type InfantryState,
-} from '@/stores/infantryState';
-import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveInfantryProtection } from '@/utils/construction/infantry/infantryBVAdapter';
 import {

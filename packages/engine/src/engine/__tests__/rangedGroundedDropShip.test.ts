@@ -4,7 +4,7 @@
  */
 import type { IGameUnit } from '@/types/gameplay';
 
-import { calculateCombatStats } from '@/services/game-resolution/GameOutcomeCalculator';
+import { calculateCombatStats } from '@/lib/battle-session/GameOutcomeCalculator';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {

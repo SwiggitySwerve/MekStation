@@ -1,9 +1,9 @@
+import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   computeProtoMechBVFromState,
   createDefaultProtoMechState,
-} from '@/stores/protoMechState';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/protoMechState';
 import { computeProtoEngineRating } from '@/utils/construction/protomech/index';
 
 describe('Pinned ProtoMek engine rating', () => {

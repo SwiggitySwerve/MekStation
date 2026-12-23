@@ -6,8 +6,8 @@ import {
   cyborgs,
   repeated,
 } from '@/services/units/unitLoaderService/__tests__/infantryEditorPersistence.test-helpers';
-import { computeInfantryStateBV } from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
+import { computeInfantryStateBV } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { computeInfantryCarryingWeightFromState } from '@/utils/construction/infantry/carryingWeight';
 

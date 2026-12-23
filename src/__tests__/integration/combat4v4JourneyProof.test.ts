@@ -7,8 +7,8 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { GameEngine } from '@/engine/GameEngine';
-import { appendManifestEntry, readReplayIndex } from '@/replay-library';
-import { writeSwarmEventLog } from '@/simulation/runner/eventLogPersistence';
+import { appendManifestEntry, readReplayIndex } from '@/lib/replay-library';
+import { writeSwarmEventLog } from '@/lib/simulation-files/eventLogPersistence';
 import { buildSwarmManifestEntry } from '@/simulation/runner/swarmManifestEntry';
 import {
   Facing,

@@ -1,10 +1,10 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   createDefaultProtoMechState,
   computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/protoMechState';
 
 import { computeRunMP } from '../index';
 import { calculateProtoMechBV } from '../protoMechBV';

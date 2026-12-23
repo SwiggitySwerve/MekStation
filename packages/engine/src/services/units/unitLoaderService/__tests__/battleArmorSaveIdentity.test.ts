@@ -1,5 +1,5 @@
-import { pickPersistedBattleArmorState } from '@/stores/unitDraftPersistence';
 import { battleArmorEditorSchema } from '@/types/unit/SmallUnitSerialization';
+import { pickPersistedBattleArmorState } from '@/unit-editor/unitDraftPersistence';
 
 import { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
 import {

@@ -8,10 +8,10 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

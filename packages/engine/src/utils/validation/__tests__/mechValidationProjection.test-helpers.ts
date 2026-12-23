@@ -1,7 +1,7 @@
-import { type UnitState } from '@/stores/unitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import { type UnitState } from '@/unit-editor/unitState';
 
 export const variants: [string, Partial<UnitState>][] = [
   ['biped', {}],

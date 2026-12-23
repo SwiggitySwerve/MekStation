@@ -3,8 +3,6 @@ import {
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
 import { mapCockpitType } from '@/services/units/unitLoaderService/componentMappers';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
-import { createDefaultUnitState } from '@/stores/unitState';
 import {
   CockpitType,
   COCKPIT_DEFINITIONS,
@@ -14,6 +12,8 @@ import {
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import unitSchema from '../../../../../../public/data/equipment/_schema/unit-schema.json';

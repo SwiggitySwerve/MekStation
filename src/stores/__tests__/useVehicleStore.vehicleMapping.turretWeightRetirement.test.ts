@@ -1,13 +1,13 @@
-import type { VehicleStore } from '@/stores/vehicleState';
 import type { ITurretConfiguration } from '@/types/unit/VehicleInterfaces';
+import type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import {
   base,
   config,
 } from '@/services/units/unitLoaderService/__tests__/vehicleMapping.turretWeightRetirement.test-helpers';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import * as actions from '@/stores/useVehicleStore.actions';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import * as actions from '@/unit-editor/vehicleActions';
 
 it('retires cached mass and its setter from the public store and action module', () => {
   const store = createVehicleStore(base());

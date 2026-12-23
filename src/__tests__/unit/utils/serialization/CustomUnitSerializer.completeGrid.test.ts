@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import {
   getMTFCriticalSlotSystemIdentity,
@@ -16,18 +16,18 @@ import {
 } from '@/services/units/unitLoaderService';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
-import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import { normalizeUnitSaveEquipmentIds } from '@/stores/unitSaveFingerprints';
-import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { GyroType } from '@/types/construction/GyroType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { Era } from '@/types/temporal/Era';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+} from '@/unit-editor/unitEditSnapshot';
+import { normalizeUnitSaveEquipmentIds } from '@/unit-editor/unitSaveFingerprints';
+import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';

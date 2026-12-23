@@ -1,4 +1,4 @@
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { editorArmorComponentFields } from '@/services/conversion/editorArmorIdentity';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';

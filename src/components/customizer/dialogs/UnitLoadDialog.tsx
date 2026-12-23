@@ -14,7 +14,7 @@ import React, {
   useRef,
 } from 'react';
 
-import { IUnitIndexEntry } from '@/services/common/types';
+import { IUnitIndexEntry } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';

@@ -3,8 +3,8 @@ import fs from 'fs';
 import path from 'path';
 
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { loadUnitDefinition } from '../loadUnitDefinition';

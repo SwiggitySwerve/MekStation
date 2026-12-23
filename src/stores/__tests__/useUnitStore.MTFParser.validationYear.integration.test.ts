@@ -13,12 +13,12 @@ import {
   resetUnitValidationRules,
 } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { getEditableUnitSnapshot } from '@/stores/unit/unitEditSnapshot';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums';
 import { Era } from '@/types/temporal/Era';
+import { getEditableUnitSnapshot } from '@/unit-editor/unitEditSnapshot';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 

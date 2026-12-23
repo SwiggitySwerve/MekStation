@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ChangeEvent } from 'react';
 
-import type { IProtoMechArmorAllocation } from '@/stores/protoMechState';
+import type { IProtoMechArmorAllocation } from '@/unit-editor/protoMechState';
 
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';

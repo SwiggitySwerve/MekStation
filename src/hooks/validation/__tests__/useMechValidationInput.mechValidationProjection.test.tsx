@@ -5,10 +5,10 @@ import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { useMechValidationInput } from '@/hooks/validation/useMechValidationInput';
 import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { variants } from '@/utils/validation/__tests__/mechValidationProjection.test-helpers';
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 

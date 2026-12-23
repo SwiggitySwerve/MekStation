@@ -1,5 +1,5 @@
 import type { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
-import type { EventStoreService } from '@/services/events';
+import type { EventStoreService } from '@/lib/events/EventStoreService';
 import type * as aerospaceRegistry from '@/stores/aerospaceStoreRegistry';
 import type * as unitRegistry from '@/stores/unitStoreRegistry';
 import type * as vehicleRegistry from '@/stores/vehicleStoreRegistry';

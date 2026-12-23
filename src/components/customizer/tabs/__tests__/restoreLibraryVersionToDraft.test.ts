@@ -5,10 +5,10 @@ import {
   parseUnit,
   unitLoaderService,
 } from '@/services/units/unitLoaderService';
-import { createLibrarySaveReceipt } from '@/stores/unit/unitEditSnapshot';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
 
 import {
   restoreLibraryVersionToDraft,

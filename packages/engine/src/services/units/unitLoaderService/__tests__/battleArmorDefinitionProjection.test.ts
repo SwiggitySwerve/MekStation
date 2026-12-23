@@ -1,4 +1,3 @@
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
@@ -9,6 +8,7 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { buildBattleArmorBVInput } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 
 import { projectBattleArmorDefinition } from '../battleArmorDefinitionProjection';

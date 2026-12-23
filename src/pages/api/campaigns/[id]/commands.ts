@@ -38,17 +38,17 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
+import { refuseCampaignLifecycle } from '@/api-routes/campaignLifecycleGate';
+import {
+  initializeApiDatabase as initCampaignDb,
+  rejectMissingQueryString as readCampaignId,
+  sendCaughtApiError as sendCampaignError,
+} from '@/api-routes/routeHelpers';
 import { executeCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { refuseCampaignLifecycle } from '@/pages-modules/api/campaignLifecycleGate';
-import {
-  initializeApiDatabase as initCampaignDb,
-  rejectMissingQueryString as readCampaignId,
-  sendCaughtApiError as sendCampaignError,
-} from '@/pages-modules/api/routeHelpers';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { isActiveCampaignSeat } from '@/services/campaignPersistence/CampaignSessionParticipantStore';

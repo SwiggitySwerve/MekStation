@@ -5,7 +5,7 @@
  * selection memory, and equipment re-sync on tech base transitions.
  */
 
-import type { UnitStore, ISelectionMemory } from '@/stores/unitState';
+import type { UnitStore, ISelectionMemory } from '@/unit-editor/unitState';
 
 import {
   TechBaseMode,

@@ -1,6 +1,6 @@
 import type { StoreApi } from 'zustand';
 
-import type { UnitStore } from '@/stores/unitState';
+import type { UnitStore } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -11,11 +11,11 @@ import {
   unitLoaderService,
 } from '@/services/units/unitLoaderService';
 import { runUnitEditTransaction } from '@/stores/unit/unitEditHistory';
+import { getUnitStore } from '@/stores/unitStoreRegistry';
 import {
   getEditableUnitSnapshot,
   getUnitEditFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import { getUnitStore } from '@/stores/unitStoreRegistry';
+} from '@/unit-editor/unitEditSnapshot';
 
 export class StaleLibraryRestoreError extends Error {
   constructor(message: string) {

@@ -5,7 +5,10 @@
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 
-import { EventStoreService, getEventStore } from '@/services/events';
+import {
+  EventStoreService,
+  getEventStore,
+} from '@/lib/events/EventStoreService';
 import {
   IBaseEvent,
   IEventQueryFilters,

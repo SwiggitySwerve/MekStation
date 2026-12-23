@@ -3,7 +3,7 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 import {
   applyQuickGameUnitSkills,
   createQuickGameUnitRecord,
-} from '@/stores/quickGameBV';
+} from '@/lib/battle-session/quickGameBV';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { createQuickGameUnit } from '@/types/quickgame';
 import { calculateAdjustedBV } from '@/utils/construction/battleValuePilot';

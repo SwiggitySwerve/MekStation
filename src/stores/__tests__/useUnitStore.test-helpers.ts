@@ -17,11 +17,6 @@
 
 import { StoreApi } from 'zustand';
 
-import {
-  UnitStore,
-  createDefaultUnitState,
-  CreateUnitOptions,
-} from '@/stores/unitState';
 import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -33,6 +28,11 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import {
+  UnitStore,
+  createDefaultUnitState,
+  CreateUnitOptions,
+} from '@/unit-editor/unitState';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { createUnitStore } from '../useUnitStore';

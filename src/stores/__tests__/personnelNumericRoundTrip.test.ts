@@ -13,10 +13,10 @@
  * - mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
-import type { InfantryState } from '@/stores/infantryState';
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import {
   getBlkExportService,
@@ -39,10 +39,6 @@ import {
 } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import {
-  calculatePlatoonStrength,
-  createDefaultInfantryState,
-} from '@/stores/infantryState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { Era } from '@/types/temporal/Era';
@@ -51,6 +47,10 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  calculatePlatoonStrength,
+  createDefaultInfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateBattleArmorBVFromUnit } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/sourceMassAdapter';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';

@@ -20,7 +20,6 @@ import {
 } from '@/services/units/unitLoaderService';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { UnitState } from '@/stores/unitState';
 import { clearAllStores, getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { UnitContract } from '@/types/contracts';
@@ -28,6 +27,7 @@ import { EquipmentCategory } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { UnitState } from '@/unit-editor/unitState';
 
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),

@@ -7,7 +7,6 @@
 
 import { useMemo, useCallback } from 'react';
 
-import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import {
   ArmorTypeEnum,
   ARMOR_DEFINITIONS,
@@ -40,6 +39,7 @@ import {
 } from '@/types/construction/InternalStructureType';
 import { IComponentTechBases } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
 
 // =============================================================================
 // Types

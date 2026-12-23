@@ -4,8 +4,8 @@
  * a rifle, and one weapon reference means the same weapon on both.
  */
 
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import {
   state,

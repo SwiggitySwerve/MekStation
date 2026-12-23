@@ -3,7 +3,6 @@
  * state cases are in the engine's `editorMass.test.ts`.
  */
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -15,6 +14,7 @@ import {
   AerospaceCockpitType,
   AerospaceEngineType,
 } from '@/types/unit/AerospaceInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import {
   computeAerospaceEditorMass,

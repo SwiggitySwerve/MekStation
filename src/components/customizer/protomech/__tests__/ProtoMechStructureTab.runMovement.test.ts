@@ -4,7 +4,6 @@ import { createElement, Fragment, type PropsWithChildren } from 'react';
 import { ProtoMechStatusBar } from '@/components/customizer/protomech/ProtoMechStatusBar';
 import { useProtoMechMovementControls } from '@/components/customizer/protomech/ProtoMechStructureTab.logic';
 import { ProtoMechMovementSection } from '@/components/customizer/protomech/ProtoMechStructureTab.sections';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
@@ -13,6 +12,7 @@ import {
   createProtoMechStore,
   ProtoMechStoreContext,
 } from '@/stores/useProtoMechStore';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 
 jest.mock('@/utils/construction/protomech/protoMechBV', () => {

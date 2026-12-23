@@ -36,8 +36,6 @@ import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
-import { UnitState } from '@/stores/unitState';
 import {
   clearAllStores,
   getUnitStore,
@@ -51,6 +49,8 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
+import { UnitState } from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 

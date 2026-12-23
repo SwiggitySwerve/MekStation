@@ -13,7 +13,7 @@ import type {
 import {
   isSalvageEligibleAfterExit,
   readDeltaExitReason,
-} from '@/lib/combat/outcome/deltaExitReason';
+} from '@/lib/battle-session/outcome/deltaExitReason';
 import {
   CBILLS_PER_BATTLE_VALUE,
   DamageLevel,

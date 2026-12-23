@@ -1,7 +1,7 @@
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
-} from '@/stores/infantryState';
+} from '@/unit-editor/infantryState';
 import {
   FIELD_GUN_CATALOG,
   buildFieldGun,

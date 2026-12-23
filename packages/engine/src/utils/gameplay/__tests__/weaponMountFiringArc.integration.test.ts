@@ -1,6 +1,6 @@
 import type { IGameSession } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
