@@ -134,7 +134,7 @@ describe('desktop main behavior dispatch', () => {
   it('still notifies the renderer for settings without local side effects', () => {
     const sendToRenderer = jest.fn();
     const event = {
-      key: 'enableAutoBackup',
+      key: 'enableDevTools',
       oldValue: false,
       newValue: true,
     } as const;

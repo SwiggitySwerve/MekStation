@@ -258,7 +258,6 @@ export function InfantryWeaponsSection({
                   <option key={weapon.id} value={weapon.id}>
                     {weapon.name}
                     {weapon.isHeavy ? ' (Heavy)' : ''}
-                    {controls.canPriceOption(weapon) ? '' : ' (no BV)'}
                   </option>
                 ))}
               </select>

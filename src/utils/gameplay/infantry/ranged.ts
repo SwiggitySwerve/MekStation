@@ -5,7 +5,10 @@ import type {
 } from '@/types/gameplay';
 
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
-import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
+import {
+  findInfantryWeapon,
+  type IResolvedInfantryWeapon,
+} from '@/utils/construction/infantry/infantryWeaponResolver';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
 
@@ -39,6 +42,11 @@ function firingInfantryKind(unit: IFiringUnit) {
   });
 }
 
+/** An editor option has the close-range flags of the catalog weapon it names. */
+function closeRangeTraits(weapon: IResolvedInfantryWeapon) {
+  return infantryFireTraits(weapon.editor?.catalogId ?? weapon.id);
+}
+
 /**
  * MegaMek 48fcb2f64a1b, Compute.java:1317,1538-1548 and
  * ConvInfantry.java:2067,2760-2772. A field piece never inherits the
@@ -57,7 +65,7 @@ function personalInfantryWeapon(
     id,
     name: allowPlatoonName && !(id && getEquipmentEntry(id)) ? name : undefined,
   });
-  return ref && !infantryFireTraits(ref.id).tag ? ref : undefined;
+  return ref && !closeRangeTraits(ref).tag ? ref : undefined;
 }
 
 export function canFireInSameHex(
@@ -82,8 +90,7 @@ export function isPlatoonSmallArm(
 }
 
 /** Compute.java:1676-1686,1724-1875. InfantryWeapon.java:191-195
- * returns three times infantryRange for the catalog's personal weapons.
- * Editor profiles carry their own short bracket.
+ * returns three times infantryRange as the long range.
  */
 export function sameHexInfantryModifiers(
   unit: IFiringUnit & Pick<IAttackerState, 'infantrySecondary'>,
@@ -96,24 +103,19 @@ export function sameHexInfantryModifiers(
   // recognized personal weapon ID can opt a suit into the infantry table.
   const primary = personalInfantryWeapon(weapon, kind === 'platoon');
   if (!primary) return undefined;
-  const traits = infantryFireTraits(primary.id);
+  const traits = closeRangeTraits(primary);
   const secondary =
     unit.infantrySecondary && kind === 'platoon'
       ? findInfantryWeapon(unit.infantrySecondary)
       : undefined;
-  const carried = secondary && infantryFireTraits(secondary.id);
-  const range = primary.editor?.rangeShort ?? primary.longRange / 3;
+  const carried = secondary && closeRangeTraits(secondary);
+  const range = primary.longRange / 3;
   const mods: IToHitModifierDetail[] = [];
   const add = (name: string, value: number) => {
     mods.push({ name, value, source: 'range' });
   };
   if (traits.pointBlank || carried?.pointBlank) add('Point-blank weapon', 1);
-  if (
-    traits.encumbered ||
-    primary.editor?.isHeavy ||
-    carried?.encumbered ||
-    secondary?.editor?.isHeavy
-  )
+  if (traits.encumbered || carried?.encumbered)
     add('Point-blank support weapon', 1);
   if (traits.burst || isPrimaryWeaponDamageCapped(primary.infantryDamage)) {
     add('Point-blank burst fire', -1);

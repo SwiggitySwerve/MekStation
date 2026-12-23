@@ -1,11 +1,9 @@
-import { BackupService } from '../services/local/BackupService';
 import { LocalStorageService } from '../services/local/LocalStorageService';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { stopEmbeddedServer } from './main.server';
 
 interface ICleanupServicesContext {
-  readonly backupService: BackupService | null;
   readonly localStorage: LocalStorageService | null;
   readonly recentFilesService: RecentFilesService | null;
   readonly sendToRenderer: (
@@ -16,7 +14,6 @@ interface ICleanupServicesContext {
 }
 
 export async function cleanupServices({
-  backupService,
   localStorage,
   recentFilesService,
   sendToRenderer,
@@ -28,7 +25,6 @@ export async function cleanupServices({
     await sendToRenderer('save-all-data');
     await recentFilesService?.cleanup();
     await settingsService?.cleanup();
-    await backupService?.cleanup();
     await localStorage?.cleanup();
 
     console.log('Cleanup completed');

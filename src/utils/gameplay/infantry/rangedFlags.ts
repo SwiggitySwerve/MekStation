@@ -2,7 +2,6 @@
  * Close-range traits absent from the equipment catalog. Each citation is
  * pinned to MegaMek 48fcb2f64a1b. Compute.java:1317,1836-1865 tests the
  * flags and crew size. The damage-cap modifier is computed independently.
- * Generic editor entries use their represented support role.
  */
 interface IInfantryFireTraits {
   readonly pointBlank?: true;

@@ -38,6 +38,27 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
+// MtfFile.java:1044-1049 and 1130-1150 mount both halves (MegaMek 48fcb2f64).
+it('weighs every bin of Orca OC-1X once, both halves of a shared slot included', () => {
+  const orca: IRawSerializedUnit = JSON.parse(
+    readFileSync(
+      join(
+        process.cwd(),
+        'public/data/units/battlemechs/6-dark-age/standard/Orca OC-1X.json',
+      ),
+      'utf8',
+    ),
+  );
+  const listed = Object.values(orca.criticalSlots ?? {})
+    .flat()
+    .flatMap((text) => (/ammo/i.test(text ?? '') ? text!.split('|') : []));
+  const bins = new UnitLoaderService()
+    .mapToUnitState(orca, true)
+    .equipment.filter((item) => /ammo/i.test(item.name));
+  expect(bins).toHaveLength(listed.length);
+  expect(bins.reduce((tons, bin) => tons + bin.weight, 0)).toBe(listed.length);
+});
+
 // MegaMek 48fcb2f64: Mek.java:3484-3492 halves critical entries (round up);
 // TestMek.java:438-477 checks the mounted equipment's complete allocation.
 it('restores Omega SHP-5R weapons into their native superheavy entries', () => {
