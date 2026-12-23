@@ -146,7 +146,9 @@ describe('campaign PUT genesis', () => {
     });
     const pinned = { ...houseRules, overrides: {} };
     expect(put.res._getStatusCode()).toBe(200);
-    expect(put.res._getJSONData().body.houseRules).toEqual(pinned);
+    expect(
+      (put.res._getJSONData() as SerializedCampaign).body.houseRules,
+    ).toEqual(pinned);
     const stored = readCampaign(id);
     if (stored.kind !== 'ok') throw new Error(stored.kind);
     expect(stored.record.body.houseRules).toEqual(pinned);
