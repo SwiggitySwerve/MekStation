@@ -24,7 +24,7 @@ export type ReplaySchemaRegistrationErrorCode =
   | 'invalid-transition';
 type RegCode = ReplaySchemaRegistrationErrorCode;
 export class ReplaySchemaRegistrationError extends Error {
-  public readonly name = 'ReplaySchemaRegistrationError';
+  public override readonly name = 'ReplaySchemaRegistrationError';
   public constructor(
     public readonly code: RegCode,
     message: string,
@@ -40,13 +40,13 @@ export type UnsupportedReplayHistoryCode =
   | 'unsupported-schema-version'
   | 'upcast-failed';
 export class UnsupportedReplayHistoryError extends Error {
-  public readonly name = 'UnsupportedReplayHistoryError';
+  public override readonly name = 'UnsupportedReplayHistoryError';
   public constructor(
     public readonly code: UnsupportedReplayHistoryCode,
     public readonly eventType: string,
     public readonly schemaVersion: number,
     message: string,
-    public readonly cause?: unknown,
+    public override readonly cause?: unknown,
   ) {
     super(message);
   }

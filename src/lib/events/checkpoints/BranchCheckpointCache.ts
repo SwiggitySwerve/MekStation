@@ -92,7 +92,7 @@ export type BranchCheckpointErrorCode =
   | 'accelerated-recovery-rejected';
 
 export class BranchCheckpointError extends Error {
-  public readonly name = 'BranchCheckpointError';
+  public override readonly name = 'BranchCheckpointError';
   public constructor(
     public readonly code: BranchCheckpointErrorCode,
     message: string,
