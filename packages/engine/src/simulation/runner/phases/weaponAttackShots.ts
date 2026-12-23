@@ -10,6 +10,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { rateOfFireHits } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
 import { shotMode } from '@/utils/gameplay/damage/targetHeat';
@@ -36,7 +37,6 @@ import {
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
   markWeaponJammed,
-  rateOfFireHits,
   resolveSpecialProjectileHit,
   shotsFiredThisAttack,
   singleShotWeapon,
