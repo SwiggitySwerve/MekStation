@@ -13,6 +13,34 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { assertPrintableArmor } from '@/services/printing/recordsheet/armorValueGuard';
+import {
+  extractHeader,
+  extractMovement,
+  extractArmor,
+  extractStructure,
+  extractEquipment,
+  extractHeatSinks,
+  extractCriticals,
+} from '@/services/printing/recordsheet/dataExtractors';
+import { extractAerospaceData } from '@/services/printing/recordsheet/dataExtractors.aerospace';
+import { extractBattleArmorData } from '@/services/printing/recordsheet/dataExtractors.battleArmor';
+import { extractCapitalData } from '@/services/printing/recordsheet/dataExtractors.capital';
+import { extractInfantryData } from '@/services/printing/recordsheet/dataExtractors.infantry';
+import { extractProtoMechData } from '@/services/printing/recordsheet/dataExtractors.protoMech';
+import { extractVehicleData } from '@/services/printing/recordsheet/dataExtractors.vehicle';
+import {
+  dispatchTargetFromUnit,
+  isRecordSheetDispatchTarget,
+  type IRecordSheetDispatchTarget,
+  type IRecordSheetUnitInput,
+  type RecordSheetPrintableData,
+  type ExtractRecordSheetData,
+  type ExtractRecordSheetDataByType,
+} from '@/services/printing/recordsheet/dispatchTarget';
+import { getMechType } from '@/services/printing/recordsheet/mechTypeUtils';
+import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
+import { IUnitConfig } from '@/services/printing/recordsheet/types';
 import { blankMechCrew, getMechCrewType } from '@/types/pilot/MechCrewSeats';
 import {
   IRecordSheetData,
@@ -30,35 +58,7 @@ import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { BipedPipMode } from './svgRecordSheetRenderer/bipedPips';
 
-import { assertPrintableArmor } from './recordsheet/armorValueGuard';
-import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordsheet/constants';
-import {
-  extractHeader,
-  extractMovement,
-  extractArmor,
-  extractStructure,
-  extractEquipment,
-  extractHeatSinks,
-  extractCriticals,
-} from './recordsheet/dataExtractors';
-import { extractAerospaceData } from './recordsheet/dataExtractors.aerospace';
-import { extractBattleArmorData } from './recordsheet/dataExtractors.battleArmor';
-import { extractCapitalData } from './recordsheet/dataExtractors.capital';
-import { extractInfantryData } from './recordsheet/dataExtractors.infantry';
-import { extractProtoMechData } from './recordsheet/dataExtractors.protoMech';
-import { extractVehicleData } from './recordsheet/dataExtractors.vehicle';
-import {
-  dispatchTargetFromUnit,
-  isRecordSheetDispatchTarget,
-  type IRecordSheetDispatchTarget,
-  type IRecordSheetUnitInput,
-  type RecordSheetPrintableData,
-  type ExtractRecordSheetData,
-  type ExtractRecordSheetDataByType,
-} from './recordsheet/dispatchTarget';
-import { getMechType } from './recordsheet/mechTypeUtils';
-import { buildSPASection } from './recordsheet/spaSection';
-import { IUnitConfig } from './recordsheet/types';
+import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordSheetTemplates';
 import { SVGRecordSheetRenderer } from './svgRecordSheetRenderer';
 import { renderToCanvasHighDPI } from './svgRecordSheetRenderer/canvas';
 import { renderCapitalSheetPages } from './svgRecordSheetRenderer/capitalRenderer';
@@ -78,7 +78,7 @@ const NATIVE_CREW_CONFIGURATION: Readonly<
 };
 
 export type { IUnitConfig };
-export type { RecordSheetPrintableData } from './recordsheet/dispatchTarget';
+export type { RecordSheetPrintableData } from '@/services/printing/recordsheet/dispatchTarget';
 
 /**
  * Lazily import the `jsPDF` constructor.

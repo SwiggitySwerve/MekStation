@@ -17,11 +17,11 @@ import {
   recordSheetAssets,
   serveRecordSheetSVG,
 } from '@/__tests__/service/printing/recordSheetAssets';
+import { extractVehicleData } from '@/services/printing/recordsheet/dataExtractors.vehicle';
 import { PaperSize } from '@/types/printing';
 import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
 
 import assetConfig from '../../../../../../config/mm-data-assets.json';
-import { extractVehicleData } from '../../../recordsheet/dataExtractors.vehicle';
 import { renderVehicleTemplated } from '../../renderTemplated';
 import { renderVehicleSVG } from '../../vehicleRenderer';
 import { bindVehicle, computeVehiclePipCounts } from '../bindings';

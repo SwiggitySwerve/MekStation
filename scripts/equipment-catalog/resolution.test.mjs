@@ -3645,7 +3645,10 @@ async function capture(root, inputs) {
     ),
   );
   const printing = require(
-    resolve(root, 'src/services/printing/recordsheet/equipmentUtils'),
+    resolve(
+      root,
+      'packages/engine/src/services/printing/recordsheet/equipmentUtils',
+    ),
   );
   const { getEquipmentLookupService } = require(
     resolve(

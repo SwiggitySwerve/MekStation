@@ -10,10 +10,10 @@ import type {
   IRecordSheetHeader,
 } from '@/types/printing';
 
+import { extractAerospaceData } from '@/services/printing/recordsheet/dataExtractors.aerospace';
 import { AerospaceRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import { extractAerospaceData } from '../../../recordsheet/dataExtractors.aerospace';
 import { renderAerospaceSVG } from '../../aerospaceRenderer';
 import { bindAerospace, computeAerospacePipCounts } from '../bindings';
 import { selectAerospaceTemplate } from '../selectTemplate';

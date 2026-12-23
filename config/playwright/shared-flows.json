@@ -89,6 +89,7 @@
       "owner": "C3",
       "paths": [
         "src/services/printing/**",
+        "packages/engine/src/services/printing/**",
         "src/services/assets/**",
         "src/components/customizer/preview/**",
         "src/components/**/*RecordSheet*.tsx",
@@ -116,6 +117,7 @@
         "public/service-worker.js",
         "src/services/assets/**",
         "src/services/printing/**",
+        "packages/engine/src/services/printing/**",
         "src/components/customizer/preview/**",
         "e2e/helpers/recordSheetViews.ts"
       ],

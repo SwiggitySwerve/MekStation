@@ -10,13 +10,33 @@ import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
 import type { IUnitConfig } from './types';
 
-import { COMBAT_EQUIPMENT } from './constants';
 import {
   getDamageCode,
   formatMissileDamage,
   lookupAmmoShots,
   lookupWeapon,
 } from './equipmentUtils';
+
+/**
+ * Combat-relevant equipment that should appear in inventory (with [E] damage code)
+ */
+const COMBAT_EQUIPMENT = [
+  'Targeting Computer',
+  'C3 Master Computer',
+  'C3 Slave',
+  'C3i Computer',
+  'TAG',
+  'Light TAG',
+  'Guardian ECM',
+  'Angel ECM',
+  'ECM Suite',
+  'BAP',
+  'Beagle Active Probe',
+  'Bloodhound Active Probe',
+  'AMS',
+  'Anti-Missile System',
+  'Laser AMS',
+];
 
 type UnitEquipment = IUnitConfig['equipment'][number];
 type WeaponLookupResult = NonNullable<ReturnType<typeof lookupWeapon>>;

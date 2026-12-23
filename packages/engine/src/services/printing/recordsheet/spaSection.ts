@@ -12,8 +12,8 @@
 
 import type { IPilotAbilityRef } from '@/types/pilot';
 
-import { formatSPALine } from '@/components/spa/formatDesignation';
 import { getSPADefinition } from '@/lib/spa';
+import { formatSPALine } from '@/lib/spa/formatDesignation';
 
 // =============================================================================
 // Types

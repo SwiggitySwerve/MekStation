@@ -1,12 +1,12 @@
+import type { ICapitalRecordSheetData } from '@/services/printing/recordsheet/dataExtractors.capital';
+
 import { ServiceError } from '@/services/common/errors';
-import { PaperSize } from '@/types/printing';
-
-import type { ICapitalRecordSheetData } from '../recordsheet/dataExtractors.capital';
-
 import {
   capitalBayLabel,
   selectCapitalTemplate,
-} from '../recordsheet/dataExtractors.capital';
+} from '@/services/printing/recordsheet/dataExtractors.capital';
+import { PaperSize } from '@/types/printing';
+
 import { bindCapital } from './capital/bindings';
 import { layoutPipsInGroup } from './pipEngine';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';

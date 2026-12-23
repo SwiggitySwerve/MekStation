@@ -55,24 +55,3 @@ export const SVG_TEMPLATES_A4 = {
     AssetPaperSize.A4,
   ),
 } as const;
-
-/**
- * Combat-relevant equipment that should appear in inventory (with [E] damage code)
- */
-export const COMBAT_EQUIPMENT = [
-  'Targeting Computer',
-  'C3 Master Computer',
-  'C3 Slave',
-  'C3i Computer',
-  'TAG',
-  'Light TAG',
-  'Guardian ECM',
-  'Angel ECM',
-  'ECM Suite',
-  'BAP',
-  'Beagle Active Probe',
-  'Bloodhound Active Probe',
-  'AMS',
-  'Anti-Missile System',
-  'Laser AMS',
-];
