@@ -5,10 +5,7 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 
-import {
-  pointKey,
-  signedDist,
-} from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
+import { signedDist } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   type ISectionCut,
   SectionCutMode,
@@ -17,6 +14,7 @@ import {
   type IPlaneFrame,
   planeFrame,
 } from '@/components/gameplay/miniatureHierarchy/planarClip';
+import { PointWeld } from '@/components/gameplay/miniatureHierarchy/pointWeld';
 
 type Mesh = readonly IMiniatureSurface[];
 
@@ -69,13 +67,17 @@ function seam(
   group: MechPartGroup,
   planes: readonly Boundary[],
   tolerance: number,
+  /** Shared by both meshes of one comparison, so their edge keys match. */
+  weld: PointWeld,
 ) {
-  const open = new Map<string, number>();
+  const abs = Math.abs;
+  const open = new Map<number, number>();
   const words = Math.ceil(planes.length / 32);
   for (const { positions: p, indices, group: owner } of mesh) {
     if (owner !== group) continue;
     const masks = new Uint32Array((words * p.length) / 3);
-    const keys = new Map<number, string>();
+    const keys = new Int32Array(p.length / 3);
+    let seams = 0;
     for (let i = 0; i < p.length; i += 3) {
       const vertex = i / 3;
       let hit = false;
@@ -85,20 +87,23 @@ function seam(
           'axis' in b
             ? p[i + b.axis] - b.coordinate
             : signedDist(p[i], p[i + 1], p[i + 2], b);
-        if (Math.abs(d) > tolerance) continue;
+        if (abs(d) > tolerance) continue;
         masks[vertex * words + (j >>> 5)] |= 1 << (j & 31);
         hit = true;
       }
-      if (hit) keys.set(vertex, pointKey(p[i], p[i + 1], p[i + 2]));
+      if (hit) {
+        keys[vertex] = weld.add(p[i], p[i + 1], p[i + 2]);
+        seams++;
+      }
     }
-    if (!keys.size) continue;
+    if (!seams) continue;
     const edge = (from: number, to: number) => {
       for (let j = 0; j < words; j++) {
         if (!(masks[from * words + j] & masks[to * words + j])) continue;
-        const a = keys.get(from)!,
-          b = keys.get(to)!;
+        const a = keys[from],
+          b = keys[to];
         if (a === b) return;
-        const key = a < b ? a + '|' + b : b + '|' + a;
+        const key = a < b ? a * 0x4000000 + b : b * 0x4000000 + a;
         // Two co-oriented layers cannot close each other's opening.
         const balance = (open.get(key) ?? 0) + (a < b ? 1 : -1);
         if (balance) open.set(key, balance);
@@ -129,9 +134,10 @@ export function countOpenSeams(
   const tolerance = seamTolerance(body);
   let count = 0;
   for (const [group, planes] of boundaries(cuts)) {
-    const open = seam(after, group, planes, tolerance);
+    const weld = new PointWeld(1024);
+    const open = seam(after, group, planes, tolerance, weld);
     if (!open.size) continue;
-    const original = seam(body, group, planes, tolerance);
+    const original = seam(body, group, planes, tolerance, weld);
     for (const [key, balance] of open) {
       const prior = original.get(key) ?? 0;
       if (balance > 0 ? prior < balance : prior > balance) count++;
