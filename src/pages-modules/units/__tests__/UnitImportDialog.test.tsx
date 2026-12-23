@@ -449,3 +449,22 @@ it('refuses a multi-file drop instead of silently importing only the first file'
   );
   expect(read).toHaveBeenCalledTimes(1);
 });
+
+it('reads the file it was opened with', async () => {
+  const read = jest
+    .spyOn(getFileService(), 'importUnit')
+    .mockResolvedValue(prepared('A'));
+  const dropped = file('A');
+  render(
+    <ToastProvider>
+      <UnitImportDialog
+        initialFiles={[dropped]}
+        onClose={jest.fn()}
+        onImported={jest.fn()}
+      />
+    </ToastProvider>,
+  );
+  expect(await screen.findByText('A.mtf')).toBeInTheDocument();
+  expect(read).toHaveBeenCalledWith(dropped);
+  expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+});

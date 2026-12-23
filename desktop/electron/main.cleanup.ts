@@ -6,23 +6,17 @@ import { stopEmbeddedServer } from './main.server';
 interface ICleanupServicesContext {
   readonly localStorage: LocalStorageService | null;
   readonly recentFilesService: RecentFilesService | null;
-  readonly sendToRenderer: (
-    channel: string,
-    ...args: unknown[]
-  ) => Promise<void>;
   readonly settingsService: SettingsService | null;
 }
 
 export async function cleanupServices({
   localStorage,
   recentFilesService,
-  sendToRenderer,
   settingsService,
 }: ICleanupServicesContext): Promise<void> {
   console.log('Cleaning up application...');
 
   try {
-    await sendToRenderer('save-all-data');
     await recentFilesService?.cleanup();
     await settingsService?.cleanup();
     await localStorage?.cleanup();

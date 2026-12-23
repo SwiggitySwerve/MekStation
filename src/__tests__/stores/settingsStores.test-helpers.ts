@@ -74,11 +74,6 @@ describe('useAppearanceStore', () => {
       const { result } = renderHook(() => useAppearanceStore());
       expect(result.current.uiTheme).toBe('gunmetal');
     });
-
-    it('defaults compactMode to false', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.compactMode).toBe(false);
-    });
   });
 
   describe('Accent color', () => {
@@ -139,16 +134,6 @@ describe('useAppearanceStore', () => {
     });
   });
 
-  describe('Compact mode', () => {
-    it('toggles compact mode', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setCompactMode(true));
-      expect(result.current.compactMode).toBe(true);
-      act(() => result.current.setCompactMode(false));
-      expect(result.current.compactMode).toBe(false);
-    });
-  });
-
   describe('UI theme', () => {
     it('updates ui theme', () => {
       const { result } = renderHook(() => useAppearanceStore());
@@ -174,7 +159,6 @@ describe('useAppearanceStore', () => {
         accentColor: 'amber',
         fontSize: 'medium',
         animationLevel: 'full',
-        compactMode: false,
         uiTheme: 'gunmetal',
       });
       expect(result.current.hasUnsavedUITheme).toBe(false);
@@ -273,7 +257,6 @@ describe('useAppearanceStore', () => {
         result.current.setAccentColor('violet');
         result.current.setFontSize('large');
         result.current.setAnimationLevel('none');
-        result.current.setCompactMode(true);
         result.current.setUITheme('neon');
         result.current.setDraftAccentColor('cyan');
       });
@@ -281,7 +264,6 @@ describe('useAppearanceStore', () => {
       expect(result.current.accentColor).toBe('amber');
       expect(result.current.fontSize).toBe('medium');
       expect(result.current.animationLevel).toBe('full');
-      expect(result.current.compactMode).toBe(false);
       expect(result.current.uiTheme).toBe('gunmetal');
       expect(result.current.draftAppearance).toBeNull();
       expect(result.current.hasUnsavedUITheme).toBe(false);
@@ -300,11 +282,6 @@ describe('useCustomizerSettingsStore', () => {
     it('defaults armorDiagramVariant to clean-tech', () => {
       const { result } = renderHook(() => useCustomizerSettingsStore());
       expect(result.current.armorDiagramVariant).toBe('clean-tech');
-    });
-
-    it('defaults showArmorDiagramSelector to true', () => {
-      const { result } = renderHook(() => useCustomizerSettingsStore());
-      expect(result.current.showArmorDiagramSelector).toBe(true);
     });
   });
 
@@ -342,12 +319,6 @@ describe('useCustomizerSettingsStore', () => {
       expect(result.current.armorDiagramMode).toBe('schematic');
       act(() => result.current.setArmorDiagramMode('silhouette'));
       expect(result.current.armorDiagramMode).toBe('silhouette');
-    });
-
-    it('setShowArmorDiagramSelector toggles the flag', () => {
-      const { result } = renderHook(() => useCustomizerSettingsStore());
-      act(() => result.current.setShowArmorDiagramSelector(false));
-      expect(result.current.showArmorDiagramSelector).toBe(false);
     });
   });
 
@@ -519,17 +490,10 @@ describe('useAccessibilityStore', () => {
 });
 
 describe('useUIBehaviorStore', () => {
-  it('defaults sidebarDefaultCollapsed to false, confirmOnClose / showTooltips to true', () => {
+  it('defaults confirmOnClose / showTooltips to true', () => {
     const { result } = renderHook(() => useUIBehaviorStore());
-    expect(result.current.sidebarDefaultCollapsed).toBe(false);
     expect(result.current.confirmOnClose).toBe(true);
     expect(result.current.showTooltips).toBe(true);
-  });
-
-  it('toggles sidebar default collapsed', () => {
-    const { result } = renderHook(() => useUIBehaviorStore());
-    act(() => result.current.setSidebarDefaultCollapsed(true));
-    expect(result.current.sidebarDefaultCollapsed).toBe(true);
   });
 
   it('toggles confirm on close', () => {
@@ -547,12 +511,10 @@ describe('useUIBehaviorStore', () => {
   it('resetToDefaults restores all behavior flags', () => {
     const { result } = renderHook(() => useUIBehaviorStore());
     act(() => {
-      result.current.setSidebarDefaultCollapsed(true);
       result.current.setConfirmOnClose(false);
       result.current.setShowTooltips(false);
     });
     act(() => result.current.resetToDefaults());
-    expect(result.current.sidebarDefaultCollapsed).toBe(false);
     expect(result.current.confirmOnClose).toBe(true);
     expect(result.current.showTooltips).toBe(true);
   });

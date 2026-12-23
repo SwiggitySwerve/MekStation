@@ -8,6 +8,7 @@ import type {
   IImportSource,
 } from '@/types/vault';
 
+import { rememberRecentUnit } from '@/components/desktop/recentUnits';
 import { IUnitIndexEntry } from '@/services/common/types';
 import {
   unitLoaderService,
@@ -129,6 +130,16 @@ function loadFailureMessage(
   }
 }
 
+/**
+ * Restore the saved tabs before another page adds or looks for one: a tab
+ * added to the unrestored store would replace the saved list.
+ */
+export async function hydrateTabs(): Promise<void> {
+  if (useTabManagerStore.getState().isLoading) {
+    await useTabManagerStore.persist.rehydrate();
+  }
+}
+
 export async function loadUnitIntoTab({
   unit,
   source,
@@ -164,7 +175,9 @@ export async function loadUnitIntoTab({
       return;
     }
 
+    await hydrateTabs();
     useTabManagerStore.getState().addTab(tab);
+    rememberRecentUnit(unit, source, tab.id);
 
     showToast({
       message: `Unit "${tab.name}" loaded`,

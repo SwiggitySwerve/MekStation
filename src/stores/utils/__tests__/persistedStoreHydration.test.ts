@@ -134,6 +134,7 @@ describe('Persisted store hydration boundary', () => {
       localStorage.setItem(
         'mekstation-appearance',
         JSON.stringify({
+          // Saved before Compact Mode was removed.
           state: {
             accentColor: 'cyan',
             fontSize: 'large',
@@ -148,11 +149,12 @@ describe('Persisted store hydration boundary', () => {
         const { useAppearanceStore } = require('@/stores/useAppearanceStore');
         expect(useAppearanceStore.getState().accentColor).toBe('cyan');
         expect(useAppearanceStore.getState().uiTheme).toBe('neon');
+        expect(useAppearanceStore.getState()).not.toHaveProperty('compactMode');
       });
     });
 
     it('falls back to default state on a corrupt payload', () => {
-      // `accentColor` is not a valid enum member, and `compactMode` is missing.
+      // `accentColor` is not a valid enum member, and `uiTheme` is missing.
       localStorage.setItem(
         'mekstation-appearance',
         JSON.stringify({
@@ -170,20 +172,40 @@ describe('Persisted store hydration boundary', () => {
   });
 
   describe('useUIBehaviorStore (mekstation-ui-behavior)', () => {
+    it('keeps a payload saved before the sidebar setting was removed', () => {
+      localStorage.setItem(
+        'mekstation-ui-behavior',
+        JSON.stringify({
+          state: {
+            sidebarDefaultCollapsed: true,
+            confirmOnClose: false,
+            showTooltips: false,
+          },
+          version: 0,
+        }),
+      );
+      jest.isolateModules(() => {
+        const { useUIBehaviorStore } = require('@/stores/useUIBehaviorStore');
+        const state = useUIBehaviorStore.getState();
+        expect(state).toMatchObject({
+          confirmOnClose: false,
+          showTooltips: false,
+        });
+        expect(state).not.toHaveProperty('sidebarDefaultCollapsed');
+      });
+    });
+
     it('falls back to default state on a corrupt payload', () => {
       localStorage.setItem(
         'mekstation-ui-behavior',
         JSON.stringify({
-          state: { sidebarDefaultCollapsed: 'maybe' },
+          state: { confirmOnClose: 'maybe' },
           version: 0,
         }),
       );
       jest.isolateModules(() => {
         const { useUIBehaviorStore } = require('@/stores/useUIBehaviorStore');
         // Defaults: confirmOnClose true, showTooltips true.
-        expect(useUIBehaviorStore.getState().sidebarDefaultCollapsed).toBe(
-          false,
-        );
         expect(useUIBehaviorStore.getState().confirmOnClose).toBe(true);
       });
     });
@@ -230,6 +252,9 @@ describe('Persisted store hydration boundary', () => {
         } = require('@/stores/useCustomizerSettingsStore');
         expect(useCustomizerSettingsStore.getState().armorDiagramVariant).toBe(
           'clean-tech',
+        );
+        expect(useCustomizerSettingsStore.getState()).not.toHaveProperty(
+          'showArmorDiagramSelector',
         );
       });
     });

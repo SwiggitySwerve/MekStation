@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { usePageMenuCommands } from '@/components/desktop/pageMenuCommands';
 import { createNewUnitStore } from '@/stores/unit/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -106,4 +107,17 @@ it('handles construction undo while a native dropdown has focus', () => {
   const handled = fireEvent.keyDown(select, { key: 'z', ctrlKey: true });
   expect(handled).toBe(false);
   expect(store.getState().year).toBe(original);
+});
+
+it('undoes and redoes from the desktop menu', () => {
+  const store = makeStore();
+  render(<StoreEditControls store={store} />);
+  const menu = () => usePageMenuCommands.getState();
+  expect(menu()['edit:undo']).toBeUndefined();
+  act(() => store.getState().setYear(3040));
+  act(() => menu()['edit:undo']?.());
+  expect(store.getState().year).toBe(3145);
+  expect(menu()['edit:undo']).toBeUndefined();
+  act(() => menu()['edit:redo']?.());
+  expect(store.getState().year).toBe(3040);
 });

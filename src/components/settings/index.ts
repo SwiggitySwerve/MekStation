@@ -17,7 +17,7 @@ export type {
   IRecentFile,
   IAddRecentFileParams,
   RecentFileUnitType,
-  MenuCommand,
+  PageMenuCommand,
 } from './useElectron';
 
 export { AppearanceSettings } from './AppearanceSettings';

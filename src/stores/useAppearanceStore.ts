@@ -2,7 +2,7 @@
  * Appearance Store
  *
  * Manages visual appearance settings: accent color, font size, animation level,
- * compact mode, and UI theme. Supports live preview with draft state.
+ * and UI theme. Supports live preview with draft state.
  */
 
 import { create } from 'zustand';
@@ -49,7 +49,6 @@ export interface AppearanceSettings {
   accentColor: AccentColor;
   fontSize: FontSize;
   animationLevel: AnimationLevel;
-  compactMode: boolean;
   uiTheme: UITheme;
 }
 
@@ -61,7 +60,6 @@ export interface AppearanceState {
   accentColor: AccentColor;
   fontSize: FontSize;
   animationLevel: AnimationLevel;
-  compactMode: boolean;
   uiTheme: UITheme;
 
   // Draft appearance for live preview (not persisted)
@@ -73,14 +71,12 @@ export interface AppearanceState {
   setAccentColor: (color: AccentColor) => void;
   setFontSize: (size: FontSize) => void;
   setAnimationLevel: (level: AnimationLevel) => void;
-  setCompactMode: (compact: boolean) => void;
   setUITheme: (theme: UITheme) => void;
 
   // Draft actions for live preview (requires explicit save)
   setDraftAccentColor: (color: AccentColor) => void;
   setDraftFontSize: (size: FontSize) => void;
   setDraftAnimationLevel: (level: AnimationLevel) => void;
-  setDraftCompactMode: (compact: boolean) => void;
   setDraftUITheme: (theme: UITheme) => void;
   saveUITheme: () => void;
   saveOtherAppearance: () => void;
@@ -101,12 +97,10 @@ type ActionKeys =
   | 'setAccentColor'
   | 'setFontSize'
   | 'setAnimationLevel'
-  | 'setCompactMode'
   | 'setUITheme'
   | 'setDraftAccentColor'
   | 'setDraftFontSize'
   | 'setDraftAnimationLevel'
-  | 'setDraftCompactMode'
   | 'setDraftUITheme'
   | 'saveUITheme'
   | 'saveOtherAppearance'
@@ -121,7 +115,6 @@ const DEFAULT_APPEARANCE: Omit<AppearanceState, ActionKeys> = {
   accentColor: 'amber',
   fontSize: 'medium',
   animationLevel: 'full',
-  compactMode: false,
   uiTheme: DEFAULT_UI_THEME,
   draftAppearance: null,
   hasUnsavedUITheme: false,
@@ -146,7 +139,6 @@ export const useAppearanceStore = create<AppearanceState>()(
         })),
       setFontSize: (size) => set({ fontSize: size }),
       setAnimationLevel: (level) => set({ animationLevel: level }),
-      setCompactMode: (compact) => set({ compactMode: compact }),
       setUITheme: (theme) =>
         set((state) => ({
           uiTheme: theme,
@@ -164,7 +156,6 @@ export const useAppearanceStore = create<AppearanceState>()(
               accentColor: state.accentColor,
               fontSize: state.fontSize,
               animationLevel: state.animationLevel,
-              compactMode: state.compactMode,
               uiTheme: state.uiTheme,
             }),
             accentColor: color,
@@ -179,7 +170,6 @@ export const useAppearanceStore = create<AppearanceState>()(
               accentColor: state.accentColor,
               fontSize: state.fontSize,
               animationLevel: state.animationLevel,
-              compactMode: state.compactMode,
               uiTheme: state.uiTheme,
             }),
             fontSize: size,
@@ -194,25 +184,9 @@ export const useAppearanceStore = create<AppearanceState>()(
               accentColor: state.accentColor,
               fontSize: state.fontSize,
               animationLevel: state.animationLevel,
-              compactMode: state.compactMode,
               uiTheme: state.uiTheme,
             }),
             animationLevel: level,
-          },
-          hasUnsavedOtherAppearance: true,
-        })),
-
-      setDraftCompactMode: (compact) =>
-        set((state) => ({
-          draftAppearance: {
-            ...(state.draftAppearance ?? {
-              accentColor: state.accentColor,
-              fontSize: state.fontSize,
-              animationLevel: state.animationLevel,
-              compactMode: state.compactMode,
-              uiTheme: state.uiTheme,
-            }),
-            compactMode: compact,
           },
           hasUnsavedOtherAppearance: true,
         })),
@@ -225,7 +199,6 @@ export const useAppearanceStore = create<AppearanceState>()(
               accentColor: state.accentColor,
               fontSize: state.fontSize,
               animationLevel: state.animationLevel,
-              compactMode: state.compactMode,
               uiTheme: state.uiTheme,
             }),
             uiTheme: theme,
@@ -240,7 +213,6 @@ export const useAppearanceStore = create<AppearanceState>()(
             accentColor: state.accentColor,
             fontSize: state.fontSize,
             animationLevel: state.animationLevel,
-            compactMode: state.compactMode,
             uiTheme: state.uiTheme,
           },
           hasUnsavedUITheme: false,
@@ -257,7 +229,7 @@ export const useAppearanceStore = create<AppearanceState>()(
           };
         }),
 
-      // Save other appearance settings (accent, font, animation, compact) - NOT theme
+      // Save other appearance settings (accent, font, animation) - NOT theme
       saveOtherAppearance: () =>
         set((state) => {
           if (!state.draftAppearance) return state;
@@ -265,7 +237,6 @@ export const useAppearanceStore = create<AppearanceState>()(
             accentColor: state.draftAppearance.accentColor,
             fontSize: state.draftAppearance.fontSize,
             animationLevel: state.draftAppearance.animationLevel,
-            compactMode: state.draftAppearance.compactMode,
             hasUnsavedOtherAppearance: false,
           };
         }),
@@ -324,7 +295,6 @@ export const useAppearanceStore = create<AppearanceState>()(
         accentColor: state.accentColor,
         fontSize: state.fontSize,
         animationLevel: state.animationLevel,
-        compactMode: state.compactMode,
         uiTheme: state.uiTheme,
       }),
     },

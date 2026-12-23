@@ -1,12 +1,18 @@
 import { app } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
+import type { IDesktopSettings, UpdateChannel } from '../types/BaseTypes';
+
 import { IUpdateAvailableInfo } from './main.config';
 
 export const RELEASES_PAGE_URL =
   'https://github.com/SwiggitySwerve/MekStation/releases/latest';
 
 interface IAutoUpdaterContext {
+  readonly getSettings: () => Pick<
+    IDesktopSettings,
+    'checkForUpdatesAutomatically' | 'updateChannel'
+  >;
   readonly notifyUpdateAvailable: (info: IUpdateAvailableInfo) => Promise<void>;
   readonly notifyUpdateReady: () => Promise<void>;
   readonly resetProgressBar: () => void;
@@ -23,7 +29,21 @@ export function isAutoUpdateSupported(): boolean {
   return process.platform !== 'darwin';
 }
 
+/**
+ * Ask the feed for a newer version on the player's channel. Stable sees full
+ * releases only. Beta also sees pre-releases, and falls back to the newest
+ * full release when that is newer.
+ */
+export async function checkForUpdates(channel: UpdateChannel): Promise<void> {
+  autoUpdater.channel = channel === 'beta' ? 'beta' : 'latest';
+  autoUpdater.allowPrerelease = channel === 'beta';
+  // Setting the channel turns downgrades on.
+  autoUpdater.allowDowngrade = false;
+  await autoUpdater.checkForUpdates();
+}
+
 export function initializeAutoUpdater({
+  getSettings,
   notifyUpdateAvailable,
   notifyUpdateReady,
   resetProgressBar,
@@ -36,12 +56,9 @@ export function initializeAutoUpdater({
     return;
   }
 
-  const updateChannel = process.env.MEKSTATION_UPDATE_CHANNEL || 'latest';
   const updateFeedBaseUrl = process.env.MEKSTATION_UPDATE_FEED_BASE_URL;
 
   autoUpdater.disableDifferentialDownload = true;
-  autoUpdater.channel = updateChannel;
-  autoUpdater.allowDowngrade = false;
   autoUpdater.autoDownload = false;
 
   // Default: the GitHub Release assets (latest.yml, latest-linux.yml) that
@@ -51,12 +68,12 @@ export function initializeAutoUpdater({
     : 'github:SwiggitySwerve/MekStation';
   autoUpdater.setFeedURL(
     updateFeedBaseUrl
-      ? { provider: 'generic', url: platformFeedUrl, channel: updateChannel }
+      ? { provider: 'generic', url: platformFeedUrl }
       : { provider: 'github', owner: 'SwiggitySwerve', repo: 'MekStation' },
   );
 
   console.log(
-    `Auto-updater initialized | version=${app.getVersion()} | channel=${updateChannel} | platform=${process.platform} | arch=${process.arch} | feed=${platformFeedUrl}`,
+    `Auto-updater initialized | version=${app.getVersion()} | channel=${getSettings().updateChannel} | platform=${process.platform} | arch=${process.arch} | feed=${platformFeedUrl}`,
   );
 
   // Background checks fail quietly: log each distinct failure once. Manual
@@ -68,11 +85,15 @@ export function initializeAutoUpdater({
     loggedFailures.add(message);
     console.warn(`Update check failed: ${message.split('\n')[0]}`);
   };
-  const checkForUpdates = (): void => {
-    autoUpdater.checkForUpdates()?.catch(logFailureOnce);
+  // Reads the settings each time, so a change needs no restart.
+  const checkInBackground = (): void => {
+    const { checkForUpdatesAutomatically, updateChannel } = getSettings();
+    if (checkForUpdatesAutomatically) {
+      checkForUpdates(updateChannel).catch(logFailureOnce);
+    }
   };
 
-  checkForUpdates();
+  checkInBackground();
 
   autoUpdater.on('checking-for-update', () => {
     console.log('Checking for updates...');
@@ -105,7 +126,5 @@ export function initializeAutoUpdater({
     void notifyUpdateReady();
   });
 
-  setInterval(() => {
-    checkForUpdates();
-  }, updateCheckIntervalMs);
+  setInterval(checkInBackground, updateCheckIntervalMs);
 }

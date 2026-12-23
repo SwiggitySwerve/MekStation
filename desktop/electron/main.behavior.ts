@@ -7,6 +7,7 @@ import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import {
   APP_IPC_CHANNELS,
+  AppMenuCommand,
   IDesktopSettings,
   MENU_IPC_CHANNELS,
   MenuCommand,
@@ -15,7 +16,6 @@ import {
 import { MenuManager } from './MenuManager';
 
 interface IMenuCommandContext {
-  readonly args: readonly unknown[];
   readonly checkForUpdates: () => Promise<void>;
   readonly command: MenuCommand;
   readonly mainWindow: BrowserWindow | null;
@@ -27,7 +27,7 @@ interface IMenuCommandContext {
 
 type MenuCommandAction = (context: IMenuCommandContext) => void;
 
-const menuCommandActions: Partial<Record<MenuCommand, MenuCommandAction>> = {
+const menuCommandActions: Record<AppMenuCommand, MenuCommandAction> = {
   'file:quit': () => app.quit(),
   'file:preferences': ({ sendToRenderer }) => {
     sendToRenderer(APP_IPC_CHANNELS.OPEN_SETTINGS);
@@ -60,28 +60,15 @@ const menuCommandActions: Partial<Record<MenuCommand, MenuCommandAction>> = {
   },
 };
 
-export function handleMenuCommand({
-  args,
-  checkForUpdates,
-  command,
-  mainWindow,
-  menuManager,
-  recentFilesService,
-  sendToRenderer,
-  showAboutDialog,
-}: IMenuCommandContext): void {
+const isAppMenuCommand = (command: MenuCommand): command is AppMenuCommand =>
+  command in menuCommandActions;
+
+/** Runs the app's own commands; sends every other command to the page. */
+export function handleMenuCommand(context: IMenuCommandContext): void {
+  const { command, sendToRenderer } = context;
   console.log(`Menu command: ${command}`);
-  sendToRenderer(MENU_IPC_CHANNELS.COMMAND, command, ...args);
-  menuCommandActions[command]?.({
-    args,
-    checkForUpdates,
-    command,
-    mainWindow,
-    menuManager,
-    recentFilesService,
-    sendToRenderer,
-    showAboutDialog,
-  });
+  if (isAppMenuCommand(command)) menuCommandActions[command](context);
+  else sendToRenderer(MENU_IPC_CHANNELS.COMMAND, command);
 }
 
 interface ISettingsChangeContext {

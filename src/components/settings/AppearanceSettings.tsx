@@ -9,7 +9,6 @@ import {
 import {
   SettingsSection,
   SettingsSectionProps,
-  Toggle,
   Select,
   AccentColorPicker,
   UIThemePicker,
@@ -31,14 +30,12 @@ export function AppearanceSettings({
   const savedUITheme = useAppearanceStore((s) => s.uiTheme);
   const savedFontSize = useAppearanceStore((s) => s.fontSize);
   const savedAnimationLevel = useAppearanceStore((s) => s.animationLevel);
-  const savedCompactMode = useAppearanceStore((s) => s.compactMode);
 
   const effectiveAccentColor = draftAppearance?.accentColor ?? savedAccentColor;
   const effectiveUITheme = draftAppearance?.uiTheme ?? savedUITheme;
   const effectiveFontSize = draftAppearance?.fontSize ?? savedFontSize;
   const effectiveAnimationLevel =
     draftAppearance?.animationLevel ?? savedAnimationLevel;
-  const effectiveCompactMode = draftAppearance?.compactMode ?? savedCompactMode;
 
   const setAccentColor = useAppearanceStore((s) => s.setAccentColor);
   const setUITheme = useAppearanceStore((s) => s.setUITheme);
@@ -55,7 +52,6 @@ export function AppearanceSettings({
   const setDraftAnimationLevel = useAppearanceStore(
     (s) => s.setDraftAnimationLevel,
   );
-  const setDraftCompactMode = useAppearanceStore((s) => s.setDraftCompactMode);
 
   React.useEffect(() => {
     initDraftAppearance();
@@ -65,7 +61,7 @@ export function AppearanceSettings({
     <SettingsSection
       id="appearance"
       title="Appearance"
-      description="Colors apply immediately and save automatically on this device. Preview and save font, motion, and spacing changes below."
+      description="Colors apply immediately and save automatically on this device. Preview and save font and motion changes below."
       isExpanded={isExpanded}
       onToggle={onToggle}
       onRef={onRef}
@@ -120,17 +116,10 @@ export function AppearanceSettings({
           { value: 'full', label: 'Full - All animations enabled' },
           {
             value: 'reduced',
-            label: 'Reduced - Essential animations only',
+            label: 'Reduced - No battle motion effects',
           },
           { value: 'none', label: 'None - Disable all animations' },
         ]}
-      />
-
-      <Toggle
-        label="Compact Mode"
-        description="Reduce spacing and padding for more information density"
-        checked={effectiveCompactMode}
-        onChange={setDraftCompactMode}
       />
 
       <div className="border-border-theme-subtle border-t pt-4">
