@@ -111,6 +111,8 @@ export function useCommandRegistry(
       ctx.activeUnitElevation,
       ctx.activeUnitInfantryMounted,
       ctx.activeUnitInfantryMountHeight,
+      ctx.activeUnitCanClearTurretJam,
+      ctx.activeUnitStealthArmorOrder,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
       ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'

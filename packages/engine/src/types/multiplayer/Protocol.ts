@@ -166,8 +166,8 @@ export type IDeliveryAck = z.infer<typeof DeliveryAckSchema>;
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
- * `TorsoTwist`, `Attack`, `Physical`, `Pass`, `AdvancePhase`, `Eject`, `Withdraw`,
- * `RequestSpot`, `Concede`.
+ * `TorsoTwist`, `ClearTurretJam`, `SwitchStealthArmor`, `Attack`, `Physical`,
+ * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
  */
@@ -210,6 +210,17 @@ export const TorsoTwistIntentSchema = z.object({
   secondaryFacing: z.number().int().min(0).max(5),
 });
 export type ITorsoTwistIntent = z.infer<typeof TorsoTwistIntentSchema>;
+
+export const ClearTurretJamIntentSchema = z.object({
+  kind: z.literal('ClearTurretJam'),
+  unitId: z.string().min(1),
+});
+
+export const SwitchStealthArmorIntentSchema = z.object({
+  kind: z.literal('SwitchStealthArmor'),
+  unitId: z.string().min(1),
+  on: z.boolean(),
+});
 
 // Each target has its own mounts and modes. The first group retains the
 // original wire fields, so a single legacy attack still has the same shape.
@@ -387,6 +398,8 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   GoProneIntentSchema,
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
+  ClearTurretJamIntentSchema,
+  SwitchStealthArmorIntentSchema,
   AttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,

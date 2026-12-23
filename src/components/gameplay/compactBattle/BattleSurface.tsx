@@ -38,6 +38,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly visibleMoveBudget?: Pick<IBudgetOption, 'mode' | 'ledgerMp'>;
   readonly posture?: HTMLElement | null;
   readonly actions?: HTMLElement | null;
+  /** Beside the unit's name, in view in every phase. */
+  readonly systems?: HTMLElement | null;
   readonly ledger?: HTMLElement | null;
   readonly legend?: HTMLElement | null;
   readonly panel: BattlePanel | null;
@@ -72,6 +74,7 @@ export function BattleOutlet({
     | 'checks'
     | 'posture'
     | 'actions'
+    | 'systems'
     | 'ledger'
     | 'legend';
   readonly children: React.ReactNode;

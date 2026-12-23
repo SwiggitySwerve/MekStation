@@ -44,6 +44,7 @@ import {
   type IMoveDraftControl,
 } from './NetworkedMoveOrder';
 import { OrderSelect } from './NetworkedOrderSelect';
+import { UnitSystemOrders } from './NetworkedUnitSystemOrders';
 
 export type { IMoveDraftControl } from './NetworkedMoveOrder';
 
@@ -138,6 +139,7 @@ export function NetworkedTurnOrders({
         />
       )}
       {!passReason && earlyMelee}
+      <UnitSystemOrders context={context} id={id} />
       <Button
         type="button"
         size="sm"

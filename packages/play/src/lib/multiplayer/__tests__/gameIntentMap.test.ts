@@ -22,6 +22,8 @@ import {
   goProneIntent,
   requestSpotIntent,
   standIntent,
+  clearTurretJamIntent,
+  switchStealthArmorIntent,
   torsoTwistIntent,
   toServerIntent,
   withdrawIntent,
@@ -312,6 +314,37 @@ describe('toServerIntent torso twist', () => {
       toServerIntent(
         torsoTwistIntent(PEER, { unitId: '', secondaryFacing: 1 }),
       ),
+    ).toBeNull();
+  });
+});
+
+describe('toServerIntent unit system orders', () => {
+  it('maps a cleared turret jam', () => {
+    const wire = toServerIntent(clearTurretJamIntent(PEER, { unitId: 'tank' }));
+    expect(IntentPayloadSchema.parse(wire)).toEqual({
+      kind: 'ClearTurretJam',
+      unitId: 'tank',
+    });
+    expect(
+      toServerIntent(clearTurretJamIntent(PEER, { unitId: '' })),
+    ).toBeNull();
+  });
+
+  it('maps a stealth armor switch, which must say on or off', () => {
+    const wire = toServerIntent(
+      switchStealthArmorIntent(PEER, { unitId: 'archer', on: false }),
+    );
+    expect(IntentPayloadSchema.parse(wire)).toEqual({
+      kind: 'SwitchStealthArmor',
+      unitId: 'archer',
+      on: false,
+    });
+    expect(
+      toServerIntent({
+        type: 'switchStealthArmor',
+        payload: { unitId: 'archer' },
+        authorPeerId: PEER,
+      }),
     ).toBeNull();
   });
 });

@@ -81,6 +81,8 @@ export interface ICrewOptions {
   readonly separateGm?: boolean;
   /** Two humans against each other instead of a co-op mission. */
   readonly versus?: boolean;
+  /** Catalog designs for some units; the rest are the fixture Atlas. */
+  readonly unitRefs?: Readonly<Record<string, string>>;
   /** Deployers who never open the battle. */
   readonly neverJoined?: readonly string[];
 }
@@ -168,7 +170,7 @@ export class CrewBattle {
         : [
             ...Object.entries(OWNERS).map(([unitId, ownerPlayerId], r) => ({
               unitId,
-              unitRef,
+              unitRef: options.unitRefs?.[unitId] ?? unitRef,
               side: 'player' as const,
               ownerPlayerId,
               startHex: { q: -4, r },

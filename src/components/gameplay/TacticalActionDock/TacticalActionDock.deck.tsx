@@ -16,7 +16,7 @@ import type {
   IDockCommandPlan,
 } from './TacticalActionDock.model';
 
-import { BattleOutlet } from '../compactBattle/BattleSurface';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { CommandButton } from './TacticalActionDock.commandButton';
 import {
   DOCK_CATEGORY_LABELS,
@@ -48,6 +48,12 @@ function entryGroups(entries: readonly IDockCommandEntry[]) {
   ];
 }
 
+/** On the live board these stay in view beside the unit, in every phase. */
+const UNIT_SYSTEM_ORDERS: ReadonlySet<string> = new Set([
+  'facing.clear-turret-jam',
+  'facing.stealth-armor',
+]);
+
 export function CommandDeck({
   plan,
   onDispatch,
@@ -55,9 +61,27 @@ export function CommandDeck({
   readonly plan: IDockCommandPlan;
   readonly onDispatch: Dispatch;
 }): React.ReactElement {
-  const groups = entryGroups(plan.orders);
+  const onBoard = useBattleSurface() !== null;
+  const systems = plan.orders.filter(
+    ({ command }) => onBoard && UNIT_SYSTEM_ORDERS.has(command.id),
+  );
+  const groups = entryGroups(
+    plan.orders.filter((entry) => !systems.includes(entry)),
+  );
   return (
     <>
+      {systems.length > 0 && (
+        <BattleOutlet into="systems">
+          {systems.map((entry) => (
+            <CommandButton
+              key={entry.command.id}
+              command={entry.command}
+              availability={entry.availability}
+              onActivate={(trigger) => onDispatch(entry.command, trigger)}
+            />
+          ))}
+        </BattleOutlet>
+      )}
       {groups.length > 0 && (
         <div
           role="group"

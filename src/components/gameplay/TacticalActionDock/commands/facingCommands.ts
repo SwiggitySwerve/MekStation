@@ -17,6 +17,10 @@ import {
 } from '@/types/gameplay';
 
 import {
+  CLEAR_TURRET_JAM_ORDER,
+  stealthArmorOrder,
+} from '../../unitSystemOrders';
+import {
   activeUnitTurnAvailability,
   commitStaticAction,
 } from './commandDescriptorHelpers';
@@ -92,27 +96,28 @@ const FacingTorsoTwistCommand: ITacticalCommand = {
 const ClearTurretJamCommand: ITacticalCommand = {
   id: 'facing.clear-turret-jam',
   category: 'facing',
-  label: 'Clear Turret Jam',
+  label: CLEAR_TURRET_JAM_ORDER.label,
   phaseConstraints: [GamePhase.WeaponAttack],
   requiresConfirmation: true,
-  confirmationDetail: 'This unit fires no weapons this turn.',
+  confirmationDetail: CLEAR_TURRET_JAM_ORDER.detail,
   undoable: false,
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('clear-turret-jam'),
 };
 
 function stealthArmorCommand(order: 'on' | 'off'): ITacticalCommand {
+  const { label, detail } = stealthArmorOrder(order);
   return {
     id: 'facing.stealth-armor',
     category: 'facing',
-    label: order === 'on' ? 'Stealth Armor On' : 'Stealth Armor Off',
+    label,
     phaseConstraints: [
       GamePhase.Movement,
       GamePhase.WeaponAttack,
       GamePhase.PhysicalAttack,
     ],
     requiresConfirmation: true,
-    confirmationDetail: 'Takes effect next turn.',
+    confirmationDetail: detail,
     undoable: false,
     availability: activeUnitTurnAvailability,
     commit: commitStaticAction('switch-stealth-armor'),
