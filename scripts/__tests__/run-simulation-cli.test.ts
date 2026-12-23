@@ -28,6 +28,12 @@ describe('swarm command line overrides', () => {
     ['--runs=0', /runs/],
     ['--map-radius=-3', /mapRadius/],
     ['--bv-budget=0', /bvBudget/],
+    ['--runs=abc', /runs/],
+    ['--runs=3abc', /runs/],
+    ['--runs=2.9', /runs/],
+    ['--seed=', /seed/],
+    ['--bv-budget=lots', /bvBudget/],
+    ['--map-radius=wide', /mapRadius/],
   ])('rejects %s as the config file would', (flag, message) => {
     expect(() => load(flag)).toThrow(message);
   });

@@ -121,6 +121,15 @@ export function getPresetConfig(
   }
 }
 
+/**
+ * Read the number after `=`. Text that is not a number, or no text, becomes
+ * NaN, which the config schema rejects.
+ */
+function numberFlag(arg: string): number {
+  const text = arg.slice(arg.indexOf('=') + 1).trim();
+  return text === '' ? NaN : Number(text);
+}
+
 export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
   let configPath: string | undefined;
   const overrides: SwarmOverrides = {};
@@ -129,14 +138,11 @@ export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
     if (arg.startsWith('--config=')) {
       configPath = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--runs=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.runs = n;
+      overrides.runs = numberFlag(arg);
     } else if (arg.startsWith('--seed=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.seed = n;
+      overrides.seed = numberFlag(arg);
     } else if (arg.startsWith('--bv-budget=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.bvBudget = n;
+      overrides.bvBudget = numberFlag(arg);
     } else if (arg.startsWith('--era=')) {
       overrides.era = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--tech-base=')) {
@@ -150,8 +156,7 @@ export function parseSwarmArgs(args = process.argv.slice(2)): SwarmArgs {
     } else if (arg.startsWith('--pilots=')) {
       overrides.pilotStrategy = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--map-radius=')) {
-      const n = parseInt(arg.split('=')[1], 10);
-      if (!isNaN(n)) overrides.mapRadius = n;
+      overrides.mapRadius = numberFlag(arg);
     } else if (arg.startsWith('--terrain-biome=')) {
       overrides.terrainBiome = arg.split('=').slice(1).join('=');
     } else if (arg.startsWith('--output=')) {
