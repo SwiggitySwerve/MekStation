@@ -1042,6 +1042,7 @@
   "packages/engine/src/utils/construction/__tests__/equipmentCatalogIntroYearsQ1c.test.ts",
   "packages/engine/src/utils/construction/__tests__/equipmentCatalogJavaValues.test.ts",
   "packages/engine/src/utils/construction/__tests__/equipmentCatalogJavaValuesQ1b.test.ts",
+  "packages/engine/src/utils/construction/__tests__/equipmentCatalogMegaMekValues.test.ts",
   "packages/engine/src/utils/construction/__tests__/equipmentCatalogResolution.test.ts",
   "packages/engine/src/utils/construction/__tests__/equipmentConverterIds.test.ts",
   "packages/engine/src/utils/construction/__tests__/equipmentConverterQualifiers.test.ts",
