@@ -17,6 +17,11 @@ type Measured = Pick<
   'record' | 'stockIssues' | 'stockBacks'
 >;
 
+const listedOnly = (hang: Measured['stockBacks'][number][number]) => ({
+  ...hang,
+  gap: 0,
+});
+
 /** `stockIds` name the loadouts in the order they were measured. A level
  * alone doesn't know the tools of the print, which are fitted later: `tools`
  * names each one that the whole record confirms. */
@@ -43,7 +48,9 @@ export async function expectListedBuild(
       tonnage,
       // One table stands for both levels here.
       issues: { studio: stockIssues[i], board: stockIssues[i] },
-      hanging: { studio: stockBacks[i], board: [] },
+      // A board measured alone doesn't follow the studio's seats, so only a
+      // whole record can be held to the distances. Here a line is enough.
+      hanging: { studio: stockBacks[i].map(listedOnly), board: [] },
     })),
   );
   const found = new Set<string>();

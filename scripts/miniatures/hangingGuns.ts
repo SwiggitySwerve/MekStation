@@ -16,21 +16,32 @@ import {
   type MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
-import type { IHangingGun } from './gallery/gunBacks';
-
 export const HANGING_LIST = join(__dirname, 'mounts/hangingGuns.json');
 
 /** What two runs of the same measurement may differ by, in body units. */
 const NOISE = 0.02;
+
+/** A stock gun whose back stands in the air, as gallery/gunBacks measures it.
+ * The type is stated here, because one taken from there would tie every
+ * reader of the list to the gallery's builders. */
+export interface IHangingGun {
+  /** Its instance in the loadout. */
+  readonly gun: string;
+  readonly seat: string;
+  /** From its worst back corner straight back to the armor of its own motion
+   * group or, where there is none behind it, to the nearest armor at all, in
+   * body units. */
+  readonly gap: number;
+  /** A back corner has no armor behind it. */
+  readonly open: boolean;
+}
 
 /** One gun of the list, at the worst of its variants and detail levels. */
 export interface IListedHang {
   readonly body: string;
   readonly seat: string;
   readonly gun: string;
-  /** Body units from its worst back corner to the armor. */
   readonly gap: number;
-  /** No armor is behind one of its back corners. */
   readonly open: boolean;
 }
 

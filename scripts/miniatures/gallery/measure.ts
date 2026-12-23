@@ -24,6 +24,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { isArmLocation } from '@/types/construction/mechConfigHelpers';
 
+import type { IHangingGun } from '../hangingGuns';
 import type { IBarrelAxis } from './barrelAxis';
 import type { IHeldAssembly } from './heldAssembly';
 import type { IHeldTool } from './heldTool';
@@ -65,13 +66,7 @@ import { clearArmShards } from './cutsShard';
 import { registerGrilleWalls } from './cutsShoulderWalls';
 import { dervishHipArmour } from './dervishHipArmour';
 import { finalizeLimbCuts } from './finalizeLimbCuts';
-import {
-  hangingBacks,
-  hoveringLenses,
-  unheeled,
-  withHeels,
-  type IHangingGun,
-} from './gunBacks';
+import { hangingBacks, hoveringLenses, unheeled, withHeels } from './gunBacks';
 import {
   measureStock,
   type IStockLoadouts,

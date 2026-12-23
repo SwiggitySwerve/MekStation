@@ -20,6 +20,8 @@ import {
   type FrameVec3,
 } from '@/components/gameplay/miniatureHierarchy/frames';
 
+import type { IHangingGun } from '../hangingGuns';
+
 import { assembleCustomMount, seatHardware, valueKey } from '../meshMemory';
 import { meshTree } from '../mounts/checks';
 import { takesLens } from './coveredLengths';
@@ -54,21 +56,7 @@ interface IDrawnSeat {
   readonly lens: boolean;
 }
 
-/** How far the back of a gun is from the armor of its own motion group. */
-interface IGap {
-  /** From its worst corner straight back to the armor or, where there is none
-   * behind it, to the nearest armor at all, in body units. */
-  readonly gap: number;
-  /** A corner has no armor behind it. */
-  readonly open: boolean;
-}
-
-/** A stock gun whose back stands in the air. */
-export interface IHangingGun extends IGap {
-  /** Its instance in the loadout. */
-  readonly gun: string;
-  readonly seat: string;
-}
+type IGap = Pick<IHangingGun, 'gap' | 'open'>;
 
 function drawnSeats(
   table: GalleryTable,

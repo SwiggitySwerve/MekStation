@@ -3,12 +3,11 @@
  * worst first, and the guns of a run may only be better than it.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import type { IHangingGun } from '../gallery/gunBacks';
-
 import {
   formatHangingList,
   hangingReport,
   readHangingList,
+  type IHangingGun,
   type IListedHang,
 } from '../hangingGuns';
 import committed from '../mounts/hangingGuns.json';
