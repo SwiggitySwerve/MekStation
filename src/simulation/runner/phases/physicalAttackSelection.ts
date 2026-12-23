@@ -10,10 +10,7 @@ import {
   firedWeaponIdsFromMountedLeg,
 } from '@/utils/gameplay/gameSessionPhysicalHelpers';
 import { hexDistance } from '@/utils/gameplay/hexMath';
-import {
-  applyJumpJetCriticalDamage,
-  applyPartialWingJumpBonus,
-} from '@/utils/gameplay/movement/calculations';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
   chooseBestPhysicalAttack,
   isPhysicalAirborneVtolOrWigeTarget,
@@ -61,6 +58,8 @@ export interface PhysicalAttackMovementContext {
   readonly attackerRanThisTurn: boolean;
   readonly attackerJumpedThisTurn: boolean;
   readonly attackerJumpMP?: number;
+  /** The jump MP of the working jets, which a jump jet attack counts. */
+  readonly attackerJumpJetMP?: number;
 }
 
 export interface PhysicalAttackSelection {
@@ -184,26 +183,18 @@ function physicalAttackMovementContext(options: {
   const baseMovementCapability = options.movementCapabilitiesByUnit?.get(
     unit.id,
   );
-  const jumpDamageCapability =
-    baseMovementCapability === undefined
-      ? undefined
-      : applyJumpJetCriticalDamage(
-          baseMovementCapability,
-          unit.componentDamage?.jumpJetsDestroyed,
-        );
-  const physicalMovementCapability =
-    jumpDamageCapability === undefined
-      ? undefined
-      : applyPartialWingJumpBonus(
-          jumpDamageCapability,
-          unit.partialWingJumpBonus,
-        );
+  const movementCapability = resolveRuntimeMovementCapability(
+    unit,
+    baseMovementCapability,
+  );
 
   return {
     hexesMoved,
     attackerRanThisTurn: unit.movementThisTurn === MovementType.Run,
     attackerJumpedThisTurn: unit.movementThisTurn === MovementType.Jump,
-    attackerJumpMP: physicalMovementCapability?.jumpMP,
+    attackerJumpMP: movementCapability?.jumpMP,
+    attackerJumpJetMP:
+      movementCapability?.workingJumpJetMP ?? movementCapability?.jumpMP,
   };
 }
 
@@ -325,7 +316,7 @@ function automaticPhysicalAttackSelection(options: {
         'tacops_jump_jet_attack',
       ),
       jumpJetAttackSelectedLeg: 'right',
-      rightReadyJumpJetCount: options.movement.attackerJumpMP,
+      rightReadyJumpJetCount: options.movement.attackerJumpJetMP,
       leftLegWeaponFiredThisTurn:
         options.weaponUsage.leftLegWeaponFiredThisTurn,
       rightLegWeaponFiredThisTurn:

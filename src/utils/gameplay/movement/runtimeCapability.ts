@@ -14,6 +14,8 @@ import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import {
   applyActiveMPBoosters,
+  applyJumpJetCriticalDamage,
+  applyPartialWingJumpBonus,
   withTripleStrengthMyomerWalkMP,
 } from './movementCapability';
 import {
@@ -402,19 +404,71 @@ export function resolveRuntimeMovementCapability(
   if (!capability) return undefined;
 
   const profile = capability.unitHeightProfile;
+  const jetted = withWorkingJumpJets(unit, capability);
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
-    capability,
+    jetted,
     profile,
   );
 
-  const adjusted = runtimeCapabilityHasChanges(capability, adjustments)
-    ? applyRuntimeCapabilityAdjustments(capability, profile, adjustments)
-    : capability;
+  const adjusted = runtimeCapabilityHasChanges(jetted, adjustments)
+    ? applyRuntimeCapabilityAdjustments(jetted, profile, adjustments)
+    : jetted;
   // A converted QuadVee (QuadVee.java:301-308) or LAM moves by its other
   // mode's MP, which no equipment here raises.
   if (movesInOtherMode(unit, profile)) return adjusted;
-  return withArmedBoosters(unit, withActiveTSM(unit, adjusted));
+  return withArmedBoosters(
+    unit,
+    withActiveTSM(unit, withPartialWing(unit, adjusted)),
+  );
+}
+
+/**
+ * The jump MP the unit's working jets give (Mek.java:2079-2085), recorded on
+ * the capability so that resolving it again takes nothing more off. Some
+ * catalog entries for a winged 'Mech already count the wing in their jump MP,
+ * so with a wing the mounted jets cap it; an improved jet fills two slots.
+ */
+function withWorkingJumpJets(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  const destroyed = unit.componentDamage?.jumpJetsDestroyed ?? 0;
+  const winged = unit.partialWingJumpBonus !== undefined;
+  if (
+    capability.workingJumpJetMP !== undefined ||
+    (!winged && destroyed <= 0)
+  ) {
+    return capability;
+  }
+  const mounted = winged ? mountedJumpJets(unit) : 0;
+  const fromJets =
+    mounted > 0
+      ? { ...capability, jumpMP: Math.min(capability.jumpMP, mounted) }
+      : capability;
+  const working = applyJumpJetCriticalDamage(fromJets, destroyed);
+  return { ...working, workingJumpJetMP: working.jumpMP };
+}
+
+function mountedJumpJets(unit: IUnitGameState): number {
+  const slots = Object.values(unit.criticalSlotManifest ?? {})
+    .flat()
+    .filter((slot) => slot.componentType === 'jump_jet');
+  const improved = slots.filter((slot) => /improved/i.test(slot.componentName));
+  return Math.floor(slots.length - improved.length / 2);
+}
+
+/**
+ * A partial wing lengthens a jump that working jets already give
+ * (Mek.java:1854-1862); `partialWingJumpBonus` is what its slots still allow.
+ */
+function withPartialWing(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+): IMovementCapability {
+  return capability.partialWingJumpBonus === undefined
+    ? applyPartialWingJumpBonus(capability, unit.partialWingJumpBonus)
+    : capability;
 }
 
 function movesInOtherMode(

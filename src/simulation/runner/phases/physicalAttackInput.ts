@@ -146,7 +146,7 @@ export function buildPhysicalAttackInput(options: {
         'tacops_jump_jet_attack',
       ),
       jumpJetAttackSelectedLeg: 'right',
-      rightReadyJumpJetCount: selection.movement.attackerJumpMP,
+      rightReadyJumpJetCount: selection.movement.attackerJumpJetMP,
       leftLegWeaponFiredThisTurn:
         selection.weaponUsage.leftLegWeaponFiredThisTurn,
       rightLegWeaponFiredThisTurn:

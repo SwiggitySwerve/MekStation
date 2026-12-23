@@ -19,10 +19,7 @@ import {
   canUnitGoProne,
   getGoProneMpCost,
 } from '@/utils/gameplay/gameSessionProne';
-import {
-  applyJumpJetCriticalDamage,
-  applyPartialWingJumpBonus,
-} from '@/utils/gameplay/movement/calculations';
+import {} from '@/utils/gameplay/movement/calculations';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -258,19 +255,10 @@ function movementCapabilityContext(
   providedCapability: IMovementCapability | undefined,
 ): MovementCapabilityContext {
   const baseCapability = providedCapability ?? createMovementCapability();
-  const jumpDamageCapability = applyJumpJetCriticalDamage(
-    baseCapability,
-    unit.componentDamage?.jumpJetsDestroyed,
-  );
-  const partialWingCapability = applyPartialWingJumpBonus(
-    jumpDamageCapability,
-    unit.partialWingJumpBonus,
-  );
 
   return {
     capability:
-      resolveRuntimeMovementCapability(unit, partialWingCapability) ??
-      partialWingCapability,
+      resolveRuntimeMovementCapability(unit, baseCapability) ?? baseCapability,
     validationHeat: unit.heat,
   };
 }

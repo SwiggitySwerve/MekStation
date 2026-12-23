@@ -14,6 +14,7 @@ import {
 } from '@/types/gameplay';
 import {
   createHeatGeneratedEvent,
+  createCriticalHitResolvedEvent,
   createDamageAppliedEvent,
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
@@ -27,6 +28,10 @@ import { readCatalogUnit } from './catalogBattle';
 const TARGET = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 75 tons, walk 4, Triple Strength Myomer in its critical slots. */
 const TSM_MEK = 'battlemechs/5-civil-war/advanced/Marauder MAD-6L';
+/** 30 tons, 8 jump jets and a partial wing; the catalog jump is 8. */
+const WING_MEK = 'battlemechs/5-civil-war/standard/Spider SDR-8X';
+/** 75 tons, 3 jump jets and a partial wing; the catalog jump 4 counts it. */
+const WING_COUNTED_MEK = 'battlemechs/6-dark-age/experimental/Jade Hawk JHK-03';
 
 function adapted(file: string, side: GameSide, id: string): IAdaptedUnit {
   const unit = adaptUnitFromData(readCatalogUnit(file), { side });
@@ -111,6 +116,23 @@ function movementBattle(file: string, facts: Partial<IAdaptedUnit> = {}) {
         }),
       );
     },
+    loseJumpJet(): void {
+      record((game, sequence) =>
+        createCriticalHitResolvedEvent({
+          gameId: game.id,
+          sequence,
+          turn: game.currentState.turn,
+          phase: GamePhase.Movement,
+          unitId: 'attacker',
+          location: 'left_torso',
+          slotIndex: 0,
+          componentType: 'jump_jet',
+          componentName: 'Jump Jet',
+          effect: 'Jump jet destroyed',
+          destroyed: true,
+        }),
+      );
+    },
     /** Move `hexes` straight ahead and return what the move recorded. */
     advance(hexes: number, movementType: MovementType): readonly IGameEvent[] {
       const { position, facing } = state();
@@ -177,5 +199,37 @@ describe('Triple Strength Myomer walking (BipedMek.java:192-201)', () => {
     expect(
       resolveRuntimeMovementCapability(battle.state(), once ?? undefined),
     ).toEqual(once);
+  });
+});
+
+describe('Partial wing jumping (Mek.java:1854-1862,1939-1984)', () => {
+  /** Jump back `hexes`, away from the target. */
+  const jump = (battle: ReturnType<typeof movementBattle>, hexes: number) =>
+    battle.advance(-hexes, MovementType.Jump);
+
+  it('jumps 10 with 8 jets on a light Mek, for 8 heat (Mek.java:2041-2046)', () => {
+    const battle = movementBattle(WING_MEK);
+    const [declared] = jump(battle, 10);
+    expect(declared).toMatchObject({
+      type: GameEventType.MovementDeclared,
+      payload: { mpUsed: 10, heatGenerated: 8 },
+    });
+  });
+
+  it('counts the wing once where the catalog jump already includes it', () => {
+    const battle = movementBattle(WING_COUNTED_MEK);
+    expect(battle.session.getMovementCapability('attacker')?.jumpMP).toBe(4);
+    expect(types(jump(battle, 5))).toContain(GameEventType.MovementInvalid);
+  });
+
+  it('loses a hex for a destroyed jump jet, once', () => {
+    const battle = movementBattle(WING_MEK);
+    battle.loseJumpJet();
+    const once = battle.session.getMovementCapability('attacker');
+    expect(once?.jumpMP).toBe(9);
+    expect(
+      resolveRuntimeMovementCapability(battle.state(), once ?? undefined),
+    ).toEqual(once);
+    expect(types(jump(battle, 10))).toContain(GameEventType.MovementInvalid);
   });
 });

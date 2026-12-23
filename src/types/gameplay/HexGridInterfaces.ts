@@ -371,6 +371,11 @@ export interface IMovementCapability {
    * equipment state. Used to subtract the wing bonus from jump heat.
    */
   readonly partialWingJumpBonus?: number;
+  /**
+   * Jump MP from working jump jets, without a wing: set once destroyed jets
+   * have been taken off `jumpMP`.
+   */
+  readonly workingJumpJetMP?: number;
   /** Walking MP Triple Strength Myomer has already added to `walkMP`. */
   readonly tsmWalkBonus?: number;
 }
