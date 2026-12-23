@@ -9,6 +9,7 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
   customMountSeats,
   seatHardware,
@@ -119,7 +120,6 @@ function fingerprint(
   placed: Stock['status']['weapons'],
 ): { readonly hardwareHash: string; readonly own: string[] } | undefined {
   const { table, level, weapons, stockId } = input;
-  const sizing = { tonnage: input.tonnage, chassisId: table.chassisId };
   if (
     !Array.isArray(hardpointIds) ||
     hardpointIds.length !== placed.length ||
@@ -138,9 +138,15 @@ function fingerprint(
     )
       return;
   }
+  const sizingAt = placedSizing(
+    seats,
+    placed.map(({ style }, i) => ({ hardpointId: hardpointIds[i], style })),
+    { tonnage: input.tonnage, chassisId: table.chassisId },
+  );
   const meshes = [];
   const own: string[] = [];
   for (const seat of seats) {
+    const sizing = sizingAt(seat);
     const guns = placed.filter((_, i) => hardpointIds[i] === seat.id);
     const styles = guns.map((w) => w.style);
     if (!styles.length && !needsEmptyCover(seat)) continue;

@@ -13,6 +13,7 @@ import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   isLauncherStyle,
@@ -196,6 +197,7 @@ type DisplayedFit = Pick<
 /** Measure the assembled group together so a shared seat reports the
  * reduced weapons and each child uses its own final position. */
 function* fittedSeats(input: DisplayedFit, artist?: IArtistStock) {
+  const sizingAt = placedSizing(input.seats, input.placements, input.sizing);
   for (const seat of input.seats) {
     const occupants = input.placements.filter((p) => p.hardpointId === seat.id);
     if (!occupants.length) continue;
@@ -203,7 +205,7 @@ function* fittedSeats(input: DisplayedFit, artist?: IArtistStock) {
       seat,
       occupants.map((p) => p.style),
       input.level,
-      input.sizing,
+      sizingAt(seat),
     );
     const project = (i: number) => {
       const frame = slotFrames?.[i];

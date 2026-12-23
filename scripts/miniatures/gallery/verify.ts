@@ -9,6 +9,7 @@ import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons'
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import {
@@ -111,9 +112,10 @@ export function createGalleryVerifier(
     }
     for (const id of emptyCovers) if (!seats.has(id)) errors.add('cover:' + id);
 
+    const sizingAt = placedSizing(primary, placements, sizing);
     const hardware = primary.flatMap((seat) => {
       const styles = bySeat.get(seat.id);
-      return styles ? [{ seat, styles }] : [];
+      return styles ? [{ seat, styles, sizing: sizingAt(seat) }] : [];
     });
     const full = held ? attachTools(surfaces, held) : surfaces;
     for (const issue of clearance.check(hardware, full, held))

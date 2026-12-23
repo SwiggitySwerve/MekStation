@@ -10,6 +10,7 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { loadoutSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -66,7 +67,7 @@ export function createDamageCheck(
     .filter((s) => s.facing === HardpointFacing.REAR)
     .map((s) => s.location);
   const probe = exerciseLoadout(table.configuration, rear);
-  const occupied = ordinary.map((seat) => {
+  const chosen = ordinary.map((seat) => {
     const mount = probe.find(
       (m) =>
         m.location === seat.location &&
@@ -75,15 +76,18 @@ export function createDamageCheck(
     if (!mount) throw Error('No damage probe for ' + seat.id);
     const style = weaponModuleStyle(mount);
     if (!style) throw Error('Internal damage probe for ' + seat.id);
-    const { contacts, mesh, supported } = inspect({ seat, styles: [style] });
-    return {
-      seat,
-      style,
-      contacts,
-      supported,
-      mesh,
-      mount: { ...mount, instanceId: mount.instanceId + '@' + seat.id },
-    };
+    const instanceId = mount.instanceId + '@' + seat.id;
+    return { seat, style, mount: { ...mount, instanceId } };
+  });
+  const sizingAt = loadoutSizing(
+    chosen.map(({ seat, style }) => [seat, [style]]),
+    sizing,
+  );
+  const occupied = chosen.map((probe) => {
+    const { seat, style } = probe;
+    const input = { seat, styles: [style], sizing: sizingAt(seat) };
+    const { contacts, mesh, supported } = inspect(input);
+    return { ...probe, contacts, mesh, supported };
   });
   const loadout = occupied.map((p) => p.mount);
   // A gun can prefer the second socket over an earlier missile bay.

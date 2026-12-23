@@ -14,6 +14,7 @@ import {
   artistReach,
   gunExtents,
   gunFactors,
+  gunReach,
   isPortFace,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
@@ -36,8 +37,8 @@ interface ISized {
 
 /** Scale a piece to the table box along the seat axes. Across the bore it
  * takes one factor, so round bores stay round: its width times height is the
- * table's. Where the artist's muzzle plane holds, it keeps that plane instead
- * of the table length, like our module there. On a face of ports it keeps its
+ * table's. Where the artist's muzzle plane or a twin's holds, it ends there
+ * instead of at the table length, like our module there. On a face of ports it keeps its
  * own depth. A closed pod is a flush disc: its depth grows with its width. A
  * launcher with measured mouths is scaled until its tubes are the table size,
  * because its casing is the bay. A standing piece stays on its underside,
@@ -65,8 +66,12 @@ export function tableSized(
     piece.standing ? lo[2] : (lo[2] + hi[2]) / 2,
   ];
   const box = gunExtents(style, level, sizing);
-  const reach = artistReach(seat, style);
   const ownDepth = seat.barrelFit && isPortFace(seat.barrelFit);
+  // A face of ports and a disc have a depth of their own, no gun's length.
+  const reach =
+    ownDepth || piece.closedPod
+      ? artistReach(seat, style)
+      : gunReach(seat, style, sizing);
   const across = Math.sqrt(
     (box.width / (hi[0] - lo[0])) * (box.height / (hi[2] - lo[2])),
   );

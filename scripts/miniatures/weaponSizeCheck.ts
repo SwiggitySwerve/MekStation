@@ -46,9 +46,9 @@ import {
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { CELL_END_RADIUS } from '@/components/gameplay/miniatureAssets/weapons/rackCells';
 import {
-  artistReach,
   gunExtents,
   gunFactors,
+  gunReach,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -192,7 +192,7 @@ function wrongSizes(
     }
     const { lo, hi } = groupBounds(local, seat.group);
     const table = gunExtents(style, level, sizing);
-    const reach = single ? artistReach(seat, style) : undefined;
+    const reach = single ? gunReach(seat, style, sizing) : undefined;
     const sizes: [string, number, number][] = [
       ['width', hi[0] - lo[0], table.width],
       ['height', hi[2] - lo[2], table.height],
@@ -257,7 +257,10 @@ function inspect({
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
     const found = issues?.[level] ?? [];
-    const drawn = new Map<string, [ISeatHardpoint, ModuleStyle[]]>();
+    const drawn = new Map<
+      string,
+      [ISeatHardpoint, ModuleStyle[], IGunSizing]
+    >();
     const { placements } = assembleCustomMount(
       {
         assetId: table.chassisId,
@@ -268,7 +271,7 @@ function inspect({
         tonnage,
       },
       (seat, styles, at, size) => {
-        drawn.set(seat.id, [seat, [...styles]]);
+        drawn.set(seat.id, [seat, [...styles], size]);
         return seatHardware(seat, styles, at, size);
       },
     );
@@ -334,7 +337,7 @@ function inspect({
         `${kind} of ${gun} (${at.join(', ')})`,
       );
     }
-    for (const [seatId, [seat, styles]] of drawn) {
+    for (const [seatId, [seat, styles, size]] of drawn) {
       if (styles.length > 1) {
         const ids = onSeat(seatId);
         const each = ids.map(
@@ -349,7 +352,7 @@ function inspect({
         );
       }
       if (!styles.length) continue;
-      for (const { style, text } of wrongSizes(seat, styles, level, sizing))
+      for (const { style, text } of wrongSizes(seat, styles, level, size))
         wrong.add(
           `${variant}: size of ${style} on ${seatId} at ${level}: ${text}`,
         );

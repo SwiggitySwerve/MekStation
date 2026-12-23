@@ -54,6 +54,9 @@ export interface IGunSizing {
   readonly tonnage: number;
   /** Table id of the body, for a length the owner kept on that mech. */
   readonly chassisId?: string;
+  /** Muzzle of the same weapon on another seat of the mech, as body units
+   * from the seat, for the one gun being drawn. See loadoutSizing.ts. */
+  readonly twinReach?: number;
 }
 
 /** Factors on the module at scale 1, giving body units. */
@@ -167,7 +170,7 @@ export function gunBox(style: ModuleStyle, sizing: IGunSizing): IGunBox {
 }
 
 /** The face stands out less than half its smaller side. */
-function isShallow(fit: IBarrelFit): boolean {
+export function isShallow(fit: IBarrelFit): boolean {
   return fit.front - HEEL_INSET < Math.min(fit.width, fit.height) / 2;
 }
 
@@ -178,10 +181,9 @@ export function isPortFace(fit: IBarrelFit): boolean {
 }
 
 /** Body units from the seat origin to the artist's muzzle. A gun alone on a
- * seat whose printed barrel was measured keeps it, longer or shorter than
- * the table. An estimated barrel gives none unless it is a flush lens, which
- * is shallow and keeps its front. A face of ports, an extra point and a
- * launcher give none. */
+ * seat with a printed barrel keeps it, longer or shorter than the table,
+ * whether the barrel was measured or estimated. A face of ports, an extra
+ * point and a launcher give none. */
 export function artistReach(
   seat: ISeatHardpoint,
   style: ModuleStyle,
@@ -189,6 +191,16 @@ export function artistReach(
   if (seat.extraPoint || isLauncherStyle(style)) return;
   if (seat.muzzle !== undefined) return seat.muzzle;
   const fit = seat.barrelFit;
-  if (!fit || isPortFace(fit) || (fit.estimated && !isShallow(fit))) return;
+  if (!fit || isPortFace(fit)) return;
   return fit.front * seat.anchor.rest.scale;
+}
+
+/** Where the muzzle of a gun alone on this seat ends, or undefined for the
+ * table's length: its twin's where it follows one, else the artist's. */
+export function gunReach(
+  seat: ISeatHardpoint,
+  style: ModuleStyle,
+  { twinReach }: IGunSizing,
+): number | undefined {
+  return twinReach ?? artistReach(seat, style);
 }

@@ -98,12 +98,14 @@ describe('length', () => {
   );
 
   it.each([2, 9])(
-    'takes the table length from an estimated barrel with front %d',
+    'keeps the estimated length of a printed barrel with front %d',
     (front) => {
       const estimated = { ...barrel(front), estimated: true as const };
-      expect(drawn(seat({ barrelFit: estimated }), 'laser.s2')).toEqual(
-        drawn(seat(), 'laser.s2'),
-      );
+      const got = drawn(seat({ barrelFit: estimated }), 'laser.s2');
+      const table = gunExtents('laser.s2', LEVELS[0], sizing);
+      expect(got.muzzle).toBeCloseTo(front * 2, 2);
+      expect(got.width / table.width).toBeCloseTo(1, 2);
+      expect(got.height / table.height).toBeCloseTo(1, 2);
     },
   );
 

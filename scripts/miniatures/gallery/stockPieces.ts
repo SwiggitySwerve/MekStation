@@ -11,6 +11,7 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { coverPlateSurface } from '@/components/gameplay/miniatureAssets/coverPlate';
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
   decodePieceLibrary,
   encodePieceLibrary,
@@ -220,6 +221,10 @@ export function bindStockPieces(input: Omit<IStockInput, 'body'>):
   const parts: { key: string; surfaces: readonly IMiniatureSurface[] }[] = [];
   const matches = collarMatches(paired, table.hardpoints, placements);
   const meshes = new Map<ISeatHardpoint['group'], IStripMesh>();
+  const sizingAt = placedSizing(table.hardpoints, placements, {
+    tonnage: input.tonnage,
+    chassisId: table.chassisId,
+  });
   for (const [seat, root] of matches) {
     if (!root.stockPiece) continue;
     const atSeat = placements.filter((p) => p.hardpointId === seat.id);
@@ -240,7 +245,7 @@ export function bindStockPieces(input: Omit<IStockInput, 'body'>):
       seat,
       root.stockPiece.style,
       level,
-      { tonnage: input.tonnage, chassisId: table.chassisId },
+      sizingAt(seat),
     );
     bound.set(seat, {
       ...placement,

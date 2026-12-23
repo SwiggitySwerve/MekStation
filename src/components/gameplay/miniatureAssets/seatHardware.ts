@@ -41,7 +41,7 @@ import { sculptModule } from './weapons';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { face } from './weapons/racks';
-import { artistReach, gunFactors } from './weaponSize';
+import { gunFactors, gunReach } from './weaponSize';
 export { customMountSeats } from './customMountSeats';
 
 /** Keep each weapon separate from its support until the final material
@@ -96,8 +96,10 @@ function arrangeSeat(
   sizing: IGunSizing,
 ): ISeatHardware {
   const layout = weaponLayout(seat.weaponLayouts, styles);
-  // The artist's muzzle plane, in body coordinates, for a gun alone here.
-  const reach = styles.length === 1 ? artistReach(seat, styles[0]) : undefined;
+  // The muzzle plane of the artist or of the same weapon elsewhere on the
+  // mech, in body coordinates, for a gun alone here.
+  const reach =
+    styles.length === 1 ? gunReach(seat, styles[0], sizing) : undefined;
   const muzzle =
     reach === undefined
       ? undefined
@@ -142,7 +144,7 @@ function buildSeat(
     supports.push(...transformByFrame(build(draw), frame));
   };
   /** The module at its table size, in body units. `front` is the distance
-   * to the artist's muzzle where the gun keeps that length. */
+   * to the muzzle where the gun does not take the table's length. */
   const gun = (
     style: ModuleStyle,
     recessedNozzle?: boolean,
@@ -161,7 +163,7 @@ function buildSeat(
     if (front === undefined || front <= 0) return mesh;
     return draw((along * front) / groupBounds(mesh, seat.group).hi[1]);
   };
-  /** How far the artist's muzzle is in front of a point of a frame. */
+  /** How far that muzzle is in front of a point of a frame. */
   const front = (frame: IFrame, at: FrameVec3 = [0, 0, 0]) => {
     if (!muzzle) return;
     const from = applyFrame(frame, at);
