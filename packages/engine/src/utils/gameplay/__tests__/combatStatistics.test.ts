@@ -157,16 +157,22 @@ describe('projectKillCredits', () => {
       killerId: 'unit-a',
       victimId: 'unit-b',
       turn: 1,
+      sequence: 1,
+      cause: 'damage',
     });
     expect(result[1]).toEqual({
       killerId: 'unit-a',
       victimId: 'unit-c',
       turn: 3,
+      sequence: 2,
+      cause: 'damage',
     });
     expect(result[2]).toEqual({
       killerId: 'unit-b',
       victimId: 'unit-d',
       turn: 5,
+      sequence: 3,
+      cause: 'damage',
     });
   });
 
@@ -183,11 +189,15 @@ describe('projectKillCredits', () => {
       killerId: undefined,
       victimId: 'unit-a',
       turn: 2,
+      sequence: 1,
+      cause: 'damage',
     });
     expect(result[1]).toEqual({
       killerId: 'unit-c',
       victimId: 'unit-b',
       turn: 3,
+      sequence: 2,
+      cause: 'damage',
     });
   });
 

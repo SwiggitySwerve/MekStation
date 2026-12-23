@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IGameSession } from '@/types/gameplay';
 
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
+import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
@@ -139,7 +140,7 @@ export function VictoryScreen({
 
         {/* Per-unit summary table */}
         <div
-          className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
+          className="bg-surface-base border-border-theme-subtle overflow-x-auto rounded-lg border"
           data-testid="victory-unit-summary"
         >
           <table className="w-full text-sm">
@@ -185,6 +186,8 @@ export function VictoryScreen({
             </tbody>
           </table>
         </div>
+
+        <BattleLosses report={report} className="mt-6" />
 
         {/* Wave 5: when this match is part of a campaign, surface a
             primary "Continue to Review" CTA — the player flows into the

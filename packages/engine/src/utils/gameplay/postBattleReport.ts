@@ -11,16 +11,16 @@
 
 import type {
   GameSide,
-  IDamageAppliedPayload,
   IGameEndedPayload,
   IGameEvent,
   IGameSession,
   IPhysicalAttackResolvedPayload,
   IShutdownCheckPayload,
-  IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+
+import { projectUnitPerformances } from './combatStatistics';
 
 /** Schema version literal -- bump on breaking changes to the report. */
 export type PostBattleReportVersion = 1;
@@ -107,76 +107,23 @@ export function derivePostBattleReport(
   session: IGameSession,
 ): IPostBattleReport {
   const reports = new Map<string, IUnitReport>();
+  const performances = projectUnitPerformances(session.events);
   for (const unit of session.units) {
+    const performance = performances.get(unit.id);
     reports.set(unit.id, {
       unitId: unit.id,
       side: unit.side,
       designation: unit.name,
-      damageDealt: 0,
-      damageReceived: 0,
-      kills: 0,
+      damageDealt: performance?.damageDealt ?? 0,
+      damageReceived: performance?.damageReceived ?? 0,
+      kills: performance?.kills ?? 0,
       heatProblems: 0,
       physicalAttacks: 0,
       xpPending: true,
     });
   }
 
-  // Last known attacker per damaged unit. An authoritative id on the event
-  // (`sourceUnitId`, `killerUnitId`) always wins; this map is the fallback
-  // for legacy logs and producers that omit them.
-  // @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
-  const damageAttribution = new Map<string, string | undefined>();
-  const creditTo = (unitId: string | undefined) =>
-    unitId === undefined ? undefined : reports.get(unitId);
-  // A unit is destroyed once. Logs written before L0-05 can carry repeated
-  // UnitDestroyed events for the same unit; credit only the first so those
-  // stored matches replay to the right kill count.
-  // @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
-  const destroyedUnitIds = new Set<string>();
   for (const event of session.events) {
-    if (event.type === GameEventType.AttackResolved) {
-      const p = event.payload as { attackerId: string; targetId: string };
-      damageAttribution.set(p.targetId, p.attackerId);
-      continue;
-    }
-    if (event.type === GameEventType.DamageApplied) {
-      const p = event.payload as IDamageAppliedPayload;
-      const target = reports.get(p.unitId);
-      if (target) {
-        reports.set(p.unitId, {
-          ...target,
-          damageReceived: target.damageReceived + p.damage,
-        });
-      }
-      // Redirected hits (DropShip cover) land on a third unit: the source
-      // becomes that unit's last attacker for a later killer-less kill.
-      if (p.sourceUnitId !== undefined) {
-        damageAttribution.set(p.unitId, p.sourceUnitId);
-      }
-      const attackerId = p.sourceUnitId ?? damageAttribution.get(p.unitId);
-      const attacker = creditTo(attackerId);
-      if (attackerId !== undefined && attacker) {
-        reports.set(attackerId, {
-          ...attacker,
-          damageDealt: attacker.damageDealt + p.damage,
-        });
-      }
-      continue;
-    }
-    if (event.type === GameEventType.UnitDestroyed) {
-      const p = event.payload as IUnitDestroyedPayload;
-      if (destroyedUnitIds.has(p.unitId)) continue;
-      destroyedUnitIds.add(p.unitId);
-      const killerId = p.killerUnitId ?? damageAttribution.get(p.unitId);
-      const killer = creditTo(killerId);
-      if (killerId !== undefined && killer) {
-        reports.set(killerId, {
-          ...killer,
-          kills: killer.kills + 1,
-        });
-      }
-      continue;
-    }
     if (event.type === GameEventType.ShutdownCheck) {
       const p = event.payload as IShutdownCheckPayload;
       const unit = reports.get(p.unitId);
@@ -219,6 +166,25 @@ export function derivePostBattleReport(
     mvpUnitId,
     log: session.events,
   };
+}
+
+/**
+ * False for a battle saved while damage carried into the next location was
+ * counted again and the last shooter got every kill. Its stored numbers stay
+ * as they are; the screen says they were counted differently.
+ */
+export function reportUsesCurrentCounting(
+  report: Pick<IPostBattleReport, 'units' | 'log'>,
+): boolean {
+  const performances = projectUnitPerformances(report.log);
+  return report.units.every((unit) => {
+    const now = performances.get(unit.unitId);
+    return (
+      unit.damageDealt === (now?.damageDealt ?? 0) &&
+      unit.damageReceived === (now?.damageReceived ?? 0) &&
+      unit.kills === (now?.kills ?? 0)
+    );
+  });
 }
 
 /**

@@ -26,6 +26,7 @@ import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { GameSide, GameStatus } from '@/types/gameplay';
 import { structureForConstruction } from '@/types/gameplay/CombatLocationHelpers';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { projectMaterialLosses } from '@/utils/gameplay/materialLoss';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { SoloBattleReview } from '../SoloBattleReview';
@@ -60,6 +61,12 @@ function renderReview(session: IGameSession, opening?: IGameState) {
 
 function replayPanel(): HTMLElement {
   return screen.getByTestId('solo-review-replay');
+}
+
+function lossesText(): string[] {
+  return within(screen.getByTestId('battle-losses'))
+    .getAllByRole('listitem')
+    .map((row) => row.textContent ?? '');
 }
 
 function expectRefused(): void {
@@ -104,6 +111,27 @@ describe('solo replay from the verified opening state', () => {
     expect(soloReplaySource(finished, openingState).kind).toBe(
       'verified-opening',
     );
+  });
+
+  it('shows the losses of the seeded battle in the seedless copy', () => {
+    const seeded = projectMaterialLosses(battle.session.events);
+    expect(seeded.get(playerId)?.armorLost).toBeGreaterThan(0);
+
+    renderReview(finished, openingState);
+
+    const rows = lossesText();
+    finished.units.forEach(({ id }, index) => {
+      const loss = seeded.get(id);
+      expect(rows[index]).toContain(`Armor Lost${loss?.armorLost}`);
+      expect(rows[index]).toContain(`Structure Lost${loss?.structureLost}`);
+      expect(rows[index]).toContain(`Excess Damage${loss?.excessDamage}`);
+    });
+  });
+
+  it('says losses were not recorded when the copy cannot be replayed', () => {
+    renderReview(finished);
+    for (const row of lossesText())
+      expect(row).toContain('Armor LostNot Recorded');
   });
 
   it('accepts the opening state after a JSON round trip', () => {

@@ -119,7 +119,7 @@ export function humanLocation(location: string): string {
   return isRear ? `${titled} (Rear)` : titled;
 }
 
-function humanCause(cause: string): string {
+export function humanCause(cause: string): string {
   switch (cause) {
     case 'damage':
       return 'cumulative damage';

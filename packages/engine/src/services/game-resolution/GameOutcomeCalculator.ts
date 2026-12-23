@@ -20,6 +20,7 @@ import {
   ICriticalHitPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
@@ -120,8 +121,7 @@ function sumDamageBySide(
 ): { playerDamageDealt: number; opponentDamageDealt: number } {
   let playerDamageDealt = 0;
   let opponentDamageDealt = 0;
-  for (const event of events) {
-    if (event.type !== GameEventType.DamageApplied) continue;
+  for (const [event, { damage }] of damageCreditsByEvent(events)) {
     const payload = event.payload as IDamageAppliedPayload;
     const target = units[payload.unitId];
     if (!target) continue;
@@ -132,9 +132,9 @@ function sumDamageBySide(
           : GameSide.Opponent
         : units[payload.sourceUnitId]?.side;
     if (sourceSide === GameSide.Player) {
-      playerDamageDealt += payload.damage;
+      playerDamageDealt += damage;
     } else if (sourceSide === GameSide.Opponent) {
-      opponentDamageDealt += payload.damage;
+      opponentDamageDealt += damage;
     }
   }
   return { playerDamageDealt, opponentDamageDealt };

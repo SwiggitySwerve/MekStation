@@ -5,7 +5,16 @@
  * @spec openspec/specs/combat-analytics/spec.md
  */
 
-import { IGameEvent, GameEventType } from '@/types/gameplay';
+import type { ITransferDamagePayload } from '@/types/gameplay/GameSessionStatusEvents';
+
+import {
+  type CombatLocation,
+  GameEventType,
+  getTransferCombatLocation,
+  type IGameEvent,
+  type IPhysicalAttackResolvedPayload,
+  type IUnitDestroyedPayload,
+} from '@/types/gameplay';
 
 import {
   getAttackResolvedPayload,
@@ -30,11 +39,7 @@ export const UNATTRIBUTED_DAMAGE_SOURCE = 'Self/Environment';
 export enum DamageCreditBasis {
   /** The event named its source (`sourceUnitId`). Always wins. */
   Explicit = 'explicit',
-  /**
-   * Legacy sourceless event inside the damage chain of the successful
-   * AttackResolved that directly precedes it against the same target, turn
-   * and phase.
-   */
+  /** A sourceless event that belongs to the landed hit recorded before it. */
   InferredFromAttack = 'inferred-from-attack',
   /** No explicit source and no reliable attack association. */
   Unattributed = 'unattributed',
@@ -47,6 +52,7 @@ export enum DamageCreditBasis {
  */
 export interface IDamageCredit {
   readonly targetId: string;
+  /** Without what carried on into the next location, which has its own event. */
   readonly damage: number;
   readonly sourceUnitId: string | undefined;
   readonly basis: DamageCreditBasis;
@@ -68,6 +74,9 @@ export interface IKillCredit {
   readonly killerId: string | undefined;
   readonly victimId: string;
   readonly turn: number;
+  /** Sequence of the UnitDestroyed event. */
+  readonly sequence: number;
+  readonly cause: IUnitDestroyedPayload['cause'];
 }
 
 export interface IUnitPerformance {
@@ -78,82 +87,226 @@ export interface IUnitPerformance {
   readonly survived: boolean;
 }
 
-interface IOpenHitChain {
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly turn: number;
-  readonly phase: IGameEvent['phase'];
-}
-
-/** Events a weapon hit emits on its target before criticals or PSRs. */
-const HIT_CHAIN_EVENT_TYPES: ReadonlySet<GameEventType> = new Set([
+/** What a landed hit does to its target before anything else happens to it. */
+const CONSEQUENCE_EVENT_TYPES: ReadonlySet<GameEventType> = new Set([
   GameEventType.DamageApplied,
   GameEventType.LocationDestroyed,
   GameEventType.TransferDamage,
+  GameEventType.CriticalHit,
+  GameEventType.CriticalHitResolved,
+  GameEventType.ComponentDestroyed,
+  GameEventType.AmmoExplosion,
+  GameEventType.AmmoConsumed,
+  GameEventType.PilotHit,
+  GameEventType.PSRTriggered,
+  GameEventType.MotiveDamaged,
+  GameEventType.MotivePenaltyApplied,
+  GameEventType.VehicleImmobilized,
+  GameEventType.TurretLocked,
+  GameEventType.VehicleCrewStunned,
+  GameEventType.TrooperKilled,
+  GameEventType.SquadEliminated,
 ]);
 
-function continuesHitChain(event: IGameEvent, chain: IOpenHitChain): boolean {
-  if (!HIT_CHAIN_EVENT_TYPES.has(event.type)) return false;
-  if (event.turn !== chain.turn || event.phase !== chain.phase) return false;
-  const unitId = (event.payload as { readonly unitId?: unknown } | undefined)
-    ?.unitId;
-  return unitId === chain.targetId;
+/** The landed hit whose consequences are still being recorded. */
+interface IOpenHit {
+  readonly attackerId: string | undefined;
+  readonly targetId: string;
+  readonly turn: number;
+  /** Older logs file kick damage under the weapon phase, so a kick has none. */
+  readonly phase: IGameEvent['phase'] | undefined;
+  /** An explosion's own damage has no attacker, though the kill still does. */
+  readonly exploded: boolean;
+  /** Who dealt the latest blow; an event that names its source replaces it. */
+  readonly lastBlowBy: string | undefined;
+}
+
+function eventUnitId(event: IGameEvent): unknown {
+  return (event.payload as { readonly unitId?: unknown } | undefined)?.unitId;
+}
+
+function openHit(event: IGameEvent): IOpenHit | undefined {
+  const shot = getAttackResolvedPayload(event);
+  const strike =
+    event.type === GameEventType.PhysicalAttackResolved
+      ? (event.payload as IPhysicalAttackResolvedPayload)
+      : null;
+  const attack = shot ?? strike;
+  if (!attack?.hit) return undefined;
+  return {
+    attackerId: attack.attackerId,
+    targetId: attack.targetId,
+    turn: event.turn,
+    phase: shot ? event.phase : undefined,
+    exploded: false,
+    lastBlowBy: attack.attackerId,
+  };
+}
+
+function isAttackResult(event: IGameEvent): boolean {
+  return (
+    event.type === GameEventType.AttackResolved ||
+    event.type === GameEventType.PhysicalAttackResolved
+  );
+}
+
+function continuesHit(event: IGameEvent, hit: IOpenHit): boolean {
+  return (
+    eventUnitId(event) === hit.targetId &&
+    event.turn === hit.turn &&
+    (hit.phase === undefined || event.phase === hit.phase)
+  );
 }
 
 /**
- * Credit every DamageApplied event to a source. An explicit `sourceUnitId`
- * always wins. A sourceless event is credited to the attacker only while it
- * sits in the unbroken damage chain (DamageApplied, LocationDestroyed,
- * TransferDamage on that target, same turn and phase) of a successful
- * AttackResolved. Any other event, such as a critical, ammo explosion, PSR,
- * fall, heat or another attack, closes the chain; later sourceless damage is
- * Unattributed.
+ * How much of a DamageApplied event is recorded again by the next location's
+ * event. Weapon hits record the transfer; physical hits only record the next
+ * location, where less damage arrives unless the first was already gone.
+ */
+function damageCarriedOn(
+  events: readonly IGameEvent[],
+  index: number,
+  lostLocations: ReadonlySet<string>,
+): number {
+  const payload = getDamageAppliedPayload(events[index]);
+  if (!payload?.locationDestroyed) return 0;
+  const next = getTransferCombatLocation(payload.location as CombatLocation);
+  if (!next) return 0;
+  for (let i = index + 1; i < events.length; i++) {
+    const event = events[i];
+    if (eventUnitId(event) !== payload.unitId) return 0;
+    if (event.type === GameEventType.LocationDestroyed) continue;
+    if (event.type === GameEventType.TransferDamage) {
+      const { damage } = event.payload as ITransferDamagePayload;
+      return Number.isFinite(damage) ? Math.min(damage, payload.damage) : 0;
+    }
+    const following = getDamageAppliedPayload(event);
+    if (following?.location !== next) return 0;
+    const alreadyLost = lostLocations.has(
+      `${payload.unitId}:${payload.location}`,
+    );
+    return following.damage < payload.damage ||
+      (alreadyLost && following.damage === payload.damage)
+      ? following.damage
+      : 0;
+  }
+  return 0;
+}
+
+interface ICombatCredits {
+  readonly damage: readonly IDamageCredit[];
+  readonly kills: readonly IKillCredit[];
+}
+
+/**
+ * The one rule for who dealt damage and who gets a kill.
+ *
+ * An event that names its source or killer always wins. Otherwise the credit
+ * goes to the attacker of the landed weapon or physical hit the event belongs
+ * to: same target, same turn, with only that hit's own consequences recorded
+ * in between. A miss, another attack, a fall, heat or a new phase ends it, and
+ * later damage or destruction has no known source. Ammunition set off by a hit
+ * is that attacker's kill, but the explosion's damage is nobody's.
+ *
+ * Damage that carries into the next location is counted there, not twice, and
+ * a unit is destroyed once however often an old log repeats it.
  *
  * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
+ * @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
  */
-export function projectDamageCredits(
-  events: readonly IGameEvent[],
-): readonly IDamageCredit[] {
-  const credits: IDamageCredit[] = [];
-  let chain: IOpenHitChain | undefined;
+function projectCombatCredits(events: readonly IGameEvent[]): ICombatCredits {
+  const damage: IDamageCredit[] = [];
+  const kills: IKillCredit[] = [];
+  const destroyed = new Set<string>();
+  const lostLocations = new Set<string>();
+  let hit: IOpenHit | undefined;
 
-  for (const event of events) {
-    const attack = getAttackResolvedPayload(event);
-    if (attack) {
-      chain = attack.hit
-        ? {
-            attackerId: attack.attackerId,
-            targetId: attack.targetId,
-            turn: event.turn,
-            phase: event.phase,
-          }
-        : undefined;
+  for (const [index, event] of events.entries()) {
+    if (isAttackResult(event)) {
+      hit = openHit(event);
       continue;
     }
 
-    if (chain && !continuesHitChain(event, chain)) chain = undefined;
+    const loss = getUnitDestroyedPayload(event);
+    if (loss) {
+      if (destroyed.has(loss.unitId)) continue;
+      destroyed.add(loss.unitId);
+      const killer =
+        loss.killerUnitId ??
+        (hit && continuesHit(event, hit) ? hit.lastBlowBy : undefined);
+      kills.push({
+        killerId: killer === loss.unitId ? undefined : killer,
+        victimId: loss.unitId,
+        turn: event.turn,
+        sequence: event.sequence,
+        cause: loss.cause,
+      });
+      continue;
+    }
+
+    if (
+      hit &&
+      !(CONSEQUENCE_EVENT_TYPES.has(event.type) && continuesHit(event, hit))
+    )
+      hit = undefined;
+    if (hit && event.type === GameEventType.AmmoExplosion)
+      hit = { ...hit, exploded: true };
 
     const payload = getDamageAppliedPayload(event);
     if (!payload) continue;
 
+    const inferred = hit && !hit.exploded ? hit.attackerId : undefined;
     const basis =
       payload.sourceUnitId !== undefined
         ? DamageCreditBasis.Explicit
-        : chain
+        : inferred !== undefined
           ? DamageCreditBasis.InferredFromAttack
           : DamageCreditBasis.Unattributed;
-    credits.push({
+    const sourceUnitId = payload.sourceUnitId ?? inferred;
+    damage.push({
       targetId: payload.unitId,
-      damage: payload.damage,
-      sourceUnitId:
-        basis === DamageCreditBasis.Explicit
-          ? payload.sourceUnitId
-          : chain?.attackerId,
+      damage: payload.damage - damageCarriedOn(events, index, lostLocations),
+      sourceUnitId,
       basis,
     });
+    if (payload.locationDestroyed)
+      lostLocations.add(`${payload.unitId}:${payload.location}`);
+
+    if (payload.sourceUnitId !== undefined) {
+      hit = hit
+        ? { ...hit, lastBlowBy: payload.sourceUnitId }
+        : {
+            // A redirected or native hit: later damage here still needs its
+            // own source, but the unit it destroys is this source's kill.
+            attackerId: undefined,
+            targetId: payload.unitId,
+            turn: event.turn,
+            phase: event.phase,
+            exploded: false,
+            lastBlowBy: payload.sourceUnitId,
+          };
+    }
   }
 
-  return credits;
+  return { damage, kills };
+}
+
+/** The credit of each DamageApplied event, looked up by the event. */
+export function damageCreditsByEvent(
+  events: readonly IGameEvent[],
+): ReadonlyMap<IGameEvent, IDamageCredit> {
+  const applied = events.filter(
+    (event) => event.type === GameEventType.DamageApplied,
+  );
+  const credits = projectCombatCredits(events).damage;
+  return new Map(applied.map((event, i) => [event, credits[i]]));
+}
+
+/** Every DamageApplied event with its source; see {@link projectCombatCredits}. */
+export function projectDamageCredits(
+  events: readonly IGameEvent[],
+): readonly IDamageCredit[] {
+  return projectCombatCredits(events).damage;
 }
 
 export function projectDamageMatrix(
@@ -199,61 +352,52 @@ export function projectDamageMatrix(
   };
 }
 
+/** Every destroyed unit once, with its killer when the log shows one. */
 export function projectKillCredits(
   events: readonly IGameEvent[],
 ): readonly IKillCredit[] {
-  const credits: IKillCredit[] = [];
-
-  for (const event of events) {
-    if (event.type !== GameEventType.UnitDestroyed) continue;
-
-    const payload = getUnitDestroyedPayload(event);
-    if (!payload) continue;
-
-    credits.push({
-      killerId: payload.killerUnitId,
-      victimId: payload.unitId,
-      turn: event.turn,
-    });
-  }
-
-  return credits;
+  return projectCombatCredits(events).kills;
 }
+
+/** What every unit in the log dealt, took and destroyed. */
+export function projectUnitPerformances(
+  events: readonly IGameEvent[],
+): ReadonlyMap<string, IUnitPerformance> {
+  const performances = new Map<string, IUnitPerformance>();
+  const add = (unitId: string, change: Partial<IUnitPerformance>) => {
+    const row = performances.get(unitId) ?? NO_PERFORMANCE(unitId);
+    performances.set(unitId, {
+      unitId,
+      damageDealt: row.damageDealt + (change.damageDealt ?? 0),
+      damageReceived: row.damageReceived + (change.damageReceived ?? 0),
+      kills: row.kills + (change.kills ?? 0),
+      survived: row.survived && change.survived !== false,
+    });
+  };
+  const { damage, kills } = projectCombatCredits(events);
+  for (const credit of damage) {
+    if (credit.sourceUnitId !== undefined)
+      add(credit.sourceUnitId, { damageDealt: credit.damage });
+    add(credit.targetId, { damageReceived: credit.damage });
+  }
+  for (const { killerId, victimId } of kills) {
+    if (killerId !== undefined) add(killerId, { kills: 1 });
+    add(victimId, { survived: false });
+  }
+  return performances;
+}
+
+const NO_PERFORMANCE = (unitId: string): IUnitPerformance => ({
+  unitId,
+  damageDealt: 0,
+  damageReceived: 0,
+  kills: 0,
+  survived: true,
+});
 
 export function projectUnitPerformance(
   events: readonly IGameEvent[],
   unitId: string,
 ): IUnitPerformance {
-  let damageDealt = 0;
-  let damageReceived = 0;
-  let kills = 0;
-  let survived = true;
-
-  for (const credit of projectDamageCredits(events)) {
-    if (credit.sourceUnitId === unitId) damageDealt += credit.damage;
-    if (credit.targetId === unitId) damageReceived += credit.damage;
-  }
-
-  for (const event of events) {
-    if (event.type === GameEventType.UnitDestroyed) {
-      const payload = getUnitDestroyedPayload(event);
-      if (!payload) continue;
-
-      if (payload.killerUnitId === unitId) {
-        kills++;
-      }
-
-      if (payload.unitId === unitId) {
-        survived = false;
-      }
-    }
-  }
-
-  return {
-    unitId,
-    damageDealt,
-    damageReceived,
-    kills,
-    survived,
-  };
+  return projectUnitPerformances(events).get(unitId) ?? NO_PERFORMANCE(unitId);
 }
