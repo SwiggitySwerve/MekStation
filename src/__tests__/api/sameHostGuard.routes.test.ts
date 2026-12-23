@@ -333,7 +333,9 @@ M._load = function (request, ...rest) {
   if (request === 'next') {
     return () => ({
       prepare: async () => {},
-      getUpgradeHandler: () => null,
+      getUpgradeHandler: () => (req, socket) => {
+        socket.end('HTTP/1.1 418 Next\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n');
+      },
       getRequestHandler: () => (req, res) => {
         res.statusCode = 200;
         res.setHeader('content-type', 'text/plain');
@@ -898,15 +900,25 @@ describe.each(['development', 'production'] as const)(
       });
 
       it('judges the Next HMR upgrade path too', async () => {
-        const foreign = await upgrade(server, '/_next/webpack-hmr', {
+        const foreign = await upgrade(server, '/_next/hmr', {
           host: loopback(),
           origin: 'http://evil.example',
         });
         expect(foreign).toBe(403);
         // Same-host HMR keeps its existing treatment: dropped, never refused with 403.
         expect(
-          await upgrade(server, '/_next/webpack-hmr', { host: loopback() }),
+          await upgrade(server, '/_next/hmr', { host: loopback() }),
         ).not.toBe(403);
+      });
+
+      it('hands the Next hot-reload socket to Next in development only', async () => {
+        const headers = { host: loopback() };
+        expect(await upgrade(server, '/_next/hmr?id=page', headers)).toBe(
+          nodeEnv === 'development' ? 418 : 'destroyed',
+        );
+        expect(await upgrade(server, '/_next/other', headers)).toBe(
+          'destroyed',
+        );
       });
     });
 

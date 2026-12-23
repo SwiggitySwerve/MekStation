@@ -556,7 +556,7 @@ function isBenignConsoleError(
 
 function isIgnoredRequestFailure(url: string, errorText: string): boolean {
   if (errorText.includes('ERR_ABORTED')) return true;
-  if (url.includes('/_next/webpack-hmr')) return true;
+  if (url.includes('/_next/hmr')) return true;
   if (url.includes('/favicon')) return true;
   if (url.includes('/analytics')) return true;
   return false;

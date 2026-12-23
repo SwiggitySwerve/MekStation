@@ -840,7 +840,7 @@ app
     });
 
     // Cache Next.js's upgrade handler so we can delegate non-MP WS upgrades
-    // to it (HMR uses /_next/webpack-hmr in dev). PT-005: without this,
+    // to it (HMR uses /_next/hmr in dev). PT-005: without this,
     // every browser-loaded page in `npm run dev` logged a critical
     // WebSocket connection failure, which broke the e2e baseline gate
     // `app-routes.spec.ts:4` ("homepage loads without errors").
@@ -850,12 +850,12 @@ app
         : null;
 
     // Path-prefix whitelist for upgrades that we should pass through to
-    // Next.js instead of destroying. Currently just the webpack-HMR endpoint
-    // (`/_next/webpack-hmr`). Keep this list tight — anything not on it
+    // Next.js instead of destroying. Currently just the hot-reload endpoint
+    // (`/_next/hmr`). Keep this list tight — anything not on it
     // still gets `socket.destroy()` so a hostile path can't open a long-
     // lived socket on the multiplayer port.
     function isNextInternalUpgradePath(pathname) {
-      return pathname === '/_next/webpack-hmr';
+      return pathname === '/_next/hmr';
     }
 
     /**
