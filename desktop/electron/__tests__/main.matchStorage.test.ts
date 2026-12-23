@@ -128,6 +128,18 @@ describe('adopting matches saved by earlier versions', () => {
     },
   );
 
+  it('does not adopt a copy that could not be flushed to disk', async () => {
+    save(installed, OLD);
+    const real = fsPromises.open;
+    jest.spyOn(fsPromises, 'open').mockImplementation(async (...args) => {
+      const handle = await real(...args);
+      jest.spyOn(handle, 'sync').mockRejectedValue(new Error('I/O error'));
+      return handle;
+    });
+    await expect(adopt()).resolves.toBe(path.join(installed, MATCH_DB_FILE));
+    expect(saved(path.dirname(target))).toEqual({});
+  });
+
   it('rejects a copy taken while the old database was changing', async () => {
     save(installed, OLD);
     const real = fsPromises.copyFile;

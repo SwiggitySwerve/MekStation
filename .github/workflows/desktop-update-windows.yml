@@ -73,27 +73,6 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      # Only in this commit: the same installer with one check removed each.
-      - name: Build faulty installers
-        working-directory: desktop
-        shell: bash
-        run: |
-          script=installer/preserve-matches.nsh
-          cp "$script" "$RUNNER_TEMP/original.nsh"
-          plant() {
-            sed -i "/$2/{n;d}" "$script"
-            diff "$RUNNER_TEMP/original.nsh" "$script" && exit 1
-            npx electron-builder --win nsis --x64 --prepackaged release/win-unpacked \
-              --config.extraMetadata.version="$NEW_VERSION" \
-              --config.compression=store --config.directories.output="faulty/$1" --publish never
-            mv "faulty/$1/MekStation-$NEW_VERSION-win-x64.exe" "release/$1-win-x64.exe"
-            cp "$RUNNER_TEMP/original.nsh" "$script"
-          }
-          plant no-copy-check 'CopyFiles \/SILENT'
-          plant no-rename-check 'Rename "\$matchesTarget.partial"'
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-
       - name: Upload test installer
         uses: actions/upload-artifact@v7
         with:
@@ -104,19 +83,27 @@ jobs:
           retention-days: 1
 
   update:
-    name: Update / ${{ matrix.case }} / ${{ matrix.installer }}
+    name: Update / ${{ matrix.case }}
     needs: build
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { case: both-installs-update, installer: MekStation-99.0.0 }
-          - { case: failed-copy, installer: MekStation-99.0.0 }
-          - { case: failed-rename, installer: MekStation-99.0.0 }
-          - { case: failed-copy, installer: no-copy-check }
-          - { case: failed-rename, installer: no-rename-check }
+        case:
+          - single-user
+          - all-users
+          - silent
+          - custom-folder
+          - failed-rescue
+          - failed-copy
+          - failed-rename
+          - running-new-folder
+          - running-to-all-users
+          - new-database-exists
+          - both-installs
+          - both-installs-update
+          - no-old-matches
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -148,7 +135,7 @@ jobs:
         shell: bash
         env:
           OLD_INSTALLER: installers/MekStation-2.1.3-win-x64.exe
-          NEW_INSTALLER: installers/${{ matrix.installer }}-win-x64.exe
+          NEW_INSTALLER: installers/MekStation-${{ env.NEW_VERSION }}-win-x64.exe
           NEW_PORTABLE: installers/MekStation-${{ env.NEW_VERSION }}-portable.exe
         run: node scripts/desktop-update/run-case.ts "${{ matrix.case }}"
 
@@ -156,6 +143,6 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: update-test-logs-${{ matrix.case }}-${{ matrix.installer }}
+          name: update-test-logs-${{ matrix.case }}
           path: update-test-logs
           retention-days: 7

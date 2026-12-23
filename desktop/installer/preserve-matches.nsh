@@ -155,11 +155,14 @@
       Quit
     FunctionEnd
 
-    # Covers the installs this run removes: the all-users one only when
-    # installing for all users. The user's own goes last, so it gets the name
-    # the app reads.
+    # Covers the installs this run removes: the user's own, and the all-users
+    # one when installing for all users. electron-builder's section switches a
+    # silent run to that mode when an all-users install exists, which is after
+    # this section. The user's own goes last, so it gets the name the app reads.
     Section "-preserve matches"
-      ${if} $installMode == "all"
+      ${if} ${Silent}
+      ${andIf} $hasPerMachineInstallation == "1"
+      ${orIf} $installMode == "all"
         !insertmacro preserveMatchesOf HKLM
       ${endIf}
       !insertmacro preserveMatchesOf HKCU
