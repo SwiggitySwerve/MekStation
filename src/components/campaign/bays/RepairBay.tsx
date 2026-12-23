@@ -98,8 +98,8 @@ export function RepairTicketRow({
 
   return (
     <Card className="p-3" data-testid={`repair-ticket-${ticket.ticketId}`}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge className="bg-accent/20 text-accent">
             {repairKindDisplayLabel(ticket.kind)}
           </Badge>
@@ -115,7 +115,7 @@ export function RepairTicketRow({
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <span
             className="text-text-theme-secondary"
             data-testid={`repair-ticket-hours-${ticket.ticketId}`}
