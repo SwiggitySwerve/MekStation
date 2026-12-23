@@ -33,9 +33,14 @@ import {
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 import { buildCampaignAuthoritativeState } from './campaignAuthoritativeState';
 import { registerActiveCoopHost } from './coopHostRegistry';
+import {
+  hasCoopSessionEnded,
+  subscribeCoopSessionEnded,
+} from './coopSessionEnded';
 
 // =============================================================================
 // Runtime session
@@ -70,11 +75,7 @@ interface ICoopRuntimeRecord extends ICoopRuntimeSession {
 const runtimeByMatchId = new Map<string, ICoopRuntimeRecord>();
 const runtimeByCampaignId = new Map<string, ICoopRuntimeRecord>();
 
-export function getCoopMatchId(
-  session: Pick<ICoopSession, 'matchId' | 'hostMatchId'> | undefined,
-): string | undefined {
-  return session?.matchId ?? session?.hostMatchId;
-}
+export { getCoopMatchId };
 
 export function getCoopLocalPlayerId(
   session: Pick<ICoopSession, 'mode'>,
@@ -93,7 +94,7 @@ export async function openCoopRuntimeSession(
   options: IOpenCoopRuntimeOptions = {},
 ): Promise<ICoopRuntimeSession | null> {
   const matchId = options.matchId ?? campaign.coopSession?.matchId;
-  if (!matchId) return null;
+  if (!matchId || hasCoopSessionEnded(matchId)) return null;
 
   const existing = runtimeByMatchId.get(matchId);
   if (existing && existing.campaignId === campaign.id) {
@@ -121,13 +122,20 @@ export async function openCoopRuntimeSession(
     { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
   );
   const unregisterHost = registerActiveCoopHost(host);
+  // The host ending the session closes this browser's half of it too.
+  const stopListening = subscribeCoopSessionEnded(() => {
+    if (hasCoopSessionEnded(matchId)) closeCoopRuntimeSession(matchId);
+  });
   const record: ICoopRuntimeRecord = {
     campaignId: campaign.id,
     matchId,
     host,
     syncSession,
     arbiter,
-    unregisterHost,
+    unregisterHost: () => {
+      stopListening();
+      unregisterHost();
+    },
     resultWaiters: new Map(),
   };
   // Timeout auto-vetoes never go through decideGuestProposal, so the

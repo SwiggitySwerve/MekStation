@@ -870,6 +870,10 @@ export const ErrorCodeSchema = z.enum([
   // quarantined the session. Distinct from UNKNOWN_MATCH so a known
   // corrupt match is not described as missing.
   'MATCH_QUARANTINED',
+  // The host ended this co-op campaign session. Final for the session: a
+  // client leaves it instead of reconnecting. Distinct from UNKNOWN_MATCH
+  // so a player who was away learns what happened.
+  'CAMPAIGN_SESSION_ENDED',
 ]);
 export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
 

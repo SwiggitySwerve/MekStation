@@ -91,6 +91,7 @@ export interface ICampaignHostRegistryLike {
   getOrCreate?(
     matchId: string | undefined,
   ): Promise<ICampaignHostRegistryEntry | null>;
+  hasEnded?(matchId: string): Promise<boolean>;
   readonly applicationReceipts?: ICampaignApplicationReceiptPort | null;
 }
 
@@ -165,7 +166,10 @@ export interface IBindCampaignSyncConnectionDeps {
   matchId: string;
   verifiedPlayerId: string;
   registry?:
-    | Pick<CampaignHostRegistry, 'get' | 'getOrCreate' | 'applicationReceipts'>
+    | Pick<
+        CampaignHostRegistry,
+        'get' | 'getOrCreate' | 'hasEnded' | 'applicationReceipts'
+      >
     | ICampaignHostRegistryLike;
   logger?: Pick<Console, 'error' | 'warn' | 'log'>;
   /**
@@ -222,6 +226,15 @@ export type { ICampaignApplicationReceiptPort } from './campaignApplicationConne
 export interface IBoundCampaignSyncConnection {
   entry: ICampaignHostRegistryEntry;
 }
+
+const SESSION_ENDED = {
+  code: 'CAMPAIGN_SESSION_ENDED',
+  reason: 'host-ended-session',
+} as const;
+const UNKNOWN_CAMPAIGN_MATCH = {
+  code: 'UNKNOWN_MATCH',
+  reason: 'unknown-campaign-match',
+} as const;
 
 const socketsByMatch = new Map<string, Set<IWireCampaignSocket>>();
 const timeoutOutcomeArmed = new WeakSet<ICampaignHostRegistryEntry>();
@@ -286,11 +299,11 @@ export async function bindCampaignSyncConnection({
     ? await registry.getOrCreate(matchId)
     : registry.get(matchId);
   if (!entry) {
+    const ended = (await registry.hasEnded?.(matchId)) ?? false;
     closeWithTypedError({
       socket,
       matchId,
-      code: 'UNKNOWN_MATCH',
-      reason: 'unknown-campaign-match',
+      ...(ended ? SESSION_ENDED : UNKNOWN_CAMPAIGN_MATCH),
       cleanup: () => undefined,
     });
     return null;
@@ -337,6 +350,12 @@ export async function bindCampaignSyncConnection({
       : null;
   lifecycle.attach(socket, verifiedPlayerId);
   cleanupFns.add(() => lifecycle.detach(socket));
+  cleanupFns.add(entry.connect());
+  cleanupFns.add(
+    entry.subscribeEnded(() =>
+      closeWithTypedError({ socket, matchId, cleanup, ...SESSION_ENDED }),
+    ),
+  );
 
   socket.on('message', (data) => {
     void handleInbound({

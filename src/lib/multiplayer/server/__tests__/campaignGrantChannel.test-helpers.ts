@@ -193,6 +193,8 @@ export function registryForHost(
     hasReconciledBattle: () => false,
     recordReconciledBattle: () => undefined,
     clearReconciledBattle: () => undefined,
+    connect: () => () => undefined,
+    subscribeEnded: () => () => undefined,
     close: () => {
       host.close();
     },

@@ -30,6 +30,7 @@ export const INTENT_REFUSAL_REASONS = {
   STALE_BRANCH: EXPECTED_HEAD_RESYNC_ACTION,
   GM_ONLY: 'gm-role-required',
   MATCH_QUARANTINED: 'history-integrity-blocked',
+  CAMPAIGN_SESSION_ENDED: 'The host ended this session.',
 } as const satisfies Record<IErrorCode, string>;
 
 export type IntentRefusal = Extract<IServerMessage, { kind: 'Error' }>;
