@@ -129,7 +129,7 @@ function isCommandLike(value) {
 function isPathLikeEvidence(value) {
   const normalized = value.trim();
   const repoPrefixPattern =
-    /^(docs|src|scripts|e2e|openspec|desktop|server\.js|package\.json)(\/|\\|$)/;
+    /^(docs|src|packages|scripts|e2e|openspec|desktop|server\.js|package\.json)(\/|\\|$)/;
   return repoPrefixPattern.test(normalized);
 }
 

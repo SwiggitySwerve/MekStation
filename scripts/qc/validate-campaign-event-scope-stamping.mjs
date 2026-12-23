@@ -15,16 +15,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { locate, locateAll } from '../lib/package-roots.cjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const campaignSyncPath = path.join(
   repoRoot,
-  'src',
-  'types',
-  'campaign',
-  'CampaignSync.ts',
+  locate(repoRoot, 'src/types/campaign/CampaignSync.ts'),
 );
-const defaultScanRoot = path.join(repoRoot, 'src');
+const defaultScanRoots = locateAll(repoRoot, 'src').map((dir) =>
+  path.join(repoRoot, dir),
+);
 const fixtureSnippetPath = path.join(
   __dirname,
   '__fixtures__',
@@ -37,7 +38,7 @@ const fixtureSnippetPath = path.join(
  * skip the self-check or scan the wrong tree.
  */
 function parseArgs(argv) {
-  const options = { scanRoot: defaultScanRoot, skipSelfCheck: false };
+  const options = { scanRoots: defaultScanRoots, skipSelfCheck: false };
   for (const token of argv) {
     if (token === '--skip-self-check') {
       options.skipSelfCheck = true;
@@ -45,7 +46,7 @@ function parseArgs(argv) {
     }
     const match = /^--scan-root=(.+)$/.exec(token);
     if (match) {
-      options.scanRoot = path.resolve(match[1]);
+      options.scanRoots = [path.resolve(match[1])];
       continue;
     }
     fail(`unknown argument: ${token}`);
@@ -255,16 +256,17 @@ function scanFile(filePath, types) {
   return sites;
 }
 
-/** Scan a directory tree; test/fixture files are skipped only under src. */
-function scanTree(root, types, skipTests) {
-  const files = listSourceFiles(root);
+/** Scan directory trees; test/fixture files are skipped only in product source. */
+function scanTrees(roots, types, skipTests) {
   const scanned = [];
   const sites = [];
-  for (const file of files) {
-    const relative = path.relative(root, file);
-    if (skipTests && isExcludedSource(relative)) continue;
-    scanned.push(file);
-    sites.push(...scanFile(file, types));
+  for (const root of roots) {
+    for (const file of listSourceFiles(root)) {
+      const relative = path.relative(root, file);
+      if (skipTests && isExcludedSource(relative)) continue;
+      scanned.push(file);
+      sites.push(...scanFile(file, types));
+    }
   }
   return { scannedFiles: scanned, sites };
 }
@@ -306,7 +308,7 @@ function runSelfCheck(types) {
   const tempFile = path.join(tempDir, 'unstamped-event.ts');
   try {
     fs.writeFileSync(tempFile, snippet);
-    const result = scanTree(tempDir, types, false);
+    const result = scanTrees([tempDir], types, false);
     reportScan('self-check fixture', types, result);
     const unstamped = result.sites.filter((site) => !site.stamped);
     const stamped = result.sites.filter((site) => site.stamped);
@@ -351,12 +353,13 @@ function main() {
   if (!options.skipSelfCheck) {
     runSelfCheck(types);
   }
-  if (!fs.existsSync(options.scanRoot)) {
-    fail(`scan root does not exist: ${options.scanRoot}`);
+  for (const root of options.scanRoots) {
+    if (!fs.existsSync(root)) fail(`scan root does not exist: ${root}`);
   }
-  const skipTests =
-    path.resolve(options.scanRoot) === path.resolve(defaultScanRoot);
-  const result = scanTree(options.scanRoot, types, skipTests);
+  const skipTests = options.scanRoots.every((root) =>
+    defaultScanRoots.includes(root),
+  );
+  const result = scanTrees(options.scanRoots, types, skipTests);
   const unstamped = reportScan('scan', types, result);
   if (result.sites.length === 0) {
     fail('scanned zero construction sites; the scan pattern broke');

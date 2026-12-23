@@ -142,7 +142,7 @@ function toRepoRelative(filePath) {
 }
 
 function pathLike(value) {
-  return /^(docs|src|scripts|e2e|openspec|desktop|package\.json)(\/|\\|$)/.test(
+  return /^(docs|src|packages|scripts|e2e|openspec|desktop|package\.json)(\/|\\|$)/.test(
     value,
   );
 }

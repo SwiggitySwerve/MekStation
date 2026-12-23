@@ -12,6 +12,7 @@ import type * as ts from 'typescript';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { inEveryRoot, locate, srcPath } from '../lib/package-roots.cjs';
 import { auditBattleFacadeSurface } from './battle-facade-surface';
 import {
   GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
@@ -24,6 +25,17 @@ import {
   parseSource,
   stripParsedComments,
 } from './source-scanner';
+
+/**
+ * Rules name product files and folders by their `src/` path. `scopeFiles` finds
+ * them in every package root, and comparisons go through `srcPath`; violations
+ * name the file where it is.
+ */
+function scopeFiles(root: string, scope: readonly string[]): Set<string> {
+  return new Set(
+    scope.flatMap(inEveryRoot).flatMap((s) => listCodeFiles(root, s)),
+  );
+}
 
 interface IOwnershipRule {
   readonly id: string;
@@ -334,7 +346,7 @@ export const BATTLE_FACADE_RULE = {
   forbiddenTypeNames: ['IAdaptedUnit'],
 } as const;
 
-/** Repo path of a `@/` or relative import, or null for a package import. */
+/** The `src/` path of a `@/` or relative import, or null for a package import. */
 export function resolveImportTarget(
   importer: string,
   specifier: string,
@@ -343,8 +355,10 @@ export function resolveImportTarget(
     return path.posix.normalize(`src/${specifier.slice(2)}`);
   }
   if (specifier.startsWith('.')) {
-    return path.posix.normalize(
-      path.posix.join(path.posix.dirname(importer), specifier),
+    return srcPath(
+      path.posix.normalize(
+        path.posix.join(path.posix.dirname(importer), specifier),
+      ),
     );
   }
   return null;
@@ -352,11 +366,11 @@ export function resolveImportTarget(
 
 /** See IImportBoundaryRule for what a root matches. */
 export function matchesRoot(target: string, root: string): boolean {
-  const glob = root
+  const glob = srcPath(root)
     .replace(/\/$/, '')
     .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
     .replace(/\*/g, '[^/]*');
-  return new RegExp(`^${glob}(\\.[cm]?[jt]sx?)?(/.*)?$`).test(target);
+  return new RegExp(`^${glob}(\\.[cm]?[jt]sx?)?(/.*)?$`).test(srcPath(target));
 }
 
 export function auditDomainOwnership({
@@ -387,10 +401,10 @@ export function auditDomainOwnership({
     return entry;
   };
   for (const rule of RULES) {
-    const allow = new Set(rule.allow);
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const allow = new Set(rule.allow.map(srcPath));
+    const files = scopeFiles(root, rule.scope);
     for (const rel of files) {
-      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
       // Skip the parse when neither pre-test hits. (A `{` or `}` inside a
       // comment can still split a file-pattern match.)
       const raw = text(rel);
@@ -419,12 +433,12 @@ export function auditDomainOwnership({
     }
   }
   for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
-    const allow = new Set(rule.allow);
+    const allow = new Set(rule.allow.map(srcPath));
     const symbols = new Set(rule.symbols);
     const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = scopeFiles(root, rule.scope);
     for (const rel of files) {
-      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
       if (!quickPattern.test(text(rel))) continue;
       for (const { name, line } of declaredSymbolNames(read(rel).sf)) {
         if (symbols.has(name)) {
@@ -443,7 +457,7 @@ export function auditDomainOwnership({
     for (const group of rule.exceptions) {
       for (const [file, targets] of Object.entries(group.imports)) {
         for (const target of targets) {
-          unmatched.set(`${file} -> ${target}`, {
+          unmatched.set(`${srcPath(file)} -> ${srcPath(target)}`, {
             file,
             request: group.request,
           });
@@ -451,7 +465,7 @@ export function auditDomainOwnership({
       }
     }
     const excepted = new Set(unmatched.keys());
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = scopeFiles(root, rule.scope);
     for (const rel of files) {
       if (isTestFile(rel)) continue;
       for (const { specifier, line } of importSpecifiers(read(rel).sf)) {
@@ -459,7 +473,7 @@ export function auditDomainOwnership({
         if (!target || !rule.forbidden.some((r) => matchesRoot(target, r))) {
           continue;
         }
-        const key = `${rel} -> ${target}`;
+        const key = `${srcPath(rel)} -> ${target}`;
         if (excepted.has(key)) {
           unmatched.delete(key);
           continue;
@@ -473,7 +487,7 @@ export function auditDomainOwnership({
       }
     }
     for (const [key, { file, request }] of unmatched) {
-      const reason = fs.existsSync(path.join(root, file))
+      const reason = fs.existsSync(path.join(root, locate(root, file)))
         ? `${file} no longer imports ${key.split(' -> ')[1]}`
         : `${file} does not exist`;
       violations.push({
@@ -484,7 +498,7 @@ export function auditDomainOwnership({
       });
     }
   }
-  const facadeFiles = listCodeFiles(root, BATTLE_FACADE_RULE.scope).filter(
+  const facadeFiles = [...scopeFiles(root, [BATTLE_FACADE_RULE.scope])].filter(
     (rel) => !isTestFile(rel),
   );
   if (facadeFiles.length > 0) {
