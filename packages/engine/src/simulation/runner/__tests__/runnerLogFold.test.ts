@@ -92,6 +92,11 @@ const BATTLES = [
     seed: 1,
     units: [`${MEKS}/3-succession-wars/advanced/Atlas AS7-K`, ATLAS],
   },
+  {
+    name: 'a fall that puts a critical on a rear torso: Atlas against Atlas',
+    seed: 4,
+    units: [ATLAS, ATLAS],
+  },
 ] as const;
 
 const FIELDS = [
