@@ -179,7 +179,9 @@ export function loadSwarmConfig(
     runs: overrides.runs ?? parsed.runs,
     seed: overrides.seed ?? parsed.seed,
     mapRadius: overrides.mapRadius ?? parsed.mapRadius,
-    terrainBiome: overrides.terrainBiome ?? parsed.terrainBiome,
+    terrainBiome:
+      (overrides.terrainBiome as SwarmConfig['terrainBiome']) ??
+      parsed.terrainBiome,
     output: overrides.output ?? parsed.output,
     sideA: {
       ...parsed.sideA,
