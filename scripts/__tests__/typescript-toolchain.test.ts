@@ -100,20 +100,12 @@ describe('TypeScript compiler gates', () => {
     expect(read('.husky/pre-commit')).toMatch(
       /^\s*yes\) npm run typecheck \|\| exit \$\? ;;\r?$/m,
     );
-    const roadmap = read('scripts/qc/roadmap-main-proof.mjs');
-    expect(roadmap).toContain(
-      "argv: ['node', 'node_modules/typescript7/bin/tsc', '--noEmit']",
-    );
     const metrics = read('scripts/metrics/validate-refactoring-metrics.js');
     expect(metrics).toContain("execSync('npm run typecheck'");
     for (const gate of [
       pkg.scripts.typecheck,
       ...Object.values(pkg['lint-staged']).flat(),
       typeCheck?.[1] ?? '',
-      ...Array.from(
-        roadmap.matchAll(/argv:\s*(\[[^\]]+\])/g),
-        (match) => match[1],
-      ),
       metrics,
     ]) {
       expect(gate).not.toMatch(

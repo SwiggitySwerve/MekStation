@@ -28,14 +28,14 @@ const NAMED_GATES = Object.freeze({
 const absent = (ids, gateTag, holder, source) =>
   ids.map((id) => Object.freeze({ id, gateTag, holder, source }));
 
-// Catalogue ids with no authored row, each named with the ledger holder of
-// its tasks.md row (units.json on the baseline ae7b6fc80).
+// Catalogue ids with no authored row, each named with the open change and the
+// tasks.md row that would add it.
 const GATED_ABSENT = Object.freeze([
   ...absent(
     ['E2E-33', 'E2E-35', 'E2E-36', 'E2E-37', 'E2E-38', 'E2E-39', 'E2E-45'],
     '@until-U54',
-    'U54',
-    'tasks.md 21.3; units.json U54 holds harden-gm-two-player-campaign-sessions#21.3@559',
+    'harden-gm-two-player-campaign-sessions',
+    'tasks.md 21.3',
   ),
   ...absent(
     [
@@ -56,14 +56,14 @@ const GATED_ABSENT = Object.freeze([
       'E2E-60',
     ],
     '@until-DF-branch-and-time-cascade',
-    'DF-branch-and-time-cascade (R6.B7)',
-    'tasks.md 22.1; units.json DF-branch-and-time-cascade holds harden-gm-two-player-campaign-sessions#22.1@574',
+    'harden-gm-two-player-campaign-sessions',
+    'tasks.md 22.1',
   ),
   ...absent(
     ['E2E-64', 'E2E-65', 'E2E-67', 'E2E-68', 'E2E-69'],
     '@until-U52',
-    'U52',
-    'tasks.md 22.2; units.json U52 holds harden-gm-two-player-campaign-sessions#22.2@575',
+    'harden-gm-two-player-campaign-sessions',
+    'tasks.md 22.2',
   ),
 ]);
 

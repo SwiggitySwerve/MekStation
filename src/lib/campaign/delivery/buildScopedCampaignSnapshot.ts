@@ -28,7 +28,6 @@
  * cut below the head never carries a commit made after the grant's next
  * delivered item; the tail's reader applies the page's rules after it.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 

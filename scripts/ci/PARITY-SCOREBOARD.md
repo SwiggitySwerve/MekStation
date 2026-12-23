@@ -15,6 +15,7 @@ runner temp, outside that checkout.
 `run-provenance.json` records the Node version. The conversion is TypeScript of
 the target checkout. A target from before the TypeScript converters needs the
 Python setup of its time: dispatch the workflow from that ref instead of from main.
+GitHub dispatches only from a branch or tag, so create a branch at a bare commit first.
 
 `config/reference/parity-scoreboard.json` owns the input checksums. Preparation
 verifies the compressed reference, decompressed reference and unchanged sidecar.

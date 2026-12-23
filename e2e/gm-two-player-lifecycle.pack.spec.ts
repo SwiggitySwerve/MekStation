@@ -72,9 +72,6 @@
  * so it never settles (client.ts:349-352, :394, :1377-1380). This row reloads
  * once after launch because `pendingIntents` is per-client (client.ts:607).
  *
- * Full evidence, levers and mutants:
- * openspec/planning/2026-09-12-roadmap-completion/evidence/u1c-local-20260916.json
- *
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-75)
  * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @lifecycle-pack @E2E-75

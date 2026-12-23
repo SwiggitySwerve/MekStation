@@ -28,7 +28,10 @@ import type { LegacySourceAttributionCode } from './ReplayLegacySourceAdapters';
 import type { ReplayQuarantineReason } from './ReplayQuarantineRegistry';
 
 import { REPLAY_BASELINE_CANONICAL_EVENT_TYPES } from './ReplayBaselineDomainRegistry';
-import { digestReplayCheckpointState } from './ReplayCheckpointCompatibility';
+import {
+  digestCanonicalText,
+  digestReplayCheckpointState,
+} from './ReplayCheckpointCompatibility';
 import {
   acceptAttributedReplayEvent,
   replayRegistryForOpening,
@@ -36,7 +39,7 @@ import {
 } from './ReplayEventAcceptance';
 import {
   LegacySourceAttributionError,
-  bindLegacyObjectEvent,
+  bindLegacyJsonImage,
 } from './ReplayLegacySourceAdapters';
 import {
   ReplayProjector,
@@ -139,6 +142,8 @@ export function buildReplaySurfaceReport(options: {
   readonly formatVersion: number;
   readonly streamId: string;
   readonly events: readonly IGameEvent[];
+  /** Each event's canonical JSON text, as its source adapter bound it. */
+  readonly canonicalEvents: readonly string[];
   readonly census: IReplayLibraryCensusState;
 }): IReplaySurfaceReport {
   const opening = options.events.find(
@@ -167,7 +172,7 @@ export function buildReplaySurfaceReport(options: {
     schemaPipelineFingerprint: registry.fingerprintPipeline(historicalVersions),
     projectorId: REPLAY_LIBRARY_CENSUS_PROJECTOR.projectorId,
     projectorVersion: REPLAY_LIBRARY_CENSUS_PROJECTOR.projectorVersion,
-    stateDigest: digestReplayCheckpointState(options.events),
+    stateDigest: digestCanonicalText(`[${options.canonicalEvents.join(',')}]`),
     audienceSafeDigest: digestReplayCheckpointState(options.census),
   });
 }
@@ -186,6 +191,7 @@ export function gateReplaySurfaceHistory(
   },
 ): ReplaySurfaceGateResult {
   const accepted: IGameEvent[] = [];
+  const canonicalEvents: string[] = [];
   const blocked: IReplaySurfaceBlockedEvent[] = [];
   let census = REPLAY_LIBRARY_CENSUS_PROJECTOR.initialState();
 
@@ -219,7 +225,7 @@ export function gateReplaySurfaceHistory(
           `Stored record has no JSON image: ${String(error)}`,
         );
       }
-      const attributed = bindLegacyObjectEvent(
+      const attributed = bindLegacyJsonImage(
         options.formatId,
         options.formatVersion,
         jsonImage,
@@ -232,6 +238,7 @@ export function gateReplaySurfaceHistory(
       );
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       accepted.push(envelope);
+      canonicalEvents.push(attributed.canonicalText);
     } catch (error) {
       if (error instanceof ReplayFidelityVersionError) {
         blocked.push(
@@ -297,6 +304,7 @@ export function gateReplaySurfaceHistory(
       formatVersion: options.formatVersion,
       streamId: options.streamId,
       events: accepted,
+      canonicalEvents,
       census,
     }),
   });

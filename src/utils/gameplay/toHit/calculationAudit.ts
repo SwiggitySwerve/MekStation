@@ -19,7 +19,7 @@
  *   `megamek/src/megamek/common/actions/compute/ComputeTerrainMods.java:154-155,283-291`
  *   (upstream pilot wounds and partial-cover/hull-down behavior; MekStation v1
  *   defaults retain BattleMech +1/wound and hull-down +2 replacing +1 partial
- *   cover per `docs/audits/2026-12-12-mekstation-direction.md:312-314`).
+ *   cover per `docs/CAMPAIGN-HOUSE-RULES.md:22,26`).
  *
  * @spec openspec/changes/harden-unit-and-combat-rules/specs/to-hit-resolution/spec.md
  */

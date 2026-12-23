@@ -18,7 +18,6 @@
  * join takes them from the replica's latest committed-rules fact, which the
  * live session records for every page, quiet ones included.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/tasks.md (3.5)
  * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 

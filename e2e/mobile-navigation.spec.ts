@@ -476,8 +476,7 @@ test.describe('Navigation Flows', () => {
 
     // Navigate to Compendium. (/units is deliberately NOT a hop here:
     // its client bundle currently crashes at module eval — better-sqlite3
-    // pulled client-side — so the menu can never be re-opened FROM /units.
-    // Tracked as T2-F2 in docs/audits/2026-06-09-remediation-tracker.md.)
+    // pulled client-side — so the menu can never be re-opened FROM /units.)
     await navigateVia('/compendium');
     await expect(page).toHaveURL('/compendium');
 

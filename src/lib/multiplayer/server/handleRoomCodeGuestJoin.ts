@@ -8,7 +8,6 @@
  * the client's CampaignSnapshot / CampaignEvent kinds so the existing
  * intent, veto, and arbitration frames stay on the same socket.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/tasks.md (3.5)
  * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 

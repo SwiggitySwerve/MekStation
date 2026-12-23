@@ -4,7 +4,7 @@
  * Every table is included, so tables this build does not know survive the
  * comparison. Row hashes are sorted, so physical order never matters.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
