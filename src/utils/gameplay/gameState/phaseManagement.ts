@@ -7,7 +7,10 @@ import {
   IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
-import { resetPerTurnMovementState } from '@/utils/gameplay/movement/perTurnMovementState';
+import {
+  clearPendingMovementCosts,
+  perTurnMovementFields,
+} from '@/utils/gameplay/movement/perTurnMovementState';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
@@ -19,26 +22,26 @@ export function applyPhaseChanged(
   const startsNextTurn =
     payload.toPhase === GamePhase.Initiative && event.turn > state.turn;
   const phaseState = startsNextTurn ? applyTurnStarted(state, event) : state;
+  const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const unitId of Object.keys(units)) {
-    units[unitId] = {
-      ...units[unitId],
-      lockState: LockState.Pending,
-      pendingAction: undefined,
-      damageThisPhase: 0,
-    };
-  }
-
-  if (payload.toPhase === GamePhase.Movement) {
-    for (const unitId of Object.keys(units)) {
-      units[unitId] = {
-        ...resetPerTurnMovementState(units[unitId], {
-          advanceBoosterCounters: false,
-        }),
-        isSpotting: false,
-        spotTargetId: undefined,
-      };
-    }
+    const unit = units[unitId];
+    units[unitId] = entersMovement
+      ? clearPendingMovementCosts({
+          ...unit,
+          lockState: LockState.Pending,
+          pendingAction: undefined,
+          damageThisPhase: 0,
+          ...perTurnMovementFields(unit, { advanceBoosterCounters: false }),
+          isSpotting: false,
+          spotTargetId: undefined,
+        })
+      : {
+          ...unit,
+          lockState: LockState.Pending,
+          pendingAction: undefined,
+          damageThisPhase: 0,
+        };
   }
 
   return {

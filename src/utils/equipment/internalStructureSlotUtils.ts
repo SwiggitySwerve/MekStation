@@ -11,7 +11,7 @@ import {
 } from '@/types/construction/InternalStructureType';
 import { EquipmentCategory } from '@/types/equipment';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
 import { INTERNAL_STRUCTURE_EQUIPMENT_ID } from './equipmentConstants';
@@ -30,7 +30,7 @@ export function createInternalStructureEquipmentList(
   for (let i = 0; i < slotCount; i++) {
     result.push(
       createConfigurationMountedEquipment({
-        instanceId: generateUnitId(),
+        instanceId: generateUUID(),
         equipmentId: `${INTERNAL_STRUCTURE_EQUIPMENT_ID}-${structureType}`,
         name: structureDef.name,
         category: EquipmentCategory.STRUCTURAL,

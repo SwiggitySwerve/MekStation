@@ -10,7 +10,6 @@
  * store across process death. An in-memory uuid would change on
  * restart and break replica grants that pin `sourceInstanceId`.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D2)
  * @spec openspec/specs/campaign-authority/spec.md
  */
 

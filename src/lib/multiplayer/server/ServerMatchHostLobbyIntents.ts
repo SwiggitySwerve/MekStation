@@ -422,8 +422,7 @@ function lobbySideAssignments(seats: readonly IMatchSeat[]): ISideAssignment[] {
 function logAiSeats(matchId: string, seats: readonly IMatchSeat[]): void {
   for (const seat of seats) {
     if (seat.kind === 'ai') {
-      // eslint-disable-next-line no-console
-      console.info(
+      logger.info(
         `[ServerMatchHost ${matchId}] AI seat would run BotPlayer here (slotId=${seat.slotId}, profile=${seat.aiProfile ?? 'basic'})`,
       );
     }

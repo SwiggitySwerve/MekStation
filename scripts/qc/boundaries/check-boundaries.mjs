@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The package boundary gate (step 4 of
- * openspec/council-decisions/2026-12-22-repository-split.md).
+ * docs/repository-split/2026-12-22-repository-split.md).
  *
  * packages.json maps folders and files to engine, play, server and web (the
  * longest matching path wins), says what each may import, and lists the

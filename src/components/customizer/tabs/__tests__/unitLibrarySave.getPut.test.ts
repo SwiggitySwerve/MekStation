@@ -218,8 +218,7 @@ describe('the saved detail page agrees with the compendium page', () => {
 });
 
 describe('an unedited save keeps installed movement equipment', () => {
-  // Phase 0 audit (docs/audits/2026-12-12-mekstation-direction.md, Unedited
-  // save): the Locust lists Triple Strength Myomer in critical slots only, and
+  // The Locust lists Triple Strength Myomer in critical slots only, and
   // a save lost all six cells. The Commando has no enhancement.
   const LOCUST = '3-succession-wars/advanced/Locust LCT-1L';
   const COMMANDO = '1-age-of-war/standard/Commando COM-2D';

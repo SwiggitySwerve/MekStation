@@ -2,6 +2,7 @@ import type { ITerrainFeature } from '@/types/gameplay';
 
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
+import { logger } from '@/utils/logger';
 import {
   TerrainVisualKey,
   symbolIdFor,
@@ -123,8 +124,7 @@ export function flatFillFor(
 function warnMissingKey(key: string): void {
   if (warnedMissingKeys.has(key)) return;
   warnedMissingKeys.add(key);
-  // eslint-disable-next-line no-console
-  console.warn(
+  logger.warn(
     `[TerrainArtLayer] visual key "${key}" has no rendered symbol; falling back to flat color`,
   );
 }

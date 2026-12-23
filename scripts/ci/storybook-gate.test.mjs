@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { readWorkflow } from './budget-workflow.mjs';
-import { CLOSURE_GATES, decide, importClosure } from './ci-changes.mjs';
+import { CLOSURE_GATES, decide } from './ci-changes.mjs';
+import { importClosure } from './import-closure.cjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 

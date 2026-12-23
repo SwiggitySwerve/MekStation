@@ -6,7 +6,6 @@
  * fan-out is a wakeup after durable append; the host event is never
  * forwarded. An out-of-scope wakeup sends nothing. Time is injected.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D5, D7)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 

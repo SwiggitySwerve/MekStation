@@ -30,6 +30,7 @@ import {
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { buildGameSessionFromLobbyState } from '@/utils/gameplay/gameSession';
+import { logger } from '@/utils/logger';
 
 type Toast = (options: {
   readonly message: string;
@@ -340,8 +341,7 @@ async function buildSeededLobbySession(
   try {
     return await buildSeededGameSessionFromLobbyState(lobbyState, matchId);
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.warn(
+    logger.warn(
       '[lobby] combat-seed derivation failed; launching unseeded',
       error,
     );

@@ -6,7 +6,7 @@ import {
   isValidTabId,
 } from '@/hooks/useCustomizerRouter';
 import { RulesLevel, ALL_RULES_LEVELS } from '@/types/enums/RulesLevel';
-import { isValidUnitId } from '@/utils/uuid';
+import { isValidUUID } from '@/utils/uuid';
 
 export const CAMPAIGN_CUSTOMIZER_MODE = 'campaign-refit' as const;
 
@@ -93,7 +93,7 @@ export function parseCampaignCustomizerRouteState(
     refitConstraints:
       firstQueryValue(query.refitConstraints) ?? 'campaign-owned-refit',
     editorUnitId:
-      editorUnitId && isValidUnitId(editorUnitId) ? editorUnitId : undefined,
+      editorUnitId && isValidUUID(editorUnitId) ? editorUnitId : undefined,
   };
 }
 

@@ -1,7 +1,7 @@
 # FrankenMek structure import
 
 `MTFParser.components.ts` owns structure extraction for the API importer;
-`mtf_parser_builders.py` is its Python converter counterpart. Both delegate
+`scripts/unit-conversion/families/battlemech/unit.ts` is the catalog converter's. Both delegate
 structure identities to their existing mapping owners.
 
 Pinned MegaMek `48fcb2f64`, `MtfFile.java:669-720`, separates each donor's

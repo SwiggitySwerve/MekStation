@@ -6,7 +6,7 @@
  * uninterrupted play does with the same server-supplied dice callback. No
  * private roll comes from the public `config.seed`, and every restart hands
  * the host a session the event-log owner produced.
- * @spec openspec/planning/CAMPAIGN-HOUSE-RULES.md
+ * @spec docs/CAMPAIGN-HOUSE-RULES.md
  * @spec openspec/specs/game-session-management/spec.md
  */
 

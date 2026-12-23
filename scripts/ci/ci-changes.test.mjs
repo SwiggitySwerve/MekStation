@@ -13,11 +13,11 @@ import {
   dataSpecsForDiff,
   detect,
   flowSpecsForDiff,
-  importClosure,
   opensE2eCheckout,
   packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
+import { importClosure } from './import-closure.cjs';
 import { modelTestFiles, selectModelFiles } from './miniature-model-tests.mjs';
 
 const root = path.resolve(
@@ -359,7 +359,7 @@ test('each packaging input turns the packaging gate on', () => {
     'config/mm-data-assets.json',
     'scripts/ci/budget-artifacts.mjs',
     'scripts/ci/budget-census.mjs',
-    'scripts/ci/zip.mjs',
+    'scripts/ci/zip.cjs',
     '.github/actions/setup-node-and-install/action.yml',
     '.github/workflows/pr-checks.yml',
   ]) {
@@ -493,47 +493,6 @@ test('catalog and converter changes run the corpus suites', () => {
     decide(root, ['src/not-imported-by-any-check.ts']).gates.corpus,
     false,
   );
-});
-
-test('roadmap tooling and planning ledger changes run the roadmap suites, not unrelated openspec/src changes', () => {
-  assert.equal(
-    decide(root, ['openspec/planning/2026-09-12-roadmap-completion/units.json'])
-      .gates.roadmap,
-    true,
-  );
-  assert.equal(
-    decide(root, ['scripts/qc/roadmap-loop-proof.mjs']).gates.roadmap,
-    true,
-  );
-  assert.equal(
-    decide(root, ['scripts/qc/review-identity/contract.mjs']).gates.roadmap,
-    true,
-  );
-  assert.equal(
-    decide(root, ['scripts/qc/preserve-run-logs.mjs']).gates.roadmap,
-    true,
-  );
-  assert.equal(
-    decide(root, ['scripts/qc/gm-two-player-campaign-core.cjs']).gates.roadmap,
-    true,
-  );
-  assert.equal(
-    decide(root, ['scripts/qc/validate-qc-registry.mjs']).gates.roadmap,
-    true,
-  );
-  assert.equal(decide(root, ['openspec/specs/x/spec.md']).gates.roadmap, false);
-  assert.equal(
-    decide(root, [
-      'openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md',
-    ]).gates.roadmap,
-    false,
-  );
-  assert.equal(
-    decide(root, ['scripts/qc/audit-combat-determinism.mjs']).gates.roadmap,
-    false,
-  );
-  assert.equal(decide(root, ['src/utils/uuid.ts']).gates.roadmap, false);
-  assert.equal(decide(root, ['docs/readme.md']).gates.roadmap, false);
 });
 
 test('the miniature model tests run for the pack manifests, the pin, the builders and their own imports', () => {

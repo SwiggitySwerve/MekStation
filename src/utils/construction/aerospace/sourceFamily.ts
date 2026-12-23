@@ -85,6 +85,16 @@ const DRIVE_CORE_PRIMITIVE = 4; // Jumpship.java:93
 const COCKPIT_PRIMITIVE = 3; // Aero.java:109
 const T_ARMOR_PRIMITIVE_AERO = 40; // EquipmentType.java:125
 
+/** The K-F jump range without a `jump_range` block (Jumpship.java:118). */
+export const DEFAULT_JUMP_RANGE = 30;
+
+/** Whether a vessel without a `sail` block has one (Jumpship.java:116; SpaceStation.java:71). */
+export function hasSailByDefault(
+  family: AerospaceCapitalChassisFamily,
+): boolean {
+  return family !== 'spaceStation';
+}
+
 /**
  * Resolve K-F drive core type per pinned MegaMek constructors and BLK loaders.
  * MegaMek 48fcb2f64: Jumpship.java:117 (default 0); Warship.java:74 (default 1);

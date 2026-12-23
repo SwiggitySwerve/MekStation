@@ -40,7 +40,7 @@ import {
   type IProtoMechBVBreakdown,
 } from '@/utils/construction/protomech/protoMechBV';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
-import { generateUnitId as generateUUID } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 

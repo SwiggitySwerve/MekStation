@@ -6,7 +6,7 @@ reference or comparator result as an input. A generated proposal requires Root's
 explicit approval before the live trust proof; generation does not approve it.
 
 ```text
-python -B scripts/megameklab-conversion/reference_policy.py --runtime-root <retained-runtime-reference> --config-receipt <accepted-verifier-config.json> --out config/reference-policy --node <node22>
+npm run units:reference-policy -- --runtime-root <retained-runtime-reference> --config-receipt <accepted-verifier-config.json> --out config/reference-policy --node <node22>
 ```
 
 Run through the existing serial heavy queue. The generator invokes the

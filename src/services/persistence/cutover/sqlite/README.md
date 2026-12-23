@@ -1,6 +1,6 @@
 # Offline SQLite copy and restore
 
-This folder copies, stages and restores MekStation SQLite files for the Phase 5 rehearsal and cutover ([roadmap](../../../../../openspec/planning/ACTIVE-CHANGES-ROADMAP.md#5--convert-and-switch-once), [records to reconcile](../../../../../docs/audits/2026-12-12-mekstation-direction.md#records-to-reconcile-before-cutover)). It moves bytes and proves them. Domain conversion belongs to the staging coordinator.
+This folder copies, stages and restores MekStation SQLite files for the Phase 5 rehearsal and cutover ([roadmap](../RULES.md#5--convert-and-switch-once), [records to reconcile](../RULES.md#records-to-reconcile-before-cutover)). It moves bytes and proves them. Domain conversion belongs to the staging coordinator.
 
 ## API
 

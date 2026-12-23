@@ -36,7 +36,7 @@ import {
   syncBattleArmorUmuMP,
 } from '@/utils/construction/battlearmor/propulsionSync';
 import { toPersonnelBattleArmorWeightClass } from '@/utils/construction/battlearmor/weightClass';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import {
   BattleArmorStore,
@@ -121,7 +121,7 @@ function createBattleArmorMovementActions(set: BattleArmorStoreSet) {
     setMotionType: (motionType: BattleArmorStore['motionType']) =>
       set((state) =>
         modifiedPatch(
-          syncBattleArmorMotionType(motionType, state, generateUnitId),
+          syncBattleArmorMotionType(motionType, state, generateUUID),
         ),
       ),
     setGroundMP: (groundMP: number) =>
@@ -129,7 +129,7 @@ function createBattleArmorMovementActions(set: BattleArmorStoreSet) {
     setJumpMP: (jumpMP: number) => {
       if (Number.isFinite(jumpMP))
         set((state) =>
-          modifiedPatch(syncBattleArmorJumpMP(jumpMP, state, generateUnitId)),
+          modifiedPatch(syncBattleArmorJumpMP(jumpMP, state, generateUUID)),
         );
     },
     setMechanicalJumpBoosters: (hasMechanicalJumpBoosters: boolean) =>
@@ -138,14 +138,14 @@ function createBattleArmorMovementActions(set: BattleArmorStoreSet) {
           syncBattleArmorMechanicalJumpBoosters(
             hasMechanicalJumpBoosters,
             state,
-            generateUnitId,
+            generateUUID,
           ),
         ),
       ),
     setUmuMP: (umuMP: number) => {
       if (Number.isFinite(umuMP))
         set((state) =>
-          modifiedPatch(syncBattleArmorUmuMP(umuMP, state, generateUnitId)),
+          modifiedPatch(syncBattleArmorUmuMP(umuMP, state, generateUUID)),
         );
     },
   };
@@ -255,7 +255,7 @@ export function createBattleArmorEquipmentActions(
 > {
   return {
     addEquipment: (item: IEquipmentItem, location?) => {
-      const instanceId = generateUnitId();
+      const instanceId = generateUUID();
       const mounted = createBattleArmorMountedEquipment(
         item,
         instanceId,

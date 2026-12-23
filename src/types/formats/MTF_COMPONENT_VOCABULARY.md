@@ -3,14 +3,14 @@
 `mtf-component-vocabulary.json` owns the exact source strings an MTF file uses
 for four mech components, and the serialized identity each one resolves to (armor, below, is a fifth section with its own shape):
 
-| Table                 | MTF line                | Identities                                                                                               |
-| --------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `gyro`                | `gyro:`                 | `STANDARD`, `XL`, `COMPACT`, `HEAVY_DUTY`, `NONE`, `SUPERHEAVY`                                          |
-| `cockpit`             | `cockpit:`              | the `CockpitType` values the committed catalog uses, plus the industrial identities Python already emits |
-| `heatSink`            | `heat sinks:<n> <type>` | `SINGLE`, `DOUBLE`, `DOUBLE_CLAN`, `LASER`, `COMPACT`                                                    |
-| `rulesLevel`          | `rules level:`          | one-based levels 1-5                                                                                     |
-| `criticalSlotMarkers` | native critical cells   | Exact armor/structure marker spellings, material, own tech and per-spelling pinned citation              |
-| `unlocatedEquipment`  | `nocrit:<name>:None`    | Standard Smart Robotic Control System, keyed by its serialized equipment ID                              |
+| Table                 | MTF line                | Identities                                                                                              |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `gyro`                | `gyro:`                 | `STANDARD`, `XL`, `COMPACT`, `HEAVY_DUTY`, `NONE`, `SUPERHEAVY`                                         |
+| `cockpit`             | `cockpit:`              | the `CockpitType` values the committed catalog uses, plus the industrial identities the converter emits |
+| `heatSink`            | `heat sinks:<n> <type>` | `SINGLE`, `DOUBLE`, `DOUBLE_CLAN`, `LASER`, `COMPACT`                                                   |
+| `rulesLevel`          | `rules level:`          | one-based levels 1-5                                                                                    |
+| `criticalSlotMarkers` | native critical cells   | Exact armor/structure marker spellings, material, own tech and per-spelling pinned citation             |
+| `unlocatedEquipment`  | `nocrit:<name>:None`    | Standard Smart Robotic Control System, keyed by its serialized equipment ID                             |
 
 The authority is MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 
@@ -34,11 +34,10 @@ The authority is MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 
 Both consumers read this one file:
 
-- `scripts/megameklab-conversion/enum_mapping_tables.py` spreads each table into
-  its `*_MAP` and adds only Python-only legacy aliases. `enum_mappings.py` looks
-  names up exactly and **raises** `UNSUPPORTED_GYRO`, `UNSUPPORTED_COCKPIT` or
+- `scripts/unit-conversion/families/battlemech/names.ts` reads each table and adds
+  only legacy aliases of its own. It looks names up exactly and **raises** `UNSUPPORTED_GYRO`, `UNSUPPORTED_COCKPIT` or
   `UNSUPPORTED_HEAT_SINK` for an unlisted name, the same contract as
-  `map_armor_type`. Only a blank value means Standard/Single.
+  `armorType`. Only a blank value means Standard/Single.
 - `src/services/conversion/MTFVocabulary.ts` exposes `mapGyroType`,
   `mapCockpitType`, `mapHeatSinkType` and `mapRulesLevel`. **The importer loads
   what the pinned loader loads.** MegaMek never refuses a file over an
@@ -72,11 +71,10 @@ contract's `catchall`, like `mtfSource.text`):
   everything was recognised. Each entry mirrors one parse warning, so the import
   result and the saved unit agree. The editor does not display them yet.
 
-Python is stricter on purpose: its converter output feeds the committed catalog,
+The converter is stricter on purpose: its output feeds the committed catalog,
 so an unlisted name there is an error rather than a guess (the R1 contract).
 
-The file is a converter input. `strict-provenance-inputs.json` lists it, so a
-change here invalidates old strict-export receipts.
+The file is a converter input: the converter imports it, so a change here invalidates old strict-export receipts.
 
 `criticalSlotMarkers` is also read by the unit loader's sole source-cell
 recogniser, `criticalSlotEquipment.ts`. The initial 20 spellings are the frozen
@@ -131,18 +129,18 @@ The `armor` section is a list, not a name table: one row per unit-contract
 carries `tag`, `enum` (the `ArmorTypeEnum` member key, or null), `family` (the
 export family: `MTF:mech` or a `BLK:*` family) and, on `MTF:mech` rows only, an
 `mtf` block: `write` (the name the pinned writer emits, `Mek.java:5385-5403`),
-`parse` (the normalised key the TypeScript parser accepts; null for a Clan
-variant it reaches by rule) and `spellings` (the exact strings the Python
-converter accepts; empty when Python never produces that tag).
+`parse` (the normalised key the parser of the app accepts; null for a Clan
+variant it reaches by rule) and `spellings` (the exact strings the catalog
+converter accepts; empty when it never produces that tag).
 
-TypeScript reads it through `ArmorIdentity.ts` and derives the MTF vocabulary,
-the export families and the armor source tags. Python builds `ARMOR_TYPE_MAP`
-from `spellings`. The two accepted-name sets differ and the fold keeps each
-exactly as it was; `test_armor_accepted_names.py` and
+The app reads it through `ArmorIdentity.ts` and derives the MTF vocabulary,
+the export families and the armor source tags. The converter reads
+`spellings`. The two accepted-name sets differ and the fold keeps each
+exactly as it was; `battlemech-names.test.ts` and
 `MTFVocabulary.armorAccepted.test.ts` pin them over one fixture. The literal
 tables that must stay (the serializer tag table, which feeds contract literal
 types, and `BlkArmorCodes.ts`) are proven equal to the rows by
-`armorIdentity.test.ts`; `test_armor_identity_owner.py` is the Python guard.
+`armorIdentity.test.ts`.
 
 ## Armor technology side (`clanTechLevels`)
 
@@ -151,11 +149,11 @@ ArmorType: 2, 6, 8, 10 and 12. MegaMek `48fcb2f64` `ArmorType.forEntity`
 (`ArmorType.java:96-101`) selects by `TechConstants.isClan`
 (`TechConstants.java:394-399`); `Entity.isClanArmor` (which excludes 12 and
 maps -1 to the chassis) is a different API and not the weight rule. BLK
-`armor_tech_level` and `armor_tech` carry these levels. TypeScript reads it
+`armor_tech_level` and `armor_tech` carry these levels. The app reads it
 through `ArmorTechSide.ts` (`isClanTechLevel`), used by the vehicle, battle
-armor and native aerospace armor rules; Python reads it as
-`enum_mapping_tables.CLAN_TECH_LEVELS` for the converter's Mixed armor side.
-`armorIdentity.test.ts` and `test_mixed_tech_sides.py` pin it.
+armor and native aerospace armor rules; the converter reads
+it for the Mixed armor side.
+`armorIdentity.test.ts` and `blk-fields.test.ts` pin it.
 
 ## BLK engine side without a tag (`blkEngineSide`)
 
@@ -163,17 +161,17 @@ armor and native aerospace armor rules; Python reads it as
 loader gives a unit with no `clan_engine` tag: `chassis` (the unit's own tech
 level) or `innerSphere` (the loader never sets `Engine.CLAN_ENGINE`). The
 `authority` string cites each loader. A present tag is the stated side in both
-readers. TypeScript reads it in `blkEngineIdentity.isClanBlkEngine`; Python
-reads it as `enum_mapping_tables.BLK_ENGINE_SIDE`.
-`BlkExportServiceCore.formatters.test.ts` and `test_mixed_tech_sides.py` pin it.
+readers. The app reads it in `blkEngineIdentity.isClanBlkEngine`, the converter
+in `blk-fields.ts`.
+`BlkExportServiceCore.formatters.test.ts` and `blk-fields.test.ts` pin it.
 
 ## Adding an entry (for 4.1-g.2)
 
 1. Add the exact source string and identity to the right table, citing the Java
    line in the commit.
-2. Python: add the string to `NEW_EXACT` (or the frozen table) in
-   `scripts/__tests__/test_mtf_component_vocabulary.py`.
-3. TypeScript: add a row to `MTFParser.vocabulary.test.ts`; if the identity is
+2. Converter: add the string to
+   `scripts/unit-conversion/__tests__/battlemech-names.test.ts`.
+3. App: add a row to `MTFParser.vocabulary.test.ts`; if the identity is
    new, extend `CockpitType` (or `GyroType`/`HeatSinkType`) and the contract enum
    in the same change. Every name in `cockpitOrder` must keep an identity.
 4. Prove the converter export hash: a table-only edit that no corpus string uses
@@ -181,7 +179,7 @@ reads it as `enum_mapping_tables.BLK_ENGINE_SIDE`.
    decision.
 
 Bare `Double` is not a table entry: Java takes its tech base from the unit, so
-the importer resolves it by keyword. The Python converter keeps it as a legacy
+the importer resolves it by keyword. The converter keeps it as a legacy
 alias for the Inner Sphere double.
 
 Known residual: Java takes the text after `gyro:` and `cockpit:` unchanged

@@ -56,7 +56,7 @@ import {
  * fake-indexeddb factories written by the live owners and in-memory Storage
  * objects. No real profile, browser or server is touched.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5: inventory browser records)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5: inventory browser records)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { memoryStorage } from './memoryStorage';

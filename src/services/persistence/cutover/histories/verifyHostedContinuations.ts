@@ -15,7 +15,7 @@
  * read other than the two handles are out of reach, so a unit that would
  * need them is refused rather than read from the live process.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';

@@ -6,7 +6,7 @@
  * missing, conflicting, unsupported or ambiguous piece of evidence is a
  * blocker; the report is clean only when there are none.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import {

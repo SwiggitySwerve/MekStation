@@ -15,7 +15,7 @@ import {
   IMiscEquipment,
 } from '@/types/equipment/MiscEquipmentTypes';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
 import { HEAT_SINK_EQUIPMENT_IDS } from './equipmentConstants';
@@ -127,7 +127,7 @@ export function createHeatSinkEquipmentList(
   for (let i = 0; i < externalCount; i++) {
     result.push(
       createConfigurationMountedEquipment({
-        instanceId: generateUnitId(),
+        instanceId: generateUUID(),
         equipmentId: hsEquip.id,
         name: hsEquip.name,
         category: EquipmentCategory.MISC_EQUIPMENT,

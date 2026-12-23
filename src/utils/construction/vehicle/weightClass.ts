@@ -13,9 +13,8 @@
  * superheavy hover is Assault, and a 140 t unflagged submarine is Super Heavy.
  *
  * The support size cuts are the facts in `supportSizeClass.json`, read through
- * `getSupportVehicleSizeIndex` in `engine.ts`. Python converter mirror:
- * `scripts/megameklab-conversion/blk_vehicle_converter.py:get_weight_class`.
- * Cross-language parity test: `__tests__/weightClass.parity.test.ts`.
+ * `getSupportVehicleSizeIndex` in `engine.ts`. The catalog
+ * converter calls this function too.
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -61,7 +60,7 @@ export function getVehicleWeightClass(
   motionType: GroundMotionType | string,
 ): WeightClass {
   if (unitType === UnitType.SUPPORT_VEHICLE) {
-    // Like the Python mirror, refuse rather than guess: Java's default case
+    // Refuse rather than guess: Java's default case
     // returns class 0, and engine.ts would fall back to a 300 t ceiling.
     if (!hasSupportVehicleSizeTable(motionType)) {
       throw new Error(
@@ -108,7 +107,7 @@ const CATALOG_TOKEN_BY_WEIGHT_CLASS: Partial<Record<WeightClass, string>> = {
   [WeightClass.LARGE_SUPPORT]: 'LARGE_SUPPORT',
 };
 
-/** Upper-snake catalog token matching `blk_vehicle_converter.py` and PR #3471. */
+/** Upper-snake catalog token of the unit files (PR #3471). */
 export function toVehicleCatalogWeightClassToken(
   weightClass: WeightClass,
 ): string {

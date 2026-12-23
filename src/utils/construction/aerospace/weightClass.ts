@@ -16,8 +16,8 @@
  * (under 5 t, `LESS_THAN_5`) via `isSmallSupportVehicle` and the medium ceiling (100 t) via
  * `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
  *
- * Python converter mirror: `scripts/megameklab-conversion/blk_aerospace_converter.py:get_weight_class`.
- * Cross-language parity test: `src/utils/construction/aerospace/__tests__/weightClass.parity.test.ts`.
+ * The catalog converter calls it too; the committed catalog is checked by
+ * `src/utils/construction/aerospace/__tests__/weightClass.parity.test.ts`.
  *
  * @spec openspec/specs/aerospace-unit-system/spec.md
  */
@@ -167,7 +167,7 @@ const CATALOG_TOKEN_BY_WEIGHT_CLASS: Partial<Record<WeightClass, string>> = {
   [WeightClass.LARGE_CAPITAL]: 'LARGE_CAPITAL',
 };
 
-/** Upper-snake catalog token matching `blk_aerospace_converter.py` and PR #3471. */
+/** Upper-snake catalog token of the unit files (PR #3471). */
 export function toAerospaceCatalogWeightClassToken(
   weightClass: WeightClass,
 ): string {

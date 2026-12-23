@@ -1,8 +1,8 @@
 /**
  * Request fingerprints and superseded command identity, run against BOTH
- * match stores (docs/audits/2026-12-18-tla-ts.md, change 4).
+ * match stores.
  *
- * The audit's split-storage reproduction: a command committed, its reply
+ * The split-storage fault: a command committed, its reply
  * was lost, a GM rewind archived its receipt, and the retry of the SAME
  * command id then wrote a fresh batch onto the replacement branch while
  * the journal mirror refused it as a duplicate (store 3 / journal 2).

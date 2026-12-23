@@ -164,7 +164,7 @@ test('BA without ammo pools or launchers emits no ammo terms', () => {
 // ---------------------------------------------------------------------------
 // B2: native per-mount weapon terms
 // ---------------------------------------------------------------------------
-// Java (java_bv_terms.py) keys each processed weapon
+// Java (scripts/java-reference/bv-terms.ts) keys each processed weapon
 // `weapon.<equipmentNum>.<locationAbbr>.<internalName>` and snapshots every
 // trooper. The comparator folds a location to a count plus a descending value
 // list, so these tests pin values per native location, not equipment numbers.
@@ -408,7 +408,7 @@ describe('battleArmorNativeWeaponBV owner', () => {
 // ---------------------------------------------------------------------------
 // B3: native section terms
 // ---------------------------------------------------------------------------
-// The Java probe (java_bv_terms.py:107-108) records `section.<name>` as the
+// The Java probe (scripts/java-reference/bv-terms.ts) records `section.<name>` as the
 // offensive value one tentative pass adds (BattleArmorBVCalculator.java:122-127),
 // for Weapons:, Squad Support: and, only when canMakeAntiMekAttacks, Anti-Mek:
 // (:154-160). It records the pass even when it adds 0.
@@ -620,7 +620,7 @@ describe('battleArmorNativeSectionBV owner', () => {
 // ---------------------------------------------------------------------------
 // B4: native equipment terms
 // ---------------------------------------------------------------------------
-// The Java probe (java_bv_terms.py:51-54) records
+// The Java probe (scripts/java-reference/bv-terms.ts) records
 // `equipment.native.<location>.<internalName>` each time
 // BVCalculator.processOffensiveEquipment (BVCalculator.java:978-1039) asks for
 // the value of a misc mount. BattleArmorBVCalculator.java:223-226 answers 0

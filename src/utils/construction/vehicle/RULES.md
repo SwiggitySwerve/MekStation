@@ -353,9 +353,8 @@ template selection reject dual VTOLs. Existing renderer fallback behavior,
 font/raster fidelity and physical printing are outside this correction.
 
 `engine.ts` owns combat-vehicle rating and installed-weight derivation.
-`suspension.json` owns the suspension table facts consumed by TypeScript and
-`scripts/megameklab-conversion/combat_vehicle_engine.py`. Python is a conversion
-adapter, not a second table authority. Tracked, rail and maglev use the upstream
+`suspension.json` owns the suspension table facts; the catalog converter calls
+`engine.ts`. Tracked, rail and maglev use the upstream
 default suspension factor zero.
 
 Pinned source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -398,8 +397,8 @@ zero-cruise VTOL case remains a disclosed loader-family gap, not proven parity.
 
 `engine.ts:computeStoredVehicleEngineRating` owns effective support ratings:
 `min(maxRating, tonnage * cruiseMP)`, preserving fractional tonnage without
-suspension or rounding to five. `supportEngine.json` owns the limit; the Python
-`combat_vehicle_engine.py:support_engine_rating` adapter consumes it for all three support BLK families.
+suspension or rounding to five. `supportEngine.json` owns the limit; the catalog
+converter calls it for all three support BLK families.
 The supplied Java oracle's 227 support rows agree with this formula, including
 the 500 cap. `engine.ownerAwareRating` is effective; `engine.rating` is the stored
 zero sentinel. The serialized engine rating is a number so this effective value
@@ -415,7 +414,7 @@ semantics remain separate work; this slice adds no engine-code table.
 `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`): the under-5 t small cut, the Medium ceiling
 per movement mode, and the fixed-wing support Medium ceiling
 (`fixedWingMediumMaxTons`, 100 t), EntityWeightClass.java:76-97.
-`blk_vehicle_converter.py:get_weight_class` reads the same table to write the
+The catalog converter uses the same functions to write the
 catalog's `SMALL_SUPPORT`/`MEDIUM_SUPPORT`/`LARGE_SUPPORT`. Fixed-wing support
 reads both of its cuts there too:
 
@@ -423,9 +422,7 @@ reads both of its cuts there too:
   `isSmallSupportVehicle` and reads `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`;
 - `aerospace/fixedWingSupport.ts` (`getFixedWingSupportLimits().largeThreshold`,
   shown by the FWS editor) and `FixedWingSupportUnitHandler` (`isSupportVehicle`
-  above the ceiling) read `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`;
-- `blk_aerospace_converter.py:get_weight_class` imports the vehicle converter's
-  `SUPPORT_SMALL_BELOW_TONS` and `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
+  above the ceiling) read `FIXED_WING_SUPPORT_MEDIUM_MAX_TONS`.
 
 `weightClass.ts` (`getVehicleWeightClass(tonnage, unitType, motionType)`) owns the
 vehicle weight class (ROADMAP 3.2.9), EntityWeightClass.java:79 at 48fcb2f64:
@@ -433,17 +430,15 @@ combat vehicles and VTOLs are Light <=39, Medium <=59, Heavy <=79, Assault <=100
 Super Heavy above; support vehicles take Small/Medium/Large Support from
 `getSupportVehicleSizeIndex`. It decides from unit type and tonnage, never the
 superheavy flag. A support vehicle whose motion type has no row in
-`supportSizeClass.json` (empty or unknown) is refused with an error, as the Python
-mirror refuses it. The BLK handlers, the index mapper (support rows carry
+`supportSizeClass.json` (empty or unknown) is refused with an error. The BLK handlers, the index mapper (support rows carry
 `motionType`), the custom-unit list and detail page, the skirmish picker's weight
 filter, the tactical inspector's chassis class and the save writer read it;
 the editor store holds no class and derives it with `selectVehicleWeightClass`
 (3.2.7). The saved `vehicleEditor.weightClass` is written for older builds and
-never read back. `blk_vehicle_converter.py:get_weight_class` is the converter
-mirror, held to the owner by `__tests__/weightClass.parity.test.ts` over the
-pinned probe table; the `vehicle-weight-class-owner` (name) and
+never read back. `__tests__/weightClass.test.ts` checks
+the pinned probe table; the `vehicle-weight-class-owner` (name) and
 `vehicle-weight-class-bands` (band and support-ceiling literals) ownership rules
-guard the TS side.
+guard it.
 
 `equipmentMounts.ts` owns imported primary turret configuration; the shared BLK
 adapter supplies installed armor locations and occupied equipment blocks.
@@ -451,7 +446,7 @@ SupportTank and LargeSupportTank retain single/dual turrets even with zero armor
 SupportVTOL retains a chin turret with the existing 180-degree arc. The legacy
 10%-tonnage capacity remains a separate defect. VTOL handler weight classes come
 from the vehicle weight-class owner (`weightClass.ts`). Handler fidelity and
-Python support-engine regression tests enforce these boundaries.
+the converter's support-engine tests enforce these boundaries.
 
 `controlsLift.ts` owns controls and lift/dive mass (standard combat construction
 ceilings): controls = upward-half-ton-rounded tonnage / 20, unless explicit
@@ -488,8 +483,8 @@ remain unresolved. No stored catalog ratings are migrated. Turret rules,
 full BV parity and broader construction validity remain separate work.
 
 Focused enforcement: `useVehicleStore.suspension.test.ts` exercises the real
-Zustand actions, pinned thresholds, validation, direct import and actual Python
-converter output. `test_vehicle_suspension.py` covers converter rounding and
+Zustand actions, pinned thresholds, validation, direct import and actual
+converter output. `vehicle-engine.test.ts` of the converter covers converter rounding and
 support exclusion. Construction, store, status bar, handler and BV regressions
 must accompany changes. No complete corpus numeric-parity gate is claimed.
 
@@ -547,8 +542,7 @@ cover full/compact status and odd-cruise new-unit templates.
 
 The generic 'Mech run helper has a separate nonpositive-input guard. ProtoMek
 movement enhancements are a distinct policy (`ProtoMek.java:612-616` booster
-override). Python BLK conversion already rounds upward; it retains its
-language-boundary expression. No copy of the old floor-based vehicle
+override). No copy of the old floor-based vehicle
 construction calculation remains. In-play flank after motive damage
 (`utils/gameplay/motiveDamage.ts` `computeEffectiveMP`) calls the owner on the
 reduced cruise: MegaMek subtracts motive damage from cruise in `Tank.getWalkMP`

@@ -21,7 +21,7 @@ This specification documents the BV (Battle Value) validation tooling infrastruc
 **In Scope:**
 
 - Script categorization and purposes (trace, check, analyze, debug, find, audit, temp)
-- Subdirectory organization (analysis/, data-migration/, megameklab-conversion/, mm-data/, metrics/, performance/)
+- Subdirectory organization (analysis/, data-migration/, unit-conversion/, mm-data/, metrics/, performance/)
 - Validation methodology (trace → identify pattern → fix → verify regression)
 - Common script patterns (data loading, BV comparison, output formatting)
 - Representative script examples from each category
@@ -129,9 +129,9 @@ The validation tooling SHALL organize specialized scripts into subdirectories:
 
 | Subdirectory             | Purpose                                                            |
 | ------------------------ | ------------------------------------------------------------------ |
-| `analysis/`              | Detailed analysis scripts (coverage, equipment systems, weapons)   |
+| `analysis/`              | Detailed analysis scripts (coverage)                               |
 | `data-migration/`        | Scripts for migrating unit data (add BV/cost/rules level to index) |
-| `megameklab-conversion/` | Scripts for converting MegaMekLab unit files to MekStation format  |
+| `unit-conversion/`       | Scripts for converting MegaMekLab unit files to MekStation format  |
 | `mm-data/`               | Scripts for processing MegaMek data files                          |
 | `metrics/`               | Scripts for measuring refactoring and validation metrics           |
 | `performance/`           | Scripts for performance profiling and optimization                 |
@@ -144,12 +144,11 @@ The validation tooling SHALL organize specialized scripts into subdirectories:
 
 #### Scenario: Analysis subdirectory usage
 
-**GIVEN** developer needs to audit equipment coverage across all units
-**WHEN** developer runs `npx tsx scripts/analysis/equipment_systems_analysis.js`
-**THEN** script outputs equipment usage statistics, unresolved items, and coverage gaps
-**AND** developer identifies which equipment types need catalog entries
+**GIVEN** developer needs a unit test coverage breakdown
+**WHEN** developer runs `npm run coverage:analyze`
+**THEN** `scripts/analysis/coverage-analysis.js` writes `docs/development/coverage-analysis.md`
 
-**Source**: `scripts/analysis/` directory (5 scripts)
+**Source**: `scripts/analysis/coverage-analysis.js`
 
 #### Scenario: Data migration subdirectory usage
 

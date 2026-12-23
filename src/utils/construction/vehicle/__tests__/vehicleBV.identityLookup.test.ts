@@ -9,7 +9,7 @@ import {
 import { getEquipmentEntry } from '../../equipmentBV';
 
 // The converter now writes rifles as `<size>-rifle`
-// (scripts/megameklab-conversion/enum_mappings.py:366); the committed catalog
+// (`equipmentId` in scripts/unit-conversion/tables.ts); the committed catalog
 // predates that and still says `rifle-cannon,-<size>`. Use the current spelling,
 // as CAT-Q1b's conversion of the pinned mm-data does.
 const converterSpelling = (id: string): string =>

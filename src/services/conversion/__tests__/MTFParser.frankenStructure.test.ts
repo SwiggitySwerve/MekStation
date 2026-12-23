@@ -2,7 +2,7 @@ import { UnitContract } from '@/types/contracts';
 
 /**
  * FrankenMek per-location structure tonnage in the in-app MTF importer.
- * Same rule and cases as the converter (scripts/__tests__/test_mtf_franken_structure.py):
+ * Same rule and cases as the converter (scripts/unit-conversion/__tests__/battlemech.test.ts):
  * MegaMek 48fcb2f6 MtfFile.java:362-411,669-702. Internal points per location
  * come only from calcTotalStructure (Mek.java:1062-1087).
  */

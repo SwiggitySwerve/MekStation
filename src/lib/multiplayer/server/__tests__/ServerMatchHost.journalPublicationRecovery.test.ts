@@ -2,8 +2,7 @@
  * Journal publication recovery: a command the store committed while the
  * combat journal mirror was unavailable.
  *
- * Split from ServerMatchHost.generationRecovery.test.ts for the
- * 2026-12-18 TLA-ts audit (docs/audits/2026-12-18-tla-ts.md). The client,
+ * Split from ServerMatchHost.generationRecovery.test.ts. The client,
  * host, GM rewind commit, restart recovery and both SQLite files are
  * real; only the sockets are in-process, and the outage is the store's
  * capability database reporting itself unavailable. Every case runs with

@@ -12,7 +12,6 @@ import type { IWeapon } from '@/simulation/ai/types';
  *
  * @spec openspec/specs/combat-morale-and-withdrawal/spec.md
  *   — Requirement: Player Withdrawal Declaration
- * @see openspec/changes/archive/2026-05-19-add-combat-morale-and-withdrawal/tasks.md § 2
  */
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';

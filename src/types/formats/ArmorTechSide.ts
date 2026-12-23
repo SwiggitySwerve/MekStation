@@ -1,7 +1,6 @@
 /**
  * Armor technology level -> side. `mtf-component-vocabulary.json`
- * (`clanTechLevels`) is the one owner, read here and by the Python converter
- * (`enum_mapping_tables.CLAN_TECH_LEVELS`).
+ * (`clanTechLevels`) is the one owner, read here and by the catalog converter.
  *
  * MegaMek 48fcb2f64: `ArmorType.forEntity` (ArmorType.java:96-101) weighs the
  * Clan ArmorType when `TechConstants.isClan` (TechConstants.java:394-399)
