@@ -9,7 +9,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { segmentBodySurfaces } from '../bodySegmentation';
-import { dropScraps } from '../cutScraps';
+import { leaveScraps } from '../cutScraps';
 import { type ISectionCut, SectionCutMode } from '../hardpoints';
 import { SectionId } from '../sectionHierarchy';
 
@@ -53,70 +53,111 @@ const open = (mesh: readonly IMiniatureSurface[]): IMiniatureSurface[] =>
       return corners.some((v) => s.positions[3 * v] !== 1);
     }),
   }));
+/** What is left of the meshes that a cut leaves with and without the repair. */
+const leave = (
+  surfaces: readonly IMiniatureSurface[],
+  plain: readonly IMiniatureSurface[] | undefined,
+  { alone = surfaces, by = cut } = {},
+) => {
+  const result = (mesh: readonly IMiniatureSurface[]) => ({
+    surfaces: [...mesh],
+    plain,
+    removedTriangles: 0,
+    capTriangles: 0,
+  });
+  return leaveScraps(result(surfaces), by, result(alone));
+};
 const triangles = (mesh: readonly IMiniatureSurface[]) =>
   mesh.reduce((n, s) => n + s.indices.length / 3, 0);
+/** The triangles as sorted lists of corners, whatever surface they are in. */
+const faces = (mesh: readonly IMiniatureSurface[]) =>
+  mesh
+    .flatMap((s) =>
+      Array.from({ length: s.indices.length / 3 }, (_, t) =>
+        [0, 1, 2]
+          .map((k) => {
+            const v = 3 * s.indices[3 * t + k];
+            return Array.from(s.positions.subarray(v, v + 3)).join();
+          })
+          .join(' '),
+      ),
+    )
+    .sort();
 
-it('drops a shell that is thin behind its cut face and keeps a thick one', () => {
+it('leaves a shell open that is thin behind its cut face', () => {
   // Faces of 4 x 4, so a scrap is thinner than 0.35 x 4.
   const [thin, thick] = [1.3, 1.5].map((d) => box([1 - d, 0, 0], [1, 4, 4]));
-  expect(dropScraps(thin, cut, open(thin))).toEqual([]);
-  expect(dropScraps(thick, cut, open(thick))).toEqual(thick);
+  expect(faces(leave(thin, open(thin)))).toEqual(faces(open(thin)));
+  expect(leave(thick, open(thick))).toEqual(thick);
 });
 
-it('keeps a thin shell that the cut closed without the repair', () => {
-  const scrap = box([0.5, 0, 0], [1, 4, 4]);
-  const other = box([0.5, 10, 0], [1, 14, 4]);
-  const mesh = [...scrap, ...other];
-  expect(dropScraps(mesh, cut, mesh)).toEqual(mesh);
-  expect(dropScraps(mesh, cut, [...scrap, ...open(other)])).toEqual(scrap);
+it('closes the hull beside a scrap', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const scrap = box([0.5, 10, 0], [1, 14, 4]);
+  const plain = open([...hull, ...scrap]);
+  expect(faces(leave([...hull, ...scrap], plain))).toEqual(
+    faces([...hull, ...open(scrap)]),
+  );
 });
 
-it.each([
-  [3.5, 0],
-  [3.7, 12],
-])('asks for nearly the whole face (%s of 4 closed)', (width, left) => {
-  // Without the repair the cap reaches only so far up the face.
+it('keeps the part of a cap that a scrap has without the repair', () => {
   const scrap = box([0.5, 0, 0], [1, 4, 4]);
   const cap: IMiniatureSurface = {
     group: G.Upper,
     material: M.Frame,
-    positions: new Float32Array([1, 0, 0, 1, 4, 0, 1, 4, width, 1, 0, width]),
+    positions: new Float32Array([1, 0, 0, 1, 4, 0, 1, 4, 2, 1, 0, 2]),
     normals: new Float32Array(12).fill(1),
     indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
   };
-  expect(triangles(dropScraps(scrap, cut, [...open(scrap), cap]))).toBe(left);
+  const plain = [...open(scrap), cap];
+  expect(faces(leave(scrap, plain))).toEqual(faces(plain));
 });
 
-it('keeps a hull that another cut left open', () => {
-  // Without its roof, and without its left side, behind a tilted cut as well.
-  const hull = box([-4, 0, 0], [1, 4, 9]);
-  const without = (mesh: readonly IMiniatureSurface[], k: number, at: number) =>
+it.each([
+  [3e-6, 10],
+  [3e-5, 12],
+])('counts a face as cut only within the tolerance (%s off)', (off, left) => {
+  // The tolerance is a share of the largest coordinate, which is 4 here.
+  const scrap = box([0.5, 0, 0], [1, 4, 4]);
+  const plane = { ...cut.plane, point: [1 - 4 * off, 0, 0] as const };
+  const mesh = leave(scrap, open(scrap), { by: { ...cut, plane } });
+  expect(triangles(mesh)).toBe(left);
+});
+
+it('measures along a tilted cut, wherever its point lies', () => {
+  /** Lean the mesh, and its cut face with it, to the right as it goes up. */
+  const lean = (mesh: readonly IMiniatureSurface[]) =>
     mesh.map((s) => ({
       ...s,
-      indices: s.indices.filter((_, i) => {
-        const corners = s.indices.subarray(i - (i % 3), i - (i % 3) + 3);
-        return corners.some((v) => s.positions[3 * v + k] !== at);
-      }),
+      positions: s.positions.map((v, i) =>
+        i % 3 ? v : v + s.positions[i + 2] / 2,
+      ),
     }));
-  const roofless = without(hull, 2, 9);
-  for (const mesh of [roofless, without(roofless, 0, -4)])
-    for (const z of [0, 9, 40]) {
-      const plane = { ...cut.plane, point: [1, 0, z] as const };
-      expect(dropScraps(mesh, { ...cut, plane }, open(mesh))).toEqual(mesh);
+  for (const z of [0, 40])
+    for (const [depth, left] of [
+      [0.5, 10],
+      [5, 12],
+    ]) {
+      const mesh = box([1 - depth, 0, 0], [1, 4, 4]);
+      const by: ISectionCut = {
+        ...cut,
+        plane: { point: [1 + z / 2, 7, z], normal: [1, 0, -0.5] },
+      };
+      expect(triangles(leave(lean(mesh), lean(open(mesh)), { by }))).toBe(left);
     }
-});
-
-it('leaves a thin shell alone when it does not end at the plane', () => {
-  const plate = box([0, 0, 0], [0.5, 4, 4]);
-  expect(dropScraps(plate, cut, open(plate))).toEqual(plate);
 });
 
 it('leaves the other half of the body alone', () => {
   const legs = box([0.5, 0, 0], [1, 4, 4], { group: G.Lower });
-  expect(dropScraps(legs, cut, open(legs))).toEqual(legs);
+  const scrap = box([0.5, 0, 0], [1, 4, 4]);
+  const mesh = [...legs, ...scrap];
+  expect(leave(legs, open(legs))).toEqual(legs);
+  expect(faces(leave(mesh, open(mesh)))).toEqual(
+    faces([...legs, ...open(scrap)]),
+  );
 });
 
-it('takes a scrap out of a surface that it shares, with its unused points', () => {
+it('finds a scrap in a surface that it shares, and drops unused points', () => {
   const hull = box([-4, 0, 0], [1, 4, 4]);
   const scrap = box([0.5, 10, 0], [1, 14, 4]);
   const joined = hull.map((s, n) => ({
@@ -128,19 +169,94 @@ it('takes a scrap out of a surface that it shares, with its unused points', () =
       ...Array.from(scrap[n].indices, (i) => i + 8),
     ]),
   }));
-  const left = dropScraps(joined, cut, open(joined));
-  expect(triangles(left)).toBe(12);
+  const left = leave(joined, open(joined));
+  expect(faces(left)).toEqual(faces([...hull, ...open(scrap)]));
   for (const s of left) {
-    expect(Math.max(...s.positions)).toBe(4);
     expect(new Set(s.indices).size).toBe(s.positions.length / 3);
     expect(s.normals).toHaveLength(s.positions.length);
   }
 });
 
-it('keeps a scrap that is welded to a thick shell', () => {
+it('closes a scrap that is welded to a thick shell', () => {
   // They share the corner line at y = 4.
   const mesh = [...box([-4, 0, 0], [1, 4, 4]), ...box([1, 4, 0], [0.5, 8, 4])];
-  expect(triangles(dropScraps(mesh, cut, open(mesh)))).toBe(24);
+  expect(leave(mesh, open(mesh))).toEqual(mesh);
+});
+
+it('loses nothing where only the repair parts a scrap from the hull', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const scrap = box([0.5, 10, 0], [1, 14, 4]);
+  const mesh = [...hull, ...scrap];
+  // Without the repair, a sliver of the cap joins the two.
+  const sliver: IMiniatureSurface = {
+    group: G.Upper,
+    material: M.Frame,
+    positions: new Float32Array([1, 4, 0, 1, 4, 4, 1, 10, 0]),
+    normals: new Float32Array(9).fill(1),
+    indices: new Uint32Array([0, 1, 2]),
+  };
+  expect(leave(mesh, [...open(mesh), sliver])).toEqual(mesh);
+});
+
+it('counts only the faces that look out of the cut', () => {
+  const back: IMiniatureSurface = {
+    group: G.Upper,
+    material: M.Frame,
+    positions: new Float32Array([1, 0, 0, 1, 0, 4, 1, 4, 4]),
+    normals: new Float32Array(9).fill(1),
+    indices: new Uint32Array([0, 1, 2]),
+  };
+  const [thin, thick] = [1.3, 1.5].map((d) => [
+    ...box([1 - d, 0, 0], [1, 4, 4]),
+    back,
+  ]);
+  expect(faces(leave(thin, open(thin)))).toEqual(faces(open(thin)));
+  expect(leave(thick, open(thick))).toEqual(thick);
+});
+
+it('loses nothing where a row of scraps leads to the hull', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const near = box([0.5, 10, 0], [1, 14, 4]);
+  const far = box([0.5, 20, 0], [1, 24, 4]);
+  const mesh = [...far, ...near, ...hull];
+  const sliver = (...positions: number[]): IMiniatureSurface => ({
+    group: G.Upper,
+    material: M.Frame,
+    positions: new Float32Array(positions),
+    normals: new Float32Array(9).fill(1),
+    indices: new Uint32Array([0, 1, 2]),
+  });
+  // Without the repair, the near scrap is in two pieces: one is joined to the
+  // far scrap, the other to the hull.
+  const plain = [
+    ...open(far),
+    sliver(1, 20, 0, 1, 20, 4, 1, 14, 0),
+    ...open(hull),
+    sliver(1, 4, 0, 1, 4, 4, 1, 10, 0),
+  ];
+  expect(leave(mesh, plain)).toEqual(mesh);
+});
+
+it('decides by what the cut leaves of the intact body', () => {
+  const hull = box([-4, 0, 0], [1, 4, 4]);
+  const scrap = box([0.5, 10, 0], [1, 14, 4]);
+  const alone = [...hull, ...scrap];
+  // Another lost section took all but a thin slice of the hull.
+  const slice = box([0.5, 0, 0], [1, 4, 4]);
+  expect(leave(slice, open(slice), { alone })).toEqual(slice);
+  // The cap of another cut can join the scrap to the hull.
+  const joint: IMiniatureSurface = {
+    group: G.Upper,
+    material: M.Frame,
+    positions: new Float32Array([1, 4, 0, 1, 4, 4, 1, 10, 0]),
+    normals: new Float32Array(9).fill(1),
+    indices: new Uint32Array([0, 1, 2]),
+  };
+  const joined = [...alone, joint];
+  expect(leave(joined, open(joined), { alone })).toEqual(joined);
+  // A piece that has no point of the intact body is not known to be a scrap.
+  const other = [...hull, ...box([0.5, 20, 0], [1, 24, 4])];
+  expect(leave(other, open(other), { alone })).toEqual(other);
 });
 
 describe('a lost section', () => {
@@ -149,22 +265,43 @@ describe('a lost section', () => {
   const torn = box([0.5, 10, 0], [3, 14, 4], { shift: 2 ** -20 });
   const lose = (mesh: readonly IMiniatureSurface[], repair: boolean) =>
     segmentBodySurfaces(mesh, [cut.section], [cut], { repair }).surfaces;
-  const reach = (mesh: readonly IMiniatureSurface[]) =>
-    Math.max(
-      ...mesh.flatMap((s) =>
-        Array.from(s.indices, (i) => s.positions[3 * i + 1]),
-      ),
+  /** The parts of a mesh behind y = 9, where the scrap is, and before it. */
+  const part = (mesh: readonly IMiniatureSurface[], scrap: boolean) =>
+    faces(mesh).filter((f) =>
+      f.split(' ').every((p) => +p.split(',')[1] > 9 === scrap),
     );
 
-  it('takes its thin scraps along when their outline needed a repair', () => {
-    expect(reach(lose([...hull, ...torn], true))).toBeLessThan(5);
-    expect(reach(lose([...hull, ...arm], true))).toBe(14);
+  it('closes the hull and leaves its scraps as they are', () => {
+    const [plain, repaired] = [false, true].map((r) =>
+      lose([...hull, ...torn], r),
+    );
+    expect(part(repaired, true)).toEqual(part(plain, true));
+    expect(part(repaired, false).length).toBeGreaterThan(
+      part(plain, false).length,
+    );
   });
 
-  it('keeps them without the repair, and where the plain cut closes', () => {
-    expect(reach(lose([...hull, ...torn], false))).toBeCloseTo(14, 4);
+  it('changes nothing where the plain cut closes', () => {
     const whole = [...box([-4, 0, 0], [3, 4, 4]), ...arm];
     expect(lose(whole, true)).toEqual(lose(whole, false));
-    expect(reach(lose(whole, true))).toBe(14);
+  });
+
+  it('leaves a scrap as it is that is no longer thin beside another lost part', () => {
+    // What the first cut leaves of the scrap is thick for its small cut face.
+    const first: ISectionCut = {
+      ...cut,
+      section: SectionId.HEAD,
+      plane: { point: [0, 13.6, 0], normal: [0, -1, 0] },
+    };
+    const lost = [SectionId.HEAD, cut.section];
+    const [plain, repaired] = [false, true].map(
+      (repair) =>
+        segmentBodySurfaces([...hull, ...torn], lost, [first, cut], { repair })
+          .surfaces,
+    );
+    expect(faces(repaired)).toEqual(faces(plain));
+    // On its own, the same rest is closed.
+    const rest = segmentBodySurfaces(torn, [first.section], [first]).surfaces;
+    expect(triangles(lose(rest, true))).toBeGreaterThan(triangles(plain));
   });
 });

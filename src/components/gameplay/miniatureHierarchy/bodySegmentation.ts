@@ -15,7 +15,7 @@ import {
   inBounds,
   signedDist,
 } from './bodySegmentationClip';
-import { dropScraps } from './cutScraps';
+import { leaveScraps } from './cutScraps';
 import {
   SectionCutMode,
   type ISectionCut,
@@ -27,7 +27,7 @@ import { SectionId } from './sectionHierarchy';
 
 export interface ISegmentationResult {
   readonly surfaces: readonly IMiniatureSurface[];
-  /** By the cuts themselves; a scrap dropped after a repair counts in neither. */
+  /** Of the cuts themselves, before scraps are put back without their caps. */
   readonly removedTriangles: number;
   readonly capTriangles: number;
 }
@@ -210,8 +210,8 @@ function applyRemoveShellsCut(
 }
 
 export interface ISegmentationOptions {
-  /** Close an outline that a plane without box walls leaves open, and drop the
-   * thin scraps. The game asks for this, because it cuts most prints with
+  /** Close an outline that a plane without box walls leaves open, but not that
+   * of a thin scrap. The game asks for this, because it cuts most prints with
    * guessed planes. Gallery tools must not: they look for planes that close
    * without help, and a plane that does gives the same result either way. */
   readonly repair?: boolean;
@@ -256,14 +256,13 @@ export function segmentBodySurfaces(
       current = step.surfaces;
       removedTriangles += step.removedTriangles;
     } else {
-      const step = applyClipAndCapCut(
-        current,
-        cut,
-        repair && !unrepaired?.includes(cut.section),
-      );
-      current = step.plain
-        ? dropScraps(step.surfaces, cut, step.plain)
-        : step.surfaces;
+      const repaired = repair && !unrepaired?.includes(cut.section);
+      const step = applyClipAndCapCut(current, cut, repaired);
+      const alone =
+        step.plain && current !== surfaces
+          ? applyClipAndCapCut(surfaces, cut, true)
+          : step;
+      current = leaveScraps(step, cut, alone);
       removedTriangles += step.removedTriangles;
       capTriangles += step.capTriangles;
     }

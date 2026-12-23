@@ -8,12 +8,10 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import { UNREPAIRED } from '@/components/gameplay/battleMiniatures/omittedParts';
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   defaultBipedSectionCuts,
   segmentBodySurfaces,
 } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { dropScraps } from '@/components/gameplay/miniatureHierarchy/cutScraps';
 import {
   type ISectionCut,
   SectionCutMode,
@@ -23,7 +21,10 @@ import {
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial,
+} from '@/components/gameplay/tabletop/mechKitParts';
 
 import { LEVELS } from '../mounts/geometry';
 import { gapLengths, newGaps } from './headLoss.test-support';
@@ -40,6 +41,27 @@ const asInGame = (
   lost: readonly S[],
   cuts: readonly ISectionCut[],
 ) => segmentBodySurfaces(body, lost, cuts, { repair: true });
+
+/** The area of a mesh without its caps and other frame parts. */
+function armor(mesh: readonly IMiniatureSurface[]): number {
+  let area = 0;
+  for (const { material, positions: p, indices } of mesh) {
+    if (material === MechPartMaterial.Frame) continue;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[i + k]);
+      const [u, v] = [b, c].map((q) =>
+        [0, 1, 2].map((k) => p[q + k] - p[a + k]),
+      );
+      area +=
+        Math.hypot(
+          u[1] * v[2] - u[2] * v[1],
+          u[2] * v[0] - u[0] * v[2],
+          u[0] * v[1] - u[1] * v[0],
+        ) / 2;
+    }
+  }
+  return area;
+}
 
 const TORSOS = [S.LEFT_TORSO, S.RIGHT_TORSO] as const;
 
@@ -117,52 +139,27 @@ describeWithModels('side-torso loss on released prints', () => {
   });
 
   it.each([
-    // The sword arm in front of the hull, beside a hull that must stay.
-    ['firestarter-fs9-oe', S.LEFT_TORSO],
-    // A long strip off the side of the nose, and the sword of the lost arm.
-    ['hauptmann-ha1-of', S.LEFT_TORSO],
-    ['mantis-mts-l', S.RIGHT_TORSO],
-  ])('leaves no thin slab beside the %s', (id, root) => {
+    // A sword arm beside the hull, and a strip off the side of the nose: with a
+    // cap they would be slabs.
+    ['firestarter-fs9-oe', [S.LEFT_TORSO]],
+    ['hauptmann-ha1-of', [S.LEFT_TORSO]],
+    // A cannon on the torso that stays, cut lengthwise by the plane of the arm.
+    ['victor-vtr-10s', [S.RIGHT_UPPER_ARM]],
+    // The plain cut leaves one thin piece joined to the hull.
+    ['jupiter-build-1', [S.RIGHT_UPPER_ARM]],
+  ])('closes more of the %s and loses nothing', (id, roots) => {
     const [print] = releasedModels(id);
-    const faults: string[] = [];
-    for (const level of LEVELS) {
-      const body = print.mesh(level);
-      const cuts = defaultBipedSectionCuts(body);
-      const lost = sectionSubtree(root);
-      const { surfaces } = asInGame(body, lost, cuts);
-      const plain = segmentBodySurfaces(body, lost, cuts);
-      const cut = cuts.find((c) => c.section === root)!;
-      const again = dropScraps(surfaces, cut, plain.surfaces);
-      if (surfaceDigest(again) !== surfaceDigest(surfaces)) faults.push(level);
-      if (!surfaces.some((x) => x.group === G.Upper))
-        faults.push(`${level} hull`);
-    }
-    expect(faults).toEqual([]);
-  });
-
-  it.each([
-    ['assassin-asn-22', [S.HEAD, S.LEFT_TORSO]],
-    ['assassin-asn-25', [S.HEAD, S.LEFT_UPPER_ARM]],
-    ['fire-falcon-prime', [S.HEAD, S.LEFT_UPPER_ARM]],
-    ['red-shift-standard', [S.HEAD, S.LEFT_TORSO, S.RIGHT_TORSO]],
-  ])('keeps the hull of %s, which the lost head left open', (id, roots) => {
-    // An open hull has no volume to speak of, and was taken for a thin scrap.
-    const [print] = releasedModels(id);
-    const faults: string[] = [];
     for (const level of LEVELS) {
       const body = print.mesh(level);
       const cuts = defaultBipedSectionCuts(body);
       const lost = roots.flatMap((root) => sectionSubtree(root));
-      const count = (mesh: readonly IMiniatureSurface[]) =>
-        mesh.reduce(
-          (n, s) => n + (s.group === G.Upper ? s.indices.length / 3 : 0),
-          0,
-        );
-      const plain = count(segmentBodySurfaces(body, lost, cuts).surfaces);
-      const left = count(asInGame(body, lost, cuts).surfaces);
-      if (left < 0.8 * plain) faults.push(`${level}: ${left} of ${plain}`);
+      const plain = segmentBodySurfaces(body, lost, cuts).surfaces;
+      const { surfaces } = asInGame(body, lost, cuts);
+      const gaps = newGaps(body, surfaces, G.Upper).length;
+      expect(gaps).toBeGreaterThan(0);
+      expect(gaps).toBeLessThan(newGaps(body, plain, G.Upper).length);
+      expect(armor(surfaces)).toBeCloseTo(armor(plain), 1);
     }
-    expect(faults).toEqual([]);
   });
 
   it('excepts only prints that have no cuts of their own', () => {

@@ -1,37 +1,29 @@
 /**
- * Take away what a cut leaves of a shell when it is no more than a thin scrap.
- * Closed with a cap, such a scrap turns into a slab that hangs in the air.
- * A scrap that the cut closes without a repair stays as it always was.
+ * Leave a thin leftover of a cut as it is without the repair. Closed with a
+ * cap, it turns into a slab that hangs in the air. It is not taken away: a gun
+ * that the plane slices lengthwise is as thin, and still looks whole.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
+import type { IClipResult } from './boundedClip';
 import type { ISectionCut } from './hardpoints';
 
 import { planeTolerance } from './bodySegmentationClip';
 import { pointKey } from './clipEdgeSplits';
-import { keepTriangles, shellsOf } from './meshShells';
+import { type IMeshShells, keepTriangles, shellsOf } from './meshShells';
 
 /** Mean thickness of a scrap, measured from its cut face, as a share of the
  * width of that face. A cube cut in half has 0.5. */
 const THIN = 0.35;
-/** The share of its cut face that a scrap has without the repair, to stay. */
-const CLOSED = 0.9;
 
-/** The area of the cut face of each shell, and the volume of the shell.
- *
- * The volume is summed along each axis on its own. For a closed shell the three
- * sums agree. An earlier cut can have left the shell open, and then the missing
- * face spoils the sum along its own axis most, and not at all the sums along
- * the axes that lie in it. The largest one counts, so that an open hull is not
- * taken for a scrap. */
-function measure(
-  surfaces: readonly IMiniatureSurface[],
-  { group, plane }: ISectionCut,
-) {
-  const pieces = surfaces.filter((s) => s.group === group);
-  const { shells, at } = shellsOf(pieces);
+/** The shells that are thin behind their face in the plane of the cut. */
+function thinShells(
+  pieces: readonly IMiniatureSurface[],
+  { shells }: IMeshShells,
+  { plane }: ISectionCut,
+): ReadonlySet<number> {
   const face = new Map<number, number>();
-  const sums = [0, 1, 2].map(() => new Map<number, number>());
+  const volume = new Map<number, number>();
   const add = (to: Map<number, number>, shell: number, x: number) =>
     to.set(shell, (to.get(shell) ?? 0) + x);
   const length = Math.hypot(...plane.normal);
@@ -57,50 +49,78 @@ function measure(
         (q) => Math.abs(q[0] * nx + q[1] * ny + q[2] * nz) <= tolerance,
       );
       if (flat && outward > 0) add(face, shell, outward / 2);
-      [x, y, z].forEach((along, k) =>
-        add(sums[k], shell, ((a[k] + b[k] + c[k]) * along) / 6),
-      );
+      add(volume, shell, (a[0] * x + a[1] * y + a[2] * z) / 6);
     }
   });
-  const volume = (shell: number) =>
-    Math.max(...sums.map((sum) => sum.get(shell) ?? 0));
-  return { pieces, shells, at, face, volume };
-}
-
-/** `plain` is what the same cut leaves without the repair. */
-export function dropScraps(
-  surfaces: readonly IMiniatureSurface[],
-  cut: ISectionCut,
-  plain: readonly IMiniatureSurface[],
-): IMiniatureSurface[] {
-  const { pieces, shells, face, volume } = measure(surfaces, cut);
-  const scraps = new Set(
+  return new Set(
     [...face]
-      .filter(([shell, area]) => volume(shell) < THIN * area ** 1.5)
+      .filter(([shell, area]) => volume.get(shell)! < THIN * area ** 1.5)
       .map(([shell]) => shell),
   );
-  if (!scraps.size) return [...surfaces];
-  const before = measure(plain, cut);
-  const parts = new Map([...scraps].map((shell) => [shell, new Set<number>()]));
+}
+
+/** The shells of another mesh that each shell has a point in common with. */
+function sharedShells(
+  pieces: readonly IMiniatureSurface[],
+  { shells }: IMeshShells,
+  { at }: IMeshShells,
+): ReadonlyMap<number, ReadonlySet<number>> {
+  const shared = new Map<number, Set<number>>();
   pieces.forEach(({ positions: p, indices }, n) => {
     indices.forEach((v, i) => {
-      const own = parts.get(shells[n][Math.floor(i / 3)]);
-      if (!own) return;
-      const part = before.at(pointKey(p[3 * v], p[3 * v + 1], p[3 * v + 2]));
-      if (part !== undefined) own.add(part);
+      const own = shells[n][Math.floor(i / 3)];
+      let others = shared.get(own);
+      if (!others) shared.set(own, (others = new Set()));
+      const other = at(pointKey(p[3 * v], p[3 * v + 1], p[3 * v + 2]));
+      if (other !== undefined) others.add(other);
     });
   });
-  for (const [shell, own] of parts) {
-    let closed = 0;
-    for (const part of own) closed += before.face.get(part) ?? 0;
-    if (closed >= CLOSED * face.get(shell)!) scraps.delete(shell);
+  return shared;
+}
+
+/** The mesh after a repaired cut, with its scraps as they are without the
+ * repair. What counts as a scrap is decided by `alone`, the same cut on the
+ * intact body: an earlier cut can leave a shell open or thin. */
+export function leaveScraps(
+  { surfaces, plain }: IClipResult,
+  cut: ISectionCut,
+  alone: IClipResult,
+): readonly IMiniatureSurface[] {
+  if (!plain) return surfaces;
+  const half = (mesh: readonly IMiniatureSurface[]) => {
+    const pieces = mesh.filter((s) => s.group === cut.group);
+    return { pieces, own: shellsOf(pieces) };
+  };
+  const intact = half(alone.surfaces);
+  const thin = thinShells(intact.pieces, intact.own, cut);
+  if (!thin.size) return surfaces;
+  const now = half(surfaces);
+  const before = half(plain);
+  const scraps = new Set<number>();
+  for (const [shell, others] of sharedShells(now.pieces, now.own, intact.own))
+    if (others.size && [...others].every((x) => thin.has(x))) scraps.add(shell);
+  // Without the repair, a scrap can be one piece with the hull. Then it is
+  // closed as a part of the hull.
+  const parts = sharedShells(before.pieces, before.own, now.own);
+  for (let size = -1; size !== scraps.size; ) {
+    size = scraps.size;
+    for (const [, others] of parts)
+      if (![...others].every((x) => scraps.has(x)))
+        for (const x of others) scraps.delete(x);
   }
-  if (!scraps.size) return [...surfaces];
-  return surfaces.flatMap((s) => {
-    if (s.group !== cut.group) return [s];
-    const own = shells[pieces.indexOf(s)];
-    if (!own.some((shell) => scraps.has(shell))) return [s];
-    const rest = keepTriangles(s, (t) => !scraps.has(own[t]));
-    return rest.indices.length ? [rest] : [];
-  });
+  if (!scraps.size) return surfaces;
+  const pick = (
+    { pieces, own }: ReturnType<typeof half>,
+    keeps: (shell: number) => boolean,
+  ) =>
+    pieces
+      .map((s, n) => keepTriangles(s, (t) => keeps(own.shells[n][t])))
+      .filter((s) => s.indices.length);
+  return [
+    ...surfaces.filter((s) => s.group !== cut.group),
+    ...pick(now, (shell) => !scraps.has(shell)),
+    ...pick(before, (shell) =>
+      [...parts.get(shell)!].every((x) => scraps.has(x)),
+    ),
+  ];
 }
