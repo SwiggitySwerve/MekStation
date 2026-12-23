@@ -6,7 +6,8 @@
  * (`add-campaign-refit-and-prestige` design D5). When a refit's
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's
- * saved design (`refitDesign.ts`), its campaign configuration
+ * saved design (`refitDesign.ts`), repairs of parts it no longer has are
+ * cancelled, its campaign configuration
  * (`campaign.unitConfigurations[unitId]`) becomes the order's
  * `targetConfiguration`, and a day event is emitted. The roster is not part
  * of the campaign: the day's install moves the roster unit to the design
@@ -46,6 +47,7 @@ import {
   getConflictingRefitUnitIds,
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
+import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
 
 /**
  * Day-pipeline processor: advances every `in-progress` refit order by the
@@ -135,14 +137,20 @@ export const refitProcessor: IDayProcessor = {
 
     const unitCombatStates = { ...campaign.unitCombatStates };
     const unitMaxStates = { ...campaign.unitMaxStates };
+    let repairQueue = campaign.repairQueue;
     for (const [unitId, design] of Array.from(designs)) {
       const state = unitCombatStates[unitId];
-      if (state)
-        unitCombatStates[unitId] = refittedCombatState(
+      if (state) {
+        const refitted = refittedCombatState(
           state,
           unitMaxStates[unitId],
-          design.limits,
+          design,
         );
+        unitCombatStates[unitId] = refitted;
+        repairQueue =
+          repairQueue &&
+          cancelRepairsOfRemovedParts(repairQueue, state, refitted);
+      }
       unitMaxStates[unitId] = design.limits;
     }
 
@@ -151,6 +159,7 @@ export const refitProcessor: IDayProcessor = {
       refitOrders: nextOrders,
       unitConfigurations: nextConfigs,
       ...(designs.size > 0 ? { unitCombatStates, unitMaxStates } : {}),
+      ...(repairQueue ? { repairQueue } : {}),
     };
 
     return { events, campaign: updatedCampaign };

@@ -117,6 +117,44 @@ export function cancelSurplusRepairTickets(
   );
 }
 
+/**
+ * The queue without the open repairs a refit left nothing to repair for: the
+ * part, location or ammunition bin was damaged in `before` and is not in
+ * `after` at all. Returns the same queue when there are none.
+ */
+export function cancelRepairsOfRemovedParts(
+  queue: readonly IRepairTicket[],
+  before: IUnitCombatState,
+  after: IUnitCombatState,
+): readonly IRepairTicket[] {
+  const has = (state: IUnitCombatState, ticket: IRepairTicket): boolean => {
+    switch (ticket.kind) {
+      case 'component':
+        return (
+          withoutReplacedComponent(state.destroyedComponents, ticket) !==
+          state.destroyedComponents
+        );
+      case 'armor':
+        return (ticket.location ?? '') in state.currentArmorPerLocation;
+      case 'structure':
+        return (ticket.location ?? '') in state.currentStructurePerLocation;
+      case 'ammo':
+        return (ticket.ammoBinId ?? '') in state.ammoRemaining;
+      case 'heat-recovery':
+        return true;
+    }
+  };
+  const removed = (ticket: IRepairTicket): boolean =>
+    ticket.unitId === before.unitId &&
+    isActiveRepairTicket(ticket) &&
+    has(before, ticket) &&
+    !has(after, ticket);
+  if (!queue.some(removed)) return queue;
+  return queue.map((ticket) =>
+    removed(ticket) ? { ...ticket, status: 'cancelled' } : ticket,
+  );
+}
+
 /** Two battles' tickets for the same place or part of one unit. */
 function repeatsRepair(ticket: IRepairTicket, other: IRepairTicket): boolean {
   return (
