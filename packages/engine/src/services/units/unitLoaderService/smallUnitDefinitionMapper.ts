@@ -102,7 +102,6 @@ function identity(definition: IUnitContract) {
   };
 }
 
-/** Project source facts; construction arithmetic stays with the ProtoMech owner. */
 const protoMechSourceSchema = z.object({
   tonnage: z.number(),
   isQuad: z.boolean(),
@@ -116,6 +115,8 @@ const protoMechSourceSchema = z.object({
   }),
   movement: z.object({ cruiseMP: z.number(), jumpMP: z.number() }),
 });
+
+/** Project source facts; construction arithmetic stays with the ProtoMech owner. */
 export function mapProtoMechDefinitionToState(
   definition: IUnitContract,
 ): ProtoMechState {
