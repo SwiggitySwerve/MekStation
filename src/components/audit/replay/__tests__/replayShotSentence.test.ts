@@ -1,17 +1,19 @@
 /** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
-import { makeToken } from '@/utils/gameplay/__tests__/combatProjectionShared/fixtures';
 import {
   createAttackDeclaredEvent,
   createAttackResolvedEvent,
   createTerrainChangedEvent,
 } from '@/utils/gameplay/gameEvents';
 
-import { replayShotDescription } from '../replayShotDescription';
+import { replayShotSentence } from '../replayShotSentence';
 
-const attacker = makeToken({ unitId: 'one', name: 'Archer' });
-const target = makeToken({ unitId: 'two', name: 'Raven' });
-const tokens = [attacker, target];
+const attacker = { unitId: 'one' };
+const target = { unitId: 'two' };
+const names = { one: 'Archer', two: 'Raven' };
+const sentence = (
+  ...args: Parameters<typeof replayShotSentence>
+): string | undefined => replayShotSentence(...args)?.text;
 const attack = {
   gameId: 'g',
   turn: 2,
@@ -47,7 +49,7 @@ it('uses only cover evidence already present at this event', () => {
     previousTerrain: 'wall',
     terrain: 'clear',
   });
-  const text = replayShotDescription([declare, resolved, later], 1, tokens);
+  const text = sentence([declare, resolved, later], 1, names);
   expect(text).toContain('Medium Laser missed Raven');
   expect(text).not.toContain('cover');
   const shielded = {
@@ -57,37 +59,34 @@ it('uses only cover evidence already present at this event', () => {
       modifiers: [{ name: 'Partial Cover', source: 'terrain', value: 1 }],
     },
   } as IGameEvent;
-  expect(replayShotDescription([shielded, resolved], 1, tokens)).toContain(
+  expect(sentence([shielded, resolved], 1, names)).toContain(
     'Medium Laser struck cover shielding Raven',
   );
 });
 
 it('does not identify a withheld attacker from the event envelope or another mount', () => {
   const hidden = shot({ targetId: target.unitId, hit: true, weaponId });
-  const text = replayShotDescription([declare, hidden], 1, tokens);
+  const text = sentence([declare, hidden], 1, names);
   expect(text).toBe('Unidentified shot hit Raven');
   expect(text).not.toMatch(/damage|rolled|undefined|Archer|Laser|mount-id/);
 });
 
-it('drops hidden contacts and unknown mounts without printing their ids', () => {
-  const text = replayShotDescription([declare, resolved], 1, [
-    { ...attacker, fogStatus: 'lastKnown' },
-    { ...target, fogStatus: 'hidden' },
-  ]);
+it('drops unnamed contacts and unknown mounts without printing their ids', () => {
+  const text = sentence([declare, resolved], 1, {});
   expect(text).toBe('Unidentified shot missed (rolled 8, needed 7+)');
-  expect(replayShotDescription([resolved], 0, tokens)).not.toContain(weaponId);
+  expect(sentence([resolved], 0, names)).not.toContain(weaponId);
 });
 
-it('leaves non-shots and records with no reliable result to the generic event card', () => {
-  expect(replayShotDescription([declare], 0, tokens)).toBeUndefined();
-  expect(replayShotDescription([], -1, tokens)).toBeUndefined();
+it('leaves non-shots and records with no reliable result to the battle log wording', () => {
+  expect(sentence([declare], 0, names)).toBeUndefined();
+  expect(sentence([], -1, names)).toBeUndefined();
   for (const payload of [
     null,
     {},
     { hit: 'false' },
     { hit: true, location: 42 },
   ]) {
-    expect(replayShotDescription([shot(payload)], 0, tokens)).toBeUndefined();
+    expect(sentence([shot(payload)], 0, names)).toBeUndefined();
   }
 });
 
@@ -103,7 +102,7 @@ it('keeps a readable outcome when an imported declaration is incomplete', () => 
       type: GameEventType.AttackDeclared,
       payload: { ...declare.payload, ...fragment },
     } as IGameEvent;
-    const text = replayShotDescription([broken, resolved], 1, tokens);
+    const text = sentence([broken, resolved], 1, names);
     expect(text).toContain('missed Raven (rolled 8, needed 7+)');
     expect(text).not.toMatch(/undefined|mount-id/);
   }

@@ -232,7 +232,7 @@ describe('JsonlFileLoader component', () => {
       );
 
       const status = screen.getByTestId('jsonl-loader-status');
-      expect(status).toHaveTextContent('loaded');
+      expect(status).toHaveTextContent('Loaded');
       expect(status).toHaveTextContent('sim-42.jsonl');
       expect(status).toHaveTextContent('50 events');
       expect(status).toHaveTextContent('turns 1–12');

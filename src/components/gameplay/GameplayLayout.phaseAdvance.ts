@@ -61,7 +61,6 @@ export function buildPhaseAdvanceControl({
     disabled,
     disabledReason,
     blockerReasons,
-    requiresConfirmation: command.requiresConfirmation,
     onAdvance: () => {
       if (disabled) return;
       const result = command.commit(actionContext);

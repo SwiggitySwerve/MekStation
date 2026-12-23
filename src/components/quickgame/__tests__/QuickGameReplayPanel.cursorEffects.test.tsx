@@ -14,6 +14,9 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
   const { AttackEffectsLayer } = jest.requireActual<
     typeof import('@/components/gameplay/effects/AttackEffectsLayer')
   >('@/components/gameplay/effects/AttackEffectsLayer');
+  const { DamagePlayheadContext } = jest.requireActual<
+    typeof import('@/components/gameplay/DamageFloater')
+  >('@/components/gameplay/DamageFloater');
   return {
     HexMapDisplay: (
       props: React.ComponentProps<
@@ -21,6 +24,9 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
       >,
     ) => (
       <svg>
+        <DamagePlayheadContext.Consumer>
+          {(playhead) => <desc data-testid="playhead">{playhead}</desc>}
+        </DamagePlayheadContext.Consumer>
         <AttackEffectsLayer
           events={props.events ?? []}
           tokens={props.tokens}
@@ -99,7 +105,10 @@ it('renders combat effects only when the replay cursor reaches them and clears t
   expect(
     screen.getByTestId('attack-effect-event-future-attack'),
   ).toBeInTheDocument();
+  // Only the damage at the playhead floats, never the hits before it.
+  expect(screen.getByTestId('playhead')).toHaveTextContent('future-attack');
 
   await user.click(screen.getByRole('button', { name: /step backward/i }));
+  expect(screen.getByTestId('playhead')).toHaveTextContent('created');
   expect(screen.queryByTestId('attack-effect-event-future-attack')).toBeNull();
 });

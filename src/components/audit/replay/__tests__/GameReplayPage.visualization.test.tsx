@@ -22,6 +22,9 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
   const { AttackEffectsLayer } = jest.requireActual<
     typeof import('@/components/gameplay/effects/AttackEffectsLayer')
   >('@/components/gameplay/effects/AttackEffectsLayer');
+  const { DamagePlayheadContext } = jest.requireActual<
+    typeof import('@/components/gameplay/DamageFloater')
+  >('@/components/gameplay/DamageFloater');
   return {
     HexMapDisplay: (
       props: React.ComponentProps<
@@ -29,6 +32,9 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
       >,
     ) => (
       <svg data-testid="hex-map-display-mock">
+        <DamagePlayheadContext.Consumer>
+          {(playhead) => <desc>{playhead}</desc>}
+        </DamagePlayheadContext.Consumer>
         <AttackEffectsLayer
           events={props.events ?? []}
           tokens={props.tokens}
@@ -83,7 +89,6 @@ function makeReplayProjection(
     playbackState: 'stopped',
     speed: 1,
     currentSequence,
-    currentEvent: null,
     currentIndex,
     totalEvents,
     progress: totalEvents > 1 ? currentIndex / (totalEvents - 1) : 0,
@@ -94,7 +99,6 @@ function makeReplayProjection(
     stepForward: jest.fn(),
     stepBackward: jest.fn(),
     jumpToIndex: jest.fn(),
-    jumpToEvent: jest.fn(),
     setSpeed: jest.fn(),
     seek: jest.fn(),
   };
@@ -243,4 +247,19 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('attack-effect-event-attack-5')).toBeNull();
   });
+});
+
+it('tells the map which event is at the playhead, so only its damage floats', () => {
+  const at = (sequence: number, index: number) => (
+    <ReplayVisualization
+      hexMapState={HEX_MAP_STATE}
+      replay={makeReplayProjection(sequence, index, GAPPED_EVENTS.length)}
+      events={GAPPED_EVENTS}
+    />
+  );
+  const { container, rerender } = render(at(25, 2));
+  const playhead = () => container.querySelector('desc')?.textContent;
+  expect(playhead()).toBe('attack-25');
+  rerender(at(1, 1));
+  expect(playhead()).toBe('attack-1');
 });

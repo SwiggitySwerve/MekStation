@@ -16,6 +16,8 @@
 import React, { useMemo } from 'react';
 
 import { ReplayFooter } from '@/components/audit/replay/GameReplayPage.footer';
+import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
+import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Card } from '@/components/ui';
 import {
@@ -63,6 +65,7 @@ export function QuickGameReplayPanel({
   events,
 }: IQuickGameReplayPanelProps): React.ReactElement {
   const replay = useSharedReplayPlayer({ gameId, events });
+  const currentLine = useReplayCurrentLine(events, replay.currentIndex);
 
   // Pure projection — re-derives on every `currentSequence` tick. The
   // hook is memoized internally so the projection only re-walks the
@@ -107,20 +110,24 @@ export function QuickGameReplayPanel({
           the panel sits in a flow-layout parent. */}
       <div className="bg-surface-base/30 flex min-h-[480px] flex-1 items-center justify-center overflow-hidden">
         {hexMapState.tokens.length > 0 ? (
-          <HexMapDisplay
-            // Per `add-replay-step-and-effect-animations` D6: scope the
-            // animation queue's `mapId` to this surface so a co-mounted
-            // live-play queue can never block on (or be blocked by)
-            // replay animations. `<HexMapDisplay>` already mounts
-            // `<AttackEffectsLayer>` internally with this `mapId`, so
-            // weapon impact visuals fire in replay alongside movement.
-            mapId="quickgame-replay"
-            radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
-            tokens={hexMapState.tokens}
-            hexTerrain={hexMapState.hexTerrain}
-            selectedHex={null}
-            events={visibleEvents}
-          />
+          <DamagePlayheadContext.Provider
+            value={visibleEvents.at(-1)?.id ?? ''}
+          >
+            <HexMapDisplay
+              // Per `add-replay-step-and-effect-animations` D6: scope the
+              // animation queue's `mapId` to this surface so a co-mounted
+              // live-play queue can never block on (or be blocked by)
+              // replay animations. `<HexMapDisplay>` already mounts
+              // `<AttackEffectsLayer>` internally with this `mapId`, so
+              // weapon impact visuals fire in replay alongside movement.
+              mapId="quickgame-replay"
+              radius={hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9}
+              tokens={hexMapState.tokens}
+              hexTerrain={hexMapState.hexTerrain}
+              selectedHex={null}
+              events={visibleEvents}
+            />
+          </DamagePlayheadContext.Provider>
         ) : (
           <div className="p-6 text-center">
             <p className="text-text-theme-secondary">
@@ -133,7 +140,12 @@ export function QuickGameReplayPanel({
         )}
       </div>
 
-      <ReplayFooter replay={replay} events={events} showEventCount />
+      <ReplayFooter
+        replay={replay}
+        events={events}
+        currentLine={currentLine}
+        showEventCount
+      />
     </div>
   );
 }

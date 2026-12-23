@@ -414,7 +414,7 @@ The six columns plus five single-space separators form a 69-char prefix; using z
 5. With zero errors, promote the events and call `onEventsLoaded(events, filename)`.
 6. With any error, show the per-line error list and promote nothing; the prior source stays.
 
-While uploaded events are active, a status pill SHALL read "loaded `<filename>` (`N` events, turns `<minTurn>`–`<maxTurn>`)" with a "clear upload" control that restores the underlying recording or load error. The file SHALL be processed only in-browser via `FileReader` and never sent over the network. Uploaded, demo and saved events SHALL drive the same `useSharedReplayPlayer` and `ReplayTimeline`.
+While uploaded events are active, a status pill SHALL read "Loaded `<filename>` (`N` events, turns `<minTurn>`–`<maxTurn>`)" with a "Clear Upload" control that restores the underlying recording or load error. The file SHALL be processed only in-browser via `FileReader` and never sent over the network. Uploaded, demo and saved events SHALL drive the same `useSharedReplayPlayer` and `ReplayTimeline`.
 
 #### Scenario: Drag-drop of a valid 50-event NDJSON file populates the replay player
 
@@ -433,7 +433,7 @@ While uploaded events are active, a status pill SHALL read "loaded `<filename>` 
 
 #### Scenario: Clearing an upload restores the original source
 
-- **WHEN** "clear upload" is clicked
+- **WHEN** "Clear Upload" is clicked
 - **THEN** the page SHALL stop playback and return to the original match or demo at its first event, or show its load error if no recording was available
 
 #### Scenario: Loaded events drive the shared scrubber
