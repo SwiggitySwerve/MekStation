@@ -14,10 +14,10 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
 
+import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { ActionLedger } from '../ActionLedger';
 import {
   applyGmTimeCascadeProjectedEffects,

@@ -4,11 +4,6 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceUnitHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import {
-  clearAllAerospaceStores,
-  hydrateOrCreateAerospace,
-} from '@/stores/aerospaceStoreRegistry';
-import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
@@ -24,7 +19,19 @@ import { projectAerospaceBVArmor } from '@/utils/construction/contractBVUnitAdap
 
 import { aerospaceBVUnitFromState } from '../aerospaceBVUnitAdapter';
 
-afterEach(() => clearAllAerospaceStores());
+function nanookDefinition() {
+  const source = UnitContract.parse(
+    JSON.parse(
+      fs.readFileSync(
+        "public/data/units/aerospace/Sangihe Shrike-Thrush 'Nanook'.json",
+        'utf8',
+      ),
+    ),
+  );
+  if (!isDefinitionForFamily('aerospace', source))
+    throw Error('Expected aircraft');
+  return source;
+}
 
 it.each([
   AerospaceCockpitType.STANDARD,
@@ -100,6 +107,7 @@ it.each(['nose', 'leftWing', 'rightWing', 'aft'])(
     );
   },
 );
+
 it('rejects unknown armor arcs', () =>
   expect(() => resolveAerospaceContractArc('unknown')).toThrow(
     'Unknown aerospace arc',
@@ -145,23 +153,11 @@ it.each([
     expect(getNativeArmorBVMultiplier(code)).toBe(getArmorBVMultiplier(name));
   },
 );
+
 it('preserves normalized spellings and unknown numeric fallback', () => {
   expect(getNativeArmorBVMultiplier('ANTI_PENETRATIVE_ABLATION')).toBe(1.2);
   expect(getNativeArmorBVMultiplier(-1)).toBe(1);
 });
-function nanookDefinition() {
-  const source = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        "public/data/units/aerospace/Sangihe Shrike-Thrush 'Nanook'.json",
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', source))
-    throw Error('Expected aircraft');
-  return source;
-}
 
 it('retains native patchwork codes separately from the existing allocated points', () => {
   const source = nanookDefinition();
@@ -194,37 +190,14 @@ it.each([
     ).toThrow(new RegExp('armorTypeByArc.' + arc));
   },
 );
+
 it('serializes source codes with PATCHWORK identity without copying allocated points', () => {
   const codes = { NOSE: 0, LEFT_WING: 3, RIGHT_WING: 3, AFT: 2 };
   expect(
     serializeAerospaceArmorIdentity('STANDARD', { armorTypeByArc: codes }),
   ).toEqual({ type: 'PATCHWORK', typeByArc: codes, barRating: undefined });
 });
-it('reopens persisted native codes and clears them when choosing a global armor type', () => {
-  localStorage.clear();
-  const state = createDefaultAerospaceState({
-    name: 'Patchwork',
-    tonnage: 25,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  const store = createAerospaceStore(state);
-  store.setState({ armorTypeByArc: { NOSE: 4 } });
-  const key = `megamek-aerospace-${state.id}`;
-  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).toMatchObject({
-    state: { armorTypeByArc: { NOSE: 4 } },
-  });
-  const reopened = hydrateOrCreateAerospace(state.id, {
-    name: 'Reopened',
-    tonnage: 25,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  expect(reopened.getState().armorTypeByArc).toEqual({ NOSE: 4 });
-  reopened.getState().setArmorType(ArmorTypeEnum.STANDARD);
-  expect(reopened.getState().armorTypeByArc).toBeUndefined();
-  expect(JSON.parse(localStorage.getItem(key) ?? 'null')).not.toHaveProperty(
-    'state.armorTypeByArc',
-  );
-});
+
 it('preserves ordinary support BAR serialization', () => {
   expect(
     serializeAerospaceArmorIdentity('STANDARD', {

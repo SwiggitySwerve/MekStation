@@ -13,8 +13,6 @@
 import { describe, it, expect } from '@jest/globals';
 import { createHash } from 'node:crypto';
 
-import { aggregateSalvageCandidates } from '@/lib/campaign/salvage/salvageEngine';
-import { validateSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitRecovery';
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
@@ -26,16 +24,11 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { projectCustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import {
-  GameEventType,
   GameSide,
   GameStatus,
-  type IDamageAppliedPayload,
-  type IGameConfig,
   type IGameCreatedPayload,
-  type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
@@ -44,51 +37,17 @@ import {
   endGame,
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSessionCore';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { deriveCombatOutcome, isSessionCompleted } from '../combatOutcome';
-
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
-
-const units: IGameUnit[] = [
-  {
-    id: 'attacker',
-    name: 'Hunchback',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'p1',
-    gunnery: 4,
-    piloting: 5,
-  },
-  {
-    id: 'target',
-    name: 'Marauder',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'p2',
-    gunnery: 4,
-    piloting: 5,
-  },
-];
-
-/**
- * Build a fresh, finished session for assertion convenience.
- * Player wins by destruction (the most common Phase 1 path).
- */
-function buildCompletedSession(): IGameSession {
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  session = endGame(session, GameSide.Player, 'destruction');
-  return session;
-}
+import {
+  buildCompletedSession,
+  injectKillEvents,
+  config,
+  units,
+} from './combatOutcome.fixtures.test-helpers';
 
 /**
  * The two outcomes whose bytes are pinned: the session as it ended, and the
@@ -213,35 +172,6 @@ describe('outcome salvage provenance', () => {
       unitSource: 'custom',
     });
     expect(outcome.unitDeltas[1]).not.toHaveProperty('sourceVersion');
-  });
-
-  it('carries real session damage into a recovery that requires canonical confirmation', () => {
-    const session = injectKillEvents(
-      buildCompletedSession(),
-      'attacker',
-      'target',
-      50,
-      true,
-    );
-    const outcome = deriveCombatOutcome(session, {
-      capturedAt: '2026-11-07T00:00:00Z',
-    });
-    const candidate = aggregateSalvageCandidates(outcome).candidates.find(
-      (candidate) => candidate.source === 'unit',
-    );
-    expect(candidate?.unitId).toBe('target');
-    expect(candidate?.recovery).toMatchObject({
-      unitRef: 'mad-3r',
-      combatState: {
-        combatReady: false,
-        currentStructurePerLocation: { center_torso: 0 },
-      },
-    });
-    expect(validateSalvageUnitRecovery(candidate).kind).toBe('refused');
-    expect(validateSalvageUnitRecovery(candidate, 'mad-3r')).toMatchObject({
-      kind: 'ready',
-      recovery: { unitSource: 'canonical' },
-    });
   });
 });
 
@@ -424,106 +354,6 @@ describe('assertCombatOutcomeCurrent', () => {
     );
   });
 });
-
-// ===========================================================================
-// Kill Attribution (task 7.4)
-// ===========================================================================
-//
-// `derivePostBattleReport` credits a kill to the attacker stored in the
-// per-target `damageAttribution` map at the moment a `UnitDestroyed` event
-// fires. `deriveCombatOutcome` composes that report under `outcome.report`,
-// so kill attribution is observable transitively. These tests assert that
-// the count surfaces correctly through the outcome's composed report.
-// ===========================================================================
-
-/**
- * Inject an `AttackResolved` → `DamageApplied` → optional `UnitDestroyed`
- * event triple onto a session. Mirrors the helper from
- * `addVictoryAndPostBattleSummary.smoke.test.ts` so the kill-attribution
- * assertion exercises the same code path the engine uses in production.
- */
-function injectKillEvents(
-  session: IGameSession,
-  attackerId: string,
-  targetId: string,
-  damage: number,
-  destroyTarget: boolean,
-): IGameSession {
-  const baseSeq = session.events.length;
-  const turn = session.currentState.turn;
-  const phase = session.currentState.phase;
-
-  const resolvedEvent: IGameEvent = {
-    id: `seed-resolved-${baseSeq}`,
-    gameId: session.id,
-    sequence: baseSeq,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.AttackResolved,
-    turn,
-    phase,
-    actorId: attackerId,
-    payload: {
-      attackerId,
-      targetId,
-      weaponId: 'ml-1',
-      roll: 10,
-      toHitNumber: 4,
-      hit: true,
-      location: 'center_torso',
-      damage,
-    },
-  };
-
-  const damageEvent: IGameEvent = {
-    id: `seed-damage-${baseSeq + 1}`,
-    gameId: session.id,
-    sequence: baseSeq + 1,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.DamageApplied,
-    turn,
-    phase,
-    actorId: targetId,
-    payload: {
-      unitId: targetId,
-      location: 'center_torso',
-      damage,
-      armorRemaining: 0,
-      structureRemaining: 0,
-      locationDestroyed: destroyTarget,
-    } as IDamageAppliedPayload,
-  };
-
-  const newEvents: IGameEvent[] = [
-    ...session.events,
-    resolvedEvent,
-    damageEvent,
-  ];
-
-  if (destroyTarget) {
-    const destroyedEvent: IGameEvent = {
-      id: `seed-destroyed-${baseSeq + 2}`,
-      gameId: session.id,
-      sequence: baseSeq + 2,
-      timestamp: new Date().toISOString(),
-      type: GameEventType.UnitDestroyed,
-      turn,
-      phase,
-      actorId: targetId,
-      payload: {
-        unitId: targetId,
-        cause: 'damage',
-        killerUnitId: attackerId,
-      } as IUnitDestroyedPayload,
-    };
-    newEvents.push(destroyedEvent);
-  }
-
-  return {
-    ...session,
-    events: newEvents,
-    currentState: deriveState(session.id, newEvents),
-  };
-}
 
 describe('deriveCombatOutcome — kill attribution (task 7.4)', () => {
   it('credits a kill to the last attacker via outcome.report.units[].kills', () => {

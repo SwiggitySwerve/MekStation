@@ -1,4 +1,3 @@
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 /**
  * D-2 seam tests — production registration of the financial, turnover,
  * faction-standing, and vocational-training day processors.
@@ -15,8 +14,6 @@ import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
  * departure applied on a failed turnover roll, regard decayed, vocational
  * timer advanced) — not the module logic in isolation.
  */
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import {
   ICampaign,
   createDefaultCampaignOptions,
@@ -35,6 +32,11 @@ import { IForce } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
 import { IPilot, PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { getDayPipeline, _resetDayPipeline } from '../../dayPipeline';
 import {
   registerBuiltinProcessors,

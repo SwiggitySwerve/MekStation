@@ -11,10 +11,6 @@ import type { BotPlayer } from '@/simulation/ai/BotPlayer';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
-import {
-  buildDeclareMovementIntent,
-  translateIntentToEvents,
-} from '@/lib/p2p/intentTranslation';
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
 import {
   Facing,
@@ -27,7 +23,6 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IHex,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
@@ -39,7 +34,6 @@ import {
   advancePhase,
   appendEvent,
   createGameSession,
-  isOwnedGameSession,
   resolvePendingPSRs,
   rollInitiative,
   startGame,
@@ -49,45 +43,17 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { runMovementPhase } from '../GameEngine.phases';
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions';
 import { runInteractiveSessionAITurn } from '../InteractiveSession.ai';
+import {
+  WATER_1,
+  makeGrid,
+  makeUnit,
+  psrTuples,
+} from './interactiveTerrainPsr.test-helpers';
 
 const ORIGIN = { q: 0, r: 0 };
 const NEXT = { q: 1, r: 0 };
 const FAR = { q: 2, r: 0 };
-const WATER_1 = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
 const WATER_3 = JSON.stringify([{ type: TerrainType.Water, level: 3 }]);
-
-function makeGrid(terrain: Readonly<Record<string, string>> = {}): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -6; q <= 6; q++) {
-    for (let r = -6; r <= 6; r++) {
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrain[key] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 6 }, hexes };
-}
-
-function makeUnit(
-  id: string,
-  side: GameSide,
-  overrides: Partial<IGameUnit> = {},
-): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
 
 /** m1 stands at the origin facing Southeast (toward q+1); the blocker is far away. */
 function sessionAtMovement(m1: Partial<IGameUnit> = {}): IGameSession {
@@ -162,19 +128,6 @@ function appended(
   after: IGameSession,
 ): readonly IGameEvent[] {
   return after.events.slice(before.events.length);
-}
-
-function psrTuples(events: readonly IGameEvent[]) {
-  return events
-    .filter((event) => event.type === GameEventType.PSRTriggered)
-    .map((event) => {
-      const payload = event.payload as IPSRTriggeredPayload;
-      return [
-        payload.reasonCode,
-        payload.additionalModifier,
-        payload.triggerSource,
-      ];
-    });
 }
 
 describe('interactive movement terrain PSR wiring', () => {
@@ -520,79 +473,5 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
     expect(psrTuples(appended(session, moved))).toEqual([
       [PSRTrigger.EnteringWater, -1, 'movement-step:0'],
     ]);
-  });
-
-  it('T-I7 P2P host translation emits declare, PSR, lock with dense sequences, queued once', () => {
-    const HOST = 'host-peer';
-    const GUEST = 'guest-peer';
-    let session = createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 30,
-        victoryConditions: ['destroy_all'],
-        optionalRules: [],
-      },
-      [
-        makeUnit('host-0', GameSide.Player),
-        makeUnit('guest-0', GameSide.Opponent),
-      ],
-      {
-        id: 'match-1',
-        createdAt: '2026-04-30T00:00:00.000Z',
-        hostPeerId: HOST,
-        guestPeerId: GUEST,
-        sideOwners: { [GameSide.Player]: HOST, [GameSide.Opponent]: GUEST },
-      },
-    );
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session, GameSide.Player, () => 6);
-    session = advancePhase(session);
-    expect(isOwnedGameSession(session)).toBe(true);
-    expect(session.currentState.phase).toBe(GamePhase.Movement);
-    const guest = session.currentState.units['guest-0'];
-    const to = { q: guest.position.q, r: guest.position.r + 1 };
-    const grid = makeGrid({ [`${to.q},${to.r}`]: WATER_1 });
-
-    const result = translateIntentToEvents(
-      buildDeclareMovementIntent(GUEST, {
-        unitId: 'guest-0',
-        from: guest.position,
-        to,
-        facing: guest.facing,
-        movementType: MovementType.Walk,
-        mpUsed: 1,
-        heatGenerated: 0,
-      }),
-      session,
-      {
-        movementGrid: grid,
-        movementByUnit: new Map([
-          ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
-        ]),
-        weaponsByUnit: new Map(),
-      },
-    );
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.events.map((event) => event.type)).toEqual([
-      GameEventType.MovementDeclared,
-      GameEventType.PSRTriggered,
-      GameEventType.MovementLocked,
-    ]);
-    expect(result.events.map((event) => event.sequence)).toEqual([
-      session.events.length,
-      session.events.length + 1,
-      session.events.length + 2,
-    ]);
-    expect(psrTuples(result.events)).toEqual([
-      [PSRTrigger.EnteringWater, -1, 'movement-step:0'],
-    ]);
-
-    const applied = result.events.reduce(
-      (next, event) => appendEvent(next, event),
-      session,
-    );
-    expect(applied.currentState.units['guest-0'].pendingPSRs).toHaveLength(1);
   });
 });

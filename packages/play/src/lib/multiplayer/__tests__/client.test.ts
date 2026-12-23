@@ -9,10 +9,8 @@
  *   - Reconnect schedules with exponential backoff
  */
 
-import type { IVaultIdentity } from '@/types/vault';
+import type { IPlayerToken } from '@/types/multiplayer/Player';
 
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
-import { generateKeyPair } from '@/services/vault/IdentityService';
 import {
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_READER_MAX_VERSION,
@@ -465,19 +463,15 @@ describe('multiplayer client', () => {
     expect(f.offered[0]).toEqual(credentialProtocols('tok'));
   });
 
-  it('puts a match-scoped structured token on the credential subprotocol', async () => {
-    const kp = await generateKeyPair();
-    const identity: IVaultIdentity = {
-      id: 'identity-id',
-      displayName: 'Scoped Pilot',
-      publicKey: Buffer.from(kp.publicKey).toString('base64'),
-      privateKey: Buffer.from(kp.privateKey).toString('base64'),
-      friendCode: 'AAAA-BBBB-CCCC-DDDD',
-      createdAt: new Date().toISOString(),
-    };
-    const token = await issuePlayerToken(identity, {
+  it('puts a match-scoped structured token on the credential subprotocol', () => {
+    const token: IPlayerToken = {
+      playerId: 'pid_scoped',
+      issuedAt: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2026-01-01T01:00:00.000Z',
+      publicKey: 'public-key',
+      signature: 'signature',
       scope: { kind: 'match', id: 'm1' },
-    });
+    };
     const f = makeMockSocketFactory();
     connect(
       'ws://localhost/x',

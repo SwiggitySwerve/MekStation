@@ -3,8 +3,6 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { TurnoverFrequency } from '@/types/campaign/Campaign';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -13,6 +11,10 @@ import { Money } from '@/types/campaign/Money';
 
 import type { TurnoverReport } from '../../turnover/turnoverCheck';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import { runTurnoverChecks } from '../../turnover/turnoverCheck';
 import {

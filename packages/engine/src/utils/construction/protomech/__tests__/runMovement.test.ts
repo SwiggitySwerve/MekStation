@@ -1,26 +1,12 @@
-import { act, render, renderHook } from '@testing-library/react';
-import { createElement, Fragment, type PropsWithChildren } from 'react';
-
-import { ProtoMechStatusBar } from '@/components/customizer/protomech/ProtoMechStatusBar';
-import { useProtoMechMovementControls } from '@/components/customizer/protomech/ProtoMechStructureTab.logic';
-import { ProtoMechMovementSection } from '@/components/customizer/protomech/ProtoMechStructureTab.sections';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import {
-  clearAllProtoMechStores,
-  hydrateOrCreateProtoMech,
-} from '@/stores/protoMechStoreRegistry';
-import {
-  createProtoMechStore,
-  ProtoMechStoreContext,
-} from '@/stores/useProtoMechStore';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   createDefaultProtoMechState,
   computeProtoMechBVFromState,
 } from '@/unit-editor/protoMechState';
 
-import { computeProtoEngineRating, computeRunMP } from '../index';
+import { computeRunMP } from '../index';
 import { calculateProtoMechBV } from '../protoMechBV';
 
 jest.mock('@/utils/construction/protomech/protoMechBV', () => {
@@ -34,7 +20,6 @@ jest.mock('@/utils/construction/protomech/protoMechBV', () => {
 });
 
 describe('Pinned undamaged ProtoMech running movement', () => {
-  afterEach(() => clearAllProtoMechStores(true));
   // Actual ProtoMek.getRunMP observations at MegaMek48fcb2f6.
   it.each([
     [0, 0, 0],
@@ -72,76 +57,6 @@ describe('Pinned undamaged ProtoMech running movement', () => {
       });
     },
   );
-
-  it.each([false, true])(
-    'refreshes all six movement actions with booster=%s',
-    (booster) => {
-      const store = createProtoMechStore({
-        ...createDefaultProtoMechState({ tonnage: 2 }),
-        hasMyomerBooster: booster,
-      });
-      const check = (walk: number, run: number) => {
-        expect(store.getState()).toMatchObject({
-          walkMP: walk,
-          cruiseMP: walk,
-          flankMP: run,
-        });
-        expect(store.getState().bvBreakdown).toEqual(
-          computeProtoMechBVFromState(store.getState()),
-        );
-      };
-      store.getState().setCruiseMP(5);
-      check(5, booster ? 10 : 8);
-      store.getState().setWalkMP(3);
-      check(3, booster ? 6 : 5);
-      store.getState().setEngineRating(16);
-      check(5, booster ? 10 : 8);
-      expect(store.getState().engineRating).toBe(16);
-      store.getState().setChassisType(ProtoChassis.QUAD);
-      check(5, booster ? 10 : 8);
-      expect(store.getState().engineRating).toBe(12);
-      // A tonnage edit keeps the walk and recomputes the engine for it
-      // (PMStructureTab.java:446-456); it used to reset walk to 10 minus the tonnage.
-      store.getState().setTonnage(7);
-      check(5, booster ? 10 : 8);
-      const quad7 = computeProtoEngineRating(7, 5, ProtoChassis.QUAD);
-      expect(store.getState().engineRating).toBe(quad7);
-      store.getState().setMyomerBooster(!booster);
-      check(5, booster ? 8 : 10);
-      expect(store.getState().engineRating).toBe(quad7);
-    },
-  );
-
-  it('retains existing clamps and the direct-rating zero-speed case', () => {
-    const store = createProtoMechStore(
-      createDefaultProtoMechState({ tonnage: 2 }),
-    );
-    store.getState().setCruiseMP(0);
-    expect(store.getState()).toMatchObject({ walkMP: 1, flankMP: 2 });
-    // MML bounds walk only by the engine (rating <= 500): a 2 t biped's fastest walk is
-    // 166, whose rating is 498; walk 167 would need 502 (PMStructureTab.java:264-276).
-    store.getState().setWalkMP(999);
-    expect(store.getState()).toMatchObject({ walkMP: 166, flankMP: 249 });
-    store.getState().setEngineRating(0);
-    expect(store.getState()).toMatchObject({
-      walkMP: 0,
-      cruiseMP: 0,
-      flankMP: 0,
-    });
-  });
-
-  it('preserves saved flank through unrelated edits until a movement edit', () => {
-    const store = createProtoMechStore({
-      ...createDefaultProtoMechState({ tonnage: 2 }),
-      walkMP: 5,
-      cruiseMP: 5,
-      flankMP: 6,
-    });
-    store.getState().setName('Saved movement');
-    expect(store.getState().flankMP).toBe(6);
-    store.getState().setWalkMP(5);
-    expect(store.getState().flankMP).toBe(8);
-  });
 
   it.each([false, true])(
     'derives missing saved flank from explicit booster=%s',
@@ -204,97 +119,4 @@ describe('Pinned undamaged ProtoMech running movement', () => {
       expect(JSON.stringify(loaded.data.unit)).toBe(before);
     },
   );
-
-  it.each([
-    [false, false],
-    [false, true],
-    [true, false],
-    [true, true],
-  ])(
-    'displays saved flank consistently after storage reload (compact=%s, booster=%s)',
-    (compact, booster) => {
-      const id = '11111111-2222-4333-8444-555555555555';
-      const saved = {
-        ...createDefaultProtoMechState({ tonnage: 2, id }),
-        walkMP: 5,
-        cruiseMP: 5,
-        flankMP: 6,
-        hasMyomerBooster: booster,
-      };
-      Reflect.deleteProperty(saved, 'bvBreakdown');
-      const storageKey = `megamek-protomech-${id}`;
-      const stored = JSON.stringify({ state: saved, version: 0 });
-      localStorage.setItem(storageKey, stored);
-      const store = hydrateOrCreateProtoMech(id, { tonnage: 2 });
-
-      function MovementAndStatus() {
-        const controls = useProtoMechMovementControls(false);
-        return createElement(
-          Fragment,
-          null,
-          createElement(ProtoMechMovementSection, {
-            readOnly: false,
-            controls,
-          }),
-          createElement(ProtoMechStatusBar, { compact }),
-        );
-      }
-      const view = render(
-        createElement(
-          ProtoMechStoreContext.Provider,
-          { value: store },
-          createElement(MovementAndStatus),
-        ),
-      );
-      const check = (run: number) => {
-        expect(view.getByText('Run MP').nextElementSibling).toHaveTextContent(
-          new RegExp(`^${run}$`),
-        );
-        expect(view.getByText(`5/${run}`)).toBeInTheDocument();
-        expect(store.getState()).toMatchObject({
-          walkMP: 5,
-          cruiseMP: 5,
-          flankMP: run,
-        });
-        expect(
-          jest.mocked(calculateProtoMechBV).mock.lastCall?.[0],
-        ).toMatchObject({
-          walkMP: 5,
-          runMP: run,
-        });
-      };
-      check(6);
-      expect(localStorage.getItem(storageKey)).toBe(stored);
-      act(() => store.getState().setName('Saved movement'));
-      check(6);
-      act(() => store.getState().setWalkMP(5));
-      check(booster ? 10 : 8);
-      act(() => store.getState().setMyomerBooster(!booster));
-      check(booster ? 8 : 10);
-    },
-  );
-
-  it('displays boosted Run while retaining base Walk in the real controls', () => {
-    const store = createProtoMechStore(
-      createDefaultProtoMechState({ tonnage: 2 }),
-    );
-    store.getState().setWalkMP(5);
-    store.getState().setMyomerBooster(true);
-    const wrapper = ({ children }: PropsWithChildren) =>
-      createElement(ProtoMechStoreContext.Provider, { value: store }, children);
-    const { result } = renderHook(() => useProtoMechMovementControls(false), {
-      wrapper,
-    });
-    expect(result.current.effectiveWalk).toBe(5);
-    expect(result.current.runMP).toBe(10);
-    const view = render(
-      createElement(ProtoMechMovementSection, {
-        readOnly: false,
-        controls: result.current,
-      }),
-    );
-    expect(view.container.textContent).not.toMatch(
-      /walk \+ 1|\+1 booster|\+1 walk/i,
-    );
-  });
 });

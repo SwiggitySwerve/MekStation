@@ -14,7 +14,7 @@
  *   If `NODE_CATALOG_LOADER=fs` env flag is preferred in Phase 5, Phase 5 can
  *   wire this service at its entry point — no global swap needed.
  *
- * Loader pattern lifted from `scripts/validate-bv.ts:4648-5193`.
+ * Loader pattern lifted from `scripts/validate-units/validate-bv.ts:4648-5193`.
  */
 
 import * as fs from 'fs';
@@ -387,7 +387,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     }
 
     // Resolve the file path against the catalog base directory.
-    // pattern: scripts/validate-bv.ts:5173 `path.join(basePath, iu.path)`
+    // pattern: scripts/validate-units/validate-bv.ts:5173 `path.join(basePath, iu.path)`
     const unitFilePath = path.join(this.projectRoot, 'public', entry.filePath);
 
     // An indexed source failure must remain distinguishable from an absent ID

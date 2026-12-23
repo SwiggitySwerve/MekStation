@@ -15,12 +15,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { initializeEquipment } from '@/__tests__/service/printing/catalogRecordSheets.helpers';
 import {
   buildEditableMechBVInput,
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
+import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { createUnitStore } from '@/stores/unit/useUnitStore';

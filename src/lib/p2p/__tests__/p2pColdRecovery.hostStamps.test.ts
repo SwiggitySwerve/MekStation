@@ -11,6 +11,11 @@ import * as Y from 'yjs';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
+import {
+  createHostIntentRouter,
+  type HostIntentRouterResult,
+} from '@/lib/p2p/hostIntentRouter';
+import { buildEndPhaseIntent } from '@/lib/p2p/intentTranslation';
 import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededD6Roller } from '@/simulation/core';
 import {
@@ -26,11 +31,6 @@ import {
   createGameSessionChannel,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
-import {
-  createHostIntentRouter,
-  type HostIntentRouterResult,
-} from '../hostIntentRouter';
-import { buildEndPhaseIntent } from '../intentTranslation';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 describe('P2P channel logs cold-recover after an accepted dice command', () => {

@@ -25,6 +25,10 @@ import { PROTO_ARMOR_TYPE_OPTIONS } from '@/components/customizer/protomech/Prot
 import { ARMOR_TYPE_OPTIONS as VEHICLE_ARMOR_TYPE_OPTIONS } from '@/components/customizer/vehicle/VehicleArmorTab.constants';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
 import {
+  createClanComponentTechBases,
+  createISComponentTechBases,
+} from '@/stores/__tests__/storeTestHelpers';
+import {
   AerospaceStoreContext,
   createNewAerospaceStore,
 } from '@/stores/useAerospaceStore';
@@ -34,11 +38,6 @@ import {
   getValidArmorTypes,
   isArmorTypeValid,
 } from '@/utils/techBaseValidation';
-
-import {
-  createClanComponentTechBases,
-  createISComponentTechBases,
-} from '../../../__tests__/helpers/storeTestHelpers';
 
 afterEach(cleanup);
 

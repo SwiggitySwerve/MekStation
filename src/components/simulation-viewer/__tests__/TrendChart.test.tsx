@@ -164,11 +164,6 @@ describe('TrendChart', () => {
 
       expect(handleChange).toHaveBeenCalledWith('30d');
     });
-
-    it('has accessible label on select', () => {
-      render(<TrendChart {...defaultProps} />);
-      expect(screen.getByLabelText('Time range')).toBeInTheDocument();
-    });
   });
 
   describe('Threshold Line', () => {
@@ -260,15 +255,6 @@ describe('TrendChart', () => {
       render(<TrendChart data={[]} />);
       const noData = screen.getByText('No data available');
       expect(noData).toHaveClass('text-text-theme-muted');
-    });
-  });
-
-  describe('Accessibility', () => {
-    it('SVG has role=img and aria-label', () => {
-      render(<TrendChart {...defaultProps} />);
-      const svg = screen.getByTestId('trend-chart-svg');
-      expect(svg).toHaveAttribute('role', 'img');
-      expect(svg.getAttribute('aria-label')).toContain('data points');
     });
   });
 

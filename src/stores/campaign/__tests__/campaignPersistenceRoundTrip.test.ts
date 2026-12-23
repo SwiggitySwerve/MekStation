@@ -39,14 +39,14 @@ import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import {
-  SAMPLE_CANDIDATES,
-  SAMPLE_OFFERS,
-} from '@/components/campaign/command/__fixtures__/commandFixtures';
-import {
   deserializeCampaignBody,
   serializeCampaign as serializeCampaignBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import {
+  SAMPLE_CANDIDATES,
+  SAMPLE_OFFERS,
+} from '@/stores/campaign/__fixtures__/commandFixtures';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -520,6 +520,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
 
     store.getState().updateCampaign({
       activePreset: 'pirate',
+      rngSeed: 3_745_730_713,
       currentSystemId: 'new-avalon',
       gmInterventionEvents: [
         {
@@ -665,6 +666,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     const reloaded = fresh.getState().getCampaign() as ICampaignWithCommand;
 
     expect(reloaded.activePreset).toBe('pirate');
+    expect(reloaded.rngSeed).toBe(3_745_730_713);
     expect(reloaded.currentSystemId).toBe('new-avalon');
     expect(reloaded.gmInterventionEvents).toHaveLength(1);
     expect(reloaded.gmInterventionEvents![0]).toMatchObject({

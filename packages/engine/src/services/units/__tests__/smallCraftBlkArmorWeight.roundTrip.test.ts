@@ -16,142 +16,32 @@
  */
 
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { SmallCraftUnitHandler } from '@/services/units/handlers/SmallCraftUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import { PINNED_BLKS } from '@/services/units/unitLoaderService/__tests__/aerospaceNumericRoundTrip.fixtures';
-import {
-  mapAerospaceDefinitionToState,
-  type AerospaceDefinition,
-} from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { createAerospaceStore } from '@/stores/useAerospaceStore';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
+import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 
-import legalityFixtures from '../handlers/__tests__/fixtures/source-load-legality.json';
+import {
+  blkExporter,
+  RAW_DRAGONSTAR,
+  RAW_INTREPID,
+  RAW_AHAB,
+  RAW_KING_KARNOV,
+  RAW_BUS,
+  RAW_CONV_FIGHTER,
+  appendArmorWeightTag,
+  replaceTag,
+  importPortableAerospace,
+  parseBlkOrThrow,
+} from './smallCraftBlkArmorWeight.roundTrip.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: jest.requireActual(
     '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
   ).readOfficialEquipmentJson,
 }));
-
-const parser = new BlkParserService();
-const blkExporter = getBlkExportService();
-
-const RAW_DRAGONSTAR = PINNED_BLKS.dragonstar3060.content;
-const RAW_INTREPID = PINNED_BLKS.intrepid2331.content;
-const RAW_AHAB = PINNED_BLKS.ahab443.content;
-const RAW_KING_KARNOV = PINNED_BLKS.kingKarnovKc6.content;
-const RAW_BUS = legalityFixtures.nativeValidity.rows.find((row) =>
-  row.path.endsWith('/Bus S-7AC.blk'),
-)!.content;
-
-const RAW_CONV_FIGHTER = `<BlockVersion>
-1
-</BlockVersion>
-<Version>
-MAM0
-</Version>
-<UnitType>
-ConvFighter
-</UnitType>
-<Name>
-Probe ConvFighter
-</Name>
-<Model>
-CF-1
-</Model>
-<year>
-3050
-</year>
-<type>
-IS Level 2
-</type>
-<motion_type>
-Aerodyne
-</motion_type>
-<Tonnage>
-30
-</Tonnage>
-<SafeThrust>
-5
-</SafeThrust>
-<engine_type>
-1
-</engine_type>
-<heatsinks>
-0
-</heatsinks>
-<sink_type>
-0
-</sink_type>
-<fuel>
-160
-</fuel>
-<armor_type>
-0
-</armor_type>
-<armor_tech_level>
-1
-</armor_tech_level>
-<armor>
-10
-6
-6
-8
-</armor>
-<Nose Equipment>
-ISMachineGun
-</Nose Equipment>`;
-
-function appendArmorWeightTag(blk: string, value: string): string {
-  return `${blk.trimEnd()}\n\n<armorWeight>\n${value}\n</armorWeight>\n`;
-}
-
-function replaceTag(blk: string, tag: string, value: string): string {
-  return blk.replace(
-    new RegExp(`<${tag}>[\\s\\S]*?<\\/${tag}>`, 'i'),
-    `<${tag}>\n${value}\n</${tag}>`,
-  );
-}
-
-function stripTransientFields(raw: unknown): AerospaceDefinition {
-  const cloned = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
-  delete cloned.blkSource;
-  delete cloned.aerospaceEditor;
-  const parsed = UnitContract.parse(cloned);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error('Expected aerospace contract definition');
-  }
-  return parsed;
-}
-
-async function importPortableAerospace(
-  blk: string,
-): Promise<AerospaceDefinition> {
-  const imported = await importBLKDefinition(blk);
-  if (!imported.success) {
-    throw new Error(
-      `importBLKDefinition failed: ${JSON.stringify(imported.error)}`,
-    );
-  }
-  return stripTransientFields(imported.data.definition);
-}
-
-function parseBlkOrThrow(blk: string) {
-  const parsed = parser.parse(blk);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 describe('Small Craft native BLK <armorWeight> import/export and cold round-trips', () => {
   describe('BLK import (importBLKDefinition.aerospace)', () => {
@@ -344,94 +234,6 @@ describe('Small Craft native BLK <armorWeight> import/export and cold round-trip
   });
 
   describe('BLK export (BlkExportAerospace + BlkExportAerospaceMetadata)', () => {
-    it('omits <armorWeight> for matching Small Craft states (including stock, ULP noise, and SI-bonus-only 0t)', async () => {
-      for (const blk of [RAW_DRAGONSTAR, RAW_BUS, RAW_INTREPID]) {
-        const state = mapAerospaceDefinitionToState(
-          await importPortableAerospace(blk),
-        );
-        const exported = exportAerospaceUnit(state);
-        expect(exported.success).toBe(true);
-        expect(exported.content).not.toContain('<armorWeight>');
-      }
-
-      const dragonstar = mapAerospaceDefinitionToState(
-        await importPortableAerospace(RAW_DRAGONSTAR),
-      );
-
-      // ULP noise around 16.5t must NOT emit <armorWeight>
-      const noisy = exportAerospaceUnit({
-        ...dragonstar,
-        armorTonnage: 16.5 + 1e-15,
-      });
-      expect(noisy.success).toBe(true);
-      expect(noisy.content).not.toContain('<armorWeight>');
-
-      // SI-bonus-only points (<= 4 * 6 = 24) + paid 0t -> matching 0t, omit
-      const store = createAerospaceStore(dragonstar);
-      store.getState().clearAllArmor();
-      store.getState().setArcArmor(AerospaceLocation.NOSE, 24);
-      store.getState().setArmorTonnage(0);
-      const siOnly = exportAerospaceUnit(store.getState());
-      expect(siOnly.success).toBe(true);
-      expect(siOnly.content).not.toContain('<armorWeight>');
-    });
-
-    it('emits <armorWeight> for divergent Small Craft states (including explicit 0, -0, clearAllArmor, SI change, and armor-type change)', async () => {
-      const dragonstar = mapAerospaceDefinitionToState(
-        await importPortableAerospace(RAW_DRAGONSTAR),
-      );
-
-      // Paid > installed
-      const higherStore = createAerospaceStore(dragonstar);
-      higherStore.getState().setArmorTonnage(18.5);
-      const higherExport = exportAerospaceUnit(higherStore.getState());
-      expect(higherExport.success).toBe(true);
-      expect(higherExport.content).toContain(
-        '<armorWeight>\n18.5\n</armorWeight>',
-      );
-
-      // Explicit 0 and -0 while installed is 16.5t
-      for (const zero of [0, -0]) {
-        const zeroExport = exportAerospaceUnit({
-          ...dragonstar,
-          armorTonnage: zero,
-        });
-        expect(zeroExport.success).toBe(true);
-        expect(zeroExport.content).toContain(
-          '<armorWeight>\n0\n</armorWeight>',
-        );
-      }
-
-      // clearAllArmor keeps paid 16.5t while installed drops to 0t
-      const clearedStore = createAerospaceStore(dragonstar);
-      clearedStore.getState().clearAllArmor();
-      const clearedExport = exportAerospaceUnit(clearedStore.getState());
-      expect(clearedExport.success).toBe(true);
-      expect(clearedExport.content).toContain(
-        '<armorWeight>\n16.5\n</armorWeight>',
-      );
-
-      // setStructuralIntegrity(8): paid stays 16.5t while installed drops to 16.0t
-      const siStore = createAerospaceStore(dragonstar);
-      siStore.getState().setStructuralIntegrity(8);
-      const siExport = exportAerospaceUnit(siStore.getState());
-      expect(siExport.success).toBe(true);
-      expect(siExport.content).toContain('<armorWeight>\n16.5\n</armorWeight>');
-
-      // setArmorType(FERRO_FIBROUS_IS): paid stays 16.5t while installed drops to 15.0t
-      const faStore = createAerospaceStore(dragonstar);
-      faStore.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_IS);
-      const faExport = exportAerospaceUnit(faStore.getState());
-      expect(faExport.success).toBe(true);
-      expect(faExport.content).toContain('<armorWeight>\n16.5\n</armorWeight>');
-
-      // Trimming paid to match installed 15.0t omits <armorWeight> again
-      faStore.getState().setArmorTonnage(15);
-      const faMatched = exportAerospaceUnit(faStore.getState());
-      expect(faMatched.success).toBe(true);
-      expect(faMatched.content).not.toContain('<armorWeight>');
-    });
-
     it('fails closed on invalid Small Craft armorTonnage during BLK export', async () => {
       const dragonstar = mapAerospaceDefinitionToState(
         await importPortableAerospace(RAW_DRAGONSTAR),

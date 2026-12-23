@@ -21,10 +21,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
-import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import {
   AutoAwardCategory,
   createDefaultAutoAwardConfig,
@@ -36,6 +32,11 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { Money } from '@/types/campaign/Money';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPhase } from '../../dayPipeline';
 import {
   createAutoAwardsProcessor,
@@ -136,43 +137,13 @@ function clearStores(): void {
     missionCount: 0,
   });
   usePilotStore.setState({ pilots: [] });
-  resetPilotRequestsForTests();
 }
 
-// ----------------------------------------------------------------------------
-// fetch mock — `persistPilotAwards` fires `savePilotAwards()` for SQLite
-// persistence, which calls `fetch('/api/pilots/:id', ...)` with no list
-// reload after it. We resolve every PUT with success, and every GET (other
-// store paths) with the current in-memory pilot list.
-// ----------------------------------------------------------------------------
-
-const mockFetch = jest.fn();
-// Inject as both `global.fetch` (Node test env) and `globalThis.fetch`.
-(global as unknown as { fetch: typeof fetch }).fetch =
-  mockFetch as unknown as typeof fetch;
+let saves: jest.Mock<(pilotId: string) => Promise<boolean>>;
 
 beforeEach(() => {
-  mockFetch.mockReset();
-  mockFetch.mockImplementation(((url: string, init?: RequestInit) => {
-    const method = (init?.method ?? 'GET').toUpperCase();
-    if (method === 'PUT') {
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        json: async () => ({ success: true }),
-      });
-    }
-    // GET /api/pilots — return whatever is currently in the vault.
-    void url;
-    const pilots = usePilotStore.getState().pilots;
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      statusText: 'OK',
-      json: async () => ({ pilots, count: pilots.length }),
-    });
-  }) as never);
+  saves = jest.fn(() => Promise.resolve(true));
+  usePilotStore.setState({ savePilotAwards: saves });
 });
 
 afterEach(() => {
@@ -298,7 +269,7 @@ describe('autoAwardsProcessor — vault persistence', () => {
     );
   });
 
-  it('skips silently when the engine returns no events (no setState, no fetch)', () => {
+  it('skips silently when the engine returns no events (no setState, no save)', () => {
     // Brand-new pilot: 0 kills, 0 missions, hired today → nothing qualifies.
     seedStores({
       campaignKills: 0,
@@ -312,41 +283,28 @@ describe('autoAwardsProcessor — vault persistence', () => {
 
     expect(result.events).toEqual([]);
     expect(usePilotStore.getState().pilots[0]).toBe(before);
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(saves).not.toHaveBeenCalled();
   });
 
-  it('sends no REST PUT from inside the day pipeline (T6)', () => {
+  it('saves nothing from inside the day pipeline (T6)', () => {
     seedStores({ campaignKills: 10 });
     const campaign = createTestCampaign();
 
     const result = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
 
     expect(result.events.length).toBeGreaterThan(0);
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(saves).not.toHaveBeenCalled();
   });
 
-  it('persistDayAwardGrants fires the REST PUT for the grants of the day (T6)', () => {
+  it('persistDayAwardGrants saves each granted pilot once (T6)', () => {
     seedStores({ campaignKills: 10 });
     const campaign = createTestCampaign();
     const result = autoAwardsProcessor.process(campaign, FIRST_OF_MONTH);
 
     persistDayAwardGrants(result.events, campaignDayStores);
 
-    const putCalls = mockFetch.mock.calls.filter(
-      (call) => ((call[1] as RequestInit)?.method ?? 'GET') === 'PUT',
-    );
-    // One PUT per pilot, however many awards the pilot earned.
-    expect(putCalls).toHaveLength(1);
-    expect(putCalls[0][0]).toBe(`/api/pilots/${PILOT_ID}`);
-
-    const body = JSON.parse((putCalls[0][1] as RequestInit).body as string) as {
-      awards: Array<{ awardId: string }>;
-    };
-    expect(body.awards.map((a) => a.awardId).sort()).toEqual(
-      (usePilotStore.getState().pilots[0].awards ?? [])
-        .map((a) => a.awardId)
-        .sort(),
-    );
+    // One save per pilot, however many awards the pilot earned.
+    expect(saves.mock.calls).toEqual([[PILOT_ID]]);
   });
 
   it('only enabled categories are evaluated', () => {

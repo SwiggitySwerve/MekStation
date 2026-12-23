@@ -14,25 +14,14 @@
  * (ProtoMek.java:102-108; firstArmorIndex() is LOC_HEAD).
  */
 
-import { createNewProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { allocateProtoArmor } from '@/utils/construction/protomech';
 
+import { CASES, JAVA_ORDER } from './armor.autoAllocate.pinned.test-helpers';
 import fixture from './fixtures/armor-auto-allocate-java.json';
 
 type Chassis = 'biped' | 'quad' | 'glider';
-type Case = [number, Chassis, boolean, number, number, number[], number[]?];
-
-const CASES = fixture.cases as Case[];
-const JAVA_ORDER = [
-  L.HEAD,
-  L.TORSO,
-  L.RIGHT_ARM,
-  L.LEFT_ARM,
-  L.LEGS,
-  L.MAIN_GUN,
-] as const;
 const CHASSIS: Record<Chassis, ProtoChassis> = {
   biped: ProtoChassis.BIPED,
   quad: ProtoChassis.QUAD,
@@ -217,22 +206,5 @@ describe('pinned MegaMekLab autoAllocateArmor', () => {
         allocateProtoArmor(5, false, ProtoChassis.BIPED, undefined, bad),
       ).toThrow('nonnegative whole number');
     }
-  });
-});
-
-describe('Auto armor in the store', () => {
-  it('uses the pinned allocation at the legal total', () => {
-    const store = createNewProtoMechStore({
-      tonnage: 7,
-      chassisType: ProtoChassis.BIPED,
-    });
-    store.getState().setMainGun(true);
-    store.getState().autoAllocateArmor();
-    const [, , , , , expected] = CASES.find(
-      ([t, c, mg, p, cap]) => t === 7 && c === 'biped' && mg && p === cap,
-    )!;
-    expect(JAVA_ORDER.map((l) => store.getState().armorByLocation[l])).toEqual(
-      expected,
-    );
   });
 });

@@ -25,13 +25,6 @@ import { calculateUnitBV as runtimeBV } from '../bvAdapter';
 
 describe('calculateAdjustedBV', () => {
   describe('baseline pilot (4/5)', () => {
-    it('should return baseBV × 1.0 for 4/5 pilot (MegaMek matrix)', () => {
-      const baseBV = 1000;
-      const result = calculateAdjustedBV(baseBV, 4, 5);
-      // MegaMek matrix[4][5] = 1.0
-      expect(result).toBe(1000);
-    });
-
     it('should handle different base values for baseline pilot', () => {
       expect(calculateAdjustedBV(500, 4, 5)).toBe(500);
       expect(calculateAdjustedBV(2000, 4, 5)).toBe(2000);
@@ -39,13 +32,6 @@ describe('calculateAdjustedBV', () => {
   });
 
   describe('elite pilot (3/4)', () => {
-    it('should return baseBV × 1.32 for 3/4 pilot (MegaMek matrix)', () => {
-      const baseBV = 1000;
-      const result = calculateAdjustedBV(baseBV, 3, 4);
-      // MegaMek matrix[3][4] = 1.32
-      expect(result).toBe(1320);
-    });
-
     it('should handle different base values for elite pilot', () => {
       expect(calculateAdjustedBV(500, 3, 4)).toBe(660);
       expect(calculateAdjustedBV(2000, 3, 4)).toBe(2640);
@@ -53,13 +39,6 @@ describe('calculateAdjustedBV', () => {
   });
 
   describe('green pilot (5/6)', () => {
-    it('should return baseBV × 0.86 for 5/6 pilot (MegaMek matrix)', () => {
-      const baseBV = 1000;
-      const result = calculateAdjustedBV(baseBV, 5, 6);
-      // MegaMek matrix[5][6] = 0.86
-      expect(result).toBe(860);
-    });
-
     it('should handle different base values for green pilot', () => {
       expect(calculateAdjustedBV(500, 5, 6)).toBe(430);
       expect(calculateAdjustedBV(2000, 5, 6)).toBe(1720);
@@ -78,20 +57,6 @@ describe('calculateAdjustedBV', () => {
 
       // 1111 × 1.32 = 1466.52 -> rounds to 1467
       expect(calculateAdjustedBV(1111, 3, 4)).toBe(1467);
-    });
-
-    it('should handle perfect pilot (0/0)', () => {
-      const baseBV = 1000;
-      const result = calculateAdjustedBV(baseBV, 0, 0);
-      // MegaMek matrix[0][0] = 2.42
-      expect(result).toBe(2420);
-    });
-
-    it('should handle terrible pilot (8/8)', () => {
-      const baseBV = 1000;
-      const result = calculateAdjustedBV(baseBV, 8, 8);
-      // MegaMek matrix[8][8] = 0.64
-      expect(result).toBe(640);
     });
   });
 

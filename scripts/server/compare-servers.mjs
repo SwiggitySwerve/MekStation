@@ -13,10 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  credentialProtocols,
-  issueWireToken,
-} from '../validate-multiplayer-packaged-socket.mjs';
 import { driveMatch } from './compare-servers-match.mjs';
 import {
   readRequests,
@@ -24,6 +20,10 @@ import {
   testRouteRequests,
   writes,
 } from './compare-servers-requests.mjs';
+import {
+  credentialProtocols,
+  issueWireToken,
+} from './validate-multiplayer-packaged-socket.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const arg = (name) =>

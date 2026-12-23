@@ -236,7 +236,7 @@ describe('canonicalizeEventDigestV1', () => {
   it('repeats the published digest in isolated Node processes', () => {
     const script = [
       "import { canonicalizeEventDigestV1 } from './packages/engine/src/lib/events/journal/EventJournalCanonicalizer.ts';",
-      "import { EVENT_JOURNAL_CANONICALIZER_V1_FIXTURE } from './packages/server/src/lib/events/journal/__fixtures__/EventJournalCanonicalizer.v1.fixture.ts';",
+      "import { EVENT_JOURNAL_CANONICALIZER_V1_FIXTURE } from './packages/engine/src/lib/events/journal/__fixtures__/EventJournalCanonicalizer.v1.fixture.ts';",
       'process.stdout.write(canonicalizeEventDigestV1(EVENT_JOURNAL_CANONICALIZER_V1_FIXTURE).digest);',
     ].join('');
     const run = () =>

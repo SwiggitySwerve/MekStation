@@ -54,7 +54,11 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 
 ## Splitting the repository
 
-The owner's answers of 22 December 2026 are in the [split plan](repository-split/2026-12-22-repository-split.md).
+Answers of 22 December 2026. The result is described in [Packages](../packages/README.md).
+
+- **One repository, four packages.** Only the 3D models have a repository of their own.
+- **Unit and equipment data stays in Git** until the packages exist, and is then decided again. The packages now exist; this has not been asked again.
+- **When a package may get its own repository.** All of these, measured over 60 days: at least 80% of the pull requests that touch it touch no other package; fewer than two breaking interface changes a month; its tests pass from a clean clone with nothing else present; something outside this app wants to use it. _From the plan the owner agreed to._
 
 ## Old records
 

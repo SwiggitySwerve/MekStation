@@ -1,11 +1,11 @@
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign, createContract } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
+import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { buildStarmapSystemLenses } from '../starmapTravelLenses';
 import {
   buildStarmapTravelPreview,

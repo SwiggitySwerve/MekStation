@@ -13,69 +13,19 @@
 import type { IGameSession } from '@/types/gameplay';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import {
-  createMirrorDiceRoller,
-  MirrorSessionRolledDiceError,
-} from '@/lib/p2p/mirrorDiceRoller';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 
 import { SessionHasNoDiceRollerError } from '../InteractiveSession.resolvers';
 import {
-  advanceHostToEndWithQueuedPsr,
-  makePsrFixtureHost,
-} from './InteractiveSession.psrEndFixture.test-helpers';
-
-/** The host's End-phase snapshot, built before any spy is installed. */
-function endPhaseSnapshot(): IGameSession {
-  const host = makePsrFixtureHost();
-  advanceHostToEndWithQueuedPsr(host);
-  return host.getSession();
-}
-
-function count(session: IGameSession, type: GameEventType): number {
-  return session.events.filter((event) => event.type === type).length;
-}
-
-/** Run `action`, returning what it threw and how often Math.random was read. */
-function observeAmbientRandom(action: () => void): {
-  thrown: unknown;
-  ambientReads: number;
-} {
-  const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
-  let thrown: unknown;
-  try {
-    action();
-  } catch (error) {
-    thrown = error;
-  }
-  const ambientReads = random.mock.calls.length;
-  random.mockRestore();
-  return { thrown, ambientReads };
-}
+  endPhaseSnapshot,
+  count,
+  observeAmbientRandom,
+} from './InteractiveSession.mirrorDice.test-helpers';
+import { makePsrFixtureHost } from './InteractiveSession.psrEndFixture.test-helpers';
 
 describe('InteractiveSession.fromSession dice', () => {
-  it('a mirror-adopted session refuses to resolve the queued PSR locally', () => {
-    const snapshot = endPhaseSnapshot();
-    expect(snapshot.currentState.phase).toBe(GamePhase.End);
-    expect(count(snapshot, GameEventType.PSRTriggered)).toBe(1);
-    const guest = InteractiveSession.fromSession(
-      snapshot,
-      createMirrorDiceRoller(),
-    );
-
-    const { thrown, ambientReads } = observeAmbientRandom(() =>
-      guest.advancePhase(),
-    );
-
-    expect(thrown).toBeInstanceOf(MirrorSessionRolledDiceError);
-    expect(ambientReads).toBe(0);
-    // Nothing was written: the guest is still at End with the PSR queued.
-    expect(guest.getSession().currentState.phase).toBe(GamePhase.End);
-    expect(count(guest.getSession(), GameEventType.PSRResolved)).toBe(0);
-  });
-
   it('a session given a seeded roller resolves the PSR from it, not Math.random', () => {
     const snapshot = endPhaseSnapshot();
     const run = (): IGameSession => {

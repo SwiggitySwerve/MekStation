@@ -14,7 +14,7 @@
  * campaign group per pack present among the entries, created automatically
  * for any pack a future entry names. The spec builds its describe blocks
  * from `groupPackSeededEntriesByPack`, and the Jest guard
- * (`src/__tests__/unit/layoutSweep/packSeededSweepCoverage.test.ts`) asserts
+ * (`src/__tests__/browser-tests/packSeededSweepCoverage.test.ts`) asserts
  * the result covers the whole inventory -- both reading the SAME function,
  * which is the only arrangement in which the guard proves anything about
  * what the sweep actually iterates.

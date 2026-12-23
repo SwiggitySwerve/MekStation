@@ -12,7 +12,6 @@
  */
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 import { ICampaign, IMission, createDefaultCampaignOptions } from '../Campaign';
 import { CampaignType } from '../CampaignType';
@@ -165,13 +164,6 @@ describe('ICampaign Interface', () => {
       expect(campaign.campaignStartDate).toBeInstanceOf(Date);
       expect(campaign.description).toBeUndefined();
       expect(campaign.iconUrl).toBeUndefined();
-    });
-
-    it('personnel is sourced from useCampaignRosterStore (PR4 hard-cutover)', () => {
-      // Per PR4 of `wire-iperson-hard-cutover`: ICampaign no longer has
-      // a `personnel` field. The roster store is canonical.
-      const pilots = useCampaignRosterStore.getState().pilots;
-      expect(Array.isArray(pilots)).toBe(true);
     });
 
     it('should have forces as Map<string, IForce>', () => {

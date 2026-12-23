@@ -21,6 +21,9 @@
  * measurement correction, not new debt: 11 setups edited owned states in place,
  * which A6's collector could not see; Jest's folded-state freeze exposed them.
  * The may-only-shrink rule holds from there.
+ *
+ * Splitting InteractiveSession.movement.scenario.test.ts put one of its cases in
+ * a second file with the same setup: one more entry, no new debt.
  */
 export type UnownedAppendCategory =
   | 'production-path'
@@ -35,11 +38,12 @@ export interface IUnownedAppendAllowance {
 export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
   Record<string, IUnownedAppendAllowance>
 > = {
-  'src/__tests__/unit/utils/gameplay/integrateDamagePipeline.smoke.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
+    },
   'src/components/gameplay/__tests__/addPhysicalAttackPhaseUI.smoke.test.tsx': {
     category: 'fixture-fold-diverges',
     reason:
@@ -69,7 +73,7 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'packages/engine/src/engine/__tests__/InteractiveSession.matchLog.test.ts': {
+  'src/lib/p2p/__tests__/InteractiveSession.matchLog.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendAndPersistInteractiveSessionEvent (InteractiveSession.sessionEvents.ts)',
@@ -85,12 +89,12 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendInteractiveMovementInvalid (InteractiveSession.actions.movementPosture.ts)',
   },
-  'src/lib/p2p/__tests__/hostIntentRouter.test.ts': {
+  'packages/play/src/lib/p2p/__tests__/hostIntentRouter.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.appendEvent (hostIntentRouter.test.ts)',
   },
-  'src/lib/p2p/__tests__/intentTranslation.test.ts': {
+  'packages/play/src/lib/p2p/__tests__/intentTranslation.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: translateDeclareAttack (intentTranslationCombatTranslators.ts)',
@@ -134,12 +138,11 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: payload (combatAirborne.transport.test.ts)',
     },
-  'packages/engine/src/utils/gameplay/__tests__/combatProjectionShared/sharedProjection.scenarioCorpus.test.ts':
-    {
-      category: 'fixture-fold-diverges',
-      reason:
-        'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-    },
+  'src/testing/__tests__/sharedProjection.scenarioCorpus.test.ts': {
+    category: 'fixture-fold-diverges',
+    reason:
+      'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+  },
   'packages/engine/src/utils/gameplay/__tests__/declareAttack.gunnerySpecialist.test.ts':
     {
       category: 'fixture-fold-diverges',
@@ -270,6 +273,12 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
     },
+  'src/components/gameplay/pages/gameSession/__tests__/GameSessionPage.movementPlanning.InteractiveSession.movement.scenario.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
+    },
   'packages/engine/src/engine/__tests__/InteractiveSession.physicalAttack.test.ts':
     {
       category: 'fixture-fold-diverges',
@@ -311,29 +320,31 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'src/__tests__/unit/utils/gameplay/implementPhysicalAttackPhase.smoke.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/implementPhysicalAttackPhase.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
     },
-  'src/__tests__/unit/utils/gameplay/physicalAttackChargeDFA.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
-  'src/__tests__/unit/utils/gameplay/wireHeatGenerationAndEffects.smoke.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/physicalAttackChargeDFA.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
     },
-  'src/__tests__/unit/utils/gameplay/wirePilotingSkillRolls.phaseLoop.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/wireHeatGenerationAndEffects.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
     },
-  'src/__tests__/unit/utils/gameplay/wirePilotingSkillRolls.smoke.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/wirePilotingSkillRolls.phaseLoop.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/wirePilotingSkillRolls.smoke.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
   'packages/engine/src/lib/battle-session/outcome/__tests__/combatOutcome.test.ts':
     {
       category: 'fixture-fold-equal',
@@ -376,5 +387,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 0,
   'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 48,
+  'fixture-fold-diverges': 49,
 };

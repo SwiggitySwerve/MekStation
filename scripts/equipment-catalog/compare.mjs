@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/cjs/api';
 
-import { normalize, parseSources } from '../equipment-availability/sources.mjs';
+import { normalize, parseSources } from './availability/sources.mjs';
 
 export const revision = '48fcb2f64a1b3f2d575707ce5653dad64927b587';
 const canonical = (value) =>

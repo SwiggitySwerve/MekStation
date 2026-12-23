@@ -24,7 +24,7 @@
  * and the survival differential. We assert both.
  */
 
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import {
   GameEventType,
@@ -48,9 +48,8 @@ jest.setTimeout(60_000);
 async function buildAtlasVsLocustHydration(): Promise<
   ReadonlyMap<string, IHydratedUnitData>
 > {
-  const service = getNodeCanonicalUnitService();
-  const atlas = await service.getById('atlas-as7-d');
-  const locust = await service.getById('locust-lct-1v');
+  const atlas = catalogUnitById('atlas-as7-d');
+  const locust = catalogUnitById('locust-lct-1v');
   if (!atlas) throw new Error('Atlas catalog miss');
   if (!locust) throw new Error('Locust catalog miss');
 

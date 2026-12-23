@@ -8,7 +8,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { SAMPLE_CANDIDATES } from '../__fixtures__/commandFixtures';
+import { SAMPLE_CANDIDATES } from '@/stores/campaign/__fixtures__/commandFixtures';
+
 import { HiringPanel } from '../HiringPanel';
 
 describe('HiringPanel', () => {

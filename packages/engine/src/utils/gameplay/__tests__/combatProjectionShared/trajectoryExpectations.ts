@@ -48,10 +48,20 @@ function withHorizontalCoverHex(expected: ICombatRangeHex): ICombatRangeHex {
  * horizontal partial cover now exposes its provider hex. Derive their full
  * expected records from the frozen results before consulting either current
  * implementation. Every other hex is compared verbatim.
+ *
+ * The frozen implementation measures every arc from the hull, so a turned
+ * turret is compared with the current uncached projection instead.
  */
 export function referenceWithTrajectoryRules(
   input: ICombatProjectionInput,
 ): readonly ICombatRangeHex[] {
+  const { attacker } = input;
+  if (
+    attacker &&
+    'turretFacing' in attacker &&
+    attacker.turretFacing !== undefined
+  )
+    return deriveCombatRangeHexes(input);
   return referenceDeriveCombatRangeHexes(input).map((frozen) => {
     const expected = withHorizontalCoverHex(
       trajectoryExpectation(input, frozen),

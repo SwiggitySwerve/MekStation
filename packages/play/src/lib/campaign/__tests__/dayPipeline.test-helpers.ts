@@ -11,6 +11,10 @@ import { Money } from '@/types/campaign/Money';
 import { logger } from '@/utils/logger';
 
 import { advanceDays } from '../dayAdvancement';
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+} from './campaignDayStores.test-helpers';
 
 jest.mock('@/utils/logger', () => ({
   logger: {
@@ -20,8 +24,6 @@ jest.mock('@/utils/logger', () => ({
     error: jest.fn(),
   },
 }));
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 import {
   DayPhase,

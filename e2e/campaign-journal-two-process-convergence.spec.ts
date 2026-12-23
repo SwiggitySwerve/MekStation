@@ -377,7 +377,7 @@ test.describe('campaign journal authority across two processes', () => {
  *   directly on genesis, matching D10's journal-native state; the
  *   `legacy -> shadowing -> journal` parity gate is a separate row.
  * - Rollback refusal after a committed command. That surface is CO1/CO2
- *   (`scripts/campaign-authority-cutover.ts`), unmerged at this base -
+ *   (`scripts/campaign-cutover/campaign-authority-cutover.ts`), unmerged at this base -
  *   the marker field it reads is asserted here, the CLI that reads it is
  *   not.
  * - Replication across SEPARATE database files. That is

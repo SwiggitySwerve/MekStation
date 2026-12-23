@@ -20,8 +20,8 @@
  * AI's emitted attack payloads, not the post-damage event counts.
  */
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { GameSide } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
@@ -41,8 +41,7 @@ jest.setTimeout(60_000);
 async function buildAtlasMirrorHydration(): Promise<
   ReadonlyMap<string, IHydratedUnitData>
 > {
-  const service = getNodeCanonicalUnitService();
-  const atlas = await service.getById('atlas-as7-d');
+  const atlas = catalogUnitById('atlas-as7-d');
   expect(atlas).not.toBeNull();
   if (!atlas) throw new Error('Atlas catalog miss');
 

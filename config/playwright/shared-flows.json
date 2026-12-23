@@ -173,7 +173,7 @@
         "src/types/campaign/Solo*.ts",
         "packages/engine/src/utils/gameplay/adaptedUnitProjection.ts",
         "packages/engine/src/utils/gameplay/combatProjection.committedAttack.ts",
-        "scripts/phase4/**",
+        "scripts/e2e/solo-copy/**",
         "e2e/helpers/convertedSoloCompany.ts",
         "e2e/helpers/soloCampaign*.ts",
         "e2e/helpers/soloCustomJourney.ts"

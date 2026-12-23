@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { z } from 'zod';
 
-import { expandUnitTypeRequirements } from '../expand-unit-type-requirements.mjs';
+import { expandUnitTypeRequirements } from '../schema/expand-unit-type-requirements.mjs';
 import {
   createClauseRefiner,
   hasClauseChain,
-} from '../refine-conditional-clauses.mjs';
-import { prepareSchemaDefinitions } from '../schema-local-definitions.mjs';
+} from '../schema/refine-conditional-clauses.mjs';
+import { prepareSchemaDefinitions } from '../schema/schema-local-definitions.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const UNIT_SCHEMA = 'public/data/equipment/_schema/unit-schema.json';

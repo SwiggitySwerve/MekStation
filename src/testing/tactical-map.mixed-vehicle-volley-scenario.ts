@@ -81,6 +81,7 @@ export const tacticalMapMixedChinTurretPivotCombatState: IGameState = {
     ...tacticalMapMixedChinTurretPivotBaseCombatState.units,
     attacker: {
       ...tacticalMapMixedChinTurretPivotBaseCombatState.units.attacker,
+      secondaryFacing: Facing.Southwest,
       combatState: {
         kind: 'vehicle',
         state: tacticalMapMixedChinTurretPivotVehicleState,

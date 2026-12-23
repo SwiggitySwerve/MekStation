@@ -273,7 +273,7 @@ describe('SwarmConfigSchema', () => {
       const path = await import('path');
       const configPath = path.resolve(
         process.cwd(),
-        'scripts/swarm-configs/duel-3kbv-temperate.json',
+        'scripts/simulation/configs/duel-3kbv-temperate.json',
       );
       if (!fs.existsSync(configPath)) {
         // Skip if running from a different cwd — not a test failure.

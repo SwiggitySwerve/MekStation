@@ -12,9 +12,6 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -37,6 +34,11 @@ import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 import { logger } from '@/utils/logger';
 
 import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
+import {
   applyPostBattle,
   createPostBattleProcessor,
   type ICampaignWithBattleState,
@@ -44,13 +46,7 @@ import {
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
-const mockQuarantinePut = jest.fn(async () => {});
-jest.mock('@/services/persistence/legacyCombatStateQuarantineStore', () => ({
-  createIndexedDbLegacyCombatStateQuarantineStore: () => ({
-    put: mockQuarantinePut,
-    get: async () => [],
-  }),
-}));
+const mockQuarantine = campaignDayStores.quarantineUnappliedDeltas;
 
 const MATCH = 'match-manifest';
 const PLAYER_SESSION_ID = 'player-1-atlas-as7-d';
@@ -367,7 +363,7 @@ describe('postBattleProcessor launch manifest (T1)', () => {
       ['unapplied-delta', PLAYER_SESSION_ID, [MATCH]],
       ['unapplied-delta', ALLY_SESSION_ID, [MATCH]],
     ]);
-    expect(mockQuarantinePut).toHaveBeenCalledWith('camp-1', [
+    expect(mockQuarantine).toHaveBeenCalledWith('camp-1', [
       expect.objectContaining({
         source: 'unapplied-delta',
         sessionUnitId: PLAYER_SESSION_ID,
@@ -549,7 +545,7 @@ describe('postBattleProcessor legacy battles without a launch manifest (T1)', ()
       (o) => o.matchId === MATCH,
     ) as IAppliedCombatOutcome | undefined;
     expect(record?.unitManifest).toEqual({});
-    expect(mockQuarantinePut).toHaveBeenCalledWith('camp-1', [
+    expect(mockQuarantine).toHaveBeenCalledWith('camp-1', [
       expect.objectContaining({
         source: 'unapplied-delta',
         sessionUnitId: PLAYER_SESSION_ID,

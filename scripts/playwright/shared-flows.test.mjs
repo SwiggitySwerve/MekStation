@@ -62,7 +62,7 @@ test('Solo campaign changes select the operations, custom design and recovery jo
     'packages/play/src/lib/campaign/processors/repairProgressProcessor.ts',
     'packages/server/src/services/campaignPersistence/SoloOperationStore.ts',
     'packages/engine/src/types/campaign/SoloOperations.ts',
-    'scripts/phase4/convertedSoloCopy.stdin.ts',
+    'scripts/e2e/solo-copy/convertedSoloCopy.stdin.ts',
     'e2e/helpers/convertedSoloCompany.ts',
     'e2e/helpers/soloCampaignSettlement.ts',
     'e2e/helpers/soloCustomJourney.ts',

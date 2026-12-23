@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { calculateUnitBV } from '../../bvAdapter';
@@ -10,9 +10,7 @@ describe('pinned native six-side rear exemptions', () => {
   // indices 5/6 (Tank.java:128-130). Six-side turrets are instead at 7/8
   // (SuperHeavyTank.java:69-74; LargeSupportTank.java:68-72).
   it('matches Java 2551 for the rear-dominant Destrier Siege Vehicle', () => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(
-      'vehicles:destrier-siege-vehicle',
-    );
+    const unit = catalogUnitById('vehicles:destrier-siege-vehicle');
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(2551);
   });
@@ -82,9 +80,7 @@ describe('pinned native six-side rear exemptions', () => {
   );
 
   it('matches Java 2261 for Devastator II Superheavy Tank', () => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(
-      'vehicles:devastator-ii-superheavy-tank',
-    );
+    const unit = catalogUnitById('vehicles:devastator-ii-superheavy-tank');
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(2261);
   });

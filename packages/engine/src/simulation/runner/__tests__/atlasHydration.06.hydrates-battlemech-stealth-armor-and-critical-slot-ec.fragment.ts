@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -49,8 +49,7 @@ import {
 } from './atlasHydration.test-helpers';
 
 it('hydrates BattleMech stealth armor and critical-slot ECM from a real unit', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('wasp-wsp-3l');
+  const fullUnit = catalogUnitById('wasp-wsp-3l');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 

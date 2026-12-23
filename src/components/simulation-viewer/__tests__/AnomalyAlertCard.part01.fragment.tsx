@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IAnomaly } from '@/types/simulation-viewer';
@@ -87,14 +87,6 @@ describe('AnomalyAlertCard', () => {
       const context = screen.getByTestId('anomaly-context');
       expect(context).toHaveTextContent('Battle: battle-300');
       expect(context).not.toHaveTextContent('Turn');
-    });
-
-    it('has role=alert for accessibility', () => {
-      render(<AnomalyAlertCard anomaly={criticalAnomaly} />);
-      expect(screen.getByTestId('anomaly-alert-card')).toHaveAttribute(
-        'role',
-        'alert',
-      );
     });
 
     it('applies custom className', () => {

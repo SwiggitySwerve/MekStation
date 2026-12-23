@@ -7,24 +7,20 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { logger } from '@/utils/logger';
 
+import {
+  campaignDayStores,
+  useCampaignRosterStore,
+  usePilotStore,
+} from '../../__tests__/campaignDayStores.test-helpers';
 import { subscribeToContractFulfilled } from '../../contractFulfillmentBus';
 import { writesPilotVault } from '../pilotVaultReadiness';
 import { planBattleOutcome } from '../planBattleOutcome';
 import { applyPostBattle } from '../postBattleProcessor';
 import { battleScenarios, NOW_ISO } from './planBattleOutcome.scenarios';
 
-const mockQuarantinePut = jest.fn(async () => {});
-jest.mock('@/services/persistence/legacyCombatStateQuarantineStore', () => ({
-  createIndexedDbLegacyCombatStateQuarantineStore: () => ({
-    put: mockQuarantinePut,
-    get: async () => [],
-  }),
-}));
+const mockQuarantine = campaignDayStores.quarantineUnappliedDeltas;
 
 function seed(
   roster: readonly ICampaignRosterEntry[],
@@ -56,7 +52,7 @@ beforeEach(() => {
   });
   jest.spyOn(logger, 'warn').mockImplementation(() => {});
   jest.spyOn(logger, 'error').mockImplementation(() => {});
-  mockQuarantinePut.mockClear();
+  mockQuarantine.mockClear();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -115,7 +111,10 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
       expect(published).toEqual(
         plan.effects.contractFulfilled ? [plan.effects.contractFulfilled] : [],
       );
-      expect(mockQuarantinePut.mock.calls).toEqual(
+      // The store is told of an empty list too, and then writes nothing.
+      expect(
+        mockQuarantine.mock.calls.filter(([, records]) => records.length > 0),
+      ).toEqual(
         plan.effects.quarantineRecords.length > 0
           ? [[scenario.campaign.id, plan.effects.quarantineRecords]]
           : [],

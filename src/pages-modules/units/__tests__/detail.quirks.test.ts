@@ -1,4 +1,4 @@
-import { QUIRK_SUMMARY_UNITS } from '@/__tests__/fixtures/quirkSummaryUnits';
+import { QUIRK_SUMMARY_UNITS } from '@/components/units/__tests__/quirkSummaryUnits';
 import { parseUnitFields } from '@/pages-modules/units/detail.parse';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';

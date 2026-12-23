@@ -16,8 +16,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   bindCriticalSlotWeaponsForLocation,
   catalogCriticalSlotsForWeapon,
@@ -31,8 +31,7 @@ import { FiringArc } from '@/types/gameplay';
 
 describe('CJ-1 critical-slot weapon identity binding', () => {
   it('binds Atlas AS7-D CT repeated Medium Lasers to distinct stable weaponIds and re-hydrates identically', async () => {
-    const service = getNodeCanonicalUnitService();
-    const atlas = await service.getById('atlas-as7-d');
+    const atlas = catalogUnitById('atlas-as7-d');
     expect(atlas).not.toBeNull();
     if (!atlas) return;
 
@@ -60,8 +59,7 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
   });
 
   it('binds Hunchback HBK-4P RT six Medium Lasers to six distinct weaponIds', async () => {
-    const service = getNodeCanonicalUnitService();
-    const hunchback = await service.getById('hunchback-hbk-4p');
+    const hunchback = catalogUnitById('hunchback-hbk-4p');
     expect(hunchback).not.toBeNull();
     if (!hunchback) return;
 
@@ -82,8 +80,7 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
   });
 
   it('binds Bellerophon BEL-1X RA multi-slot repeated Large Lasers (2 crits each) to distinct weaponIds', async () => {
-    const service = getNodeCanonicalUnitService();
-    const bellerophon = await service.getById('bellerophon-bel-1x');
+    const bellerophon = catalogUnitById('bellerophon-bel-1x');
     expect(bellerophon).not.toBeNull();
     if (!bellerophon) return;
 
@@ -177,8 +174,7 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
   });
 
   it('binds SuperHeavy half-crit repeated installs cleanly via bindCriticalSlotWeaponsForLocation', async () => {
-    const service = getNodeCanonicalUnitService();
-    const ares = await service.getById('ares-ars-v1-zeus');
+    const ares = catalogUnitById('ares-ars-v1-zeus');
     expect(ares).not.toBeNull();
     if (!ares) return;
 

@@ -22,7 +22,7 @@ import {
   coreDeriverSha,
   familyDeriverFile,
   familyDeriverSha,
-} from '../lib/runtime-parity/fingerprints.mjs';
+} from '../runtime-parity/shared/fingerprints.mjs';
 import {
   DERIVER_FIELDS,
   MEASURES,
@@ -173,7 +173,7 @@ export function deriverPrecheck({
   return lines.length ? lines.join('\n') : null;
 }
 
-const RUNTIME_PARITY_DIR = 'scripts/lib/runtime-parity';
+const RUNTIME_PARITY_DIR = 'scripts/runtime-parity/shared';
 
 /**
  * What the pre-check reads: the shared core's and each enabled family's deriver files (named by fingerprints.mjs) and

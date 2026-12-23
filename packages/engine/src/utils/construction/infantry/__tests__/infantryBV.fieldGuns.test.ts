@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { InfantryUnitHandler } from '@/services/units/handlers/InfantryUnitHandler';
-import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogLoader';
@@ -124,10 +124,7 @@ it.each([
 ] as const)(
   'loads real catalog infantry %s through the library BV path',
   (id, motion, size, squads, kit, secondary, mounts) => {
-    const unit = new NodeCanonicalUnitService().getByIdSync(id, {
-      family: 'infantry',
-      strict: true,
-    });
+    const unit = catalogUnitById(id, 'infantry');
     if (!unit) throw new Error(id);
     const text =
       source(mounts)

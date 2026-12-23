@@ -1,5 +1,6 @@
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -11,7 +12,6 @@ import {
   recommendedVerdict,
   settlementAmount,
 } from '../contractCompletion';
-import { stagedContract } from './contractCompletion.fixtures';
 
 function ledger(
   amount: number,

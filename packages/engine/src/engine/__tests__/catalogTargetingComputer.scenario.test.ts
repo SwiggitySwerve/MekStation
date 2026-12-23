@@ -8,12 +8,12 @@ import type {
   ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 
-import {
-  attackerStateForSelected,
-  targetStateForAttackPlan,
-} from '@/components/gameplay/CombatPlanningPanel.model';
 import { GameEventType } from '@/types/gameplay';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
+import {
+  buildWeaponAttackAttackerToHitState,
+  buildWeaponAttackTargetToHitState,
+} from '@/utils/gameplay/toHit/stateHydration';
 
 import {
   catalogBattle,
@@ -47,13 +47,15 @@ function computerAid(
   const weapon = from.weapons.filter((w) => w.name === weaponName).at(-1);
   if (!weapon) throw new Error(`No ${weaponName}`);
   const session = battle.session.getSession();
-  const state = attackerStateForSelected({
-    id: from.id,
-    state: session.currentState.units[from.id],
-    unit: { id: from.id, gunnery: 4 },
-  } as Parameters<typeof attackerStateForSelected>[0]);
-  const seen = targetStateForAttackPlan(at.id, session);
-  if (!state || !seen) throw new Error('No preview');
+  // The preview inputs the planning panel builds for a gunnery 4 attacker.
+  const state = buildWeaponAttackAttackerToHitState(
+    session.currentState.units[from.id],
+    4,
+  );
+  const seen = buildWeaponAttackTargetToHitState(
+    session.currentState.units[at.id],
+    false,
+  );
   const [preview] = buildToHitForecast(
     state,
     seen,

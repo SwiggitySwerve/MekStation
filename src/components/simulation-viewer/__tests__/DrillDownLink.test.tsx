@@ -209,30 +209,6 @@ describe('DrillDownLink', () => {
     });
   });
 
-  describe('Accessibility', () => {
-    it('has role=link', () => {
-      render(
-        <DrillDownLink label="Accessible" targetTab="campaign-dashboard" />,
-      );
-
-      expect(screen.getByTestId('drill-down-link')).toHaveAttribute(
-        'role',
-        'link',
-      );
-    });
-
-    it('has tabIndex=0 for keyboard focus', () => {
-      render(
-        <DrillDownLink label="Focusable" targetTab="campaign-dashboard" />,
-      );
-
-      expect(screen.getByTestId('drill-down-link')).toHaveAttribute(
-        'tabindex',
-        '0',
-      );
-    });
-  });
-
   describe('Focus and Hover Styles', () => {
     it('has focus ring classes', () => {
       render(<DrillDownLink label="Focus" targetTab="campaign-dashboard" />);

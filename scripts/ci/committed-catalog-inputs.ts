@@ -9,11 +9,11 @@ import {
   getBlkString,
 } from '../../packages/engine/src/services/conversion/BlkParserService.helpers';
 import { parseField } from '../../packages/engine/src/services/conversion/MTFParser.types';
-import { familyOf, sourceKey } from '../unit-bv-parity';
 import catalogNames from '../unit-conversion/catalog-families.json';
 import folders from '../unit-conversion/strict-families.json';
 import indexRuleData from '../unit-conversion/unit-index-rules.json';
-import { sourceHash } from '../vehicle-aero-bv-delta';
+import { familyOf, sourceKey } from '../unit-parity/unit-bv-parity';
+import { sourceHash } from '../unit-parity/vehicle-aero-bv-delta';
 import {
   compareText as compare,
   loadReference,

@@ -1,9 +1,9 @@
 import { createLoan } from '@/lib/finances/loanService';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { Money } from '@/types/campaign/Money';
 
+import { useCampaignRosterStore } from '../../__tests__/campaignDayStores.test-helpers';
 import {
   makeRosterPilot,
   playDay,

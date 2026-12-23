@@ -17,7 +17,7 @@
  *
  * NOT ON A REQUEST PATH. Cutting a campaign over is a reviewed act with a
  * human behind it, so the only entry point is the maintenance CLI in
- * `scripts/campaign-authority-cutover.ts`. Nothing here is imported by an
+ * `scripts/campaign-cutover/campaign-authority-cutover.ts`. Nothing here is imported by an
  * API route, a cron, or a socket handler, and a parity run that fired
  * itself on a request would be exactly the unreviewed cutover D10's
  * `shadowing` state exists to prevent.

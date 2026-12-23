@@ -1,229 +1,24 @@
-import type { IAdaptedUnit } from '@/engine/types';
-import type { IWeapon } from '@/simulation/ai/types';
-import type {
-  IGameSession,
-  IGameUnit,
-  IHexGrid,
-  IHexTerrain,
-  ITerrainChangedPayload,
-} from '@/types/gameplay';
-
-import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
-import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
-import { GameEventType, GameSide, TerrainType } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
-import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
-import {
-  hydrateGameSessionFromEvents,
-  resolveAllAttacks,
-} from '@/utils/gameplay/gameSession';
-import { coordToKey } from '@/utils/gameplay/hexMath';
-import { createDiceRoll } from '@/utils/gameplay/hitLocation';
+import { GameEventType, TerrainType } from '@/types/gameplay';
+import { resolveAllAttacks } from '@/utils/gameplay/gameSession';
 import {
   createGridFromHexTerrain,
   createRecoveredGridFromSession,
 } from '@/utils/gameplay/sessionTerrain';
-import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
-import { GameEngine, InteractiveSession } from '../GameEngine';
-
-const roster: readonly IGameUnit[] = [GameSide.Player, GameSide.Opponent].map(
-  (side, index) => ({
-    id: index ? 'target' : 'attacker',
-    name: side,
-    side,
-    unitRef: 'test',
-    pilotRef: 'regular',
-    gunnery: 2,
-    piloting: 5,
-    unitType: UnitType.BATTLEMECH,
-  }),
-);
-const placements = deployPlacementsFor(roster);
-const target = placements[1].position;
-const adjacent = { q: target.q, r: target.r + 1 };
-const depot: IHexTerrain = {
-  coordinate: adjacent,
-  elevation: 0,
-  features: [
-    {
-      type: TerrainType.Building,
-      level: 1,
-      buildingId: 'depot',
-      constructionFactor: 12,
-    },
-  ],
-};
-
-function units(shotCount: number): IAdaptedUnit[] {
-  const weapons: IWeapon[] = Array.from({ length: shotCount }, (_, i) => ({
-    id: 'ml-' + i,
-    name: 'Medium Laser',
-    location: 'right_torso',
-    destroyed: false,
-    heat: 3,
-    damage: 5,
-    minRange: 0,
-    shortRange: 12,
-    mediumRange: 16,
-    longRange: 20,
-    ammoPerTon: 0,
-  }));
-  return roster.map(({ id, side }, i) => ({
-    ...createMinimalUnitState(id, side, placements[i].position),
-    facing: placements[i].facing,
-    secondaryFacing: placements[i].facing,
-    walkMP: 0,
-    runMP: 0,
-    jumpMP: 0,
-    heatSinks: 10,
-    tonnage: 50,
-    weapons: i === 0 ? weapons : [],
-  }));
-}
-
-function declareVolley(tile: IHexTerrain, shotCount = 1) {
-  const grid = createGridFromHexTerrain(7, [tile]);
-  const [attacker, defender] = units(shotCount);
-  // Initiative, then a hit (9) and a leg location (5) for each shot.
-  const dice = [
-    6,
-    6,
-    1,
-    1,
-    ...Array.from({ length: shotCount }, () => [4, 5, 2, 3]).flat(),
-  ];
-  const roller = jest.fn(() => {
-    const die = dice.shift();
-    if (die === undefined) throw new Error('Extra draw on cover hit');
-    return die;
-  });
-  const live = new InteractiveSession(
-    7,
-    10,
-    new SeededRandom(42),
-    grid,
-    [attacker],
-    [defender],
-    roster,
-    {},
-    roller,
-  );
-  live.advancePhase();
-  live.advancePhase();
-  live.applyAttack(
-    'attacker',
-    'target',
-    attacker.weapons.map((weapon) => weapon.id),
-  );
-  expect(live.getSession().events).toContainEqual(
-    expect.objectContaining({ type: GameEventType.AttackDeclared }),
-  );
-  return { live, grid, roller };
-}
-
-function changes(session: IGameSession) {
-  return session.events
-    .filter((event) => event.type === GameEventType.TerrainChanged)
-    .map((event) => event.payload as ITerrainChangedPayload);
-}
-
-function features(grid: IHexGrid, tile = depot) {
-  return terrainFeaturesFromString(
-    grid.hexes.get(coordToKey(tile.coordinate))!.terrain,
-  );
-}
-
-function twoLegHits() {
-  return jest
-    .fn()
-    .mockReturnValueOnce(createDiceRoll(4, 5))
-    .mockReturnValueOnce(createDiceRoll(2, 3))
-    .mockReturnValueOnce(createDiceRoll(4, 5))
-    .mockReturnValueOnce(createDiceRoll(2, 3));
-}
+import { GameEngine } from '../GameEngine';
+import {
+  target,
+  adjacent,
+  depot,
+  declareVolley,
+  changes,
+  features,
+  twoLegHits,
+  roster,
+  units,
+} from './damageableCover.test-helpers';
 
 describe('damage to cover on a recorded partial-cover leg hit', () => {
-  it.each([
-    ['adjacent building', depot],
-    ['target building', { ...depot, coordinate: target }],
-    [
-      'adjacent fuel tank',
-      {
-        ...depot,
-        features: [
-          {
-            type: TerrainType.Building,
-            level: 0,
-            fuelTankId: 'tank',
-            fuelTankElevation: 1,
-            constructionFactor: 12,
-          },
-        ],
-      },
-    ],
-  ] as const)(
-    'projects cumulative hits on the %s into live play, recovery and replay',
-    (_, tile) => {
-      const { live, grid, roller } = declareVolley(tile, 2);
-      const declared = live.getSession();
-      const before = features(grid, tile);
-      live.advancePhase();
-      const session = live.getSession();
-      expect(
-        changes(session).map(
-          (change) =>
-            terrainFeaturesFromString(change.terrain)[0]?.constructionFactor,
-        ),
-      ).toEqual([7, 2]);
-      expect(changes(session)[1]).toMatchObject({
-        previousTerrain: changes(session)[0].terrain,
-        hex: tile.coordinate,
-        reason: 'damageable_cover_hit',
-        sourceUnitId: 'attacker',
-      });
-      expect(roller).toHaveBeenCalledTimes(12);
-      expect(session.currentState.units.target.armor).toEqual(
-        declared.currentState.units.target.armor,
-      );
-      expect(
-        session.events
-          .filter((event) => event.type === GameEventType.AttackResolved)
-          .map((event) => event.payload),
-      ).toMatchObject([
-        { hit: false, heat: 3 },
-        { hit: false, heat: 3 },
-      ]);
-      const expected = [{ ...before[0], constructionFactor: 2 }];
-      expect(features(grid, tile)).toEqual(expected);
-      const loaded = loadReplayLibraryNdjson(
-        session.events.map((event) => serializeEvent(event)).join('\n'),
-        session.id,
-      );
-      if (loaded.kind === 'blocked')
-        throw new Error(JSON.stringify(loaded.blockedLines));
-      const recovered = hydrateGameSessionFromEvents(session.id, loaded.events);
-      expect(features(createRecoveredGridFromSession(recovered), tile)).toEqual(
-        expected,
-      );
-      const replay = deriveHexMapStateFromEvents(
-        loaded.events,
-        loaded.events.at(-1)!.sequence,
-      );
-      expect(replay.hexTerrain).toContainEqual({ ...tile, features: expected });
-      const dice = twoLegHits();
-      const resumed = resolveAllAttacks(
-        hydrateGameSessionFromEvents(declared.id, declared.events),
-        dice,
-      );
-      expect(changes(resumed)).toEqual(changes(session));
-      expect(dice).toHaveBeenCalledTimes(4);
-    },
-  );
-
   it('keeps a caller-owned board unchanged and removes exhausted cover only once', () => {
     const { live, grid } = declareVolley(
       {
