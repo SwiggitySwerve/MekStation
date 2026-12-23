@@ -176,7 +176,7 @@ describe('CAMP-01 cleanup authority', () => {
         wave: 'camp-proof',
         runId: run.runId,
         receiptDigest: run.receiptDigest,
-        ...value.result,
+        ...(value.result as Record<string, unknown>),
       });
       expect(value).toMatchObject({
         proofExists: false,

@@ -321,18 +321,21 @@ describe('Lint and Test aggregator', () => {
   });
   // Execute the owning boundary selected by the workflow, including its actual
   // gate map. A complete needs census prevents an omitted job looking green.
-  const invoke = (needs: Record<string, unknown>) =>
-    spawnSync(process.execPath, [assertion.run!.slice('node '.length)], {
+  const invoke = (needs: Record<string, unknown>) => {
+    // Only the workflow step's own variables, so nothing inherited can help.
+    const env: Partial<NodeJS.ProcessEnv> = {
+      NEEDS_JSON: JSON.stringify(needs),
+      GATES_JSON: JSON.stringify(gates),
+      RETRIES_JSON: JSON.stringify(retries),
+    };
+    return spawnSync(process.execPath, [assertion.run!.slice('node '.length)], {
       cwd: root,
       encoding: 'utf8',
       timeout: 10000,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        NEEDS_JSON: JSON.stringify(needs),
-        GATES_JSON: JSON.stringify(gates),
-        RETRIES_JSON: JSON.stringify(retries),
-      },
+      env: env as NodeJS.ProcessEnv,
     });
+  };
   const status = (overrides: Record<string, unknown>) =>
     invoke({ ...passedNeeds(), ...overrides }).status;
 

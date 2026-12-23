@@ -14,6 +14,7 @@ import type {
   ChassisArchetype,
 } from '@/types/gameplay/UnitSpriteTypes';
 
+import { mechWeightClass } from '@/lib/gameplay/unitStateToToken';
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -28,6 +29,8 @@ export interface UnitAccumulator {
   readonly side: IGameUnit['side'];
   readonly unitType: TokenUnitType;
   readonly mechArchetype: ChassisArchetype;
+  /** Drawn size; undefined when the recording holds no usable tonnage. */
+  readonly weightClass?: IMechToken['weightClass'];
   readonly initialStructureByCode?: ReadonlyMap<
     CanonicalMechLocationCode,
     number
@@ -98,6 +101,7 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
     side: unit.side,
     unitType: tokenType,
     mechArchetype: unit.isQuad === true ? 'quad' : 'humanoid',
+    weightClass: mechWeightClass(unit.unitType, unit.tonnage),
     ...(initialStructureByCode !== undefined && { initialStructureByCode }),
     position: { q: 0, r: 0 },
     facing: Facing.North,
@@ -207,6 +211,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
       const token: IMechToken = {
         ...base,
         unitType: TokenUnitType.Mech,
+        ...(acc.weightClass !== undefined && { weightClass: acc.weightClass }),
         ...(acc.mechArchetype === 'quad' && { isQuad: true }),
         ...(acc.armorPipState !== undefined && {
           armorPipState: acc.armorPipState,

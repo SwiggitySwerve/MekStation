@@ -59,6 +59,7 @@ export function section(
       width: x1 - x0,
       height: z1 - z0,
     };
+  return undefined;
 }
 
 export function firstHit(ray: Ray, faces: readonly Face[]): number {

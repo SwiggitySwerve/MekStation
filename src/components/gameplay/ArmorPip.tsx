@@ -57,6 +57,7 @@ export function ArmorPip({
       const timer = setTimeout(() => setIsAnimating(false), 200);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [state, previousState]);
 
   const handleClick = () => {

@@ -13,7 +13,7 @@ function makeTempDir(prefix: string): string {
 function runNodeScript(
   scriptPath: string,
   args: string[] = [],
-  env: NodeJS.ProcessEnv = {},
+  env: Partial<NodeJS.ProcessEnv> = {},
 ) {
   return spawnSync(NODE, [path.resolve(repoRoot, scriptPath), ...args], {
     cwd: repoRoot,

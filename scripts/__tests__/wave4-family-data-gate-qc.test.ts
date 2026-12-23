@@ -22,7 +22,10 @@ function writeJson(filePath: string, value: unknown): void {
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function runValidator(args: string[] = [], env: NodeJS.ProcessEnv = {}) {
+function runValidator(
+  args: string[] = [],
+  env: Partial<NodeJS.ProcessEnv> = {},
+) {
   return spawnSync(NODE, [validatorPath, ...args], {
     cwd: repoRoot,
     encoding: 'utf-8',
