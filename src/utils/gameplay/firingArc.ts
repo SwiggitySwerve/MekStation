@@ -41,14 +41,11 @@ export function calculateFiringArc(
   attackerPos: IHexCoordinate,
   targetPos: IHexCoordinate,
   targetFacing: Facing,
-  torsoTwist?: TorsoTwistDirection,
 ): FiringArc {
   const targetAsUnit = {
     unitId: '_target',
     coord: targetPos,
-    facing: torsoTwist
-      ? getTwistedFacing(targetFacing, torsoTwist)
-      : targetFacing,
+    facing: targetFacing,
     prone: false,
   };
 
@@ -60,34 +57,38 @@ export function calculateFiringArc(
 // =============================================================================
 
 /**
- * Effective facing when torso twist is applied.
- * Shifts center of front arc by 1 hex-side (60°) in twist direction.
+ * Torso facing one hexside to the unit's own left (counter-clockwise on the
+ * map) or right.
+ * MegaMek 48fcb2f64 MovePath.java:1317-1325 turns left by +5 and right by +1.
  */
 export function getTwistedFacing(
   facing: Facing,
   twist: TorsoTwistDirection,
 ): Facing {
-  // Left: +1 (clockwise), Right: -1 (counter-clockwise) mod 6
-  return twist === 'left'
-    ? (((facing + 1) % 6) as Facing)
-    : (((facing - 1 + 6) % 6) as Facing);
+  return ((facing + (twist === 'left' ? 5 : 1)) % 6) as Facing;
 }
 
+/** Which way the torso points from the legs; undefined when straight. */
 export function getTorsoTwistFromSecondaryFacing(
   facing: Facing,
   secondaryFacing: Facing | undefined,
 ): TorsoTwistDirection | undefined {
-  if (secondaryFacing === undefined || secondaryFacing === facing) {
-    return undefined;
-  }
-
-  if (secondaryFacing === getTwistedFacing(facing, 'left')) {
-    return 'left';
-  }
-
-  if (secondaryFacing === getTwistedFacing(facing, 'right')) {
-    return 'right';
-  }
-
+  if (secondaryFacing === undefined) return undefined;
+  // An extended twist reaches two hexsides.
+  const clockwise = (secondaryFacing - facing + 6) % 6;
+  if (clockwise === 1 || clockwise === 2) return 'right';
+  if (clockwise === 4 || clockwise === 5) return 'left';
   return undefined;
+}
+
+/**
+ * Torso facing of a recorded `torsoTwist` label. Battles saved before
+ * 2026-12-22 wrote "left" for a clockwise twist, the opposite of
+ * `getTwistedFacing`; newer events record `twist` instead.
+ */
+export function recordedTorsoTwistFacing(
+  facing: Facing,
+  torsoTwist: TorsoTwistDirection,
+): Facing {
+  return getTwistedFacing(facing, torsoTwist === 'left' ? 'right' : 'left');
 }

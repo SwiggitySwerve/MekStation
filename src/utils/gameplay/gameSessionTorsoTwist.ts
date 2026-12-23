@@ -2,6 +2,7 @@ import {
   Facing,
   GamePhase,
   GameStatus,
+  type IFacingChangedPayload,
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -40,12 +41,6 @@ export function torsoTwist(
   const legality = validateTorsoTwist(session, unitId, secondaryFacing);
   if (!legality.ok) return session;
 
-  const unit = session.currentState.units[unitId];
-  const twist = getTorsoTwistFromSecondaryFacing(
-    unit.facing,
-    legality.secondaryFacing,
-  );
-
   return appendEvent(
     session,
     createFacingChangedEvent(
@@ -54,12 +49,21 @@ export function torsoTwist(
       session.currentState.turn,
       session.currentState.phase,
       unitId,
-      {
-        secondaryFacing: legality.secondaryFacing,
-        ...(twist ? { torsoTwist: twist } : {}),
-      },
+      torsoTwistPayload(
+        session.currentState.units[unitId].facing,
+        legality.secondaryFacing,
+      ),
     ),
   );
+}
+
+/** The recorded facts of one twist; local and peer-to-peer play share it. */
+export function torsoTwistPayload(
+  facing: Facing,
+  secondaryFacing: Facing,
+): Omit<IFacingChangedPayload, 'unitId'> {
+  const twist = getTorsoTwistFromSecondaryFacing(facing, secondaryFacing);
+  return { secondaryFacing, ...(twist ? { twist } : {}) };
 }
 
 export function validateTorsoTwist(

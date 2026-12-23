@@ -344,9 +344,9 @@ export interface IUnitGameState {
    */
   readonly secondaryFacing?: Facing;
   /**
-   * Legacy relative torso-twist helper consumed by the AI firing-arc filter.
-   * New authoritative state should prefer `secondaryFacing`; this remains so
-   * older explicit fixtures can keep describing a one-hexside twist directly.
+   * Label folded from a saved `FacingChanged.torsoTwist`, where "left" is
+   * clockwise (`recordedTorsoTwistFacing`). `secondaryFacing` wins over it,
+   * and new battles never set it.
    */
   readonly torsoTwist?: 'left' | 'right';
   /** Current heat */
