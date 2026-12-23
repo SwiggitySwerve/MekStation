@@ -11,21 +11,18 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { Era } from '@/types/temporal/Era';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
-import { serializePortableUnitDocument } from '@/utils/serialization/portableUnitDocument';
 
+import { isSourceMarkerRemoved } from '../editableMechProjection';
 import {
-  buildEditableMechBVInput,
-  buildEditableMechProjectionInput,
-  isSourceMarkerRemoved,
-  projectEditableMech,
-} from '../editableMechProjection';
+  load,
+  bvInput,
+} from './editableMechProjection.sourceMarkers.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -41,28 +38,6 @@ beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
-
-const load = (file: string) =>
-  new UnitLoaderService().mapToUnitState(
-    parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', `${file}.json`),
-          'utf8',
-        ),
-      ),
-    ),
-    true,
-  );
-
-const bvInput = (state: UnitState) =>
-  buildEditableMechBVInput(
-    projectEditableMech(
-      buildEditableMechProjectionInput(state),
-      Math.floor(state.engineRating / state.tonnage),
-      state.id,
-    ),
-  );
 
 /** "<grid key>:<slot>" of every BV-input cell spelled `token`. */
 const cellsOf = (state: UnitState, token: string) =>
@@ -107,75 +82,6 @@ describe('a source heat sink kit in a renamed library design', () => {
       (before.breakdown?.summaryModifier ?? 0) * 1.01,
       8,
     );
-  });
-
-  it.each([
-    ['BattleAxe BKX-RISC', 2415],
-    ['Emperor EMP-6X', 3114],
-    ['Mad Cat Mk IV PR RISC', 2876],
-    ['Malice MAL-Y-SH-RISC', 3597],
-  ] as const)('preserves %s through a new library ID', (name, expected) => {
-    const initial = load('6-dark-age/standard/' + name);
-    const original = bvInput(initial);
-    const saved = serializeCustomUnitState(
-      {
-        ...initial,
-        sourceDefinition: { source: 'canonical', id: original.id },
-      },
-      {
-        id: 'library-copy',
-        chassis: 'Renamed',
-        variant: 'Copy',
-        era: Era.DARK_AGE,
-      },
-    );
-    const custom = {
-      ...saved,
-      sourceDefinition: { source: 'custom' as const, id: original.id },
-    };
-    const unlinked = { ...saved, sourceDefinition: undefined };
-    const portable = JSON.parse(
-      serializePortableUnitDocument(unlinked, {
-        id: saved.id,
-        family: 'battlemechs',
-      }),
-    );
-    const loader = new UnitLoaderService();
-    const reopened = bvInput(loader.mapToUnitState(parseUnit(portable), false));
-    const duplicate = bvInput(
-      buildDuplicateUnitState(initial, 'Independent copy'),
-    );
-    expect(reopened.id).toBe('library-copy');
-    for (const design of [
-      original,
-      saved,
-      custom,
-      unlinked,
-      duplicate,
-      reopened,
-    ]) {
-      expect(design.riscHeatSinkOverrideKit).toBe(true);
-      expect(calculateUnitBV(design, design.id).bv).toBe(expected);
-    }
-    // Neither a matching id nor a link to an early library copy proves a kit.
-    const absent = { ...saved, riscHeatSinkOverrideKit: undefined };
-    const disabled = { ...saved, riscHeatSinkOverrideKit: false };
-    const control = calculateUnitBV(
-      { ...absent, sourceDefinition: undefined },
-      'plain',
-    ).bv;
-    expect(control).toBeLessThan(expected);
-    expect(calculateUnitBV(absent, original.id).bv).toBe(control);
-    expect(calculateUnitBV(disabled, original.id).bv).toBe(control);
-    const disabledState = loader.mapToUnitState(parseUnit(disabled), false);
-    expect(
-      serializeCustomUnitState(disabledState, {
-        id: saved.id,
-        chassis: saved.chassis,
-        variant: saved.model,
-        era: Era.DARK_AGE,
-      }),
-    ).not.toHaveProperty('riscHeatSinkOverrideKit');
   });
 });
 

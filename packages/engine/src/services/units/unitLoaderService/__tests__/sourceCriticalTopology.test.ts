@@ -1,12 +1,8 @@
-import { act, renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement } from 'react';
 
-import { useMechValidationInput } from '@/hooks/validation/useMechValidationInput';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import {
   COCKPIT_DEFINITIONS,
   CockpitType,
@@ -18,7 +14,6 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
 
-import crab from '../../../../../../../public/data/units/battlemechs/5-civil-war/advanced/King Crab KGC-008.json';
 import turtle from '../../../../../../../public/data/units/battlemechs/5-civil-war/standard/Great Turtle GTR-2.json';
 import { parseCriticalSlotToken } from '../equipmentResolution';
 import { UnitLoaderService } from '../unitLoader';
@@ -132,23 +127,3 @@ it('places torso cockpit systems and derives its slot counts', () => {
     [2, 'Engine'],
   ]);
 });
-
-it.each([crab, turtle])(
-  'validates $chassis $model with its own cockpit and refreshes on edit',
-  (source) => {
-    const store = createUnitStore(
-      new UnitLoaderService().mapToUnitState(source, true),
-    );
-    const { result } = renderHook(() => useMechValidationInput(), {
-      wrapper: ({ children }) =>
-        createElement(UnitStoreContext.Provider, { value: store }, children),
-    });
-    const headErrors = () =>
-      (result.current.equipmentSlotIssues ?? []).filter(
-        (issue) => issue.location === MechLocation.HEAD,
-      );
-    expect(headErrors()).toEqual([]);
-    act(() => store.setState({ cockpitType: CockpitType.STANDARD }));
-    expect(headErrors().length).toBeGreaterThan(0);
-  },
-);

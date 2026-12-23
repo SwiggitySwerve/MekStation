@@ -21,7 +21,7 @@ import {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,
@@ -49,8 +49,7 @@ import {
 } from './atlasHydration.test-helpers';
 
 it('normalizes double heat sink catalog strings for runner state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -67,8 +66,7 @@ it('normalizes double heat sink catalog strings for runner state', async () => {
 });
 
 it('hydrates source-backed pilot abilities and generic Edge points from full unit state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -106,8 +104,7 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
 });
 
 it('hydrates TSM movement enhancements into runner physical damage state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -148,8 +145,7 @@ it('hydrates TSM movement enhancements into runner physical damage state', async
 });
 
 it('hydrates installed MASC and Supercharger without implicitly activating them', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -194,8 +190,7 @@ it('hydrates installed MASC and Supercharger without implicitly activating them'
 });
 
 it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('atlas-as7-d');
+  const fullUnit = catalogUnitById('atlas-as7-d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -260,8 +255,7 @@ it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
 });
 
 it('hydrates BattleMech talons from leg critical slots into unit state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('caesar-ces-5d');
+  const fullUnit = catalogUnitById('caesar-ces-5d');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
@@ -323,8 +317,7 @@ it('hydrates quad front-leg talons from arm critical slots into unit state', () 
 });
 
 it('hydrates BattleMech claws from arm critical slots into unit state', async () => {
-  const service = getNodeCanonicalUnitService();
-  const fullUnit = await service.getById('mantis-mts-t3');
+  const fullUnit = catalogUnitById('mantis-mts-t3');
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 

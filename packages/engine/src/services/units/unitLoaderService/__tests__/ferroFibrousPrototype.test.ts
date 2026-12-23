@@ -1,11 +1,6 @@
-import { renderHook } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement, type PropsWithChildren } from 'react';
 
-import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
-import { useUnitValidation } from '@/hooks/useUnitValidation';
-import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import {
   decodeBlkArmorType,
   encodeBlkArmorType,
@@ -14,7 +9,6 @@ import { mapArmorType as convertArmor } from '@/services/conversion/ValueMapping
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseArmorType } from '@/services/units/EnumParserRegistry';
-import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import {
   ArmorTypeEnum,
   getArmorDefinition,
@@ -25,10 +19,10 @@ import { Era } from '@/types/temporal/Era';
 import { getArmorCriticalSlots } from '@/utils/construction/armorCalculations';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-import jenner from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/Jenner JR7-K (Grace).json';
 import { mapArmorType } from '../componentMappers';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { prototypeJenner } from './ferroFibrousPrototype.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -44,11 +38,6 @@ beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
-
-const prototypeJenner = {
-  ...jenner,
-  armor: { ...jenner.armor, type: 'FERRO_FIBROUS_PROTO' },
-};
 
 // MegaMek 48fcb2f64 ArmorType.java:518-540, MiscType.java:1224-1229;
 // TechAdvancement.java:982-989. R1's pinned Java load identifies armor code 9.
@@ -79,34 +68,6 @@ it('recognizes the prototype in the unit factory parser without changing ordinar
   expect(mapArmorType('FERRO_FIBROUS', TechBase.CLAN)).toBe(
     ArmorTypeEnum.FERRO_FIBROUS_CLAN,
   );
-});
-
-it('loads Jenner Grace with Java armor mass and valid construction', () => {
-  const state = new UnitLoaderService().mapToUnitState(
-    parseUnit(prototypeJenner),
-    true,
-  );
-  const store = createUnitStore(state);
-  const wrapper = ({ children }: PropsWithChildren) =>
-    createElement(UnitStoreContext.Provider, { value: store }, children);
-  const { result } = renderHook(
-    () => ({
-      weight: useWeightValidation(),
-      validation: useUnitValidation({ debounceMs: 0 }),
-    }),
-    { wrapper },
-  );
-
-  // 80 allocated points: TestMek.getWeightArmor's half-ton ceiling is 4.5 t.
-  // Standard-density fallback buys those points at 5 t and makes it 35.5/35 t.
-  expect(state.armorTonnage).toBe(4.5);
-  expect(buildBattleMechPreviewProjection(state).battleValue).toBe(702);
-  expect(result.current.weight.allocatedWeight).toBe(35);
-  expect(result.current.validation.isLoading).toBe(false);
-  expect(
-    result.current.validation.result?.results.flatMap((rule) => rule.errors),
-  ).toEqual([]);
-  expect(result.current.validation.isValid).toBe(true);
 });
 
 it('retains prototype identity, allocation and mass through JSON save and reopen', () => {

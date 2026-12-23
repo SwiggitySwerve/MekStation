@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 import { calculateInfantryFieldGunBV } from '../infantryBV';
@@ -9,7 +9,7 @@ describe('native infantry field-gun ammunition pools', () => {
     ['field-gunners-lbx2', 225],
     ['clan-field-gun-point-motorized-ap-gauss-advanced', 298],
   ])('%s retains its ammunition and matches pinned Java BV', (id, expected) => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(`infantry:${id}`);
+    const unit = catalogUnitById(`infantry:${id}`);
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(expected);
   });

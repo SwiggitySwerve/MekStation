@@ -1,0 +1,25 @@
+/**
+ * Catalog fixture shared by the engine, store and screen cases of the paid
+ * aerospace armor tests.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
+import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
+import { UnitContract } from '@/types/contracts';
+
+export function loadCatalogAerospaceState(fileName: string) {
+  const raw = JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'public/data/units/aerospace', fileName),
+      'utf8',
+    ),
+  );
+  const parsed = UnitContract.parse(raw);
+  if (!isDefinitionForFamily('aerospace', parsed)) {
+    throw new Error(`Expected aerospace definition for ${fileName}`);
+  }
+  return mapAerospaceDefinitionToState(parsed);
+}

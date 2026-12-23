@@ -27,6 +27,14 @@ import type { IAdaptedUnit } from '@/engine/types';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
+import {
+  createHostIntentRouter,
+  type HostIntentRouterResult,
+} from '@/lib/p2p/hostIntentRouter';
+import {
+  buildDeclareMovementIntent,
+  translateIntentToEvents,
+} from '@/lib/p2p/intentTranslation';
 import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededRandom } from '@/simulation/core';
@@ -72,14 +80,6 @@ import {
   createGameSessionChannel,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
-import {
-  createHostIntentRouter,
-  type HostIntentRouterResult,
-} from '../hostIntentRouter';
-import {
-  buildDeclareMovementIntent,
-  translateIntentToEvents,
-} from '../intentTranslation';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-12-13T00:00:00.000Z';

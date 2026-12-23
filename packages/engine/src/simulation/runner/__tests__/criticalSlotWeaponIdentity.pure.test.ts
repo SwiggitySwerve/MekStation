@@ -21,8 +21,8 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { AmmoLookup } from '@/simulation/runner/UnitHydrationTypes';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   defaultCatalogAmmoLookup,
   hydrateCriticalSlotManifestFromFullUnit,
@@ -50,8 +50,7 @@ function makeWeapon(
 
 describe('Phase 2 pure location-level critical-slot weapon binding', () => {
   it('stays pure after an interrupted mid-location hydration throw with shared aiWeapons', async () => {
-    const service = getNodeCanonicalUnitService();
-    const atlas = await service.getById('atlas-as7-d');
+    const atlas = catalogUnitById('atlas-as7-d');
     expect(atlas).not.toBeNull();
     if (!atlas) return;
 
@@ -111,8 +110,7 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
   });
 
   it('stays pure under interleaved re-entrant hydration calls sharing the same aiWeapons', async () => {
-    const service = getNodeCanonicalUnitService();
-    const hunchback = await service.getById('hunchback-hbk-4p');
+    const hunchback = catalogUnitById('hunchback-hbk-4p');
     expect(hunchback).not.toBeNull();
     if (!hunchback) return;
 
@@ -177,8 +175,7 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
   });
 
   it('hydrates Ares ARS-V1 Zeus SuperHeavy half-crit repeated weapons via hydrateCriticalSlotManifestFromFullUnit without ammo/special orphans', async () => {
-    const service = getNodeCanonicalUnitService();
-    const ares = await service.getById('ares-ars-v1-zeus');
+    const ares = catalogUnitById('ares-ars-v1-zeus');
     expect(ares).not.toBeNull();
     if (!ares) return;
 

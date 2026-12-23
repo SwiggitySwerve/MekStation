@@ -1,4 +1,4 @@
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 
 import { calculateUnitBV } from '../bvAdapter';
 import { baseInput } from '../vehicle/__tests__/vehicleBV.test.helpers';
@@ -47,7 +47,7 @@ describe('shared linked weapon BV multipliers', () => {
     ['vehicles:mamono-ifv', 1422],
     ['aerospace:oo-suzumebachi', 1750],
   ] as const)('%s matches pinned Java', (id, expected) => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(id);
+    const unit = catalogUnitById(id);
     expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(expected);
   });

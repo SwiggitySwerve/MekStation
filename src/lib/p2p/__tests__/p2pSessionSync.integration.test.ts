@@ -16,6 +16,13 @@
 
 import * as Y from 'yjs';
 
+import { createHostIntentRouter } from '@/lib/p2p/hostIntentRouter';
+import {
+  buildConcedeIntent,
+  buildDeclareMovementIntent,
+  buildStandIntent,
+  translateIntentToEvents,
+} from '@/lib/p2p/intentTranslation';
 import {
   GameEventType,
   GamePhase,
@@ -44,13 +51,6 @@ import {
   deriveLocalMatchStatusFromAwareness,
   type IGameSessionAwarenessState,
 } from '../gameSessionRoles';
-import { createHostIntentRouter } from '../hostIntentRouter';
-import {
-  buildConcedeIntent,
-  buildDeclareMovementIntent,
-  buildStandIntent,
-  translateIntentToEvents,
-} from '../intentTranslation';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 // =============================================================================

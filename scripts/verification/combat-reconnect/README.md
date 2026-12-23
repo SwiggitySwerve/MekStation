@@ -91,7 +91,7 @@ These Jest suites exercise the real client and server. Turn a new counterexample
 | `settlement-premature`, `settlement-answer-unfair`           | No direct product test. These controls show that the invariant and the fairness assumption can fail.                                                                                                                                                                                                                                                      |
 | `rebuilt-publication` and its five controls                  | `packages/server/src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts` covers withheld delivery, subsequent progress and retries. It also exercises short reads and altered payloads beyond the model's valid receipt assumption.                                                                                                  |
 
-`src/test-utils/stateMachineModelChecker.ts` remains the default checker for reachable-state questions.
+`packages/engine/src/test-utils/stateMachineModelChecker.ts` remains the default checker for reachable-state questions.
 
 ## Run
 

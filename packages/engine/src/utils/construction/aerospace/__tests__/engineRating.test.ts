@@ -1,8 +1,9 @@
 /**
  * Focused tests for the single aerospace engine rating, thrust-from-rating,
  * and coupled editor engine identity owner (`engineRating.ts`) and agreement
- * across `aerospaceEngineTons`, `aerospaceState`/`useAerospaceStore`,
+ * across `aerospaceEngineTons`, `aerospaceState`,
  * `importBLKDefinition.aerospace`, and `editorMassMappings`/`editorMassDocument`.
+ * The aerospace store case is in `useAerospaceStore.engineRating.test.ts`.
  *
  * Pinned authority (`config/reference-policy/derivation.json` `goalPins`):
  * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -23,13 +24,10 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { projectAerospaceBlkDefinition } from '@/services/units/importBLKDefinition.aerospace';
-import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   AerospaceCockpitType,
-  AerospaceEngineType,
   AerospaceSubType,
   type IAerospace,
   type IConventionalFighter,
@@ -41,12 +39,9 @@ import {
   aerospaceEngineRatingForDesign as storeRatingForDesign,
   aerospaceEngineTypeForEngine as storeEngineTypeForEngine,
   aerospaceSafeThrustForRating as storeSafeThrustForRating,
-  createDefaultAerospaceState,
   engineTypeForAerospaceEngine as storeEngineForAero,
 } from '@/unit-editor/aerospaceState';
 
-import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
-import { resolveActiveEngineType } from '../editorMassMappings';
 import {
   aerospaceEngineRatingForDesign,
   aerospaceEngineTypeForEngine,
@@ -54,9 +49,7 @@ import {
   computeAerospaceEngineRating,
   computeAerospaceSafeThrustFromRating,
   engineTypeForAerospaceEngine,
-  isClanAerospaceChassis,
   normalizeAerospaceEngineRating,
-  resolveAerospaceActiveEngineType,
 } from '../engineRating';
 import { aerospaceEngineTons } from '../sourceWeight';
 
@@ -554,93 +547,5 @@ describe('aerospace engine rating & thrust single owner (MegaMek 48fcb2f64)', ()
         aerospaceSafeThrustForRating({ ...staleConv, engineRating: rating }),
       ).toBe(5);
     });
-  });
-});
-
-describe('coupled editor engine identity single owner', () => {
-  it('agrees across aerospaceEngineTypeForEngine, engineTypeForAerospaceEngine, resolveAerospaceActiveEngineType, and editorMassDocument', () => {
-    expect(isClanAerospaceChassis({ techBase: TechBase.CLAN })).toBe(true);
-    expect(isClanAerospaceChassis({ techBase: TechBase.INNER_SPHERE })).toBe(
-      false,
-    );
-    expect(
-      isClanAerospaceChassis({
-        techBase: TechBase.INNER_SPHERE,
-        techBaseMode: TechBaseMode.MIXED,
-        chassisTechBase: TechBase.CLAN,
-      }),
-    ).toBe(true);
-    expect(
-      isClanAerospaceChassis({
-        techBase: TechBase.CLAN,
-        techBaseMode: TechBaseMode.MIXED,
-        chassisTechBase: TechBase.INNER_SPHERE,
-      }),
-    ).toBe(false);
-
-    // Coupled exact engine types preserve identity through editorMassMappings & document projection
-    for (const [engineType, expectedAero, expectedCode] of [
-      [EngineType.STANDARD, AerospaceEngineType.FUSION, 0],
-      [EngineType.LIGHT, AerospaceEngineType.FUSION, 4],
-      [EngineType.XXL, AerospaceEngineType.FUSION, 3],
-      [EngineType.FISSION, AerospaceEngineType.FUSION, 7],
-      [EngineType.XL_IS, AerospaceEngineType.XL, 2],
-      [EngineType.XL_CLAN, AerospaceEngineType.XL, 2],
-      [EngineType.COMPACT, AerospaceEngineType.COMPACT_FUSION, 5],
-      [EngineType.ICE, AerospaceEngineType.ICE, 1],
-      [EngineType.FUEL_CELL, AerospaceEngineType.FUEL_CELL, 6],
-    ] as const) {
-      expect(aerospaceEngineTypeForEngine(engineType)).toBe(expectedAero);
-      expect(
-        resolveAerospaceActiveEngineType(
-          { engineType, aerospaceEngineType: expectedAero },
-          false,
-        ),
-      ).toBe(engineType);
-      expect(
-        resolveActiveEngineType(
-          { engineType, aerospaceEngineType: expectedAero },
-          false,
-        ),
-      ).toBe(engineType);
-
-      const store = createAerospaceStore(
-        createDefaultAerospaceState({
-          name: 'Engine Identity Check',
-          tonnage: 50,
-          techBase: TechBase.INNER_SPHERE,
-        }),
-      );
-      store.getState().setEngineType(engineType);
-      expect(store.getState().aerospaceEngineType).toBe(expectedAero);
-      const projected = projectAerospaceEditorMassDocument(store.getState());
-      expect(projected.document?.engineType).toBe(expectedCode);
-    }
-
-    // Diverged legacy draft pair prefers construction-canonical aerospaceEngineType
-    expect(
-      resolveAerospaceActiveEngineType(
-        {
-          engineType: EngineType.STANDARD,
-          aerospaceEngineType: AerospaceEngineType.XL,
-        },
-        true,
-      ),
-    ).toBe(EngineType.XL_CLAN);
-    expect(
-      resolveAerospaceActiveEngineType(
-        {
-          engineType: EngineType.XL_CLAN,
-          aerospaceEngineType: AerospaceEngineType.FUSION,
-        },
-        true,
-      ),
-    ).toBe(EngineType.STANDARD);
-    expect(
-      engineTypeForAerospaceEngine(AerospaceEngineType.XL, {
-        techBase: TechBase.INNER_SPHERE,
-        engineType: EngineType.XL_CLAN,
-      }),
-    ).toBe(EngineType.XL_CLAN);
   });
 });

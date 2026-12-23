@@ -3,6 +3,8 @@
  * export across explicit zeros, unknown/sparse inputs, bay-edit invalidation,
  * live-state precedence over sourceOnly overrides, Mixed armor tech sides,
  * ConvFighter VSTOL, Primitive originalBuildYear, and Omni FWS fire control.
+ * The cases that edit the aerospace store are in
+ * `useAerospaceStore.editorMass.liveFidelity.test.ts`.
  *
  * Pinned MegaMek authority (`config/reference-policy/derivation.json` goalPins,
  * commit `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -13,24 +15,10 @@
  * - `Entity.java:351,17917-17922`; `Aero.java:437-439`; `TestAero.java:473-480`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { exportAerospace } from '@/services/conversion/BlkExportServiceCore.exporters';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import fixedWingFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
-import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { PINNED_BLKS } from '@/services/units/unitLoaderService/__tests__/aerospaceNumericRoundTrip.fixtures';
-import {
-  mapAerospaceDefinitionToState,
-  type AerospaceDefinition,
-} from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { createAerospaceStore } from '@/stores/useAerospaceStore';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   AerospaceEngineType,
@@ -38,50 +26,13 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import {
+  loadCatalogState,
+  importAerospaceBlk,
+  parseBlkOrThrow,
+} from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
-import { computeAerospaceConstructionMass } from '../sourceMass';
-
-const parser = new BlkParserService();
-
-function loadCatalogState(fileName: string) {
-  const parsed = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-        'utf8',
-      ),
-    ),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace definition for ${fileName}`);
-  }
-  return mapAerospaceDefinitionToState(parsed);
-}
-
-async function importAerospaceBlk(content: string) {
-  const imported = await importBLKDefinition(content);
-  if (!imported.success) {
-    throw new Error(
-      `BLK import failed: ${imported.error.message} (${imported.error.validationErrors?.join('; ') ?? ''})`,
-    );
-  }
-  if (!isDefinitionForFamily('aerospace', imported.data.definition)) {
-    throw new Error('Expected aerospace definition from BLK import');
-  }
-  return {
-    definition: imported.data.definition as AerospaceDefinition,
-    state: mapAerospaceDefinitionToState(imported.data.definition),
-  };
-}
-
-function parseBlkOrThrow(content: string) {
-  const parsed = parser.parse(content);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelity', () => {
   describe('explicit zero facts vs unknown/sparse facts', () => {
@@ -318,29 +269,6 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       });
     });
 
-    it('exports and re-imports Mixed Tech opposite-side armor (Clan chassis + IS Ferro-Aluminum)', async () => {
-      const goth = loadCatalogState('Goth D.json');
-      const store = createAerospaceStore(goth);
-      store.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_IS);
-      const edited = store.getState();
-
-      const exported = exportAerospace(edited);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
-      expect(doc.armorType).toBe(19);
-      expect(doc.armorTech).toBe(1);
-
-      const blkMass = computeAerospaceConstructionMass(doc);
-      expect(blkMass?.available).toBe(true);
-      if (blkMass?.available) {
-        // 230 pts / 17.92 (IS Ferro-Aluminum) = 12.835 -> 13.0t (Clan would be 12.0t)
-        expect(blkMass.terms.getWeightArmor).toBe(13);
-      }
-
-      const { state: reimported } = await importAerospaceBlk(exported.content!);
-      expect(reimported.armorType).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
-    });
-
     it('round-trips ConvFighter VSTOL flag through BLK import, editor mass, live false override, and BLK export', async () => {
       const vstolBlk =
         PINNED_BLKS.ahab443.content
@@ -397,31 +325,6 @@ describe('aerospace live-state, explicit-zero, sparse, bay-edit, and BLK fidelit
       expect(exported.success).toBe(true);
       const doc = parseBlkOrThrow(exported.content!);
       expect(doc.originalBuildYear).toBe(2331);
-    });
-
-    it('round-trips Omni FWS baseChassisFireConWeight without sourceOnly across editor mass and BLK export', async () => {
-      const zugvogelRow = fixedWingFixtures.rows.find((row) =>
-        row.path.endsWith('Zugvogel Omni Support Aircraft Prime.blk'),
-      );
-      if (!zugvogelRow) throw new Error('Missing Zugvogel fixture');
-
-      const { state } = await importAerospaceBlk(zugvogelRow.content);
-      expect(state.baseChassisFireConWeight).toBe(5.5);
-
-      const store = createAerospaceStore(state);
-      store.getState().setBaseChassisFireConWeight(3.5);
-      const edited = store.getState();
-
-      const mass = computeAerospaceEditorMass(edited);
-      expect(mass.available).toBe(true);
-      if (mass.available) {
-        expect(mass.document.rawTags.baseChassisFireConWeight).toBe('3.5');
-      }
-
-      const exported = exportAerospace(edited);
-      expect(exported.success).toBe(true);
-      const doc = parseBlkOrThrow(exported.content!);
-      expect(doc.rawTags.baseChassisFireConWeight).toBe('3.5');
     });
 
     it('delegates BLK export engine resolution to engineRating.ts for Mixed Clan chassis XL and diverged Fusion edits', () => {

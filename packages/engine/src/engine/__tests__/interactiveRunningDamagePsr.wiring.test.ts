@@ -14,12 +14,7 @@ import type { BotPlayer } from '@/simulation/ai/BotPlayer';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
-import {
-  buildDeclareMovementIntent,
-  translateIntentToEvents,
-} from '@/lib/p2p/intentTranslation';
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
   GameEventType,
@@ -30,19 +25,16 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IHex,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
   createGameSession,
-  isOwnedGameSession,
   resolvePendingPSRs,
   rollInitiative,
   startGame,
@@ -51,97 +43,22 @@ import {
 import { runMovementPhase } from '../GameEngine.phases';
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions';
 import { runInteractiveSessionAITurn } from '../InteractiveSession.ai';
+import {
+  HIP_AND_GYRO,
+  withDamage,
+  makeGrid,
+  makeUnit,
+  psrTuples,
+  IDamageSpec,
+} from './interactiveRunningDamagePsr.test-helpers';
 
 const ORIGIN = { q: 0, r: 0 };
 const NEXT = { q: 1, r: 0 };
 const FAR = { q: 2, r: 0 };
 const WATER_1 = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
-
-/** Damage a unit takes through real critical-hit events. */
-interface IDamageSpec {
-  readonly gyroHits?: number;
-  readonly hip?: boolean;
-}
 const NO_DAMAGE: IDamageSpec = {};
 const HIP: IDamageSpec = { hip: true };
 const GYRO: IDamageSpec = { gyroHits: 1 };
-const HIP_AND_GYRO: IDamageSpec = { gyroHits: 1, hip: true };
-
-/**
- * Append the critical-hit events that give `unitId` the damage. State is
- * re-derived from events on every append, so do this before any direct
- * position or facing patch.
- */
-function withDamage(
-  session: IGameSession,
-  unitId: string,
-  damage: IDamageSpec,
-): IGameSession {
-  const crits: { componentType: string; componentName: string; at: string }[] =
-    [];
-  for (let hit = 0; hit < (damage.gyroHits ?? 0); hit++) {
-    crits.push({
-      componentType: 'gyro',
-      componentName: 'gyro',
-      at: 'center_torso',
-    });
-  }
-  if (damage.hip) {
-    crits.push({
-      componentType: 'actuator',
-      componentName: ActuatorType.HIP,
-      at: 'left_leg',
-    });
-  }
-  return crits.reduce(
-    (next, crit, index) =>
-      appendEvent(
-        next,
-        createCriticalHitResolvedEvent({
-          gameId: next.id,
-          sequence: next.events.length,
-          turn: next.currentState.turn,
-          phase: next.currentState.phase,
-          unitId,
-          location: crit.at,
-          slotIndex: index,
-          componentType: crit.componentType,
-          componentName: crit.componentName,
-          effect: 'damaged',
-          destroyed: true,
-        }),
-      ),
-    session,
-  );
-}
-
-function makeGrid(terrain: Readonly<Record<string, string>> = {}): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -6; q <= 6; q++) {
-    for (let r = -6; r <= 6; r++) {
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrain[key] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 6 }, hexes };
-}
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 /** m1 stands at the origin facing Southeast with the given damage. */
 function sessionAtMovement(
@@ -215,19 +132,6 @@ function appended(
   after: IGameSession,
 ): readonly IGameEvent[] {
   return after.events.slice(before.events.length);
-}
-
-function psrTuples(events: readonly IGameEvent[]) {
-  return events
-    .filter((event) => event.type === GameEventType.PSRTriggered)
-    .map((event) => {
-      const payload = event.payload as IPSRTriggeredPayload;
-      return [
-        payload.reasonCode,
-        payload.additionalModifier,
-        payload.triggerSource,
-      ];
-    });
 }
 
 describe('interactive running-with-damage PSR wiring', () => {
@@ -504,79 +408,5 @@ describe('running-with-damage PSRs on the AI, engine and P2P paths', () => {
     expect(psrTuples(appended(session, moved))).toEqual([
       [PSRTrigger.RunningDamagedHip, 0, 'movement-step:0'],
     ]);
-  });
-
-  it('R-7 P2P host translation emits the same declare, PSR, lock events as the session path', () => {
-    const HOST = 'host-peer';
-    const GUEST = 'guest-peer';
-    let session = createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 30,
-        victoryConditions: ['destroy_all'],
-        optionalRules: [],
-      },
-      [
-        makeUnit('host-0', GameSide.Player),
-        makeUnit('guest-0', GameSide.Opponent),
-      ],
-      {
-        id: 'match-1',
-        createdAt: '2026-04-30T00:00:00.000Z',
-        hostPeerId: HOST,
-        guestPeerId: GUEST,
-        sideOwners: { [GameSide.Player]: HOST, [GameSide.Opponent]: GUEST },
-      },
-    );
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session, GameSide.Player, () => 6);
-    session = advancePhase(session);
-    session = withDamage(session, 'guest-0', HIP_AND_GYRO);
-    expect(isOwnedGameSession(session)).toBe(true);
-    expect(session.currentState.phase).toBe(GamePhase.Movement);
-    const guest = session.currentState.units['guest-0'];
-    const to = { q: guest.position.q, r: guest.position.r + 1 };
-
-    const result = translateIntentToEvents(
-      buildDeclareMovementIntent(GUEST, {
-        unitId: 'guest-0',
-        from: guest.position,
-        to,
-        facing: guest.facing,
-        movementType: MovementType.Run,
-        mpUsed: 1,
-        heatGenerated: 0,
-      }),
-      session,
-      {
-        movementGrid: makeGrid(),
-        movementByUnit: new Map([
-          ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
-        ]),
-        weaponsByUnit: new Map(),
-      },
-    );
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.events.map((event) => event.type)).toEqual([
-      GameEventType.MovementDeclared,
-      GameEventType.PSRTriggered,
-      GameEventType.MovementLocked,
-    ]);
-    expect(result.events.map((event) => event.sequence)).toEqual([
-      session.events.length,
-      session.events.length + 1,
-      session.events.length + 2,
-    ]);
-    expect(psrTuples(result.events)).toEqual([
-      [PSRTrigger.RunningDamagedGyro, 0, 'movement-step:0'],
-    ]);
-
-    const applied = result.events.reduce(
-      (next, event) => appendEvent(next, event),
-      session,
-    );
-    expect(applied.currentState.units['guest-0'].pendingPSRs).toHaveLength(1);
   });
 });

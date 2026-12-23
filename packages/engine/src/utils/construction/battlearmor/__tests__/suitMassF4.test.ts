@@ -1,6 +1,7 @@
 /**
  * Battle Armor F4 — Actual Suit Mass, Denominator Separation, Strict Bounds,
- * Fail-Closed Validation, and Live Reconstruction Tests
+ * and Fail-Closed Validation Tests. The live store reconstruction cases are in
+ * `useBattleArmorStore.suitMassF4.test.ts`.
  *
  * Pinned MegaMek authority (`config/reference-policy/derivation.json` goalPins):
  * - `megamek` `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -14,42 +15,23 @@
  * - `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import fs from 'fs';
-
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import personnelFixtures from '@/services/units/handlers/__tests__/fixtures/personnel-validity.json';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
-import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory } from '@/types/equipment';
 import {
-  BAArmorType,
   BAWeightClass,
   BA_VALIDATION_RULES,
 } from '@/types/unit/BattleArmorInterfaces';
-import {
-  BattleArmorChassisType,
-  BattleArmorWeightClass,
-  ManipulatorType,
-} from '@/types/unit/PersonnelInterfaces';
+import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+import { readCanonicalBA } from '@/utils/construction/battlearmor/__tests__/suitMassF4.test-helpers';
 
 import { validateTrooperMass } from '../mass';
 import { deriveBattleArmorSuitMassFromState } from '../suitMass';
 
 const blkParser = new BlkParserService();
-const handler = createBattleArmorHandler();
 
-function readCanonicalBA(filename: string) {
-  return UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(`public/data/units/battlearmor/${filename}`, 'utf8'),
-    ),
-  );
-}
+const handler = createBattleArmorHandler();
 
 function parseBlk(content: string) {
   const parsed = blkParser.parse(content);
@@ -64,10 +46,6 @@ function fixtureBlk(fragment: string): string {
 }
 
 describe('Battle Armor F4 — Actual suit mass vs class cap vs squad transport mass', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
   it('populates actual measured per-suit kg (not class cap) when mapping canonical library units', () => {
     const ailette = mapBattleArmorDefinitionToState(
       readCanonicalBA('Ailette Zero-G Engineering Exoskeleton (Sqd4).json'),
@@ -126,123 +104,9 @@ describe('Battle Armor F4 — Actual suit mass vs class cap vs squad transport m
     );
     expect(faShih.weightPerTrooper).toBe(faShihReport.maxSuitMassKg);
   });
-
-  it('recomputes actual per-suit mass live on armor, armor-type, manipulator, weight-class, and equipment edits', () => {
-    const store = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-      ),
-    );
-    expect(store.getState().weightPerTrooper).toBe(640);
-
-    // IS Improved Stealth is 60 kg/pt (ArmorType.java:1680-1681): 6 -> 5 pts drops 60 kg
-    store.getState().setArmorPerTrooper(5);
-    expect(store.getState().weightPerTrooper).toBe(580);
-
-    // Switch to IS Standard BA armor (50 kg/pt): 5 * (50 - 60) = -50 kg -> 530 kg
-    store.getState().setBaArmorType(BAArmorType.STANDARD);
-    expect(store.getState().weightPerTrooper).toBe(530);
-
-    // Add a 100 kg weapon (ISBASmallLaser = 0.200 t? Let's use exact known catalog item)
-    const addedId = store.getState().addEquipment(
-      {
-        id: 'ISBASmallLaser',
-        name: 'ISBASmallLaser',
-        category: EquipmentCategory.ENERGY_WEAPON,
-        weight: 0.2,
-        rulesLevel: store.getState().rulesLevel,
-        introductionYear: 3050,
-        criticalSlots: 1,
-        techBase: TechBase.INNER_SPHERE,
-        costCBills: 10000,
-        battleValue: 9,
-      },
-      BattleArmorLocation.BODY,
-    );
-    expect(store.getState().weightPerTrooper).toBe(730);
-
-    // Removing the weapon restores 530 kg
-    store.getState().removeEquipment(addedId);
-    expect(store.getState().weightPerTrooper).toBe(530);
-
-    // Changing weight class Light -> Medium recalculates chassis+jump structure, not setting to 1000 cap
-    // IS Light biped Jump 3: 100 + 3*25 = 175 kg; IS Medium biped Jump 3: 175 + 3*50 = 325 kg (+150 kg)
-    store.getState().setWeightClass(BattleArmorWeightClass.MEDIUM);
-    expect(store.getState().weightPerTrooper).toBe(680);
-
-    // Changing manipulator from Basic (0 kg) to Heavy Battle Claw (20 kg) updates suit mass live
-    store.getState().setLeftManipulator(ManipulatorType.HEAVY_BATTLE);
-    expect(store.getState().weightPerTrooper).toBe(700);
-  });
-
-  it('preserves incomplete or unresolvable live edits as unavailable (NaN) with no class-cap fallback', () => {
-    const store = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-      ),
-    );
-    expect(store.getState().weightPerTrooper).toBe(640);
-
-    // Unresolvable equipment mount -> mass must become NaN, never fall back to 750 kg class cap
-    store.getState().addEquipment(
-      {
-        id: 'NonexistentSuperWeapon',
-        name: 'NonexistentSuperWeapon',
-        category: EquipmentCategory.ENERGY_WEAPON,
-        weight: 0.5,
-        rulesLevel: store.getState().rulesLevel,
-        introductionYear: 3050,
-        criticalSlots: 1,
-        techBase: TechBase.INNER_SPHERE,
-        costCBills: 1,
-        battleValue: 1,
-      },
-      BattleArmorLocation.BODY,
-    );
-    expect(Number.isNaN(store.getState().weightPerTrooper)).toBe(true);
-    expect(store.getState().weightPerTrooper).not.toBe(750);
-  });
-
-  it('marks Quad turret without explicit capacity and Cargo Lifter without :SIZE: as unavailable', () => {
-    const store = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-      ),
-    );
-    store.getState().setLeftManipulator(ManipulatorType.CARGO_LIFTER);
-    expect(Number.isNaN(store.getState().weightPerTrooper)).toBe(true);
-
-    const fenrirStore = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        readCanonicalBA('Fenrir Battle Armor [ERML](Sqd4).json'),
-      ),
-    );
-    expect(fenrirStore.getState().weightPerTrooper).toBe(2000);
-    // Clear turret then re-enable turret mount without specifying turretSize
-    fenrirStore.getState().setTurretMount(false);
-    expect(fenrirStore.getState().weightPerTrooper).toBe(1920);
-    fenrirStore.getState().setTurretMount(true);
-    expect(Number.isNaN(fenrirStore.getState().weightPerTrooper)).toBe(true);
-
-    // Mixed Tech without chassis side is also unavailable
-    const mixedStore = createBattleArmorStore({
-      ...mapBattleArmorDefinitionToState(
-        readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-      ),
-      techBaseMode: TechBaseMode.MIXED,
-      chassisTechBase: undefined,
-      librarySource: undefined,
-    });
-    mixedStore.getState().setChassisType(BattleArmorChassisType.BIPED);
-    expect(Number.isNaN(mixedStore.getState().weightPerTrooper)).toBe(true);
-  });
 });
 
 describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight per-suit entries', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
   it('rejects 0 kg and negative/non-finite per-suit masses in validateTrooperMass', () => {
     for (const bad of [
       0,
@@ -259,18 +123,6 @@ describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight 
         new RegExp(`^${BA_VALIDATION_RULES.VAL_BA_CLASS}:`),
       );
     }
-  });
-
-  it('rejects 0 kg in useBattleArmorStore.setWeightPerTrooper without corrupting good state', () => {
-    const store = createBattleArmorStore(
-      mapBattleArmorDefinitionToState(
-        readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-      ),
-    );
-    expect(store.getState().weightPerTrooper).toBe(640);
-    store.getState().setWeightPerTrooper(0);
-    expect(store.getState().weightPerTrooper).toBe(640);
-    expect(store.getState().isModified).toBe(false);
   });
 
   it('parses real BA BLKs with actual suit kg and squad transport tonnage (squadSize), and marks incomplete BLKs unavailable', () => {

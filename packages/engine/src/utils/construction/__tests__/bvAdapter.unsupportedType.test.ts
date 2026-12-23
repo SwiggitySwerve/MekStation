@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 
 import { calculateUnitBV } from '../bvAdapter';
 
@@ -27,7 +27,7 @@ describe('unsupported runtime BV types', () => {
     ).toThrow('Unsupported BV unitType: FutureUnitType');
   });
   it('keeps a recognized native BA contract on its family owner', () => {
-    const unit = getNodeCanonicalUnitService().getByIdSync(
+    const unit = catalogUnitById(
       'battlearmor:achileus-light-battle-armor-wobsqd4',
     );
     expect(calculateUnitBV(unit)).toBe(150);

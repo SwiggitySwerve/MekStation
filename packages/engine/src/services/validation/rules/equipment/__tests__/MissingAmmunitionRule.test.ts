@@ -1,73 +1,17 @@
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { AmmunitionContract } from '@/types/contracts/generated/ammunition.zod';
-import { TechBase, RulesLevel, Era } from '@/types/enums';
+import { TechBase, RulesLevel } from '@/types/enums';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
-import {
-  IValidatableUnit,
-  UnitCategory,
-  UnitValidationSeverity,
-} from '@/types/validation/UnitValidationInterfaces';
 import { getAmmunitionEntry } from '@/utils/construction/equipmentBV';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-import { getFixTabsForCategory } from '@/utils/validation/validationNavigation';
 
 import javaAmmo from '../../../../../../../../public/data/equipment/official/ammunition/java-registry.json';
 import javaWeapons from '../../../../../../../../public/data/equipment/official/weapons/java-registry.json';
 import atlas from '../../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { MissingAmmunitionRule } from '../MissingAmmunitionRule';
-
-const weapon: IEquipmentItem = {
-  id: 'ac-20',
-  name: 'AC/20',
-  category: EquipmentCategory.BALLISTIC_WEAPON,
-  techBase: TechBase.INNER_SPHERE,
-  rulesLevel: RulesLevel.STANDARD,
-  weight: 14,
-  criticalSlots: 10,
-  costCBills: 300000,
-  battleValue: 178,
-  introductionYear: 2500,
-  ammoPerTon: 5,
-};
-const ammo: IEquipmentItem = {
-  ...weapon,
-  id: 'ac-20-ammo',
-  name: 'AC/20 Ammo',
-  weight: 1,
-  category: EquipmentCategory.AMMUNITION,
-  compatibleWeaponIds: ['ac-20'],
-};
-
-function unit(ids: string[], catalog = [weapon, ammo]): IValidatableUnit {
-  return {
-    id: 'test',
-    name: 'Test',
-    unitType: UnitType.BATTLEMECH,
-    techBase: TechBase.INNER_SPHERE,
-    rulesLevel: RulesLevel.STANDARD,
-    introductionYear: 3028,
-    era: Era.LATE_SUCCESSION_WARS,
-    weight: 100,
-    cost: 0,
-    battleValue: 0,
-    heatSinkCount: 10,
-    mountedEquipment: ids.map((equipmentId) => ({ equipmentId, weight: 1 })),
-    equipmentCatalog: catalog,
-  };
-}
-function run(input: IValidatableUnit) {
-  return MissingAmmunitionRule.validate({
-    unit: input,
-    unitType: input.unitType,
-    unitCategory: UnitCategory.MECH,
-    options: {},
-    techBase: input.techBase,
-    cache: new Map(),
-  });
-}
+import { weapon, ammo, unit, run } from './MissingAmmunitionRule.test-helpers';
 
 it('legitimately warns after adding the real Mech Mortar to Atlas, until compatible shells are carried', () => {
   // Pinned ISMekMortar1.java:61-71; MekMortarWeapon.java:70;
@@ -138,22 +82,6 @@ it('legitimately warns after adding the real Mech Mortar to Atlas, until compati
     run(unit(ids, catalog)).warnings.map((issue) => issue.message),
   ).toEqual(["'Mech Mortar 1 has no ammunition"]);
   expect(run(unit([...ids, compatible.id], catalog)).warnings).toEqual([]);
-});
-
-it('warns without making the unit illegal and navigates to Equipment', () => {
-  const result = run(unit(['ac-20']));
-  expect(result.errors).toEqual([]);
-  expect(result.warnings).toEqual([
-    expect.objectContaining({
-      message: 'AC/20 has no ammunition',
-      severity: UnitValidationSeverity.WARNING,
-      category: ValidationCategory.EQUIPMENT,
-      suggestion: 'Add AC/20 Ammo in Equipment',
-    }),
-  ]);
-  expect(getFixTabsForCategory(result.warnings[0].category)).toEqual([
-    'equipment',
-  ]);
 });
 
 it('accepts a compatible bin shared by several weapons, including an unallocated bin', () => {

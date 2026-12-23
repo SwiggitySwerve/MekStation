@@ -14,7 +14,7 @@ Add Jest options after `--`, for example `npm run test:engine -- --listTests`. E
 
 On a pull request, PR Checks tests each changed package and every package that may import it. [`ci-changes.mjs`](../../scripts/ci/ci-changes.mjs) decides. Shared configuration, pushes to main and the daily run test everything.
 
-About 370 tests still sit below a package they import, so a change to only that higher package does not run them until main.
+The engine's tests import nothing above the engine, and `npm run qc:boundaries` keeps it so. Some play and server tests still import a higher package, so a change to only that package does not run them until main. When a package has none left, add it to `testsChecked` in [`packages.json`](../../scripts/qc/boundaries/packages.json).
 
 ## Switch tests off or on
 

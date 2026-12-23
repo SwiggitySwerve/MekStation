@@ -12,8 +12,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import * as prewarmerHelpers from '@/services/encounter/bvCatalogPrewarmer.helpers';
-import { isValidCatalogBV as nodeIsValidCatalogBV } from '@/services/units/nodeCatalogBV';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 
@@ -37,25 +35,6 @@ describe('catalogBVReport — pure browser-safe shared owner', () => {
     );
     expect(source).not.toMatch(/from\s+['"](node:)?(fs|path)['"]/);
     expect(source).not.toMatch(/typeof\s+window/);
-  });
-
-  it('acts as the single function owner re-exported by both Node and prewarmer callers', () => {
-    expect(nodeIsValidCatalogBV).toBe(isValidCatalogBV);
-    expect(prewarmerHelpers.normalizeValidBV).toBe(normalizeValidBV);
-    expect(prewarmerHelpers.resolveExplicitReportPath).toBe(
-      resolveExplicitReportPath,
-    );
-    expect(prewarmerHelpers.resolveCatalogEntryIdentity).toBe(
-      resolveCatalogEntryIdentity,
-    );
-    expect(prewarmerHelpers.buildBVReportLookupFromReport).toBe(
-      buildBVReportLookupFromReport,
-    );
-    expect(prewarmerHelpers.buildBVReportLookupFromJson).toBe(
-      buildBVReportLookupFromJson,
-    );
-    expect(prewarmerHelpers.parseBVReportJson).toBe(parseBVReportJson);
-    expect(prewarmerHelpers.lookupReportedBV).toBe(lookupReportedBV);
   });
 
   it('normalizes valid finite non-negative BV including +0/-0 and rejects invalid values', () => {

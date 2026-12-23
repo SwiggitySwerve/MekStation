@@ -16,15 +16,15 @@
  *
  * Catalog source-of-truth: `public/data/units/battlemechs/{path}/Atlas AS7-D.json`
  * and `public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json`
- * loaded synchronously via `NodeCanonicalUnitService.getById`. Weapon stats
+ * loaded synchronously via `catalogUnitById`. Weapon stats
  * resolved from the bundled `equipmentBVCatalogData.WEAPON_CATALOG_FILES`
  * (sync JSON imports — no fetch needed).
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { AttackAI } from '@/simulation/ai/AttackAI';
 import {
   CriticalEffectType,
@@ -102,7 +102,7 @@ export {
   calculateCommandConsoleInitiativeBonus,
   runnerConstruction,
   createMinimalUnitState,
-  getNodeCanonicalUnitService,
+  catalogUnitById,
   hydrateActiveProbesFromFullUnit,
   hydrateArmorFromFullUnit,
   hydrateC3EquipmentFromFullUnit,

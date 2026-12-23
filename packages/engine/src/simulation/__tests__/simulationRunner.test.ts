@@ -1,6 +1,6 @@
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
-import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
@@ -162,9 +162,8 @@ describe('anomalies in the result', () => {
   it('reports the wipe when a side loses its only unit', async () => {
     // A Locust without armor cannot live ten turns against an Atlas crewed by
     // the best pilot, whatever the seed.
-    const units = getNodeCanonicalUnitService();
-    const atlas = (await units.getById('atlas-as7-d'))!;
-    const locust = (await units.getById('locust-lct-1v'))!;
+    const atlas = catalogUnitById('atlas-as7-d');
+    const locust = catalogUnitById('locust-lct-1v');
     const crew = { position: { q: 0, r: 0 }, piloting: 0 };
     const hydration = new Map<string, IHydratedUnitData>([
       [
