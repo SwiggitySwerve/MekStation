@@ -8,6 +8,7 @@ import {
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 
+import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
 import {
   clusterRackSize,
@@ -36,10 +37,7 @@ import {
   buildAttackResolvedEdgePayload,
   resolveBattleMechHitLocation,
 } from './gameSessionAttackResolution.hitLocation';
-import {
-  buildDamageStateFromUnit,
-  firingArcToString,
-} from './gameSessionAttackResolutionHelpers';
+import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
@@ -66,7 +64,7 @@ export interface IResolveWeaponHitInput {
   readonly attackRollTotal: number;
   readonly weaponToHitNumber: number;
   readonly firingArc: ReturnType<typeof calculateFiringArc>;
-  readonly arcString: ReturnType<typeof firingArcToString>;
+  readonly arcString: 'front' | 'rear' | 'left' | 'right';
   readonly ammoBinIdForResolved: string | null;
   readonly targetState: IGameSession['currentState']['units'][string];
   readonly turn: number;
@@ -139,6 +137,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
           hasArtemisIV: guidance === 'artemis-iv',
           hasPrototypeArtemisIV: guidance === 'prototype-artemis-iv',
           hasArtemisV: guidance === 'artemis-v',
+          hasApollo: isApolloGuided(units[input.attackerId], input.weaponId),
         },
         {
           ...missileShotContext(

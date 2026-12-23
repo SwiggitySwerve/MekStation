@@ -7,7 +7,7 @@
  * - Artemis IV/V: +2/+3 cluster table roll bonus
  * - Narc/iNarc: +2 cluster table roll bonus for missiles vs marked target
  * - TAG: Designate target for semi-guided LRM
- * - MRM: -1 cluster column modifier
+ * - MRM with an Apollo: -1 to the cluster roll
  * - Streak SRM: All-or-nothing (verification)
  *
  * This module re-exports from focused subdirectory modules for better organization.

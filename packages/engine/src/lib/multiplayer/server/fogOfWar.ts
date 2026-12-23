@@ -247,6 +247,7 @@ const OWNER_ONLY_UNIT_FIELDS = [
   'activeProbes',
   'ammoConstruction',
   'armorTypeByLocation',
+  'apolloWeaponIds',
   'c3Equipment',
   'caseProtection',
   'criticalSlotManifest',

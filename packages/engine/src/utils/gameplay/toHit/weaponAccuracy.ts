@@ -99,7 +99,10 @@ export function weaponToHitModifier(
 
 /** The modifiers of the shooter's weapon and of the round it fires. */
 export function calculateWeaponAccuracyModifiers(
-  attacker: Pick<IAttackerState, 'weaponType' | 'firesClusterRound'>,
+  attacker: Pick<
+    IAttackerState,
+    'weaponType' | 'firesClusterRound' | 'apolloGuided'
+  >,
   rangeBracket: RangeBracket,
 ): readonly IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
@@ -119,6 +122,15 @@ export function calculateWeaponAccuracyModifiers(
       value: -1,
       source: 'equipment',
       description: 'LB-X cluster round: -1',
+    });
+  }
+  // ComputeToHit.java:895-899 with TWRulesWeapons.java:126.
+  if (attacker.apolloGuided) {
+    modifiers.push({
+      name: 'Apollo',
+      value: -1,
+      source: 'equipment',
+      description: 'Apollo fire control system: -1',
     });
   }
   return modifiers;
