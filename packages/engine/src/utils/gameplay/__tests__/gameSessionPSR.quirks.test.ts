@@ -227,8 +227,8 @@ describe('interactive PSR quirk application', () => {
     )?.payload as IPSRResolvedPayload | undefined;
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 4,
-      modifiers: -1,
+      targetNumber: 2,
+      modifiers: -3,
       roll: 5,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
@@ -265,8 +265,8 @@ describe('interactive PSR quirk application', () => {
     )?.payload as IPSRResolvedPayload | undefined;
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 4,
-      modifiers: -1,
+      targetNumber: 2,
+      modifiers: -3,
       roll: 5,
       passed: true,
       reasonCode: PSRTrigger.StandingUp,

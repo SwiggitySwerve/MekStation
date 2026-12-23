@@ -7,6 +7,7 @@ import { IComponentDamageState, IPendingPSR } from '@/types/gameplay';
 
 import { defaultD6Roller } from '../diceTypes';
 import { D6Roller, roll2d6 } from '../hitLocation';
+import { legsCannotHold } from './legModifiers';
 import {
   calculatePSRModifiers,
   type IPSRModifierCalculationInput,
@@ -172,9 +173,12 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
   const totalModifier = modifiers.reduce((sum, m) => sum + m.value, 0);
 
   // An unconscious pilot fails every check (MegaMek 48fcb2f64
-  // Entity.java:8869-8872, TWGameManager.java:18418-18445).
+  // Entity.java:8869-8872, TWGameManager.java:18418-18445), and so does a 'Mech
+  // without the legs to stand on.
   const automaticFailure =
-    psr.automaticFailure === true || input.pilotConscious === false;
+    psr.automaticFailure === true ||
+    input.pilotConscious === false ||
+    legsCannotHold(input);
 
   // Internal diagnostic TN retains the old arithmetic/dice behavior. Events
   // project the explicit automatic-failure arm and never store this Infinity.

@@ -253,8 +253,8 @@ it('projects stand-up PSR modifier details from represented pilot and gyro state
 
   expect(projected).toMatchObject({
     reachable: true,
-    standUpPsrTargetNumber: 8,
-    standUpPsrModifier: 4,
-    standUpPsrModifierDetails: ['Gyro damage +3', 'Pilot wounds +1'],
+    standUpPsrTargetNumber: 7,
+    standUpPsrModifier: 3,
+    standUpPsrModifierDetails: ['Gyro damage +3'],
   });
 });

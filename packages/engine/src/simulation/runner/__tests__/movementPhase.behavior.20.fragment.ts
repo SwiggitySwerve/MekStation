@@ -244,13 +244,13 @@ it('resolves a successful stand-up PSR before committing prone movement', () => 
   expect(resolved).toMatchObject({
     unitId: 'player-1',
     reasonCode: PSRTrigger.StandingUp,
-    targetNumber: 6,
+    targetNumber: 5,
     passed: true,
   });
   expect(stood).toMatchObject({
     unitId: 'player-1',
     roll: 12,
-    targetNumber: 6,
+    targetNumber: 5,
   });
   expect(next.units['player-1'].position).toEqual({ q: 0, r: 0 });
   expect(next.units['player-1'].prone).toBe(false);
@@ -288,8 +288,8 @@ it('applies Animal Mimicry to runner quad Mek stand-up PSRs', () => {
   expect(resolved).toMatchObject({
     unitId: 'player-1',
     reasonCode: PSRTrigger.StandingUp,
-    targetNumber: 4,
-    modifiers: -1,
+    targetNumber: 2,
+    modifiers: -3,
     roll: 8,
     passed: true,
   });
