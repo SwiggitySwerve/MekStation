@@ -23,6 +23,7 @@ export type QuirkCategory =
 export type QuirkPipeline =
   | 'to-hit'
   | 'psr'
+  | 'movement'
   | 'initiative'
   | 'physical'
   | 'damage'

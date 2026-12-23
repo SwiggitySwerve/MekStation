@@ -1,7 +1,10 @@
 export {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
+  NO_BATTLE_EFFECT,
   QUIRK_CATALOG,
+  findQuirk,
+  nativeQuirkId,
   getQuirkCatalogSize,
   getQuirksForPipeline,
   getQuirksByCategory,

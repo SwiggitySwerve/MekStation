@@ -79,16 +79,132 @@ export const WEAPON_QUIRK_IDS = {
 // Quirk Catalog
 // =============================================================================
 
+export const NO_BATTLE_EFFECT = 'No effect in battle';
+
+/** Quirks a unit may carry that nothing in a battle reads yet, or ever. */
+const WITHOUT_EFFECT: readonly (readonly [
+  id: string,
+  name: string,
+  isPositive: boolean,
+  category?: IQuirkCatalogEntry['category'],
+])[] = [
+  ['atmo_flyer', 'Atmospheric Flyer', true],
+  ['compact_mech', "Compact 'Mech", true],
+  ['cowl', 'Cowl', true],
+  ['directional_torso_mount', 'Directional Torso Mount', true],
+  ['directional_torso_mount_360', 'Directional Torso Mount (360)', true],
+  ['docking_arms', 'Docking Arms', true],
+  ['easy_maintain', 'Easy to Maintain', true, 'campaign'],
+  ['fast_reload', 'Fast Reload', true],
+  ['fine_manipulators', 'Fine Manipulators', true],
+  ['good_rep_1', 'Good Reputation (1)', true, 'campaign'],
+  ['good_rep_2', 'Good Reputation (2)', true, 'campaign'],
+  ['hyper_actuator', 'Hyper-Extending Actuators', true],
+  ['imp_com', 'Improved Communications', true],
+  ['imp_sensors', 'Improved Sensors', true],
+  ['internal_bomb', 'Internal Bomb Bay', true],
+  ['nimble_jumper', 'Nimble Jumper', true],
+  ['power_reverse', 'Power Reverse', true],
+  ['rumble_seat', 'Rumble Seat', true],
+  ['scout_bike', 'Scout Bike', true],
+  ['searchlight', 'Searchlight', true],
+  ['trailer_hitch', 'Trailer Hitch', true],
+  ['ubiquitous_is', 'Ubiquitous (Inner Sphere)', true, 'campaign'],
+  ['ubiquitous_clan', 'Ubiquitous (Clans)', true, 'campaign'],
+  ['variable_range_targeting', 'Variable Range Targeting', true],
+  ['vestigial_hands_la', 'Vestigial Hands (LA)', true],
+  ['vestigial_hands_ra', 'Vestigial Hands (RA)', true],
+  ['vtol_rotor_coaxial', 'Coaxial VTOL Rotor', true],
+  ['vtol_rotor_dual', 'Dual VTOL Rotor', true],
+  ['atmo_instability', 'Atmospheric Flight Instability', false],
+  ['bad_rep_is', 'Bad Reputation (Inner Sphere)', false, 'campaign'],
+  ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
+  ['difficult_eject', 'Difficult Ejection', false],
+  ['difficult_maintain', 'Difficult to Maintain', false, 'campaign'],
+  ['em_inter_whole', 'EM Interference (Whole Unit)', false],
+  ['flawed_cooling', 'Flawed Cooling System', false],
+  ['fragile_fuel', 'Fragile Fuel Tank', false],
+  ['gas_hog', 'Gas Hog', false],
+  ['illegal_design', 'Illegal Design', false],
+  ['large_dropper', 'Large Dropper', false],
+  ['no_eject', 'No Ejection System', false],
+  ['non_standard', 'Non-Standard Parts', false, 'campaign'],
+  ['obsolete', 'Obsolete', false, 'campaign'],
+  ['oversized', 'Oversized', false],
+  ['poor_performance', 'Poor Performance', false],
+  ['poor_sealing', 'Poor Sealing', false],
+  ['poor_work', 'Poor Workmanship', false],
+  ['ramshackle', 'Ramshackle', false],
+  ['susceptible_cws', 'Susceptible to Centurion Weapon System', false],
+  ['unstreamlined', 'Unstreamlined', false],
+  ['weak_head_1', 'Weak Head Armor (1)', false],
+  ['weak_head_2', 'Weak Head Armor (2)', false],
+  ['weak_head_3', 'Weak Head Armor (3)', false],
+  ['weak_head_4', 'Weak Head Armor (4)', false],
+  ['weak_head_5', 'Weak Head Armor (5)', false],
+  ['weak_undercarriage', 'Weak Undercarriage', false],
+  ['direct_torso_mount', 'Directional Torso Mount', true, 'weapon'],
+  ['direct_torso_mount_quad', 'Directional Torso Mount (360)', true, 'weapon'],
+  ['jettison_capable', 'Jettison-Capable Weapon', true, 'weapon'],
+  ['mod_weapons', 'Modular Weapon', true, 'weapon'],
+  ['ammo_feed_problems', 'Ammo Feed Problem', false, 'weapon'],
+  ['em_interference', 'EM Interference', false, 'weapon'],
+  ['exposed_linkage', 'Exposed Weapon Linkage', false, 'weapon'],
+  ['misrepaired_weapon', 'Misrepaired Weapon', false, 'weapon'],
+  ['misreplaced_weapon', 'Misreplaced Weapon', false, 'weapon'],
+  ['non_functional', 'Non-Functional Weapon', false, 'weapon'],
+  ['static_feed', 'Static Ammo Feed', false, 'weapon'],
+];
+
 /**
- * Complete quirk catalog — all unit and weapon quirks with combat effects.
+ * Every unit and weapon quirk of MegaMek 48fcb2f64 (Quirks.java:75-185,
+ * WeaponQuirks.java:45-95) and what it does here.
  */
 export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
+  ...Object.fromEntries(
+    WITHOUT_EFFECT.map(([id, name, isPositive, category = 'combat']) => [
+      id,
+      {
+        id,
+        name,
+        category,
+        pipelines: [],
+        combatEffect: NO_BATTLE_EFFECT,
+        isPositive,
+      },
+    ]),
+  ),
+  animalistic: {
+    id: 'animalistic',
+    name: 'Animalistic',
+    category: 'piloting',
+    pipelines: ['movement'],
+    combatEffect: 'A two-legged unit can use the Animal Mimicry ability',
+    isPositive: true,
+  },
+  ext_twist: {
+    id: 'ext_twist',
+    name: 'Extended Torso Twist',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect: 'The torso twists two hexsides instead of one',
+    isPositive: true,
+  },
+  no_twist: {
+    id: 'no_twist',
+    name: 'No Torso Twist',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect: 'The torso cannot twist',
+    isPositive: false,
+  },
   [UNIT_QUIRK_IDS.WEAK_LEGS]: {
     id: UNIT_QUIRK_IDS.WEAK_LEGS,
     name: 'Weak Legs',
     category: 'crit',
     pipelines: ['physical', 'crit'],
-    combatEffect: 'Extra normal critical checks after a kick or successful DFA',
+    combatEffect:
+      'An extra critical check when kicked or after its own Death from Above',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.PROTOTYPE]: {
@@ -96,8 +212,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Prototype',
     category: 'crit',
     pipelines: ['crit'],
-    combatEffect:
-      '+2 BattleMech ranged critical determination; other paths remain open',
+    combatEffect: '+2 on critical hit rolls against it',
     isPositive: false,
   },
   // Targeting quirks
@@ -165,7 +280,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'defensive',
     // Quirks.java:90 defines it; no MegaMek rule reads it (48fcb2f64).
     pipelines: [],
-    combatEffect: 'No effect in battle',
+    combatEffect: NO_BATTLE_EFFECT,
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.LOW_PROFILE]: {
@@ -184,7 +299,8 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Easy to Pilot',
     category: 'piloting',
     pipelines: ['psr'],
-    combatEffect: '-1 PSR for terrain',
+    combatEffect:
+      '-1 to piloting checks for terrain and heavy damage, for a pilot worse than 3',
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.STABLE]: {
@@ -192,7 +308,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Stable',
     category: 'piloting',
     pipelines: ['psr'],
-    combatEffect: '-1 to all PSRs',
+    combatEffect: '-1 to stay up after a kick, push or trip',
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.HARD_TO_PILOT]: {
@@ -200,7 +316,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Hard to Pilot',
     category: 'piloting',
     pipelines: ['psr'],
-    combatEffect: '+1 to PSRs unless native DNI is active',
+    combatEffect: '+1 to piloting checks',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.UNBALANCED]: {
@@ -208,7 +324,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Unbalanced',
     category: 'piloting',
     pipelines: ['psr'],
-    combatEffect: '+1 PSR for terrain',
+    combatEffect: '+1 to piloting checks for terrain',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.CRAMPED_COCKPIT]: {
@@ -216,7 +332,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Cramped Cockpit',
     category: 'piloting',
     pipelines: ['psr'],
-    combatEffect: '+1 to all piloting rolls',
+    combatEffect: '+1 to piloting checks',
     isPositive: false,
   },
 
@@ -242,15 +358,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'No Arms',
     category: 'physical',
     pipelines: ['physical'],
-    combatEffect: 'Cannot perform punch attacks',
+    combatEffect: 'Cannot punch, push or swing a weapon; +2 to stand up',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.LOW_ARMS]: {
     id: UNIT_QUIRK_IDS.LOW_ARMS,
     name: 'Low Arms',
     category: 'physical',
-    pipelines: ['physical'],
-    combatEffect: 'Registered quirk; no source-backed combat resolver',
+    pipelines: [],
+    combatEffect: NO_BATTLE_EFFECT,
     isPositive: false,
   },
 
@@ -339,7 +455,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Sensor Ghosts',
     category: 'combat',
     pipelines: ['to-hit'],
-    combatEffect: '+1 to own attacks (self-penalty)',
+    combatEffect: '+1 to-hit for its own attacks',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.MULTI_TRAC]: {
@@ -374,16 +490,18 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     id: UNIT_QUIRK_IDS.PROTECTED_ACTUATORS,
     name: 'Protected Actuators',
     category: 'physical',
-    pipelines: ['physical'],
-    combatEffect: '+1 enemy anti-Mek Leg/Swarm attack target number',
+    // Swarm and leg attacks are not played yet.
+    pipelines: [],
+    combatEffect: NO_BATTLE_EFFECT,
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.EXPOSED_ACTUATORS]: {
     id: UNIT_QUIRK_IDS.EXPOSED_ACTUATORS,
     name: 'Exposed Actuators',
     category: 'physical',
-    pipelines: ['physical'],
-    combatEffect: '-1 enemy anti-Mek Leg/Swarm attack target number',
+    // Swarm and leg attacks are not played yet.
+    pipelines: [],
+    combatEffect: NO_BATTLE_EFFECT,
     isPositive: false,
   },
 
@@ -409,7 +527,7 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     name: 'Stable Weapon',
     category: 'weapon',
     pipelines: ['to-hit'],
-    combatEffect: '-1 running penalty for this weapon',
+    combatEffect: '-1 to-hit for this weapon while running',
     isPositive: true,
   },
   [WEAPON_QUIRK_IDS.IMPROVED_COOLING]: {
@@ -467,7 +585,7 @@ export function getQuirksByCategory(
 
 // Native ids: MegaMek 48fcb2f64 OptionsConstants.java:62,72-74,123,135-137.
 // Legacy saved ids remain the public catalog keys; normalize only at lookup.
-const NATIVE_UNIT_QUIRK_IDS: Readonly<Record<string, string>> = {
+const NATIVE_QUIRK_IDS: Readonly<Record<string, string>> = {
   easy_pilot: UNIT_QUIRK_IDS.EASY_TO_PILOT,
   imp_target_short: UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT,
   imp_target_med: UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM,
@@ -476,15 +594,30 @@ const NATIVE_UNIT_QUIRK_IDS: Readonly<Record<string, string>> = {
   poor_target_med: UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM,
   poor_target_long: UNIT_QUIRK_IDS.POOR_TARGETING_LONG,
   hard_pilot: UNIT_QUIRK_IDS.HARD_TO_PILOT,
+  pro_actuator: UNIT_QUIRK_IDS.PROTECTED_ACTUATORS,
+  exp_actuator: UNIT_QUIRK_IDS.EXPOSED_ACTUATORS,
+  imp_cooling: WEAPON_QUIRK_IDS.IMPROVED_COOLING,
 };
+
+/** The quirk by a unit file's id; some name a location, "id:RT". */
+export function findQuirk(id: string): IQuirkCatalogEntry | undefined {
+  const [bare] = id.split(':');
+  return QUIRK_CATALOG[NATIVE_QUIRK_IDS[bare] ?? bare];
+}
+
+/** The id a unit file holds for a quirk of the catalog. */
+export function nativeQuirkId(catalogId: string): string {
+  const native = Object.entries(NATIVE_QUIRK_IDS).find(
+    ([, id]) => id === catalogId,
+  );
+  return native?.[0] ?? catalogId;
+}
 
 /** Check membership without counting native/legacy spellings twice. */
 export function hasQuirk(
   unitQuirks: readonly string[],
   quirkId: string,
 ): boolean {
-  const canonicalId = NATIVE_UNIT_QUIRK_IDS[quirkId] ?? quirkId;
-  return unitQuirks.some(
-    (id) => (NATIVE_UNIT_QUIRK_IDS[id] ?? id) === canonicalId,
-  );
+  const canonicalId = NATIVE_QUIRK_IDS[quirkId] ?? quirkId;
+  return unitQuirks.some((id) => (NATIVE_QUIRK_IDS[id] ?? id) === canonicalId);
 }
