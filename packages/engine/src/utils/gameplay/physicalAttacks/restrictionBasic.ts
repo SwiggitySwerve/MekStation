@@ -7,6 +7,7 @@ import { HULL_DOWN_KICK_BLOCKED_REASON } from '../hullDownRestrictions';
 import { physicalElevationRestriction } from './elevation';
 import { selectedLegFired } from './jumpJetAttackEligibility';
 import {
+  anyFrontLegDestroyed,
   anyKickLegDestroyed,
   meleeWeaponArcRestriction,
   meleeWeaponArmRestriction,
@@ -171,7 +172,13 @@ export function canKick(
   }
 
   const actuators = input.componentDamage.actuators;
-  if (anyKickLegDestroyed(input)) {
+  // A mule kick also needs the front legs, which a quad carries in its arm
+  // locations (KickAttackAction.java:215-222). All four hips must work, which
+  // the hip rule below already asks (TWRulesPhysical.java:415-423).
+  if (
+    anyKickLegDestroyed(input) ||
+    (input.muleKick && anyFrontLegDestroyed(input))
+  ) {
     return {
       allowed: false,
       reason: 'Leg missing',

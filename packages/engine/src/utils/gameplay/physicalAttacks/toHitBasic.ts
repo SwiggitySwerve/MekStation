@@ -139,6 +139,11 @@ export function calculateKickToHit(
   const modifiers: IPhysicalModifier[] = [];
   const actuators = input.componentDamage.actuators;
 
+  // TWRulesUnits.java:48, KickAttackAction.java:317-322.
+  if (input.muleKick) {
+    modifiers.push({ name: 'Mule kick', value: 1, source: 'other' });
+  }
+
   if (actuators[ActuatorType.UPPER_LEG]) {
     modifiers.push({
       name: 'Upper leg actuator destroyed',

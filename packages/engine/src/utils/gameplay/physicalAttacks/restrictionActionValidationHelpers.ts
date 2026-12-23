@@ -14,6 +14,7 @@ export {
 } from './restrictionChargeValidationHelpers';
 export {
   actuatorDestroyedAt,
+  anyFrontLegDestroyed,
   anyKickLegDestroyed,
   anyPunchArmDestroyed,
   attackerHasWorkingThrashArmOrLeg,

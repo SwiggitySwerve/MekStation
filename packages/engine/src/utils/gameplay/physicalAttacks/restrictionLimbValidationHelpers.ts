@@ -211,6 +211,14 @@ export function anyKickLegDestroyed(input: IPhysicalAttackInput): boolean {
   );
 }
 
+/** A quad's front legs, which are in its arm locations. */
+export function anyFrontLegDestroyed(input: IPhysicalAttackInput): boolean {
+  return (
+    attackerLocationDestroyed(input, 'left_arm') ||
+    attackerLocationDestroyed(input, 'right_arm')
+  );
+}
+
 /** Resolves brush-off arm side from limb/arm selection. */
 export function selectedBrushOffArm(
   input: IPhysicalAttackInput,

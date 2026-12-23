@@ -49,6 +49,8 @@ export interface IPhysicalAttackInput {
   readonly attackerCriticalSlots?: CriticalSlotManifest;
   /** The arc of the attacker's torso facing that the target lies in. */
   readonly targetArcFromTorso?: FiringArc;
+  /** A quad whose target is behind its legs: its kick is a mule kick. */
+  readonly muleKick?: boolean;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
