@@ -48,7 +48,7 @@ weight classes, `strict-families.json`, `unit-index-rules.json`,
 `schema.ts` evaluates the JSON Schema files themselves. No direct dependency can:
 `ajv` is present only below other packages, and the Zod contracts accept unknown
 fields that the schemas reject (640 of 8,400 changed units got another verdict).
-A schema keyword that `schema.ts` does not know is an error. Against Python's
+A schema keyword that `schema.ts` does not know is an error once a document reaches it. Against Python's
 `jsonschema`, 18,900 changed documents gave the same verdicts and messages.
 
 ### Where the app gives another answer
@@ -134,9 +134,10 @@ Not decided here, because they are not conversion: `mtf_text_regeneration.py`,
 - **Vehicles** (1,444): ported. A support rating of a fractional tonnage is a
   float unless the cap of 500 replaces it. The app spells armor locations
   `Front Right`; the catalog spells them `FRONT_RIGHT`. The strict export takes
-  fixed-wing support units through `convertOther` (the aerospace converter).
+  fixed-wing support units through `convertOther` (the aerospace converter);
+  parity looks at the last design.
 - **Aerospace** (620): Python runs TypeScript for the Small Craft armor weight, so
-  call that code directly; two source folders and `unsupportedUnitTypes`; BAR
+  call that code directly; four catalog folders (three in the strict export) and `unsupportedUnitTypes`; BAR
   armor; rounding to two digits.
 - **Battle armor** (1,188): strict UTF-8; block names in lower case; Unicode digits;
   float sizes; the weight class stands in the index.

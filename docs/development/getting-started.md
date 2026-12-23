@@ -200,9 +200,9 @@ import { IEntity, ITechBaseEntity } from '@/types/core';
 
 Business logic is in `src/services/`:
 
-- `catalog/` - Unit catalog management
+- `units/` - Unit loading, search and custom units
 - `equipment/` - Equipment data access
-- `integration/` - Service orchestration
+- `construction/` - Construction services
 
 ## Next Steps
 

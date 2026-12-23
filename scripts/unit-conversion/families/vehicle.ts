@@ -173,7 +173,7 @@ function readArmor(
   const support = SUPPORT_UNIT_TYPES.has(unitType);
   const values = parseArmorArray(tags.get('armor') || tags.get('Armor'));
   const code = tags.get('armor_type');
-  const type = blkArmorType(code === undefined ? undefined : String(code));
+  const type = blkArmorType(code);
   // Only the support loaders read the BAR rating (loadSVArmor).
   const bar = barArmorFields(tags, parseNumber(code), support);
   const byLocation = vehicleArmor(file, unitType, motion, tonnage, values);
@@ -182,9 +182,8 @@ function readArmor(
       ? patchworkArmorFields(tags, Object.keys(byLocation), support)
       : {};
   return {
-    type: bar.type ?? type,
-    barRating: bar.barRating,
-    barMaterialRating: bar.barMaterialRating,
+    type,
+    ...bar,
     ...patchwork,
     byLocation,
   };
@@ -229,10 +228,7 @@ function convert(source: BlkFile, _warn: Warn): Unit | undefined {
   const cruiseMP = countOrZero(tags, 'cruiseMP', 'CruiseMP');
   const jumpMP = countOrZero(tags, 'jumpingMP', 'JumpMP');
 
-  const engineCode = tags.get('engine_type');
-  const engineType = blkEngineType(
-    engineCode === undefined ? undefined : String(engineCode),
-  );
+  const engineType = blkEngineType(tags.get('engine_type'));
   const engine = {
     type: engineType,
     rating: engineRating(
