@@ -26,10 +26,10 @@ None of this sequence is upstream parity. Each rule falls into one of three grou
 
 Requested variants, approved 2026-12-16:
 
-- The initiative winner chooses to lead or defer (`turnSequence.ts:31-63`). Upstream has no choice. `TurnOrdered.java:580` sorts by initiative so the lowest roll moves first.
-- Sides alternate one activation at a time, and the larger side then finishes its surplus (`alternatingOrder.ts:14-24`). Upstream allocates `num_turns / min` turns to each side per round (`TurnOrdered.java:681-704`, `TWRulesGame.java:90-93`). With front-loaded initiative it uses the ceiling instead. A larger force therefore moves several units in a block.
-- An early physical window opens after movement and before shooting (`physicalTiming.ts:59-71`, `128-136`). Charges and Death From Above resolve only in that window. Upstream resolves all physical attacks in the single physical phase after firing (`TWPhaseEndManager.java:228-233`).
-- Street Fighter allows one other melee attack in the early window. Declaring it spends that unit's melee for the turn (`physicalTiming.ts:138-163`, `165-174`). Upstream marks `street_fighter` `NOT_IMPLEMENTED` (`SpaCatalog.java:111`), so there is no upstream behaviour to match. Its description places the attack during the weapon attack phase (`messages.properties:1511`), not in a separate earlier window.
+- The initiative winner chooses to lead or defer (`turnSequence.ts:28-60`). Upstream has no choice. `TurnOrdered.java:580` sorts by initiative so the lowest roll moves first.
+- Sides alternate one activation at a time, and the larger side then finishes its surplus (`alternatingOrder.ts:12-22`). Upstream allocates `num_turns / min` turns to each side per round (`TurnOrdered.java:681-704`, `TWRulesGame.java:90-93`). With front-loaded initiative it uses the ceiling instead. A larger force therefore moves several units in a block.
+- An early physical window opens after movement and before shooting (`physicalTiming.ts:57-69`, `126-134`). Charges and Death From Above resolve only in that window. Upstream resolves all physical attacks in the single physical phase after firing (`TWPhaseEndManager.java:228-233`).
+- Street Fighter allows one other melee attack in the early window. Declaring it spends that unit's melee for the turn (`physicalTiming.ts:136-161`, `163-172`). Upstream marks `street_fighter` `NOT_IMPLEMENTED` (`SpaCatalog.java:111`), so there is no upstream behaviour to match. Its description places the attack during the weapon attack phase (`messages.properties:1511`), not in a separate earlier window.
 
 Existing local simplification, present on `origin/main` before this change:
 
@@ -38,18 +38,18 @@ Existing local simplification, present on `origin/main` before this change:
 Actual upstream differences in mechanics:
 
 - Upstream rolls initiative per team or player through `TurnOrdered.rollInitAndResolveTies` (`TurnOrdered.java:413-548`). It also allocates even turns and aero, small-craft and other unit-class turns separately (`TurnOrdered.java:706-911`). MekStation rolls once per side and builds one ground roster.
-- Upstream declares a charge as a `CHARGE` step in the movement path and requires the path to reach the target's hex (`ChargeAttackAction.java:432-434`, `466-491`). MekStation declares the charge after movement locks, from an adjacent hex (`physicalTiming.ts:73-83`, `gameSessionPhysical.ts:132-138`).
+- Upstream declares a charge as a `CHARGE` step in the movement path and requires the path to reach the target's hex (`ChargeAttackAction.java:432-434`, `466-491`). MekStation declares the charge after movement locks, from an adjacent hex (`physicalTiming.ts:71-81`, `gameSessionPhysical.ts:130-136`).
 - When an earlier attack has moved the target, upstream still moves a charger into the target's original hex (`TWGameManager.java:15438-15445`) and drops a Death From Above attacker into it (`TWGameManager.java:16980-16992`). In an alternating battle MekStation voids the later charge or Death From Above without moving or dropping the attacker (`gameSessionPhysicalResolution.ts:112-120`). Upstream, like MekStation, requires adjacency when the attack is declared (`ChargeAttackAction.java:190-191`, `DfaAttackAction.java:290-292`). Earlier releases keep their recorded outcome.
 
 ## Evade
 
-Evade is a movement type (`movement/declaredMovementState.ts:38-51`), so an evading unit never qualifies for a charge or Death From Above. Its activation rules are a local decision that keeps event streams reproducible. Its attack bars match upstream.
+Evade is a movement type (`movement/declaredMovementState.ts:37-50`), so an evading unit never qualifies for a charge or Death From Above. Its activation rules are a local decision that keeps event streams reproducible. Its attack bars match upstream.
 
 - Shooting: an evading unit keeps its activation. Any shot it declares is recorded as `AttackInvalid` with `AttackerEvading` and rolls no dice (`gameSessionAttackResolutionValidation.ts:159-187`, `gameSessionCore.attack.ts:62-87`, `96-99`). Upstream bars fire from an evading unit other than a DropShip or JumpShip (`ComputeToHitIsImpossible.java:328-331`).
-- Early melee: an adjacent evading unit receives an activation only with Street Fighter (`physicalTiming.ts:146`).
-- Ordinary melee: an adjacent evading unit receives an activation unless it declared in the early window (`physicalTiming.ts:147-162`).
-- In either melee window the alternating engine refuses every declaration without recording an event (`gameSessionPhysical.ts:132-138`, `restrictionValidationShared.ts:175-180`). The unit can only pass. Upstream bars physical attacks while evading (`PhysicalAttackAction.java:103-106`, `ChargeAttackAction.java:453-456`, `DfaAttackAction.java:166-168`).
-- The live controls tell the owner to pass (`src/components/gameplay/turnSequence/turnPresentation.ts:25-41`).
+- Early melee: an adjacent evading unit receives an activation only with Street Fighter (`physicalTiming.ts:144`).
+- Ordinary melee: an adjacent evading unit receives an activation unless it declared in the early window (`physicalTiming.ts:145-160`).
+- In either melee window the alternating engine refuses every declaration without recording an event (`gameSessionPhysical.ts:130-136`, `restrictionValidationShared.ts:175-180`). The unit can only pass. Upstream bars physical attacks while evading (`PhysicalAttackAction.java:103-106`, `ChargeAttackAction.java:453-456`, `DfaAttackAction.java:166-168`).
+- The live controls tell the owner to pass (`src/components/gameplay/turnSequence/turnPresentation.ts:24-40`).
 
 The physical subsystem also enforces rules that this file does not list, such as a target already making a displacement attack (`ChargeAttackAction.java:236-239`) and a target that has not finished moving (`ChargeAttackAction.java:241-246`). The early window always opens after movement, so it meets the second rule.
 
