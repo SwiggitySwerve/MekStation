@@ -1,10 +1,10 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
 import {
   calculateAmmoBVPools,
   getNativeAmmoBVGroup,
-} from '../../src/utils/construction/battleValueAmmo';
-import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
+} from '../../packages/engine/src/utils/construction/battleValueAmmo';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
 import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {

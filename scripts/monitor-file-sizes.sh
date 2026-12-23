@@ -22,7 +22,7 @@ echo "====================="
 
 # Find and analyze all TypeScript files
 {
-    find src -name "*.ts" -o -name "*.tsx" | \
+    find src $(ls -d packages 2>/dev/null) -name "*.ts" -o -name "*.tsx" | \
     grep -v node_modules | \
     grep -v ".backup." | \
     while read file; do

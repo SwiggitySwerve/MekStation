@@ -5,34 +5,40 @@
 
 import { createHash } from 'node:crypto';
 
-import type { InteractiveSession } from '../../src/engine/GameEngine';
-import type { IGameEvent, IGameSession } from '../../src/types/gameplay';
-import type { ICombatRangeHex, IWeaponStatus } from '../../src/types/gameplay';
+import type { InteractiveSession } from '../../packages/engine/src/engine/GameEngine';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '../../packages/engine/src/types/gameplay';
+import type {
+  ICombatRangeHex,
+  IWeaponStatus,
+} from '../../packages/engine/src/types/gameplay';
 
-import { gateReplaySurfaceHistory } from '../../src/lib/events/replay/ReplaySurfaceGate';
-import { unitStateToToken } from '../../src/lib/gameplay/unitStateToToken';
-import { SeededRandom } from '../../src/simulation/core';
-import { setInteractiveSessionLogic } from '../../src/stores/useGameplayStore.session';
-import { TerrainPreset } from '../../src/types/encounter';
+import { gateReplaySurfaceHistory } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
+import { unitStateToToken } from '../../packages/engine/src/lib/gameplay/unitStateToToken';
+import { SeededRandom } from '../../packages/engine/src/simulation/core';
+import { TerrainPreset } from '../../packages/engine/src/types/encounter';
 import {
   GamePhase,
   GameSide,
   MovementType,
   type IUnitGameState,
-} from '../../src/types/gameplay';
-import { deriveCombatRangeHexes } from '../../src/utils/gameplay/combatProjection';
-import { hydrateGameSessionFromEvents } from '../../src/utils/gameplay/gameSession';
-import { appendEvent } from '../../src/utils/gameplay/gameSessionEvents';
-import { hexDistance } from '../../src/utils/gameplay/hexMath';
-import { gridWithUnitOccupants } from '../../src/utils/gameplay/movement';
-import { findPath } from '../../src/utils/gameplay/movement/pathfinding';
-import { deriveReachableHexes } from '../../src/utils/gameplay/movement/reachable';
-import { getRangeBracket } from '../../src/utils/gameplay/range';
+} from '../../packages/engine/src/types/gameplay';
+import { deriveCombatRangeHexes } from '../../packages/engine/src/utils/gameplay/combatProjection';
+import { hydrateGameSessionFromEvents } from '../../packages/engine/src/utils/gameplay/gameSession';
+import { appendEvent } from '../../packages/engine/src/utils/gameplay/gameSessionEvents';
+import { hexDistance } from '../../packages/engine/src/utils/gameplay/hexMath';
+import { gridWithUnitOccupants } from '../../packages/engine/src/utils/gameplay/movement';
+import { findPath } from '../../packages/engine/src/utils/gameplay/movement/pathfinding';
+import { deriveReachableHexes } from '../../packages/engine/src/utils/gameplay/movement/reachable';
+import { getRangeBracket } from '../../packages/engine/src/utils/gameplay/range';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
   calculateToHit,
-} from '../../src/utils/gameplay/toHit';
+} from '../../packages/engine/src/utils/gameplay/toHit';
+import { setInteractiveSessionLogic } from '../../src/stores/useGameplayStore.session';
 import {
   collectGarbage,
   countCalls,

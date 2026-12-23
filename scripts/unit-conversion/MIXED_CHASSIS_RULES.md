@@ -39,13 +39,13 @@ derive, so absence on a Mixed unit never has to be interpreted:
   `armor_tech_level`, else `armor_tech`, else the chassis side
   (`BLKFile.java:1951-1958`, `BLKTankFile.java:283-304`; support vehicles read only
   `armor_tech_level`, `BLKFile.java:505-524`), mapped by
-  `clanTechLevels` in `src/types/formats/mtf-component-vocabulary.json`. Patchwork
+  `clanTechLevels` in `packages/engine/src/types/formats/mtf-component-vocabulary.json`. Patchwork
   armor has one level per location, so no single side is emitted. Infantry and
   battle armor emit no armor side.
 - **Vehicle and fighter engine.** The existing `clanEngine` carrier: the source
   tag when present, otherwise the loader's own rule
   (`componentTechBases`): the chassis side or never Clan,
   by UnitType, from `blkEngineSide` in
-  `src/types/formats/mtf-component-vocabulary.json`, which cites the pinned
+  `packages/engine/src/types/formats/mtf-component-vocabulary.json`, which cites the pinned
   loaders and is shared with `blkEngineIdentity.isClanBlkEngine`. An unknown
   UnitType raises. Non-Mixed sources keep emitting `clanEngine` only from a tag.

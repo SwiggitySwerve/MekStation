@@ -1,3 +1,7 @@
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+} from '@/stores/infantryState';
 /**
  * A platoon built in the editor is priced by the formula library platoons use.
  * Expected values are worked by hand from InfantryBVCalculator.java:65-240 and
@@ -10,11 +14,6 @@ import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
-
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-} from '../infantryState';
 
 const platoon = createDefaultInfantryState({ chassis: 'New Platoon' });
 const armedWith = (id: string) => {

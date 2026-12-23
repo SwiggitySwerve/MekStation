@@ -663,7 +663,7 @@ describe('test result cache key: env reads through constants and helpers', () =>
 
   it('keys the real appVersion.ts helper on all five names it is called with', () => {
     const root = makeRepo({
-      'src/constants/appVersion.ts': [
+      'packages/engine/src/constants/appVersion.ts': [
         "const FALLBACK_APP_VERSION = '0.0.0';",
         '',
         'function readEnv(name: string): string | undefined {',

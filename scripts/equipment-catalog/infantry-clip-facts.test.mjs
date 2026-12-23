@@ -74,7 +74,7 @@ test('missing or invalid native facts and nonzero generic BV fail closed', () =>
 
 test('write/check touches only its output and leaves existing native weapon flags byte-unchanged', () => {
   const flags = new URL(
-    '../../src/utils/construction/equipmentBV/nativeWeaponFlags.ts',
+    '../../packages/engine/src/utils/construction/equipmentBV/nativeWeaponFlags.ts',
     import.meta.url,
   );
   const before = fs.readFileSync(flags);

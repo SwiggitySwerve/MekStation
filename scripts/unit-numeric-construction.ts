@@ -5,25 +5,25 @@
  */
 import type { buildWeightReport } from './unit-construction-weights';
 
-import { UnitType } from '../src/types/unit/BattleMechInterfaces';
-import { roundStandardConstructionMass } from '../src/utils/construction/roundedMass';
-import { isSmallSupportVehicle } from '../src/utils/construction/vehicle/engine';
-import { ceilSupportWeight } from '../src/utils/construction/vehicle/supportRounding';
-import { roundTonnage } from '../src/utils/physical/tonnage';
+import { UnitType } from '../packages/engine/src/types/unit/BattleMechInterfaces';
+import { roundStandardConstructionMass } from '../packages/engine/src/utils/construction/roundedMass';
+import { isSmallSupportVehicle } from '../packages/engine/src/utils/construction/vehicle/engine';
+import { ceilSupportWeight } from '../packages/engine/src/utils/construction/vehicle/supportRounding';
+import { roundTonnage } from '../packages/engine/src/utils/physical/tonnage';
 import {
   ceilToHalfTon,
   ceilVerifierHalfTon,
   roundWeightToNearestKg,
-} from '../src/utils/physical/weightUtils';
+} from '../packages/engine/src/utils/physical/weightUtils';
 import {
   calculationStage,
   type ICalculationStage,
   type ICalculationStageInput,
-} from '../src/utils/validation/calculationAudit';
+} from '../packages/engine/src/utils/validation/calculationAudit';
 import {
   usesKilogramStandard,
   type IUnitOverweightContext,
-} from '../src/utils/validation/unitWeight';
+} from '../packages/engine/src/utils/validation/unitWeight';
 import {
   EXPECTED_UNIT,
   QUANTITY_KEYS,

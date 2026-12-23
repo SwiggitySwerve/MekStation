@@ -1,36 +1,36 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { UnitHydrationMap } from '../src/simulation/runner/SimulationRunnerState';
-import type { IAssignment } from '../src/types/force';
-import type { IUnitIndexEntry } from '../src/types/unit/UnitIndex';
+import type { UnitHydrationMap } from '../packages/engine/src/simulation/runner/SimulationRunnerState';
+import type { IAssignment } from '../packages/engine/src/types/force';
+import type { IUnitIndexEntry } from '../packages/engine/src/types/unit/UnitIndex';
 
-import { appendManifestEntry } from '../src/replay-library';
-import { prewarmCatalogBV } from '../src/services/encounter/bvCatalogPrewarmer';
-import { generateRandomForce } from '../src/services/encounter/randomForceGenerator';
-import { generateRandomPilots } from '../src/services/encounter/randomPilotGenerator';
-import { SwarmConfig } from '../src/services/encounter/swarmConfigSchema';
-import { getNodeCanonicalUnitService } from '../src/services/units/NodeCanonicalUnitService';
 import {
   getBehaviorVariant,
   AIVariantName,
-} from '../src/simulation/ai/behaviorVariants';
-import { BotPlayer } from '../src/simulation/ai/BotPlayer';
-import { SideKeyedAIPlayer } from '../src/simulation/ai/SideKeyedAIPlayer';
-import { SeededRandom } from '../src/simulation/core/SeededRandom';
-import { ISimulationConfig } from '../src/simulation/core/types';
-import { defaultTurnLimit } from '../src/simulation/generator/ScenarioGenerator';
-import { createDefaultInvariantRunner } from '../src/simulation/invariants/createDefaultInvariantRunner';
-import { writeSwarmEventLog } from '../src/simulation/runner/eventLogPersistence';
-import { SimulationRunner } from '../src/simulation/runner/SimulationRunner';
-import { buildSwarmManifestEntry } from '../src/simulation/runner/swarmManifestEntry';
-import { deriveSwarmUnitCounts } from '../src/simulation/runner/swarmUnitCounts';
+} from '../packages/engine/src/simulation/ai/behaviorVariants';
+import { BotPlayer } from '../packages/engine/src/simulation/ai/BotPlayer';
+import { SideKeyedAIPlayer } from '../packages/engine/src/simulation/ai/SideKeyedAIPlayer';
+import { SeededRandom } from '../packages/engine/src/simulation/core/SeededRandom';
+import { ISimulationConfig } from '../packages/engine/src/simulation/core/types';
+import { defaultTurnLimit } from '../packages/engine/src/simulation/generator/ScenarioGenerator';
+import { createDefaultInvariantRunner } from '../packages/engine/src/simulation/invariants/createDefaultInvariantRunner';
+import { SimulationRunner } from '../packages/engine/src/simulation/runner/SimulationRunner';
+import { buildSwarmManifestEntry } from '../packages/engine/src/simulation/runner/swarmManifestEntry';
+import { deriveSwarmUnitCounts } from '../packages/engine/src/simulation/runner/swarmUnitCounts';
 import {
   IParticipant,
   ISimulationRunResult,
-} from '../src/simulation/runner/types';
-import { type IHydratedUnitData } from '../src/simulation/runner/UnitHydration';
-import { GameSide } from '../src/types/gameplay';
+} from '../packages/engine/src/simulation/runner/types';
+import { type IHydratedUnitData } from '../packages/engine/src/simulation/runner/UnitHydration';
+import { GameSide } from '../packages/engine/src/types/gameplay';
+import { generateRandomForce } from '../packages/play/src/services/encounter/randomForceGenerator';
+import { generateRandomPilots } from '../packages/play/src/services/encounter/randomPilotGenerator';
+import { SwarmConfig } from '../packages/play/src/services/encounter/swarmConfigSchema';
+import { appendManifestEntry } from '../packages/server/src/replay-library';
+import { prewarmCatalogBV } from '../packages/server/src/services/encounter/bvCatalogPrewarmer';
+import { getNodeCanonicalUnitService } from '../packages/server/src/services/units/NodeCanonicalUnitService';
+import { writeSwarmEventLog } from '../packages/server/src/simulation/runner/eventLogPersistence';
 import { pilotSkillBandToTemplate } from './run-simulation-cli';
 
 interface ISwarmOutputFile {

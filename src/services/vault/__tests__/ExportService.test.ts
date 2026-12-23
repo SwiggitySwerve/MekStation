@@ -21,7 +21,7 @@ import type {
 const mockCreateBundle = jest.fn();
 const mockSerializeBundle = jest.fn();
 
-jest.mock('../BundleService', () => ({
+jest.mock('@/services/vault/BundleService', () => ({
   createBundle: (...args: unknown[]): unknown => mockCreateBundle(...args),
   serializeBundle: (...args: unknown[]): string =>
     mockSerializeBundle(...args) as string,

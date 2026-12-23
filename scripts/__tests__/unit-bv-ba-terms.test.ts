@@ -1,6 +1,6 @@
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { BattleArmorUnitHandler } from '../../src/services/units/handlers/BattleArmorUnitHandler';
-import { baseInput } from '../../src/utils/construction/battlearmor/__tests__/battleArmorBV.test.helpers';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { BattleArmorUnitHandler } from '../../packages/engine/src/services/units/handlers/BattleArmorUnitHandler';
+import { baseInput } from '../../packages/engine/src/utils/construction/battlearmor/__tests__/battleArmorBV.test.helpers';
 import {
   battleArmorBVTerms,
   battleArmorNativeEquipmentBV,
@@ -9,9 +9,9 @@ import {
   calculateBattleArmorBV,
   type BANativeEquipmentMount,
   type BANativeWeaponMount,
-} from '../../src/utils/construction/battlearmor/battleArmorBV';
-import { projectBAMounts } from '../../src/utils/construction/battlearmor/battleArmorMounts';
-import { calculateBattleValueForUnit } from '../../src/utils/construction/battleValueCalculations';
+} from '../../packages/engine/src/utils/construction/battlearmor/battleArmorBV';
+import { projectBAMounts } from '../../packages/engine/src/utils/construction/battlearmor/battleArmorMounts';
+import { calculateBattleValueForUnit } from '../../packages/engine/src/utils/construction/battleValueCalculations';
 
 test('BA exposes movement factors even on empty pools and the native squad factor', () => {
   const b = calculateBattleArmorBV(

@@ -21,6 +21,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SOURCE_ROOTS, srcPath } from '../../scripts/lib/package-roots.cjs';
 import {
   isProductionFile,
   packageOf as lookupPackage,
@@ -61,7 +62,7 @@ const tracked = new Set(
     .filter(Boolean),
 );
 const sources = [...tracked].filter(
-  (file) => file.startsWith('src/') && isProductionFile(file),
+  (file) => srcPath(file).startsWith('src/') && isProductionFile(file),
 );
 
 for (const file of [...options.cut, ...options['cut-to']])
@@ -69,7 +70,7 @@ for (const file of [...options.cut, ...options['cut-to']])
 
 const packageOf = (file) => lookupPackage(config.paths, file);
 const resolve = (from, specifier) =>
-  resolveImport(from, specifier, (file) => tracked.has(file));
+  resolveImport(from, specifier, (file) => tracked.has(file), SOURCE_ROOTS);
 
 /** Every import in one file as {specifier, line, type}. */
 function importsOf(file) {
@@ -192,7 +193,7 @@ for (const file of sources) {
     const target = resolve(file, entry.specifier);
     if (!target) continue;
     edges.push({ from: file, line: entry.line, to: target, type: entry.type });
-    if (!target.startsWith('src/')) {
+    if (!srcPath(target).startsWith('src/')) {
       const key = `${packageOf(file)} -> ${target.split('/').slice(0, 2).join('/')}`;
       outside[key] = (outside[key] ?? 0) + 1;
     }

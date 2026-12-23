@@ -2,7 +2,7 @@
  * Custom-unit list card projection.
  *
  * Projects Battle Value and movement summaries for saved custom units using
- * the single verified BV path (`src/utils/construction/bvAdapter.ts:calculateUnitBV`,
+ * the single verified BV path (`packages/engine/src/utils/construction/bvAdapter.ts:calculateUnitBV`,
  * with `computeSerializedMechBV` enforcing serialized BattleMech completeness).
  *
  * `UnitEntry` / `ICustomUnitIndexEntry` (from `GET /api/units/custom`) is an

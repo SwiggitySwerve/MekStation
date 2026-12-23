@@ -188,7 +188,7 @@ node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
 
 ### Type System
 
-Core types are in `src/types/`:
+Core types are in `packages/engine/src/types/`:
 
 ```typescript
 // Import from core

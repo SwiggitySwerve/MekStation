@@ -11,7 +11,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SRC_ROOT = path.resolve(__dirname, '../../..');
+import { locate, locateAll } from '../../../../scripts/lib/package-roots.cjs';
+
+const ROOT = process.cwd();
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs']);
 
 // a-circumflex + euro / a-circumflex + dagger-ish arrow remnants, A-tilde and
@@ -40,18 +42,24 @@ function listSourceFiles(dir: string, out: string[] = []): string[] {
 }
 
 function read(relativePath: string): string {
-  return fs.readFileSync(path.join(SRC_ROOT, relativePath), 'utf8');
+  return fs.readFileSync(
+    path.join(ROOT, locate(ROOT, `src/${relativePath}`)),
+    'utf8',
+  );
 }
 
 describe('source text encoding', () => {
-  it('has no double-encoded UTF-8 (mojibake) sequences under src/', () => {
+  it('has no double-encoded UTF-8 (mojibake) sequences in product source', () => {
     const offenders: string[] = [];
-    for (const file of listSourceFiles(SRC_ROOT)) {
+    const files = locateAll(ROOT, 'src').flatMap((dir) =>
+      listSourceFiles(path.join(ROOT, dir)),
+    );
+    for (const file of files) {
       const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
       lines.forEach((line, index) => {
         if (MOJIBAKE_PATTERN.test(line)) {
           offenders.push(
-            `${path.relative(SRC_ROOT, file)}:${index + 1}: ${line.trim().slice(0, 80)}`,
+            `${path.relative(ROOT, file)}:${index + 1}: ${line.trim().slice(0, 80)}`,
           );
         }
       });
@@ -71,7 +79,7 @@ describe('source text encoding', () => {
   });
 });
 
-const DATA_ROOT = path.resolve(SRC_ROOT, '../public/data');
+const DATA_ROOT = path.join(ROOT, 'public/data');
 const BATTLEMECH_ROOT = path.join(DATA_ROOT, 'units/battlemechs');
 // These index keys have shipped and can be persisted as campaign unitRef.
 // Ruling item 3 repairs the index to these preserved definition IDs.

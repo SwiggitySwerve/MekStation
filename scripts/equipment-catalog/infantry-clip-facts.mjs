@@ -12,7 +12,7 @@ const directory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(directory, '../..');
 const defaultOutput = path.join(
   root,
-  'src/utils/construction/equipmentBV/nativeInfantryClipFacts.ts',
+  'packages/engine/src/utils/construction/equipmentBV/nativeInfantryClipFacts.ts',
 );
 const key = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 

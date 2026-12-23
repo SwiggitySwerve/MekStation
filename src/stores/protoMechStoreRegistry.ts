@@ -9,6 +9,12 @@
 
 import { StoreApi } from 'zustand';
 
+import {
+  ProtoMechStore,
+  ProtoMechState,
+  createDefaultProtoMechState,
+  CreateProtoMechOptions,
+} from '@/stores/protoMechState';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   getProtoWeightClass,
@@ -16,12 +22,6 @@ import {
 } from '@/utils/construction/protomech';
 import { logger } from '@/utils/logger';
 
-import {
-  ProtoMechStore,
-  ProtoMechState,
-  createDefaultProtoMechState,
-  CreateProtoMechOptions,
-} from './protoMechState';
 import {
   createProtoMechStore,
   createNewProtoMechStore,

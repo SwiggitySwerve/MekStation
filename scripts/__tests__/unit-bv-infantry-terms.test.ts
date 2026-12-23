@@ -1,12 +1,12 @@
-import { gameUnitSchema } from '../../src/lib/events/replay/CombatLifecycleSharedSchemas';
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import { INFANTRY_BV_TRACE_FIELDS } from '../../src/types/unit/BVBreakdownTypes';
-import { getEquipmentEntry } from '../../src/utils/construction/equipmentBVResolver';
-import { baseInput } from '../../src/utils/construction/infantry/__tests__/infantryBV.test.helpers';
+import { gameUnitSchema } from '../../packages/engine/src/lib/events/replay/CombatLifecycleSharedSchemas';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import { INFANTRY_BV_TRACE_FIELDS } from '../../packages/engine/src/types/unit/BVBreakdownTypes';
+import { getEquipmentEntry } from '../../packages/engine/src/utils/construction/equipmentBVResolver';
+import { baseInput } from '../../packages/engine/src/utils/construction/infantry/__tests__/infantryBV.test.helpers';
 import {
   calculateInfantryBV,
   calculateInfantryFieldGunBV,
-} from '../../src/utils/construction/infantry/infantryBV';
+} from '../../packages/engine/src/utils/construction/infantry/infantryBV';
 import { aggregateDelta } from '../unit-bv-parity';
 import { calculateRow } from '../vehicle-aero-bv-delta';
 

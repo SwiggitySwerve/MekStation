@@ -12,7 +12,7 @@
  * client SHALL enter an integrity-blocked state without advancing its cursor.
  *
  * The observable client contract is already shipped by section 5 in
- * `src/lib/multiplayer/client.ts`: the delivery cursor, `DeliveryAck`, gap
+ * `packages/play/src/lib/multiplayer/client.ts`: the delivery cursor, `DeliveryAck`, gap
  * rejoin, and `PROTOCOL_VIOLATION/sequence-collision` emission are exercised
  * through the real `NetworkedGameSurface`, never reimplemented in this spec.
  *

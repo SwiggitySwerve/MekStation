@@ -10,16 +10,6 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { createUnitIdentityActions } from '@/stores/unitStoreIdentityActions';
-import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
-import {
-  InfantryMotive,
-  IPlatoonComposition,
-  IInfantryFieldGun,
-} from '@/types/unit/InfantryInterfaces';
-import { normalizeInfantryFieldGun } from '@/utils/construction/infantry';
-import { removeMountedInstallationRow } from '@/utils/construction/infantry/infantrySourceMounts';
-
 import {
   InfantryState,
   InfantryStore,
@@ -35,14 +25,23 @@ import {
   createDefaultInfantryState,
   infantryStateBVForDisplay,
   normalizeInfantryState,
-} from './infantryState';
+} from '@/stores/infantryState';
 import {
   pickPersistedInfantryState,
   withUnitLibraryReceipt,
-} from './unitDraftPersistence';
+} from '@/stores/unitDraftPersistence';
+import { createUnitIdentityActions } from '@/stores/unitStoreIdentityActions';
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
+import {
+  InfantryMotive,
+  IPlatoonComposition,
+  IInfantryFieldGun,
+} from '@/types/unit/InfantryInterfaces';
+import { normalizeInfantryFieldGun } from '@/utils/construction/infantry';
+import { removeMountedInstallationRow } from '@/utils/construction/infantry/infantrySourceMounts';
 
 // Re-export types for convenience
-export type { InfantryStore } from './infantryState';
+export type { InfantryStore } from '@/stores/infantryState';
 
 // =============================================================================
 // Store Factory

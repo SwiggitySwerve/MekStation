@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const {
   assertPortNotReserved,
-} = require('../../src/lib/server/reservedPorts.js');
+} = require('../../packages/play/src/lib/server/reservedPorts.js');
 
 function resolveDevPort(value = '3600') {
   const port = Number(value);

@@ -13,6 +13,7 @@ import { useState } from 'react';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
+import mtfSources from '@/services/conversion/__tests__/MTFParser.pinned-sources.json';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { importMTFDefinition } from '@/services/units/importMTFDefinition';
@@ -37,7 +38,6 @@ import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import zeus from '../../../../../public/data/units/battlemechs/4-clan-invasion/standard/Zeus-X ZEU-X.json';
-import mtfSources from '../../../../services/conversion/__tests__/MTFParser.pinned-sources.json';
 import { EditorLoadDiagnostics } from '../UnrecoveredCriticalSlotsNotice';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({

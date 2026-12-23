@@ -1,20 +1,20 @@
 import { expect, test } from '@playwright/test';
 
-import { createDefaultAerospaceState } from '../src/stores/aerospaceState';
-import { createDefaultBattleArmorState } from '../src/stores/battleArmorState';
-import { createDefaultInfantryState } from '../src/stores/infantryState';
-import { createDefaultProtoMechState } from '../src/stores/protoMechState';
-import { createDefaultUnitState } from '../src/stores/unitState';
-import { createDefaultVehicleState } from '../src/stores/vehicleState';
-import { TechBase } from '../src/types/enums/TechBase';
+import { createDefaultAerospaceState } from '../packages/engine/src/stores/aerospaceState';
+import { createDefaultBattleArmorState } from '../packages/engine/src/stores/battleArmorState';
+import { createDefaultInfantryState } from '../packages/engine/src/stores/infantryState';
+import { createDefaultProtoMechState } from '../packages/engine/src/stores/protoMechState';
+import { createDefaultUnitState } from '../packages/engine/src/stores/unitState';
+import { createDefaultVehicleState } from '../packages/engine/src/stores/vehicleState';
+import { TechBase } from '../packages/engine/src/types/enums/TechBase';
 import {
   AerospaceMotionType,
   GroundMotionType,
-} from '../src/types/unit/BaseUnitInterfaces';
+} from '../packages/engine/src/types/unit/BaseUnitInterfaces';
 import {
   MechConfiguration,
   UnitType,
-} from '../src/types/unit/BattleMechInterfaces';
+} from '../packages/engine/src/types/unit/BattleMechInterfaces';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);

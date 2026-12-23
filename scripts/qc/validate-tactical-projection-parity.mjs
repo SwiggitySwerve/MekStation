@@ -66,7 +66,7 @@ const requiredSurfaces = [
 const defaultSourceAnchors = [
   {
     id: 'shared-projection-builder',
-    path: 'src/utils/gameplay/tacticalMapProjection.ts',
+    path: 'packages/engine/src/utils/gameplay/tacticalMapProjection.ts',
     tokens: [
       'buildTacticalMapHexProjectionLookup',
       'collectBlockedReasons',
@@ -128,7 +128,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'interactive-attack-projection-agreement',
-    path: 'src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test-helpers.ts',
+    path: 'packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test-helpers.ts',
     tokens: [
       'applyInteractiveSessionAttack',
       'deriveCombatRangeHexes',

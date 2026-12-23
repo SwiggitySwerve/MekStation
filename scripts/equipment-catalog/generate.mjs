@@ -20,7 +20,7 @@ const { normalizeEquipmentId } = tsxRequire(
 );
 // The app reads these facts, so they live with the rules that use them.
 const capitalFactsUrl = new URL(
-  '../../src/utils/construction/capital-bv.json',
+  '../../packages/engine/src/utils/construction/capital-bv.json',
   import.meta.url,
 );
 export const revision = '48fcb2f64a1b3f2d575707ce5653dad64927b587';

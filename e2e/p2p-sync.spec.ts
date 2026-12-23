@@ -6,7 +6,7 @@
  * NOTE: Full peer-to-peer tests require real WebRTC connections which need
  * signaling servers. The core sync logic is tested via unit tests in:
  * - src/lib/p2p/__tests__/useSyncedVaultStore.test.ts
- * - src/lib/p2p/__tests__/roomCodes.test.ts
+ * - packages/play/src/lib/p2p/__tests__/roomCodes.test.ts
  *
  * @spec openspec/changes/add-p2p-vault-sync/tasks.md - Tasks 6.4, 6.5
  */

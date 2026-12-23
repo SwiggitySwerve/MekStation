@@ -410,10 +410,10 @@ describe('Strict export', () => {
   it('hashes every input file, so that a changed table changes the receipt', () => {
     const inputs = converterInputs(REPO);
     const shared = [
-      'src/utils/construction/infantry/armorKitDefinitions.json',
-      'src/services/conversion/BlkExportAerospaceMetadata.ts',
-      'src/types/equipment/sourceWeaponMountProfiles.json',
-      'src/types/equipment/physicalWeaponFormulas.json',
+      'packages/engine/src/utils/construction/infantry/armorKitDefinitions.json',
+      'packages/engine/src/services/conversion/BlkExportAerospaceMetadata.ts',
+      'packages/engine/src/types/equipment/sourceWeaponMountProfiles.json',
+      'packages/engine/src/types/equipment/physicalWeaponFormulas.json',
       'public/data/equipment/name-mappings.json',
       'public/data/equipment/registry-routing.json',
       'public/data/equipment/official/weapons/physical.json',

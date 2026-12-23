@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
-
 import {
   SNAPSHOT_READINESS_AUTHORITY,
   type ReadinessAuthority,
-} from './selectUnitReadiness';
+} from '@/lib/campaign/readiness/selectUnitReadiness';
 
 const LOADING: ReadinessAuthority = Object.freeze({
   kind: 'loading',

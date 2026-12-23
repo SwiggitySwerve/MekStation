@@ -7,11 +7,15 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { srcPath } from '../lib/package-roots.cjs';
+
 export const SHARED_FLOWS = 'config/playwright/shared-flows.json';
 
 // Selection's matcher. The guard proves it matches exactly the tracked files
 // picomatch (the documented glob dialect) matches, for every glob in the map.
-const matchesGlob = (file, glob) => path.posix.matchesGlob(file, glob);
+// Globs name product source as `src/`, in whichever package it is.
+const matchesGlob = (file, glob) =>
+  path.posix.matchesGlob(srcPath(file), srcPath(glob));
 
 const prFlows = (map) => map.flows.filter(({ tier }) => tier === 'pr');
 
@@ -130,7 +134,8 @@ export function checkSharedFlows(root) {
     maxBuffer: 32 * 1024 * 1024,
   })
     .split('\0')
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(srcPath);
   // Read the working tree as well as the index so even a new, untracked spec
   // forces an explicit coverage decision. No Playwright collection is needed.
   const specs = new Set(
@@ -171,11 +176,12 @@ export function checkSharedFlows(root) {
       Array.isArray(flow.paths) && flow.paths.length > 0,
       `Missing paths: ${flow.id}`,
     );
-    for (const glob of flow.paths) {
+    for (const written of flow.paths) {
       assert.ok(
-        nonEmpty(glob) && !glob.startsWith('!'),
-        `Invalid path glob: ${glob}`,
+        nonEmpty(written) && !written.startsWith('!'),
+        `Invalid path glob: ${written}`,
       );
+      const glob = srcPath(written);
       // Neither dialect can match a file outside the glob's literal prefix.
       const prefix = glob.slice(0, glob.search(/[*?[{}()!+@\\]|$/));
       const candidates = tracked.filter((file) => file.startsWith(prefix));

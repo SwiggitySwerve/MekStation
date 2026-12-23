@@ -1,12 +1,12 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
 import {
   getLoggedUnresolvable,
   initializeCatalog,
   resetCatalogCache,
-} from '../../src/utils/construction/equipmentBV/catalogLoader';
-import { scanCrits } from '../../src/utils/construction/validate-bv-crit-scan';
-import { resolveWeaponForUnit } from '../../src/utils/construction/validate-bv-weapon-resolution';
+} from '../../packages/engine/src/utils/construction/equipmentBV/catalogLoader';
+import { scanCrits } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan';
+import { resolveWeaponForUnit } from '../../packages/engine/src/utils/construction/validate-bv-weapon-resolution';
 
 beforeEach(() => getLoggedUnresolvable().clear());
 

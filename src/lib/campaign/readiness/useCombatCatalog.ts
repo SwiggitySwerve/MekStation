@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   type CanonicalCombatCatalogSnapshot,
   fetchCanonicalCatalogSnapshot,
-} from './canonicalCatalogAdmission';
+} from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 
 /**
  * Browser combat-catalog snapshot for campaign readiness surfaces.

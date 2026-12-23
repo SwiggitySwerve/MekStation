@@ -43,7 +43,7 @@ export {
   parseRoomCode,
   getRoomCodeHint,
   getRoomCodePlaceholder,
-} from './roomCodes';
+} from '@/lib/p2p/roomCodes';
 
 // Sync Provider
 export {

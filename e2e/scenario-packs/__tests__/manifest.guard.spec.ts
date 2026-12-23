@@ -17,7 +17,7 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { MANIFEST_VERSION } from '../../../src/lib/scenarioPacks/packSchemas';
+import { MANIFEST_VERSION } from '../../../packages/play/src/lib/scenarioPacks/packSchemas';
 import { manifestVersion, SCENARIO_PACK_MANIFEST } from '../manifest';
 
 /** `e2e/scenario-packs/` — the registry root both the payload subdirs and this `__tests__/` dir live under. */

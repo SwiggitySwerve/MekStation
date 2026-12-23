@@ -6,7 +6,7 @@ Converters keep their required-tag policies and compose the shared results.
 
 ## Aerospace cockpit source identities
 
-`src/types/formats/blk-aerospace-cockpit.json` owns native Aero cockpit codes
+`packages/engine/src/types/formats/blk-aerospace-cockpit.json` owns native Aero cockpit codes
 0 STANDARD, 1 SMALL, 2 COMMAND_CONSOLE, 3 PRIMITIVE. The aerospace converter and
 the ASF source reader of the app consume that file; producer receipts inventory
 it. Authority: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
@@ -86,7 +86,7 @@ sink-type identifier.
 ### Prototype ferro-aluminum armor
 
 Pinned `EquipmentType.java:112` defines `T_ARMOR_FERRO_ALUM_PROTO = 27`.
-`src/types/formats/blk-armor-codes.json` owns its schema identifier
+`packages/engine/src/types/formats/blk-armor-codes.json` owns its schema identifier
 `FERRO_ALUMINUM_PROTO`; `blkArmorType` in `tables.ts` reads that definition for every
 family. The unit schema already accepts this identifier; ordinary
 ferro-aluminum remains code 19, and unknown codes retain strict diagnostics.
@@ -152,7 +152,7 @@ Regression coverage: `capital.test.ts` and pinned BLK fixtures.
 
 ## Vehicle and aerospace type and armor fidelity
 
-`src/types/formats/blk-aerospace-armor.json` owns serialized fighter and
+`packages/engine/src/types/formats/blk-aerospace-armor.json` owns serialized fighter and
 small-craft/DropShip armor order. The converters, the fighter
 and small-craft handlers, and the aerospace exporter read these facts;
 index 1 is right and index 2 is left. Authority: MegaMek 48fcb2f6

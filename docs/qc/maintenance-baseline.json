@@ -70,7 +70,7 @@
     "MmDataAssetService.test flattened its broad asset service wrapper while preserving SVG loading/path/configuration groups and shared mock setup, removing one high test-only complexity finding while preserving the 67-test asset service suite.",
     "EncounterService.test extracted mocked repository create/update behavior into named helpers, removing two high test-only complexity findings while preserving the 49-test encounter service suite.",
     "Vehicle critical hit resolution now uses a data table for the generic 2d6 table, removing one critical code-smell finding while preserving the 38-test vehicle critical hit suite.",
-    "Slot operations now use fixed-slot collector and unhittable-fill helpers, clearing src/utils/construction/slotOperations critical/high scanner findings while preserving the 12-test slot operation suite.",
+    "Slot operations now use fixed-slot collector and unhittable-fill helpers, clearing packages/engine/src/utils/construction/slotOperations critical/high scanner findings while preserving the 12-test slot operation suite.",
     "Capital transport bay parsing now uses a shared rule-driven parser with per-handler rule tables, removing duplicated critical transporter parsing branches while preserving 141 DropShip, JumpShip, WarShip, and SpaceStation handler tests.",
     "GameOutcomeCalculator now resolves outcome precedence through small decision helpers, removing one critical calculateGameOutcome nesting finding while preserving the focused 21-test outcome calculator suite.",
     "ParityValidationHelpers now routes critical slot mismatch categorization through focused issue builders, removing one critical compareCriticalSlots nesting finding while preserving and extending the focused 17-test helper suite.",

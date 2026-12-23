@@ -15,7 +15,7 @@
  * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
  * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
  */
-import type { IRawSerializedUnit } from '../src/services/units/unitLoaderService';
+import type { IRawSerializedUnit } from '../packages/engine/src/services/units/unitLoaderService';
 import type {
   ISettingContext,
   LocalSetting,
@@ -157,14 +157,14 @@ export type IArmorBehaviorCellResult = ICellProbeResult<
 // --- BLK & Mech mutation builders (strictly derived from CELL_DESIGN_SPECS) --
 
 const AEROSPACE_ARMOR_OWNER = (handler: string): string =>
-  `src/services/units/handlers/${handler}.ts validate -> src/utils/construction/aerospace/sourceValidation.ts sourceArmorErrors -> src/utils/construction/aerospace/sourceArmor.ts`;
+  `packages/engine/src/services/units/handlers/${handler}.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts sourceArmorErrors -> packages/engine/src/utils/construction/aerospace/sourceArmor.ts`;
 
 const SUBTYPE_ARMOR_BUILDERS: Readonly<
   Record<string, ISubtypeBoundarySpecBuilder>
 > = {
   BattleMech: {
     owner:
-      'src/services/validation/UnitValidationOrchestrator.ts validateUnit -> src/services/validation/rules/battlemech/BattleMechArmorLimits.ts (VAL-BM-013) via src/utils/validation/mechArmorValidation.ts',
+      'packages/engine/src/services/validation/UnitValidationOrchestrator.ts validateUnit -> packages/engine/src/services/validation/rules/battlemech/BattleMechArmorLimits.ts (VAL-BM-013) via packages/engine/src/utils/validation/mechArmorValidation.ts',
     mutation:
       'Head armor 10 > 9 (RL 21 -> 20, mass-neutral 160 pts / exact 50.0 t)',
     build: (spec) => {
@@ -195,7 +195,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
   },
   ProtoMek: {
     owner:
-      'src/services/units/handlers/ProtoMechUnitHandler.ts validate -> src/utils/construction/protomech/armor.ts getProtoArmorErrors',
+      'packages/engine/src/services/units/handlers/ProtoMechUnitHandler.ts validate -> packages/engine/src/utils/construction/protomech/armor.ts getProtoArmorErrors',
     mutation:
       'Head armor 5 > 4 (Torso 6 -> 4, mass-neutral 15 pts / exact 5.0 t)',
     build: (spec) => {
@@ -424,7 +424,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
   },
   BattleArmor: {
     owner:
-      'src/services/units/handlers/BattleArmorUnitHandler.ts validate -> src/utils/construction/battlearmor/validation.ts validateBattleArmorSource',
+      'packages/engine/src/services/units/handlers/BattleArmorUnitHandler.ts validate -> packages/engine/src/utils/construction/battlearmor/validation.ts validateBattleArmorSource',
     mutation:
       'Armor 11 > 10 per trooper (Medium BA max 10; squad equipment removed, 875 kg <= 1000 kg/trooper)',
     build: (spec) => {

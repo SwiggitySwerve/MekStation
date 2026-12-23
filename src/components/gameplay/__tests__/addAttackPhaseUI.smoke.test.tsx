@@ -167,7 +167,7 @@ describe('add-attack-phase-ui § 11.2 — out-of-range weapons cannot be fired',
 // InteractiveSession.applyAttack is the engine entry point that itself
 // appends `AttackDeclared` to `session.events` — that emission is
 // covered end-to-end by the unit tests in
-// `src/utils/gameplay/__tests__/gameEvents.test.ts` and
+// `packages/engine/src/utils/gameplay/__tests__/gameEvents.test.ts` and
 // `src/__tests__/unit/utils/gameplay/attackResolution.test.ts`. What we
 // prove here is the UI → store → engine wire.
 

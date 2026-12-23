@@ -1,8 +1,7 @@
 import React from 'react';
 
 import { SvgIcon } from '@/components/ui/SvgIcon';
-
-import { IEquipmentItem } from '../../types/equipment';
+import { IEquipmentItem } from '@/types/equipment';
 
 /**
  * Extended equipment details for weapon-specific display

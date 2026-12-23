@@ -2,7 +2,7 @@
  * Base Types for Desktop Services
  *
  * Local copy of core types needed by Electron services.
- * These match the types in src/services/core/types/BaseTypes.ts
+ * These match the types in packages/engine/src/services/core/types/BaseTypes.ts
  */
 
 // ============================================================================

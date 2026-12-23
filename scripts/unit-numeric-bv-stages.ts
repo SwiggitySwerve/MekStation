@@ -10,7 +10,7 @@ import {
   calculationStage,
   type CalculationUnit,
   type ICalculationStage,
-} from '../src/utils/validation/calculationAudit';
+} from '../packages/engine/src/utils/validation/calculationAudit';
 import bvStages from './java-reference/bv-stages.json';
 
 export type StageOperation = '+' | '-' | '*';

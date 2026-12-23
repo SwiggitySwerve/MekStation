@@ -13,6 +13,11 @@
 
 import { StoreApi } from 'zustand';
 
+import {
+  createDefaultBattleArmorState,
+  type BattleArmorStore,
+  type CreateBattleArmorOptions,
+} from '@/stores/battleArmorState';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import {
   BattleArmorChassisType,
@@ -20,11 +25,6 @@ import {
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 
-import {
-  createDefaultBattleArmorState,
-  type BattleArmorStore,
-  type CreateBattleArmorOptions,
-} from '../battleArmorState';
 import { createBattleArmorStore } from '../useBattleArmorStore';
 
 // =============================================================================

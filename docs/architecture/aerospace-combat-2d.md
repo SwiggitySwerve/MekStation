@@ -1,7 +1,7 @@
 # Aerospace Combat (2D Simplified)
 
 > Phase 7 — Wave 3. Design reference for the 2D aerospace combat subsystem.
-> Source of truth: `src/utils/gameplay/aerospace/`
+> Source of truth: `packages/engine/src/utils/gameplay/aerospace/`
 
 ## Scope
 
@@ -17,7 +17,7 @@ The 2D model is used by both the human player and the bot AI.
 ## Design Principles
 
 1. **Side-by-side with ground combat** — aerospace resolvers live in a separate
-   namespace (`src/utils/gameplay/aerospace/`) and are dispatched via a thin
+   namespace (`packages/engine/src/utils/gameplay/aerospace/`) and are dispatched via a thin
    type-guard shim. Existing mech/vehicle resolvers remain untouched.
 2. **Stateless, deterministic, pure** — every resolver takes a state + inputs
    and returns a new state + events. RNG is injected via `D6Roller`.
@@ -29,7 +29,7 @@ The 2D model is used by both the human player and the bot AI.
 ## Module Layout
 
 ```
-src/utils/gameplay/aerospace/
+packages/engine/src/utils/gameplay/aerospace/
 ├── state.ts           # IAerospaceCombatState + helpers
 ├── events.ts          # AerospaceEvent discriminated union
 ├── hitLocation.ts     # FRONT / SIDE / REAR hit tables
@@ -163,7 +163,7 @@ the aerospace resolvers.
 
 ## Testing
 
-Every module has a jest suite under `src/utils/gameplay/aerospace/__tests__/`.
+Every module has a jest suite under `packages/engine/src/utils/gameplay/aerospace/__tests__/`.
 As of this change: **159 tests across 11 suites**, all green.
 
 Coverage highlights:

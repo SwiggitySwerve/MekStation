@@ -7,7 +7,7 @@ import {
   getCombatValidationOutOfScopeRows,
   isCombatValidationAggregateGapRow,
   type ICombatValidationOutOfScopeRow,
-} from '../../src/simulation/runner/CombatValidationGapInventory';
+} from '../../packages/engine/src/simulation/runner/CombatValidationGapInventory';
 
 type IssueSeverity = 'error' | 'warning';
 

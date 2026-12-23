@@ -19,6 +19,10 @@ import { join } from 'node:path';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import {
+  setupSolo,
+  withSoloDatabase,
+} from '@/lib/campaign/battle/__tests__/soloFixture';
 import { resolveCampaignAction } from '@/lib/campaign/battle/campaignBattle';
 import {
   commitSoloAction,
@@ -31,11 +35,6 @@ import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
-
-import {
-  setupSolo,
-  withSoloDatabase,
-} from '../../../lib/campaign/battle/__tests__/soloFixture';
 
 // Route every replay read and write into a per-test directory. Without an
 // explicit cwd `persistEncounterGame` is a no-op under NODE_ENV=test, which

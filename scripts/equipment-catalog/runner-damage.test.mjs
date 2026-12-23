@@ -11,14 +11,14 @@ const require = createRequire(import.meta.url);
 require('tsx/cjs');
 const {
   buildWeaponLookupFromCatalogFiles,
-} = require('../../src/simulation/runner/UnitHydrationCatalogLookup.ts');
+} = require('../../packages/engine/src/simulation/runner/UnitHydrationCatalogLookup.ts');
 const {
   toAIWeapon,
-} = require('../../src/simulation/runner/UnitHydrationWeapons.ts');
+} = require('../../packages/engine/src/simulation/runner/UnitHydrationWeapons.ts');
 const {
   AMMUNITION_CATALOG_FILES,
   WEAPON_CATALOG_FILES,
-} = require('../../src/utils/construction/equipmentBVCatalogData.ts');
+} = require('../../packages/engine/src/utils/construction/equipmentBVCatalogData.ts');
 // Ammo routes (e.g. IS LB 2-X AC Ammo) can share their previous id with a weapon
 // record; the runner never fires an ammunition record, so they are out of scope.
 const ammunitionIds = new Set(

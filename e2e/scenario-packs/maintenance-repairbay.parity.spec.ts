@@ -26,8 +26,8 @@ import path from 'node:path';
 import {
   campaignPackSchema,
   type CampaignPackPayload,
-} from '../../src/lib/scenarioPacks/packSchemas';
-import { stampPackIds } from '../../src/lib/scenarioPacks/packStamping';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
+import { stampPackIds } from '../../packages/play/src/lib/scenarioPacks/packStamping';
 import { loadCampaignPack } from '../helpers/scenarioPackLoading';
 import { getManifestEntry } from './manifest';
 

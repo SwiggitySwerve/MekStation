@@ -5,6 +5,8 @@
  * selection memory, and equipment re-sync on tech base transitions.
  */
 
+import type { UnitStore, ISelectionMemory } from '@/stores/unitState';
+
 import {
   TechBaseMode,
   TechBaseComponent,
@@ -28,7 +30,6 @@ import {
   ComponentSelections,
 } from '@/utils/techBaseValidation';
 
-import type { UnitStore, ISelectionMemory } from '../unitState';
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
 // =============================================================================

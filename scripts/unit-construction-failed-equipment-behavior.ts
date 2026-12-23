@@ -6,7 +6,7 @@
  * Reuses `CELL_DESIGN_SPECS`, `defaultCheckCatalog`, `evaluateProductionDesign`,
  * `MTFParserService`, `FailedEquipmentValidation`, the shared probe core
  * (`scripts/unit-construction-behavior-core.ts`), and the single failed-equipment
- * policy owner (`src/utils/validation/failedEquipment.ts`). Never manufactures
+ * policy owner (`packages/engine/src/utils/validation/failedEquipment.ts`). Never manufactures
  * settings, duplicates validators, or reads committed unit fixtures/catalogs.
  *
  * Pinned reference commits (`config/reference-policy/derivation.json` `goalPins`):
@@ -20,14 +20,14 @@ import type {
   LocalSetting,
 } from './unit-construction-settings';
 
-import { MTFParserService } from '../src/services/conversion/MTFParserService';
-import { FailedEquipmentValidation } from '../src/services/validation/rules/universal/FailedEquipmentValidation';
+import { MTFParserService } from '../packages/engine/src/services/conversion/MTFParserService';
+import { FailedEquipmentValidation } from '../packages/engine/src/services/validation/rules/universal/FailedEquipmentValidation';
 import {
   FAILED_EQUIPMENT_IGNORE_BY_PROFILE,
   deriveBlkFailedEquipmentProfile,
   failedEquipmentErrors,
   type FailedEquipmentProfile,
-} from '../src/utils/validation/failedEquipment';
+} from '../packages/engine/src/utils/validation/failedEquipment';
 import {
   BEHAVIOR_CELL_IDS,
   BEHAVIOR_GOAL_PINS,
@@ -551,12 +551,12 @@ function expectedFailedErrorFor(
 
 function ownerForSubtype(spec: SubtypeDesignSpec): string {
   if (spec.kind === 'mech') {
-    return 'src/services/conversion/MTFParserService.ts parse -> src/services/units/unitLoaderService/mtfFailedEquipment.ts -> src/services/validation/rules/universal/FailedEquipmentValidation.ts (VAL-UNIV-016) via src/utils/validation/failedEquipment.ts';
+    return 'packages/engine/src/services/conversion/MTFParserService.ts parse -> packages/engine/src/services/units/unitLoaderService/mtfFailedEquipment.ts -> packages/engine/src/services/validation/rules/universal/FailedEquipmentValidation.ts (VAL-UNIV-016) via packages/engine/src/utils/validation/failedEquipment.ts';
   }
   if (spec.subtype === 'ProtoMek') {
-    return 'src/services/units/handlers/ProtoMechUnitHandler.ts parse/validate -> src/services/units/handlers/AbstractUnitTypeHandler.ts validateCommonRules -> src/services/units/handlers/blkFailedEquipment.ts via src/utils/validation/failedEquipment.ts (native BLKProtoMekFile.java:216-247 omits addFailedEquipment & drops unknown located mounts; local ProtoMechUnitHandler retains raw mount with empty failedEquipment and refuses unavailable mass via src/utils/construction/protomech/validation.ts; TestProtoMek.java:265 verifier)';
+    return 'packages/engine/src/services/units/handlers/ProtoMechUnitHandler.ts parse/validate -> packages/engine/src/services/units/handlers/AbstractUnitTypeHandler.ts validateCommonRules -> packages/engine/src/services/units/handlers/blkFailedEquipment.ts via packages/engine/src/utils/validation/failedEquipment.ts (native BLKProtoMekFile.java:216-247 omits addFailedEquipment & drops unknown located mounts; local ProtoMechUnitHandler retains raw mount with empty failedEquipment and refuses unavailable mass via packages/engine/src/utils/construction/protomech/validation.ts; TestProtoMek.java:265 verifier)';
   }
-  return `src/services/units/handlers/${spec.expectedHandler}.ts parse/validate -> src/services/units/handlers/AbstractUnitTypeHandler.ts -> src/services/units/handlers/blkFailedEquipment.ts via src/utils/validation/failedEquipment.ts`;
+  return `packages/engine/src/services/units/handlers/${spec.expectedHandler}.ts parse/validate -> packages/engine/src/services/units/handlers/AbstractUnitTypeHandler.ts -> packages/engine/src/services/units/handlers/blkFailedEquipment.ts via packages/engine/src/utils/validation/failedEquipment.ts`;
 }
 
 function buildNearMissTokens(

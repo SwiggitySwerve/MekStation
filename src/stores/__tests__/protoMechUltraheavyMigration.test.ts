@@ -11,21 +11,21 @@
  * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
-import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import type { ProtoMechState } from '@/stores/protoMechState';
 
-import type { ProtoMechState } from '../protoMechState';
+import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
+import { createUnitLibrarySaveReceipt } from '@/stores/unitSaveState';
+import {
+  getEditorDraftFingerprint,
+  getEditorLibraryFingerprint,
+  getEditorSaveState,
+} from '@/stores/unitSaveStateAdapters';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 
 import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '../protoMechStoreRegistry';
-import { createUnitLibrarySaveReceipt } from '../unitSaveState';
-import {
-  getEditorDraftFingerprint,
-  getEditorLibraryFingerprint,
-  getEditorSaveState,
-} from '../unitSaveStateAdapters';
 import legacy from './fixtures/protomech-ultraheavy-legacy.json';
 
 type LegacyCase = (typeof legacy.cases)[keyof typeof legacy.cases];

@@ -71,7 +71,7 @@ const requiredCampaignRoots = [
 const defaultSourceAnchors = [
   {
     id: 'time-cascade-types',
-    path: 'src/types/interventions/GmTimeCascadeInterventionTypes.ts',
+    path: 'packages/engine/src/types/interventions/GmTimeCascadeInterventionTypes.ts',
     tokens: [
       'GmTimeCascadeInterventionDomain',
       "'time'",
@@ -94,7 +94,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-implementer',
-    path: 'src/lib/interventions/GmTimeCascadeInterventionImplementer.ts',
+    path: 'packages/play/src/lib/interventions/GmTimeCascadeInterventionImplementer.ts',
     tokens: [
       "domain: 'time'",
       'buildGmTimeCascadeProjectedEffect',
@@ -107,7 +107,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-preview-processors',
-    path: 'src/lib/interventions/GmTimeCascadePreview.ts',
+    path: 'packages/play/src/lib/interventions/GmTimeCascadePreview.ts',
     tokens: [
       'TIME_CASCADE_PROCESSORS',
       'repairProgressProcessor',
@@ -130,7 +130,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-projection-replay',
-    path: 'src/lib/interventions/GmTimeCascadeProjection.ts',
+    path: 'packages/play/src/lib/interventions/GmTimeCascadeProjection.ts',
     tokens: [
       'projectTimeCascadeEffectsForRecord',
       'applyGmTimeCascadeProjectedEffects',
@@ -140,7 +140,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-roster-recovery-projection',
-    path: 'src/lib/interventions/GmRosterRecoveryProjection.ts',
+    path: 'packages/play/src/lib/interventions/GmRosterRecoveryProjection.ts',
     tokens: [
       'projectRosterRecoveryExternalEffects',
       'buildRosterRecoveryPatchesFromExternalEffects',
@@ -153,7 +153,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-focused-tests',
-    path: 'src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts',
+    path: 'packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts',
     tokens: [
       'previews and applies one day without mutating the source campaign',
       'replays stored projected effects for multi-day repair completion',
@@ -174,7 +174,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-roster-recovery-tests',
-    path: 'src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts',
+    path: 'packages/play/src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts',
     tokens: [
       'projects wounded pilot recovery as a time-cascade external effect',
       'returns wounded pilots to active duty when recovery and injuries clear',
@@ -184,7 +184,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-boundary-tests',
-    path: 'src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts',
+    path: 'packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts',
     tokens: [
       'executes time interventions when the time cascade implementer is registered',
       'logs deferred time attempts without exposing hidden scenario notes',
@@ -194,7 +194,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-day-processor-registration',
-    path: 'src/lib/campaign/processors/processorRegistration.ts',
+    path: 'packages/play/src/lib/campaign/processors/processorRegistration.ts',
     tokens: [
       'repairProgressProcessor',
       'contractProcessor',
@@ -212,7 +212,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-day-processor-focused-tests',
-    path: 'src/lib/campaign/processors/__tests__/processors.test.ts',
+    path: 'packages/play/src/lib/campaign/processors/__tests__/processors.test.ts',
     tokens: [
       'contractProcessor',
       'dailyCostsProcessor',
@@ -222,7 +222,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-repair-processor-tests',
-    path: 'src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts',
+    path: 'packages/play/src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts',
     tokens: [
       'repairProgressProcessor',
       "expect(repairProgressProcessor.id).toBe('repair-progress')",
@@ -232,7 +232,7 @@ const defaultSourceAnchors = [
   },
   {
     id: 'time-cascade-market-processor-tests',
-    path: 'src/lib/campaign/processors/__tests__/marketProcessors.test.ts',
+    path: 'packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts',
     tokens: [
       'unitMarketProcessor',
       'personnelMarketProcessor',

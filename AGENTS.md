@@ -3,9 +3,9 @@
 Use the Next.js Pages Router and existing React, Zustand and TypeScript conventions. The app runs through `server.js` on port 3600. Check OpenSpec against live code and fresh tests. Link rules and tests to current specs with `@spec`. Put dated audits in `docs/audits/`.
 
 - Inspect the branch and worktree before editing. Preserve unrelated changes.
-- Keep routing in `src/pages/` and substantial orchestration in `src/pages-modules/`. Reuse `src/pages-modules/api/routeHelpers.ts`. Keep server dependencies out of client bundles. Audit links, callers and tests before changing dynamic routes or response shapes.
+- Keep routing in `src/pages/` and substantial orchestration in `src/pages-modules/`. Reuse `packages/server/src/pages-modules/api/routeHelpers.ts`. Keep server dependencies out of client bundles. Audit links, callers and tests before changing dynamic routes or response shapes.
 - Separate validation types, pure rules and service orchestration. Split by responsibility and preserve public exports. Keep pure Zustand state separate from hooks and preserve store registration and reset behavior.
-- Use concrete enums, type guards and I-prefixed interfaces. Route diagnostics through `src/utils/logger.ts`.
+- Use concrete enums, type guards and I-prefixed interfaces. Route diagnostics through `packages/engine/src/utils/logger.ts`.
 - Use npm scripts, oxfmt and oxlint. `npm run check:static` runs CI's whole static check list, and `-- --only "<name>"` runs one check. Run `npm run qc:agent-invariants` for architecture checks and `npm run qc:boundaries` for imports between engine, play, server and web. Root Jest excludes browser and desktop tests. Follow `e2e/TESTING_CHECKLIST.md` for browser runs and special projects.
 - Electron has its own lockfile and tests. Use `npm --prefix desktop`. Keep preload access narrow, validate IPC inputs and paths in the main process, and preserve sandboxing, context isolation, navigation and external-link restrictions. Keep credentials and signing keys out of commits. Check native ABI rebuilds and hydrate a fresh standalone build before packaging.
 - Use `npm run validate:assets:strict` for release evidence. The postinstall check allows missing optional assets.

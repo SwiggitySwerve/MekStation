@@ -2,17 +2,19 @@
 
 import { spawnSync } from 'node:child_process';
 
+import { inEveryRoot } from '../lib/package-roots.cjs';
+
 const ALLOWLIST = [
-  'src/utils/gameplay/diceTypes.ts',
-  'src/utils/gameplay/aerospace/criticalHits.ts',
-  'src/utils/gameplay/terrainGenerator.ts',
-  'src/simulation/QuickResolveService.ts',
+  'packages/engine/src/utils/gameplay/diceTypes.ts',
+  'packages/engine/src/utils/gameplay/aerospace/criticalHits.ts',
+  'packages/engine/src/utils/gameplay/terrainGenerator.ts',
+  'packages/engine/src/simulation/QuickResolveService.ts',
 ];
 
 const SEARCH_PATHS = [
-  'src/utils/gameplay/**',
-  'src/simulation/**',
-  ...ALLOWLIST.map((file) => `:(exclude)${file}`),
+  ...inEveryRoot('src/utils/gameplay/**'),
+  ...inEveryRoot('src/simulation/**'),
+  ...ALLOWLIST.flatMap(inEveryRoot).map((file) => `:(exclude)${file}`),
 ];
 
 function parseArgs(argv) {
