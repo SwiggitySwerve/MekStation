@@ -97,18 +97,22 @@ export function MapPaintKey({
   svgRef,
   viewportWidth,
   inMovementLegend = false,
+  startsFolded = false,
 }: {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
   readonly viewportWidth?: number;
   /** Rendered inside the movement legend, which already explains its bands. */
   readonly inMovementLegend?: boolean;
+  /** For a panel over the board that would cover hexes with the key open. */
+  readonly startsFolded?: boolean;
 }): React.ReactElement | null {
   const painted = usePaintedIds(svgRef).split(' ');
   const strengths = useMapFillStrengths();
   const [chosen, setOpen] = useState<boolean>();
   const open =
     chosen ??
-    (viewportWidth === undefined || viewportWidth >= OPEN_FROM_WIDTH_PX);
+    (!startsFolded &&
+      (viewportWidth === undefined || viewportWidth >= OPEN_FROM_WIDTH_PX));
   const listId = useId();
   const entries = mapKeyEntries(strengths)
     .filter(

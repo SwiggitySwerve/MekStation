@@ -492,9 +492,13 @@
     ]
   },
   "catapult-cplt-c1": {
+    "catapult-cplt-c1-jenny-butterbee": [
+      "shared: SRM 6 + SRM 6 (Left Arm)",
+      "shared: SRM 6 + SRM 6 (Right Arm)"
+    ],
     "catapult-cplt-h2": [
       "missing: PPC (Left Arm)",
-      "missing: Rocket Launcher 20 (Right Arm)",
+      "shared: Rocket Launcher 20 + Rocket Launcher 20 (Right Arm)",
       "missing: Rocket Launcher 20 (Right Arm)"
     ]
   },
@@ -626,8 +630,8 @@
       "missing: ER Medium Laser (Right Arm)"
     ],
     "dervish-dv-9d": [
-      "missing: MML 5 (Left Torso)",
-      "missing: MML 5 (Right Torso)"
+      "shared: MML 5 + MML 5 (Left Torso)",
+      "shared: MML 5 + MML 5 (Right Torso)"
     ]
   },
   "deva-c-dva-ob-infernus": {
@@ -1221,11 +1225,11 @@
     ],
     "mad-cat-bounty-hunter-2": [
       "missing: AP Gauss Rifle (Left Torso)",
-      "missing: SRM 4 (Clan) (Left Torso)",
+      "shared: SRM 4 (Clan) + SRM 4 (Clan) (Left Torso)",
       "missing: ER Medium Laser (Clan) (Right Arm)",
       "missing: AP Gauss Rifle (Right Torso)",
       "missing: ER Small Laser (Clan) (Right Torso)",
-      "missing: Streak SRM 4 (Clan) (Right Torso)"
+      "shared: Streak SRM 4 (Clan) + Streak SRM 4 (Clan) (Right Torso)"
     ],
     "mad-cat-c": ["missing: ER Large Laser (Clan) (Left Arm)"],
     "mad-cat-f": [
@@ -1233,7 +1237,7 @@
       "missing: AP Gauss Rifle (Left Torso)",
       "missing: ER Medium Laser (Clan) (Right Arm)"
     ],
-    "mad-cat-m": ["missing: Large Pulse Laser (Clan) (Left Torso)"],
+    "mad-cat-m": ["shared: LRM 5 (Clan) + LRM 5 (Clan) (Left Torso)"],
     "mad-cat-n": [
       "missing: Machine Gun (Clan) (Left Torso)",
       "missing: Machine Gun (Clan) (Left Torso)",
@@ -1249,10 +1253,10 @@
       "missing: ER Medium Laser (Clan) (Right Arm)"
     ],
     "mad-cat-s": [
-      "missing: Machine Gun (Clan) (Left Torso)",
+      "shared: SRM 6 (Clan) + SRM 6 (Clan) (Left Torso)",
       "missing: Medium Pulse Laser (Clan) (Right Arm)",
       "missing: ER Small Laser (Clan) (Right Torso)",
-      "missing: Machine Gun (Clan) (Right Torso)"
+      "shared: SRM 6 (Clan) + SRM 6 (Clan) (Right Torso)"
     ],
     "mad-cat-t": [
       "missing: ER Medium Laser (Clan) (Left Arm)",

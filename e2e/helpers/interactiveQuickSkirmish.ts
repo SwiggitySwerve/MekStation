@@ -9,6 +9,7 @@ export async function startInteractiveQuickSkirmish(
   unitNames: readonly RegExp[] = [/Atlas AS7-D/i, /Marauder MAD-3R/i],
   seed?: number,
   beforeLaunch?: (page: Page) => Promise<void>,
+  battleModifiers?: number,
 ): Promise<void> {
   // The engine seed only selects combat dice. Scenario generation reads the
   // clock for terrain, forces and deployment. Keep both repeatable in tests.
@@ -38,6 +39,10 @@ export async function startInteractiveQuickSkirmish(
   await expect(
     page.getByRole('heading', { name: /configure scenario/i }),
   ).toBeVisible();
+  if (battleModifiers !== undefined)
+    await page
+      .getByLabel('Battle Modifiers', { exact: true })
+      .fill(String(battleModifiers));
   await page.getByTestId('generate-scenario-btn').click();
   await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
     timeout: 20_000,

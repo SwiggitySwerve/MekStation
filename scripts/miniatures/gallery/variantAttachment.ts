@@ -42,6 +42,8 @@ interface IVariantAttachment extends Pick<Stock, 'roster' | 'status'> {
   /** What the fitted build has at each level. */
   readonly studio: readonly string[];
   readonly board: readonly string[];
+  /** The guns, tools and seats the fitting holds itself. */
+  readonly own: readonly string[];
   readonly evidence: {
     readonly rail?: NonNullable<ReturnType<typeof fitVariantRail>>['rail'];
     readonly sword?: NonNullable<ReturnType<typeof fitVariantSword>>['sword'];
@@ -83,6 +85,7 @@ export function fitVariantAttachment({
     evidence,
     studio: gate.fitted.studio,
     board: gate.fitted.board,
+    own: gate.own,
   });
   const wrist = (
     fit: Pick<Stock, 'roster'>,
@@ -129,7 +132,14 @@ export function fitVariantAttachment({
   if (spikes) return attach({ spikes: spikes.proof }, spikes);
   if (shieldSource) {
     const shield = fitVariantShield(shieldSource, body.tonnage, judge());
-    if (shield) return attach({ shieldFit: shield.proof }, shield);
+    // The donor's print takes over the body: no back of this one is drawn.
+    if (shield)
+      return {
+        ...attach({ shieldFit: shield.proof }, shield),
+        own: Object.values(levels).flatMap((l) =>
+          l.table.hardpoints.map((s) => s.id),
+        ),
+      };
   }
   const lance = fitMantisLance(
     body,

@@ -32,8 +32,9 @@ import { crosses, meshTree } from '../mounts/checks';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
-/** How far the back of the left laser is carried into the armor. */
-const HEEL_DEPTH = { studio: 0.607, board: 0.678 };
+/** How far the back of the left laser seat is carried into the armor: far
+ * enough for every stock laser on it, the two pulse lasers included. */
+const HEEL_DEPTH = { studio: 0.687, board: 0.757 };
 
 /** A barrel fit in body units: width, height and reach past the armor. */
 function envelope({ anchor, barrelFit }: ISeatHardpoint) {
@@ -283,10 +284,28 @@ itWithModels(
       const end = -6.15 + size.width / 2;
       const inboard = refit(end + 0.05);
       expect(seatContact(inboard)[0]).toBeCloseTo(-6.15, 3);
-      // Less hangs there, so the heel is shorter.
-      expect(inboard.heelDepth).toBeLessThan(left.heelDepth!);
+      // The fit chooses the place only. The heel comes from the rule for
+      // every gun.
+      expect(inboard.heelDepth).toBeUndefined();
       expect(refit(end - 0.05).anchor).toEqual(initial.anchor);
       expect(left.heelDepth).toBeCloseTo(HEEL_DEPTH[lv], 2);
+      // Every stock gun of that seat rests in the armor, the pulses too.
+      const mesh = stripMesh(print[lv].strip.surfaces, G.Upper);
+      for (const style of [
+        'laser.s2',
+        'laser.er.s2',
+        'pulse.s2',
+        'pulse.x-pulse.s2',
+      ] as const) {
+        const { supports } = seatHardware(left, [style], lv, sizing);
+        const heelOf = stripMesh(supports, G.Upper).positions;
+        const end = Math.min(...heelOf.filter((_, i) => i % 3 === 1));
+        for (let i = 0; i < heelOf.length; i += 3) {
+          const [x, y, z] = heelOf.subarray(i, i + 3);
+          if (y - end > 0.00001) continue;
+          expect(frontFace(mesh, undefined, x, z, 1).depth).toBeGreaterThan(y);
+        }
+      }
       expect(chest.heelDepth).toBeUndefined();
       expect(record.levels[lv].removals.map((r) => r.location).sort()).toEqual([
         L.CENTER_TORSO,

@@ -318,7 +318,8 @@ export function MapMovementPointLegend({
         <EvasionKeyItem />
         <RouteKeyItem />
       </div>
-      {paintKey}
+      {/* No width of its own: the panel stays as wide as its buttons. */}
+      {paintKey && <div className="w-0 min-w-full">{paintKey}</div>}
     </div>
   );
 }
