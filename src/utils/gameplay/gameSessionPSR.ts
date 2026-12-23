@@ -1,5 +1,6 @@
 import type {
   IGameSession,
+  IHexGrid,
   IMovementCapability,
   IPSRTriggeredPayload,
   StandUpMode,
@@ -17,6 +18,7 @@ import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
 import { projectRosterStandUpPsr } from './standUpRules';
+import { appendUnitFall } from './unitFall';
 
 export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
   let currentSession = session;
@@ -85,12 +87,14 @@ export { resolvePendingPSRs } from './gameSessionPSRResolution';
 /**
  * Per `wire-piloting-skill-rolls` task 9: prone unit attempts to stand.
  * Enqueues an `AttemptStand` PSR trigger, immediately rolls, and on
- * success emits `UnitStood` (clears prone). On failure the unit remains
- * prone. Fall damage is NOT applied — failing a stand-up attempt doesn't
- * cause additional damage; the unit just fails to rise this turn.
+ * success emits `UnitStood` (clears prone). On failure the unit falls again
+ * where it stands, with the damage and pilot roll of any other fall (MegaMek
+ * 48fcb2f64 MovePathHandler.java:3037-3066). A unit that cannot stand at all
+ * stays down without falling.
  *
- * Caller decides when (movement phase) and pays the MP cost before
- * invoking. This helper only emits the event chain.
+ * Caller decides when (movement phase). `recordFailedMove` appends the move
+ * that a failed attempt used up. It runs before the fall, because a fall can
+ * destroy the unit or knock its pilot out, and neither can then move.
  */
 export function attemptStandUp(
   session: IGameSession,
@@ -98,6 +102,8 @@ export function attemptStandUp(
   diceRoller: DiceRoller = rollDice,
   standUpMode: StandUpMode = 'normal',
   movementCapability?: IMovementCapability,
+  grid?: IHexGrid,
+  recordFailedMove?: (session: IGameSession) => IGameSession,
 ): IGameSession {
   const { turn } = session.currentState;
   const phase = session.currentState.phase;
@@ -181,8 +187,20 @@ export function attemptStandUp(
     }),
   );
 
-  // 3. On success, emit UnitStood. On failure the unit stays prone;
-  //    no additional damage (per canonical standing-up rules).
+  // 3. On success, emit UnitStood. A failed roll is a fall.
+  if (!passed && recordFailedMove) {
+    currentSession = recordFailedMove(currentSession);
+  }
+  if (!passed && !standUpPsr.impossibleReason) {
+    return appendUnitFall(currentSession, {
+      unitId,
+      pilotingTarget: tn,
+      d6Roller: () => diceRoller().dice[0],
+      grid,
+      reason: psr.reason,
+      reasonCode: psr.reasonCode,
+    });
+  }
   if (passed) {
     const stoodSeq = currentSession.events.length;
     currentSession = appendEvent(

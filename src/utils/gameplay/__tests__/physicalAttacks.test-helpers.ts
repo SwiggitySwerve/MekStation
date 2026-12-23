@@ -298,7 +298,6 @@ export {
   calculatePhysicalToHit,
   calculatePhysicalDamage,
   getPhysicalMissConsequences,
-  resolveDfaMissFallPilotDamageAvoidance,
   canPunch,
   canKick,
   canCharge,

@@ -260,6 +260,14 @@ export class SimulationRunner {
     // IAIPlayer implementation).
     const random = new SeededRandom(this.seed);
     const settings = opening.config;
+    const fallContext = {
+      events,
+      gameId,
+      grid,
+      environmentalConditions: settings.environmentalConditions,
+      optionalRules: settings.optionalRules,
+      manifestsByUnit,
+    };
     const botPlayer: IAIPlayer = this.aiPlayerFactory(random, DEFAULT_BEHAVIOR);
 
     let currentState = state;
@@ -288,6 +296,7 @@ export class SimulationRunner {
         weaponsByUnit: this.weaponsByUnit,
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         random,
+        manifestsByUnit,
       });
 
       currentState = runAttackPhase({
@@ -307,10 +316,8 @@ export class SimulationRunner {
 
       currentState = runPSRPhase({
         state: currentState,
-        events,
-        gameId,
+        ...fallContext,
         random,
-        manifestsByUnit,
       });
 
       if (isGameOver(currentState, settings.turnLimit)) {
@@ -329,14 +336,13 @@ export class SimulationRunner {
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         optionalRules: settings.optionalRules,
         manifestsByUnit,
+        environmentalConditions: settings.environmentalConditions,
       });
 
       currentState = runPSRPhase({
         state: currentState,
-        events,
-        gameId,
+        ...fallContext,
         random,
-        manifestsByUnit,
       });
 
       if (isGameOver(currentState, settings.turnLimit)) {
@@ -358,10 +364,8 @@ export class SimulationRunner {
       // queued; without this the next resetTurnState drops it unrolled.
       currentState = runPSRPhase({
         state: currentState,
-        events,
-        gameId,
+        ...fallContext,
         random,
-        manifestsByUnit,
       });
 
       currentState = { ...currentState, phase: GamePhase.End };

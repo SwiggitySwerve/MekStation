@@ -133,7 +133,7 @@ export const RUNNER_PSR_TRIGGER_COMBAT_SUPPORT = {
   ),
   [PSRTrigger.StandingUp]: integrated(
     PSRTrigger.StandingUp,
-    'runMovementPhase resolves createStandingUpPSR attempts for prone units before movement commit; failed stand-up fall damage remains a source-visible local boundary',
+    'runMovementPhase resolves createStandingUpPSR attempts for prone units before movement commit; a failed attempt is a fall in place with damage and a pilot roll',
     STANDING_UP_PSR_SOURCE_REFS,
   ),
   [PSRTrigger.EnteringRubble]: integrated(

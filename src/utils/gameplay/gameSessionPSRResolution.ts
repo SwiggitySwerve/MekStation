@@ -2,23 +2,18 @@ import type {
   IComponentDamageState,
   IGameSession,
   IGameUnit,
+  IHexGrid,
   IPendingPSR,
   IPSRResolvedPayload,
   IPSRResolutionTarget,
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { resolvePilotConsciousnessCheck } from './damage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
-import { resolveFall } from './fallMechanics';
-import {
-  createPilotHitEvent,
-  createPSRResolvedEvent,
-  createUnitFellEvent,
-  createUnitStuckEvent,
-} from './gameEvents';
+import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
+import { canFall } from './movement/terrainPsrTriggers';
 import {
   isGyroDestroyed,
   type IPSRBatchResult,
@@ -27,8 +22,13 @@ import {
 } from './pilotingSkillRolls';
 import { projectPsrResolutionTarget } from './pilotingSkillRolls/eventTargets';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
+import { appendUnitFall } from './unitFall';
 
-const DEFAULT_FALL_LOCATION = 'center_torso';
+/**
+ * A fall caused by a destroyed gyro still lets the pilot roll to avoid a
+ * wound, at +6 (MegaMek 48fcb2f64 TWRulesPilot.java:66-69).
+ */
+const DESTROYED_GYRO_FALL_MODIFIER = 6;
 
 interface IPsrUnitResolutionContext {
   readonly turn: number;
@@ -39,6 +39,7 @@ interface IPsrUnitResolutionContext {
   readonly pendingPSRs: readonly IPendingPSR[];
   readonly componentDamage: IComponentDamageState;
   readonly d6Roller: D6Roller;
+  readonly grid?: IHexGrid;
 }
 
 type IPsrEventResolutionDetails = Omit<
@@ -52,9 +53,14 @@ interface IPsrFallReason {
   readonly reasonCode?: IPendingPSR['reasonCode'];
 }
 
+/**
+ * Roll every check the units still owe. `grid` is the live board; without it
+ * a fall reads the board the battle recorded.
+ */
 export function resolvePendingPSRs(
   session: IGameSession,
   diceRoller: DiceRoller,
+  grid?: IHexGrid,
 ): IGameSession {
   let currentSession = session;
   const { turn, phase } = currentSession.currentState;
@@ -67,6 +73,7 @@ export function resolvePendingPSRs(
       diceRoller,
       turn,
       phase,
+      grid,
     );
     if (!context) continue;
 
@@ -82,6 +89,7 @@ function createPsrUnitResolutionContext(
   diceRoller: DiceRoller,
   turn: number,
   phase: IGameSession['currentState']['phase'],
+  grid: IHexGrid | undefined,
 ): IPsrUnitResolutionContext | undefined {
   const unitState = session.currentState.units[unitId];
   if (unitState.destroyed || !unitState.pilotConscious) return undefined;
@@ -91,6 +99,10 @@ function createPsrUnitResolutionContext(
 
   const unit = session.units.find((entry) => entry.id === unitId);
   if (!unit) return undefined;
+  // Only a standing Mek rolls: a prone one has already fallen
+  // (MegaMek 48fcb2f64 TWGameManager.java:18360).
+  if (!canFall({ ...unitState, unitType: unitState.unitType ?? unit.unitType }))
+    return undefined;
 
   return {
     turn,
@@ -102,6 +114,7 @@ function createPsrUnitResolutionContext(
     componentDamage:
       unitState.componentDamage ?? createDefaultComponentDamage(),
     d6Roller: createD6Roller(diceRoller),
+    grid,
   };
 }
 
@@ -143,7 +156,12 @@ function resolveDestroyedGyroPsr(
 ): IGameSession {
   let currentSession = appendAutomaticGyroPsrResolutions(session, context);
 
-  currentSession = appendUnitFellAndPilotHit(currentSession, context, {
+  currentSession = appendUnitFall(currentSession, {
+    unitId: context.unitId,
+    pilotingTarget: context.unit.piloting + DESTROYED_GYRO_FALL_MODIFIER,
+    d6Roller: context.d6Roller,
+    grid: context.grid,
+    drop: context.pendingPSRs[0]?.fallDrop,
     reason: context.pendingPSRs[0]?.reason ?? 'gyro_destroyed',
     reasonCode: context.pendingPSRs[0]?.reasonCode,
   });
@@ -245,11 +263,16 @@ function appendBatchedPsrAftermath(
   }
 
   if (batchResult.unitFell) {
-    return appendUnitFellAndPilotHit(
-      session,
-      context,
-      fallReasonForFailedPsr(context, batchResult),
-    );
+    const failed = firstFailedPsr(batchResult);
+    return appendUnitFall(session, {
+      unitId: context.unitId,
+      pilotingTarget:
+        context.unit.piloting + (failed ? psrModifierTotal(failed) : 0),
+      d6Roller: context.d6Roller,
+      grid: context.grid,
+      drop: failed?.psr.fallDrop,
+      ...fallReasonForFailedPsr(context, batchResult),
+    });
   }
 
   return session;
@@ -299,87 +322,6 @@ function appendUnitStuckForPsrFailure(
         ? { canUnstickByJumping: true as const }
         : {}),
     }),
-  );
-}
-
-function appendUnitFellAndPilotHit(
-  session: IGameSession,
-  context: IPsrUnitResolutionContext,
-  reason: IPsrFallReason,
-): IGameSession {
-  const fallResult = resolveFall(
-    50,
-    context.unitState.facing,
-    0,
-    context.d6Roller,
-  );
-  const fellSequence = session.events.length;
-  let currentSession = appendEvent(
-    session,
-    createUnitFellEvent(
-      session.id,
-      fellSequence,
-      context.turn,
-      context.phase,
-      context.unitId,
-      fallResult.totalDamage,
-      fallResult.newFacing,
-      fallResult.pilotDamage,
-      DEFAULT_FALL_LOCATION,
-      reason.reason,
-      reason.reasonCode,
-    ),
-  );
-
-  currentSession = appendPilotHitForFall(currentSession, context);
-
-  return currentSession;
-}
-
-function appendPilotHitForFall(
-  session: IGameSession,
-  context: IPsrUnitResolutionContext,
-): IGameSession {
-  const currentUnitState = session.currentState.units[context.unitId];
-  const totalWounds = currentUnitState.pilotWounds + 1;
-  const consciousnessCheck = resolvePilotConsciousnessCheck(
-    totalWounds,
-    1,
-    currentUnitState.abilities ?? context.unit.abilities ?? [],
-    context.d6Roller,
-    currentUnitState.pilotToughness,
-    {
-      edgePointsRemaining: currentUnitState.edgePointsRemaining,
-      turn: context.turn,
-      unitId: context.unitId,
-    },
-  );
-  const consciousnessPassed =
-    currentUnitState.pilotConscious &&
-    (consciousnessCheck.conscious ?? true) &&
-    totalWounds < 6;
-  const sequence = session.events.length;
-
-  return appendEvent(
-    session,
-    createPilotHitEvent(
-      session.id,
-      sequence,
-      context.turn,
-      context.phase,
-      context.unitId,
-      1,
-      totalWounds,
-      'fall',
-      true,
-      consciousnessPassed,
-      {
-        edgeReroll: consciousnessCheck.edgeReroll,
-        edgeSuperseded: consciousnessCheck.edgeSuperseded,
-        edgeTrigger: consciousnessCheck.edgeTrigger,
-        edgePointsRemaining: consciousnessCheck.edgePointsRemaining,
-      },
-    ),
   );
 }
 

@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import {
   CombatLocation,
   GamePhase,
@@ -86,14 +88,14 @@ function cascadedArmFor(
   return undefined;
 }
 
-function appendWeaponAttackAmmoExplosionDamageCascade(
-  session: IGameSession,
+function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   location: string,
   damage: number,
   caseProtection: CASEProtectionLevel,
   d6Roller: D6Roller,
-): { readonly session: IGameSession; readonly unitDestroyed: boolean } {
+): { readonly session: Log; readonly unitDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
   if (!unit || damage <= 0) {
     return { session, unitDestroyed: false };
@@ -200,13 +202,13 @@ function appendWeaponAttackAmmoExplosionDamageCascade(
   };
 }
 
-function appendWeaponAttackAmmoExplosionPilotDamage(
-  session: IGameSession,
+function appendWeaponAttackAmmoExplosionPilotDamage<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   totalExplosionDamage: number,
   caseProtection: CASEProtectionLevel,
   d6Roller: D6Roller,
-): { readonly session: IGameSession; readonly pilotDestroyed: boolean } {
+): { readonly session: Log; readonly pilotDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
   if (!unit) {
     return { session, pilotDestroyed: false };
@@ -266,12 +268,14 @@ function appendWeaponAttackAmmoExplosionPilotDamage(
   };
 }
 
-export function appendCritInducedAmmoExplosionEvents(input: {
-  readonly session: IGameSession;
+export function appendCritInducedAmmoExplosionEvents<
+  Log extends ICombatLog,
+>(input: {
+  readonly session: Log;
   readonly criticalEvents: readonly CriticalHitEvent[];
   readonly targetId: string;
   readonly d6Roller: D6Roller;
-}): IGameSession {
+}): Log {
   let currentSession = input.session;
 
   for (const criticalEvent of input.criticalEvents) {

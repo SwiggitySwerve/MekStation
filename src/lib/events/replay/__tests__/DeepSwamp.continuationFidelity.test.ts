@@ -169,6 +169,24 @@ function mapAtlasSecondLaser(
   Reflect.set(slots[11], 'weaponId', 'atlas-as7-d-medium-laser-4');
 }
 
+// New launches record each unit's catalog mass, which sets the damage of its
+// falls. Like the producer stamp, it is checked and then removed from the new
+// opening event; the old writer's expected states gain it here.
+const launchTonnage: Record<string, number> = {
+  'player-0': 100,
+  'opponent-1': 75,
+};
+
+function mapLaunchTonnage(state: IGameState): void {
+  expect(Object.keys(state.units).sort()).toEqual(
+    Object.keys(launchTonnage).sort(),
+  );
+  for (const [unitId, unit] of Object.entries(state.units)) {
+    expect(unit).not.toHaveProperty('tonnage');
+    Reflect.set(unit, 'tonnage', launchTonnage[unitId]);
+  }
+}
+
 function journalPendingCount(eventCount: number): number {
   const pending: { unitId: string; reason: string }[] = [];
   for (const event of old.session.events.slice(0, eventCount)) {
@@ -405,6 +423,7 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     expect(session.getSession().events).toHaveLength(expected.eventsAfter);
     const mapped = mapPendingDeepSwamp(oldStates[command].state);
     mapAtlasSecondLaser(mapped.state.units['player-0']);
+    mapLaunchTonnage(mapped.state);
     expect(mapped.state).not.toHaveProperty('rangedRules');
     Reflect.set(
       mapped.state,
@@ -503,13 +522,18 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     })
     .join(',')}]`;
   expect(changedEvents).toBe(4);
-  // Only the producer stamp and its verified rule selection are new.
+  // Only the producer stamp, its verified rule selection and the units' mass
+  // are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
   const opening = stripped[0].payload as IGameCreatedPayload;
   expect(opening.replayFidelityVersion).toBe(3);
   expect(opening.config.houseRules).toStrictEqual(expectedRules);
   Reflect.deleteProperty(opening, 'replayFidelityVersion');
   Reflect.deleteProperty(opening.config, 'houseRules');
+  for (const unit of opening.units) {
+    expect(unit.tonnage).toBe(launchTonnage[unit.id]);
+    Reflect.deleteProperty(unit, 'tonnage');
+  }
   expect(JSON.stringify(stripped)).toBe(expectedBytes);
   expect(session.getState().status).toBe(GameStatus.Completed);
 });

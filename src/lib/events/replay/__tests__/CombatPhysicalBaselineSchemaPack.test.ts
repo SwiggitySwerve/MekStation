@@ -307,12 +307,13 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
       );
       for (const eventType of INVENTORY_PHYSICAL_DISCRIMINANTS) {
         expect(ids[eventType]).toEqual([
-          eventType === GameEventType.PSRTriggered ||
-          eventType === GameEventType.PSRResolved
-            ? `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1`
-            : (REVISED_TYPES as readonly string[]).includes(eventType)
-              ? `combat.${eventType}.v1.swamp-unstuck-1`
-              : `combat.${eventType}.v1`,
+          eventType === GameEventType.PSRTriggered
+            ? `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1.fall-drop-1`
+            : eventType === GameEventType.PSRResolved
+              ? `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1`
+              : (REVISED_TYPES as readonly string[]).includes(eventType)
+                ? `combat.${eventType}.v1.swamp-unstuck-1`
+                : `combat.${eventType}.v1`,
         ]);
       }
     });

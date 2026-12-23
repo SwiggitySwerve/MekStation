@@ -4,52 +4,42 @@ import {
   GameEventType,
   type GamePhase,
   type IComponentDamageState,
+  type IEnvironmentalConditions,
   type IGameEvent,
   type IGameState,
+  type IHexGrid,
   type IUnitGameState,
   PSRTrigger,
 } from '@/types/gameplay';
-import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import {
   buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
-import { resolvePilotConsciousnessCheck } from '@/utils/gameplay/damage';
-import { applyFallPosture } from '@/utils/gameplay/movement/fallPosture';
 import { failedBogDownGrantsJumpUnstick } from '@/utils/gameplay/movement/stuckState';
+import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 
 import { SeededRandom } from '../../core/SeededRandom';
 import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,
-  LETHAL_PILOT_WOUNDS,
 } from '../SimulationRunnerConstants';
 import {
   applyMASCFailureCriticalDamage,
   applySuperchargerFailureCriticalDamage,
 } from './movementEnhancementFailureDamage';
-import {
-  emitPsrFallEvents,
-  emitPsrResolvedEvents,
-} from './postCombatPsrEvents';
+import { emitPsrResolvedEvents } from './postCombatPsrEvents';
 import {
   type IRunnerPSRBatchResult,
   type IRunnerPSRResult,
   resolveRunnerPSRs,
 } from './psrEdgeRerolls';
-import {
-  appendUnitDestroyedEvent,
-  createD6Roller,
-  createGameEvent,
-} from './utils';
+import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
+import { createD6Roller, createGameEvent } from './utils';
 
 type CriticalSlotManifestsByUnit = Map<string, CriticalSlotManifest>;
 
-interface IPsrPhaseRuntime {
-  readonly events: IGameEvent[];
-  readonly gameId: string;
+interface IPsrPhaseRuntime extends IRunnerFallContext {
   readonly d6Roller: D6Roller;
-  readonly manifestsByUnit?: CriticalSlotManifestsByUnit;
 }
 
 function getOrSeedCriticalSlotManifest(
@@ -184,63 +174,21 @@ function applyPsrFallResult(options: {
     phase: state.phase,
   });
 
-  const newPilotWounds = currentUnit.pilotWounds + 1;
-  const consciousnessCheck = resolvePilotConsciousnessCheck(
-    newPilotWounds,
-    1,
-    currentUnit.abilities ?? [],
-    runtime.d6Roller,
-    currentUnit.pilotToughness,
+  return applyRunnerUnitFall(
+    { ...state, units: { ...state.units, [unitId]: currentUnit } },
+    runtime,
     {
-      edgePointsRemaining: currentUnit.edgePointsRemaining,
-      turn: state.turn,
       unitId,
+      pilotingTarget: (failedPsr?.modifiers ?? []).reduce(
+        (target, modifier) => target + modifier.value,
+        currentUnit.piloting ?? DEFAULT_PILOTING,
+      ),
+      d6Roller: runtime.d6Roller,
+      drop: failedPsr?.psr.fallDrop,
+      reason: failedPsr?.psr.reason,
+      reasonCode: failedPsr?.psr.reasonCode,
     },
   );
-  const pilotConscious =
-    newPilotWounds < LETHAL_PILOT_WOUNDS &&
-    currentUnit.pilotConscious &&
-    (consciousnessCheck.conscious ?? true);
-
-  const nextState = {
-    ...state,
-    units: {
-      ...state.units,
-      [unitId]: {
-        ...applyFallPosture(currentUnit),
-        pilotWounds: newPilotWounds,
-        pilotConscious,
-        edgePointsRemaining:
-          consciousnessCheck.edgePointsRemaining ??
-          currentUnit.edgePointsRemaining,
-        destroyed: !pilotConscious ? true : currentUnit.destroyed,
-        pendingPSRs: [],
-      },
-    },
-  };
-
-  emitPsrFallEvents({
-    state: nextState,
-    runtime,
-    unitId,
-    failedPsr,
-    pilotConscious,
-    newPilotWounds,
-    consciousnessCheck,
-  });
-
-  if (!pilotConscious && !currentUnit.destroyed) {
-    appendUnitDestroyedEvent({
-      events: runtime.events,
-      gameId: runtime.gameId,
-      turn: nextState.turn,
-      phase: nextState.phase,
-      unitId,
-      cause: 'pilot_death',
-    });
-  }
-
-  return clearAttackLinks(nextState, unitId);
 }
 
 function applyPsrPassResult(
@@ -282,19 +230,22 @@ export function runPSRPhase(options: {
   gameId: string;
   random: SeededRandom;
   manifestsByUnit?: CriticalSlotManifestsByUnit;
+  grid?: IHexGrid;
+  environmentalConditions?: IEnvironmentalConditions;
+  optionalRules?: readonly string[];
 }): IGameState {
-  const { events, gameId, manifestsByUnit, random, state } = options;
+  const { random, state, ...context } = options;
   let currentState = state;
   const runtime: IPsrPhaseRuntime = {
-    events,
-    gameId,
+    ...context,
     d6Roller: createD6Roller(random),
-    manifestsByUnit,
   };
 
   for (const unitId of Object.keys(currentState.units)) {
     const unit = currentState.units[unitId];
-    if (unit.destroyed) {
+    // Only a standing Mek rolls: a prone one has already fallen
+    // (MegaMek 48fcb2f64 TWGameManager.java:18360).
+    if (unit.destroyed || !canFall(unit)) {
       continue;
     }
 

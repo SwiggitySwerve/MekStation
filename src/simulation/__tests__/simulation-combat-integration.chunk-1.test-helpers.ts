@@ -355,10 +355,13 @@ describe('PSR Resolution', () => {
       for (const evt of allFallEvents) {
         const payload = evt.payload as {
           unitId: string;
+          fallDamage: number;
           pilotDamage: number;
         };
         expect(payload.unitId).toBeDefined();
-        expect(payload.pilotDamage).toBe(1);
+        expect(payload.fallDamage).toBeGreaterThan(0);
+        // The pilot's second roll decides the wound.
+        expect([0, 1]).toContain(payload.pilotDamage);
       }
     });
 

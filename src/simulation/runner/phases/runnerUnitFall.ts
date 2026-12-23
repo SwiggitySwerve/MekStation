@@ -1,0 +1,89 @@
+import type {
+  IEnvironmentalConditions,
+  IGameEvent,
+  IGameState,
+  IHexGrid,
+} from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
+import { applyEvent } from '@/utils/gameplay/gameState';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
+
+/** What the runner keeps beside its state and a fall needs to read. */
+export interface IRunnerFallContext {
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+  readonly grid?: IHexGrid;
+  readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly optionalRules?: readonly string[];
+  readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
+}
+
+/**
+ * Drop a unit in the simulation runner. The shared fall owner writes the
+ * events; the runner logs them and applies them to its own state.
+ */
+export function applyRunnerUnitFall(
+  state: IGameState,
+  context: IRunnerFallContext,
+  fall: Omit<IUnitFall, 'grid'>,
+): IGameState {
+  const { unitId } = fall;
+  const { events, manifestsByUnit } = context;
+  const unit = state.units[unitId];
+  if (!unit) return state;
+
+  const manifest = manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest;
+  const before: IGameState = manifest
+    ? {
+        ...state,
+        units: {
+          ...state.units,
+          [unitId]: { ...unit, criticalSlotManifest: manifest },
+        },
+      }
+    : { ...state };
+  const fallEvents = unitFallEvents(runnerCombatLog(before, context), {
+    ...fall,
+    grid: context.grid,
+  });
+  events.push(...fallEvents);
+  const after = fallEvents.reduce(applyEvent, before);
+
+  const nextManifest = after.units[unitId].criticalSlotManifest;
+  if (nextManifest) manifestsByUnit?.set(unitId, nextManifest);
+  if (unit.criticalSlotManifest || !manifest) return after;
+  // The side table owns this unit's slots; keep the copy out of its state.
+  const { criticalSlotManifest: _slots, ...landed } = after.units[unitId];
+  return { ...after, units: { ...after.units, [unitId]: landed } };
+}
+
+/**
+ * The runner's log and state in the shape the shared fall owner appends to.
+ * The runner keeps the two in step itself, so the state is stamped as the
+ * outcome of this copy of the log. The copy is dropped with the fall.
+ */
+function runnerCombatLog(
+  state: IGameState,
+  context: IRunnerFallContext,
+): ICombatLog {
+  const events = [...context.events];
+  const currentState = { ...state };
+  stampFoldRevision(currentState, events);
+  return {
+    id: context.gameId,
+    config: {
+      mapRadius: context.grid?.config.radius ?? 0,
+      turnLimit: 0,
+      victoryConditions: [],
+      optionalRules: context.optionalRules ?? [],
+      ...(context.environmentalConditions
+        ? { environmentalConditions: context.environmentalConditions }
+        : {}),
+    },
+    events,
+    currentState,
+  };
+}

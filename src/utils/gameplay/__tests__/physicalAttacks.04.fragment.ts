@@ -8,7 +8,6 @@ import {
   calculateMaceDamage,
   calculateRetractableBladeDamage,
   calculateWreckingBallDamage,
-  resolveDfaMissFallPilotDamageAvoidance,
 } from './physicalAttacks.test-helpers';
 
 describe('physicalAttacks', () => {
@@ -105,58 +104,6 @@ describe('physicalAttacks', () => {
         ),
       ).toBe(13);
     });
-  });
-
-  describe('resolveDfaMissFallPilotDamageAvoidance', () => {
-    it('applies the source-backed fall-height modifier and wounds on failure', () => {
-      const rolls = [2, 3];
-      const result = resolveDfaMissFallPilotDamageAvoidance(
-        5,
-        2,
-        () => rolls.shift() ?? 1,
-      );
-
-      expect(result).toMatchObject({
-        targetNumber: 6,
-        roll: 5,
-        dice: [2, 3],
-        passed: false,
-        pilotDamage: 1,
-      });
-    });
-
-    it('avoids missed-DFA fall pilot damage on a successful roll', () => {
-      const rolls = [3, 3];
-      const result = resolveDfaMissFallPilotDamageAvoidance(
-        5,
-        2,
-        () => rolls.shift() ?? 1,
-      );
-
-      expect(result).toMatchObject({
-        targetNumber: 6,
-        roll: 6,
-        dice: [3, 3],
-        passed: true,
-        pilotDamage: 0,
-      });
-    });
-
-    it.each(['dermal_armor', 'tsm_implant'] as const)(
-      'honors source-backed Manei Domini fall-pilot-damage immunity for %s',
-      (abilityId) => {
-        const result = resolveDfaMissFallPilotDamageAvoidance(5, 2, () => 1, [
-          abilityId,
-        ]);
-
-        expect(result).toMatchObject({
-          targetNumber: 6,
-          dice: [],
-          passed: true,
-          pilotDamage: 0,
-        });
-      },
-    );
   });
 
   describe('calculateHatchetDamage', () => {

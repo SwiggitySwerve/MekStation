@@ -2,11 +2,11 @@ import { Facing } from '@/types/gameplay';
 
 import {
   calculateFallDamage,
+  fallDamageParts,
   splitIntoClusters,
-  determineFallDirection,
   getNewFacingFromFall,
-  applyFallDamage,
   resolveFall,
+  resolveFallPilotDamageAvoidance,
   FallDirection,
 } from '../fallMechanics';
 
@@ -18,32 +18,32 @@ function makeDiceSequence(values: number[]) {
 describe('Fall Mechanics', () => {
   describe('calculateFallDamage', () => {
     it('should calculate 80-ton mech fall from standing (height 0)', () => {
-      // ceil(80/10) * (0+1) = 8 * 1 = 8
+      // round(80/10) * (0+1) = 8 * 1 = 8
       expect(calculateFallDamage(80, 0)).toBe(8);
     });
 
     it('should calculate 60-ton mech fall from elevation 2', () => {
-      // ceil(60/10) * (2+1) = 6 * 3 = 18
+      // round(60/10) * (2+1) = 6 * 3 = 18
       expect(calculateFallDamage(60, 2)).toBe(18);
     });
 
     it('should calculate 20-ton mech fall from standing', () => {
-      // ceil(20/10) * (0+1) = 2 * 1 = 2
+      // round(20/10) * (0+1) = 2 * 1 = 2
       expect(calculateFallDamage(20, 0)).toBe(2);
     });
 
     it('should calculate 100-ton mech fall from elevation 3', () => {
-      // ceil(100/10) * (3+1) = 10 * 4 = 40
+      // round(100/10) * (3+1) = 10 * 4 = 40
       expect(calculateFallDamage(100, 3)).toBe(40);
     });
 
-    it('should handle odd tonnage with ceiling', () => {
-      // ceil(75/10) * (0+1) = 8 * 1 = 8
+    it('should handle 75 tons, which rounds up', () => {
+      // round(75/10) * (0+1) = 8 * 1 = 8
       expect(calculateFallDamage(75, 0)).toBe(8);
     });
 
     it('should handle 25-ton mech', () => {
-      // ceil(25/10) * (0+1) = 3 * 1 = 3
+      // round(25/10) * (0+1) = 3 * 1 = 3
       expect(calculateFallDamage(25, 0)).toBe(3);
     });
 
@@ -87,7 +87,7 @@ describe('Fall Mechanics', () => {
     });
   });
 
-  describe('determineFallDirection', () => {
+  describe('fall direction', () => {
     const directionTests: Array<{ roll: number; expected: FallDirection }> = [
       { roll: 1, expected: 'front' },
       { roll: 2, expected: 'right' },
@@ -101,9 +101,9 @@ describe('Fall Mechanics', () => {
       'should return $expected for D6 roll of $roll',
       ({ roll, expected }) => {
         const roller = makeDiceSequence([roll]);
-        const result = determineFallDirection(roller);
-        expect(result.direction).toBe(expected);
-        expect(result.roll).toBe(roll);
+        expect(resolveFall(50, Facing.North, roller).fallDirection).toBe(
+          expected,
+        );
       },
     );
   });
@@ -120,8 +120,7 @@ describe('Fall Mechanics', () => {
     ])('a roll of %i turns a north-facing unit to %i', (roll, facing) => {
       expect(getNewFacingFromFall(Facing.North, roll)).toBe(facing);
       expect(
-        resolveFall(20, Facing.North, 0, makeDiceSequence([roll, 3, 4]))
-          .newFacing,
+        resolveFall(20, Facing.North, makeDiceSequence([roll, 3, 4])).newFacing,
       ).toBe(facing);
     });
 
@@ -130,76 +129,177 @@ describe('Fall Mechanics', () => {
     });
   });
 
-  describe('applyFallDamage', () => {
-    it('should return correct number of clusters', () => {
-      // 80-ton from standing = 8 damage = 2 clusters
-      const roller = makeDiceSequence([3, 3, 4, 4]); // dice for hit locations
-      const clusters = applyFallDamage(80, 0, 'front', roller);
-      expect(clusters).toHaveLength(2);
-      expect(clusters[0].damage).toBe(5);
-      expect(clusters[1].damage).toBe(3);
-    });
-
-    it('should apply each cluster to a hit location', () => {
-      const roller = makeDiceSequence([3, 4, 5, 2, 1, 6]);
-      const clusters = applyFallDamage(60, 2, 'front', roller);
-      // 18 damage = 4 clusters
-      expect(clusters).toHaveLength(4);
-      for (const cluster of clusters) {
-        expect(cluster.location).toBeTruthy();
-        expect(cluster.damage).toBeGreaterThan(0);
-        expect(cluster.damage).toBeLessThanOrEqual(5);
-      }
-    });
-
-    it('should use correct hit table for fall direction', () => {
-      // Different directions use different hit tables, so different locations
-      const rollerFront = makeDiceSequence([6, 6]); // roll 12 on front = head
-      const rollerRear = makeDiceSequence([6, 6]); // roll 12 on rear = head
-
-      const frontClusters = applyFallDamage(20, 0, 'front', rollerFront);
-      const rearClusters = applyFallDamage(20, 0, 'rear', rollerRear);
-
-      // Both roll 12, which is head on all tables
-      expect(frontClusters[0].location).toBe('head');
-      expect(rearClusters[0].location).toBe('head');
+  // MegaMek TWRulesPSR.java:288-297 and TWGameManager.java:24927, 25007-25008.
+  describe('fallDamageParts', () => {
+    it.each([
+      ['rounds 23 tons down', 23, {}, 1, 2, 0],
+      [
+        'halves a fall in the water the unit stands in',
+        50,
+        { waterDepth: 1 },
+        1,
+        0,
+        2,
+      ],
+      [
+        'halves the bank drop into water as deep',
+        60,
+        { height: 2, waterDepth: 2 },
+        1,
+        0,
+        9,
+      ],
+      [
+        'splits a drop higher than the water is deep',
+        60,
+        { height: 3, waterDepth: 1 },
+        1,
+        9,
+        6,
+      ],
+      ['doubles under two gravities', 50, {}, 2, 10, 0],
+      ['halves and rounds under half gravity', 50, {}, 0.5, 3, 0],
+      ['does nothing without gravity', 50, {}, 0, 0, 0],
+    ])('%s', (_label, tonnage, drop, gravity, surface, bottom) => {
+      expect(fallDamageParts(tonnage, drop, gravity)).toEqual({
+        surface,
+        bottom,
+      });
     });
   });
 
   describe('resolveFall', () => {
-    it('should resolve complete fall for 80-ton mech', () => {
-      // D6 for direction: 1=front, then hit location dice
-      const roller = makeDiceSequence([1, 3, 4, 5, 2]);
-      const result = resolveFall(80, Facing.North, 0, roller);
-
-      expect(result.totalDamage).toBe(8);
-      expect(result.clusters).toHaveLength(2);
-      expect(result.fallDirection).toBe('front');
-      expect(result.newFacing).toBe(Facing.North); // front fall, no change
-      expect(result.pilotDamage).toBe(1);
+    it('lands an 80-ton unit in a 5-point and a 3-point group', () => {
+      const result = resolveFall(
+        80,
+        Facing.North,
+        makeDiceSequence([1, 3, 4, 5, 6]),
+      );
+      expect(result).toEqual({
+        totalDamage: 8,
+        clusters: [
+          { damage: 5, location: 'center_torso', throughArmor: false },
+          { damage: 3, location: 'left_arm', throughArmor: false },
+        ],
+        fallDirection: 'front',
+        newFacing: Facing.North,
+      });
     });
 
-    it('should resolve fall with elevation', () => {
-      const roller = makeDiceSequence([4, 3, 3, 4, 4, 5, 5, 3, 3]);
-      const result = resolveFall(60, Facing.North, 2, roller);
-
-      expect(result.totalDamage).toBe(18);
-      expect(result.clusters).toHaveLength(4); // [5, 5, 5, 3]
-      expect(result.fallDirection).toBe('rear'); // roll 4 = rear
-      expect(result.newFacing).toBe(Facing.South); // rear fall from North
-      expect(result.pilotDamage).toBe(1);
+    it('adds a level of damage for each level fallen', () => {
+      const result = resolveFall(
+        60,
+        Facing.North,
+        makeDiceSequence([4, 3, 3, 4, 4, 5, 5, 3, 3]),
+        { height: 2 },
+      );
+      expect(result.clusters.map((cluster) => cluster.damage)).toEqual([
+        5, 5, 5, 3,
+      ]);
+      expect(result.fallDirection).toBe('rear');
+      expect(result.newFacing).toBe(Facing.South);
     });
 
-    it('should always deal 1 pilot damage', () => {
-      const roller = makeDiceSequence([1, 3, 3]);
-      const result = resolveFall(20, Facing.South, 0, roller);
-      expect(result.pilotDamage).toBe(1);
+    it('groups the damage from the water surface and from the bottom apart', () => {
+      const result = resolveFall(
+        60,
+        Facing.North,
+        makeDiceSequence([1, 3, 4]),
+        { height: 3, waterDepth: 1 },
+      );
+      expect(result.totalDamage).toBe(15);
+      expect(result.clusters.map((cluster) => cluster.damage)).toEqual([
+        5, 4, 5, 1,
+      ]);
     });
 
-    it('should work with default height of 0', () => {
-      const roller = makeDiceSequence([2, 3, 4]);
-      const result = resolveFall(50, Facing.North, 0, roller);
-      expect(result.totalDamage).toBe(5); // ceil(50/10) * 1 = 5
+    it.each([
+      [1, 'center_torso'],
+      [2, 'right_torso'],
+      [4, 'center_torso_rear'],
+      [6, 'left_torso'],
+    ])('uses the table of the side it lands on for a %i', (roll, location) => {
+      const result = resolveFall(
+        20,
+        Facing.North,
+        makeDiceSequence([roll, 3, 4]),
+      );
+      expect(result.clusters[0].location).toBe(location);
+    });
+
+    it('marks a location roll of 2 as a possible through-armor critical', () => {
+      const result = resolveFall(20, Facing.North, makeDiceSequence([1, 1, 1]));
+      expect(result.clusters).toEqual([
+        { damage: 2, location: 'center_torso', throughArmor: true },
+      ]);
+    });
+
+    it('rolls no side when the side is fixed', () => {
+      const result = resolveFall(20, Facing.North, makeDiceSequence([6, 6]), {
+        fallRoll: 4,
+      });
+      expect(result.newFacing).toBe(Facing.South);
+      expect(result.clusters[0].location).toBe('head');
+    });
+  });
+
+  describe('resolveFallPilotDamageAvoidance', () => {
+    it('applies the source-backed fall-height modifier and wounds on failure', () => {
+      const rolls = [2, 3];
+      const result = resolveFallPilotDamageAvoidance(
+        5,
+        2,
+        () => rolls.shift() ?? 1,
+      );
+
+      expect(result).toMatchObject({
+        targetNumber: 6,
+        roll: 5,
+        dice: [2, 3],
+        passed: false,
+        pilotDamage: 1,
+      });
+    });
+
+    it('avoids fall pilot damage on a successful roll', () => {
+      const rolls = [3, 3];
+      const result = resolveFallPilotDamageAvoidance(
+        5,
+        2,
+        () => rolls.shift() ?? 1,
+      );
+
+      expect(result).toMatchObject({
+        targetNumber: 6,
+        roll: 6,
+        dice: [3, 3],
+        passed: true,
+        pilotDamage: 0,
+      });
+    });
+
+    it.each(['dermal_armor', 'tsm_implant'] as const)(
+      'honors source-backed Manei Domini fall-pilot-damage immunity for %s',
+      (abilityId) => {
+        const result = resolveFallPilotDamageAvoidance(5, 2, () => 1, [
+          abilityId,
+        ]);
+
+        expect(result).toMatchObject({
+          targetNumber: 6,
+          dice: [],
+          passed: true,
+          pilotDamage: 0,
+        });
+      },
+    );
+
+    it('hurts an unconscious pilot without a roll', () => {
+      const roller = jest.fn(() => 6);
+      expect(
+        resolveFallPilotDamageAvoidance(5, 0, roller, [], false),
+      ).toMatchObject({ passed: false, pilotDamage: 1 });
+      expect(roller).not.toHaveBeenCalled();
     });
   });
 
@@ -208,8 +308,8 @@ describe('Fall Mechanics', () => {
       const roller1 = makeDiceSequence([3, 4, 5, 2, 1]);
       const roller2 = makeDiceSequence([3, 4, 5, 2, 1]);
 
-      const result1 = resolveFall(80, Facing.North, 1, roller1);
-      const result2 = resolveFall(80, Facing.North, 1, roller2);
+      const result1 = resolveFall(80, Facing.North, roller1, { height: 1 });
+      const result2 = resolveFall(80, Facing.North, roller2, { height: 1 });
 
       expect(result1.totalDamage).toBe(result2.totalDamage);
       expect(result1.fallDirection).toBe(result2.fallDirection);

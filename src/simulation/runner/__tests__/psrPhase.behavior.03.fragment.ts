@@ -84,7 +84,8 @@ describe('runPSRPhase behavior', () => {
       wounds: 1,
       totalWounds: 6,
       source: 'fall',
-      consciousnessCheckRequired: true,
+      // The sixth wound kills outright, so there is no consciousness roll.
+      consciousnessCheckRequired: false,
       consciousnessCheckPassed: false,
     });
     expect(destroyed?.payload).toMatchObject({

@@ -31,7 +31,7 @@ import {
   declarePhysicalAttack,
   resolveAllPhysicalAttacks,
 } from '../gameSessionPhysical';
-import { appendDfaMissFallDamage } from '../gameSessionPhysicalDfaMiss';
+import { appendDfaMissFallDamage } from '../gameSessionPhysicalFalls';
 import { createDiceRoll } from '../hitLocation';
 import { chooseFirstMover } from '../turnSequence';
 
@@ -270,21 +270,20 @@ describe('version-4 physical critical determinations', () => {
 
   it('applies DFA-miss fall criticals to the attacker with the injected dice', () => {
     const s = physicalWindow('p', {}, Move.Jump);
-    // Locations (1,1) rear CT, (2,3) right leg, (4,5) left leg; right-leg
-    // trigger 5+4 = one critical on slot pair (1,1); left-leg trigger 1+1
-    // fails; pilot-damage avoidance 6+6.
-    const d6 = script([1, 1, 2, 3, 4, 5, 5, 4, 1, 1, 1, 1, 6, 6]);
+    // Locations (1,1) rear CT, (2,3) right leg, (4,5) left leg; the rear
+    // location roll of 2 checks for a through-armor critical, 1+1 fails;
+    // right-leg trigger 5+4 = one critical on slot pair (1,1); left-leg
+    // trigger 1+1 fails; pilot-damage avoidance 6+6.
+    const d6 = script([1, 1, 2, 3, 4, 5, 1, 1, 5, 4, 1, 1, 1, 1, 6, 6]);
     const after = appendDfaMissFallDamage(s, {
-      turn: s.currentState.turn,
       attackerId: 'p',
       attackerTonnage: 50,
       attackerPilotingSkill: 5,
-      attackerFacing: Facing.North,
       d6Roller: d6,
     });
     const added = after.events.slice(s.events.length);
 
-    expect(d6).toHaveBeenCalledTimes(14);
+    expect(d6).toHaveBeenCalledTimes(16);
     expect(
       resolvedCriticals(added).map((critical) => [
         critical.unitId,

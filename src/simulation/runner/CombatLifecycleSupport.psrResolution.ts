@@ -28,12 +28,12 @@ export const PSR_RESOLUTION_COMBAT_SUPPORT = {
   ),
   'failed-psr-fall': integrated(
     'failed-psr-fall',
-    'runPSRPhase marks the unit prone and emits UnitFell when resolveAllPSRs reports unitFell',
+    'runPSRPhase drops the unit through the shared fall owner when resolveAllPSRs reports unitFell: UnitFell, the damage groups and their criticals',
     PSR_FALL_SOURCE_REFS,
   ),
   'fall-pilot-wound': integrated(
     'fall-pilot-wound',
-    'runPSRPhase adds one pilot wound on failed PSR fall',
+    'a failed PSR fall wounds the pilot once unless their second piloting roll passes',
     PSR_FALL_SOURCE_REFS,
   ),
   'fall-pilot-death': integrated(

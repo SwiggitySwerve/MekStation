@@ -116,6 +116,11 @@ const isQueuedPsr = (event: IGameEvent): boolean =>
   (event.payload as { reasonCode?: string }).reasonCode !==
     PSRTrigger.SwampUnstuck;
 
+const raisedByEngineHit = (event: IGameEvent): boolean =>
+  event.type === GameEventType.PSRTriggered &&
+  (event.payload as { reasonCode?: string }).reasonCode ===
+    PSRTrigger.EngineHit;
+
 describe('GameEngine.runToCompletion End-phase PSR drain', () => {
   // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
   it('resolves queued checks before the last alternating round ends', () => {
@@ -176,22 +181,16 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
     let queued = 0;
     // Retain both original runs. The small board also puts the one-hex
     // attacks in reach and produces an actual engine-hit check.
+    const engineHit = Array.from({ length: 60 }, (_, index) => index + 1).find(
+      (seed) => play(seed, 1).events.some(raisedByEngineHit),
+    );
+    if (engineHit === undefined) throw new Error('No seed hits an engine');
     for (const [seed, mapRadius] of [
       [42, 7],
       [12345, 7],
-      [42, 1],
+      [engineHit, 1],
     ] as const) {
       const session = play(seed, mapRadius);
-      if (mapRadius === 1) {
-        expect(session.events).toContainEqual(
-          expect.objectContaining({
-            type: GameEventType.PSRTriggered,
-            payload: expect.objectContaining({
-              reasonCode: PSRTrigger.EngineHit,
-            }),
-          }),
-        );
-      }
       const byTurn = new Map<number, { triggered: number; resolved: number }>();
       for (const event of session.events.filter(isQueuedPsr)) {
         const entry = byTurn.get(event.turn) ?? { triggered: 0, resolved: 0 };

@@ -45,6 +45,7 @@ import {
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   createCriticalHitResolvedEvent,
@@ -92,6 +93,7 @@ function makeConfig(seed?: number): IGameConfig {
 }
 
 function makeUnits(piloting = 6): readonly IGameUnit[] {
+  const { armorByLocation, structureByLocation } = turnUnit('p');
   return [
     {
       id: 'unit-player',
@@ -101,6 +103,9 @@ function makeUnits(piloting = 6): readonly IGameUnit[] {
       pilotRef: 'pilot-player',
       gunnery: 4,
       piloting,
+      tonnage: 50,
+      armorByLocation,
+      structureByLocation,
     },
     {
       id: 'unit-opponent',
@@ -226,7 +231,7 @@ function countingDiceRoller(
 }
 
 describe('G8: human failed stand-up records explicit zero hexesMoved and accurate TMM', () => {
-  it('failed Careful Stand (walkMP 5) records hexesMoved: 0, mpUsed: 5, heat: 1, exact roll, no terrain PSR, TMM +0, and replays identically', () => {
+  it('failed Careful Stand (walkMP 5) records hexesMoved: 0, mpUsed: 5, heat: 1, no terrain PSR, TMM +0, and replays identically', () => {
     const session = createProneMovementSession({ piloting: 6 });
     const unitBefore = session.currentState.units['unit-player'];
     const origin = unitBefore.position;
@@ -253,13 +258,15 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       diceRoller: dice.roller,
     });
 
-    expect(dice.count()).toBe(1);
     const emitted = after.events.slice(beforeCount);
     expect(emitted.map((event) => event.type)).toEqual([
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.MovementDeclared,
       GameEventType.MovementLocked,
+      GameEventType.UnitFell,
+      GameEventType.DamageApplied,
+      GameEventType.PilotHit,
     ]);
     expect(emitted[0].payload as IPSRTriggeredPayload).toMatchObject({
       unitId: 'unit-player',
@@ -338,13 +345,15 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       path: [origin, north],
       diceRoller: walkDice.roller,
     });
-    expect(walkDice.count()).toBe(1);
     const walkEmitted = afterWalk.events.slice(baseSession.events.length);
     expect(walkEmitted.map((e) => e.type)).toEqual([
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.MovementDeclared,
       GameEventType.MovementLocked,
+      GameEventType.UnitFell,
+      GameEventType.DamageApplied,
+      GameEventType.PilotHit,
     ]);
     expect(walkEmitted[2].payload as IMovementDeclaredPayload).toMatchObject({
       from: origin,
@@ -376,7 +385,6 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       path: [origin, north],
       diceRoller: runDice.roller,
     });
-    expect(runDice.count()).toBe(1);
     const runDeclared = afterRun.events
       .slice(baseSession.events.length)
       .find((e) => e.type === GameEventType.MovementDeclared)
@@ -533,13 +541,9 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       movementHeatProfile: 'mek',
     };
 
-    const consumedDice: number[] = [];
     const session = InteractiveSession.fromHydratedSession(initial, {
       random: new SeededRandom(77),
-      d6Roller: () => {
-        consumedDice.push(1);
-        return 1;
-      },
+      d6Roller: () => 1,
       playerUnits: [adaptedPlayer],
       opponentUnits: [adaptedOpponent],
       suppressOutcomePublication: true,
@@ -555,8 +559,12 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       'careful',
     );
 
-    expect(consumedDice).toEqual([1, 1]);
     const live = session.getSession();
+    expect(
+      live.events
+        .slice(beforeCount)
+        .filter((event) => event.type === GameEventType.UnitFell),
+    ).toHaveLength(1);
     const declared = live.events
       .slice(beforeCount)
       .find((event) => event.type === GameEventType.MovementDeclared)

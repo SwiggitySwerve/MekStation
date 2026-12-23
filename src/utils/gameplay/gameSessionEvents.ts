@@ -1,5 +1,6 @@
 import type { ILocalRandomStamp } from '@/lib/events/replay/LocalRandomStamp';
 import type { IGameEvent, IGameSession, IGameState } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { logger } from '@/utils/logger';
@@ -59,7 +60,7 @@ export class GameStateRevisionError extends Error {
  * `currentState` was replaced outside the owner, or that was rebuilt from
  * JSON or transport, is not.
  */
-export function isOwnedGameSession(session: IGameSession): boolean {
+export function isOwnedGameSession(session: ICombatLog): boolean {
   const revision = readFoldRevision(session.currentState);
   return (
     revision !== undefined && foldRevisionMatches(revision, session.events)
@@ -76,7 +77,7 @@ const UNOWNED_APPEND_HOOK = '__MEKSTATION_UNOWNED_APPEND__';
 
 let warnedUnownedAppend = false;
 
-function reportUnownedAppend(session: IGameSession): void {
+function reportUnownedAppend(session: ICombatLog): void {
   const hook = (globalThis as Record<string, unknown>)[UNOWNED_APPEND_HOOK];
   if (typeof hook === 'function') {
     hook(
@@ -112,6 +113,10 @@ function reportUnownedAppend(session: IGameSession): void {
  * @spec openspec/specs/multiplayer-sync/spec.md
  * @spec openspec/specs/game-session-management/spec.md
  */
+export function appendEvent<Log extends ICombatLog>(
+  session: Log,
+  event: IGameEvent,
+): Log;
 export function appendEvent(
   session: IGameSession,
   event: IGameEvent,

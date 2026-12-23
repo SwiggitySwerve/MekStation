@@ -195,7 +195,7 @@ it('splits represented DFA-miss bioware pilot-damage avoidance from broad implan
   expect(resolver).toMatchObject({
     level: 'integrated',
     evidence: expect.stringContaining(
-      'represented missed-DFA fall pilot-damage immunity slice',
+      'represented fall pilot-damage immunity slice',
     ),
   });
   expect(resolver.evidence).toContain(
@@ -212,7 +212,7 @@ it('splits represented DFA-miss bioware pilot-damage avoidance from broad implan
   ).toEqual(['dermal_armor', 'tsm_implant']);
   expect(citations).toEqual(
     expect.arrayContaining([
-      'MekStation resolveDfaMissFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as missed-DFA fall pilot-damage immunity only.',
+      'MekStation resolveFallPilotDamageAvoidance consumes dermal_armor and tsm_implant pilot ability ids as fall pilot-damage immunity only.',
       'MekStation physical attack helper coverage proves dermal_armor and tsm_implant suppress missed-DFA fall pilot damage without rolling a pilot-damage avoidance check.',
       'MekStation event-sourced physical combat coverage proves a passed missed-DFA fall pilot-damage avoidance emits UnitFell without PilotHit or pilot wounds.',
       'MegaMek TWGameManager.checkPilotAvoidFallDamage skips fall pilot-damage avoidance rolls when the entity has Dermal Armor or TSM Implant.',

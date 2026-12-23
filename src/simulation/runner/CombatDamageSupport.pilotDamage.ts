@@ -63,7 +63,7 @@ export const PILOT_DAMAGE_COMBAT_SUPPORT = {
   ),
   'fall-pilot-damage': integrated(
     'fall-pilot-damage',
-    'runPSRPhase, resolvePendingPSRs, and source-backed missed-DFA fall resolution emit PilotHit source=fall, persist wound totals, and destroy pilots at lethal fall wounds',
+    'every fall emits PilotHit source=fall when the pilot fails the second piloting roll, persist wound totals, and destroy pilots at lethal fall wounds',
     MEGAMEK_FALL_PILOT_DAMAGE_SOURCE_REFS,
   ),
   'ammo-explosion-pilot-damage': integrated(

@@ -34,6 +34,9 @@ export function applyPSRTriggered(
           ...(payload.reasonCode !== undefined
             ? { reasonCode: payload.reasonCode }
             : {}),
+          ...(payload.fallDrop !== undefined
+            ? { fallDrop: payload.fallDrop }
+            : {}),
           ...projectPsrTriggerTarget(payload),
         },
       ],

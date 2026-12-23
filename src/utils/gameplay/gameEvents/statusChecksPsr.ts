@@ -1,4 +1,7 @@
-import type { IPSRTriggerTarget } from '@/types/gameplay/GameSessionStateTypes';
+import type {
+  IFallDrop,
+  IPSRTriggerTarget,
+} from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   GameEventType,
@@ -35,6 +38,7 @@ export type ICreatePSRTriggeredEventInput =
       readonly triggerSource: string;
       readonly basePilotingSkill?: number;
       readonly reasonCode?: PSRTrigger;
+      readonly fallDrop?: IFallDrop;
     };
 
 type PSRResolvedEventArgs = [
@@ -70,6 +74,7 @@ export function createPSRTriggeredEvent(
       ? { basePilotingSkill: input.basePilotingSkill }
       : {}),
     ...(input.reasonCode !== undefined ? { reasonCode: input.reasonCode } : {}),
+    ...(input.fallDrop !== undefined ? { fallDrop: input.fallDrop } : {}),
     ...projectPsrTriggerTarget(input),
   };
 

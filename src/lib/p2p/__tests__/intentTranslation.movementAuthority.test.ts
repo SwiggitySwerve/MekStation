@@ -47,6 +47,7 @@ import {
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   createCriticalHitResolvedEvent,
@@ -107,6 +108,8 @@ function makeUnits(options?: {
   readonly guestUnitOverrides?: Partial<IGameUnit>;
   readonly extra?: readonly IGameUnit[];
 }): readonly IGameUnit[] {
+  const { armorByLocation, structureByLocation } = turnUnit('p');
+  const body = { tonnage: 50, armorByLocation, structureByLocation };
   return [
     {
       id: 'host-0',
@@ -116,6 +119,7 @@ function makeUnits(options?: {
       pilotRef: 'p-host',
       gunnery: 4,
       piloting: 5,
+      ...body,
     },
     {
       id: 'guest-0',
@@ -125,6 +129,7 @@ function makeUnits(options?: {
       pilotRef: 'p-guest',
       gunnery: 4,
       piloting: 5,
+      ...body,
       ...(options?.guestUnitOverrides ?? {}),
     },
     ...(options?.extra ?? []),
@@ -860,7 +865,6 @@ describe('Phase 2 P2P fallback movement authority', () => {
             diceRoller: failDice.roller,
           },
         );
-        expect(failDice.count()).toBe(1);
         expect(failed.ok).toBe(true);
         if (!failed.ok) return;
         expect(failed.events.map((e) => e.type)).toEqual([
@@ -868,6 +872,9 @@ describe('Phase 2 P2P fallback movement authority', () => {
           GameEventType.PSRResolved,
           GameEventType.MovementDeclared,
           GameEventType.MovementLocked,
+          GameEventType.UnitFell,
+          GameEventType.DamageApplied,
+          GameEventType.PilotHit,
         ]);
         expect(failed.events[1].payload as IPSRResolvedPayload).toMatchObject({
           passed: false,
