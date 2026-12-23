@@ -923,22 +923,6 @@ describe('movement calculation audit (read-only, opt-in)', () => {
       movementContext: damagedContext,
       turnRules: damagedTurnRules,
     });
-    const damagedCommitValidation = validateCommittedMovement({
-      grid,
-      unit: damagedTripod,
-      to: destination,
-      facing: toFacing,
-      movementType: MovementType.Walk,
-      capability: damagedCap,
-    });
-    const damagedCommitted = commitAndObserve({
-      session: damagedSession,
-      grid,
-      capability: damagedCap,
-      to: destination,
-      facing: toFacing,
-      movementType: MovementType.Walk,
-    });
     const damagedAudit = auditMovementCalculation({
       grid,
       path: ROUTE_S,
@@ -954,8 +938,6 @@ describe('movement calculation audit (read-only, opt-in)', () => {
           { includesFinalFacing: true },
         ),
         validation: damagedPlanned,
-        commitValidation: damagedCommitValidation,
-        committed: damagedCommitted,
       },
     });
     expectZeroFindings(damagedAudit);
@@ -965,9 +947,44 @@ describe('movement calculation audit (read-only, opt-in)', () => {
       'movement.path.mp': 7,
       'movement.handoff.search.mp': 7,
       'movement.handoff.validation.mp': 7,
-      'movement.handoff.commit_validation.mp': 7,
-      'movement.handoff.committed.mp': 7,
     });
+
+    // The lost leg leaves 1 MP (`TripodMek.java:182-194`), so the walk above is
+    // out of reach and the commit shows the rule on the spot: two hexsides
+    // are one turn's price for the intact tripod and too much for this one.
+    const oneMp: IMovementCapability = { walkMP: 1, runMP: 1, jumpMP: 0 };
+    const turnOnTheSpot = (
+      turning: IGameSession,
+      cap: IMovementCapability,
+      facing: Facing,
+    ) => {
+      const move = {
+        grid,
+        capability: cap,
+        to: START,
+        facing,
+        movementType: MovementType.Walk,
+      };
+      const checked = validateCommittedMovement({
+        ...move,
+        unit: turning.currentState.units.u1,
+      });
+      const committed = commitAndObserve({ ...move, session: turning });
+      expect(committed?.valid).toBe(checked.valid);
+      return checked;
+    };
+    const intactSession = createMovementPhaseSession({
+      unitOverrides: { isTripod: true },
+    });
+    expect(turnOnTheSpot(intactSession, oneMp, Facing.Southeast)).toMatchObject(
+      { valid: true, mpCost: 1 },
+    );
+    expect(
+      turnOnTheSpot(damagedSession, damagedCap, Facing.Northeast),
+    ).toMatchObject({ valid: true, mpCost: 1 });
+    expect(
+      turnOnTheSpot(damagedSession, damagedCap, Facing.Southeast),
+    ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 2 });
   });
 
   it('audits prone stand-up, hull-down exit, and post-step-1 turn clearing with explicit reservedCost and zero findings', () => {

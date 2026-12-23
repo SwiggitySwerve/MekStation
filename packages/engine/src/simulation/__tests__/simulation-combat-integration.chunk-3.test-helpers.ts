@@ -27,10 +27,6 @@ const DESTRUCTION_BATCH_COUNT = readPositiveIntEnv(
   'SIMULATION_COMBAT_DESTRUCTION_BATCH_COUNT',
   200,
 );
-const PILOT_DEATH_BATCH_COUNT = readPositiveIntEnv(
-  'SIMULATION_COMBAT_PILOT_DEATH_BATCH_COUNT',
-  50,
-);
 const FULL_COMBAT_BATCH_COUNT = readPositiveIntEnv(
   'SIMULATION_COMBAT_FULL_BATCH_COUNT',
   50,
@@ -45,10 +41,8 @@ const FULL_COMBAT_BATCH_COUNT = readPositiveIntEnv(
 // fix): smoke counts keep the structure-only checks; full counts (local
 // default + the nightly full-size lane, tracker W4.4) additionally require
 // the events to actually occur. Calibrated by direct measurement 2026-06-10:
-// 68 UnitFell events across the 20-game PSR batch (every game had a fall);
-// 23 pilot_death destructions across the 50-game batch.
+// 68 UnitFell events across the 20-game PSR batch (every game had a fall).
 const psrFallStatisticalIt = PSR_FALL_BATCH_COUNT >= 20 ? it : it.skip;
-const pilotDeathStatisticalIt = PILOT_DEATH_BATCH_COUNT >= 50 ? it : it.skip;
 
 function createInvariantRunner(): InvariantRunner {
   const runner = new InvariantRunner();
