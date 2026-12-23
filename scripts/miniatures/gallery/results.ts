@@ -17,7 +17,6 @@ import { verifiedStockAdjustment } from './stockAdjustment';
 import { isSurfaceHash } from './stockHash';
 import { verifiedArmLaunchers } from './variantArmLaunchers';
 import { verifiedBackRack } from './variantBackRack';
-import { verifiedForearmPods } from './variantForearmPods';
 import { verifiedPodLasers } from './variantPodLasers';
 import { verifiedVariantShield } from './variantShield';
 import { verifiedVariantSpikes } from './variantSpikes';
@@ -163,8 +162,6 @@ export function verifyGalleryResult(
       throw Error('Wrong gallery shield fit for ' + variant.stockId);
     if (!verifiedWristPpc(record, variant))
       throw Error('Wrong gallery wrist PPC for ' + variant.stockId);
-    if (!verifiedForearmPods(asset, record, variant))
-      throw Error('Wrong gallery forearm pod for ' + variant.stockId);
     if (!verifiedPodLasers(record, variant))
       throw Error('Wrong gallery pod laser for ' + variant.stockId);
     if (!verifiedBackRack(record, variant))

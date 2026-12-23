@@ -5061,10 +5061,8 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'chin-turret-target',
     );
     await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-firing-arc',
-      'left-side',
-    );
+    // The turret points at the target, so it lies in the turret's front arc.
+    await expect(targetHex).toHaveAttribute('data-combat-firing-arc', 'front');
     await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'true');
     await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
     await expect(targetHex).toHaveAttribute(
@@ -5085,7 +5083,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(toHitBadge).toContainText('TN5');
 
     const arcBadge = page.getByTestId('hex-combat-arc-badge--2-2');
-    await expect(arcBadge.locator('text')).toHaveText('L ARC');
+    await expect(arcBadge.locator('text')).toHaveText('FRONT');
     await expect(arcBadge).toHaveAttribute(
       'data-combat-arc-badge-in-arc',
       'true',

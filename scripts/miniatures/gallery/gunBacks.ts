@@ -76,7 +76,9 @@ function drawnSeats(
       tonnage,
     },
     (seat, styles, at, sizing) => {
-      if (styles.length) seats.push({ seat, styles: [...styles], sizing });
+      // A gun on the side or the top of a limb rests on that side instead.
+      if (styles.length && !seat.extraPoint?.side)
+        seats.push({ seat, styles: [...styles], sizing });
       return seatHardware(seat, styles, at, sizing);
     },
   );
