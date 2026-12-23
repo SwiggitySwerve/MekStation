@@ -19,10 +19,13 @@ export interface ManualTakeoverState {
 
 export function GmPreviewPanel({
   preview,
+  base,
   approvalReason,
   approvedApplied = false,
 }: {
   readonly preview: GmLedgerPreview;
+  /** Campaign balance and date the preview was computed from. */
+  readonly base: { readonly balanceCents: number; readonly date: string };
   // The approval-blocked reason folds into the live preview because it is only
   // meaningful while a preview is on screen — it never stands on its own card.
   readonly approvalReason?: string | null;
@@ -35,6 +38,12 @@ export function GmPreviewPanel({
 }): React.ReactElement {
   const fundsEffect = findFundsEffect(preview.projectedEvents);
   const timeEffect = findTimeEffect(preview.projectedEvents);
+  // A time jump's balance is the one in the campaign the preview computed.
+  const afterBalanceCents =
+    fundsEffect?.after.balanceCents ??
+    timeEffect?.afterCampaign.finances.balance.centsValue;
+  const beforeBalanceCents =
+    fundsEffect?.before.balanceCents ?? base.balanceCents;
 
   return (
     <div
@@ -87,17 +96,22 @@ export function GmPreviewPanel({
           </p>
         </div>
       ) : null}
-      {fundsEffect ? (
+      {afterBalanceCents !== undefined ? (
         <p
           className="text-text-theme-secondary mt-2 font-mono text-sm"
           data-testid="gm-ledger-preview-net-effect"
         >
-          {formatCents(fundsEffect.before.balanceCents)} -&gt;{' '}
-          {formatCents(fundsEffect.after.balanceCents)} (
-          {formatSignedCents(
-            fundsEffect.after.balanceCents - fundsEffect.before.balanceCents,
-          )}
-          )
+          {formatCents(beforeBalanceCents)} -&gt;{' '}
+          {formatCents(afterBalanceCents)} (
+          {formatSignedCents(afterBalanceCents - beforeBalanceCents)})
+        </p>
+      ) : null}
+      {fundsEffect ? (
+        <p
+          className="text-text-theme-secondary mt-2 font-mono text-sm"
+          data-testid="gm-ledger-preview-date"
+        >
+          {formatDate(base.date)} -&gt; {formatDate(base.date)} (date unchanged)
         </p>
       ) : null}
       {timeEffect ? (

@@ -31,20 +31,24 @@ import {
   buildSalvageProcessedCommand,
   buildUnitReloadReconciliationCommand,
   REPAIR_COMPLETION_ID,
+  gmFixTargets,
   SALVAGE_PROCESSED_ID,
   UNIT_RELOAD_RECONCILIATION_ID,
 } from './GmCampaignBaseFixCommands';
-import { GmCampaignInterventionActions } from './GmCampaignInterventionActions';
 import {
-  buildMerchantReversalCommand,
+  GmCampaignInterventionActions,
+  type GmCorrectionRequest,
+} from './GmCampaignInterventionActions';
+import {
+  buildFundsReversalCommand,
   buildTimeCascadeCommand,
   GM_ACTOR_ID,
-  MERCHANT_REVERSAL_ID,
+  FUNDS_REVERSAL_ID,
   TIME_CASCADE_ID,
-  TIME_CASCADE_MANUAL_ID,
   buildPersistedCampaignEventRows,
   mergeLedgerRows,
   refreshLedgerRows,
+  uniqueSuffix,
   type GmCampaignPreview,
   type GmCampaignUpdate,
   type GmLedgerPreview,
@@ -129,125 +133,97 @@ export function GmCampaignInterventionControlPlane({
     [persistedRows, sessionGmRows],
   );
   const rosterEntries = useCampaignRosterStore((state) => state.pilots);
+  const rosterUnits = useCampaignRosterStore((state) => state.units);
   const applyPilotPatches = useCampaignRosterStore(
     (state) => state.applyPilotPatches,
   );
 
-  const handleMerchantPreview = (conflicted: boolean): void => {
-    const nextPreview = createGmCascadePreview({
-      ledger: campaignLedger,
-      command: buildMerchantReversalCommand({
-        actorId,
-        campaign,
-        conflicted,
-      }),
-      state: campaign as IGmCampaignInterventionState,
-      authority: {
-        actorId,
-        role: 'gm',
-        gameId: `campaign:${campaign.id}:gm-ledger`,
-        campaignId: campaign.id,
-        ownedStateRefs: [`campaign:${campaign.id}`],
-      },
-      interventionId: conflicted
-        ? `${MERCHANT_REVERSAL_ID}-manual-preview`
-        : MERCHANT_REVERSAL_ID,
-      now,
-    }) as GmCampaignPreview;
+  // Balance and date the current preview was computed from; the panel shows
+  // them as "before", also after the campaign has moved on.
+  const [previewBase, setPreviewBase] = useState({
+    balanceCents: 0,
+    date: '',
+  });
 
-    setNextPreview(nextPreview);
-  };
-
-  const handleRepairPreview = (): void => {
-    const nextPreview = createGmCascadePreview({
-      ledger: campaignLedger,
-      command: buildRepairCompletionCommand({
-        actorId,
-        campaign,
-      }),
-      state: campaign as IGmCampaignInterventionState,
-      authority: {
-        actorId,
-        role: 'gm',
-        gameId: `campaign:${campaign.id}:gm-ledger`,
-        campaignId: campaign.id,
-        ownedStateRefs: [`campaign:${campaign.id}`],
-      },
-      interventionId: REPAIR_COMPLETION_ID,
-      now,
-    }) as GmCampaignPreview;
-
-    setNextPreview(nextPreview);
-  };
-
-  const handleSalvagePreview = (): void => {
-    const nextPreview = createGmCascadePreview({
-      ledger: campaignLedger,
-      command: buildSalvageProcessedCommand({
-        actorId,
-        campaign,
-      }),
-      state: campaign as IGmCampaignInterventionState,
-      authority: {
-        actorId,
-        role: 'gm',
-        gameId: `campaign:${campaign.id}:gm-ledger`,
-        campaignId: campaign.id,
-        ownedStateRefs: [`campaign:${campaign.id}`],
-      },
-      interventionId: SALVAGE_PROCESSED_ID,
-      now,
-    }) as GmCampaignPreview;
-
-    setNextPreview(nextPreview);
-  };
-
-  const handleUnitReloadPreview = (): void => {
-    const nextPreview = createGmCascadePreview({
-      ledger: campaignLedger,
-      command: buildUnitReloadReconciliationCommand({
-        actorId,
-        campaign,
+  const handlePreview = (request: GmCorrectionRequest): void => {
+    const authority = {
+      actorId,
+      role: 'gm' as const,
+      gameId: `campaign:${campaign.id}:gm-ledger`,
+      campaignId: campaign.id,
+      ownedStateRefs: [`campaign:${campaign.id}`],
+    };
+    const campaignPreview = (
+      command: ReturnType<typeof buildFundsReversalCommand>,
+      interventionId: string,
+    ): GmCampaignPreview =>
+      createGmCascadePreview({
+        ledger: campaignLedger,
+        command,
+        state: campaign as IGmCampaignInterventionState,
+        authority,
+        interventionId,
         now,
-      }),
-      state: campaign as IGmCampaignInterventionState,
-      authority: {
-        actorId,
-        role: 'gm',
-        gameId: `campaign:${campaign.id}:gm-ledger`,
-        campaignId: campaign.id,
-        ownedStateRefs: [`campaign:${campaign.id}`],
-      },
-      interventionId: UNIT_RELOAD_RECONCILIATION_ID,
-      now,
-    }) as GmCampaignPreview;
+      }) as GmCampaignPreview;
+    const build = (): GmLedgerPreview => {
+      const base = { actorId, campaign, reason: request.reason };
+      switch (request.type) {
+        case 'funds':
+          return campaignPreview(
+            buildFundsReversalCommand({
+              ...base,
+              entry: request.entry,
+              amountCents: request.amountCents,
+            }),
+            FUNDS_REVERSAL_ID,
+          );
+        case 'repair':
+          return campaignPreview(
+            buildRepairCompletionCommand({
+              ...base,
+              ticketId: request.targetId,
+            }),
+            REPAIR_COMPLETION_ID,
+          );
+        case 'salvage':
+          return campaignPreview(
+            buildSalvageProcessedCommand({
+              ...base,
+              matchId: request.targetId,
+            }),
+            SALVAGE_PROCESSED_ID,
+          );
+        case 'unit-reload':
+          return campaignPreview(
+            buildUnitReloadReconciliationCommand({
+              ...base,
+              unitId: request.targetId,
+              now,
+            }),
+            UNIT_RELOAD_RECONCILIATION_ID,
+          );
+        case 'time':
+          return createGmCascadePreview({
+            ledger: timeLedger,
+            command: buildTimeCascadeCommand({
+              ...base,
+              days: request.days,
+              now,
+              rosterEntries,
+            }),
+            state: campaign as IGmTimeCascadeInterventionState,
+            authority,
+            interventionId: TIME_CASCADE_ID,
+            now,
+          }) as GmLedgerPreview;
+      }
+    };
 
-    setNextPreview(nextPreview);
-  };
-
-  const handleTimePreview = (conflicted: boolean): void => {
-    const nextPreview = createGmCascadePreview({
-      ledger: timeLedger,
-      command: buildTimeCascadeCommand({
-        actorId,
-        campaign,
-        conflicted,
-        now,
-        rosterEntries,
-      }),
-      state: campaign as IGmTimeCascadeInterventionState,
-      authority: {
-        actorId,
-        role: 'gm',
-        gameId: `campaign:${campaign.id}:gm-ledger`,
-        campaignId: campaign.id,
-        ownedStateRefs: [`campaign:${campaign.id}`],
-      },
-      interventionId: conflicted ? TIME_CASCADE_MANUAL_ID : TIME_CASCADE_ID,
-      now,
-    }) as GmLedgerPreview;
-
-    setNextPreview(nextPreview);
+    setPreviewBase({
+      balanceCents: campaign.finances.balance.centsValue,
+      date: campaign.currentDate.toISOString(),
+    });
+    dispatch({ type: 'preview-generated', preview: build() });
   };
 
   const refreshSessionRows = (): void =>
@@ -316,7 +292,7 @@ export function GmCampaignInterventionControlPlane({
     const approvedAt = now();
     const approval = {
       ...control.preview,
-      interventionId: `${control.preview.interventionId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      interventionId: `${control.preview.interventionId}-${uniqueSuffix()}`,
     };
     if (approval.domain === 'time') {
       await runApproval(
@@ -414,10 +390,6 @@ export function GmCampaignInterventionControlPlane({
     refreshSessionRows();
   };
 
-  const setNextPreview = (nextPreview: GmLedgerPreview): void => {
-    dispatch({ type: 'preview-generated', preview: nextPreview });
-  };
-
   return (
     <section
       className="space-y-6"
@@ -430,21 +402,21 @@ export function GmCampaignInterventionControlPlane({
       />
 
       <GmCampaignInterventionActions
+        transactions={campaign.finances.transactions}
+        fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}
         canApprove={view.canApprove}
         canTakeManualControl={view.canTakeManualControl}
-        onMerchantPreview={handleMerchantPreview}
+        onPreview={handlePreview}
+        onInputsChanged={() => dispatch({ type: 'inputs-changed' })}
         onApprove={handleApprove}
-        onRepairPreview={handleRepairPreview}
-        onSalvagePreview={handleSalvagePreview}
-        onUnitReloadPreview={handleUnitReloadPreview}
-        onTimePreview={handleTimePreview}
         onManualTakeover={handleManualTakeover}
       />
 
       {preview ? (
         <GmPreviewPanel
           preview={preview}
+          base={previewBase}
           approvalReason={view.reason}
           approvedApplied={view.approvedApplied}
         />

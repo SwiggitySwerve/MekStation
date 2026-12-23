@@ -21,12 +21,13 @@ import type {
 
 import { projectRosterRecoveryExternalEffects } from '@/lib/interventions/GmRosterRecoveryProjection';
 import { Money } from '@/types/campaign/Money';
-import { TransactionType } from '@/types/campaign/Transaction';
+import {
+  type Transaction,
+  TransactionType,
+} from '@/types/campaign/Transaction';
 
-export const MERCHANT_REVERSAL_ID = 'gm-ledger-merchant-reversal';
+export const FUNDS_REVERSAL_ID = 'gm-ledger-funds-reversal';
 export const TIME_CASCADE_ID = 'gm-ledger-time-cascade';
-export const TIME_CASCADE_MANUAL_ID = 'gm-ledger-time-cascade-manual';
-const MERCHANT_REVERSAL_AMOUNT_CENTS = 250_000;
 export const GM_ACTOR_ID = 'gm-browser-control-plane';
 
 export type GmLedgerPublicEffect =
@@ -64,20 +65,30 @@ export type GmLedgerRow = IGmVisibleActionLedgerRecord<
   GmLedgerDomainPayload
 >;
 
-export function buildMerchantReversalCommand({
+/** A suffix that keeps two approvals of the same correction apart. */
+export function uniqueSuffix(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * The command that moves the balance by `amountCents` against one finance
+ * entry, under a new transaction id. The amount is signed and booked as
+ * `Income`, the only additive type, so the transaction list still sums to
+ * the balance.
+ */
+export function buildFundsReversalCommand({
   actorId,
   campaign,
-  conflicted,
+  entry,
+  amountCents,
+  reason,
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
-  readonly conflicted: boolean;
+  readonly entry: Transaction;
+  readonly amountCents: number;
+  readonly reason: string;
 }): IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> {
-  const date =
-    campaign.currentDate instanceof Date
-      ? campaign.currentDate.toISOString()
-      : new Date(campaign.currentDate).toISOString();
-
   return {
     domain: 'economy',
     kind: 'undo',
@@ -86,32 +97,14 @@ export function buildMerchantReversalCommand({
     payload: {
       correction: {
         family: 'funds-transaction',
-        transactionId: MERCHANT_REVERSAL_ID,
-        amountCents: MERCHANT_REVERSAL_AMOUNT_CENTS,
-        description: 'GM merchant charge reversal',
-        transactionType: TransactionType.PartPurchase,
-        date,
+        transactionId: `${FUNDS_REVERSAL_ID}-${uniqueSuffix()}`,
+        amountCents,
+        description: `GM reversal of: ${entry.description}`,
+        transactionType: TransactionType.Income,
+        date: campaign.currentDate.toISOString(),
       },
-      privateMetadata: {
-        reason:
-          'Hidden campaign merchant reversal: duplicated charge from a black-market branch.',
-        defaultOutcome:
-          'Without this GM action the duplicated merchant charge remains on the campaign ledger.',
-        hiddenNotes:
-          'Merchant inventory clue remains GM-only until the players discover it in play.',
-      },
-      publicSummary: 'Merchant charge corrected by +2,500.00 C-bills.',
-      conflicts: conflicted
-        ? [
-            {
-              code: 'merchant-cascade-ambiguous',
-              message:
-                'Merchant reversal may also affect a hidden contract option.',
-              affectedRefs: [`campaign:${campaign.id}:contractMarket`],
-              requiresManualTakeover: true,
-            },
-          ]
-        : undefined,
+      privateMetadata: { reason },
+      publicSummary: `Funds corrected by ${formatSignedCents(amountCents)}.`,
     },
   };
 }
@@ -119,27 +112,26 @@ export function buildMerchantReversalCommand({
 export function buildTimeCascadeCommand({
   actorId,
   campaign,
-  conflicted,
+  days,
+  reason,
   now,
   rosterEntries = [],
 }: {
   readonly actorId: string;
   readonly campaign: ICampaign;
-  readonly conflicted: boolean;
+  readonly days: number;
+  readonly reason: string;
   readonly now: () => string;
   readonly rosterEntries?: readonly ICampaignRosterEntry[];
 }): IInterventionLedgerCommand<IGmTimeCascadeInterventionCommandPayload> {
-  const currentDate = campaign.currentDate.toISOString();
-  const generatedAt = now();
   const projectedExternalEffects = projectRosterRecoveryExternalEffects({
     campaignId: campaign.id,
-    days: 2,
+    days,
     rosterEntries,
   });
-  const externalEffectRefs = [
-    ...projectedExternalEffects.map((effect) => effect.ref),
-    ...(conflicted ? [`campaign:${campaign.id}:roster:pilot-fatigue`] : []),
-  ];
+  const externalEffectRefs = projectedExternalEffects.map(
+    (effect) => effect.ref,
+  );
 
   return {
     domain: 'time',
@@ -148,15 +140,15 @@ export function buildTimeCascadeCommand({
     targetRefs: [
       `campaign:${campaign.id}:currentDate`,
       `campaign:${campaign.id}:repairQueue`,
-      ...projectedExternalEffects.map((effect) => effect.ref),
+      ...externalEffectRefs,
     ],
     payload: {
       correction: {
         family: 'time-advance',
-        days: 2,
+        days,
         baseUpdatedAt: campaign.updatedAt,
-        baseCurrentDate: currentDate,
-        generatedAt,
+        baseCurrentDate: campaign.currentDate.toISOString(),
+        generatedAt: now(),
         externalEffectRefs:
           externalEffectRefs.length > 0 ? externalEffectRefs : undefined,
         projectedExternalEffects:
@@ -164,17 +156,8 @@ export function buildTimeCascadeCommand({
             ? projectedExternalEffects
             : undefined,
       },
-      privateMetadata: {
-        reason:
-          'Hidden time cascade correction: GM needs to reconcile accumulated downtime before the next contract.',
-        defaultOutcome:
-          'Without this GM action the campaign date, repairs, markets, and upkeep stay on their previous timeline.',
-        hiddenNotes:
-          'Secret employer deadline pressure remains GM-only until the contract clock matters in play.',
-      },
-      publicSummary: conflicted
-        ? 'GM opened a time-cascade review. No campaign state changed.'
-        : 'Campaign time corrected by 2 days.',
+      privateMetadata: { reason },
+      publicSummary: `Campaign time corrected by ${days} day${days === 1 ? '' : 's'}.`,
     },
   };
 }
