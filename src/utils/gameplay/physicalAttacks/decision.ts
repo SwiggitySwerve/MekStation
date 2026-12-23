@@ -22,6 +22,7 @@ export function chooseBestPhysicalAttack(
     attackType: 'punch',
     heat: options.heat,
     hasTSM: options.hasTSM,
+    hasIndustrialTSM: options.hasIndustrialTSM,
     attackerProne: options.attackerProne,
     attackerStuck: options.attackerStuck,
     pilotAbilities: options.pilotAbilities,

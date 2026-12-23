@@ -30,6 +30,7 @@ export function buildEnginePhysicalContext({
       attackerTonnage,
       pilotingSkill,
       hasTSM: unit.hasTSM ?? false,
+      hasIndustrialTSM: unit.hasIndustrialTSM,
       hexesMoved: unit.hexesMovedThisTurn,
       isUnderwater:
         grid !== undefined &&

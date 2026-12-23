@@ -40,6 +40,8 @@ export interface IEligibilityContext {
   readonly targetMovementComplete?: boolean;
   /** Triple-strength myomer installed on the attacker. */
   readonly hasTSM?: boolean;
+  /** Industrial triple-strength myomer installed on the attacker. */
+  readonly hasIndustrialTSM?: boolean;
   /** Per-attacker presence flags for arm actuators (punches). */
   readonly lowerArmActuatorPresent?: boolean;
   readonly handActuatorPresent?: boolean;

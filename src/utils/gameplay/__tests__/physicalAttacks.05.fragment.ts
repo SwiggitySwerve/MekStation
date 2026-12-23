@@ -12,7 +12,6 @@ import {
   calculateWreckingBallDamage,
   canPunch,
   canKick,
-  getEffectiveWeight,
   applyUnderwaterModifier,
 } from './physicalAttacks.test-helpers';
 
@@ -57,7 +56,7 @@ describe('physicalAttacks', () => {
     });
 
     it('should double hatchet damage with TSM at heat 9+', () => {
-      // 70t with TSM at heat 9: effective 140, floor(140/5) = 28
+      // 70t with TSM at heat 9: floor(70/5) = 14, doubled.
       expect(
         calculateHatchetDamage(
           makeInput({
@@ -71,7 +70,7 @@ describe('physicalAttacks', () => {
     });
 
     it('should double sword damage with TSM at heat 9+', () => {
-      // 70t TSM: effective 140, ceil(140/10) + 1 = 14 + 1 = 15
+      // ClubAttackAction.java:185-199 doubles (ceil(70/10) + 1) = 8.
       expect(
         calculateSwordDamage(
           makeInput({
@@ -81,11 +80,11 @@ describe('physicalAttacks', () => {
             heat: 9,
           }),
         ),
-      ).toBe(15);
+      ).toBe(16);
     });
 
     it('should double mace damage with TSM at heat 9+', () => {
-      // 70t TSM: effective 140, ceil(140 / 4) = 35
+      // ClubAttackAction.java:185-199 doubles ceil(70/4) = 18.
       expect(
         calculateMaceDamage(
           makeInput({
@@ -95,11 +94,11 @@ describe('physicalAttacks', () => {
             heat: 9,
           }),
         ),
-      ).toBe(35);
+      ).toBe(36);
     });
 
     it('should double retractable blade damage with TSM at heat 9+', () => {
-      // 70t TSM: effective 140, ceil(140 / 10) = 14
+      // ClubAttackAction.java:185-199 doubles ceil(70/10) = 7.
       expect(
         calculateRetractableBladeDamage(
           makeInput({
@@ -133,20 +132,6 @@ describe('physicalAttacks', () => {
           }),
         ),
       ).toBe(8);
-    });
-  });
-
-  describe('getEffectiveWeight', () => {
-    it('should return normal weight without TSM', () => {
-      expect(getEffectiveWeight(50, 15, false)).toBe(50);
-    });
-
-    it('should double weight with TSM at 9+', () => {
-      expect(getEffectiveWeight(50, 9, true)).toBe(100);
-    });
-
-    it('should return normal weight with TSM below 9', () => {
-      expect(getEffectiveWeight(50, 8, true)).toBe(50);
     });
   });
 

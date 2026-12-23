@@ -263,6 +263,7 @@ function automaticPhysicalAttackSelection(options: {
       weaponsFiredFromRightArm: options.weaponUsage.weaponsFiredFromRightArm,
       heat: options.unit.heat,
       hasTSM: options.unit.hasTSM ?? false,
+      hasIndustrialTSM: options.unit.hasIndustrialTSM,
       attackerIsQuad: options.unit.isQuad,
       leftLegHasTalons: options.unit.leftLegHasTalons,
       rightLegHasTalons: options.unit.rightLegHasTalons,

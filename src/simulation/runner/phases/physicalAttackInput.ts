@@ -119,6 +119,7 @@ export function buildPhysicalAttackInput(options: {
         unit.targetedByDisplacementAttackerId,
       heat: unit.heat,
       hasTSM: unit.hasTSM ?? false,
+      hasIndustrialTSM: unit.hasIndustrialTSM,
       leftLegHasTalons: unit.leftLegHasTalons,
       rightLegHasTalons: unit.rightLegHasTalons,
       leftArmHasTalons: unit.leftArmHasTalons,
