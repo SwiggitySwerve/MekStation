@@ -139,7 +139,9 @@ describe('anomalies in the result', () => {
         invariant: 'detector:long-game',
         severity: 'warning',
         message: result.anomalies[0].message,
-        context: expect.any(Object),
+        context: expect.objectContaining({
+          anomalyId: result.anomalies[0].id,
+        }),
       },
     ]);
   });
