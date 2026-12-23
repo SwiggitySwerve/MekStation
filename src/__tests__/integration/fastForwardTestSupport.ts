@@ -56,6 +56,8 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { resetCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
+import { liveCampaignStores } from './fastForwardCampaignStores';
+
 // =============================================================================
 // World reset (design D8's `phase4CampaignRoundTrip.test.ts` sweep, plus
 // the SQLite/repository resets `fastForwardCombatRunner.test.ts` added —
@@ -191,7 +193,9 @@ export function createCapturingRunner(
   sink: CapturedBattleOutcome[],
 ): FastForwardBattleRunner {
   return async (handoff) => {
-    const detail = await runFastForwardBattle(handoff);
+    const detail = await runFastForwardBattle(handoff, {
+      stores: liveCampaignStores,
+    });
     if (!detail) return null;
     const outcome = deriveCombatOutcome(detail.session, {
       contractId: handoff.contractId,
