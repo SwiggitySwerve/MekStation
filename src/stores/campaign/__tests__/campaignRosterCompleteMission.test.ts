@@ -1,10 +1,7 @@
 /**
  * T1 (review R6): `postBattleProcessor` is the one writer of campaign
  * `unitCombatStates`. Completing a mission from the game page records the
- * mission result and refreshes the roster projection's readiness, but no
- * longer writes canonical combat state. Its old write keyed game units by
- * roster id (never equal to a campaign session unit id) and computed
- * damage as max minus current from the same record (always zero).
+ * mission result and writes no canonical combat state.
  */
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -56,19 +53,9 @@ describe('completeMission leaves canonical combat state to postBattleProcessor',
       activeMissionId: 'mission-1',
     });
 
-    useCampaignRosterStore.getState().completeMission(
-      'mission-1',
-      'victory',
-      [
-        {
-          unitId: 'roster-a',
-          armorDamage: { CT: 5 },
-          structureDamage: {},
-          destroyedComponents: [],
-        },
-      ] as never,
-      'game-1',
-    );
+    useCampaignRosterStore
+      .getState()
+      .completeMission('mission-1', 'victory', 'game-1');
 
     expect(useCampaignStore().getState().campaign?.unitCombatStates).toEqual(
       {},
