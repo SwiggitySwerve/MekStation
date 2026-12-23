@@ -19,6 +19,7 @@ import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   canReturnToDuty,
   isRosterPilotRecovering,
+  recoveryDaysOn,
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -42,7 +43,7 @@ import { performMedicalCheck } from './medical/performMedicalCheck';
  * - Use selected medical system to process injuries
  * - Apply medical check results to reduce healing time
  * - Remove injuries where daysToHeal reaches 0
- * - Reduce recoveryTime by 1 (min 0)
+ * - Reduce recoveryTime by the day's recovery (min 0)
  * - Once all injuries healed + recoveryTime is 0, return to Active with the
  *   wounds cleared
  *
@@ -111,7 +112,11 @@ export function processHealing(
 
     // Reduce recoveryTime (the roster-entry recovery counter)
     const oldRecoveryTime = entry.recoveryTime ?? 0;
-    const newRecoveryTime = Math.max(0, oldRecoveryTime - 1);
+    const newRecoveryTime = Math.max(
+      0,
+      oldRecoveryTime -
+        (campaign ? recoveryDaysOn(campaign.options, campaign.currentDate) : 1),
+    );
 
     // Check if entry should return to active duty
     const returnedToActive = canReturnToDuty(updatedInjuries, newRecoveryTime);

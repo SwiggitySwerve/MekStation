@@ -405,6 +405,10 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
   }
 
   applyCampaignMutation((campaign) => {
+    if (!campaign.options.useLoanSystem) {
+      result = { applied: false, reason: 'Loans are off in this campaign.' };
+      return null;
+    }
     const loan: ICampaignLoan = createCampaignLoan({
       id: `loan-${campaign.id}-${campaign.currentDate.getTime()}-${campaign.finances.transactions.length}`,
       principal: params.principal,

@@ -45,7 +45,7 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Campaign options screen.** The Custom preset says every option can be set by hand, but nothing edits them. About thirty saved options change nothing, among them healing rate, quirks, pilot death chance, ammunition tracking and lance limits. _Where:_ `packages/engine/src/types/campaign/CampaignOptions.ts`, `CampaignPreset.ts`.
+- **Campaign options that do nothing.** Fifty-six saved options change nothing and are not on the Options page, among them quirks, pilot death chance, ammunition tracking and lance limits. Add each one to the page with the system it needs. Automatic awards work but have no switch, and turning the contract market off still makes a first set of offers. _Where:_ `packages/engine/src/types/campaign/options/workingOptions.ts`, `packages/engine/src/types/campaign/CampaignOptions.ts`.
 - **Weekly contract battles.** A contract never produces a battle, because the option is never on. The battles it would make are on no screen and are not saved, enemy strength is a placeholder, and every force counts as front line, never scout or reserve. _Where:_ `scenarioGenerationProcessor.ts`, `scenarioEncounterBridgeProcessor.ts`.
 - **Ordering parts.** The chance of finding a part ignores the planet and every other modifier, and stores never restock themselves. _Where:_ `acquisitionProcessor.ts`, `packages/play/src/lib/campaign/acquisition/`.
 - **Injuries, doctors and surgery.** A battle leaves wounds and a recovery time but never an injury, so the medical rules have nothing to work on. No doctor can be assigned and surgery cannot be ordered. _Where:_ `packages/play/src/lib/campaign/medical/`.
@@ -64,7 +64,6 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Buy units on the market.** The unit market is off in every campaign, and `purchaseUnit` has no caller and no screen.
 - **Regular maintenance.** `performMaintenanceCheck` is written and tested but no day step calls it, so neglected units never get worse.
 - **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
-- **Turnover settings.** `TurnoverSettingsPanel` is built but no page shows it.
 - **Prices for used and damaged equipment.** Used items should cost 0.5 and damaged items 0.33, multiplied with the Clan and mixed technology prices. The two settings exist, but the game never buys or sells a used or damaged item, so there is nothing to charge yet. _Where:_ `usedEquipmentMultiplier` and `damagedEquipmentMultiplier` in `createDefaultCampaignOptions.ts`; the price rule is `packages/engine/src/lib/finances/equipmentPrice.ts`.
 - **A fuller star map.** Travel works, but the map has 40 systems; the full Inner Sphere data set has 3,359. There is also no overview, keyboard zoom, contested systems, borders or jump lines, and the travel preview does not name the campaign systems a journey affects. _Where:_ the starmap seed used by `starmap.tsx`.
 - **Solo campaign days.** The Solo desk can repair, rest, heal and train between missions. It does not run the general daily steps such as pay, markets and events. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.

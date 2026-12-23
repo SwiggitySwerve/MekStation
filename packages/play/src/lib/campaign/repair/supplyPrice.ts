@@ -66,6 +66,6 @@ export function refitPrice(
   estimatedCost: number,
 ): number {
   return options.payForRepairs
-    ? Math.round(estimatedCost * options.acquisitionCostMultiplier)
+    ? Math.round(estimatedCost * options.repairCostMultiplier)
     : 0;
 }

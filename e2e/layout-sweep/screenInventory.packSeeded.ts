@@ -34,6 +34,7 @@ const CAMPAIGN_SUBROUTE_LABELS: ReadonlyArray<readonly [string, string]> = [
   ['/gameplay/campaigns/[id]/mech-bay', 'campaign mech bay'],
   ['/gameplay/campaigns/[id]/medical-bay', 'campaign medical bay'],
   ['/gameplay/campaigns/[id]/missions', 'campaign missions'],
+  ['/gameplay/campaigns/[id]/options', 'campaign options'],
   ['/gameplay/campaigns/[id]/personnel', 'campaign personnel'],
   ['/gameplay/campaigns/[id]/prestige-morale', 'campaign prestige & morale'],
   ['/gameplay/campaigns/[id]/repair-bay', 'campaign repair bay'],
