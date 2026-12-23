@@ -182,6 +182,7 @@ const labels: Partial<Record<keyof UnitActions, string>> = {
   maximizeArmor: 'Maximize armor budget',
   clearAllArmor: 'Clear armor',
   setLocationArmor: 'Change armor allocation',
+  setArmActuator: 'Change arm actuators',
   addEquipment: 'Add equipment',
   addEquipmentAtLocation: 'Add and place equipment',
   removeEquipment: 'Remove equipment',

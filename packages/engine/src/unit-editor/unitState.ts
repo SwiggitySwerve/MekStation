@@ -12,6 +12,10 @@ import type {
   ISerializedFluff,
   ISerializedStructure,
 } from '@/types/unit/UnitSerialization';
+import type {
+  ArmActuatorPart,
+  ArmLocation,
+} from '@/utils/construction/armActuators';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { IArmorAllocation } from '@/types/construction/ArmorAllocation';
@@ -366,6 +370,11 @@ export interface UnitActions {
   setGyroType: (type: GyroType) => void;
   setInternalStructureType: (type: InternalStructureType) => void;
   setCockpitType: (type: CockpitType) => void;
+  setArmActuator: (
+    location: ArmLocation,
+    part: ArmActuatorPart,
+    installed: boolean,
+  ) => void;
   setHeatSinkType: (type: HeatSinkType) => void;
   setHeatSinkCount: (count: number) => void;
   setArmorType: (type: ArmorTypeEnum) => void;

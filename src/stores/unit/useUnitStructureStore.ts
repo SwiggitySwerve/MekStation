@@ -21,6 +21,11 @@ import {
   modificationPatch,
   modifiedPatch,
 } from '@/unit-editor/unitStoreIdentityActions';
+import {
+  changeArmActuator,
+  type ArmActuatorPart,
+  type ArmLocation,
+} from '@/utils/construction/armActuators';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
@@ -61,6 +66,11 @@ export interface UnitStructureActions extends IdentityActions, ChassisActions {
   setGyroType: (type: GyroType) => void;
   setInternalStructureType: (type: InternalStructureType) => void;
   setCockpitType: (type: CockpitType) => void;
+  setArmActuator: (
+    location: ArmLocation,
+    part: ArmActuatorPart,
+    installed: boolean,
+  ) => void;
   setHeatSinkType: (type: HeatSinkType) => void;
   setHeatSinkCount: (count: number) => void;
   setArmorType: (type: ArmorTypeEnum) => void;
@@ -195,6 +205,12 @@ export function createStructureSlice(
           cockpitType: type,
         }),
       ),
+
+    setArmActuator: (location, part, installed) =>
+      set((state) => {
+        const change = changeArmActuator(state, location, part, installed);
+        return 'refusal' in change ? state : modifiedPatch(change);
+      }),
 
     setHeatSinkType: (type) =>
       set((state) => {
