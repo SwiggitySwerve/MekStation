@@ -35,8 +35,8 @@
   ${endIf}
 !macroend
 
-# Stops the install if the step before it failed. NSIS clears the error flag
-# when it is read, so every step needs its own check.
+# Stops the install if a step since the last check failed. Reading the NSIS
+# error flag clears it, so it cannot be read twice for one failure.
 !macro stopOnError
   ${if} ${Errors}
     Call stopInstall
@@ -132,7 +132,6 @@
       !insertmacro stopOnError
       ${if} ${FileExists} "$matchesTarget\*.*"
         Rename "$matchesTarget" "$matchesTarget-$matchesSuffix"
-        !insertmacro stopOnError
       ${endIf}
       Rename "$matchesTarget.partial" "$matchesTarget"
       !insertmacro stopOnError

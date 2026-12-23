@@ -7,6 +7,7 @@
  * Needs OLD_INSTALLER, NEW_INSTALLER, NEW_PORTABLE and NEW_VERSION.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -148,6 +149,55 @@ async function failedRescue(): Promise<void> {
   await expectMatches(['first', 'second']);
 }
 
+/** The -wal, which holds the newest matches, cannot be read. */
+async function failedCopy(): Promise<void> {
+  const directory = await installOld();
+  await saveOldMatch(directory, 'first');
+  const before = fingerprint(directory);
+  const wal = `${oldDatabase(directory)}-wal`;
+  const icacls = (...args: string[]) =>
+    assert.equal(spawnSync('icacls', [wal, ...args]).status, 0);
+  icacls('/deny', '*S-1-1-0:(RD)');
+  assert.throws(() => fs.readFileSync(wal), 'the -wal is unreadable');
+
+  assert.equal(await runInstaller(newInstaller, ['/S']), 2);
+  assert.ok(
+    !fs.existsSync(path.join(userData, 'pre-update-matches')),
+    'the app must not find an incomplete copy',
+  );
+  icacls('/remove:d', '*S-1-1-0');
+  assert.deepEqual(fingerprint(directory), before, 'old version unchanged');
+
+  await update(['/S']);
+  await expectMatches(['first']);
+}
+
+/** The finished copy cannot get the name the app reads. */
+async function failedRename(): Promise<void> {
+  const directory = await installOld();
+  await saveOldMatch(directory, 'first');
+  const before = fingerprint(directory);
+  const target = path.join(userData, 'pre-update-matches');
+
+  // An earlier copy that cannot be moved aside.
+  fs.mkdirSync(target);
+  fs.writeFileSync(path.join(target, 'earlier'), '');
+  fs.writeFileSync(`${target}-1`, 'in the way');
+  assert.equal(await runInstaller(newInstaller, ['/S']), 2);
+  assert.deepEqual(fs.readdirSync(target), ['earlier'], 'earlier copy kept');
+  fs.rmSync(target, { recursive: true });
+  fs.rmSync(`${target}-1`);
+
+  // No earlier copy, but the name is taken.
+  fs.writeFileSync(target, 'in the way');
+  assert.equal(await runInstaller(newInstaller, ['/S']), 2);
+  assert.deepEqual(fingerprint(directory), before, 'old version unchanged');
+  fs.rmSync(target);
+
+  await update(['/S']);
+  await expectMatches(['first']);
+}
+
 const olderMatchesWindows = () =>
   shownWindows().filter(({ title }) => title === OLDER_MATCHES_TITLE);
 
@@ -181,14 +231,16 @@ async function newDatabaseExists(): Promise<void> {
   assert.ok(readMatches(path.join(kept[0], MATCH_DB)).has('old-version'));
 }
 
-async function bothInstalls(): Promise<void> {
+async function bothInstalls(args: readonly string[]): Promise<void> {
   const everyone = await installOld(['/allusers']);
   await saveOldMatch(everyone, 'all-users');
   const mine = await installOld(['/currentuser']);
   await saveOldMatch(mine, 'per-user');
   assert.equal(installs().length, 2, 'both installs present');
 
-  await update(['/S', '/allusers']);
+  await update(args);
+  assert.equal(newInstall().root, 'HKLM');
+  assert.equal(rescueFolders().length, 2, 'matches of both installs copied');
   await expectOneNotice(appExe(newInstall().directory));
   await expectMatches(['per-user']);
   const kept = rescueFolders().map((folder) =>
@@ -238,11 +290,15 @@ const CASES: Readonly<Record<string, () => Promise<void>>> = {
     assert.equal(newInstall().directory, folder);
   },
   'failed-rescue': failedRescue,
+  'failed-copy': failedCopy,
+  'failed-rename': failedRename,
   'running-new-folder': () =>
     updateWhileRunning(['/S', '/currentuser', '/D=C:\\Games New\\MekStation']),
   'running-to-all-users': () => updateWhileRunning(['/S', '/allusers']),
   'new-database-exists': newDatabaseExists,
-  'both-installs': bothInstalls,
+  'both-installs': () => bothInstalls(['/S', '/allusers']),
+  // "Later", then quit: the installer itself switches to all users.
+  'both-installs-update': () => bothInstalls(['--updated', '/S']),
   'no-old-matches': noOldMatches,
 };
 
