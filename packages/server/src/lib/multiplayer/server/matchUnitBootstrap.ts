@@ -26,6 +26,7 @@ import {
   deriveAdaptedUnitsFromSession,
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
+import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
@@ -51,6 +52,7 @@ import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
+import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
 import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
@@ -172,6 +174,7 @@ async function adaptBootstrapUnit(
   entry: IMatchUnitBootstrapEntry,
   pinnedVersion: number | undefined,
   assigned: BoundAssignedDesign | undefined,
+  record: CoopUnitRecord | undefined,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
   const readCustom: ReadCustomCombatDefinition =
@@ -202,9 +205,16 @@ async function adaptBootstrapUnit(
     position: entry.startHex ?? adapted.position,
     facing: side === GameSide.Player ? Facing.North : Facing.South,
   };
+  const gameUnit = gameUnitFromAdapted(entry, side, adaptedWithRuntimeId);
   return {
     adapted: adaptedWithRuntimeId,
-    gameUnit: gameUnitFromAdapted(entry, side, adaptedWithRuntimeId),
+    gameUnit: record
+      ? {
+          ...gameUnit,
+          pilotRef: record.pilotId ?? gameUnit.pilotRef,
+          campaignCondition: battleCondition(adaptedWithRuntimeId, record),
+        }
+      : gameUnit,
   };
 }
 
@@ -248,10 +258,11 @@ function parseBoundHouseRules(
 }
 
 /**
- * `pinnedCustomVersions` (unit id -> library version) and `assignedDesigns`
- * (unit id -> verified stored copy) come only from server admission; a
- * pinned unit reads that exact revision or fails, and an assigned unit
- * adapts its copy without reading the library or catalog.
+ * `pinnedCustomVersions` (unit id -> library version), `assignedDesigns`
+ * (unit id -> verified stored copy) and `unitRecords` (unit id -> saved
+ * condition) come only from server admission; a pinned unit reads that exact
+ * revision or fails, an assigned unit adapts its copy without reading the
+ * library or catalog, and a unit with a record starts in that condition.
  */
 export async function buildMatchHostBootstrapFromMeta(
   meta: IMatchMeta,
@@ -259,6 +270,7 @@ export async function buildMatchHostBootstrapFromMeta(
     readonly diceSeed?: number;
     readonly pinnedCustomVersions?: ReadonlyMap<string, number>;
     readonly assignedDesigns?: ReadonlyMap<string, BoundAssignedDesign>;
+    readonly unitRecords?: CoopUnitRecords;
   } = {},
 ): Promise<IMatchHostBootstrap> {
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
@@ -273,6 +285,7 @@ export async function buildMatchHostBootstrapFromMeta(
         entry,
         options.pinnedCustomVersions?.get(entry.unitId),
         options.assignedDesigns?.get(entry.unitId),
+        options.unitRecords?.get(entry.unitId),
       ),
     ),
   );

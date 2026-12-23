@@ -6,6 +6,7 @@ import type { ISalvageUnitRecovery } from '@/types/campaign/Salvage';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import { carriedCriticalHitSchema } from '@/types/gameplay/CampaignCondition';
 
 import { applyUnitDelta } from '../processors/postBattleProcessor.helpers';
 
@@ -37,6 +38,7 @@ const recoverySchema = z
               componentType: identifier,
               name: identifier,
               destroyedAt: identifier,
+              hits: z.array(carriedCriticalHitSchema).readonly().optional(),
             })
             .strict(),
         ),
