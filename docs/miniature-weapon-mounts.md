@@ -560,6 +560,22 @@ Sizes, connection points and left-off guns SHALL be worked out only for loadouts
 - **WHEN** a released stock unit is shown intact or after a section loss with the version 1 mount pack
 - **THEN** the game SHALL draw both from the same installed pack file
 
+### Requirement: A gallery body in a pack draws every build
+
+A mount pack (manifest version 2) MAY hold a gallery body without any prepared mount. Its entry SHALL say `points: true` and name no piece libraries, and each of its two bare GLBs SHALL carry the connection points measured at that detail level. The game SHALL refuse a file whose points are missing, invalid or those of another print, and SHALL then show what it shows without the body.
+
+With such a body installed the battle map and the Workshop SHALL draw a stock version from its disclosed loadout on the bare body, intact and damaged alike. A version with an artist print of its own SHALL keep that print while intact, and a print or mount the player chose SHALL be kept. Custom builds SHALL use the same body. The pack command SHALL leave out a body with a stock gun the game cannot draw from the points alone.
+
+#### Scenario: A stock version without its own print
+
+- **WHEN** the pack holds the Orion body and an ON1-M with a disclosed loadout is shown
+- **THEN** its guns SHALL be drawn on the bare body at their table sizes, and none of the ON1-K print's guns SHALL be shown
+
+#### Scenario: The version the artist printed
+
+- **WHEN** an intact ON1-K is shown with the same pack
+- **THEN** the artist's print SHALL be drawn
+
 ## Artist bodies: section cuts and weapon swaps
 
 ### Requirement: Real Artist Mesh Section Segmentation

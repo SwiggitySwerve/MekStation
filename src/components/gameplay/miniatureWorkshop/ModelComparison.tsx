@@ -17,8 +17,10 @@ import type {
 
 import { AppearanceSelect } from '../miniatureAssets/AppearanceSelect';
 import { stockModel } from '../miniatureAssets/catalog';
+import { liveStockBody } from '../miniatureAssets/liveBody';
 import { ModelSource } from '../miniatureAssets/ModelSource';
 import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
+import { useLiveModel } from '../miniatureAssets/useLiveModel';
 import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
 import { MechPosture } from '../tabletop/mechMesh';
 import { useMiniatureCanvas } from '../tabletop/miniatureRendering/miniatureImage';
@@ -139,15 +141,32 @@ export function ModelComparison({
   const compare = compareMap || compareOriginal;
   const [side, setSide] = useState(GameSide.Player);
   const [silhouette, setSilhouette] = useState(false);
-  const studio = useSelectedModel(active, 'studio');
+  // A stock version without its own print is drawn as in battle: its guns on
+  // the bare body. Without its record there is only the print.
+  const live =
+    active && stock.status !== 'error'
+      ? liveStockBody(variant.id, choice, item.tonnage, item.model.referenceId)
+      : undefined;
+  const equipment = stock.status === 'ready' ? mounts : undefined;
+  const liveStudio = useLiveModel(live, 'studio', equipment, item.tonnage);
+  const printStudio = useSelectedModel(live ? undefined : active, 'studio');
+  const studio = live ? liveStudio : printStudio;
   const original = useSelectedModel(
     compareOriginal ? base : undefined,
     'studio',
   );
-  const board = useSelectedModel(
-    compareMap || silhouette ? active : undefined,
+  const onMap = compareMap || silhouette;
+  const liveBoard = useLiveModel(
+    onMap ? live : undefined,
+    'board',
+    equipment,
+    item.tonnage,
+  );
+  const printBoard = useSelectedModel(
+    onMap && !live ? active : undefined,
     'board',
   );
+  const board = live ? liveBoard : printBoard;
   const fixed = studio.parts;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette };

@@ -617,3 +617,52 @@ describe('manifest version 2 assembled mounts', () => {
     expect(paths).toEqual(fixture.files.map((f) => f.path).sort());
   });
 });
+
+describe('gallery bodies with their own connection points', () => {
+  const points = (entry: Record<string, unknown>) => ({
+    id: 'alpha-a1-bare',
+    baseId: 'alpha-a1',
+    board: entry.board,
+    studio: entry.studio,
+    points: true,
+  });
+  function withBody(change = (body: Record<string, unknown>) => body) {
+    const { manifestRoot } = makeV2Fixture();
+    const read = (dir: string) =>
+      readJson(join(manifestRoot, dir, 'manifest.json'));
+    const gallery = read('miniatures');
+    const mounts = read('miniature-mounts') as {
+      mountBodies: Record<string, unknown>[];
+    };
+    mounts.mountBodies.push(change(points(mounts.mountBodies[0])));
+    return { gallery, mounts };
+  }
+
+  it('gives a body without any mount a bundle of its two meshes', () => {
+    const { gallery, mounts } = withBody();
+    const bundles = expectedBundles(parseManifests(gallery, mounts));
+    expect(
+      bundles
+        .find((b) => b.name === 'mounts.alpha-a1.bin.br')
+        ?.files.map((f) => f.path),
+    ).toEqual([
+      'miniature-mounts/alpha-a1-bare.board.glb',
+      'miniature-mounts/alpha-a1-bare.studio.glb',
+    ]);
+    expect(
+      describedFilesForManifests(gallery as never, mounts as never).map(
+        (f) => f.path,
+      ),
+    ).toEqual(
+      expect.arrayContaining(['/miniature-mounts/alpha-a1-bare.studio.glb']),
+    );
+  });
+
+  it('refuses such a body with piece libraries as well', () => {
+    const { gallery, mounts } = withBody((body) => ({
+      ...body,
+      boardPieces: { sha256: 'a'.repeat(64), bytes: 1 },
+    }));
+    expect(() => parseManifests(gallery, mounts)).toThrow(/takes no pieces/);
+  });
+});

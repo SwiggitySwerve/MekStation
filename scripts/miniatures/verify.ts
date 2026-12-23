@@ -28,6 +28,7 @@ import {
   weaponMounts,
 } from '@/components/gameplay/miniatureAssets/catalog';
 import {
+  decodeBody,
   decodeMiniature,
   decodeSurfaces,
   partsFromSurfaces,
@@ -45,6 +46,10 @@ import {
   decodePieceLibrary,
   type IPieceLibrary,
 } from '@/components/gameplay/miniatureAssets/pieceLibrary';
+import {
+  hardpointTableErrors,
+  type IChassisHardpointTable,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -67,7 +72,7 @@ import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { hash } from './digest';
 import { encodeMiniature } from './encode';
 import { depictedErrors, stockRoster } from './mounts/checks';
-import { readVerifiedAsset } from './readAsset';
+import { readGlbCopyright, readVerifiedAsset } from './readAsset';
 import {
   readRecipes,
   checkRecipes,
@@ -91,24 +96,9 @@ function readMountPart(
 ) {
   const name = mountPartPath(body.id, kind);
   const data = readFileSync(join(publicRoot, name));
-  assert.equal(data.length, body[kind].bytes, name);
-  assert.equal(hash(data), body[kind].sha256, name);
+  assert.equal(data.length, body[kind]?.bytes, name);
+  assert.equal(hash(data), body[kind]?.sha256, name);
   return data;
-}
-
-/** Extract `asset.copyright` from a GLB binary's JSON chunk. */
-export function readGlbCopyright(glb: Uint8Array): string {
-  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
-  const jsonLength = view.getUint32(12, true);
-  const text = Buffer.from(
-    glb.buffer,
-    glb.byteOffset + 20,
-    jsonLength,
-  ).toString('utf8');
-  const doc = JSON.parse(text) as { asset?: { copyright?: unknown } };
-  if (typeof doc.asset?.copyright !== 'string')
-    throw Error('GLB lacks asset.copyright');
-  return doc.asset.copyright;
 }
 
 /** Derive an assembled mount's credit line from its bare body GLB's credit. */
@@ -475,11 +465,27 @@ export async function checkMounts(
     }
   }
   assert.equal(accepted.size, models.length, 'accepted weapon mounts');
-  if (options.version === 2) {
-    assert(
-      assembledMounts > 0,
-      'checked zero assembled mounts in version 2 manifest',
-    );
+  let pointBodies = 0;
+  for (const body of options.mountBodies ?? []) {
+    if (!body.points) continue;
+    pointBodies += 1;
+    assert(origins.has(body.baseId), body.id + ' base print');
+    for (const level of ['board', 'studio'] as const) {
+      const { points } = decodeBody(
+        readMountPart(body, level, options.publicRoot),
+        { id: body.id, level, sourceHash: body[level].surfaceHash },
+      );
+      assert.deepEqual(hardpointTableErrors(points), [], body.id + ' points');
+      assert.equal(
+        (points as IChassisHardpointTable).chassisId,
+        body.baseId,
+        body.id + ' points',
+      );
+    }
+  }
+  if (options.version === 2 && assembledMounts + pointBodies === 0)
+    assert.fail('checked zero assembled mounts in version 2 manifest');
+  if (assembledMounts > 0) {
     assert(cache.bodies.size > 0, 'checked zero prepared body files');
     assert(cache.libraries.size > 0, 'checked zero piece libraries');
   }
@@ -489,7 +495,7 @@ export async function checkMounts(
     bodies: bodies.size,
     libraries: cache.libraries.size,
     levels: models.length * 2,
-    files: files + cache.bodies.size + cache.libraries.size,
+    files: files + cache.bodies.size + cache.libraries.size + pointBodies * 2,
     poses: models.length * poses.length,
   };
   for (const [name, value] of Object.entries({

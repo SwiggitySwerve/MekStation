@@ -10,19 +10,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { logger } from '@/utils/logger';
 
-import type { IMiniatureSurface } from '../miniatureAssets/format';
-import type { IMountBodyFiles } from '../miniatureAssets/pack';
 import type { IEditedMiniatureProps } from './loadout/types';
 
-import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
-import {
-  modelBody,
-  mountBodyForBase,
-  stockModel,
-} from '../miniatureAssets/catalog';
-import { loadBodySurfaces } from '../miniatureAssets/load';
+import { modelBody, stockModel } from '../miniatureAssets/catalog';
+import { liveBody } from '../miniatureAssets/liveBody';
+import { useLiveModel } from '../miniatureAssets/useLiveModel';
 import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
-import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import {
   indexWorkshop,
   modelConfiguration,
@@ -31,41 +24,6 @@ import {
 import { Sculpt } from './Sculpt';
 
 type Bodies = ReturnType<typeof indexWorkshop>;
-
-function useBareBodySurfaces(body: IMountBodyFiles | undefined) {
-  const [state, setState] = useState<{
-    readonly bodyId?: string;
-    readonly surfaces?: readonly IMiniatureSurface[];
-    readonly failed: boolean;
-  }>({ failed: false });
-
-  useEffect(() => {
-    if (!body) return;
-    const controller = new AbortController();
-    void loadBodySurfaces(body, 'studio', controller.signal)
-      .then((loaded) => {
-        if (!controller.signal.aborted) {
-          setState({
-            bodyId: body.id,
-            surfaces: loaded,
-            failed: !loaded?.length,
-          });
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setState({ bodyId: body.id, surfaces: undefined, failed: true });
-        }
-      });
-    return () => controller.abort();
-  }, [body]);
-
-  if (!body) return { surfaces: undefined, loading: false, failed: false };
-  if (state.bodyId !== body.id) {
-    return { surfaces: undefined, loading: true, failed: false };
-  }
-  return { surfaces: state.surfaces, loading: false, failed: state.failed };
-}
 
 /** Only an index is needed. Never read the saved design over an unsaved edit. */
 export function EditedMiniature({
@@ -116,37 +74,15 @@ export function EditedMiniature({
       tonnage,
       found.referenceId,
     );
-    const baseId = body?.defaultModel ?? defaultAsset?.id;
-    const bareBody = baseId ? mountBodyForBase(baseId) : undefined;
-    const table = baseId ? PREPARED_HARDPOINTS.table(baseId) : undefined;
-    return { item, defaultAsset, bareBody, table };
+    return { item, defaultAsset, bareBody: body && liveBody(body) };
   }, [index, chassis, tonnage, configuration]);
 
-  const useBare = Boolean(matched?.bareBody && matched?.table);
-  const bare = useBareBodySurfaces(useBare ? matched?.bareBody : undefined);
+  const bareBody = matched?.bareBody;
+  const bare = useLiveModel(bareBody, 'studio', loadout.equipment, tonnage);
   const studio = useSelectedModel(
-    useBare ? undefined : matched?.defaultAsset,
+    bareBody ? undefined : matched?.defaultAsset,
     'studio',
   );
-
-  const assembledParts = useMemo(() => {
-    if (
-      !useBare ||
-      !matched?.bareBody ||
-      !matched?.table ||
-      !bare.surfaces?.length
-    ) {
-      return undefined;
-    }
-    return assembleCustomMount({
-      assetId: matched.bareBody.id,
-      level: 'studio',
-      bodySurfaces: bare.surfaces,
-      table: matched.table,
-      loadout: loadout.equipment,
-      tonnage,
-    }).parts;
-  }, [useBare, matched, bare.surfaces, loadout.equipment, tonnage]);
 
   if (index === undefined) {
     return (
@@ -156,8 +92,7 @@ export function EditedMiniature({
     );
   }
 
-  const fixed = useBare ? assembledParts : studio.parts;
-  const loading = useBare ? bare.loading : studio.loading;
+  const { parts: fixed, loading } = bareBody ? bare : studio;
 
   return (
     <figure

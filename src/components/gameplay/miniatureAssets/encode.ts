@@ -5,6 +5,8 @@
  */
 import { GameSide } from '@/types/gameplay';
 
+import type { IChassisHardpointTable } from '../miniatureHierarchy/hardpoints';
+
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
@@ -44,7 +46,11 @@ function toGltf(source: Float32Array) {
 }
 export function encodeMiniature(
   surfaces: readonly IMiniatureSurface[],
-  info: IMiniatureIdentity & { credit: string },
+  info: IMiniatureIdentity & {
+    credit: string;
+    /** The connection points of a bare gallery body, for this level. */
+    points?: IChassisHardpointTable;
+  },
 ): Buffer {
   const { credit, ...identity } = info;
   const bufferViews: {

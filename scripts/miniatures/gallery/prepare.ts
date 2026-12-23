@@ -60,14 +60,14 @@ async function withContext<T>(
 type Attempt = Awaited<ReturnType<typeof fitPrint>>;
 
 function withOutcomes(
-  { record, row, images }: Attempt,
+  { record, row, images, surfaces }: Attempt,
   outcomes: ReadonlyMap<string, Attempt['fit']>,
 ) {
   const considered = record.considered.map((score) => {
     const fit = outcomes.get(score.modelId);
     return fit ? { ...score, fit } : score;
   });
-  return { record: { ...record, considered }, row, images };
+  return { record: { ...record, considered }, row, images, surfaces };
 }
 
 /** A print which fails sections or registration never wins over one which
@@ -366,5 +366,12 @@ async function fitPrint(
     blocked,
     issues: row.issues,
   };
-  return { record, row, images: { studio: high.png, board: low.png }, fit };
+  return {
+    record,
+    row,
+    images: { studio: high.png, board: low.png },
+    /** The bare body of each level, as its points were measured. */
+    surfaces: { studio: high.surfaces, board: low.surfaces },
+    fit,
+  };
 }

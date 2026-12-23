@@ -13,24 +13,21 @@ import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
 import { logger } from '@/utils/logger';
 
 import type { IMiniatureAsset, IMountBodyFiles } from '../miniatureAssets/pack';
-import type { IChassisHardpointTable } from '../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IBodyRequest } from './requests';
 import type { IResolvedBody } from './resolveBody';
 import type { IBattleMiniature } from './types';
 
 import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
-import {
-  modelBody,
-  mountBodyForBase,
-  stockModel,
-} from '../miniatureAssets/catalog';
+import { modelBody, stockModel } from '../miniatureAssets/catalog';
 import { partsFromSurfaces } from '../miniatureAssets/decode';
 import {
-  loadAssetSurfaces,
-  loadBodySurfaces,
-  loadModel,
-} from '../miniatureAssets/load';
+  liveBody,
+  liveBodyOfPrint,
+  liveStockBody,
+  loadLiveBody,
+} from '../miniatureAssets/liveBody';
+import { loadAssetSurfaces, loadModel } from '../miniatureAssets/load';
 import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import { modelConfiguration } from '../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../miniatureWorkshop/stockLoadout';
@@ -114,15 +111,16 @@ async function mountAccepted(
 
 async function loadBareBodyAssembly(
   bareBody: IMountBodyFiles,
-  table: IChassisHardpointTable,
   loadout: readonly IMiniatureMount[],
   tonnage: number,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
+  warning = 'Could not load the bare artist body. Using the tactical token.',
 ): Promise<IBattleMiniature['parts'] | undefined> {
   try {
-    const bodySurfaces = await loadBodySurfaces(bareBody, 'board', signal);
-    if (signal.aborted || !bodySurfaces) return;
+    const live = await loadLiveBody(bareBody, 'board', signal);
+    if (signal.aborted || !live) return;
+    const { surfaces: bodySurfaces, table } = live;
     // One list for the intact body and every later section loss.
     const weighed = await fillMountTonnage(table, loadout);
     if (signal.aborted) return;
@@ -145,9 +143,7 @@ async function loadBareBodyAssembly(
   } catch {
     if (signal.aborted) return;
     onModelUnavailable?.();
-    logger.warn(
-      'Could not load the bare artist body. Using the tactical token.',
-    );
+    logger.warn(warning);
     return;
   }
 }
@@ -155,7 +151,6 @@ async function loadBareBodyAssembly(
 async function loadSegmentedAsset(
   asset: IMiniatureAsset,
   tonnage: number,
-  table: IChassisHardpointTable | undefined,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
   warning?: string,
@@ -164,11 +159,12 @@ async function loadSegmentedAsset(
     const rawSurfaces = await loadAssetSurfaces(asset, 'board', signal);
     if (signal.aborted || !rawSurfaces) return;
     const parts = boardScale(partsFromSurfaces(asset.id, rawSurfaces), tonnage);
+    const baseId = asset.mountTrial?.baseId ?? asset.id;
     return registerArtistSurfaces(parts, {
       kind: 'surfaces',
       assetId: asset.id,
       surfaces: rawSurfaces,
-      sectionCuts: table?.sectionCuts,
+      sectionCuts: PREPARED_HARDPOINTS.table(baseId)?.sectionCuts,
       tonnage,
     });
   } catch {
@@ -247,14 +243,11 @@ async function loadCustomBattleParts(
     custom.tonnage,
     recipe.referenceId,
   );
-  const baseId = body?.defaultModel ?? defaultAsset?.id;
-  const bareBody = baseId ? mountBodyForBase(baseId) : undefined;
-  const table = baseId ? PREPARED_HARDPOINTS.table(baseId) : undefined;
+  const bareBody = body && liveBody(body);
 
-  if (bareBody && table) {
+  if (bareBody) {
     return loadBareBodyAssembly(
       bareBody,
-      table,
       snapshotMounts(custom),
       custom.tonnage,
       signal,
@@ -265,7 +258,6 @@ async function loadCustomBattleParts(
     return loadSegmentedAsset(
       defaultAsset,
       custom.tonnage,
-      table,
       signal,
       onModelUnavailable,
     );
@@ -342,7 +334,45 @@ export async function loadBattleParts(
   const galleryAsset =
     automaticAsset && !automaticAsset.mountTrial ? automaticAsset : undefined;
 
-  // Intact stock units preserve the exact approved mount / gallery print path.
+  const loadLive = async (bareBody: IMountBodyFiles, warning?: string) => {
+    const loadout = await disclosedStockLoadout(
+      request,
+      match,
+      weapons,
+      stockMounts,
+      signal,
+      onModelUnavailable,
+    );
+    if (signal.aborted || !loadout) return;
+    return loadBareBodyAssembly(
+      bareBody,
+      loadout,
+      tonnage,
+      signal,
+      onModelUnavailable,
+      warning,
+    );
+  };
+
+  // A stock version which has no print of its own is drawn like a custom one,
+  // intact or not: its own guns on the bare body.
+  const stockBody = acceptedMount
+    ? undefined
+    : liveStockBody(
+        match.id,
+        chosen?.mountTrial ? undefined : request.appearance,
+        tonnage,
+        recipe.referenceId,
+      );
+  if (stockBody) {
+    const parts = await loadLive(
+      stockBody,
+      'Could not load the bare artist body. Using the stock miniature.',
+    );
+    if (signal.aborted || parts) return parts;
+  }
+
+  // Any other intact stock unit shows the exact approved mount or print.
   if (!request.sectionLoss) {
     if (acceptedMount) {
       try {
@@ -378,35 +408,13 @@ export async function loadBattleParts(
   // refetch.
   const target = acceptedMount ?? galleryAsset;
   if (!target) return;
-  const baseId = target.mountTrial?.baseId ?? target.id;
-  const table = PREPARED_HARDPOINTS.table(baseId);
-  const bareBody = mountBodyForBase(baseId);
-
-  if (bareBody && table) {
-    const loadout = await disclosedStockLoadout(
-      request,
-      match,
-      weapons,
-      stockMounts,
-      signal,
-      onModelUnavailable,
-    );
-    if (signal.aborted || !loadout) return;
-    return loadBareBodyAssembly(
-      bareBody,
-      table,
-      loadout,
-      tonnage,
-      signal,
-      onModelUnavailable,
-    );
-  }
+  const bareBody = liveBodyOfPrint(target.mountTrial?.baseId ?? target.id);
+  if (bareBody && bareBody !== stockBody) return loadLive(bareBody);
 
   if (acceptedMount) {
     const mountParts = await loadSegmentedAsset(
       acceptedMount,
       tonnage,
-      table,
       signal,
       onModelUnavailable,
       'Could not load the weapon mount. Using the automatic miniature.',
@@ -417,7 +425,6 @@ export async function loadBattleParts(
     return loadSegmentedAsset(
       galleryAsset,
       tonnage,
-      table,
       signal,
       onModelUnavailable,
       'Could not load the stock miniature. Using the tactical token.',

@@ -45,7 +45,7 @@ Keep the contents of [public/miniatures](../../public/miniatures) together. The 
 
 In **Miniature Workshop → Weapon mounts**, choose a card to preview that appearance on the named stock design. The cards are paged; the search box finds one by chassis or model code. **Use in Battle** applies it on this device, and **Show Fitted Weapon Mounts** turns mounts on for every design that has one. **Compare original** shows the source sculpt and the trial at the same angle. **Compare current map** shows the board and studio versions. The choice also appears under **Battle miniature** in Quick Game and the skirmish picker. Choose **Automatic** to restore the normal gallery selection for that design.
 
-The [pilot](../../docs/audits/2026-12-17-arm-mount-pilot.md) covered three Panther, four Wasp and two Catapult configurations. The [installed manifest](../../public/miniature-mounts/manifest.json) lists the reviewed appearances. Pack 2 supplies complete stock models. The board requires the exact stock design and its disclosed weapon signature, including mount identity, location and facing. Live custom assembly needs a prepared bare body in the installed pack and a matching hardpoint table. A local candidate cannot supply either to the game.
+The [pilot](../../docs/audits/2026-12-17-arm-mount-pilot.md) covered three Panther, four Wasp and two Catapult configurations. The [installed manifest](../../public/miniature-mounts/manifest.json) lists the reviewed appearances. Pack 2 supplies complete stock models. The board requires the exact stock design and its disclosed weapon signature, including mount identity, location and facing. Live custom assembly needs a prepared bare body in the installed pack and a matching hardpoint table. A gallery body brings its own table: see [Put finished gallery bodies in a pack](#put-finished-gallery-bodies-in-a-pack).
 
 ### Check a chassis for hot-swap
 
@@ -73,6 +73,18 @@ Use **Side by side** to keep the artist model visible. **A** flips between the a
 Run `npm run miniatures:hardpoints -- --check` to compare the prepared tables with their recipe sources. The generator derives known multi-weapon and alternate bracket positions from reviewed assemblies. Unreviewed gallery measurements stay in the output folder.
 
 After changing seat fitting or launcher geometry, run `node --import tsx scripts/miniatures/rackPlates.ts --check`. It refits the nine classic chassis with measured launcher plates and compares them with the committed records. This takes several minutes and needs the model files. CI only checks the committed records. Use `--write` to refresh them, then run oxfmt on the file.
+
+### Put finished gallery bodies in a pack
+
+```sh
+npm run miniatures:pack-gallery -- --out ../gallery-pack --bodies orion-on1-k
+```
+
+The [pack command](packGallery.ts) measures each body again and writes two bare GLBs for it, one per detail level. Each file carries the connection points and section cuts of its level. From that one body the game draws the guns of every stock version and every custom build, so there is no recipe, approval or drawing per version. A version whose own print the artist made keeps that print, and so does an appearance the player chose.
+
+A body is left out, and the command returns a nonzero status, when a stock gun has no good place, when a check of the custom builds, the removals or the registration failed, or when a version needs a fitting which only a gallery script draws. Such a gun or tool needs its own connection point first. The command then builds every stock loadout from the finished files as the game does and names each gun that is left off. Failed section cuts do not keep a body out.
+
+The output holds only the new files and a `manifest.json` of version 2: the installed manifest with the new bodies added. To make a pack, put the files beside the installed ones. The command never writes under `public` and never changes the pin. Look at the bodies before you publish them.
 
 ### Check a separate stock print
 
