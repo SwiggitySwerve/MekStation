@@ -20,6 +20,7 @@ import {
   CombatEndReason,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { crippleEndLabel } from '@/utils/gameplay/postBattleReport';
 
 import { battleResultBanner } from './battleResultBanner';
 
@@ -81,8 +82,11 @@ export function PostBattleHeader({
         className="text-text-theme-secondary mt-2 text-base"
         data-testid="post-battle-end-reason"
       >
-        {endReasonLabel(outcome.endReason)} &middot; Turn{' '}
-        {outcome.report.turnCount}
+        {crippleEndLabel(
+          outcome.report,
+          outcomeKey === 'defeat' ? 'loser' : 'winner',
+        ) ?? endReasonLabel(outcome.endReason)}{' '}
+        &middot; Turn {outcome.report.turnCount}
       </p>
       <p
         className="text-text-theme-muted mt-1 font-mono text-xs"

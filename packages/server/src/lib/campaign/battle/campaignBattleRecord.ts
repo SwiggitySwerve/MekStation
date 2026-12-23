@@ -1,8 +1,8 @@
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 
 /**
- * Storage integrity and exact state reconstruction. Unknown histories
- * also require the command proof in recoverCampaignBattle.
+ * Storage integrity and exact state reconstruction. recoverCampaignBattle
+ * adds the opening, deployment and command checks a continuation needs.
  * @spec openspec/specs/game-session-management/spec.md
  */
 import { eventStorageCopy } from '@/lib/events/replay/eventValues';
@@ -30,7 +30,7 @@ export function saveCampaignBattle(
   return { ...body, digest: hashState(body) };
 }
 
-/** @internal Always recompute the digest, including for a known history. */
+/** @internal Recompute the digest and the dice position from the stored bytes. */
 export function readCampaignBattleRecord(
   saved: ICampaignBattleSave,
 ): ICampaignBattle {

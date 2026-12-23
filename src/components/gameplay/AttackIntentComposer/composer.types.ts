@@ -123,8 +123,8 @@ export interface IWeaponPaletteRow {
   readonly assignmentBlockedReason?: string;
   /** Requested mode or the trajectory selected by the projection. */
   readonly mode: WeaponFireMode;
-  /** `true` when the weapon offers a Direct/Indirect mode selector. */
-  readonly supportsIndirectMode: boolean;
+  /** The fire modes to choose from; empty when there is no choice. */
+  readonly fireModes: readonly WeaponFireMode[];
   /** Listed heat, damage and ranges; null when the record carries none. */
   readonly listedStats: IListedWeaponStats | null;
 }

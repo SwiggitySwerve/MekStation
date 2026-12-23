@@ -24,7 +24,8 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
-import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import { canonicalizeParsedJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
+import { digestCanonicalText } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
   RollCapture,
   SeededDiceRoller,
@@ -65,7 +66,7 @@ export function digestCommandPostState(session: IGameSession): string {
       units: state.units,
     }),
   ) as unknown;
-  return digestReplayCheckpointState(normalized);
+  return digestCanonicalText(canonicalizeParsedJsonV1(normalized));
 }
 
 export function decideCommandBatch(

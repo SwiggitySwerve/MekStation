@@ -636,6 +636,7 @@ const vehicleInitSchema = z
     armor: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     structure: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     altitude: finiteNumber.optional(),
+    armoredMotiveSystem: z.literal(true).optional(),
     criticalAvailability: vehicleCriticalAvailabilityProfileSchema.optional(),
   })
   .strict();
@@ -719,6 +720,7 @@ export const gameUnitSchema = z
     initiativeEquipment: initiativeEquipmentProfileSchema.optional(),
     c3Equipment: z.array(c3EquipmentMountStateSchema).optional(),
     weaponLocationById: z.record(z.string(), z.string()).optional(),
+    apolloWeaponIds: z.array(z.string()).optional(),
     partialWingJumpBonus: finiteNumber.optional(),
     leftLegHasTalons: z.boolean().optional(),
     rightLegHasTalons: z.boolean().optional(),

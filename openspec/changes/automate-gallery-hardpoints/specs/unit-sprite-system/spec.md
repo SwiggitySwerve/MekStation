@@ -231,7 +231,7 @@ A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured o
 
 ### Requirement: One length for one weapon on one mech
 
-Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one length, except where the prints have barrels of different lengths: two measured or two estimated barrels each keep their own. A gun on a seat without a barrel, or on a face of ports, SHALL be as long as its twin on a measured barrel is from its seat to its muzzle, else as its twin on an estimated one. The artist's own cut-out gun on a face of ports and a closed pod SHALL take no length from a twin. The length counts from where the gun stands, so that a gun on the plate of a rack or in a collar is not shortened by the plate's or the collar's depth. A gun on an estimated barrel SHALL take the length of a twin on a measured one. A measured barrel, a flush lens and a recorded muzzle SHALL keep their own length. A lens, which stands out less than half the smaller of its width and height, and a recorded muzzle SHALL NOT give theirs to a twin. Of several twins one at the same location gives the length, else one at the mirrored location, else one on the same side, else any, by seat id; no measured distance decides, so that both detail levels choose the same twin. The rule SHALL read the guns of the intact mech, so that losing a part never changes a gun which remains.
+Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one length, except where the prints have barrels of different lengths: two measured or two estimated barrels each keep their own. A gun on a seat without a barrel, or on a face of ports, SHALL be as long as its twin on a measured barrel is from its seat to its muzzle, else as its twin on an estimated one, else as its twin on a flush lens, under the conditions below. The artist's own cut-out gun on a face of ports and a closed pod SHALL take no length from a twin. The length counts from where the gun stands, so that a gun on the plate of a rack or in a collar is not shortened by the plate's or the collar's depth. A gun on an estimated barrel SHALL take the length of a twin on a measured one. A measured barrel, a flush lens and a recorded muzzle SHALL keep their own length. A recorded muzzle SHALL NOT give its length to a twin. A lens, which stands out less than half the smaller of its width and height, SHALL give its length only where no twin has a measured or an estimated barrel, and only to a gun which at that length stands out of the armor by at least a quarter of the smaller of its table width and height and keeps its back in the armor behind a collar. It SHALL do so only on a seat, and for a drawn weapon, that offline preparation measured with that lens: the seat names them (`lensLengths`), and on any other seat, or with any other weapon, the gun keeps its next length. Both detail levels SHALL decide by the larger of their two table sizes. Of several twins one at the same location gives the length, else one at the mirrored location, else one on the same side, else any, by seat id; no measured distance decides, so that both detail levels choose the same twin. The rule SHALL read the guns of the intact mech, so that losing a part never changes a gun which remains.
 
 #### Scenario: A twin without a measured barrel
 
@@ -255,7 +255,7 @@ Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one
 
 ### Requirement: Covered lengths
 
-Offline preparation SHALL place the seats with the lengths which belong to a place alone: a measured barrel, a flush lens and the table. The length of an estimated barrel or of a twin SHALL then be tried at that place and SHALL NOT move the gun. Where it leaves the muzzle covered, and the table's length does not, the gun SHALL take the length of its next twin, and at last the table's, provided the change adds no other fault. Barrels whose lengths differ by no more than the size check's tolerance count as one length. The studio seat SHALL name the seats whose length it does not take (`coveredLengths`), and the board SHALL take that list over, so that both levels take the length of the same barrel. Each level measures that barrel on its own mesh.
+Offline preparation SHALL place the seats with the lengths which belong to a place alone: a measured barrel, a flush lens and the table. The length of an estimated barrel or of a twin SHALL then be tried at that place and SHALL NOT move the gun. Where it leaves the muzzle covered, and the table's length does not, the gun SHALL take the length of its next twin, and at last the table's, provided the change adds no other fault. A length taken from a lens SHALL be passed over in the same way for any new fault of that gun, and where the gun, after any heel, does not rest on the armor at either detail level (see the longer heel below). Barrels whose lengths differ by no more than the size check's tolerance count as one length. The studio seat SHALL name the seats whose length it does not take (`coveredLengths`), and the board SHALL take that list over, so that both levels take the length of the same barrel. It SHALL likewise name each lens whose length a gun takes there in a stock or trial loadout, with those weapons (`lensLengths`), and no others; the board SHALL take that over too. A moved seat keeps neither list from its old place. Each level measures that barrel on its own mesh.
 
 #### Scenario: A chest gun behind a ridge
 
@@ -269,7 +269,7 @@ Offline preparation SHALL place the seats with the lengths which belong to a pla
 
 ### Requirement: One gun per connection point
 
-A connection point SHALL hold one gun. The one exception is a reviewed pair: a reviewed layout for exactly those weapons, or a paired launcher bay, which holds both at full table size at both detail levels without overlap. Guns SHALL NOT be narrowed, lined up or otherwise made to share a point. A gun with no point SHALL be left off.
+A connection point SHALL hold one gun. The one exception is a reviewed pair: a reviewed layout for exactly those weapons, or a paired launcher bay, which holds both at full table size at both detail levels without overlap. Two equal launchers on one plain printed bay SHALL each take half of its face, side by side, else one above the other, where the table's tubes fit inside the rims of both halves. Guns SHALL NOT be narrowed, lined up or otherwise made to share a point. A gun with no point SHALL be left off.
 
 #### Scenario: More guns than points
 
@@ -283,7 +283,12 @@ A connection point SHALL hold one gun. The one exception is a reviewed pair: a r
 
 ### Requirement: Extra connection points fill only what the ordinary seats cannot
 
-An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, and before it joins a reviewed pair. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun. The tied-bore and spaced-rack choices SHALL NOT see them.
+An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, but only where no reviewed pair or paired bay takes it. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun. The tied-bore and spaced-rack choices SHALL NOT see them.
+
+#### Scenario: A bay holds both launchers
+
+- **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
+- **THEN** both SHALL be drawn on the bay
 
 #### Scenario: Every gun has an ordinary seat
 
@@ -403,14 +408,36 @@ Where the drawn gun is clearly thinner than the printed barrel, the flat cut fac
 - **WHEN** the gun is about as thick as the printed barrel, or no cut face lies under the barrel
 - **THEN** no plate SHALL be drawn
 
-### Requirement: Longer heel behind a gun on a bevel
+### Requirement: Longer heel behind a hanging gun back
 
-Where the drawn gun is wider than the armor under it and corners of its back would stand in front of the armor, the seat MAY store how far to carry that back face, in its own outline, straight into the armor. The depth SHALL be measured once, offline, at each detail level, so that every corner ends inside the body. The heel is a support, not a part of the gun: it SHALL NOT change the gun's size or place, it belongs to the seat's section and disappears with it, and a moved seat keeps no depth from its old place.
+The back of a drawn stock gun hangs where one of its corners stands more than 0.5 body units in front of the armor of its own motion group, or has no such armor behind it. Where one heel of at most 1.2 body units, of which the last 0.05 lie inside the armor, carries every stock gun of the seat into the armor and changes no other check (clearance of the probe, custom and stock loadouts, and the sections), the seat SHALL store that depth: how far to carry the back face, in its own outline, straight into the armor. The depth SHALL be measured once, offline, at each detail level, on the final seats. It SHALL NOT choose or move a seat, and one level SHALL NOT take the depth of the other. A depth from a points file is kept. What is not closed so SHALL be listed, with how far it hangs, in `scripts/miniatures/mounts/hangingGuns.json`: one line per body, seat and gun, at the worst of its variants and detail levels, the worst first. The distance goes straight back to the armor or, where there is none behind, to the nearest armor. The weapon size check SHALL fail on a hanging gun of a gallery record which is not in that list and on a listed one which hangs farther than its line says. It SHALL NOT fail on one which hangs less. A hanging back SHALL NOT keep a variant from being clear, a body out of a pack or a fitting off its variant.
+
+A gun which takes the length of a lens is a loose plate wherever a gap shows behind it. It SHALL get its heel for any gap, in a trial build too, and where a gap stays at either detail level it SHALL pass over the lens at both. Two guns on one seat get no heel. The check does not cover the artist's cut-out guns, the guns a hand fit holds, the body another print lends with a shield, or a printed bay with a leaning plate, which has no flat back. The heel is a support, not a part of the gun: it SHALL NOT change the gun's size or place, it belongs to the seat's section and disappears with it, and a moved seat keeps no depth from its old place.
 
 #### Scenario: A gun wider than the plate
 
 - **WHEN** a seat stores a heel depth and holds the stock gun it was measured with
 - **THEN** every corner of the back of what is drawn there SHALL lie inside the armor, and the heel SHALL NOT come out elsewhere on the body or reach past the gun's outline
+
+#### Scenario: A heel would be too long
+
+- **WHEN** a back corner has no armor within 1.15 body units behind it, so that its heel would be longer than 1.2
+- **THEN** the seat SHALL get no heel and the gun SHALL be listed with its distance
+
+#### Scenario: A gun hangs which the list does not allow
+
+- **WHEN** a gallery record holds a hanging gun without a line, or farther out than its line
+- **THEN** the weapon size check SHALL fail and SHALL name the body, variant, gun, seat and distance
+
+#### Scenario: A gun as short as a lens does not rest on the armor
+
+- **WHEN** no heel closes the gap behind a gun of a lens's length at one detail level
+- **THEN** that gun SHALL take its next length at both levels
+
+#### Scenario: A custom gun meets a lens it was not measured with
+
+- **WHEN** a custom loadout puts a weapon on a seat which does not name that weapon for the lens of its twin
+- **THEN** the gun SHALL keep the length it has without that lens
 
 ### Requirement: Size rules keep the viewer boundary and approved pack files
 

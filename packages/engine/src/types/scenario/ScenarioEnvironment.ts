@@ -1,3 +1,5 @@
+import type { IEnvironmentalConditions } from '../gameplay/EnvironmentalConditions';
+
 import {
   BiomeType,
   ScenarioObjectiveType,
@@ -39,6 +41,8 @@ export interface IModifierImplementation {
     | 'objective_modifier';
   /** Implementation-specific parameters */
   readonly parameters: Readonly<Record<string, unknown>>;
+  /** Environmental conditions this modifier sets on the battle. */
+  readonly conditions?: Partial<IEnvironmentalConditions>;
 }
 
 /**

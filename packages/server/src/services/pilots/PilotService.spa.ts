@@ -4,7 +4,12 @@ import type {
   ISPADesignation,
 } from '@/types/pilot';
 
-import { getSPADefinition, hasSPA, resolveSPAId } from '@/lib/spa';
+import {
+  getSPADefinition,
+  hasSPA,
+  resolveSPAId,
+  spaCreationRefusal,
+} from '@/lib/spa';
 import {
   SPA_DESIGNATION_SCHEMA,
   catalogDesignationToKind,
@@ -41,15 +46,11 @@ export function purchasePilotSPA(
   }
 
   const creationOnly = spa.isOriginOnly || spa.isFlaw;
-  const inCreation = !creationOnly || repo.isInCreation(pilotId);
-  if (spa.isOriginOnly && !inCreation) {
-    return validationError(
-      `${spa.displayName} can only be taken at pilot creation`,
-    );
-  }
-  if (spa.isFlaw && !inCreation) {
-    return validationError('Flaws can only be taken at pilot creation');
-  }
+  const refusal = spaCreationRefusal(
+    spa,
+    !creationOnly || repo.isInCreation(pilotId),
+  );
+  if (refusal) return validationError(refusal);
 
   const designationError = validateDesignation(spa, options?.designation);
   if (designationError) return validationError(designationError);

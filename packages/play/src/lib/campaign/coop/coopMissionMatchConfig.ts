@@ -1,5 +1,6 @@
 /** @spec openspec/specs/coop-campaign-sync/spec.md */
-import type { IEncounter } from '@/types/encounter';
+import { VictoryConditionType, type IEncounter } from '@/types/encounter';
+import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleVictory';
 
 /** Turn limit a co-op mission match uses when no victory condition names one. */
 export const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
@@ -8,6 +9,8 @@ export interface ICoopMissionMatchConfig {
   readonly mapRadius: number;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
+  /** Set when the encounter uses the Cripple victory condition. */
+  readonly crippleThreshold?: number;
 }
 
 /**
@@ -21,6 +24,9 @@ export function coopMissionMatchConfig(
     'mapConfig' | 'victoryConditions' | 'optionalRules'
   >,
 ): ICoopMissionMatchConfig {
+  const cripple = encounter.victoryConditions.find(
+    ({ type }) => type === VictoryConditionType.Cripple,
+  );
   return {
     mapRadius: encounter.mapConfig.radius,
     turnLimit:
@@ -28,5 +34,8 @@ export function coopMissionMatchConfig(
         (condition) => condition.turnLimit !== undefined,
       )?.turnLimit ?? COOP_MISSION_DEFAULT_TURN_LIMIT,
     optionalRules: [...encounter.optionalRules],
+    ...(cripple && {
+      crippleThreshold: cripple.threshold ?? DEFAULT_CRIPPLE_THRESHOLD,
+    }),
   };
 }

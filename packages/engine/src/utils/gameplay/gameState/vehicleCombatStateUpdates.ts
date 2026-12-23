@@ -6,10 +6,14 @@ import type {
   IVehicleCombatState,
   IGameState,
   IMotiveDamagedPayload,
+  IVTOLCrashCheckPayload,
 } from '@/types/gameplay';
+
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 
 import { applyMotiveDamageToState } from '../motiveDamage';
 import { stunCrew } from '../vehicleCrewStun';
+import { applyTurretLocked } from '../vehicleCriticalHitResolution';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyVehicleMotiveDamaged(
@@ -25,14 +29,31 @@ export function applyVehicleMotiveDamaged(
         kind: 'vehicle',
         state: {
           ...vehicle,
-          motive: applyMotiveDamageToState(vehicle.motive, {
-            mpPenalty: payload.mpPenalty,
-            immobilized: payload.severity === 'immobilized',
-          }),
+          motive: applyMotiveDamageToState(vehicle.motive, payload),
         },
       },
     };
   });
+}
+
+/** Bring a flying vehicle down. Older crash events carry no new altitude. */
+export function applyVTOLCrashCheck(
+  state: IGameState,
+  { altitudeAfter, facing, unitId }: IVTOLCrashCheckPayload,
+): IGameState {
+  if (altitudeAfter === undefined) return state;
+  return updateUnitState(state, unitId, (unit) =>
+    unit.combatState?.kind !== 'vehicle'
+      ? unit
+      : {
+          ...unit,
+          facing: facing ?? unit.facing,
+          combatState: {
+            kind: 'vehicle',
+            state: { ...unit.combatState.state, altitude: altitudeAfter },
+          },
+        },
+  );
 }
 
 type VehicleCombatEnvelope = IUnitGameState['combatState'];
@@ -41,6 +62,7 @@ type VehicleDestructionCause = NonNullable<
 >;
 type VehicleCriticalHandler = (
   vehicle: IVehicleCombatState,
+  payload: ICriticalHitResolvedPayload,
 ) => IVehicleCombatState;
 
 const VEHICLE_CRITICAL_EFFECT_HANDLERS: Readonly<
@@ -124,7 +146,10 @@ export function applyVehicleCriticalToCombatState(
 
   const vehicle = cloneVehicleMutableState(unit.combatState.state);
   const handler = VEHICLE_CRITICAL_EFFECT_HANDLERS[payload.effect];
-  return { kind: 'vehicle', state: handler ? handler(vehicle) : vehicle };
+  return {
+    kind: 'vehicle',
+    state: handler ? handler(vehicle, payload) : vehicle,
+  };
 }
 
 function cloneVehicleMutableState(
@@ -185,12 +210,11 @@ function applyEngineHit(vehicle: IVehicleCombatState): IVehicleCombatState {
   };
 }
 
-function lockTurret(vehicle: IVehicleCombatState): IVehicleCombatState {
-  return {
-    ...vehicle,
-    turretLock: { ...vehicle.turretLock, primaryLocked: true },
-    motive: { ...vehicle.motive, turretLocked: true },
-  };
+function lockTurret(
+  vehicle: IVehicleCombatState,
+  { location }: ICriticalHitResolvedPayload,
+): IVehicleCombatState {
+  return applyTurretLocked(vehicle, location === VehicleLocation.TURRET_2);
 }
 
 function applyRotorDamage(vehicle: IVehicleCombatState): IVehicleCombatState {

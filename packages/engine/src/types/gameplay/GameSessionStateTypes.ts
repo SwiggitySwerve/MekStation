@@ -152,7 +152,8 @@ export interface IINarcPodState {
 export type IArtemisFcsKind =
   | 'artemis_iv'
   | 'prototype_artemis_iv'
-  | 'artemis_v';
+  | 'artemis_v'
+  | 'apollo';
 
 export interface IDestroyedArtemisFcsState {
   /** Source-backed Artemis FCS family whose critical slot was destroyed. */
@@ -624,6 +625,8 @@ export interface IUnitGameState {
    * gates to distinguish arm-fired weapons from torso/head/leg weapons.
    */
   readonly weaponLocationById?: Readonly<Record<string, string>>;
+  /** Launchers with an Apollo fire control system, working or not. */
+  readonly apolloWeaponIds?: readonly string[];
   readonly edgePointsRemaining?: number;
   /**
    * Pilot SPA ids available to attack/to-hit resolvers. Kept as catalog ids
@@ -832,6 +835,14 @@ export interface IGameState {
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /**
+   * The Cripple victory condition, from the opening. Absent: the battle has no
+   * such condition. Owner: `objectives/crippleVictory.ts`.
+   */
+  readonly crippleVictory?: {
+    readonly threshold: number;
+    readonly crippledAtStart: readonly string[];
+  };
   /** Game ID */
   readonly gameId: string;
   /** Current status */

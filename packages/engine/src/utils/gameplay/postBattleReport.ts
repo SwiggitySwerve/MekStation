@@ -12,6 +12,7 @@
 import type {
   GameSide,
   IDamageAppliedPayload,
+  IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
   IGameSession,
@@ -21,6 +22,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { crippleThreshold } from '@/utils/gameplay/objectives/crippleVictory';
 
 /** Schema version literal -- bump on breaking changes to the report. */
 export type PostBattleReportVersion = 1;
@@ -219,6 +221,38 @@ export function derivePostBattleReport(
     mvpUnitId,
     log: session.events,
   };
+}
+
+type EndedReport = Pick<IPostBattleReport, 'reason' | 'winner' | 'log'>;
+
+/** How the Cripple condition ended the battle; null when something else did. */
+export function crippleEndLabel(
+  report: EndedReport,
+  perspective: 'winner' | 'loser' = 'winner',
+): string | null {
+  const opening = report.log.find((e) => e.type === GameEventType.GameCreated)
+    ?.payload as IGameCreatedPayload | undefined;
+  if (
+    report.reason !== 'objective' ||
+    crippleThreshold(opening?.config?.victoryConditions) === undefined ||
+    Object.keys(opening?.objectives ?? {}).length > 0
+  )
+    return null;
+  if (report.winner === 'draw') return 'Both Forces Crippled';
+  return perspective === 'loser'
+    ? 'Your Force Crippled'
+    : 'Enemy Force Crippled';
+}
+
+/** The result line of a whole report. */
+export function battleEndLabel(
+  report: EndedReport,
+  perspective: 'winner' | 'loser' = 'winner',
+): string {
+  return (
+    crippleEndLabel(report, perspective) ??
+    victoryReasonLabel(report.reason, perspective)
+  );
 }
 
 /**

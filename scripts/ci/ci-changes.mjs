@@ -64,11 +64,10 @@ const {
 const packageMap = require('../qc/boundaries/packages.json');
 
 /**
- * The one switch for tests in PR Checks. Off during the repository split
- * (owner, 2026-12-23: "skip tests altogether for now"); only a manual run then
- * runs them. docs/ci/tests.md says how to turn them on again.
+ * The one switch for tests in PR Checks. When off, only a manual run runs them
+ * (docs/ci/tests.md).
  */
-export const TESTS_ON = false;
+export const TESTS_ON = true;
 
 export const GATES = [
   ...TEST_PACKAGES,

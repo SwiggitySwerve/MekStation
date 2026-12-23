@@ -176,6 +176,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     attackerState,
     targetState,
     d6Roller,
+    grid,
   });
   currentSession = appendPhysicalAttackPsrEvents({
     session: currentSession,

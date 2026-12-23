@@ -6,7 +6,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
-import { parseWaterDepth } from '@/utils/gameplay/waterDepth';
+import { lowestAltitude } from '@/utils/gameplay/vehicleAltitude';
 
 import { lamAirMekLandingControlPatch } from './runtimeAirMekLandingControl';
 import { normalizedCommandConversionMode } from './runtimeConversionRules';
@@ -87,21 +87,6 @@ function maxFeatureLevel(
   );
 }
 
-function activeUnitWaterDepth(ctx: ITacticalCommandContext): number {
-  return parseWaterDepth(ctx.activeUnitTerrain ?? '');
-}
-
-function activeUnitWoodsFoliageElevation(ctx: ITacticalCommandContext): number {
-  const hasWoods = terrainFeaturesFromString(ctx.activeUnitTerrain ?? '').some(
-    (feature) =>
-      feature.type === TerrainType.LightWoods ||
-      feature.type === TerrainType.HeavyWoods,
-  );
-  // MegaMek gates VTOL/WiGE landing below FOLIAGE_ELEV + 1. MekStation does
-  // not yet encode FOLIAGE_ELEV separately, so use the represented LOS height.
-  return hasWoods ? 2 : 0;
-}
-
 function maxVehicleAltitude(ctx: ITacticalCommandContext): number {
   const baseElevation = activeUnitBaseElevation(ctx);
   const bridgeLevel = maxFeatureLevel(ctx, TerrainType.Bridge);
@@ -156,29 +141,11 @@ function climbClearanceBlockedReason(
 }
 
 function minVehicleAltitude(ctx: ITacticalCommandContext): number {
-  const altitude = currentVehicleAltitude(ctx);
-  let minElevation = 0;
-  const bridgeLevel = maxFeatureLevel(ctx, TerrainType.Bridge);
-  if (bridgeLevel > 0 && altitude >= bridgeLevel) {
-    minElevation = Math.max(minElevation, bridgeLevel);
-  }
-
-  const waterDepth = activeUnitWaterDepth(ctx);
-  if (waterDepth > 0 && !isLamAirMekWigeAltitudeControl(ctx)) {
-    minElevation = Math.max(minElevation, 1);
-  }
-
-  const woodsFoliageElevation = activeUnitWoodsFoliageElevation(ctx);
-  if (woodsFoliageElevation > 0) {
-    minElevation = Math.max(minElevation, woodsFoliageElevation + 1);
-  }
-
-  const buildingLevel = maxFeatureLevel(ctx, TerrainType.Building);
-  if (buildingLevel > 0) {
-    minElevation = Math.max(minElevation, buildingLevel - waterDepth);
-  }
-
-  return Math.max(0, minElevation);
+  return lowestAltitude(
+    terrainFeaturesFromString(ctx.activeUnitTerrain ?? ''),
+    currentVehicleAltitude(ctx),
+    isLamAirMekWigeAltitudeControl(ctx),
+  );
 }
 
 function altitudeControlUnavailableReason(

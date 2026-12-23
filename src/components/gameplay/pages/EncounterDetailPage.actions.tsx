@@ -19,8 +19,7 @@ export function EncounterScenarioGeneratorSection({
             Auto-Generate Scenario
           </h2>
           <p className="text-text-theme-muted mt-1 text-sm">
-            Automatically generate enemy forces, battle modifiers, and terrain
-            based on your player force.
+            Builds an opposing force to match yours and picks a map for it.
           </p>
         </div>
         <Button

@@ -24,8 +24,7 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 /**
  * The locations a vehicle hit location roll can resolve to.
  *
- * `front`, `left_side`, `right_side`, `rear`, `turret`, and (VTOL only) `rotor`
- * — all are the domain of the 6-section vehicle hit-location table.
+ * `turret_2` is the second of two turrets; only a VTOL has a `rotor`.
  */
 export type VehicleHitLocation =
   | 'front'
@@ -33,6 +32,7 @@ export type VehicleHitLocation =
   | 'right_side'
   | 'rear'
   | 'turret'
+  | 'turret_2'
   | 'rotor';
 
 /**
@@ -50,6 +50,11 @@ export interface IVehicleHitLocationResult {
   readonly location: VehicleHitLocation;
   /** True when the table entry marks a TAC (Through-Armor Critical) trigger. */
   readonly isTAC: boolean;
+  /**
+   * Set when the roll also damages the motive system: what the struck side
+   * adds to that roll.
+   */
+  readonly motiveModifier?: number;
   /** True when hull-down vehicle rules fixed the location without using the table roll. */
   readonly hullDownFixedLocation?: boolean;
   /** Short replay/debug reason for a hull-down fixed-location result. */
@@ -71,17 +76,20 @@ export type MotiveDamageSeverity =
   | 'immobilized';
 
 /**
- * Result of a single 2d6 motive-damage table roll.
+ * What a hit did to the motive system: a roll on its table, or the cruise MP
+ * a VTOL loses without a roll.
  */
-export interface IMotiveDamageRollResult {
-  readonly dice: readonly [number, number];
-  readonly roll: number;
+export interface IMotiveDamageResult {
+  readonly dice?: readonly [number, number];
+  readonly roll?: number;
   readonly severity: MotiveDamageSeverity;
   /** How much cruise MP this roll deducts (positive number). */
   readonly mpPenalty: number;
   /** Whether this roll should also mark the vehicle as immobilized outright. */
   readonly immobilized: boolean;
 }
+
+export type IMotiveDamageRollResult = Required<IMotiveDamageResult>;
 
 // =============================================================================
 // Vehicle Critical Hit
@@ -147,6 +155,8 @@ export interface IMotiveDamageState {
   readonly originalCruiseMP: number;
   /** Accumulated cruise-MP reduction (always ≥ 0). */
   readonly penaltyMP: number;
+  /** Degrees of motive damage suffered, each once. Absent while there are none. */
+  readonly steeringDamage?: readonly MotiveDamageSeverity[];
   /** Set once the vehicle is fully immobilized. */
   readonly immobilized: boolean;
   /**
@@ -189,6 +199,11 @@ export interface IVehicleCombatState {
   readonly structure: Readonly<
     Partial<Record<VehicleLocation | VTOLLocation, number>>
   >;
+  /**
+   * Locations built without armor. Absent when there are none. Armor a
+   * campaign unit has already lost does not put a location here.
+   */
+  readonly unarmoredLocations?: readonly (VehicleLocation | VTOLLocation)[];
   readonly destroyedLocations: readonly (VehicleLocation | VTOLLocation)[];
   readonly motive: IMotiveDamageState;
   readonly turretLock: ITurretLockState;
@@ -244,9 +259,7 @@ export interface IVehicleLocationDamage {
 export interface IVehicleResolveDamageResult {
   readonly state: IVehicleCombatState;
   readonly locationDamages: readonly IVehicleLocationDamage[];
-  readonly motiveRoll?: IMotiveDamageRollResult;
-  readonly critRoll?: IVehicleCritRollResult;
-  readonly crashCheckTriggered: boolean;
+  readonly motiveRoll?: IMotiveDamageResult;
   readonly unitDestroyed: boolean;
   readonly destructionCause?: IVehicleCombatState['destructionCause'];
 }

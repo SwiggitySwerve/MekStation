@@ -24,6 +24,7 @@ import {
   getUnitDesignExportUnavailableReason,
   type IUnitDesignExportSource,
 } from '@/services/units/unitDesignExportFormat';
+import { downloadTextFile } from '@/utils/downloadTextFile';
 
 export interface IUnitDesignDownloadsProps {
   readonly unit: IUnitDesignExportSource;
@@ -46,19 +47,6 @@ type DownloadState =
 const IDLE: DownloadState = { kind: 'idle' };
 
 const SCOPE_NOTE = 'Library history and IDs stay in MekStation.';
-
-function saveTextFile(file: IUnitDesignExportFile): void {
-  const url = URL.createObjectURL(
-    new Blob([file.content], { type: file.mimeType }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
 
 async function prepareDownload(
   unit: IUnitDesignExportSource,
@@ -124,7 +112,7 @@ export function UnitDesignDownloads({
             details: result.details,
           });
         } else if (result.readBackMatches) {
-          saveTextFile(result.file);
+          downloadTextFile(result.file);
           setState({ kind: 'saved', result });
         } else {
           setState({ kind: 'review', result });
@@ -142,7 +130,7 @@ export function UnitDesignDownloads({
 
   const keepAnyway = () => {
     if (state.kind !== 'review') return;
-    saveTextFile(state.result.file);
+    downloadTextFile(state.result.file);
     setState({ kind: 'saved', result: state.result });
   };
 

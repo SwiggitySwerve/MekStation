@@ -23,6 +23,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
+  previewCorrection,
+  withCharge,
+} from '@/components/campaign/gm/__tests__/gmLedger.test-support';
+import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
   type CampaignSyncFrameHandler,
@@ -133,9 +137,11 @@ describe('GM ledger page approve in flight (U97)', () => {
       markDirty: jest.fn(),
     } as never);
     mockCampaign = {
-      ...createCampaign('U97 Ledger Co.', 'mercenary', {
-        startingFunds: 380_000,
-      }),
+      ...withCharge(
+        createCampaign('U97 Ledger Co.', 'mercenary', {
+          startingFunds: 380_000,
+        }),
+      ),
       id: CAMPAIGN_ID,
       currentDate: new Date('3025-01-01T00:00:00.000Z'),
       coopSession: { mode: 'host', roomCode: 'ABC234', matchId: MATCH_ID },
@@ -162,7 +168,7 @@ describe('GM ledger page approve in flight (U97)', () => {
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
-    fireEvent.click(screen.getByTestId('gm-ledger-preview-btn'));
+    previewCorrection();
     const approve = screen.getByTestId('gm-ledger-approve-btn');
     const enabledBeforeSend = !(approve as HTMLButtonElement).disabled;
 

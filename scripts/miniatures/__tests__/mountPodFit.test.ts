@@ -266,6 +266,47 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
     },
   );
 
+  it('draws both SRM 6 of each Butterbee arm on its pod face', () => {
+    const style = 'missile.srm.s1.r6';
+    const arms = [
+      { id: 'left-pod', location: L.LEFT_ARM },
+      { id: 'right-pod', location: L.RIGHT_ARM },
+    ];
+    const loadout = arms.flatMap(({ location }) =>
+      [0, 1].map((i) => weapon(location, 'SRM 6', i)),
+    );
+    const result = assembleCustomMount({ ...input, loadout });
+    expect(result.leftOff).toEqual([]);
+    expect(result.placements.map((p) => p.hardpointId)).toEqual([
+      'left-pod',
+      'left-pod',
+      'right-pod',
+      'right-pod',
+    ]);
+    for (const { id } of arms) {
+      const seat = pod.hardpoints.find((h) => h.id === id)!;
+      const { rest } = frameOf(seat).seat.anchor;
+      const width = seat.podFace!.width / 2;
+      // Each launcher takes one half of the face, with six tubes of its own.
+      for (const side of [-1, 1]) {
+        const origin = applyFrame(rest, [(side * width) / 2, 0, 0]);
+        const half = {
+          ...seat,
+          podFace: { ...seat.podFace!, width },
+          anchor: { ...frameOf(seat).seat.anchor, rest: { ...rest, origin } },
+        };
+        expectOpenTubes(result.surfaces, half, style, SIZING.tonnage);
+      }
+      const lost = assembleCustomMount({
+        ...input,
+        loadout,
+        omittedSections: [seat.section],
+      });
+      expect(lost.placements).toHaveLength(2);
+      expect(lost.placements.map((p) => p.hardpointId)).not.toContain(id);
+    }
+  });
+
   it('gives the C1 LRM-20 four rows of five full-size bores and preserves shared plugs', () => {
     for (const seat of pod.hardpoints.filter((h) => h.podFace)) {
       if (seat.anchor.kind !== HardpointAnchorKind.SEAT) throw Error(seat.id);

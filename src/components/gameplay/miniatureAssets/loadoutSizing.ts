@@ -6,25 +6,43 @@
 import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { ModuleStyle } from './weapons';
 
-import { artistReach, isShallow, type IGunSizing } from './weaponSize';
+import { isLauncherStyle } from './weapons/layout';
+import {
+  artistReach,
+  isPortFace,
+  isShallow,
+  type IGunSizing,
+} from './weaponSize';
 
 /** How good a printed barrel is as the length of a weapon. */
 enum Source {
   Measured,
   Estimated,
+  Lens,
   None,
 }
 
 const isCovered = (seat: ISeatHardpoint, giver: ISeatHardpoint) =>
   seat.coveredLengths?.includes(giver.id) ?? false;
 
-/** A flush lens and a covered estimate have no length to give, and a
- * recorded muzzle belongs to the place it was recorded for. */
+/** Whether this weapon was measured here at the length of that lens. A gun so
+ * short is a loose plate on armor which does not fit it, and only offline
+ * preparation sees the armor. */
+const suitsLens = (
+  seat: ISeatHardpoint,
+  lens: ISeatHardpoint,
+  style: ModuleStyle,
+) => seat.lensLengths?.[lens.id]?.includes(style) ?? false;
+
+/** A face of ports and a covered estimate have no length to give, and a
+ * recorded muzzle belongs to the place it was recorded for. The length of a
+ * flush lens ranks last, after every barrel. */
 function sourceOf(seat: ISeatHardpoint): Source {
   const fit = seat.barrelFit;
-  if (!fit || seat.muzzle !== undefined || isShallow(fit)) return Source.None;
-  if (!fit.estimated) return Source.Measured;
-  return isCovered(seat, seat) ? Source.None : Source.Estimated;
+  if (!fit || seat.muzzle !== undefined || isPortFace(fit)) return Source.None;
+  if (fit.estimated && isCovered(seat, seat)) return Source.None;
+  if (isShallow(fit)) return Source.Lens;
+  return fit.estimated ? Source.Estimated : Source.Measured;
 }
 
 const side = (location: string) => /\b(Left|Right)\b/.exec(location)?.[0];
@@ -47,9 +65,14 @@ function twinOf(
 ): ISeatHardpoint | undefined {
   const own = sourceOf(seat);
   // A lens and a recorded muzzle have their own place.
-  if (own === Source.None && artistReach(seat, style) !== undefined) return;
+  if (own >= Source.Lens && artistReach(seat, style) !== undefined) return;
   return seats
-    .filter((s) => sourceOf(s) < own && !isCovered(seat, s))
+    .filter(
+      (s) =>
+        sourceOf(s) < own &&
+        !isCovered(seat, s) &&
+        (sourceOf(s) !== Source.Lens || suitsLens(seat, s, style)),
+    )
     .sort(
       (a, b) =>
         sourceOf(a) - sourceOf(b) ||
@@ -65,7 +88,8 @@ type Guns = Iterable<readonly [ISeatHardpoint, readonly ModuleStyle[]]>;
 /**
  * The seat which gives the gun on each seat its length, by seat id. Only guns
  * alone on an ordinary seat take part: an extra point was measured with the
- * table's length, and guns which share a bracket have the table's too.
+ * table's length, and guns which share a bracket have the table's too, as has
+ * every launcher.
  */
 function twins(
   guns: Guns,
@@ -73,7 +97,8 @@ function twins(
   const groups = new Map<ModuleStyle, ISeatHardpoint[]>();
   for (const [seat, styles] of guns) {
     const [style] = styles;
-    if (styles.length !== 1 || seat.extraPoint) continue;
+    if (styles.length !== 1 || seat.extraPoint || isLauncherStyle(style))
+      continue;
     groups.set(style, [...(groups.get(style) ?? []), seat]);
   }
   const found = new Map<

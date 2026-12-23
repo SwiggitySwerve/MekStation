@@ -38,11 +38,15 @@ export function formatAttackHitDetail(payload: {
   readonly damage?: number;
   readonly location?: string;
   readonly hitGroups?: readonly IHitGroup[];
+  readonly targetHeat?: number;
 }): string {
-  if (payload.hitGroups?.length) return formatHitGroups(payload.hitGroups);
+  const heat = payload.targetHeat ? `, +${payload.targetHeat} heat` : '';
+  if (payload.hitGroups?.length)
+    return `${formatHitGroups(payload.hitGroups)}${heat}`;
   const location = payload.location ? humanLocation(payload.location) : '';
-  if (payload.damage === undefined) return location ? `: ${location}` : '';
-  return `: ${payload.damage} damage${location ? ` to ${location}` : ''}`;
+  if (payload.damage === undefined)
+    return location ? `: ${location}${heat}` : '';
+  return `: ${payload.damage} damage${location ? ` to ${location}` : ''}${heat}`;
 }
 
 export function attackSentence(

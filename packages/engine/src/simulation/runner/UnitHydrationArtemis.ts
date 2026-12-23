@@ -1,5 +1,8 @@
-/** Which launcher each Artemis fire control system guides. */
-import { isArtemisCompatibleMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics/missileMechanics';
+/** Which launcher each Artemis or Apollo fire control system guides. */
+import {
+  isArtemisCompatibleMissileWeapon,
+  isMRM,
+} from '@/utils/gameplay/specialWeaponMechanics/missileMechanics';
 
 import type { IWeapon } from '../ai/types';
 
@@ -9,12 +12,14 @@ import { normalizeEquipmentLocation } from './UnitHydrationText';
 export type ArtemisFcsKind =
   | 'artemis_iv'
   | 'prototype_artemis_iv'
-  | 'artemis_v';
+  | 'artemis_v'
+  | 'apollo';
 
 const GUIDANCE_FLAG = {
   artemis_iv: 'hasArtemisIV',
   prototype_artemis_iv: 'hasPrototypeArtemisIV',
   artemis_v: 'hasArtemisV',
+  apollo: 'hasApollo',
 } as const satisfies Record<ArtemisFcsKind, keyof IWeapon>;
 
 /** Artemis V fills two slots, the others one (MiscType.java:6575,6619,6706). */
@@ -37,6 +42,7 @@ export function artemisFcsKindFromNormalizedId(
   if (/prototypeartemisiv|artemisivproto|protoartemisiv/.test(normalized)) {
     return 'prototype_artemis_iv';
   }
+  if (normalized.includes('apollo')) return 'apollo';
   if (normalized.includes('artemisv')) return 'artemis_v';
   return normalized.includes('artemisiv') ? 'artemis_iv' : undefined;
 }
@@ -49,20 +55,23 @@ function fcsKind(name: string): ArtemisFcsKind | undefined {
 
 /**
  * Each system takes the first launcher in its location that has none yet
- * (MegaMek 48fcb2f64 MekFileParser.java:424-446). The launcher is guided
- * whatever it is loaded with; a shot counts only with Artemis-capable
- * ammunition (missileHitModifier).
+ * (MegaMek 48fcb2f64 MekFileParser.java:424-446); an Apollo takes an MRM
+ * launcher. The launcher is guided whatever it is loaded with; an Artemis shot
+ * counts only with Artemis-capable ammunition (missileHitModifier).
  */
 function linkSystems(
   systems: readonly Omit<IArtemisLink, 'weapon'>[],
   launchers: readonly IWeapon[],
 ): readonly IArtemisLink[] {
-  const free = launchers.filter((weapon) =>
-    isArtemisCompatibleMissileWeapon(weapon.ammoWeaponType ?? weapon.id),
+  const type = (weapon: IWeapon) => weapon.ammoWeaponType ?? weapon.id;
+  const mrms = launchers.filter((weapon) => isMRM(type(weapon)));
+  const others = launchers.filter((weapon) =>
+    isArtemisCompatibleMissileWeapon(type(weapon)),
   );
-  return systems.flatMap((system, index) =>
-    free[index] ? [{ ...system, weapon: free[index] }] : [],
-  );
+  return systems.flatMap((system) => {
+    const weapon = (system.kind === 'apollo' ? mrms : others).shift();
+    return weapon ? [{ ...system, weapon }] : [];
+  });
 }
 
 /** The links in one location of a 'Mech, launchers in slot order. */

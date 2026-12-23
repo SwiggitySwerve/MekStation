@@ -6,26 +6,17 @@ import {
   type CampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
 import { GameSide } from '@/types/gameplay';
-import { getGameCreatedPayload } from '@/utils/gameplay/eventPayloads';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import type { ICampaignBattle } from '../campaignBattle';
+
 import { chooseCampaignAction } from '../campaignAutomation';
-import { createCampaignBattle, type ICampaignBattle } from '../campaignBattle';
 import { commitSoloAction, stepSoloOpponent } from '../soloEncounter';
+import { reopenCampaignBattle } from './replayCampaignBattle';
 
 /** Replay the same deployment with the last producer before alternating turns. */
-export function legacySoloOpening({ session, deployment }: ICampaignBattle) {
-  const opening = getGameCreatedPayload(session.events[0]);
-  if (!opening) throw new Error('Expected a campaign opening');
-  return createCampaignBattle({
-    sequencedTurns: false,
-    matchId: session.id,
-    startedAt: session.createdAt,
-    config: session.config,
-    deployment: { ...deployment, gameUnits: session.units },
-    encounterMeta: opening.encounterMeta,
-    hexTerrain: opening.hexTerrain,
-  });
+export function legacySoloOpening(battle: ICampaignBattle) {
+  return reopenCampaignBattle(battle, false);
 }
 
 /** Use the public solo command for the side that owns the next choice. */

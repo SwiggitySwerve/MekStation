@@ -365,7 +365,7 @@ describe('inspectSqliteHistories', () => {
     },
   );
 
-  it('fails closed on solo save digest, linkage, encounter and command proof', async () => {
+  it('fails closed on solo save digest, linkage, encounter and command record', async () => {
     const digest = await inspect({
       campaign: `UPDATE solo_battles SET save = json_set(save, '$.digest', '${'0'.repeat(64)}')
         WHERE match_id = '${paths.soloDone}'`,
@@ -416,7 +416,7 @@ describe('inspectSqliteHistories', () => {
       state: SqliteHistoryState.Suspended,
     });
     expect(codesOf(commands, solo(paths.soloLive))).toEqual([
-      SqliteHistoryIssueCode.CommandReplayFailed,
+      SqliteHistoryIssueCode.CommandRecordInvalid,
     ]);
     expect(commands.clean).toBe(false);
   }, 60000);

@@ -64,7 +64,7 @@ describe('resolveAerospaceCriticalHit — effects per category', () => {
     ).toBeDefined();
   });
 
-  it('engine hit (2d6=8) adds +5 heat', () => {
+  it('engine hit (2d6=8) is counted and adds no heat by itself', () => {
     // 4+4=8 → engine; tiebreak (4) is even → cargoOrFuel=false (irrelevant here)
     const r = resolveAerospaceCriticalHit({
       unitId: 'asf-1',
@@ -73,7 +73,7 @@ describe('resolveAerospaceCriticalHit — effects per category', () => {
       diceRoller: () => 4,
     });
     expect(r.category).toBe('engine');
-    expect(r.state.heat).toBe(5);
+    expect(r.state).toMatchObject({ engineHits: 1, heat: 0 });
   });
 
   it('control surfaces (2d6=10) adds +1 thrust penalty', () => {

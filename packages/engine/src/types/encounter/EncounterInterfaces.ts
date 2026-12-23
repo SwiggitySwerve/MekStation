@@ -29,7 +29,7 @@ export enum EncounterStatus {
 export enum VictoryConditionType {
   /** Eliminate all enemy units */
   DestroyAll = 'destroy_all',
-  /** Destroy 50%+ enemy units by BV */
+  /** Put a share of the enemy units (`threshold` percent) out of the fight */
   Cripple = 'cripple',
   /** Force enemy to flee the map */
   Retreat = 'retreat',
@@ -101,6 +101,17 @@ export interface IVictoryCondition {
   readonly turnLimit?: number;
   /** For cripple: percentage threshold (default 50) */
   readonly threshold?: number;
+}
+
+/**
+ * No battle can judge a retreat or a custom objective, so new encounters do
+ * not offer them. An encounter saved with one still opens and shows this.
+ */
+export function unjudgedVictoryNote(type: VictoryConditionType): string | null {
+  return type === VictoryConditionType.Retreat ||
+    type === VictoryConditionType.Custom
+    ? 'Battles do not judge this. The last side standing wins, and a turn limit ends the battle in a draw.'
+    : null;
 }
 
 /**

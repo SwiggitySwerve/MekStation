@@ -10,6 +10,7 @@ import type { IPhysicalAttackTerrainContext } from './types';
 
 import { coordToKey } from '../hexMath';
 import { terrainFeaturesFromString } from '../terrainEncoding';
+import { calculateTargetTerrainModifierFromHex } from '../toHit/environmentModifiers';
 import { waterDepthAtPosition } from '../waterDepth';
 
 function buildingFeatureForUnit(
@@ -22,9 +23,22 @@ function buildingFeatureForUnit(
   );
 }
 
+/** Two units in one building; hexes without a building id count as one. */
+function shareBuilding(
+  attacker: ITerrainFeature | undefined,
+  target: ITerrainFeature | undefined,
+): boolean {
+  if (!attacker || !target) return false;
+  return (
+    attacker.buildingId === undefined ||
+    target.buildingId === undefined ||
+    attacker.buildingId === target.buildingId
+  );
+}
+
 /**
  * Build the represented terrain context consumed by physical-attack
- * restrictions. Legacy/simple terrain tags only expose coarse building
+ * restrictions and to-hit modifiers (Compute.java:3184-3337, MegaMek 48fcb2f64). Legacy/simple terrain tags only expose coarse building
  * occupancy; encoded terrain metadata may also expose a stable building id.
  */
 export function buildPhysicalTerrainContext(
@@ -35,6 +49,7 @@ export function buildPhysicalTerrainContext(
   const attackerBuilding = buildingFeatureForUnit(attacker, grid);
   const targetBuilding = buildingFeatureForUnit(target, grid);
 
+  const targetHex = grid.hexes.get(coordToKey(target.position));
   return {
     attackerWaterDepth: waterDepthAtPosition(grid, attacker.position),
     targetWaterDepth: waterDepthAtPosition(grid, target.position),
@@ -42,5 +57,9 @@ export function buildPhysicalTerrainContext(
     targetInBuilding: targetBuilding !== undefined,
     attackerBuildingId: attackerBuilding?.buildingId,
     targetBuildingId: targetBuilding?.buildingId,
+    targetTerrainModifier:
+      (calculateTargetTerrainModifierFromHex(targetHex, target)?.value ?? 0) +
+      (shareBuilding(attackerBuilding, targetBuilding) ? 1 : 0),
+    targetStuck: target.isStuck === true,
   };
 }

@@ -129,6 +129,7 @@ export function TacticalTurnRail({
   phase,
   stageLabel,
   phaseHelp,
+  goal,
   passControl,
   isHiddenFromViewer,
   selectedUnitId,
@@ -260,6 +261,15 @@ export function TacticalTurnRail({
                 {phaseLabel}
               </span>
             </div>
+            {goal && (
+              <span
+                className="text-tactical-text-muted text-[11px] font-medium whitespace-nowrap"
+                data-testid="battle-goal"
+                title={goal.detail}
+              >
+                {goal.label}
+              </span>
+            )}
             {isReplayMode && (
               <span
                 className="border-tactical-border-strong text-tactical-text flex-shrink-0 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase"

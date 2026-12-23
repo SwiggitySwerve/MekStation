@@ -162,8 +162,20 @@ describe('to-hit quirks of a catalog unit in battle', () => {
 
   it.each([
     ['Panther PNT-9R', 'PPC', 5, 'Improved Targeting', -1],
-    ['Clint IIC Unknown', 'ER Medium Laser', 8, 'Improved Targeting', -1],
-    ['Clint IIC Unknown', 'ER Medium Laser', 12, 'Improved Targeting', -1],
+    [
+      'Clint IIC Unknown',
+      'ER Medium Laser (Clan)',
+      8,
+      'Improved Targeting',
+      -1,
+    ],
+    [
+      'Clint IIC Unknown',
+      'ER Medium Laser (Clan)',
+      12,
+      'Improved Targeting',
+      -1,
+    ],
     ['Crossbow CRS-6B', 'LRM 10', 16, 'Poor Targeting', 1],
     ['Swordsman SWD-1', 'AC/5', 5, 'Accurate Weapon', -1],
   ])(

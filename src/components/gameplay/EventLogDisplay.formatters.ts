@@ -215,6 +215,7 @@ function formatAttackResolved(
     roll: number;
     toHitNumber?: number;
     damage?: number;
+    targetHeat?: number;
     location?: string;
     hitGroups?: readonly IHitGroup[];
     attackerArc?: 'front' | 'left' | 'right' | 'rear';

@@ -2,6 +2,8 @@ import {
   AMBUSH,
   EXTENDED_ENGAGEMENT,
   EXTREME_HEAT,
+  isModifierApplied,
+  MINEFIELD,
   NIGHT_BATTLE,
   TIME_PRESSURE,
 } from '@/constants/scenario/modifiers';
@@ -18,12 +20,16 @@ import { Era } from '@/types/temporal/Era';
 
 import { ScenarioGeneratorService } from '../ScenarioGeneratorService';
 
-jest.mock('@/constants/scenario/modifiers', () => ({
-  ...jest.requireActual<typeof import('@/constants/scenario/modifiers')>(
-    '@/constants/scenario/modifiers',
-  ),
-  BATTLE_MODIFIERS: [],
-}));
+jest.mock('@/constants/scenario/modifiers', () => {
+  const actual = jest.requireActual<
+    typeof import('@/constants/scenario/modifiers')
+  >('@/constants/scenario/modifiers');
+  return {
+    ...actual,
+    BATTLE_MODIFIERS: [],
+    isModifierApplied: jest.fn(actual.isModifierApplied),
+  };
+});
 
 jest.mock('@/constants/scenario/templates', () => ({
   ...jest.requireActual<typeof import('@/constants/scenario/templates')>(
@@ -35,6 +41,9 @@ jest.mock('@/constants/scenario/templates', () => ({
 const modifierCatalog = jest.requireMock<{
   BATTLE_MODIFIERS: IBattleModifier[];
 }>('@/constants/scenario/modifiers').BATTLE_MODIFIERS;
+
+const applied = jest.mocked(isModifierApplied);
+const actuallyApplied = applied.getMockImplementation()!;
 
 const templateCatalog = jest.requireMock<{
   SCENARIO_TEMPLATES: IScenarioTemplate[];
@@ -73,6 +82,7 @@ function generate(patch: Partial<IScenarioGeneratorConfig> = {}) {
 afterEach(() => {
   templateCatalog.splice(0);
   modifierCatalog.splice(0);
+  applied.mockImplementation(actuallyApplied);
 });
 
 describe('scenario modifier eligibility', () => {
@@ -104,6 +114,8 @@ describe('scenario modifier eligibility', () => {
     'requires both restrictions for Ambush in %s / %s',
     (scenarioType, biome, eligible) => {
       useCatalog(15, [AMBUSH], scenarioType);
+      // No battle applies Ambush; let it through to read its restrictions.
+      applied.mockReturnValue(true);
 
       const scenario = generate({ scenarioType, biome });
 
@@ -122,6 +134,12 @@ describe('scenario modifier eligibility', () => {
       'night_battle',
     ]);
     expect(scenario.turnLimit).toBe(0);
+  });
+
+  it('drops a drawn modifier that a battle would not apply', () => {
+    useCatalog(15, [MINEFIELD]);
+
+    expect(generate().modifiers).toEqual([]);
   });
 
   it('continues to honor the negative modifier toggle', () => {
@@ -152,15 +170,13 @@ describe('scenario modifier eligibility', () => {
 
 describe('scenario turn-limit semantics', () => {
   it.each([TIME_PRESSURE, EXTENDED_ENGAGEMENT])(
-    'preserves an unlimited template with applicable $name',
+    'leaves $name off an unlimited template',
     (modifier) => {
       useCatalog(0, [modifier]);
 
       const scenario = generate();
 
-      expect(scenario.modifiers.map((selected) => selected.id)).toEqual([
-        modifier.id,
-      ]);
+      expect(scenario.modifiers).toEqual([]);
       expect(scenario.turnLimit).toBe(0);
     },
   );

@@ -92,7 +92,9 @@ const ALIGNMENT: readonly true[] = [
   >,
   true satisfies Equals<
     Arm<'UnitDestroyed'>,
-    Wire<IUnitDestroyedEvent> & { cause: 'si_zero' | 'catastrophic_crit' }
+    Wire<IUnitDestroyedEvent> & {
+      cause: 'si_zero' | 'catastrophic_crit' | 'engine_destroyed';
+    }
   >,
 ];
 
@@ -208,7 +210,7 @@ describe('native aerospace DamageApplied replay', () => {
       'ComponentDestroyed',
       'UnitDestroyed',
     ]);
-    expect((livePayload['aerospaceState'] as Payload)['heat']).toBe(5);
+    expect((livePayload['aerospaceState'] as Payload)['engineHits']).toBe(1);
     expect(livePayload['locationDestroyed']).toBe(true);
   });
 

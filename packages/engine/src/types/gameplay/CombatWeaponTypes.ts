@@ -64,6 +64,8 @@ export interface IWeapon {
   readonly hasArtemisIV?: boolean;
   readonly hasPrototypeArtemisIV?: boolean;
   readonly hasArtemisV?: boolean;
+  /** An Apollo system aims this MRM launcher. */
+  readonly hasApollo?: boolean;
 
   /** The guns a machine gun array fires together. */
   readonly linkedGunIds?: readonly string[];

@@ -14,6 +14,7 @@ import type {
   IGameSession,
   IGameState,
   IGameUnit,
+  IInitiativeRolledPayload,
   IMovementDeclaredPayload,
   IPSRTriggeredPayload,
   IPSRResolvedPayload,
@@ -35,6 +36,7 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexDistance, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -170,21 +172,74 @@ function mapAtlasSecondLaser(
   Reflect.set(slots[11], 'weaponId', 'atlas-as7-d-medium-laser-4');
 }
 
-// New launches record each unit's catalog mass, which sets the damage of its
-// falls. Like the producer stamp, it is checked and then removed from the new
-// opening event; the old writer's expected states gain it here.
-const launchTonnage: Record<string, number> = {
-  'player-0': 100,
-  'opponent-1': 75,
+// New launches record every fact of a unit's construction that the battle
+// reads (#3733): its mass, type, quirks and where each weapon sits. Like the
+// producer stamp, they are checked and then removed from the new opening
+// event; the old writer's expected states gain them here.
+const launchFacts: Record<string, Partial<IGameUnit>> = {
+  'player-0': {
+    tonnage: 100,
+    unitType: UnitType.BATTLEMECH,
+    unitQuirks: [
+      'battle_fists_la',
+      'battle_fists_ra',
+      'distracting',
+      'command_mech',
+      'imp_com',
+    ],
+    weaponLocationById: {
+      'atlas-as7-d-medium-laser-1': 'LEFT_ARM',
+      'atlas-as7-d-medium-laser-2': 'RIGHT_ARM',
+      'atlas-as7-d-lrm-20-1': 'LEFT_TORSO',
+      'atlas-as7-d-srm-6-1': 'LEFT_TORSO',
+      'atlas-as7-d-ac-20-1': 'RIGHT_TORSO',
+      'atlas-as7-d-medium-laser-3': 'CENTER_TORSO',
+      'atlas-as7-d-medium-laser-4': 'CENTER_TORSO',
+    },
+  },
+  'opponent-1': {
+    tonnage: 75,
+    unitType: UnitType.BATTLEMECH,
+    unitQuirks: [
+      'low_profile',
+      'command_mech',
+      'directional_torso_mount:RT',
+      'hyper_actuator',
+    ],
+    weaponQuirks: { 'marauder-mad-3r-ac-5-1': ['exposed_linkage'] },
+    weaponLocationById: {
+      'marauder-mad-3r-ppc-1': 'LEFT_ARM',
+      'marauder-mad-3r-medium-laser-1': 'LEFT_ARM',
+      'marauder-mad-3r-ppc-2': 'RIGHT_ARM',
+      'marauder-mad-3r-medium-laser-2': 'RIGHT_ARM',
+      'marauder-mad-3r-ac-5-1': 'RIGHT_TORSO',
+    },
+  },
 };
 
-function mapLaunchTonnage(state: IGameState): void {
+// A fact the design lacks is left out now. The old writer stored `undefined`.
+const omittedFacts = [
+  'isQuad',
+  'weaponQuirks',
+  'initiativeEquipment',
+  'c3Equipment',
+];
+
+function mapLaunchFacts(state: IGameState): void {
   expect(Object.keys(state.units).sort()).toEqual(
-    Object.keys(launchTonnage).sort(),
+    Object.keys(launchFacts).sort(),
   );
   for (const [unitId, unit] of Object.entries(state.units)) {
-    expect(unit).not.toHaveProperty('tonnage');
-    Reflect.set(unit, 'tonnage', launchTonnage[unitId]);
+    for (const name of omittedFacts) {
+      expect(Reflect.get(unit, name)).toBeUndefined();
+      Reflect.deleteProperty(unit, name);
+    }
+    for (const [name, fact] of Object.entries(
+      deserialize(serialize(launchFacts[unitId])) as object,
+    )) {
+      expect(Reflect.get(unit, name)).toBeUndefined();
+      Reflect.set(unit, name, fact);
+    }
   }
 }
 
@@ -434,7 +489,7 @@ it('preserves all four interactive swamp draws and replays every later turn', as
       expect(session.getSession().events).toHaveLength(expected.eventsAfter);
       const mapped = mapPendingDeepSwamp(oldStates[command].state);
       mapAtlasSecondLaser(mapped.state.units['player-0']);
-      mapLaunchTonnage(mapped.state);
+      mapLaunchFacts(mapped.state);
       expect(mapped.state).not.toHaveProperty('rangedRules');
       Reflect.set(
         mapped.state,
@@ -488,15 +543,16 @@ it('preserves all four interactive swamp draws and replays every later turn', as
     roll: 9,
   });
   expect(events[19].payload).not.toHaveProperty('targetNumber');
-  // Compare all bytes after mapping just the two PSR targets, the walk's
-  // hex count, and the second laser in the new launch manifest.
+  // Compare every value after mapping just the initiative bonus, the two PSR
+  // targets, the walk's hex count, and the second laser in the new launch
+  // manifest.
   expect(swampWalks).toHaveLength(1);
   expect(swampWalk.sequence).toBe(5);
   expect(swampWalkPayload.mpUsed).toBe(2);
   expect(swampWalkHexes).toBe(1);
   expect(hexesMovedMappings).toBe(5);
   let changedEvents = 0;
-  const expectedBytes = `[${old.session.events
+  const expectedText = `[${old.session.events
     .slice(0, sharedEvents)
     .map((event) => {
       const line = JSON.stringify(event);
@@ -505,6 +561,21 @@ it('preserves all four interactive swamp draws and replays every later turn', as
         const expected = deserialize(serialize(event)) as typeof event;
         mapAtlasSecondLaser((expected.payload as IGameCreatedPayload).units[0]);
         return JSON.stringify(expected);
+      }
+      if (event.type === GameEventType.InitiativeRolled) {
+        changedEvents++;
+        // Both designs have the Command 'Mech quirk, worth 1 on initiative.
+        const payload = event.payload as IInitiativeRolledPayload;
+        return JSON.stringify({
+          ...event,
+          payload: {
+            ...payload,
+            playerModifier: 1,
+            playerTotal: payload.playerRoll + 1,
+            opponentModifier: 1,
+            opponentTotal: payload.opponentRoll + 1,
+          },
+        });
       }
       if (event === swampWalk) {
         changedEvents++;
@@ -531,9 +602,9 @@ it('preserves all four interactive swamp draws and replays every later turn', as
       return line;
     })
     .join(',')}]`;
-  expect(changedEvents).toBe(4);
-  // Only the producer stamp, its verified rule selection and the units' mass
-  // are new.
+  expect(changedEvents).toBe(5);
+  // Only the producer stamp, its verified rule selection and the units'
+  // construction facts are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
   const opening = stripped[0].payload as IGameCreatedPayload;
   expect(opening.replayFidelityVersion).toBe(3);
@@ -541,10 +612,14 @@ it('preserves all four interactive swamp draws and replays every later turn', as
   Reflect.deleteProperty(opening, 'replayFidelityVersion');
   Reflect.deleteProperty(opening.config, 'houseRules');
   for (const unit of opening.units) {
-    expect(unit.tonnage).toBe(launchTonnage[unit.id]);
-    Reflect.deleteProperty(unit, 'tonnage');
+    expect(unit).toMatchObject(launchFacts[unit.id]);
+    for (const name of Object.keys(launchFacts[unit.id]))
+      Reflect.deleteProperty(unit, name);
   }
-  expect(JSON.stringify(stripped.slice(0, sharedEvents))).toBe(expectedBytes);
+  // The order of a record's fields carries nothing, so compare the values.
+  expect(stripped.slice(0, sharedEvents)).toStrictEqual(
+    JSON.parse(expectedText),
+  );
   expect({
     dice: dice.slice(8),
     events: stripped

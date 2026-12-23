@@ -24,7 +24,7 @@ import {
   type IComponentDestroyedEvent,
   type IUnitDestroyedEvent,
 } from './events';
-import { type IAerospaceCombatState } from './state';
+import { type IAerospaceCombatState, MAX_ENGINE_HITS } from './state';
 
 // ============================================================================
 // Types
@@ -105,10 +105,13 @@ const categoryStateAppliers: Partial<
     fuelRemaining: Math.max(0, state.fuelRemaining - 5),
   }),
   avionics: (state) => ({ ...state, avionicsDamaged: true }),
-  engine: (state) => ({
-    ...state,
-    heat: state.heat + 5,
-  }),
+  engine: (state) => {
+    const engineHits = (state.engineHits ?? 0) + 1;
+    // TWGameManager.java:21845-21858: the last hit destroys the aircraft.
+    return engineHits >= MAX_ENGINE_HITS
+      ? { ...state, engineHits, destroyed: true }
+      : { ...state, engineHits };
+  },
   controlSurfaces: (state) => ({
     ...state,
     thrustPenalty: state.thrustPenalty + 1,
@@ -170,11 +173,11 @@ export function resolveAerospaceCriticalHit(
     events.push(ev);
   }
 
-  if (category === 'catastrophic') {
+  if (newState.destroyed && !params.state.destroyed) {
     const ev: IUnitDestroyedEvent = {
       type: AerospaceEventType.UNIT_DESTROYED,
       unitId: params.unitId,
-      cause: 'catastrophic_crit',
+      cause: category === 'engine' ? 'engine_destroyed' : 'catastrophic_crit',
     };
     events.push(ev);
   }

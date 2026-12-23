@@ -13,7 +13,6 @@ import type {
 import type {
   IEncounterMeta,
   IGameConfig,
-  IGameCreatedPayload,
   IGameEvent,
   IGameSession,
   IGameUnit,
@@ -25,6 +24,7 @@ import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.set
 import {
   type CampaignAction,
   CampaignActionRefused,
+  campaignActionSchema,
   campaignIntent,
   parseCampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
@@ -363,38 +363,72 @@ export function campaignOutcome(
   };
 }
 
+/**
+ * Check the command list against the recorded log, without asking whether
+ * today's rules would produce it. Commands cover every event after the
+ * opening, and each batch carries its captured dice on its first event.
+ */
+function checkCommandRecord({ session, commands }: ICampaignBattle): void {
+  const { events } = session;
+  const units = new Set(session.units.map((unit) => unit.id));
+  let start = 2;
+  for (const { action, through } of commands) {
+    const parsed = campaignActionSchema.parse(action);
+    const named = [
+      'unitId' in parsed ? parsed.unitId : undefined,
+      'attackerId' in parsed ? parsed.attackerId : undefined,
+      'targetId' in parsed ? parsed.targetId : undefined,
+    ];
+    if (named.some((id) => id !== undefined && !units.has(id)))
+      throw new Error('Campaign command names an unknown unit');
+    if (
+      !Number.isSafeInteger(through) ||
+      through < start ||
+      through >= events.length
+    )
+      throw new Error('Invalid campaign command boundary');
+    checkBatchDice(events.slice(start, through + 1));
+    start = through + 1;
+  }
+  if (start !== events.length)
+    throw new Error('Invalid campaign command boundary');
+  const ended = events.findIndex(
+    (event) => event.type === GameEventType.GameEnded,
+  );
+  if (ended !== -1 && ended !== events.length - 1)
+    throw new Error('Campaign events continue after the battle ended');
+}
+
+/** The seed check already proved the capture. Check where it was recorded. */
+function checkBatchDice(batch: readonly IGameEvent[]): void {
+  const recorded = batch.map(
+    (event) => (event.payload as { rolls?: unknown }).rolls !== undefined,
+  );
+  // Vehicle damage repeats two dice of the capture on its own event.
+  const misplaced = batch.some(
+    ({ type }, index) =>
+      index > 0 && recorded[index] && type !== GameEventType.MotiveDamaged,
+  );
+  const missing =
+    !recorded[0] &&
+    batch.some((event) => event.type === GameEventType.InitiativeRolled);
+  if (misplaced || missing)
+    throw new Error('Campaign events and recorded dice disagree');
+}
+
+/**
+ * Open a saved battle as it was recorded. A rules fix changes what the
+ * engine produces from the same commands, so the record is never compared
+ * with a fresh run. An unfinished battle continues from its last event
+ * under the current rules.
+ */
 export function recoverCampaignBattle(
   saved: ICampaignBattleSave,
 ): ICampaignBattle {
   const battle = readCampaignBattleRecord(saved);
-  const { session, deployment, commands, diceState } = battle;
-  const { id, events } = session;
-  const opening = events[0].payload as IGameCreatedPayload;
-  // A storage checksum cannot prove a command was possible, or that all
-  // its rolls survived. Reproduce the accepted batches through the same
-  // engine, without consulting the current campaign, planners or catalog.
-  let proof = createCampaignBattle({
-    matchId: id,
-    sequencedTurns: session.currentState.sequencedTurns,
-    startedAt: session.createdAt,
-    config: session.config,
-    encounterMeta: opening.encounterMeta,
-    hexTerrain: opening.hexTerrain,
-    deployment: { ...deployment, gameUnits: session.units },
-  });
-  for (const command of commands) {
-    proof = resolveCampaignAction(proof, command.action);
-    if (
-      command.through !== proof.session.events.length - 1 ||
-      command.through >= events.length
-    )
-      throw new Error('Invalid campaign command boundary');
-  }
-  if (
-    proof.diceState !== diceState ||
-    saveCampaignBattle(proof).digest !== saved.digest
-  )
-    throw new Error('Campaign commands, events and dice disagree');
+  campaignOpening(battle.session);
+  checkDeployment(battle.session, battle.deployment);
+  checkCommandRecord(battle);
   return battle;
 }
 
