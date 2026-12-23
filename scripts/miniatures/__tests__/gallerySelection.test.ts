@@ -290,7 +290,7 @@ describe('fitting the available artist appearances', () => {
               ...(i ? errors('missing:') : []),
             ]),
             stockBacks: loadouts.map(() => []),
-            hovering: [],
+            unsuited: [],
             customPlacements: [],
             png: undefined,
           };
@@ -369,7 +369,7 @@ describe('fitting the available artist appearances', () => {
       const plain = fit.getMockImplementation()!;
       fit.mockImplementation(async (input, level, ...rest) => ({
         ...(await plain(input, level, ...rest)),
-        hovering:
+        unsuited:
           level === at && !input.lensless?.includes('chest') ? ['chest'] : [],
       }));
       expect((await run()).record.modelId).toBe(first);
@@ -383,9 +383,9 @@ describe('fitting the available artist appearances', () => {
     const plain = fit.getMockImplementation()!;
     fit.mockImplementation(async (...args) => ({
       ...(await plain(...args)),
-      hovering: ['chest'],
+      unsuited: ['chest'],
     }));
-    await expect(run()).rejects.toThrow('chest hovers without a lens');
+    await expect(run()).rejects.toThrow('chest is unsuited without a lens');
     expect(fit).toHaveBeenCalledTimes(2);
   });
   it('records the hanging guns of each level, but for those a fitting holds', async () => {

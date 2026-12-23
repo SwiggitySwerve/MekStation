@@ -58,7 +58,12 @@ export type LibrarySaveOutcome =
   /** No target, a family without library save, or the store is gone. */
   | LibrarySaveRefusal
   /** API error, a response without id/version, or an unserializable draft. */
-  | { readonly kind: 'failed'; readonly message: string }
+  | {
+      readonly kind: 'failed';
+      readonly message: string;
+      /** Another design already has this name; nothing was written. */
+      readonly nameTaken?: true;
+    }
   /** The library unit moved past this tab's receipt; nothing was written. */
   | {
       readonly kind: 'conflict';
@@ -294,6 +299,7 @@ export async function saveUnitToLibrary(request: {
       return {
         kind: 'failed',
         message: `Failed to save unit: ${result.error}`,
+        ...(result.requiresRename ? { nameTaken: true as const } : {}),
       };
     }
 

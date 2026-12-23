@@ -21,11 +21,13 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import type { IHangingGun } from '../hangingGuns';
+import type { IStripMesh } from './stripMesh';
 
 import { assembleCustomMount, seatHardware, valueKey } from '../meshMemory';
 import { meshTree } from '../mounts/checks';
 import { lensGiver } from './coveredLengths';
 import { trySeat, type GalleryTable, type Loadout } from './refine';
+import { stripMesh } from './stripMesh';
 import { createGalleryVerifier } from './verify';
 
 type Tree = ReturnType<typeof meshTree>;
@@ -159,12 +161,21 @@ function nearest(
 }
 
 /** Whether a point is inside closed armor, by the solid angle around it. Shells
- * overlap and some are turned inside out, so no single hit can tell. */
-function inside(mesh: readonly IMiniatureSurface[], at: Vector3): boolean {
+ * overlap and some are turned inside out, so no single hit can tell. The
+ * inner wall of a hollow print, as on the Eyrie, cancels its outer one out. A
+ * back in that hollow is behind closed armor, so each shell counts alone too. */
+function inside(
+  { positions, indices, shells }: IStripMesh,
+  at: Vector3,
+): boolean {
   const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
-  let angle = 0;
-  for (const { positions, indices } of mesh)
-    for (let i = 0; i < indices.length; i += 3) {
+  // Half the solid angle of a full sphere is 2 pi.
+  const around = (angle: number) => Math.abs(angle) > Math.PI;
+  let total = 0;
+  for (const { triangles } of shells) {
+    let angle = 0;
+    for (const t of triangles) {
+      const i = 3 * t;
       a.fromArray(positions, 3 * indices[i]).sub(at);
       b.fromArray(positions, 3 * indices[i + 1]).sub(at);
       c.fromArray(positions, 3 * indices[i + 2]).sub(at);
@@ -173,8 +184,10 @@ function inside(mesh: readonly IMiniatureSurface[], at: Vector3): boolean {
         la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
       angle += Math.atan2(a.dot(b.cross(c)), across);
     }
-  // Half the solid angle of a full sphere is 2 pi.
-  return Math.abs(angle) > Math.PI;
+    if (around(angle)) return true;
+    total += angle;
+  }
+  return around(total);
 }
 
 /** The gap behind each gun on a seat. A printed bay's leaning plate has no
@@ -187,7 +200,7 @@ const hangs = ({ gap, open }: IGap) => open || gap > HANG_LIMIT;
 function createHang({ body, level }: IScene): Hang {
   const armor = new Map<
     ISeatHardpoint['group'],
-    { mesh: readonly IMiniatureSurface[]; tree: Tree }
+    { mesh: IStripMesh; tree: Tree }
   >();
   // Most variants of a mech share their guns.
   const known = new Map<string, IGap[]>();
@@ -205,10 +218,14 @@ function createHang({ body, level }: IScene): Hang {
     );
     let own = armor.get(seat.group);
     if (!own) {
-      const mesh = body.filter((s) => s.group === seat.group);
-      armor.set(seat.group, (own = { mesh, tree: meshTree(mesh) }));
+      const armorOf = body.filter((s) => s.group === seat.group);
+      const mesh = stripMesh(armorOf, seat.group);
+      armor.set(seat.group, (own = { mesh, tree: meshTree(armorOf) }));
     }
-    const held = [own, { mesh: supports, tree: meshTree(supports) }];
+    const held = [
+      own,
+      { mesh: stripMesh(supports, seat.group), tree: meshTree(supports) },
+    ];
     const gaps = weapons.map((gun, i) => {
       const { forward } = slotFrames?.[i] ?? seat.anchor.rest;
       const back = new Vector3(...forward).negate();
