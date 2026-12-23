@@ -333,7 +333,6 @@ describe('ServerMatchHost fog-of-war integration', () => {
       expect((oppEvent.event as IGameEvent).payload).toEqual({
         targetId: 'opp-0',
         roll: 8,
-        toHitNumber: 7,
         hit: true,
         location: 'center_torso',
         damage: 5,

@@ -28,8 +28,9 @@
  * from current services; it only verifies presence and fails typed.
  *
  * UNION-PAYLOAD NOTES: `attack_resolved` is a public/redacted union,
- * but BOTH arms require `roll`, `hit`, and `toHitNumber`, so those are
- * listed and presence-checked across the union; `unit_destroyed`'s
+ * and BOTH arms require `roll` and `hit`. `toHitNumber` is listed too, but
+ * the presence checker excuses it on the redacted arm, which withholds it
+ * with the attacker; `unit_destroyed`'s
  * redacted arm is `{unitId}` only, so it stays empty here and its
  * public-arm retention contract is enforced by the damage pack's union
  * schema and tests.
@@ -245,7 +246,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
 /**
  * All manifest-listed required-input fields for one discriminant,
  * flattened across the four categories for the ordinary payload arm.
- * `assertReplayInputProvenance` applies the PSR automatic-failure substitution.
+ * `assertReplayInputProvenance` applies the PSR automatic-failure substitution
+ * and the fog-redacted shot exception.
  */
 export function requiredReplayInputFields(
   eventType: string,
@@ -290,6 +292,15 @@ export function assertReplayInputProvenance(
       eventType === GameEventType.PSRResolved &&
       field === 'targetNumber' &&
       record?.automaticFailure === true
+    )
+      return false;
+    // The fog-redacted form of a shot names no attacker and withholds the
+    // target number with it. The strict schema rejects any other shape.
+    if (
+      eventType === GameEventType.AttackResolved &&
+      field === 'toHitNumber' &&
+      record !== undefined &&
+      record.attackerId === undefined
     )
       return false;
     return record === undefined || record[field] === undefined;

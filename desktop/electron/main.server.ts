@@ -1,8 +1,17 @@
 import { ChildProcess, spawn, spawnSync } from 'child_process';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+
+import type { IExportDatabases } from '../services/local/dataExport';
 
 /** Printed by server.js once the packaged listener is bound. */
 export const SERVER_READY_MARKER = 'MEKSTATION_LISTENER_READY';
 export const SERVER_READY_TIMEOUT_MS = 120_000;
+
+const MATCH_DB_FILE = 'multiplayer-matches.db';
+
+/** Folders in userData where an update kept the matches of an older version. */
+const OLDER_MATCHES_DIR = /^pre-update-matches(-\d+)?$/;
 
 interface IEmbeddedServerOptions {
   readonly cwd: string;
@@ -58,6 +67,27 @@ export class EmbeddedServer {
     this.child = null;
     this.ready = false;
     if (child) killProcessTree(child);
+  }
+
+  /**
+   * The databases the server has open, or null when it is not running. The
+   * defaults are the server's own: SQLiteService and DurableMatchStore.
+   */
+  get databases(): { readonly main: string; readonly matches: string } | null {
+    if (!this.ready) return null;
+    const { cwd, env } = this.options;
+    return {
+      main: path.resolve(cwd, env.DATABASE_PATH || './data/mekstation.db'),
+      matches: path.resolve(
+        cwd,
+        env.MULTIPLAYER_DB_PATH || `./data/${MATCH_DB_FILE}`,
+      ),
+    };
+  }
+
+  /** Where versions that kept matches in the install folder saved them. */
+  get installedMatches(): string {
+    return path.resolve(this.options.cwd, 'data', MATCH_DB_FILE);
   }
 
   private start(): ChildProcess {
@@ -121,4 +151,26 @@ export function getEmbeddedServer(
 
 export function stopEmbeddedServer(): void {
   embeddedServer?.stop();
+}
+
+/** Every database an export needs, or null while the server is not running. */
+export async function serverDatabases(
+  userDataPath: string,
+): Promise<IExportDatabases | null> {
+  const databases = embeddedServer?.databases;
+  if (!embeddedServer || !databases) return null;
+  const candidates = [
+    embeddedServer.installedMatches,
+    ...(await fs.readdir(userDataPath))
+      .filter((name) => OLDER_MATCHES_DIR.test(name))
+      .sort()
+      .map((name) => path.join(userDataPath, name, MATCH_DB_FILE)),
+  ];
+  const olderMatches: string[] = [];
+  for (const file of candidates) {
+    if (file === databases.matches) continue;
+    const found = await fs.stat(file).catch(() => null);
+    if (found?.isFile()) olderMatches.push(file);
+  }
+  return { ...databases, olderMatches };
 }

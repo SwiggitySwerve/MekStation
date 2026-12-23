@@ -68,10 +68,8 @@ function context() {
     appPath: 'E:/Projects/MekStation/desktop/dist/electron',
     config: {
       autoSaveInterval: 30000,
-      backupInterval: 300000,
       developmentMode: true,
       enableAutoUpdater: false,
-      enableBackups: true,
       enableSystemTray: false,
       updateCheckIntervalMs: 3600000,
       windowBounds: {

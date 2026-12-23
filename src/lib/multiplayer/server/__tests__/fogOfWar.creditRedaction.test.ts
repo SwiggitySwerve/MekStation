@@ -14,6 +14,7 @@
  * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
  */
 
+import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { COMBAT_DAMAGE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatDamageBaselineSchemaPack';
 import {
   Facing,
@@ -33,6 +34,7 @@ import {
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import { createCriticalHitEvent } from '@/utils/gameplay/gameEvents/statusCritical';
 
 import {
   filterEventForPlayer,
@@ -207,7 +209,6 @@ describe('AttackResolved: a viewer who only knows the target', () => {
   const publicShot = {
     targetId: 'target',
     roll: 8,
-    toHitNumber: 6,
     hit: true,
     location: 'Nose',
     damage: 7,
@@ -218,6 +219,7 @@ describe('AttackResolved: a viewer who only knows the target', () => {
       GameEventType.AttackResolved,
       {
         ...publicShot,
+        toHitNumber: 6,
         attackerId: 'shooter',
         weaponId: 'private-mount',
         ammoBinId: 'private-bin',
@@ -242,6 +244,14 @@ describe('AttackResolved: a viewer who only knows the target', () => {
       );
     },
   );
+
+  it('formats the shot in plain words without the number it needed', () => {
+    const delivered = filter(event, PLAYER_B, sees('target'));
+    if (!delivered) throw new Error('Known target lost its attack result');
+    expect(formatEvent(delivered).text).toBe(
+      'Attack HIT (rolled 8): 7 damage to Nose',
+    );
+  });
 
   it('retains the full result for a known shooter and withholds it if neither is known', () => {
     expect(filter(event, PLAYER_A, sees())).toBe(event);
@@ -275,6 +285,82 @@ describe('AttackResolved: a viewer who only knows the target', () => {
     expect(filter(targetActor, OBSERVER, sees('target'))?.side).toBe(
       GameSide.Opponent,
     );
+  });
+});
+
+describe('AMSInterception: the defender never learns a hidden shooter', () => {
+  const event = makeEvent(
+    GameEventType.AMSInterception,
+    {
+      defenderId: 'target',
+      targetId: 'target',
+      attackerId: 'shooter',
+      incomingWeaponId: 'lrm-20-1',
+      amsWeaponId: 'ams-1',
+      resolution: 'cluster-table',
+      incomingProjectiles: 12,
+      projectilesIntercepted: 4,
+      projectilesRemaining: 8,
+      ammoConsumed: 1,
+      roll: [3, 5],
+      clusterRoll: 8,
+      clusterModifier: -4,
+      modifiedClusterRoll: 6,
+      ammoBinId: 'ams-bin',
+      ammoRemaining: 11,
+    },
+    'target',
+  );
+
+  it('keeps only what the defending unit did', () => {
+    const delivered = filter(event, PLAYER_B, sees('target'));
+    expect(delivered?.payload).toEqual({
+      defenderId: 'target',
+      targetId: 'target',
+      amsWeaponId: 'ams-1',
+      projectilesIntercepted: 4,
+      ammoConsumed: 1,
+      roll: [3, 5],
+      ammoBinId: 'ams-bin',
+      ammoRemaining: 11,
+    });
+    expect(delivered?.actorId).toBe('target');
+    if (!delivered) throw new Error('Defender lost its interception');
+    expect(formatEvent(delivered).text).toBe('Shot down 4 missiles');
+  });
+
+  it('is unchanged once the shooter is seen, and withheld from a stranger', () => {
+    expect(filter(event, PLAYER_B, sees('target', 'shooter'))).toBe(event);
+    expect(filter(event, OBSERVER, sees())).toBeNull();
+    expect(formatEvent(event).text).toBe('Shot down 4 of 12 missiles');
+  });
+});
+
+describe('Any other event that names a hidden shooter', () => {
+  it('withholds a critical hit, whose actor is the shooter', () => {
+    const event = createCriticalHitEvent({
+      gameId: 'game',
+      sequence: 1,
+      turn: 1,
+      phase: GamePhase.WeaponAttack,
+      unitId: 'target',
+      location: 'CT',
+      sourceUnitId: 'shooter',
+      count: 1,
+    });
+    expect(event.actorId).toBe('shooter');
+    expect(filter(event, PLAYER_B, sees('target'))).toBeNull();
+    expect(filter(event, PLAYER_B, sees('target', 'shooter'))).toBe(event);
+  });
+
+  it('withholds a stealth modifier the hidden shooter suffered', () => {
+    const event = makeEvent(
+      GameEventType.MimeticBonus,
+      { unitId: 'target', attackerId: 'shooter', toHitBonus: 2 },
+      'target',
+    );
+    expect(filter(event, PLAYER_B, sees('target'))).toBeNull();
+    expect(filter(event, PLAYER_B, sees('target', 'shooter'))).toBe(event);
   });
 });
 

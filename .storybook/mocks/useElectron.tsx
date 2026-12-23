@@ -17,10 +17,6 @@ const DEFAULT_SETTINGS: IDesktopSettings = {
     height: 900,
     isMaximized: false,
   },
-  enableAutoBackup: true,
-  backupIntervalMinutes: 5,
-  maxBackupCount: 10,
-  backupDirectory: '/Users/pilot/Documents/MekStation/backups',
   checkForUpdatesAutomatically: true,
   updateChannel: 'stable',
   maxRecentFiles: 15,
@@ -87,8 +83,11 @@ export function createMockElectronAPI(): IElectronAPI {
       console.log('[Mock Electron] serviceCall:', method);
       return { success: true };
     },
-    createBackup: async () => true,
-    restoreBackup: async () => true,
+    exportData: async () => ({
+      status: 'saved',
+      filePath: '/Users/pilot/Documents/mekstation-export-3025-01-01.zip',
+      leftOut: ['Share link codes'],
+    }),
     onAutoSaveTrigger: () => {},
     onImportUnitFile: () => {},
     onImportUnitUrl: () => {},

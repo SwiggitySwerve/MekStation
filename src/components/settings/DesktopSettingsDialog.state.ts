@@ -7,7 +7,7 @@ import type { IDesktopSettings } from './useElectron';
 import { useDesktopSettings } from './useDesktopSettings';
 import { useElectron } from './useElectron';
 
-export type SettingsTab = 'general' | 'backups' | 'updates' | 'advanced';
+export type SettingsTab = 'general' | 'data' | 'updates' | 'advanced';
 type Decision = 'reset' | 'discard';
 interface DecisionRequest {
   readonly id: symbol;
@@ -47,7 +47,7 @@ export interface DesktopSettingsDialogState {
   readonly handleReset: () => Promise<void>;
   readonly handleSave: () => Promise<void>;
   readonly handleSelectDirectory: (
-    key: 'defaultSaveDirectory' | 'backupDirectory' | 'dataDirectory',
+    key: 'defaultSaveDirectory' | 'dataDirectory',
   ) => Promise<void>;
 }
 
@@ -351,9 +351,7 @@ export function useDesktopSettingsDialogState({
   }, [decision, invalidateDecision, refreshDraft]);
 
   const handleSelectDirectory = useCallback(
-    async (
-      key: 'defaultSaveDirectory' | 'backupDirectory' | 'dataDirectory',
-    ) => {
+    async (key: 'defaultSaveDirectory' | 'dataDirectory') => {
       if (!api) return;
 
       try {
