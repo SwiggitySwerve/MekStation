@@ -10,6 +10,7 @@ export {
   electronicWarfareFromUnits,
   hasWorkingECM,
   isStealthArmorActive,
+  stealthSecondaryTargetBlockedReason,
 } from './fromUnits';
 export {
   addActiveProbe,

@@ -42,6 +42,7 @@ import {
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
@@ -516,7 +517,14 @@ export function evaluateAttackDeclaration(input: {
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const unavailable = nativeDamageTargetBlockedReason(input.targetUnit);
+  const [first] = declaredAttacksForTurn(input.session, input.attackerId);
+  const unavailable =
+    nativeDamageTargetBlockedReason(input.targetUnit) ??
+    stealthSecondaryTargetBlockedReason(
+      input.targetUnit,
+      input.targetId,
+      first?.targetId,
+    );
   if (unavailable) return invalidTargetFailure(unavailable, input.weaponIds[0]);
   const [duplicateId] = findDuplicateWeaponIds(input.weaponIds);
   if (duplicateId !== undefined) {

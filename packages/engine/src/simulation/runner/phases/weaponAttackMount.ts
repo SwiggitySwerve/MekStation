@@ -64,6 +64,7 @@ export function runWeaponAttackMount(options: {
     gameId: options.gameId,
     unitId: options.unitId,
     targetId,
+    primaryTargetId: options.primaryTargetId,
     declaredWeaponIds: [options.weaponId],
   });
   if (!targetValidation.permitted) {

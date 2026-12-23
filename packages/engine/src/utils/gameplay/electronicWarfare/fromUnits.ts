@@ -117,6 +117,23 @@ export function isStealthArmorActive(unit: IUnitGameState): boolean {
   );
 }
 
+/**
+ * Once a unit has fired at one target, none with its stealth armor on may be
+ * another (MegaMek 48fcb2f64a1b Compute.java:2734-2739; Total Warfare p. 142).
+ */
+export function stealthSecondaryTargetBlockedReason(
+  target: IUnitGameState | undefined,
+  targetId: string,
+  primaryTargetId: string | null | undefined,
+): string | undefined {
+  return primaryTargetId &&
+    primaryTargetId !== targetId &&
+    target &&
+    isStealthArmorActive(target)
+    ? 'A unit with active stealth armor cannot be a secondary target'
+    : undefined;
+}
+
 interface ILostEquipment {
   /** Names of equipment hit, marked gone in the slots, or both. */
   readonly names: readonly string[];
