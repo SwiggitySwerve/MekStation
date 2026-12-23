@@ -62,7 +62,7 @@ interface IAllowedBuilder {
 }
 
 const MATCH_PROJECTOR =
-  'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
+  'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector';
 
 const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
   'src/__fixtures__/gameplay/demoSession.ts#createDemoSession': {
@@ -160,7 +160,7 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
  */
 const PRODUCTION_FOLLOW_UPS = [
   'packages/engine/src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection',
-  'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
+  'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
   'packages/engine/src/simulation/generator/ScenarioGenerator.ts#generate',
   'packages/server/src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
@@ -363,12 +363,12 @@ describe('IGameSession literal ownership', () => {
       offendersOf(
         withLiteral(
           MATCH_PROJECTOR,
-          'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+          'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
           '{...applyMatchEvent(matchId,state,event),events:[...state.events],currentState:state.currentState}',
         ),
       ),
     ).toEqual([
-      'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
+      'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:155',
     ]);
 
     // A second copy of a listed shape in the same function: one is exempt.
@@ -378,12 +378,12 @@ describe('IGameSession literal ownership', () => {
       offendersOf(
         withLiteral(
           MATCH_PROJECTOR,
-          'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+          'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
           projectorShape,
         ),
       ),
     ).toEqual([
-      'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
+      'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:160',
     ]);
 
     // A listed shape in another file, or in another function of the same file.
@@ -393,8 +393,8 @@ describe('IGameSession literal ownership', () => {
         'src/lib/multiplayer/server/OtherProjector.ts:1',
       ],
       [
-        'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
-        'packages/play/src/lib/multiplayer/server/MatchSessionProjector.ts:1',
+        'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts#foldMatchSession',
+        'packages/server/src/lib/multiplayer/server/MatchSessionProjector.ts:1',
       ],
     ] as const)
       expect(offendersOf(withLiteral(key, at, projectorShape))).toEqual([at]);

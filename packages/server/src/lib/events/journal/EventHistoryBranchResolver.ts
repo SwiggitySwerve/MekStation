@@ -34,6 +34,10 @@
  */
 
 import type {
+  IEventHistoryStreamRef,
+  IEventHistoryBranch,
+} from '@/lib/events/journal/EventHistoryBranchContract';
+import type {
   IEntityEventRef,
   IEventJournal,
   IStoredEvent,
@@ -41,20 +45,14 @@ import type {
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
 import {
-  EVENT_JOURNAL_MAX_PAGE_SIZE,
-  ROOT_EVENT_BRANCH_ID,
-} from '@/lib/events/journal/EventJournalContract';
-
-import type {
-  IEventHistoryStreamRef,
-  IEventHistoryBranch,
-} from './EventHistoryBranchContract';
-
-import {
   EVENT_HISTORY_GENESIS_DEPTH,
   EVENT_HISTORY_GENESIS_REVISION,
   EventHistoryBranchError,
-} from './EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
+import {
+  EVENT_JOURNAL_MAX_PAGE_SIZE,
+  ROOT_EVENT_BRANCH_ID,
+} from '@/lib/events/journal/EventJournalContract';
 
 /**
  * The part of a stored event this resolver reasons about. Narrower than

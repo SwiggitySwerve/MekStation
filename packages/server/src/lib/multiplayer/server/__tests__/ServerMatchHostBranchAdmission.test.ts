@@ -10,6 +10,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   _branchCreationSeamForTests,
@@ -37,8 +42,6 @@ import {
   nowIso,
   type IIntent,
 } from '@/types/multiplayer/Protocol';
-
-import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 
 import {
   HISTORY_INTEGRITY_BLOCKED_REASON,

@@ -38,6 +38,7 @@ import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHisto
  * which promises a retry wins.
  */
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -45,16 +46,14 @@ import {
   hasHistoryBranchStore,
   isHistoryBranchStoreReady,
 } from '@/lib/events/storeCapabilityPorts';
-
-import type { IMatchStore } from './IMatchStore';
+import { hasMatchStreamRebuildReader } from '@/lib/multiplayer/server/IMatchStore';
+import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 
 import { nextMatchSequenceAfter } from './history/matchStoreBranchSegmentReader';
-import { hasMatchStreamRebuildReader } from './IMatchStore';
 import {
   INTENT_REFUSAL_REASONS,
   intentRefusalMessage as errorMessage,
 } from './intentRefusal';
-import { isLivePathBranchId } from './matchAuthorityBaseline';
 
 /**
  * What a client refused over persisted history corruption is told. Not

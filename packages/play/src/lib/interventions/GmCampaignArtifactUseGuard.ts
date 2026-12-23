@@ -10,7 +10,7 @@
  * looks at family names (those stay 16.1).
  */
 
-import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 
 export interface ICampaignArtifactIdentity {

@@ -26,18 +26,16 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
-import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
+import type { ICampaignActivityEntry } from '@/lib/campaign/activity/campaignActivityProjection';
 import type {
   CampaignSeat,
   ICampaignSessionMembership,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+} from '@/lib/events/storeCapabilityPorts';
+import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { projectCampaignActivityForViewer } from '@/lib/campaign/activity/campaignActivityProjection';
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
-
-import type { ICampaignActivityEntry } from './campaignActivityProjection';
-
-import { projectCampaignActivityForViewer } from './campaignActivityProjection';
 
 /** The two durable reads this projection needs, injected by the caller. */
 export interface ICampaignActivityReadPorts {

@@ -17,15 +17,16 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
  */
 
-import type { IReplicaSyncSocket } from '../CampaignReplicaSyncClient';
-
-import { CampaignReplicaSyncClient } from '../CampaignReplicaSyncClient';
 import {
   closeCampaignReplicaHarness,
   openCampaignReplicaHarness,
   replicaFundsPage,
   type ICampaignReplicaHarness,
-} from './replicaTestHarness';
+} from '@/lib/campaign/replica/__tests__/replicaTestHarness';
+
+import type { IReplicaSyncSocket } from '../CampaignReplicaSyncClient';
+
+import { CampaignReplicaSyncClient } from '../CampaignReplicaSyncClient';
 
 const CAMPAIGN_ID = 'campaign-sync-client';
 const GRANT_ID = 'grant-sync-client';

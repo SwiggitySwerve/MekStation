@@ -11,10 +11,6 @@
 
 import type Database from 'better-sqlite3';
 
-import type {
-  IParticipantAckRequest,
-  IParticipantDeliveryCursor,
-} from '@/lib/campaign/delivery/participantDeliveryCursor';
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type {
@@ -23,6 +19,10 @@ import type {
   IEventHistoryStreamRef,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import type {
+  IParticipantAckRequest,
+  IParticipantDeliveryCursor,
+} from '@/lib/events/storeCapabilityPorts';
 import type {
   ICampaignSessionParticipantPort,
   IEventHistoryBranchPort,

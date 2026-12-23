@@ -18,34 +18,33 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
+import {
+  labelSoloSalvage,
+  soloOpponentDesignations,
+} from '@/lib/campaign/battle/soloSalvageDesignation';
+import { soloUnitCondition } from '@/lib/campaign/battle/soloUnitCondition';
+import {
+  assignedIdentity,
+  unitMaxStateFromAdapted,
+} from '@/lib/campaign/maxState/unitMaxStateResolver';
+import {
+  deserializeRosterEntry,
+  serializeRosterEntry,
+} from '@/lib/campaign/persistence/rosterEntry';
+import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '@/lib/campaign/persistence/serializeCampaign';
+import {
+  planBattleOutcome,
+  type IBattleOutcomePlan,
+} from '@/lib/campaign/processors/planBattleOutcome';
+import { processSettlementRepairQueue } from '@/lib/campaign/processors/repairQueueBuilderProcessor';
+import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { hashState } from '@/utils/events/hashUtils';
-
-import {
-  assignedIdentity,
-  unitMaxStateFromAdapted,
-} from '../maxState/unitMaxStateResolver';
-import {
-  deserializeRosterEntry,
-  serializeRosterEntry,
-} from '../persistence/rosterEntry';
-import {
-  deserializeCampaignBody,
-  serializeCampaign,
-} from '../persistence/serializeCampaign';
-import {
-  planBattleOutcome,
-  type IBattleOutcomePlan,
-} from '../processors/planBattleOutcome';
-import { processSettlementRepairQueue } from '../processors/repairQueueBuilderProcessor';
-import { applySalvage } from '../processors/salvageProcessor';
-import {
-  labelSoloSalvage,
-  soloOpponentDesignations,
-} from './soloSalvageDesignation';
-import { soloUnitCondition } from './soloUnitCondition';
 
 interface ISoloDeployment {
   readonly roster: SerializedCampaignRosterState;

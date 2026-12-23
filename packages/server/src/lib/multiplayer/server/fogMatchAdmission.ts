@@ -1,8 +1,10 @@
+import type {
+  IMatchConfig,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 
 import { nowIso } from '@/types/multiplayer/Protocol';
-
-import type { IMatchConfig, IMatchStore } from './IMatchStore';
 
 /** Fixed, secret-free refusal reason for B14 fog containment. */
 export const FOG_REFUSAL = 'fog-projection-unavailable';

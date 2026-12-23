@@ -18,6 +18,8 @@ import { encounterTransitionError } from '@/services/encounter/EncounterLifecycl
 import {
   EncounterErrorCode,
   type IEncounterOperationResult,
+} from '@/services/encounter/encounterOperationResult';
+import {
   type IEncounterRepository,
   type IEncounterWithRawForceIds,
 } from '@/services/encounter/EncounterRepository.types';
@@ -44,10 +46,10 @@ import { isHostedEncounterLink } from './HostedEncounterLink';
 
 export { EncounterErrorCode };
 export type {
-  IEncounterOperationResult,
   IEncounterRepository,
   IEncounterWithRawForceIds,
 } from '@/services/encounter/EncounterRepository.types';
+export type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 
 interface EncounterRow {
   id: string;

@@ -1,12 +1,9 @@
 import type Database from 'better-sqlite3';
 
+import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
 import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
-import type {
-  CoopParticipationChoice,
-  GmArbitrationMode,
-} from '@/types/campaign/CoopCampaign';
-import type { IForce } from '@/types/campaign/Force';
+import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
 import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
@@ -52,15 +49,6 @@ export interface ICampaignHostRegistrationSnapshot {
   readonly state: ICampaignAuthoritativeState;
   readonly revision?: number;
   readonly arbitrationMode?: GmArbitrationMode;
-}
-
-export interface ICampaignParticipationRecord {
-  readonly matchId: string;
-  readonly missionId: string;
-  readonly playerId: string;
-  readonly role: 'host' | 'guest';
-  readonly choice: CoopParticipationChoice;
-  readonly force: IForce;
 }
 
 export type CampaignParticipationListener = (

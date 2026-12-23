@@ -1,7 +1,5 @@
-import type {
-  ICampaignHostRegistryEntry,
-  ICampaignParticipationRecord,
-} from '@/lib/multiplayer/server/CampaignHostRegistry';
+import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
+import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { IForce } from '@/types/campaign/Force';
 import type {
   ICampaignParticipationPayload,

@@ -18,6 +18,15 @@
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { ICommandRejectionAuditPort } from '@/lib/multiplayer/server/audit/CommandRejectionAudit';
+import type { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type { MatchRollbackBlockedReason } from '@/lib/multiplayer/server/matchRollbackReaderSelection';
+import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import type { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
+import type { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
+import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
+import type { IPublishNetworkedCommandResultContext } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
@@ -33,15 +42,6 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import type { AuthorizedViewerResolver } from './authorization/AuthorizedViewer';
-import type { IMatchStore } from './IMatchStore';
-import type { MatchRollbackBlockedReason } from './matchRollbackReaderSelection';
-import type { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
-import type { AcceptedIntentTracker } from './reconnection/AcceptedIntentTracker';
-import type { IntentRateLimiter } from './reconnection/IntentRateLimiter';
-import type { PendingPeerTracker } from './reconnection/PendingPeerTracker';
-import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
-import type { IPublishNetworkedCommandResultContext } from './ServerMatchHostCommandResults';
 import type { IServerMatchHostReconnectContext } from './ServerMatchHostReconnectLifecycle';
 import type { IServerMatchHostReplayContext } from './ServerMatchHostReplay';
 

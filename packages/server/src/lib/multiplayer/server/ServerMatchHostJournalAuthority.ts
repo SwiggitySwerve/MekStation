@@ -5,7 +5,9 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IJournalAuthorityPathResult } from '@/lib/multiplayer/server/matchJournalAuthority';
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { hasPublicationOutbox } from '@/lib/multiplayer/server/IMatchStore';
@@ -19,7 +21,6 @@ import {
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
 
-import type { IMatchCommandReceipt } from './matchCommandBatch';
 import type {
   IJournalAuthorityHostHandle,
   IServerMatchHostIntentContext,
@@ -33,7 +34,6 @@ import { markMatchCompleted } from './matchCompletion';
 import {
   digestCommandPostState,
   type ICommandDecision,
-  type IDecideCommandBatchDeps,
 } from './ServerMatchHostDecision';
 import { stampIntentIdOnNewEvents } from './ServerMatchHostEvents';
 import {

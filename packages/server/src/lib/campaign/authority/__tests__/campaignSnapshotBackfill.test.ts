@@ -23,6 +23,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -45,7 +46,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 import type {
   ICampaignOwnershipEvidence,
   ICampaignOwnershipRemapping,

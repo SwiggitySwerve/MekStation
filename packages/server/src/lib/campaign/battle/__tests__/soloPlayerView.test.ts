@@ -19,6 +19,7 @@ import {
   setupSolo,
   withSoloDatabase,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { chooseCampaignAction } from '@/lib/campaign/battle/campaignAutomation';
 import {
   type ICampaignBattle,
@@ -42,7 +43,6 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { campaignActivation } from '../campaignAction';
 import { soloPlayerView } from '../soloPlayerView';
 
 withSoloDatabase();

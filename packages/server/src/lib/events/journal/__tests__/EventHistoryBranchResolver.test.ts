@@ -3,24 +3,25 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { SQLiteService } from '@/services/persistence/SQLiteService';
-
 import type {
   EventHistoryBranchErrorCode,
   IEventHistoryBranch,
-} from '../EventHistoryBranchContract';
-import type {
-  IBranchEventView,
-  IBranchSegmentReader,
-} from '../EventHistoryBranchResolver';
+} from '@/lib/events/journal/EventHistoryBranchContract';
 
 import {
   EVENT_HISTORY_GENESIS_DIGEST,
   EventHistoryBranchError,
   _branchCreationSeamForTests,
-} from '../EventHistoryBranchContract';
+} from '@/lib/events/journal/EventHistoryBranchContract';
+import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { SQLiteService } from '@/services/persistence/SQLiteService';
+
+import type {
+  IBranchEventView,
+  IBranchSegmentReader,
+} from '../EventHistoryBranchResolver';
+
 import {
   journalBranchSegmentReader,
   materializeBranchPath,

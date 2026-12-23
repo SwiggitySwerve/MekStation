@@ -25,7 +25,7 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
-import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
+import type { IEventHistoryBranchPort } from '@/lib/events/storeCapabilityPorts';
 
 import type {
   EventHistoryBranchStatus,
@@ -68,6 +68,12 @@ export type ExpectedHeadVerdict =
       readonly resyncAction: typeof EXPECTED_HEAD_RESYNC_ACTION;
     };
 
+/** The two branch reads a head comparison needs. */
+export type IBranchHeadReader = Pick<
+  IEventHistoryBranchPort,
+  'readBranch' | 'requireEffectiveHead'
+>;
+
 /**
  * The active head: the stream's effective branch and generation, at the
  * revision the caller read from the journal.
@@ -77,7 +83,7 @@ export type ExpectedHeadVerdict =
  * downstream would then be against a head that does not exist.
  */
 export function readActiveBranchHead(
-  store: SQLiteEventHistoryBranchStore,
+  store: IBranchHeadReader,
   stream: IEventHistoryStreamRef,
   currentRevision: number,
 ): IActiveBranchHead {
@@ -121,7 +127,7 @@ export function evaluateExpectedBranchHead(
 
 /** Read the active head and the named branch's status, then compare. */
 export function validateExpectedBranchHead(
-  store: SQLiteEventHistoryBranchStore,
+  store: IBranchHeadReader,
   stream: IEventHistoryStreamRef,
   currentRevision: number,
   expected: IExpectedBranchHead,

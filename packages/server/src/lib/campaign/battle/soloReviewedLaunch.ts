@@ -6,9 +6,8 @@
 import type { SavedSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { hashState } from '@/utils/events/hashUtils';
-
-import { SoloOperationConflict } from '../authority/soloOperationConflict';
 
 export function matchReviewedLaunch(
   stage: SavedSoloOperation,

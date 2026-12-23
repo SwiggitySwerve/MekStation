@@ -3,6 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
+
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -13,7 +16,6 @@ import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
-import type { EventHistoryBranchErrorCode } from '../EventHistoryBranchContract';
 import type {
   IBranchSegmentReader,
   IResolvedBranchPath,
@@ -23,7 +25,6 @@ import type {
   IVerifiedCandidatePath,
 } from '../EventHistoryCandidateVerification';
 
-import { EventHistoryBranchError } from '../EventHistoryBranchContract';
 import {
   journalBranchSegmentReader,
   materializeBranchPath,

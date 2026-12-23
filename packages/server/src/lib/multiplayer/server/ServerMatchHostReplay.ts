@@ -1,4 +1,9 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type {
   IGameEvent,
@@ -11,10 +16,27 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import {
+  AuthorizedViewerError,
+  AuthorizedViewerResolver,
+  mintVerifiedPrincipal,
+  type IAuthorizedViewer,
+} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import {
   filterEventForPlayer,
   filterEventForSpectator,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
+import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import {
+  createMatchWireSealedChoiceAudienceContext,
+  isMatchWireSealedDeclaration,
+} from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
+import {
+  streamReplay,
+  type IReplayStreamFrames,
+} from '@/lib/multiplayer/server/reconnection/replayStream';
 import {
   answerReconnectRequest,
   type IGameSessionChannel,
@@ -35,31 +57,11 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
-import type { IMatchMeta, IMatchStore } from './IMatchStore';
-import type { ViewerDeliveryCursors } from './projection/ViewerDeliveryCursors';
-
-import {
-  AuthorizedViewerError,
-  AuthorizedViewerResolver,
-  mintVerifiedPrincipal,
-  type IAuthorizedViewer,
-} from './authorization/AuthorizedViewer';
-import { MatchSeatMembershipSource } from './authorization/MatchSeatMembershipSource';
 import {
   matchLacksRevealProjection,
   refuseFogSocket,
   FOG_REFUSAL,
 } from './fogMatchAdmission';
-import { isSpectatorPlayer } from './lobby/spectatorSeats';
-import {
-  createMatchWireSealedChoiceAudienceContext,
-  isMatchWireSealedDeclaration,
-} from './projection/MatchWireSealedChoices';
-import { MATCH_WIRE_PUBLICATION_BOUNDARY } from './projection/ViewerPublicationBoundary';
-import {
-  streamReplay,
-  type IReplayStreamFrames,
-} from './reconnection/replayStream';
 
 type ReconnectMetadataReader = Pick<MatchLogStorage, 'getMatchMetadata'>;
 

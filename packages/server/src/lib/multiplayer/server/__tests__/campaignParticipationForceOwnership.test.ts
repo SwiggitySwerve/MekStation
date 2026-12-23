@@ -7,10 +7,10 @@
  * participation for a teammate's force.
  */
 
+import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
+
 import { admitCampaignParticipation } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
-
-import type { ICampaignParticipationRecord } from '../CampaignHostRegistry';
 
 const FORCE_UNITS = {
   'force-a': ['unit-a1', 'unit-a2'],

@@ -51,6 +51,7 @@ import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivale
 import type { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import type { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 
+import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import {
@@ -65,7 +66,6 @@ import type {
   IResolvedBranchPath,
 } from './EventHistoryBranchResolver';
 
-import { EventHistoryBranchError } from './EventHistoryBranchContract';
 import { materializeBranchPath } from './EventHistoryBranchResolver';
 
 /**

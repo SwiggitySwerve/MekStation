@@ -8,7 +8,7 @@
  * losing a mech would reset the other player's choice too.
  */
 
-import type { ICampaignParticipationRecord } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
 import type { ICampaignRosterUnit } from '@/types/campaign/CampaignSync';
 
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';

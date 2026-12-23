@@ -6,7 +6,7 @@
  * than the blast radius the GM approved.
  */
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import {
   commitGmCombatRewind,

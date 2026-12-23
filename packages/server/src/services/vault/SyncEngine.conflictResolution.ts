@@ -7,9 +7,8 @@
  */
 
 import type { ChangeLogRepository } from '@/services/vault/ChangeLogRepository';
+import type { ContentApplyFn } from '@/services/vault/SyncEngine.types';
 import type { IChangeLogEntry, ISyncConflict } from '@/types/vault';
-
-import type { ContentApplyFn } from './SyncEngine.types';
 
 /**
  * Shape returned by the pending-conflict lookup on ChangeLogRepository.

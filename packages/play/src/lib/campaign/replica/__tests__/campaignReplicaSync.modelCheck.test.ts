@@ -1,15 +1,15 @@
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 
 import {
+  CampaignReplicaSyncClient,
+  type IReplicaSyncSocket,
+  type ReplicaSyncStatus,
+} from '@/lib/campaign/replica/CampaignReplicaSyncClient';
+import {
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
 
-import {
-  CampaignReplicaSyncClient,
-  type IReplicaSyncSocket,
-  type ReplicaSyncStatus,
-} from '../CampaignReplicaSyncClient';
 import {
   deriveCampaignSyncUxPosture,
   type ICampaignSyncUxInput,

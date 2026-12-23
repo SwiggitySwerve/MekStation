@@ -17,8 +17,12 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
+import type {
+  ICoordinatedCorrectionSaga,
+  ICoordinatedCorrectionSagaKey,
+} from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 
@@ -38,46 +42,10 @@ export { readRecordedOutcomeJson } from './CoordinatedOutcomeCorrectionOutbox';
 export const COORDINATED_CORRECTION_SAGA_TABLE =
   'mp_coordinated_correction_saga' as const;
 
-export const COORDINATED_CORRECTION_SAGA_STATES = [
-  'source-recorded',
-  'manifest-sealed',
-  'target-pending',
-  'completed',
-  'blocked',
-] as const;
-
-export type CoordinatedCorrectionSagaState =
-  (typeof COORDINATED_CORRECTION_SAGA_STATES)[number];
-
 export type IAcceptedCoordinatedOutcomeCorrection = Extract<
   CoordinatedOutcomeCorrectionResult,
   { readonly kind: 'accepted-pending-saga' }
 >;
-
-export interface ICoordinatedCorrectionSagaKey {
-  readonly matchId: string;
-  readonly outcomeId: string;
-  readonly outcomeVersion: number;
-}
-
-export interface ICoordinatedCorrectionSaga {
-  readonly matchId: string;
-  readonly outcomeId: string;
-  readonly outcomeVersion: number;
-  readonly targetRevision: number;
-  readonly state: CoordinatedCorrectionSagaState;
-  readonly blockedReason: string | null;
-  readonly sourceRecordedAt: string;
-  readonly manifestSealedAt: string | null;
-  readonly targetRecordedAt: string | null;
-  readonly updatedAt: string;
-  /**
-   * Campaign-stream candidate minted by 17.2-b. Null until the target
-   * half persists it. The id is random, so it must live on the saga
-   * row before any journal write or a retry would mint a second branch.
-   */
-  readonly candidateBranchId: string | null;
-}
 
 export interface IRecordCoordinatedCorrectionSourceInput {
   readonly at: string;

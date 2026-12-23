@@ -11,14 +11,13 @@
  * create path is pinned in campaignRecordJournalTransaction.test.ts.
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
-
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 
 import {
   JournalCampaignEventStore,

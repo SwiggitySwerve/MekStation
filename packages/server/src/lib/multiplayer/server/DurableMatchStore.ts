@@ -51,6 +51,11 @@ import type {
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
 import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+  MatchBatchAppendResult,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
+import type {
   IMatchJournalAuthorityBaseline,
   IMatchJournalAuthorityStarted,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -105,11 +110,6 @@ import {
 } from '@/utils/gameplay/gameEvents/serialization';
 
 import type { ICapabilityDatabaseHandle } from './durableCapabilityPorts';
-import type {
-  IMatchCommandBatch,
-  IMatchCommandReceipt,
-  MatchBatchAppendResult,
-} from './matchCommandBatch';
 
 import { bindDurableCapabilityPorts } from './durableCapabilityPorts';
 import {

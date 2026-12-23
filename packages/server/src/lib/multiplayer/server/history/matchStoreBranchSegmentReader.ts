@@ -60,12 +60,11 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
-import { sha256Sync } from '@/utils/events/hashUtils';
-
 import {
   MATCH_BASELINE_BRANCH_ID,
   isLivePathBranchId,
-} from '../matchAuthorityBaseline';
+} from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { sha256Sync } from '@/utils/events/hashUtils';
 
 /** The sequence a match's first event occupies. */
 const MATCH_FIRST_SEQUENCE = 0;

@@ -15,7 +15,7 @@
 
 import type Database from 'better-sqlite3';
 
-import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 

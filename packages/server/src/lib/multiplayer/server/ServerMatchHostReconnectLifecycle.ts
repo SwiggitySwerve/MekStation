@@ -1,4 +1,10 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IPendingPeerEntry,
+  PendingPeerTracker,
+} from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
+import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type {
   IEventMessage,
   IMatchPaused,
@@ -9,13 +15,6 @@ import type {
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
-
-import type { IMatchStore } from './IMatchStore';
-import type {
-  IPendingPeerEntry,
-  PendingPeerTracker,
-} from './reconnection/PendingPeerTracker';
-import type { IServerMatchHostCaptureContext } from './ServerMatchHostCaptureContext';
 
 import { intentRefusalMessage } from './intentRefusal';
 

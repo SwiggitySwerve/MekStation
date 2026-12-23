@@ -1,4 +1,5 @@
 import type { ICommandRejectionAuditPort } from '@/lib/multiplayer/server/audit/CommandRejectionAudit';
+import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 /** Hosted intent refusal wording and server-only diagnostics.
  * @spec openspec/specs/multiplayer-server/spec.md (Private intent refusals)
@@ -9,8 +10,6 @@ import { REBUILD_RETRY_ACTION } from '@/lib/events/journal/EventHistoryCommandAd
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { nowIso, RETRY_COMMITTED_ORDER } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
-
-import type { IAuthorizedViewer } from './authorization/AuthorizedViewer';
 
 export const INTENT_REFUSAL_REASONS = {
   BAD_ENVELOPE: 'Invalid message.',

@@ -43,15 +43,15 @@
 
 import type { IAdoptedUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
 import type { TacticalPlayerSlot } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
+import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
+import type { ICampaignSessionForceClaim } from '@/lib/campaign/coop/campaignForceRecords';
 import type {
   ExpectedHeadRefusalCode,
   IActiveBranchHead,
   IExpectedBranchHead,
   ExpectedHeadVerdict,
 } from '@/lib/events/journal/EventHistoryExpectedHead';
-import type { ICampaignParticipationRecord } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import type { ICampaignSessionForceClaim } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
-import type { ICampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,

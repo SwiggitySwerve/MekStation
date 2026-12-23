@@ -47,6 +47,7 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type {
@@ -61,10 +62,7 @@ import {
 } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { verifyCandidatePath } from '@/lib/events/journal/EventHistoryCandidateVerification';
 
-import type {
-  IAffectedArtifact,
-  IArtifactManifestHeader,
-} from './EventHistoryArtifactManifest';
+import type { IArtifactManifestHeader } from './EventHistoryArtifactManifest';
 import type { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 
 import { SQLiteEventHistoryArtifactManifestStore } from './EventHistoryArtifactManifest';

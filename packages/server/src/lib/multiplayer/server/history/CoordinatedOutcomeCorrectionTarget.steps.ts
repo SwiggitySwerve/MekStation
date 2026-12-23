@@ -10,6 +10,7 @@ import type { IRetainedSourceEvent } from '@/lib/campaign/rebuild/CampaignReplac
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IEventHistoryCorrectionLease } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
+import type { ICoordinatedCorrectionSagaKey } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
@@ -24,8 +25,6 @@ import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffect
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { deriveAndSealCampaignImpact } from '@/lib/interventions/GmCampaignImpactDerivation';
-
-import type { ICoordinatedCorrectionSagaKey } from './CoordinatedOutcomeCorrectionSaga';
 
 import {
   COORDINATED_CORRECTION_SAGA_TABLE,

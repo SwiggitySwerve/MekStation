@@ -34,7 +34,7 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.2)
  */
 
-import type { ICampaignParticipationRecord } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
 import type { ICampaignRosterUnit } from '@/types/campaign/CampaignSync';
 
 /**

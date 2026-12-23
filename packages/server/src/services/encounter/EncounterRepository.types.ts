@@ -1,4 +1,6 @@
+import type { IEncounterSessionLinkOptions } from '@/services/encounter/EncounterLifecycle';
 /** @spec openspec/specs/encounter-system/spec.md */
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import type {
   ICreateEncounterInput,
   IEncounter,
@@ -6,23 +8,6 @@ import type {
   EncounterStatus,
 } from '@/types/encounter';
 import type { IGameEvent } from '@/types/gameplay';
-
-import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
-
-export enum EncounterErrorCode {
-  NotFound = 'NOT_FOUND',
-  DuplicateName = 'DUPLICATE_NAME',
-  ValidationError = 'VALIDATION_ERROR',
-  DatabaseError = 'DATABASE_ERROR',
-  InvalidStatus = 'INVALID_STATUS',
-}
-
-export interface IEncounterOperationResult {
-  readonly success: boolean;
-  readonly id?: string;
-  readonly error?: string;
-  readonly errorCode?: EncounterErrorCode;
-}
 
 export interface IEncounterWithRawForceIds {
   readonly encounter: IEncounter;

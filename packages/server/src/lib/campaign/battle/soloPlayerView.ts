@@ -14,11 +14,10 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
 import { GameEventType, GameStatus } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-
-import { campaignActivation } from './campaignAction';
 
 export interface ISoloPlayerView {
   /** The visible history and the state folded from it. */
