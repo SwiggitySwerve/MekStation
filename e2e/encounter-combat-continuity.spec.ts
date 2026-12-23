@@ -1163,7 +1163,7 @@ test.describe('encounter-combat campaign continuity', () => {
         encounterId,
         mapRadius: 12,
         turnLimit: 10,
-        victoryConditions: ['cripple:65', 'turn_limit:10'],
+        victoryConditions: ['cripple_force:65', 'turn_limit:10'],
         optionalRules: ['tacops_los1'],
       });
       expect(launched.pendingBattleOutcomes).not.toContainEqual(

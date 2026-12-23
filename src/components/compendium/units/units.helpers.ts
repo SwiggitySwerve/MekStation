@@ -4,6 +4,7 @@ import {
   RULES_LEVEL_ORDER,
 } from '@/types/enums/RulesLevel';
 import { IUnitEntry } from '@/types/pages';
+import { compareBattleValues } from '@/utils/battleValueList';
 
 import type { FilterState } from './UnitsFilters';
 
@@ -54,7 +55,7 @@ export function unitMatchesSelectFilters(
   return matchesRulesLevelFilter(unit.rulesLevel, filters.rulesLevel);
 }
 
-const SORT_ACCESSORS: Record<SortColumn, SortAccessor> = {
+const SORT_ACCESSORS: Record<Exclude<SortColumn, 'bv'>, SortAccessor> = {
   chassis: (unit) => unit.chassis.toLowerCase(),
   variant: (unit) => unit.variant.toLowerCase(),
   tonnage: (unit) => unit.tonnage,
@@ -63,11 +64,16 @@ const SORT_ACCESSORS: Record<SortColumn, SortAccessor> = {
   techBase: (unit) => unit.techBase,
   unitType: (unit) => unit.unitType,
   rulesLevel: rulesLevelSortValue,
-  bv: (unit) => unit.bv ?? 0,
 };
 
 export function sortUnits(units: IUnitEntry[], sort: SortState): IUnitEntry[] {
-  const accessor = SORT_ACCESSORS[sort.column];
+  const { column, direction } = sort;
+  if (column === 'bv') {
+    return [...units].sort((a, b) =>
+      compareBattleValues(a.bv, b.bv, direction),
+    );
+  }
+  const accessor = SORT_ACCESSORS[column];
   const multiplier = sort.direction === 'asc' ? 1 : -1;
 
   return [...units].sort((a, b) =>

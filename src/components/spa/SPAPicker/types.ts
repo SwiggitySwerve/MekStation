@@ -48,8 +48,8 @@ export interface SPAPickerProps {
   availableXP?: number;
   /** Restricts the source filter chips to this whitelist. Default: all. */
   allowedSources?: readonly SPASource[];
-  /** `purchase` shows XP cost prominently and hides unaffordable rows;
-   *  `browse` shows everything with cost as a neutral badge. */
+  /** `purchase` is for a pilot past creation: it hides unaffordable rows,
+   *  flaws and origin-only abilities. `browse` shows everything. */
   mode?: SPAPickerMode;
 }
 

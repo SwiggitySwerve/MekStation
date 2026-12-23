@@ -11,7 +11,7 @@ import {
   SkeletonText,
 } from '@/components/common/SkeletonLoader';
 import { Card, PageLayout } from '@/components/ui';
-import { VictoryConditionType } from '@/types/encounter';
+import { unjudgedVictoryNote, VictoryConditionType } from '@/types/encounter';
 
 function getVictoryConditionLabel(type: VictoryConditionType): string {
   switch (type) {
@@ -327,6 +327,11 @@ export function EncounterBattleSettingsCard({
                   ` (${victoryCondition.turnLimit} turns)`}
                 {victoryCondition.threshold &&
                   ` (${victoryCondition.threshold}%)`}
+                {unjudgedVictoryNote(victoryCondition.type) && (
+                  <span className="text-text-theme-muted text-xs">
+                    {unjudgedVictoryNote(victoryCondition.type)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

@@ -37,7 +37,11 @@ function determineGameEndedReason(options: {
   const objectiveOutcome = evaluateObjectiveOutcome(state, turnLimit);
   const hasScenarioObjectives =
     state.objectives !== undefined && Object.keys(state.objectives).length > 0;
-  if (objectiveOutcome !== null && hasScenarioObjectives) return 'objective';
+  if (
+    objectiveOutcome !== null &&
+    (hasScenarioObjectives || objectiveOutcome.objectiveType === 'cripple')
+  )
+    return 'objective';
 
   const playerOperable = hasOperableUnit(state, GameSide.Player);
   const opponentOperable = hasOperableUnit(state, GameSide.Opponent);

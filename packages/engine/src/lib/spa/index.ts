@@ -83,6 +83,21 @@ export function getOriginOnlySPAs(): readonly ISPADefinition[] {
   return CANONICAL_SPA_LIST.filter((spa) => spa.isOriginOnly);
 }
 
+/**
+ * Why an origin-only ability or flaw cannot be taken by a pilot who is past
+ * creation; null when this rule allows it.
+ */
+export function spaCreationRefusal(
+  spa: ISPADefinition,
+  inCreation: boolean,
+): string | null {
+  if (inCreation) return null;
+  if (spa.isOriginOnly) {
+    return `${spa.displayName} can only be taken at pilot creation`;
+  }
+  return spa.isFlaw ? 'Flaws can only be taken at pilot creation' : null;
+}
+
 /** True when every id in `abilities` resolves to a canonical SPA. */
 export function areSPAIdsValid(abilities: readonly string[]): boolean {
   return abilities.every((id) => resolveSPAId(id) !== null);

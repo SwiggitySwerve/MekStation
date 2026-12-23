@@ -19,6 +19,7 @@ import {
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { repairQueueBuilderProcessor } from '@/lib/campaign/processors/repairQueueBuilderProcessor';
+import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { createGmCampaignInterventionImplementer } from '@/lib/interventions/GmCampaignInterventionImplementer';
 import {
   applyGmCampaignProjectedEffects,
@@ -288,7 +289,13 @@ describe('campaign repair lifecycle persistence', () => {
   it('GM ledger replay restores units and stock identically across save and reload', () => {
     const before = roundTrip(campaign());
     const command: IInterventionLedgerCommand<IGmCampaignInterventionCommandPayload> =
-      buildRepairCompletionCommand({ actorId: 'gm', campaign: before });
+      buildRepairCompletionCommand({
+        actorId: 'gm',
+        campaign: before,
+        ticketId:
+          before.repairQueue?.find(isActiveRepairTicket)?.ticketId ?? '',
+        reason: 'Table ruling',
+      });
     const implementer = createGmCampaignInterventionImplementer('repair');
     const preview = implementer.preview(command, before);
     if (

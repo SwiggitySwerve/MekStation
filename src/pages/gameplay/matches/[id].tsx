@@ -19,7 +19,7 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import {
-  victoryReasonLabel,
+  battleEndLabel,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
@@ -86,7 +86,10 @@ function MatchReportHeader({
         className="text-text-theme-secondary mt-3 text-lg"
         data-testid="match-report-reason"
       >
-        {victoryReasonLabel(report.reason)}
+        {battleEndLabel(
+          report,
+          outcome.result === 'defeat' ? 'loser' : 'winner',
+        )}
       </p>
       <p
         className="text-text-theme-secondary mt-1 text-sm"

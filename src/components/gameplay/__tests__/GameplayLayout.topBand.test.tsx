@@ -30,6 +30,7 @@ function OwnerProbe(): React.ReactElement {
 function session(withMorale: boolean): IGameSession {
   return {
     units: [],
+    config: { turnLimit: 0 },
     currentState: {
       turn: 2,
       phase: GamePhase.Movement,

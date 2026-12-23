@@ -124,6 +124,22 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     expect(createdConfig.seed).not.toBe(4242);
   });
 
+  it('opens the battle with the encounter’s Cripple condition', async () => {
+    const meta = makeMatchMeta();
+    const open = async (config: Partial<IMatchMeta['config']>) => {
+      const bootstrap = await buildMatchHostBootstrapFromMeta({
+        ...meta,
+        config: { ...meta.config, ...config },
+      });
+      return buildHostSession(bootstrap).session.getSession().currentState
+        .crippleVictory;
+    };
+    expect(await open({ crippleThreshold: 40 })).toMatchObject({
+      threshold: 40,
+    });
+    expect(await open({})).toBeUndefined();
+  });
+
   it('drops smuggled unauthorized fields on meta.config and isolates caller array mutation', async () => {
     const mutableRules = ['tacops_los1'];
     const smuggledConfig = {
