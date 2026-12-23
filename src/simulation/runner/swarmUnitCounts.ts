@@ -16,8 +16,6 @@
  * derive everything downstream of force generation from the ACTUAL
  * `assignments.length` of each generated force. Pure function so the
  * count+1 path is unit-testable without spawning the CLI.
- *
- * @see docs/audits/2026-06-09-full-codebase-review.md (E-8)
  */
 
 import { IForce } from '@/types/force/ForceInterfaces';

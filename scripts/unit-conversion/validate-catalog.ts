@@ -1,5 +1,6 @@
 /**
- * Checks the committed equipment and unit files against their JSON Schemas.
+ * Checks the committed equipment and unit files against their JSON Schemas, and
+ * each unit's BV calculation against its `calculationScope`.
  *
  *   npm run units:validate -- [--shape unit] [--units-dir <dir>] [--report <file>]
  *
@@ -12,8 +13,15 @@ import { parseArgs } from 'node:util';
 import type { JsonObject, JsonValue } from './json';
 import type { Shape } from './schema';
 
+import { calculationScopeIssues } from '../../src/utils/serialization/calculationScope';
 import { NON_UNIT_FILES } from './catalog';
-import { isJsonArray, jsonEntries, parseJson, writeJson } from './json';
+import {
+  isJsonArray,
+  jsonEntries,
+  jsonNumber,
+  parseJson,
+  writeJson,
+} from './json';
 import { validate } from './schema';
 import { listFiles } from './source';
 
@@ -64,9 +72,25 @@ function idOf(value: JsonValue): JsonValue {
   return jsonEntries(value)?.find(([key]) => key === 'id')?.[1] ?? null;
 }
 
+/** The rules a unit document must keep that its schema leaves open. */
+function unitRuleErrors(unit: JsonValue): string[] {
+  const facts = Object.fromEntries(
+    (jsonEntries(unit) ?? []).map(([key, value]) => [
+      key,
+      jsonNumber(value) ?? value,
+    ]),
+  );
+  return calculationScopeIssues(facts).map(
+    (issue) => `unit.calculationScope: ${issue}`,
+  );
+}
+
 function checkItems(shape: Shape, items: readonly JsonValue[]): FileResult {
   const failures = items.flatMap((item, index) => {
-    const errors = validate(shape, item);
+    const errors = [
+      ...validate(shape, item),
+      ...(shape === 'unit' ? unitRuleErrors(item) : []),
+    ];
     return errors.length > 0 ? [{ index, id: idOf(item), errors }] : [];
   });
   return { items: items.length, failures };

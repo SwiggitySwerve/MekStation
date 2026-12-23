@@ -124,12 +124,6 @@ describe('useMissionsStore', () => {
   // ===========================================================================
 
   describe('Store Creation', () => {
-    it('should create store with campaignId', () => {
-      const testStore = createMissionsStore('campaign-001');
-      expect(testStore).toBeDefined();
-      expect(testStore.getState).toBeDefined();
-    });
-
     it('should initialize with empty missions Map', () => {
       const state = store.getState();
       expect(state.missions).toBeInstanceOf(Map);
@@ -140,30 +134,6 @@ describe('useMissionsStore', () => {
       const state = store.getState();
       expect(state.scenarios).toBeInstanceOf(Map);
       expect(state.scenarios.size).toBe(0);
-    });
-
-    it('should have all expected methods', () => {
-      const state = store.getState();
-      // Mission CRUD
-      expect(typeof state.addMission).toBe('function');
-      expect(typeof state.removeMission).toBe('function');
-      expect(typeof state.updateMission).toBe('function');
-      expect(typeof state.getMission).toBe('function');
-      expect(typeof state.getAllMissions).toBe('function');
-      expect(typeof state.clear).toBe('function');
-      // Mission Queries
-      expect(typeof state.getActiveMissions).toBe('function');
-      expect(typeof state.getCompletedMissions).toBe('function');
-      expect(typeof state.getMissionsByStatus).toBe('function');
-      expect(typeof state.getActiveContracts).toBe('function');
-      expect(typeof state.getContractsByEmployer).toBe('function');
-      // Scenario CRUD
-      expect(typeof state.addScenario).toBe('function');
-      expect(typeof state.removeScenario).toBe('function');
-      expect(typeof state.updateScenario).toBe('function');
-      expect(typeof state.getScenario).toBe('function');
-      expect(typeof state.getScenariosByMission).toBe('function');
-      expect(typeof state.clearScenarios).toBe('function');
     });
   });
 

@@ -11,9 +11,6 @@ export type { UnitMetadata } from './useUnitMetadata';
 export { useWeightValidation } from './useWeightValidation';
 export type { WeightValidationData } from './useWeightValidation';
 
-export { useArmorValidation } from './useArmorValidation';
-export type { ArmorValidationData } from './useArmorValidation';
-
 export { useEquipmentValidation } from './useEquipmentValidation';
 export type { EquipmentValidationData } from './useEquipmentValidation';
 

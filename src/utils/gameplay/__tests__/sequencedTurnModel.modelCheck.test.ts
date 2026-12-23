@@ -7,7 +7,7 @@
  * and every event boundary inside a command is rebuilt and checked. The
  * mutation section alters production behaviour only inside an isolated
  * module registry, or corrupts what the test driver records; no source file
- * changes. Follow-up from docs/audits/2026-12-18-tla-ts.md.
+ * changes.
  */
 import {
   formatModelCheckFailure,

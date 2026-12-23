@@ -2,11 +2,6 @@
  * Per-change smoke test for add-physical-attack-phase-ui.
  *
  * Covers:
- *  - PhysicalAttackTypePicker: renders rows for the standard attack
- *    types and disables them when the matching restriction helper
- *    rejects the input (destroyed shoulder, hip damaged, weapons fired
- *    from arm, etc.). onSelect fires with the right type for enabled
- *    rows and is suppressed for disabled ones.
  *  - PhysicalAttackPreview: renders the TN, modifier list, expected
  *    damage, and hit-table label inline for an allowed attack; surfaces
  *    the restriction reason when the attack is blocked; Declare / Close
@@ -30,7 +25,6 @@ import type {
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import { PhysicalAttackPreview } from '@/components/gameplay/PhysicalAttackPanel.preview';
-import { PhysicalAttackTypePicker } from '@/components/gameplay/PhysicalAttackTypePicker';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
@@ -205,10 +199,6 @@ function buildFakeInteractiveSession(
   } as unknown as InteractiveSession;
 }
 
-// ---------------------------------------------------------------------------
-// PhysicalAttackTypePicker
-// ---------------------------------------------------------------------------
-
 export {
   ActuatorType,
   EMPTY_DAMAGE,
@@ -217,7 +207,6 @@ export {
   GameSide,
   MovementType,
   PhysicalAttackPreview,
-  PhysicalAttackTypePicker,
   React,
   buildAttackInput,
   buildFakeInteractiveSession,

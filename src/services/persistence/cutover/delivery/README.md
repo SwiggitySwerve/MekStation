@@ -1,6 +1,6 @@
 # Copied delivery verification
 
-`verifyCopiedDelivery({ campaign?, matches?, snapshot? })` answers, for the Phase 5 staging coordinator, whether every in-flight delivery on the offline copies survives without being lost or applied twice ([records to reconcile](../../../../../docs/audits/2026-12-12-mekstation-direction.md#records-to-reconcile-before-cutover): pending publications, pending and processed outcomes, delivery cursors, private records and audit history). It returns `{ format, clean, issues, counts, tables, sqliteInventoryHash, snapshotProof, proofHash }`.
+`verifyCopiedDelivery({ campaign?, matches?, snapshot? })` answers, for the Phase 5 staging coordinator, whether every in-flight delivery on the offline copies survives without being lost or applied twice ([records to reconcile](../RULES.md#records-to-reconcile-before-cutover): pending publications, pending and processed outcomes, delivery cursors, private records and audit history). It returns `{ format, clean, issues, counts, tables, sqliteInventoryHash, snapshotProof, proofHash }`.
 
 ## Use
 

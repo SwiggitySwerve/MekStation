@@ -11,11 +11,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
 import {
-  waitForTabManagerStoreReady,
-  createMechUnit,
-  closeTab,
-} from './fixtures/customizer';
-import {
   expectSharedDesktopBattle,
   openBattleRoster,
 } from './helpers/battleRail';
@@ -82,20 +77,6 @@ async function openDemoRecordSheet(page: Page): Promise<void> {
 // =============================================================================
 
 test.describe('Unit Card Components @ui @components @unit-card', () => {
-  test('compendium unit cards display', async ({ page }) => {
-    await page.goto('/compendium/units');
-    await waitForHydration(page);
-
-    // Look for unit card elements
-    const unitCards = page.locator(
-      '[data-testid="unit-card"], .unit-card, [class*="UnitCard"]',
-    );
-    const _count = await unitCards.count();
-
-    // Should have unit cards or be on the units page
-    await expect(page).toHaveURL(/units/);
-  });
-
   test('unit detail page loads', async ({ page }) => {
     await page.goto('/compendium/units');
     await waitForHydration(page);
@@ -109,81 +90,6 @@ test.describe('Unit Card Components @ui @components @unit-card', () => {
       await waitForHydration(page);
       await expect(page).toHaveURL(/\/compendium\/units\//);
     }
-  });
-});
-
-// =============================================================================
-// Armor Diagram Tests
-// =============================================================================
-
-test.describe('Armor Diagram Components @ui @components @armor', () => {
-  let unitId: string;
-
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    unitId = await createMechUnit(page, {
-      name: 'Armor Diagram Test Mech',
-      tonnage: 50,
-    });
-  });
-
-  test.afterEach(async ({ page }) => {
-    try {
-      await closeTab(page, unitId);
-    } catch {
-      // Ignore cleanup errors
-    }
-  });
-
-  test('armor diagram visible in customizer', async ({ page }) => {
-    await page.goto(`/customizer/${unitId}/armor`);
-    await waitForHydration(page);
-
-    // Look for armor diagram
-    const armorDiagram = page
-      .locator('[data-testid="armor-diagram"], [class*="ArmorDiagram"], svg')
-      .first();
-    const _count = await armorDiagram.count();
-
-    // Should have armor-related content or be on armor tab
-    await expect(page).toHaveURL(/armor/);
-  });
-
-  test('armor tab navigation works', async ({ page }) => {
-    await page.goto(`/customizer/${unitId}`);
-    await waitForHydration(page);
-
-    // Look for armor tab
-    const armorTab = page
-      .locator(
-        'button:has-text("Armor"), [data-testid="armor-tab"], a[href*="armor"]',
-      )
-      .first();
-    const count = await armorTab.count();
-
-    if (count > 0) {
-      await armorTab.click();
-      await waitForHydration(page);
-    }
-  });
-
-  test('armor allocation controls exist', async ({ page }) => {
-    await page.goto(`/customizer/${unitId}/armor`);
-    await waitForHydration(page);
-
-    // Look for armor allocation controls
-    const controls = page
-      .locator(
-        'input[type="number"], input[type="range"], button:has-text("Max"), button:has-text("Auto")',
-      )
-      .first();
-    const count = await controls.count();
-
-    // Controls may exist
-    expect(count).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -292,33 +198,6 @@ test.describe('Hex Grid Components @ui @components @hex-grid', () => {
 });
 
 // =============================================================================
-// PilotMechCard Tests
-// =============================================================================
-
-test.describe('PilotMechCard Components @ui @components @pilot-mech', () => {
-  test('force detail page has pilot/mech cards', async ({ page }) => {
-    await page.goto('/gameplay/forces');
-    await waitForHydration(page);
-
-    // Look for pilot/mech card elements
-    const cards = page.locator(
-      '[data-testid*="pilot"], [data-testid*="mech-card"], [class*="PilotMechCard"]',
-    );
-    const count = await cards.count();
-
-    // Cards may exist if forces have units assigned
-    expect(count).toBeGreaterThanOrEqual(0);
-  });
-
-  test('forces page loads', async ({ page }) => {
-    await page.goto('/gameplay/forces');
-    await waitForHydration(page);
-
-    await expect(page).toHaveURL(/forces/);
-  });
-});
-
-// =============================================================================
 // Record Sheet Display Tests
 // =============================================================================
 
@@ -402,66 +281,5 @@ test.describe('Action Bar Components @ui @components @action-bar', () => {
     await expect(pill).toHaveAccessibleDescription(/Roll initiative/);
     await expect(pill).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
-  });
-});
-
-// =============================================================================
-// Tab Manager Tests
-// =============================================================================
-
-test.describe('Tab Manager Components @ui @components @tabs', () => {
-  test('customizer has tab bar', async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    // Create a unit to see tabs
-    const unitId = await createMechUnit(page, {
-      name: 'Tab Test Mech',
-      tonnage: 50,
-    });
-
-    // Navigate to unit
-    await page.goto(`/customizer/${unitId}`);
-    await waitForHydration(page);
-
-    // Look for tab bar
-    const tabBar = page.locator(
-      '[data-testid="tab-bar"], [class*="TabBar"], [role="tablist"]',
-    );
-    const count = await tabBar.count();
-
-    // Tab bar may exist
-    expect(count).toBeGreaterThanOrEqual(0);
-
-    await closeTab(page, unitId);
-  });
-
-  test('can switch between customizer tabs', async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-
-    const unitId = await createMechUnit(page, {
-      name: 'Tab Switch Test',
-      tonnage: 55,
-    });
-
-    await page.goto(`/customizer/${unitId}`);
-    await waitForHydration(page);
-
-    // Look for structure/armor/equipment tabs
-    const tabs = page.locator(
-      '[role="tab"], button:has-text("Structure"), button:has-text("Armor"), button:has-text("Equipment")',
-    );
-    const count = await tabs.count();
-
-    if (count > 0) {
-      // Click a tab
-      await tabs.first().click();
-      await waitForHydration(page);
-    }
-
-    await closeTab(page, unitId);
   });
 });

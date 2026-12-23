@@ -200,10 +200,7 @@ export async function runSwarmMode(
 
     const pilotsA = generateRandomPilots({
       count: actualUnitCounts.player,
-      strategy:
-        config.sideA.pilotStrategy === 'vault'
-          ? 'vault-sample'
-          : 'template-synthesis',
+      strategy: 'template-synthesis',
       random: forceRandom,
       skillTemplate: pilotSkillBandToTemplate(config.sideA.pilotSkillBand),
       namePrefix: 'Player',
@@ -211,10 +208,7 @@ export async function runSwarmMode(
 
     const pilotsB = generateRandomPilots({
       count: actualUnitCounts.opponent,
-      strategy:
-        config.sideB.pilotStrategy === 'vault'
-          ? 'vault-sample'
-          : 'template-synthesis',
+      strategy: 'template-synthesis',
       random: forceRandom,
       skillTemplate: pilotSkillBandToTemplate(config.sideB.pilotSkillBand),
       namePrefix: 'Opfor',

@@ -6,7 +6,6 @@
  * save-state machine. Campaign content stays in `useCampaignStore`.
  *
  * @spec openspec/specs/campaign-persistence/spec.md
- * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D6)
  * @spec openspec/specs/campaign-authority/spec.md
  */
 

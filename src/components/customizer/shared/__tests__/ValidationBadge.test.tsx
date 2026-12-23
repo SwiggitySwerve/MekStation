@@ -7,8 +7,6 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { ValidationStatus } from '@/utils/colors/statusColors';
-
 import { ValidationBadge } from '../ValidationBadge';
 
 // =============================================================================
@@ -62,13 +60,6 @@ describe('ValidationBadge', () => {
   });
 
   describe('label', () => {
-    it('should render without label', () => {
-      render(<ValidationBadge status="valid" />);
-
-      // Should still render the icon
-      expect(screen.getByText('✓')).toBeInTheDocument();
-    });
-
     it('should render with custom label', () => {
       render(<ValidationBadge status="error" label="3 Errors" />);
 
@@ -115,20 +106,6 @@ describe('ValidationBadge', () => {
       const badge = container.firstChild as HTMLElement;
       expect(badge.className).toContain('bg-blue');
       expect(badge.className).toContain('text-blue');
-    });
-  });
-
-  describe('all statuses render correctly', () => {
-    const statuses: ValidationStatus[] = ['valid', 'warning', 'error', 'info'];
-
-    statuses.forEach((status) => {
-      it(`should render ${status} status without errors`, () => {
-        expect(() => {
-          render(
-            <ValidationBadge status={status} label={`Status: ${status}`} />,
-          );
-        }).not.toThrow();
-      });
     });
   });
 });

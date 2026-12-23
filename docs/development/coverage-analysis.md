@@ -113,7 +113,6 @@ Files with excellent test coverage:
 | `LocationMappings.ts`           | 90.8%      | 80.0%    | services/conversion |
 | `engineCalculations.ts`         | 93.0%      | 77.3%    | utils/construction  |
 | `EquipmentNameResolver.ts`      | 95.6%      | 77.8%    | services/conversion |
-| `ConversionValidation.ts`       | 97.1%      | 76.6%    | services/conversion |
 | `ValidationOrchestrator.ts`     | 98.2%      | 77.8%    | utils/validation    |
 | `displacementUtils.ts`          | 98.4%      | 78.9%    | utils/construction  |
 | `slotOperations.ts`             | 97.1%      | 81.8%    | utils/construction  |

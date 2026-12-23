@@ -11,7 +11,6 @@
  * - `megamek/src/megamek/common/units/LandAirMek.java:1136-1141`
  *
  * Deliberate MekStation v1 defaults preserved (`CAMPAIGN-HOUSE-RULES.md:22`,
- * `docs/audits/2026-12-12-mekstation-direction.md:312-314`,
  * `openspec/specs/hull-down-position/spec.md:32-48`,
  * `openspec/specs/to-hit-resolution/spec.md:179-186`):
  * - Standing eligible BattleMechs with `hullDown && partialCover` take `+2`

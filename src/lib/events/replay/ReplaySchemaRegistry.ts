@@ -1,6 +1,10 @@
 /** @spec openspec/specs/event-store/spec.md */
 import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
-import { deepFreeze } from './eventValues';
+import {
+  canonicalImage,
+  isCanonicalImage,
+  matchesCanonicalImage,
+} from './eventValues';
 import {
   fingerprintReplayPipeline,
   type IHistoricalEventVersion,
@@ -94,8 +98,11 @@ function unsupported(
     cause,
   );
 }
+/** A detached, frozen canonical copy; a canonical image already is one. */
 function clonePayload(value: unknown): unknown {
-  return deepFreeze(JSON.parse(canonicalizeJsonV1(value)));
+  return isCanonicalImage(value)
+    ? value
+    : canonicalImage(canonicalizeJsonV1(value));
 }
 export class ReplaySchemaRegistry {
   private readonly events = new Map<string, IndexedReplayEvent>();
@@ -228,7 +235,12 @@ export class ReplaySchemaRegistry {
     if (!schema)
       registrationFailure('invalid-registration', 'Missing indexed schema');
     try {
-      return clonePayload(schema.parse(clonePayload(payload)));
+      const input = clonePayload(payload);
+      const parsed = schema.parse(input);
+      // A schema that changed nothing leaves its canonical input as the result.
+      return matchesCanonicalImage(parsed, input)
+        ? input
+        : clonePayload(parsed);
     } catch (cause) {
       unsupported(
         'invalid-payload',

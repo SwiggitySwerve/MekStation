@@ -71,8 +71,16 @@ function loadBaseline() {
   };
 }
 
+const relPaths = new Map();
+
+/** `file` relative to the root with `/`; asked many times over for each file. */
 function rel(file) {
-  return path.relative(root, file).replaceAll(path.sep, '/');
+  let relPath = relPaths.get(file);
+  if (relPath === undefined) {
+    relPath = path.relative(root, file).replaceAll(path.sep, '/');
+    relPaths.set(file, relPath);
+  }
+  return relPath;
 }
 
 function walk(dir, out = []) {
@@ -97,8 +105,16 @@ function walkScope(scopeRoot) {
   return [];
 }
 
+const texts = new Map();
+
+/** The file's text with LF endings, read once for both passes over the files. */
 function read(file) {
-  return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  let text = texts.get(file);
+  if (text === undefined) {
+    text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    texts.set(file, text);
+  }
+  return text;
 }
 
 function isTestFile(file) {
@@ -704,7 +720,16 @@ function scanTsAst(file, text) {
     isSpecializedBvValidatorScript(file)
   )
     return;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  // No rule reads JSDoc, and not parsing it saves a large part of the parse.
+  const source = ts.createSourceFile(
+    file,
+    text,
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+    },
+    true,
+  );
   function lineOf(node) {
     return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   }

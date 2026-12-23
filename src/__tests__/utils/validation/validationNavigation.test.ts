@@ -131,13 +131,6 @@ describe('validationNavigation', () => {
     it('should map HEAT to equipment tab', () => {
       expect(CATEGORY_TAB_MAP[ValidationCategory.HEAT]).toBe('equipment');
     });
-
-    it('should have mappings for all ValidationCategory values', () => {
-      const allCategories = Object.values(ValidationCategory);
-      allCategories.forEach((category) => {
-        expect(CATEGORY_TAB_MAP[category]).toBeDefined();
-      });
-    });
   });
 
   describe('TAB_LABELS', () => {

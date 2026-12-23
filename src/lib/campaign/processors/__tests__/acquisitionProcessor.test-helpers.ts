@@ -209,13 +209,6 @@ describe('acquisitionProcessor', () => {
     it('should have displayName', () => {
       expect(acquisitionProcessor.displayName).toBe('Acquisition');
     });
-
-    it('should be a valid IDayProcessor', () => {
-      expect(acquisitionProcessor.id).toBeDefined();
-      expect(acquisitionProcessor.phase).toBeDefined();
-      expect(acquisitionProcessor.displayName).toBeDefined();
-      expect(typeof acquisitionProcessor.process).toBe('function');
-    });
   });
 
   // ==========================================================================

@@ -9,6 +9,7 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   IValidationContext,
+  ValidationCategory,
   ValidationSeverity,
 } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
@@ -17,6 +18,7 @@ import {
   TotalSlotsRule,
   MinimumHeatSinksRule,
   ArmorMaximumRule,
+  ArmorLevelRule,
   EngineRatingRule,
   TechBaseCompatibilityRule,
   EraAvailabilityRule,
@@ -85,6 +87,12 @@ describe('StandardValidationRules', () => {
 
       expect(result.errors[0].suggestion).toBeDefined();
       expect(result.errors[0].suggestion).toContain('5');
+    });
+
+    it('should have correct rule metadata', () => {
+      expect(TotalWeightRule.id).toBe('weight.total');
+      expect(TotalWeightRule.name).toBe('Total Weight');
+      expect(TotalWeightRule.category).toBe(ValidationCategory.WEIGHT);
     });
   });
 
@@ -482,7 +490,98 @@ describe('StandardValidationRules', () => {
 
       registerStandardRules(mockRegistry);
 
-      expect(registered.length).toBe(getStandardValidationRules().length);
+      expect(registered).toEqual(
+        getStandardValidationRules().map((rule) => rule.id),
+      );
+      expect(registered).toHaveLength(9);
+      expect(registered).toContain(ArmorLevelRule.id);
+    });
+  });
+
+  // ============================================================================
+  // Rule identity and messages
+  // ============================================================================
+  describe('rule identity', () => {
+    it.each([
+      ['weight.total', TotalWeightRule, ValidationCategory.WEIGHT],
+      ['weight.rounding', WeightRoundingRule, ValidationCategory.WEIGHT],
+      ['slots.total', TotalSlotsRule, ValidationCategory.SLOTS],
+      [
+        'construction.min_heat_sinks',
+        MinimumHeatSinksRule,
+        ValidationCategory.CONSTRUCTION,
+      ],
+      ['construction.armor_max', ArmorMaximumRule, ValidationCategory.ARMOR],
+      [
+        'construction.engine_rating',
+        EngineRatingRule,
+        ValidationCategory.CONSTRUCTION,
+      ],
+      [
+        'tech.compatibility',
+        TechBaseCompatibilityRule,
+        ValidationCategory.TECH_BASE,
+      ],
+      ['era.availability', EraAvailabilityRule, ValidationCategory.ERA],
+    ])('%s keeps its id and category', (id, rule, category) => {
+      expect(rule.id).toBe(id);
+      expect(rule.category).toBe(category);
+    });
+
+    it('names the total weight rule and runs it before rounding', () => {
+      expect(TotalWeightRule.name).toBe('Total Weight');
+      expect(TotalWeightRule.priority ?? 0).toBeLessThan(
+        WeightRoundingRule.priority ?? 0,
+      );
+    });
+
+    it('returns and registers nine rules, the armor level rule included', () => {
+      expect(getStandardValidationRules()).toHaveLength(9);
+      const register = jest.fn();
+      registerStandardRules({ register });
+      expect(register).toHaveBeenCalledTimes(9);
+      expect(register).toHaveBeenCalledWith(ArmorLevelRule);
+    });
+  });
+
+  describe('messages', () => {
+    it.each([
+      ['exceeds tonnage', TotalWeightRule, { tonnage: 50, totalWeight: 55 }],
+      ['Minimum 10', MinimumHeatSinksRule, { heatSinks: { total: 8 } }],
+      ['missing', MinimumHeatSinksRule, {}],
+      [
+        'exceeds maximum',
+        ArmorMaximumRule,
+        {
+          armorAllocation: { centerTorso: 50 },
+          structure: { points: { centerTorso: 20 } },
+        },
+      ],
+      ['between 10 and 500', EngineRatingRule, { engine: { rating: 550 } }],
+      ['multiple of 5', EngineRatingRule, { engine: { rating: 123 } }],
+      ['missing', EngineRatingRule, {}],
+    ])('says "%s"', (text, rule, unit) => {
+      expect(rule.validate(createContext(unit)).errors[0].message).toContain(
+        text,
+      );
+    });
+
+    it('says how much weight to remove, what remains, and the bad value', () => {
+      const over = TotalWeightRule.validate(
+        createContext({ tonnage: 50, totalWeight: 55 }),
+      );
+      expect(over.errors[0].suggestion).toContain('Remove');
+
+      const near = TotalWeightRule.validate(
+        createContext({ tonnage: 50, totalWeight: 49.7 }),
+      );
+      expect(near.warnings).toHaveLength(1);
+      expect(near.warnings[0].message).toContain('remaining');
+
+      const negative = WeightRoundingRule.validate(
+        createContext({ totalWeight: -5 }),
+      );
+      expect(negative.errors[0].actual).toBe('-5');
     });
   });
 });

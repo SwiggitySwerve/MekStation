@@ -1,7 +1,7 @@
 /**
  * Phase 5.1 hosted sessions: scenario flags and server-resolved house rules
  * from stored match metadata to the host bootstrap and the actual opening.
- * @spec openspec/planning/CAMPAIGN-HOUSE-RULES.md
+ * @spec docs/CAMPAIGN-HOUSE-RULES.md
  */
 import type {
   IGameCreatedPayload,

@@ -416,16 +416,6 @@ describe('SaveUnitDialog', () => {
     );
   });
 
-  it('should have generateUniqueName available for suggesting names', () => {
-    // Verify the mock is set up correctly for the suggest flow
-    (unitNameValidator.generateUniqueName as jest.Mock).mockResolvedValue({
-      chassis: 'Atlas',
-      variant: 'AS7-D-2',
-    });
-
-    // The generateUniqueName function should be available and mockable
-    expect(unitNameValidator.generateUniqueName).toBeDefined();
-  });
   it('validates the existing designation whenever the dialog opens', async () => {
     jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
       isValid: false,

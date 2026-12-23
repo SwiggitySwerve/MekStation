@@ -307,27 +307,3 @@ test.describe(
     });
   },
 );
-
-// =============================================================================
-// Award UI Tests
-// =============================================================================
-
-test.describe(
-  'Awards UI @awards @gameplay',
-  { tag: ['@subsystem:experience'] },
-  () => {
-    test('pilots list page loads', async ({ page }) => {
-      await page.goto('/gameplay/pilots');
-      await waitForHydration(page);
-
-      await expect(page).toHaveURL('/gameplay/pilots');
-    });
-
-    test('pilot create page loads', async ({ page }) => {
-      await page.goto('/gameplay/pilots/create');
-      await waitForHydration(page);
-
-      await expect(page).toHaveURL('/gameplay/pilots/create');
-    });
-  },
-);

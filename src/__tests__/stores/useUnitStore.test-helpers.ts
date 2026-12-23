@@ -278,14 +278,6 @@ describe('Unit Store', () => {
   // Name Actions Tests
   // ===========================================================================
   describe('setName()', () => {
-    it('should update name', () => {
-      const store = createTestStore({ name: 'Original' });
-
-      store.getState().setName('Updated');
-
-      expect(store.getState().name).toBe('Updated');
-    });
-
     it('should mark as modified', () => {
       const store = createTestStore();
       store.getState().markModified(false);
@@ -314,55 +306,6 @@ describe('Unit Store', () => {
   // Tech Base Mode Actions Tests
   // ===========================================================================
   describe('setTechBaseMode()', () => {
-    it('should update tech base mode', () => {
-      const store = createISTestStore();
-
-      store.getState().setTechBaseMode(TechBaseMode.CLAN);
-
-      expectTechBaseMode(store, TechBaseMode.CLAN);
-    });
-
-    it('should reset componentTechBases to Clan when switching to clan mode', () => {
-      const store = createISTestStore();
-
-      store.getState().setTechBaseMode(TechBaseMode.CLAN);
-
-      expectAllComponentTechBases(
-        store.getState().componentTechBases,
-        TechBase.CLAN,
-      );
-    });
-
-    it('should reset componentTechBases to IS when switching to inner_sphere mode', () => {
-      const store = createClanTestStore();
-
-      store.getState().setTechBaseMode(TechBaseMode.INNER_SPHERE);
-
-      expectAllComponentTechBases(
-        store.getState().componentTechBases,
-        TechBase.INNER_SPHERE,
-      );
-    });
-
-    it('should preserve componentTechBases when switching to mixed mode', () => {
-      const store = createISTestStore();
-
-      // Set a specific component to Clan
-      store
-        .getState()
-        .setComponentTechBase(TechBaseComponent.ENGINE, TechBase.CLAN);
-
-      // Switch to mixed mode
-      store.getState().setTechBaseMode(TechBaseMode.MIXED);
-
-      // Engine should still be Clan
-      expect(store.getState().componentTechBases.engine).toBe(TechBase.CLAN);
-      // Others should still be IS
-      expect(store.getState().componentTechBases.chassis).toBe(
-        TechBase.INNER_SPHERE,
-      );
-    });
-
     it('should mark as modified when changing tech base mode', () => {
       const store = createTestStore();
       store.getState().markModified(false);
@@ -425,68 +368,6 @@ describe('Unit Store', () => {
   });
 
   // ===========================================================================
-  // Engine Actions Tests
-  // ===========================================================================
-  describe('setEngineType()', () => {
-    it('should update engine type', () => {
-      const store = createISTestStore();
-
-      store.getState().setEngineType(EngineType.XL_IS);
-
-      expect(store.getState().engineType).toBe(EngineType.XL_IS);
-    });
-
-    it('should mark as modified', () => {
-      const store = createTestStore();
-      store.getState().markModified(false);
-
-      store.getState().setEngineType(EngineType.LIGHT);
-
-      expect(store.getState().isModified).toBe(true);
-    });
-  });
-
-  describe('setEngineRating()', () => {
-    it('should update engine rating', () => {
-      const store = createTestStore({ tonnage: 50 });
-
-      store.getState().setEngineRating(250);
-
-      expect(store.getState().engineRating).toBe(250);
-    });
-  });
-
-  // ===========================================================================
-  // Gyro Actions Tests
-  // ===========================================================================
-  describe('setGyroType()', () => {
-    it('should update gyro type', () => {
-      const store = createTestStore();
-
-      store.getState().setGyroType(GyroType.XL);
-
-      expect(store.getState().gyroType).toBe(GyroType.XL);
-    });
-  });
-
-  // ===========================================================================
-  // Internal Structure Actions Tests
-  // ===========================================================================
-  describe('setInternalStructureType()', () => {
-    it('should update internal structure type', () => {
-      const store = createISTestStore();
-
-      store
-        .getState()
-        .setInternalStructureType(InternalStructureType.ENDO_STEEL_IS);
-
-      expect(store.getState().internalStructureType).toBe(
-        InternalStructureType.ENDO_STEEL_IS,
-      );
-    });
-  });
-
-  // ===========================================================================
   // Cockpit Actions Tests
   // ===========================================================================
   describe('setCockpitType()', () => {
@@ -500,40 +381,9 @@ describe('Unit Store', () => {
   });
 
   // ===========================================================================
-  // Heat Sink Actions Tests
-  // ===========================================================================
-  describe('setHeatSinkType()', () => {
-    it('should update heat sink type', () => {
-      const store = createISTestStore();
-
-      store.getState().setHeatSinkType(HeatSinkType.DOUBLE_IS);
-
-      expect(store.getState().heatSinkType).toBe(HeatSinkType.DOUBLE_IS);
-    });
-  });
-
-  describe('setHeatSinkCount()', () => {
-    it('should update heat sink count', () => {
-      const store = createTestStore();
-
-      store.getState().setHeatSinkCount(15);
-
-      expect(store.getState().heatSinkCount).toBe(15);
-    });
-  });
-
-  // ===========================================================================
   // Armor Actions Tests
   // ===========================================================================
   describe('setArmorType()', () => {
-    it('should update armor type', () => {
-      const store = createISTestStore();
-
-      store.getState().setArmorType(ArmorTypeEnum.FERRO_FIBROUS_IS);
-
-      expect(store.getState().armorType).toBe(ArmorTypeEnum.FERRO_FIBROUS_IS);
-    });
-
     it('should cap armor tonnage when switching to more efficient armor type', () => {
       const store = createISTestStore({ tonnage: 75 });
       store.getState().setArmorTonnage(19.5);

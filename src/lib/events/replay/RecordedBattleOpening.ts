@@ -16,7 +16,7 @@ import {
   recordedGameCreatedSchema,
   liveGameCreatedSchema,
 } from './CombatLifecycleBaselineSchemaPack';
-import { deepFreeze, eventStorageCopy } from './eventValues';
+import { deepFreeze, eventStorageCopy, isCanonicalImage } from './eventValues';
 
 const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
 
@@ -54,8 +54,11 @@ export function readBattleOpening(
     return payload;
   }
   // Validate the exact detached image a new process will read, retaining
-  // the producer's key order. A caller's own freeze proves nothing.
-  const detached = eventStorageCopy(payload);
+  // the producer's key order. A caller's own freeze proves nothing, but a
+  // canonical image is already such a detached, frozen copy.
+  const detached = isCanonicalImage(payload)
+    ? payload
+    : eventStorageCopy(payload);
   const schema = battleRuleEnabled(detached, 'sequencedTurns')
     ? liveGameCreatedSchema
     : recordedGameCreatedSchema;

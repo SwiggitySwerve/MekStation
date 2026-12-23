@@ -15,7 +15,7 @@ An engine type the table does not recognise counts as fusion, which keeps the ea
 
 `calculateHeatSinkWeight` charges each sink beyond the allowance at its type's per-sink weight and clamps at zero (`TestMek.java:276-291`). Compact sinks keep 1.5 t each (`MiscType.java:6959-6962`), so the result equals Java's compact tonnage less allowance x 1.5. Integral capacity (`calculateIntegralHeatSinks`) is a slot rule and is unchanged.
 
-The construction minimum is the same count (`TestMek.java:749-755`): a Mek with fewer sinks than its engine's allowance is invalid. `heatSinkMinimumError` holds the message for the construction steps. `ValidationService`, `MechCategoryRules` (VAL-MECH-005), `MinimumHeatSinksRule` and `ConversionValidation` read the same allowance. The Structure tab uses it as the floor of the heat sink count.
+The construction minimum is the same count (`TestMek.java:749-755`): a Mek with fewer sinks than its engine's allowance is invalid. `heatSinkMinimumError` holds the message for the construction steps. `ValidationService`, `MechCategoryRules` (VAL-MECH-005) and `MinimumHeatSinksRule` read the same allowance. The Structure tab uses it as the floor of the heat sink count.
 
 ## Other unit types
 

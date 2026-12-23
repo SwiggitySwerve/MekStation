@@ -1,5 +1,6 @@
 import { canonicalizeJsonV1 } from '../../journal/EventJournalCanonicalizer';
 import { SYNTHETIC_EVENT } from '../__fixtures__/ReplaySchemaRegistry.fixture';
+import { canonicalImage } from '../eventValues';
 import {
   ReplaySchemaRegistrationError,
   ReplaySchemaRegistry,
@@ -63,6 +64,54 @@ describe('ReplaySchemaRegistry', () => {
     expect(new TextEncoder().encode(canonicalizeJsonV1(payload))).toEqual(
       before,
     );
+  });
+  it('reuses a canonical image, and copies what only looks like one', () => {
+    const seen: unknown[] = [];
+    const subject = registry(
+      event({
+        targetSchemaVersion: 1,
+        schemas: [
+          {
+            ...SCHEMAS[0],
+            parse: (payload) => {
+              seen.push(payload);
+              return { ...(payload as object) };
+            },
+          },
+        ],
+        transitions: [],
+      }),
+    );
+    const image = canonicalImage('{"label":"Atlas","tags":["assault"]}');
+    const own = Object.freeze({ tags: ['assault'], label: 'Atlas' });
+
+    expect(subject.upcast('synthetic.unit-added', 1, image).payload).toBe(
+      image,
+    );
+    const copied = subject.upcast('synthetic.unit-added', 1, own).payload;
+
+    expect(seen[0]).toBe(image);
+    expect(seen[1]).not.toBe(own);
+    expect(copied).toEqual(own);
+    expect(Object.keys(copied as object)).toEqual(['label', 'tags']);
+  });
+  it.each([
+    ['a changed value', { label: 'Locust', tags: ['assault'] }],
+    ['an added key', { label: 'Atlas', tags: ['assault'], count: 0 }],
+    ['a missing key', { label: 'Atlas' }],
+    ['a longer list', { label: 'Atlas', tags: ['assault', 'x'] }],
+  ])('returns the schema output when it holds %s', (_name, output) => {
+    const subject = registry(
+      event({
+        targetSchemaVersion: 1,
+        schemas: [{ ...SCHEMAS[0], parse: () => output }],
+        transitions: [],
+      }),
+    );
+    const image = canonicalImage('{"label":"Atlas","tags":["assault"]}');
+    expect(
+      subject.upcast('synthetic.unit-added', 1, image).payload,
+    ).toStrictEqual(output);
   });
   it('snapshots registrations before callers can mutate them', () => {
     const schema = { ...SCHEMAS[0] };
