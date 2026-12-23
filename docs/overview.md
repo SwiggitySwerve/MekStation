@@ -111,15 +111,15 @@ node tools/openspec/run.mjs 1.5.0 list
 
 ### Units
 
-| Endpoint                           | Description                    |
-| ---------------------------------- | ------------------------------ |
-| `GET /api/units`                   | List units (filter + paginate) |
-| `GET /api/catalog`                 | Unit catalog with search       |
-| `GET /api/custom-variants`         | Custom unit variants           |
-| `GET /api/custom-variants/[id]`    | Specific variant               |
-| `POST /api/custom-variants`        | Save custom unit               |
-| `PUT /api/custom-variants/[id]`    | Update custom unit             |
-| `DELETE /api/custom-variants/[id]` | Delete custom unit             |
+| Endpoint                        | Description                    |
+| ------------------------------- | ------------------------------ |
+| `GET /api/units`                | List units (filter + paginate) |
+| `GET /api/catalog`              | Unit catalog with search       |
+| `GET /api/units/custom`         | Custom units                   |
+| `GET /api/units/custom/[id]`    | Specific custom unit           |
+| `POST /api/units/custom`        | Save custom unit               |
+| `PUT /api/units/custom/[id]`    | Update custom unit             |
+| `DELETE /api/units/custom/[id]` | Delete custom unit             |
 
 ### Equipment
 
