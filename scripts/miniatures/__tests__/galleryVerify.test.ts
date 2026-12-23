@@ -497,8 +497,29 @@ describe('a gun which takes the length of its twin', () => {
         );
       expect(check(body)).toEqual([]);
       expect(check([...body, wall])).toEqual(['blocked:port[0]']);
+      // The same seat without its twin is another gun, not a stored result.
+      const both = createGalleryVerifier(
+        [...body, wall],
+        twins,
+        level,
+        TONNAGE,
+      );
+      expect(both.checkLoadout(pair)).toEqual(['blocked:port[0]']);
+      expect(both.checkLoadout([laser])).toEqual([]);
     },
   );
+
+  it('is the same gun for the damage probes and on the damaged mech', () => {
+    // The probe of a right torso is a PPC, that of a left one a launcher.
+    const [plain, stub] = twins.hardpoints;
+    const { section, location } = stub;
+    const near = {
+      ...twins,
+      hardpoints: [{ ...plain, section, location }, stub],
+    };
+    const verify = createGalleryVerifier(body, near, MountLevel.Board, TONNAGE);
+    expect(verify.checkSections()).not.toContain('probe-hardware');
+  });
 });
 
 describe('gallery section verification', () => {

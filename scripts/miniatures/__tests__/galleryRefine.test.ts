@@ -28,6 +28,8 @@ import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type * as Rosters from '../gallery/rosters';
+
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import {
@@ -44,6 +46,14 @@ import { seatContact } from '../gallery/seats';
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+
+jest.mock('../gallery/rosters', () => {
+  const actual = jest.requireActual<typeof Rosters>('../gallery/rosters');
+  return {
+    ...actual,
+    readGalleryRoster: jest.fn(actual.readGalleryRoster),
+  };
+});
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
@@ -217,7 +227,8 @@ describe('automatic placement retries', () => {
   );
   // The stubs on the Tenshi's right arm are so short that the ridge above the
   // cockpit would cover a chest laser of their length. That must not send the
-  // laser aside: it takes the length of its longer twin on the left arm.
+  // laser aside. It takes the length of its longer twin on the left arm, and
+  // without that twin the table's.
   itWithModels(
     'keeps the chest laser of the Tenshi on the centre line',
     async () => {
@@ -265,6 +276,41 @@ describe('automatic placement retries', () => {
         expect(styleAt('ct-front')).toBe(styleAt('la-front'));
         expect(length['ct-front']).toBeCloseTo(length['la-front'], 2);
         expect(length['ct-front']).toBeGreaterThan(length['ra-front-2'] * 1.5);
+        expect(variant[level]).not.toContain('blocked:ct-front[0]');
+      }
+    },
+    180000,
+  );
+  itWithModels(
+    'keeps the chest laser of the Tenshi in place when its only twins are too short',
+    async () => {
+      const actual = jest.requireActual<typeof Rosters>('../gallery/rosters');
+      const read = jest.mocked(readGalleryRoster);
+      read.mockImplementation(async (...unit) => {
+        const roster = await actual.readGalleryRoster(...unit);
+        const loadout = roster.loadout.filter((m) => m.location !== L.LEFT_ARM);
+        return { ...roster, loadout };
+      });
+      const {
+        jobs: [job],
+        recipes,
+        directory,
+      } = readGalleryJobs(['tenshi-tn-10-o']);
+      const { record } = await prepareBody(
+        job,
+        recipes,
+        directory,
+        false,
+      ).finally(() => read.mockImplementation(actual.readGalleryRoster));
+      const variant = record.variants.find(
+        (v) => v.stockId === 'tenshi-tn-10-or',
+      )!;
+      for (const level of LEVELS) {
+        const chest = record.levels[level].table.hardpoints.find(
+          (s) => s.id === 'ct-front',
+        )!;
+        expect(Math.abs(chest.anchor.rest.origin[0])).toBeLessThan(0.5);
+        expect(chest.coveredLengths).toContain('ra-front-2');
         expect(variant[level]).not.toContain('blocked:ct-front[0]');
       }
     },

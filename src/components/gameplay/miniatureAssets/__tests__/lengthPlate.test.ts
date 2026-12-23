@@ -1,5 +1,5 @@
 /**
- * The artist's length on a measured barrel and a seat moved by a points file.
+ * The artist's length on a printed barrel and a seat moved by a points file.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
