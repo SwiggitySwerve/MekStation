@@ -4,8 +4,8 @@
  */
 import React, { useCallback, useMemo } from 'react';
 
+import type { ISoloCombatProfile } from '@/lib/battle-session/soloRoster';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
 import type {
   CommandAvailability,
   IGameSession,

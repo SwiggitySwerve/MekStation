@@ -5,13 +5,13 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-} from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/unit-editor/vehicleState';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';
 

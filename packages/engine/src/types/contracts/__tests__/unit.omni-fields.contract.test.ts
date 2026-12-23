@@ -12,9 +12,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { createDefaultUnitState } from '@/stores/unitState';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { UnitContract } from '@/types/contracts';
 import {
   customCombatSnapshotSchema,
@@ -22,6 +19,9 @@ import {
 } from '@/types/contracts/CustomCombatSnapshot';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   serializeCustomAerospaceState,
   serializeCustomUnitState,

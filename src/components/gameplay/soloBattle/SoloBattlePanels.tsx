@@ -8,7 +8,7 @@ import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { Button } from '@/components/ui/Button';
-import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';

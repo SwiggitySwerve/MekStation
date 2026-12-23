@@ -22,7 +22,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
   calculateWeightBreakdown,
@@ -31,13 +31,13 @@ import {
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { getVehicleArmorEditorFigures } from '@/utils/construction/vehicle/editorArmor';

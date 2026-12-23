@@ -41,7 +41,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { selectActiveContracts } from '@/stores/campaign/campaignCommandSelectors';
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import {
   AtBContractType,

@@ -1,16 +1,16 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RulesLevel } from '@/types/enums/RulesLevel';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
-import {
-  armorResultToAllocation,
-  createDefaultUnitState,
-} from '@/stores/unitState';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  armorResultToAllocation,
+  createDefaultUnitState,
+} from '@/unit-editor/unitState';
 import {
   calculateArmorWeight,
   calculateOptimalArmorAllocation,

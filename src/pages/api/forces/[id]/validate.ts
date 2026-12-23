@@ -12,7 +12,7 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError as sendValidateForceError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getForceService } from '@/services/forces/ForceService';
 import { IForceValidation } from '@/types/force';
 

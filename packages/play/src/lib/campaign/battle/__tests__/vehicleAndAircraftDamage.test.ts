@@ -7,7 +7,7 @@ import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { IGameEvent, IGameSession, IGameUnit } from '@/types/gameplay';
 import type { AerospaceEvent } from '@/utils/gameplay/aerospace/events';
 
-import { deriveUnitCombatDeltas } from '@/lib/combat/outcome/combatOutcome';
+import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutcome';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';

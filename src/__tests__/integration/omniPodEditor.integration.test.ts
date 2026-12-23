@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '@/services/units/unitLoaderService';
-import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
 import { createUnitStore } from '@/stores/unit/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era } from '@/types/temporal/Era';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+} from '@/unit-editor/unitEditSnapshot';
 import {
   canChangeEquipmentMount,
   isFixedOmniEquipment,

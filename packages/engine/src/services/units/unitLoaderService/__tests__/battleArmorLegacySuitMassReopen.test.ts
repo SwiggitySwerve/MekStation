@@ -22,7 +22,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
@@ -35,6 +34,7 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import {
   getEditorSaveEra,

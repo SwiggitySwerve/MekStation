@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 
 import {
   getCanonicalUnitService,

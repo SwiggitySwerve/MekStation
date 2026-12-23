@@ -16,10 +16,10 @@ import { readFileSync, existsSync } from 'fs';
 import path from 'path';
 import { createElement } from 'react';
 
-import type { UnitStore } from '@/stores/unitState';
 import type { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { UnitStore } from '@/unit-editor/unitState';
 
 import { ComponentTechnologyCard } from '@/components/customizer/tabs/overview/ComponentTechnologyCard';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
@@ -34,7 +34,6 @@ import {
 } from '@/services/units/CanonicalUnitService';
 import { UnitRepository } from '@/services/units/UnitRepository';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
-import { getUnitDraftFingerprint } from '@/stores/unit/unitEditSnapshot';
 import { clearAllStores, getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { createNewUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
@@ -48,6 +47,7 @@ import {
 } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
+import { getUnitDraftFingerprint } from '@/unit-editor/unitEditSnapshot';
 
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),

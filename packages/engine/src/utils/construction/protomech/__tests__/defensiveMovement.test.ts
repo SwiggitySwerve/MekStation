@@ -1,13 +1,13 @@
 import {
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import {
+  computeProtoMechBVFromState,
+  createDefaultProtoMechState,
+} from '@/unit-editor/protoMechState';
 
 import { calculateProtoMechBV } from '../protoMechBV';
 import { armor, buildProto } from './protoMechBV.test.helpers';

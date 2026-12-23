@@ -1,12 +1,12 @@
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
+import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import {
   computeProtoMechBVFromState,
   createDefaultProtoMechState,
-} from '@/stores/protoMechState';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
-import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+} from '@/unit-editor/protoMechState';
 import { computeRunMP } from '@/utils/construction/protomech';
 
 import { BlkExportService } from '../BlkExportService';

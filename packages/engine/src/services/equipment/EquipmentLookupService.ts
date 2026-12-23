@@ -28,7 +28,7 @@ import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 import { logger } from '@/utils/logger';
 import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
-import { IEquipmentQueryCriteria } from '../common/types';
+import { IEquipmentQueryCriteria } from '../core/types';
 import {
   getEquipmentLoader,
   IEquipmentLoadResult,

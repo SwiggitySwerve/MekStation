@@ -1,7 +1,7 @@
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { computeRunMP } from '@/utils/construction/protomech';
 
 import { ProtoMechUnitHandler } from '../ProtoMechUnitHandler';

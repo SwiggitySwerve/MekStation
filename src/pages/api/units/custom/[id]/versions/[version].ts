@@ -11,7 +11,7 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { readCustomRevisionData } from '@/services/units/customCombatRevision';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { IVersionRecord } from '@/types/persistence/UnitPersistence';

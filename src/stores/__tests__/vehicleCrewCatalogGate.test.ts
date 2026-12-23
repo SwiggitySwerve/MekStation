@@ -8,7 +8,7 @@ import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMap
 import {
   resolveVehicleCrewEquipment,
   withDerivedVehicleCrew,
-} from '@/stores/vehicleCrewDerivation';
+} from '@/unit-editor/vehicleCrewDerivation';
 
 import scorpion from '../../../public/data/units/vehicles/Scorpion Light Tank.json';
 

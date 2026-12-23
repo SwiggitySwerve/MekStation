@@ -19,7 +19,6 @@
  *   cannot open. Nothing is built and nothing is written.
  */
 
-import type { UnitState } from '@/stores/unitState';
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,
@@ -27,8 +26,9 @@ import type {
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
+import type { UnitState } from '@/unit-editor/unitState';
 
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';

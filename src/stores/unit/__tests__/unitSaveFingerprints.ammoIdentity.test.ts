@@ -1,14 +1,14 @@
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
+import { clearAllStores } from '@/stores/unitStoreRegistry';
+import { EquipmentCategory } from '@/types/equipment';
+import { Era } from '@/types/temporal/Era';
 import {
   getUnitDraftFingerprint,
   getUnitEditFingerprint,
   getUnitLibraryFingerprint,
   recordUnitLibrarySave,
-} from '@/stores/unit/unitEditSnapshot';
-import { clearAllStores } from '@/stores/unitStoreRegistry';
-import { EquipmentCategory } from '@/types/equipment';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/unitEditSnapshot';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { createUnitStore } from '../useUnitStore';

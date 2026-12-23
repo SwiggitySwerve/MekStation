@@ -36,11 +36,11 @@ import {
   mapProtoMechDefinitionToState,
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
 import { Era } from '@/types/temporal/Era';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {

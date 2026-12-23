@@ -5,8 +5,8 @@ import type { IEditableMech } from '@/services/construction/editableMech.types';
 import { chassisDesign } from '@/services/construction/__tests__/editableMechProjection.chassis.test-helpers';
 import { buildEditableMechBVInput } from '@/services/construction/editableMechProjection';
 import { normalizeUnitConfiguration } from '@/services/units/unitLoaderService/normalizeUnitConfiguration';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 
 import { useUnitEditorRoutingStats } from '../UnitEditorWithRoutingStats';

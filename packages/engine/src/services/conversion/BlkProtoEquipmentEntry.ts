@@ -1,6 +1,6 @@
 import type { IBlkProtoEquipmentSyntax } from '@/types/formats/BlkProtoEquipmentSource';
 
-import { parseEquipmentSizeNumber } from '@/utils/equipmentSize';
+import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
 
 import { trimBlkWhitespace } from './BlkParserService.helpers';
 

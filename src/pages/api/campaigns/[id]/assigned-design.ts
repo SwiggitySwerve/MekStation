@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/campaignAssignedDesignRoute';
+export { default } from '@/api-routes/campaignAssignedDesignRoute';

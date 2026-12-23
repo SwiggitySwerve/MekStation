@@ -3,15 +3,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { VehicleCustomizer } from '@/components/customizer/vehicle/VehicleCustomizer';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import {
   clearAllVehicleStores,
   hydrateOrCreateVehicle,
 } from '@/stores/vehicleStoreRegistry';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 
 import legacyVehicleDrafts from '../../../../stores/__tests__/fixtures/vehicle-legacy-drafts-00cbe6479.json';
 

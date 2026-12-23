@@ -1,15 +1,15 @@
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+import {
+  createDefaultProtoMechState,
+  computeProtoMechBVFromState,
+} from '@/unit-editor/protoMechState';
 import * as protoBV from '@/utils/construction/protomech/protoMechBV';
 
 import { ProtoMechUnitHandler } from '../ProtoMechUnitHandler';

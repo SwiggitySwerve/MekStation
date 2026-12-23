@@ -14,6 +14,7 @@
 import React, { useEffect, useState } from 'react';
 
 import { HiringPanel } from '@/components/campaign/command/HiringPanel';
+import { selectPersonnelMarket } from '@/lib/campaign/campaignCommandSelectors';
 import {
   coopHireRefusalMessage,
   sendCoopHireOffer,
@@ -33,7 +34,6 @@ import {
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { hireCandidate } from '@/stores/campaign/campaignCommandActions';
-import { selectPersonnelMarket } from '@/stores/campaign/campaignCommandSelectors';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 
 const HIRING_LOADING = {

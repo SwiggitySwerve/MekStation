@@ -7,13 +7,6 @@ import {
 import { resolveVehicleContractLocation } from '@/services/conversion/vehicleContractLocations';
 import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { setTurretTypeLogic } from '@/stores/useVehicleStore.actions';
-import { withDerivedVehicleCrew } from '@/stores/vehicleCrewDerivation';
-import {
-  createDefaultVehicleState,
-  createVehicleMountedEquipment,
-  type VehicleState,
-} from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -27,6 +20,13 @@ import {
   IVehicleMountedEquipment,
 } from '@/types/unit/VehicleInterfaces';
 import { parseVehicleEditor } from '@/types/unit/VehicleSerialization';
+import { setTurretTypeLogic } from '@/unit-editor/vehicleActions';
+import { withDerivedVehicleCrew } from '@/unit-editor/vehicleCrewDerivation';
+import {
+  createDefaultVehicleState,
+  createVehicleMountedEquipment,
+  type VehicleState,
+} from '@/unit-editor/vehicleState';
 import {
   computeAllocatedVehicleArmorWeight,
   resolveSupportVehicleArmorTechRating,

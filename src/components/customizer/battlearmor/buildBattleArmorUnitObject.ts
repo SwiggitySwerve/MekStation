@@ -8,8 +8,8 @@
  */
 
 import type { IBattleArmorRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { BattleArmorState } from '@/stores/battleArmorState';
 import type { ManipulatorType } from '@/types/unit/PersonnelInterfaces';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { battleArmorInventory } from '@/services/printing/recordsheet/battleArmorInventory';
 import { getJavaArmorTechProgression } from '@/types/construction/ArmorIntroduction';

@@ -8,21 +8,21 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import {
   BattleArmorState,
   BattleArmorStore,
   CreateBattleArmorOptions,
   createDefaultBattleArmorState,
-} from '@/stores/battleArmorState';
+} from '@/unit-editor/battleArmorState';
 import {
   pickPersistedBattleArmorState,
   withUnitLibraryReceipt,
-} from '@/stores/unitDraftPersistence';
+} from '@/unit-editor/unitDraftPersistence';
 import {
   createUnitIdentityActions,
   modificationPatch,
-} from '@/stores/unitStoreIdentityActions';
-import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
+} from '@/unit-editor/unitStoreIdentityActions';
 import { calculateBattleArmorBVFromState } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import {
   battleArmorPatchAffectsSuitMass,
@@ -35,7 +35,7 @@ import {
 } from './useBattleArmorStore.actions';
 
 // Re-export types for convenience
-export type { BattleArmorStore } from '@/stores/battleArmorState';
+export type { BattleArmorStore } from '@/unit-editor/battleArmorState';
 
 // =============================================================================
 // Store Factory

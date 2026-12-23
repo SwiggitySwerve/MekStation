@@ -7,8 +7,8 @@ import type {
   IReadOnlyArmor,
 } from '@/services/units/unitLoaderService/armorSaveLoss';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
-import type { UnitStore } from '@/stores/unitState';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
+import type { UnitStore } from '@/unit-editor/unitState';
 
 import { isSourceMarkerRemoved } from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';

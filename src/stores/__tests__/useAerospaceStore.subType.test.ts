@@ -11,13 +11,13 @@
 
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
 describe('aerospace Sub-Type change', () => {

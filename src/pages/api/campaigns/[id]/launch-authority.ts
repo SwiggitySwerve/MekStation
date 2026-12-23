@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/campaignLaunchAuthorityRoute';
+export { default } from '@/api-routes/campaignLaunchAuthorityRoute';

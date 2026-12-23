@@ -1,4 +1,4 @@
-import { parseMegaMekBoard } from '@/lib/parsers/megaMekBoard';
+import { parseMegaMekBoard } from '@/services/conversion/megaMekBoard';
 import { GyroType } from '@/types/construction/GyroType';
 import {
   Facing,

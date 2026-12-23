@@ -18,6 +18,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
@@ -34,7 +35,6 @@ import {
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
 } from '@/lib/multiplayer/server/MatchHostRegistry';
-import { rejectMissingQueryString } from '@/pages-modules/api/routeHelpers';
 
 // =============================================================================
 // Response types

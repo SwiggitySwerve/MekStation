@@ -18,7 +18,7 @@ import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { VehicleStoreContext, VehicleStore } from '@/stores/useVehicleStore';
-import { rederiveVehicleCrew } from '@/stores/vehicleCrewDerivation';
+import { rederiveVehicleCrew } from '@/unit-editor/vehicleCrewDerivation';
 
 import { VehicleDiagram } from './VehicleDiagram';
 import { VehicleStatusBar } from './VehicleStatusBar';

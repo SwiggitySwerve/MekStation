@@ -1,11 +1,11 @@
 import type {
-  IVehicleArmorAllocation,
-  VehicleState,
-} from '@/stores/vehicleState';
-import type {
   IVehicleMountedEquipment,
   IVehicleUnit,
 } from '@/types/unit/VehicleInterfaces';
+import type {
+  IVehicleArmorAllocation,
+  VehicleState,
+} from '@/unit-editor/vehicleState';
 
 import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 /**

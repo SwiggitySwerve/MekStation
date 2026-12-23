@@ -9,7 +9,7 @@ import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 import {
   isMatchWireSealedDeclaration,
   movementLockLookup,
-} from '@/lib/gameplay/sealedChoices';
+} from '@/lib/battle-session/sealedChoices';
 import {
   GameEventType,
   GamePhase,

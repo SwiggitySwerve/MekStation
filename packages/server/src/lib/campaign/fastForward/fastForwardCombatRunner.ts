@@ -61,6 +61,8 @@ import type { IPilot } from '@/types/pilot';
 
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
@@ -83,9 +85,7 @@ import {
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import {

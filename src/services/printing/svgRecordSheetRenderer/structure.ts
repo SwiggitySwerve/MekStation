@@ -4,7 +4,7 @@
 
 import { hasBipedPipAsset } from '@/services/assets/bipedPipAssets';
 import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import { bipedOutlines } from '@/services/printing/ArmorPipLayout.contour';
 import { IMechRecordSheetData, ILocationStructure } from '@/types/printing';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';

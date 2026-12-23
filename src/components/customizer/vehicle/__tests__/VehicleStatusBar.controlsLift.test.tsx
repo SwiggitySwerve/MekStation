@@ -5,7 +5,6 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   createAndRegisterVehicle,
   duplicateVehicle,
@@ -21,6 +20,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType as M } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
 

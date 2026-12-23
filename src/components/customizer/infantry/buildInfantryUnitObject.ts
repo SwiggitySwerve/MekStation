@@ -8,18 +8,18 @@
  */
 
 import type { IInfantryRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type { InfantryState } from '@/stores/infantryState';
 import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
-import {
-  calculateInfantryTransportWeight,
-  isInfantryBVWeaponError,
-} from '@/stores/infantryState';
 import { IPlatoonComposition } from '@/types/unit/InfantryInterfaces';
 import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  calculateInfantryTransportWeight,
+  isInfantryBVWeaponError,
+} from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveEffectiveInfantryMotion } from '@/utils/construction/infantry/infantryEffectiveFacts';
 

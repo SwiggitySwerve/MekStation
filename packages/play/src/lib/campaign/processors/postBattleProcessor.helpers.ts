@@ -10,7 +10,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { readDeltaExitReason } from '@/lib/combat/outcome/deltaExitReason';
+import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import {
   hasContractLifecycleRule,

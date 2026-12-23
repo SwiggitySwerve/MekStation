@@ -8,19 +8,19 @@
 import { StoreApi } from 'zustand';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
-import {
-  AerospaceStore,
-  AerospaceState,
-  aerospaceEngineTypeForEngine,
-  createDefaultAerospaceState,
-  CreateAerospaceOptions,
-} from '@/stores/aerospaceState';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  AerospaceStore,
+  AerospaceState,
+  aerospaceEngineTypeForEngine,
+  createDefaultAerospaceState,
+  CreateAerospaceOptions,
+} from '@/unit-editor/aerospaceState';
 import {
   calculateFuelPoints,
   FUEL_POINTS_PER_TON,

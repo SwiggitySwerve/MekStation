@@ -2,8 +2,8 @@ import {
   getCustomizerDraftStorageKey,
   type CustomizerDraftTarget,
 } from '@/services/persistence/customizerDraftKeys';
-import { getUnitSaveState } from '@/stores/unitSaveState';
 import { safeGetItem } from '@/stores/utils/clientSafeStorage';
+import { getUnitSaveState } from '@/unit-editor/unitSaveState';
 
 /** Unknown persisted dirty state must not let a background draft close silently. */
 export function isStoredCustomizerDraftModified(

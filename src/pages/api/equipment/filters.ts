@@ -11,7 +11,7 @@ import {
   rejectNonGetDataRequest as rejectEquipmentFiltersNonGet,
   sendLoggedSuccessApiError,
   type ApiDataResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';

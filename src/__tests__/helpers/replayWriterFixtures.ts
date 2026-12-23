@@ -1,6 +1,6 @@
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
-import { replayBvTotal } from '@/replay-library/eventMetadata';
+import { replayBvTotal } from '@/lib/replay-library/eventMetadata';
 
 /**
  * Writer tests need canonical units and recorded BV metadata. Pure metadata

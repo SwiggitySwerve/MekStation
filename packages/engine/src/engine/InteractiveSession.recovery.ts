@@ -9,7 +9,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import {
   recordedCustomCombatSnapshotSchema,

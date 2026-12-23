@@ -8,15 +8,6 @@
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import {
-  AerospaceState,
-  IAerospaceArmorAllocation,
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceHeatSinkPool,
-  createDefaultAerospaceState,
-  createEmptyAerospaceArmorAllocation,
-} from '@/stores/aerospaceState';
-import {
   distinctBarMaterial,
   resolveBarMaterialRating,
 } from '@/types/construction/SupportArmorCodes';
@@ -27,6 +18,15 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  AerospaceState,
+  IAerospaceArmorAllocation,
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceHeatSinkPool,
+  createDefaultAerospaceState,
+  createEmptyAerospaceArmorAllocation,
+} from '@/unit-editor/aerospaceState';
 import { usesSmallCraftStandardArmor } from '@/utils/construction/aerospace/aerospaceArmorIdentity';
 import {
   computeInstalledAerospaceArmorTonnage,

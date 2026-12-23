@@ -11,14 +11,14 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import {
   forceHoldsSoloLink,
   SOLO_WORKSPACE_REFUSAL,
-} from '@/pages-modules/api/legacySoloWorkspaceGuard';
+} from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initForceDb,
   rejectMissingQueryString as readForceId,
   sendCaughtApiError as sendForceError,
   sendOperationFailure as sendForceFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import {

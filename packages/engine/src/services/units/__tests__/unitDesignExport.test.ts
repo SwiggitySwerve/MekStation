@@ -6,7 +6,7 @@ import fs from 'fs';
 import path from 'path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';

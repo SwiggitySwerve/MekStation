@@ -7,12 +7,12 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
 
+import { executeSoloRequest } from '@/api-routes/soloCampaignCommands';
 import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
-import { executeSoloRequest } from '@/pages-modules/api/soloCampaignCommands';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { GameSide } from '@/types/gameplay';
 

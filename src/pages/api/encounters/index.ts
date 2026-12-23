@@ -12,7 +12,7 @@ import {
   sendCaughtApiError,
   sendOperationFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import {
   getEncounterRepository,
   IEncounterOperationResult,

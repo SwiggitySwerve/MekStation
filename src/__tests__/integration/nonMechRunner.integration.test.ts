@@ -7,10 +7,10 @@ import type { IAIPlayer, IAIUnitState } from '@/simulation/ai/IAIPlayer';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
 import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,

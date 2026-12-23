@@ -14,7 +14,7 @@ import {
 import {
   isLibraryBackedEnrollment,
   pinSourceVersion,
-} from '@/lib/kernelPlugin/mekstation/mapRosterInstanceProvenance';
+} from '@/lib/game-plugin/mapRosterInstanceProvenance';
 import { ensureCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';

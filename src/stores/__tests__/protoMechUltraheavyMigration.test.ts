@@ -9,16 +9,16 @@
  * Never regenerate the literals; extend the fixture instead.
  */
 
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createUnitLibrarySaveReceipt } from '@/stores/unitSaveState';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createUnitLibrarySaveReceipt } from '@/unit-editor/unitSaveState';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
   getEditorSaveState,
-} from '@/stores/unitSaveStateAdapters';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/unitSaveStateAdapters';
 
 import {
   clearAllProtoMechStores,

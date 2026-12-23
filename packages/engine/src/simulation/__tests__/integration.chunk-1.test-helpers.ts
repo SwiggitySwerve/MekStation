@@ -10,8 +10,8 @@ import * as path from 'path';
 
 import type { IPhysicalAttackResolvedPayload } from '@/types/gameplay';
 
-import { ReportGenerator } from '@/simulation/reporting/ReportGenerator';
-import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
+import { ReportGenerator } from '@/lib/simulation-files/ReportGenerator';
+import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
 import { GameEventType } from '@/types/gameplay';
 
 import type { ISimulationRunResult } from '../runner/types';

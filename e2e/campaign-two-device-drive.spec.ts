@@ -38,7 +38,7 @@ import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { generateKeyPair } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
-import { assertPortNotReserved } from '../packages/play/src/lib/server/reservedPorts.js';
+import { assertPortNotReserved } from '../packages/server/src/lib/server/reservedPorts.js';
 
 /** The consuming device's server. Playwright's own webServer is the source. */
 interface ISecondServer {

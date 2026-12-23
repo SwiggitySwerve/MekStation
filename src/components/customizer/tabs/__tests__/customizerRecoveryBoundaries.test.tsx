@@ -9,7 +9,6 @@ import {
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { unitLoaderService } from '@/services/units/unitLoaderService';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
-import { recordUnitLibrarySave } from '@/stores/unit/unitEditSnapshot';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import {
@@ -19,6 +18,7 @@ import {
 } from '@/stores/utils/clientSafeStorage';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { recordUnitLibrarySave } from '@/unit-editor/unitEditSnapshot';
 
 import { BrowserDraftStatus } from '../../shared/BrowserDraftStatus';
 import { useDialogHandlers } from '../useMultiUnitTabsController.dialogs';

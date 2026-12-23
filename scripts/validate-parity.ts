@@ -18,9 +18,9 @@
 
 import * as path from 'path';
 
-import { IParityValidationOptions } from '../packages/engine/src/services/conversion/types/ParityValidation';
 import { getParityReportWriter } from '../packages/server/src/services/conversion/ParityReportWriter';
 import { getParityValidationService } from '../packages/server/src/services/conversion/ParityValidationService';
+import { IParityValidationOptions } from '../packages/server/src/services/conversion/types/ParityValidation';
 
 interface CLIOptions {
   mmDataPath: string;

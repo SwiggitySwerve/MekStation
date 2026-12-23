@@ -129,7 +129,7 @@
  * SEALED UNDER VERSION 4 (`sequencedTurns`): a unit's movement lock
  * commits its move, so a `MovementDeclared` is PUBLIC to an entitled
  * viewer from that lock on (`createSealedChoiceReveal` in
- * `packages/engine/src/lib/gameplay/sealedChoices.ts`). A move is therefore no longer a
+ * `packages/engine/src/lib/battle-session/sealedChoices.ts`). A move is therefore no longer a
  * secret, and E2E-20 asserts the opposite of the old sealed-Move clause:
  * the mover's declaration reaches the opponent with its lock and BOTH
  * boards render the token at the destination. A weapon attack stays

@@ -20,12 +20,12 @@
 
 import { useMemo } from 'react';
 
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import {
   getTotalAerospaceArmor,
   type AerospaceState,
-} from '@/stores/aerospaceState';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+} from '@/unit-editor/aerospaceState';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { fighterArmor } from '@/utils/construction/aerospace/armorArcCalculations';
 import { getFwsArmorEditorFigures } from '@/utils/construction/aerospace/fwsEditorArmor';

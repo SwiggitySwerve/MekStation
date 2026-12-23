@@ -9,7 +9,7 @@
  */
 import { toast } from '@/components/shared/Toast';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
-import { resetEventStore } from '@/services/events';
+import { resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { MissionStatus } from '@/types/campaign/enums';

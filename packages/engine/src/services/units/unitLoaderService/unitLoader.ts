@@ -1,6 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
 
-import type { UnitState } from '@/stores/unitState';
 /**
  * Unit Loader Service - Main Service Class
  *
@@ -9,17 +8,18 @@ import type { UnitState } from '@/stores/unitState';
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
-import { createDefaultInfantryState } from '@/stores/infantryState';
-import { getLoadedLineage } from '@/stores/unitSaveLineage';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
+import { getLoadedLineage } from '@/unit-editor/unitSaveLineage';
 import {
   createEditorLibrarySaveReceipt,
   type UnitSaveEditor,
-} from '@/stores/unitSaveStateAdapters';
-import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+} from '@/unit-editor/unitSaveStateAdapters';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 

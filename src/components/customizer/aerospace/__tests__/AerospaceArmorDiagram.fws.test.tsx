@@ -30,11 +30,6 @@ import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
-  createDefaultAerospaceState,
-  createEmptyAerospaceArmorAllocation,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
-import {
   AerospaceStoreContext,
   createAerospaceStore,
   type AerospaceStore,
@@ -45,6 +40,11 @@ import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  createDefaultAerospaceState,
+  createEmptyAerospaceArmorAllocation,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
 
 import { AerospaceArmorDiagram } from '../AerospaceArmorDiagram';
 

@@ -1,8 +1,8 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
-import { calculateGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
+import { calculateGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
   GameSide,
   GameStatus,

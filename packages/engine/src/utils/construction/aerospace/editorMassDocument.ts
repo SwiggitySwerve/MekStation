@@ -7,8 +7,8 @@
  * - `BLKSmallCraftFile.java:140-203`, `BLKFixedWingSupportFile.java:90-175`
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { encodeBlkEngine } from '@/services/conversion/blkEngineIdentity';
 import {

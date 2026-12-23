@@ -11,18 +11,17 @@
  */
 
 import type { IVehicleRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type {
-  IVehicleArmorAllocation,
-  IVTOLArmorAllocation,
-} from '@/stores/vehicleState';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type {
   IVehicleMountedEquipment,
   ITurretConfiguration,
 } from '@/types/unit/VehicleInterfaces';
+import type {
+  IVehicleArmorAllocation,
+  IVTOLArmorAllocation,
+} from '@/unit-editor/vehicleState';
 
 import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
-import { getVehicleEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -36,6 +35,7 @@ import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { getInstalledVehicleTurretType } from '@/utils/construction/vehicle/turret';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { getEditorVehicleJumpMP } from '@/utils/construction/vehicle/vehicleBVMovement';
+import { getVehicleEquipmentLocationAbbr } from '@/utils/equipment/equipmentLocations';
 
 import {
   buildRecordSheetUnitIdentity,

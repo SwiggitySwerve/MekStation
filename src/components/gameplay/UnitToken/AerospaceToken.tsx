@@ -16,7 +16,7 @@ import { HEX_SIZE } from '@/constants/hexMap';
 import {
   hex6ToRotationDeg,
   velocityVectorEndpoint,
-} from '@/lib/gameplay/facingRules';
+} from '@/lib/battle-session/facingRules';
 
 import type { ITokenSharedProps } from './tokenTypes';
 

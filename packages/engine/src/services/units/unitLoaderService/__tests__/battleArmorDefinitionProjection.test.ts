@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import fixtures from '@/services/units/handlers/__tests__/fixtures/ba-harjel-parity.json';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
@@ -15,6 +14,7 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import {
   buildBattleArmorBVInput,
   buildBattleArmorBVInputFromUnit,

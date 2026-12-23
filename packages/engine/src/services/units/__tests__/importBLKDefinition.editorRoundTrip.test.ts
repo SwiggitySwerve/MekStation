@@ -1,7 +1,6 @@
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -26,6 +25,7 @@ import {
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {
   serializeCustomAerospaceState,
