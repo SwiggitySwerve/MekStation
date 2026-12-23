@@ -138,7 +138,11 @@ function emitDailyActivityEntries(
     report.date.toISOString().slice(0, 10);
   const campaignId = report.campaign.id;
   const append: CampaignStore['appendActivityLogEntry'] = (entry) =>
-    get().appendActivityLogEntry({ ...entry, campaignId });
+    get().appendActivityLogEntry({
+      ...entry,
+      campaignId,
+      campaignDate: report.date.toISOString().slice(0, 10),
+    });
   const isoNow = new Date().toISOString();
   for (const heal of report.healedPersonnel) {
     append({

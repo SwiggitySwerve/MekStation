@@ -179,6 +179,8 @@ interface IActivityLogEntryBase {
   readonly timestamp: string;
   /** Campaign day on which the event occurred (1-based). */
   readonly campaignDay: number;
+  /** Campaign date of the event, as an ISO day; absent on older entries. */
+  readonly campaignDate?: string;
   /** Human-readable one-line summary the dashboard renders. */
   readonly message: string;
   /** Campaign the entry belongs to; absent on entries saved without it. */
