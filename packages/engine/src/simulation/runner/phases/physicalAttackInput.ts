@@ -68,7 +68,7 @@ export function buildPhysicalAttackInput(options: {
     attackInput: {
       attackerId: unit.id,
       targetId: target.id,
-      attackerTonnage: DEFAULT_TONNAGE,
+      attackerTonnage: unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: unit.piloting ?? DEFAULT_PILOTING,
       componentDamage: selection.componentDamage,
       attackType,
@@ -160,7 +160,7 @@ export function buildPhysicalAttackInput(options: {
       isUnderwater: isPhysicalAttackUnderwater(grid, unit, target),
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
-      targetTonnage: DEFAULT_TONNAGE,
+      targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,

@@ -7,6 +7,7 @@ import type {
   IDamageAppliedPayload,
   IGameEvent,
   IPhysicalAttackDeclaredPayload,
+  IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
@@ -22,6 +23,7 @@ import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { simulatedDuel } from './simulatedDuel';
 import { hasFallen, hasMoved, hasShutDown } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -115,7 +117,12 @@ describe('a kick at a tank', () => {
     );
     expect(choice).toMatchObject({ targetId: 'target', attackType: 'kick' });
     expect(damages(simulated)).toEqual([
-      expect.objectContaining({ unitId: 'target', location: 'Turret' }),
+      // A fifth of the Atlas's 100 tons.
+      expect.objectContaining({
+        unitId: 'target',
+        location: 'Turret',
+        damage: 20,
+      }),
     ]);
   });
 });
@@ -200,4 +207,13 @@ describe('what both units did this turn', () => {
   ])('%s: a kick on piloting 5', (_what, changes, number) => {
     expect(numbers(...changes)).toEqual([number, number]);
   });
+});
+
+it('kicks with its real weight in a simulated battle', () => {
+  const kicks = simulatedDuel(1, ATLAS)
+    .filter(({ type }) => type === GameEventType.PhysicalAttackResolved)
+    .map(({ payload }) => payload as IPhysicalAttackResolvedPayload)
+    .filter(({ attackType, hit }) => attackType === 'kick' && hit);
+  expect(kicks.length).toBeGreaterThan(0);
+  expect(new Set(kicks.map(({ damage }) => damage))).toEqual(new Set([20]));
 });

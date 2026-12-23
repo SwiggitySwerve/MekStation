@@ -3,14 +3,12 @@ import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { scoreFacing } from '@/simulation/ai/MoveAI.scoring';
 import { runWeaponAttackForUnit } from '@/simulation/runner/phases/weaponAttackUnit';
-import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
 import { toAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
   Facing,
   FiringArc,
   GameEventType,
   GamePhase,
-  GameSide,
   type IGameEvent,
   MovementType,
 } from '@/types/gameplay';
@@ -22,7 +20,6 @@ import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 
 import { runAttackPhase } from '../GameEngine.phases';
 import { makeMediumLaser } from './attackSessionFixtures';
-import { catalogBattle, readCatalogUnit } from './catalogBattle';
 import {
   advanceTo,
   battle,
@@ -33,6 +30,9 @@ import {
   profiles,
   TARGET,
 } from './computerTurnFixtures';
+import { simulatedDuel } from './simulatedDuel';
+
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 const mover = { q: 0, r: 0 };
 // The mover faces south.
@@ -124,47 +124,10 @@ describe.each(Object.entries(ATTACKS))('torso twist in %s', (_, play) => {
   });
 });
 
-/** A simulated duel between two catalog 'Mechs. */
-function duel(seed: number): readonly IGameEvent[] {
-  const file = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-  const sides = [GameSide.Player, GameSide.Opponent] as const;
-  const { units } = catalogBattle(file, 4, file).session.getSession();
-  const hydration = new Map(
-    sides.map((side, index) => {
-      const runnerUnitId = `${side}-1`;
-      return [
-        runnerUnitId,
-        {
-          runnerUnitId,
-          side,
-          position: { q: 0, r: index === 0 ? -2 : 2 },
-          fullUnit: readCatalogUnit(file),
-          gunnery: 4,
-          piloting: 5,
-          sourceUnit: units[index],
-        },
-      ];
-    }),
-  );
-  return new SimulationRunner(
-    seed,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    hydration,
-  ).run({
-    seed,
-    mapRadius: 5,
-    turnLimit: 8,
-    unitCount: { player: 1, opponent: 1 },
-  }).events;
-}
-
 it('starts every simulated turn with all torsos ahead', () => {
   let resets = 0;
   for (let seed = 1; resets === 0 && seed <= 20; seed++) {
-    const events = duel(seed);
+    const events = simulatedDuel(seed, ATLAS);
     let state = deriveState(events[0].gameId, events.slice(0, 1));
     for (const event of events.slice(1)) {
       if (event.type === GameEventType.MovementDeclared) {

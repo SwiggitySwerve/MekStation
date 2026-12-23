@@ -214,7 +214,7 @@ function botPhysicalAttackSelection(options: {
     toAIUnitState(options.unit),
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
-      attackerTonnage: DEFAULT_TONNAGE,
+      attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
       ...(toHitFor && {
         toHitFor: (targetId, { attackType, limb }) => {
@@ -272,7 +272,7 @@ function automaticPhysicalAttackSelection(options: {
     target,
   );
   const attackType = chooseBestPhysicalAttack(
-    DEFAULT_TONNAGE,
+    options.unit.tonnage ?? DEFAULT_TONNAGE,
     options.unit.piloting ?? DEFAULT_PILOTING,
     options.componentDamage,
     {
