@@ -71,7 +71,7 @@ describe('physicalAttacks', () => {
           componentDamage: {
             ...DEFAULT_COMPONENT_DAMAGE,
             actuatorsByLocation: {
-              right_arm: { [ActuatorType.LOWER_ARM]: true },
+              right_arm: { [ActuatorType.HAND]: true },
             },
           },
         },
