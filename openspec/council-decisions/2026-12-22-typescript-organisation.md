@@ -8,15 +8,15 @@ This page sits beside the [repository split plan](./2026-12-22-repository-split.
 
 | File                         | Covers                                              | Role                                                                                                 |
 | ---------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `tsconfig.json`              | App, its tests, browser tests, Storybook (to add)   | The shared base. It must not extend another file: the packaged server ships only this one            |
+| `tsconfig.json`              | App, its tests, browser tests, Storybook   | The shared base. It must not extend another file: the packaged server ships only this one            |
 | `scripts/tsconfig.json`      | Command-line scripts                                | Extends the root. States only what differs in plain Node                                             |
-| `scripts/tsconfig.test.json` | Script tests (to add)                               | Extends the scripts one and adds the Jest types                                                      |
+| `scripts/tsconfig.test.json` | Script tests                               | Extends the scripts one and adds the Jest types                                                      |
 | `desktop/tsconfig*.json`     | Electron app and its tests                          | Separate. It has its own install and is the only place where TypeScript writes the JavaScript we ship |
 | one per package              | A package, once its imports are clean (plan step 5) | Extends the root and narrows the global types, so engine code cannot use the browser                 |
 
 - **No package configs yet.** With 233 imports pointing the wrong way, checking "the engine" today also loads the other packages. It would pass and prove nothing about separation.
 - **No project references.** They speed up builds that write declaration files and they reject import cycles. The plan has no build step, and the packages still have cycles.
-- The goal is that every TypeScript file belongs to a project. Today 662 do not. The 397 in `scripts/miniatures` belong to the miniatures work.
+- Every TypeScript file belongs to a project, and `typescript-toolchain.test.ts` fails when one does not. 662 did not. The 397 miniature tests still do not; they belong to the miniatures work.
 
 ## How packages connect
 

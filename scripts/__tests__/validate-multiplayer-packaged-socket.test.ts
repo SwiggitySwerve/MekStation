@@ -11,9 +11,12 @@ const READY = 'MEKSTATION_LISTENER_READY';
 // prettier-ignore
 const REJECTS = ['', ' ', 'localhost', '127.0.0.2', '192.168.1.10', '0.0.0.0', '::', '::1', 'not-an-ip'];
 
-function probe(root: string, preload: string, env: NodeJS.ProcessEnv) {
+type ServerEnv = Record<string, string | undefined>;
+
+/** Starts server.js with exactly `env`, which may deliberately lack NODE_ENV. */
+function probe(root: string, preload: string, env: ServerEnv) {
   // prettier-ignore
-  return spawnSync(process.execPath, ['--require', preload, 'server.js'], { cwd: root, env, encoding: 'utf8', timeout: 5000 });
+  return spawnSync(process.execPath, ['--require', preload, 'server.js'], { cwd: root, env: env as NodeJS.ProcessEnv, encoding: 'utf8', timeout: 5000 });
 }
 
 describe('CAMP-00 packaged listener', () => {
@@ -45,7 +48,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
     // prettier-ignore
     fs.writeFileSync(preload, "const M=require('module');const o=M._load;M._load=function(r,...a){if(r==='next')throw new Error('NEXT_IMPORT_SENTINEL');return o.call(this,r,...a);};");
     for (const host of REJECTS) {
-      const env = { ...process.env, HOSTNAME: host, PORT: '3750' };
+      const env: ServerEnv = { ...process.env, HOSTNAME: host, PORT: '3750' };
       delete env.NODE_ENV;
       delete env.MEKSTATION_CONTAINER_LISTEN;
       const result = probe(root, preload, env);
@@ -55,7 +58,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
       expect(out).not.toContain(READY);
     }
     fs.rmSync(path.join(root, 'server.next-config.json'));
-    const omitted = { ...process.env, PORT: '3750' };
+    const omitted: ServerEnv = { ...process.env, PORT: '3750' };
     delete omitted.HOSTNAME;
     delete omitted.NODE_ENV;
     const nonpackaged = probe(root, preload, omitted);
@@ -79,7 +82,7 @@ catch(e){ process.stdout.write(e instanceof Error?e.message:String(e)); process.
     // prettier-ignore
     fs.writeFileSync(preload, "const M=require('module');const o=M._load;M._load=function(r,...a){if(r==='next')throw new Error('NEXT_IMPORT_SENTINEL');return o.call(this,r,...a);};");
     const run = (vars: Record<string, string>) => {
-      const env: NodeJS.ProcessEnv = { ...process.env, PORT: '3750', ...vars };
+      const env: ServerEnv = { ...process.env, PORT: '3750', ...vars };
       delete env.NODE_ENV;
       const result = probe(root, preload, env);
       return { status: result.status, out: `${result.stdout}${result.stderr}` };

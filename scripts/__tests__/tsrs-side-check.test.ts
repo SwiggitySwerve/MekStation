@@ -32,27 +32,37 @@ const invoke = (action: string, args: unknown[] = []) => {
         // one repeats. Unlisted runs are clean.
         const [cwd, , outcomes] = args;
         const diagnostic = 'src/a.ts(1,1): error TS2322: planted.';
+        const probeHangs = outcomes.probe?.[0] === 'timeout';
+        let clock = 0;
         childProcess.spawnSync = (_command, argv, options) => {
           const name = argv[0].includes('typescript7') ? 'TS7' : 'tsrs';
           const ok = { status: 0, signal: null, stdout: '', stderr: '' };
-          if (argv.includes('--version')) return { ...ok, stdout: 'Version 7.1.0' };
-          const key = (argv.includes('-p') ? 'scripts' : 'root') + ':' + name;
+          const hang = () => {
+            clock += options.timeout;
+            return { ...ok, status: null, signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } };
+          };
+          if (argv.includes('--version')) return probeHangs ? hang() : { ...ok, stdout: 'Version 7.1.0' };
+          const config = argv[argv.indexOf('-p') + 1];
+          const project = !argv.includes('-p') ? 'root' : config.endsWith('test.json') ? 'script tests' : 'scripts';
+          const key = project + ':' + name;
           const attempt = calls.filter((call) => call.key === key).length;
           calls.push({ key, timeout: options.timeout });
           const listed = outcomes[key] ?? ['clean'];
           const outcome = listed[Math.min(attempt, listed.length - 1)];
-          if (outcome === 'timeout') return { ...ok, status: null, signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } };
+          if (outcome === 'timeout') return hang();
           if (outcome === 'crash') return { ...ok, status: 3, stderr: 'panic' };
           if (outcome === 'diagnostics') return { ...ok, status: 2, stdout: diagnostic };
           return ok;
         };
         syncBuiltinESMExports();
+        // A fake clock: a run that hangs uses up the whole time it was given.
+        performance.now = () => clock;
       }
       const status = check.runSideCheck({ summary: args[1], ...(action === 'scripted' && { cwd: args[0] }) });
       fs.readFileSync = read;
       fs.rmSync = remove;
       process.stdout.write = write;
-      result = { status, stdout, calls, summary: read(args[1], 'utf8') };
+      result = { status, stdout, calls, elapsedMs: performance.now(), summary: read(args[1], 'utf8') };
     } else result = action === 'parseWorkflow'
       ? (await import('yaml')).parse(args[0])
       : action === 'readExport' ? check[args[0]]
@@ -195,7 +205,7 @@ describe('tsrs side-check', () => {
       run(null, '', { signal: 'SIGTERM', error: { code: 'ETIMEDOUT' } }),
     );
     expect(result.parity).toBe('TIMEOUT');
-    expect(result.diff).toContain('tsrs: TIMEOUT after 60s');
+    expect(result.diff).toContain('tsrs: TIMEOUT');
     expect(compare(run(0), run(3)).parity).toBe('ERROR');
   });
 
@@ -286,6 +296,7 @@ describe('tsrs side-check', () => {
       expect(warnings(result.stdout)).toEqual([
         expect.stringContaining('root project: ERROR'),
         expect.stringContaining('scripts project: ERROR'),
+        expect.stringContaining('script tests project: ERROR'),
       ]);
     });
   });
@@ -310,41 +321,68 @@ describe('tsrs side-check', () => {
   );
 
   it('warns without failing when a timeout persists', () => {
-    const result = scripted({ 'scripts:TS7': ['timeout'] });
+    const result = scripted({ 'script tests:TS7': ['timeout'] });
     expect(result.status).toBe(0);
-    expect(attempts(result, 'scripts:TS7')).toBe(2);
-    expect(result.summary).toContain('scripts parity: **TIMEOUT**');
+    expect(attempts(result, 'script tests:TS7')).toBe(2);
+    expect(result.summary).toContain('script tests parity: **TIMEOUT**');
     expect(warnings(result.stdout)).toEqual([
-      expect.stringContaining('scripts project: TIMEOUT'),
+      expect.stringContaining('script tests project: TIMEOUT'),
     ]);
   });
 
   it('fails when one project mismatches and another times out', () => {
     const result = scripted({
       'root:tsrs': ['diagnostics'],
-      'scripts:tsrs': ['timeout'],
+      'script tests:tsrs': ['timeout'],
     });
     expect(result.status).toBe(1);
     expect(result.summary).toContain('root parity: **MISMATCH**');
     expect(warnings(result.stdout)).toEqual([
-      expect.stringContaining('scripts project: TIMEOUT'),
+      expect.stringContaining('script tests project: TIMEOUT'),
     ]);
   });
 
-  it('keeps every run, retried, inside the ten-minute step timeout', () => {
+  it.each([
+    [
+      'one compiler hangs on every project',
+      ['root:TS7', 'scripts:TS7', 'script tests:TS7'],
+    ],
+    [
+      'both compilers hang from the version check on',
+      [
+        'probe',
+        'root:TS7',
+        'root:tsrs',
+        'scripts:TS7',
+        'scripts:tsrs',
+        'script tests:TS7',
+        'script tests:tsrs',
+      ],
+    ],
+  ])(
+    'stops after two minutes in total and only warns when %s',
+    (_name, keys) => {
+      const result = scripted(
+        Object.fromEntries(keys.map((key) => [key, ['timeout']])),
+      );
+      expect(result.status).toBe(0);
+      expect(result.elapsedMs).toBeLessThanOrEqual(2 * 60 * 1000);
+      expect(warnings(result.stdout)).toHaveLength(3);
+      expect(result.stdout).toContain(
+        'NOT RUN: the shared time limit is used up',
+      );
+    },
+  );
+
+  it('still fails on a mismatch found before the time ran out', () => {
     const result = scripted({
-      'root:TS7': ['timeout'],
-      'root:tsrs': ['timeout'],
+      'root:tsrs': ['diagnostics'],
       'scripts:TS7': ['timeout'],
       'scripts:tsrs': ['timeout'],
     });
-    expect(result.status).toBe(0);
-    expect(result.calls).toHaveLength(8);
-    const worst = result.calls.reduce(
-      (total: number, call: { timeout: number }) => total + call.timeout,
-      0,
-    );
-    expect(worst).toBeLessThan(10 * 60 * 1000);
+    expect(result.status).toBe(1);
+    expect(result.elapsedMs).toBeLessThanOrEqual(2 * 60 * 1000);
+    expect(warnings(result.stdout)).toHaveLength(2);
   });
 
   it('refuses an installed tsrs that is not the pinned one, before running it', () => {

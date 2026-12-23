@@ -62,7 +62,7 @@ jobs:
   # `equipment`, `combat`, `corpus`, `roadmap`, `miniatures` and `storybook`
   # run their check only when a changed file is in the check's import closure
   # or is a data file it reads. `compilers` (the tsrs/TS7 comparison) is on
-  # only for package.json, package-lock.json and tsconfig*.json changes.
+  # only for package.json, package-lock.json, tsconfig*.json and its own script.
   # Detection fails open, and every gate is on outside pull requests, so main
   # and the nightly schedule run every check.
   # ---------------------------------------------------------------
@@ -735,8 +735,8 @@ jobs:
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
       # (docs/qc/tsrs-side-check.md). `compilers` is on outside pull requests,
-      # and on a pull request that changes package.json, package-lock.json or
-      # a tsconfig*.json.
+      # and on a pull request that changes package.json, package-lock.json, a
+      # tsconfig*.json or the script itself.
       - name: Compare Microsoft TypeScript and tsrs diagnostics
         if: ${{ !cancelled() && needs.detect-changes.outputs.compilers == 'true' }}
         timeout-minutes: 10

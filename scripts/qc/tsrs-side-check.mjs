@@ -11,12 +11,15 @@ import { stripVTControlCharacters } from 'node:util';
 export const PROJECTS = [
   ['root', ['--noEmit', '--skipLibCheck']],
   ['scripts', ['-p', 'scripts/tsconfig.json', '--noEmit']],
+  ['script tests', ['-p', 'scripts/tsconfig.test.json', '--noEmit']],
 ];
 const BLOCK_LIMIT = 64 * 1024;
 const SUMMARY_LIMIT = 900 * 1024;
-// Two projects, two compilers and one retry each: eight runs, at most eight
-// minutes, inside the workflow step's ten.
+// Every run of one check shares TOTAL_MS, version probes included, so hanging
+// compilers cannot use up the CI job's own time limit. Once it is used up no
+// further run starts and the remaining projects are reported as not compared.
 const RUN_TIMEOUT_MS = 60 * 1000;
+const TOTAL_MS = 120 * 1000;
 
 export function classifyExit(status) {
   if (status === 0) return 'clean';
@@ -70,8 +73,9 @@ function normalizeRun(run, cwd) {
 
 // Why a run cannot be compared (timeout, crash, unusable output), or null.
 function runProblem(name, run, cwd) {
-  if (run.error?.code === 'ETIMEDOUT')
-    return `${name}: TIMEOUT after ${RUN_TIMEOUT_MS / 1000}s`;
+  if (run.notStarted)
+    return `${name}: NOT RUN: the shared time limit is used up`;
+  if (run.error?.code === 'ETIMEDOUT') return `${name}: TIMEOUT`;
   const { exit, stdout, stderr } = normalizeRun(run, cwd);
   const count = stdout.diagnostics.length + stderr.diagnostics.length;
   if (
@@ -150,14 +154,22 @@ const COMPILERS = [
   ['tsrs', 'node_modules/tsrs/bin/tsrs'],
 ];
 
-// One cold compiler process. The root build info is removed around it.
-function runCompiler(cwd, launcher, args, buildInfo) {
+// One cold compiler process, ended at `deadline` or after RUN_TIMEOUT_MS. The
+// root build info is removed around it.
+function runCompiler(cwd, deadline, launcher, args, buildInfo) {
+  const timeout = Math.min(
+    RUN_TIMEOUT_MS,
+    Math.floor(deadline - performance.now()),
+  );
+  // spawnSync reads a timeout of 0 as no limit.
+  if (timeout <= 0)
+    return { status: null, notStarted: true, error: { code: 'ETIMEDOUT' } };
   if (buildInfo) fs.rmSync(buildInfo, { force: true });
   try {
     return spawnSync(process.execPath, [launcher, ...args], {
       cwd,
       encoding: 'utf8',
-      timeout: RUN_TIMEOUT_MS,
+      timeout,
       maxBuffer: 32 * 1024 * 1024,
       env: { ...process.env, NO_COLOR: '1' },
     });
@@ -168,11 +180,11 @@ function runCompiler(cwd, launcher, args, buildInfo) {
 
 // Throws when a compiler is not installed or cannot start (for example its
 // native package is missing). A timed-out or killed probe is left to the runs.
-function assertCompilersStart(cwd) {
+function assertCompilersStart(cwd, deadline) {
   for (const [name, launcher] of COMPILERS) {
     if (!fs.existsSync(path.join(cwd, launcher)))
       throw new Error(`${name} is not installed: ${launcher} is missing`);
-    const probe = runCompiler(cwd, launcher, ['--version']);
+    const probe = runCompiler(cwd, deadline, launcher, ['--version']);
     if (
       probe.status !== null &&
       (probe.status !== 0 || !probe.stdout.includes('Version '))
@@ -201,6 +213,7 @@ export function runSideCheck({
     fullReport.push(fenced(text, Infinity));
   };
   let failed = false;
+  const deadline = performance.now() + TOTAL_MS;
   try {
     const readJson = (file) =>
       JSON.parse(fs.readFileSync(path.join(cwd, file), 'utf8'));
@@ -212,7 +225,7 @@ export function runSideCheck({
       );
     const microsoft = readJson('node_modules/typescript7/package.json').version;
     add(`tsrs: ${installed}; Microsoft TypeScript: ${microsoft}.`, '');
-    assertCompilersStart(cwd);
+    assertCompilersStart(cwd, deadline);
     for (const [project, args] of PROJECTS) {
       const runs = [];
       const buildInfo =
@@ -223,6 +236,7 @@ export function runSideCheck({
           const start = performance.now();
           result = runCompiler(
             cwd,
+            deadline,
             launcher,
             [...args, '--pretty', 'false'],
             buildInfo,
@@ -232,7 +246,7 @@ export function runSideCheck({
             `- ${project} / ${name}: ${seconds}s; exit ${result.status}; ${result.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : classifyExit(result.status)}.`,
           );
           const problem = runProblem(name, result, cwd);
-          if (!problem || attempt === 2) break;
+          if (!problem || result.notStarted || attempt === 2) break;
           add(`- ${project} / ${name}: retrying once after: ${problem}`);
         }
         runs.push(result);
@@ -244,7 +258,7 @@ export function runSideCheck({
       // Preserve unexpected output (including compiler crashes) for diagnosis.
       if (comparison.parity === 'ERROR' || comparison.parity === 'TIMEOUT') {
         // A workflow command: GitHub shows it on the pull request's checks.
-        const warning = `::warning title=TypeScript compilers not compared::${project} project: ${comparison.parity} after one retry`;
+        const warning = `::warning title=TypeScript compilers not compared::${project} project: ${comparison.parity}`;
         add(warning);
         for (const [index, run] of runs.entries()) {
           addBlock(

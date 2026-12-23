@@ -84,8 +84,12 @@ const GLOBAL = [
 ];
 
 // What can change how the two TypeScript compilers read the code: their
-// versions and the compiler configuration.
-const COMPILERS = [/^package(-lock)?\.json$/, /(^|\/)tsconfig[^/]*\.json$/];
+// versions and the compiler configuration. Also the comparison itself.
+const COMPILERS = [
+  /^package(-lock)?\.json$/,
+  /(^|\/)tsconfig[^/]*\.json$/,
+  /^scripts\/qc\/tsrs-side-check\.mjs$/,
+];
 
 const DESKTOP = [
   /^desktop\//,

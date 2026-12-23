@@ -16,9 +16,16 @@ export const SH_NOT_FOUND =
  */
 export function spawnHookShell(
   args: string[],
-  options: SpawnSyncOptionsWithStringEncoding,
+  options: Omit<SpawnSyncOptionsWithStringEncoding, 'env'> & {
+    env?: Partial<NodeJS.ProcessEnv>;
+  },
 ): SpawnSyncReturns<string> {
-  const result = spawnSync('sh', args, options);
+  // A test may pass a deliberately bare environment without NODE_ENV.
+  const result = spawnSync(
+    'sh',
+    args,
+    options as SpawnSyncOptionsWithStringEncoding,
+  );
   if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
     throw new Error(SH_NOT_FOUND);
   }
