@@ -10,7 +10,6 @@ import { Box3, Triangle, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -22,6 +21,7 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses } from '../mounts/checks';
 import { fitWingCockpit } from './cutsWingCockpit';
 import { repairHeldWeapon } from './heldWeapon';

@@ -52,7 +52,7 @@ export const SPECIAL_WEAPON_DESIGNATOR_COMBAT_SUPPORT = {
   ),
   'lbx-cluster-to-hit': integrated(
     'lbx-cluster-to-hit',
-    'selectedModeToHitModifier applies the LB-X cluster to-hit adjustment during AttackDeclared math',
+    'calculateWeaponAccuracyModifiers applies the LB-X cluster to-hit adjustment during AttackDeclared math',
     MEGAMEK_LBX_SOURCE_REFS,
   ),
   'streak-lock-no-spend-on-miss': integrated(

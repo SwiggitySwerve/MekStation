@@ -1018,30 +1018,32 @@ describe('movement calculation audit: single-step forward lateral shifts (G9)', 
       toFacing: Facing.North,
       turnRules: groundTurnRulesForUnit(damagedTripod, damagedTripodCap),
       reserved: 0,
-      observations: {
-        commitValidation: validateCommittedMovement({
-          grid,
-          unit: damagedTripod,
-          to: NE1,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-          capability: damagedTripodCap,
-          path,
-        }),
-        committed: commitAndObserve({
-          session: damagedTripodSession,
-          grid,
-          capability: damagedTripodCap,
-          to: NE1,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-          path,
-        }),
-      },
+      observations: {},
     });
     expectZeroFindings(damagedTripodAudit);
     expect(damagedTripodAudit.totals.totalMp).toBe(3);
     expect(damagedTripodAudit.totals.lateralSurchargeMp).toBeUndefined();
+    // The lost leg leaves 1 MP (`TripodMek.java:182-194`), so the commit refuses
+    // the step: for its turns, where an intact tripod pays for a lateral shift.
+    const damagedTripodStep = {
+      grid,
+      to: NE1,
+      facing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: damagedTripodCap,
+      path,
+    };
+    expect(
+      validateCommittedMovement({ ...damagedTripodStep, unit: damagedTripod }),
+    ).toMatchObject({
+      valid: false,
+      reason: 'InsufficientMP',
+      details: expect.stringContaining('including turning +1'),
+    });
+    expect(
+      commitAndObserve({ ...damagedTripodStep, session: damagedTripodSession })
+        ?.valid,
+    ).toBe(false);
 
     // 4. QuadVee in vehicle mode and QuadVee converting (`MovePath.java:275-277`)
     //    and tracked vehicle with MA: must NOT use lateral pricing.

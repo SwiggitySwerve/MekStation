@@ -5,10 +5,17 @@ import { join } from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { IGameEvent, IGameUnit } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameUnit,
+  IHexCoordinate,
+  IHexGrid,
+} from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
@@ -51,7 +58,7 @@ function adapted(
   return { ...unit, id };
 }
 
-const pilot = (id: string, side: GameSide): IGameUnit =>
+export const pilot = (id: string, side: GameSide): IGameUnit =>
   ({
     id,
     name: id,
@@ -70,11 +77,31 @@ export interface ICatalogBattle {
   readonly fire: (
     weaponIds: readonly string[],
     dice: readonly number[],
+    modes?: Readonly<Record<string, WeaponFireMode>>,
   ) => { events: readonly IGameEvent[]; diceDrawn: number };
   /** The next dice the battle rolls; after them every die is a 3. */
   readonly load: (dice: readonly number[]) => void;
   /** Play on to the next weapon phase with both units standing still. */
   readonly nextWeaponPhase: () => void;
+}
+
+export interface ICatalogBattleSetting {
+  /** A second unit of the attacker's side, which stays where it deploys. */
+  readonly friend?: string;
+  /** Hexes with heavy woods. */
+  readonly woods?: readonly IHexCoordinate[];
+}
+
+function gridWithWoods(woods: readonly IHexCoordinate[]): IHexGrid {
+  const grid = createMinimalGrid(20);
+  const hexes = new Map(grid.hexes);
+  for (const coord of woods) {
+    const key = `${coord.q},${coord.r}`;
+    const hex = hexes.get(key);
+    if (!hex) throw new Error(`No hex ${key}`);
+    hexes.set(key, { ...hex, terrain: TerrainType.HeavyWoods });
+  }
+  return { ...grid, hexes };
 }
 
 /** A battle in its first weapon phase, the target `distance` hexes ahead. */
@@ -83,9 +110,11 @@ export function catalogBattle(
   distance: number,
   targetSource: string | CatalogUnitFile = TARGET,
   optionalRules: readonly string[] = [],
+  { friend, woods = [] }: ICatalogBattleSetting = {},
 ): ICatalogBattle {
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
+  const friends = friend ? [adapted(friend, GameSide.Player, 'friend')] : [];
   const queue: number[] = [];
   let drawn = 0;
   const d6 = (): number => {
@@ -96,10 +125,13 @@ export function catalogBattle(
     20,
     0,
     new SeededRandom(7),
-    createMinimalGrid(20),
-    [attacker],
+    gridWithWoods(woods),
+    [attacker, ...friends],
     [target],
-    [pilot(attacker.id, GameSide.Player), pilot(target.id, GameSide.Opponent)],
+    [
+      ...[attacker, ...friends].map(({ id }) => pilot(id, GameSide.Player)),
+      pilot(target.id, GameSide.Opponent),
+    ],
     {},
     d6,
     [...optionalRules],
@@ -151,9 +183,9 @@ export function catalogBattle(
     load: (dice) => {
       queue.push(...dice);
     },
-    fire(weaponIds, dice) {
+    fire(weaponIds, dice, modes) {
       const from = session.getSession().events.length;
-      session.applyAttack(attacker.id, target.id, [...weaponIds]);
+      session.applyAttack(attacker.id, target.id, [...weaponIds], modes);
       queue.push(...dice);
       drawn = 0;
       session.advancePhase();

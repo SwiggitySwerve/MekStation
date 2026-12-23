@@ -73,6 +73,9 @@ const SOURCE = {
   heatSinks: { unit: ATLAS },
   heatSinkType: { unit: ATLAS },
   hasTSM: { unit: `${MEKS}/3-succession-wars/standard/Raven RVN-3X` },
+  hasIndustrialStructure: {
+    unit: `${MEKS}/1-age-of-war/advanced/Peacekeeper PK-6 SecurityMech`,
+  },
   hasIndustrialTSM: {
     unit: `${MEKS}/4-clan-invasion/advanced/Carbine CON-8 ConstructionMech`,
   },

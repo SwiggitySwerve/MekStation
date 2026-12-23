@@ -9,7 +9,7 @@ import type { IAuthoredPart } from '../miniatureWorkshop/sculpture/surface';
 import type { IPartTilt } from '../tabletop/mechKitParts';
 import type { IMiniatureSurface } from './format';
 
-import { applyFrame, rotateDirection } from '../miniatureHierarchy/frames';
+import { applyFrameToAll } from '../miniatureHierarchy/frames';
 import { G, Sculpt, UNIT } from '../miniatureWorkshop/sculpture/sculpt';
 import { orient, type V3 } from '../tabletop/mechMeshGround';
 import { merge } from './surfaces';
@@ -98,39 +98,17 @@ export function transform(
   }));
 }
 
-/** Place surfaces into body coordinates via `applyFrame` / `rotateDirection`
- * from `miniatureHierarchy/frames.ts` (single owner). Never mutates inputs. */
+/** Place surfaces into body coordinates via `applyFrameToAll` from
+ * `miniatureHierarchy/frames.ts` (single owner). Never mutates inputs. */
 export function transformByFrame(
   input: readonly IMiniatureSurface[],
   frame: IFrame,
 ): IMiniatureSurface[] {
-  return input.map((s) => {
-    const positions = new Float32Array(s.positions.length);
-    const normals = new Float32Array(s.normals.length);
-    for (let i = 0; i < s.positions.length; i += 3) {
-      const p = applyFrame(frame, [
-        s.positions[i],
-        s.positions[i + 1],
-        s.positions[i + 2],
-      ]);
-      positions[i] = p[0];
-      positions[i + 1] = p[1];
-      positions[i + 2] = p[2];
-      const n = rotateDirection(frame, [
-        s.normals[i],
-        s.normals[i + 1],
-        s.normals[i + 2],
-      ]);
-      normals[i] = n[0];
-      normals[i + 1] = n[1];
-      normals[i + 2] = n[2];
-    }
-    return {
-      group: s.group,
-      material: s.material,
-      positions,
-      normals,
-      indices: new Uint32Array(s.indices),
-    };
-  });
+  return input.map((s) => ({
+    group: s.group,
+    material: s.material,
+    positions: applyFrameToAll(frame, s.positions, 'points'),
+    normals: applyFrameToAll(frame, s.normals, 'directions'),
+    indices: new Uint32Array(s.indices),
+  }));
 }

@@ -28,8 +28,9 @@ import {
 } from '@/components/gameplay/miniatureAssets/pack';
 import { encodePieceLibrary } from '@/components/gameplay/miniatureAssets/pieceLibrary';
 
+import { digest, hash } from '../digest';
 import { checkPack, writePack, type Save } from '../output';
-import { digest, hash, thumbnail } from '../preview';
+import { thumbnail } from '../preview';
 import {
   encodeLevel,
   joinSeatPieces,

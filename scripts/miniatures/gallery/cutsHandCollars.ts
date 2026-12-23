@@ -7,7 +7,6 @@ import { Box3, Vector3 } from 'three';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   HardpointFacing,
   SectionCutMode as Mode,
@@ -24,6 +23,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { matchesBarrel } from './barrels';
 import { registerDroppedForearm } from './cutsDroppedForearm';
 import { registerInsertWrist } from './forearmInserts';

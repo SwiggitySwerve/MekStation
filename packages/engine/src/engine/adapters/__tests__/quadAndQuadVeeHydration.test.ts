@@ -523,9 +523,10 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
       movementType: MovementType.Walk,
       capability: requiredMovementCapability(damagedTripodSession),
     });
+    // A lost leg leaves 1 MP.
     expect(damagedTripodCommit).toMatchObject({
       valid: false,
-      mpCost: 3,
+      reason: 'InsufficientMP',
     });
 
     // Non-Mek 1: Tracked Vehicle (AC/2 Carrier)

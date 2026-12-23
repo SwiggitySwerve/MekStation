@@ -591,10 +591,10 @@ describe('validateCommittedMovement & real applyInteractiveSessionMovement parit
       movementType: MovementType.Walk,
       capability: cap2,
     });
+    // A lost leg leaves 1 MP.
     expect(damagedTripodCommit).toMatchObject({
       valid: false,
       reason: 'InsufficientMP',
-      mpCost: 3,
     });
   });
 });

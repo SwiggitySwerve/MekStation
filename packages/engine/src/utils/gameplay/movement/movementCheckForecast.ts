@@ -7,6 +7,7 @@ import {
   calculatePSRModifiers,
   isGyroDestroyed,
 } from '@/utils/gameplay/pilotingSkillRolls';
+import { legsCannotHold } from '@/utils/gameplay/pilotingSkillRolls/legModifiers';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 
 import type { IPlannedMovementTerrainEffect } from './terrainPsrTriggers';
@@ -55,7 +56,7 @@ export function projectMovementCheckForecast(
 /**
  * The target number `resolvePendingPSRs` (gameSessionPSRResolution.ts) will
  * roll this PSR against: no number for an unconscious or destroyed unit, a
- * destroyed gyro or an automatic failure; otherwise the base (piloting or the
+ * destroyed gyro, too few legs or an automatic failure; otherwise the base (piloting or the
  * PSR's fixed number) plus `calculatePSRModifiers` with the unit inputs
  * `resolveBatchedPsr` also reads (`buildPsrUnitModifierInputs`).
  */
@@ -68,13 +69,15 @@ function forecastPsrTargetNumber(
   const componentDamage = state.componentDamage;
   if (componentDamage && isGyroDestroyed(componentDamage)) return undefined;
 
-  const modifiers = calculatePSRModifiers({
+  const input = {
     psr,
     componentDamage: componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: state.pilotWounds,
     ...buildPsrUnitModifierInputs(state, unit),
     pilotingSkill: unit.piloting,
-  });
+  };
+  if (legsCannotHold(input)) return undefined;
+  const modifiers = calculatePSRModifiers(input);
   const total = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
   return (psr.fixedTargetNumber ?? unit.piloting) + total;
 }

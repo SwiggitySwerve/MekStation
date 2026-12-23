@@ -19,6 +19,8 @@ export interface IPilotConsciousnessEdgeOptions {
   readonly edgePointsRemaining?: number;
   readonly turn?: number;
   readonly unitId?: string;
+  /** `false` for a pilot who is out already: no roll is made. */
+  readonly pilotConscious?: boolean;
 }
 
 export interface IPilotConsciousnessCheckResult {
@@ -77,8 +79,11 @@ export function resolvePilotConsciousnessCheck(
   pilotToughness = 0,
   edgeOptions: IPilotConsciousnessEdgeOptions = {},
 ): IPilotConsciousnessCheckResult {
+  // TWGameManager.java:19141: only an active crew member rolls.
   const consciousnessCheckRequired =
-    woundsInflicted > 0 && totalWounds < PILOT_DEATH_WOUND_THRESHOLD;
+    edgeOptions.pilotConscious !== false &&
+    woundsInflicted > 0 &&
+    totalWounds < PILOT_DEATH_WOUND_THRESHOLD;
   if (!consciousnessCheckRequired) {
     return { consciousnessCheckRequired };
   }
@@ -155,7 +160,6 @@ export function resolvePilotWakeUpCheck(
   pilotConscious: boolean,
   pilotAbilities: readonly string[] = [],
   roller?: D6Roller,
-  pilotToughness = 0,
 ): IPilotWakeUpCheckResult {
   const wakeUpCheckRequired =
     !pilotConscious &&
@@ -165,11 +169,8 @@ export function resolvePilotWakeUpCheck(
     return { wakeUpCheckRequired };
   }
 
-  const wakeUpTarget = getConsciousnessTarget(
-    totalWounds,
-    pilotAbilities,
-    pilotToughness,
-  );
+  // Toughness does not help here (TWGameManager.java:19186-19206).
+  const wakeUpTarget = getConsciousnessTarget(totalWounds, pilotAbilities, 0);
   const wakeUpRoll = roll2d6(roller);
 
   return {
@@ -209,6 +210,7 @@ export function applyPilotDamage(
       edgePointsRemaining: state.edgePointsRemaining,
       turn: state.turn,
       unitId: state.unitId,
+      pilotConscious: state.pilotConscious,
     },
   );
   let newPilotConscious = state.pilotConscious;

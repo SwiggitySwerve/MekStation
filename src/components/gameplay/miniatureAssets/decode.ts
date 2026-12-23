@@ -158,19 +158,22 @@ function buildPart(
 ): IAuthoredPart {
   if (sourcePositions.length !== sourceNormals.length || source.length % 3)
     throw Error('Incomplete miniature triangles');
+  // Looked up once: Jest's test environments make each global read dear.
+  const { abs, max, min } = Math,
+    { isFinite } = Number;
   const lo: V3 = [Infinity, Infinity, Infinity],
     hi: V3 = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < sourcePositions.length; i += 3) {
     for (let j = 0; j < 3; j++) {
       const v = sourcePositions[i + j];
-      if (!Number.isFinite(v) || Math.abs(v) > 100)
+      if (!isFinite(v) || abs(v) > 100)
         throw Error('Vertex outside the miniature coordinate system');
-      lo[j] = Math.min(lo[j], v);
-      hi[j] = Math.max(hi[j], v);
+      lo[j] = min(lo[j], v);
+      hi[j] = max(hi[j], v);
     }
     if (
       !(
-        Math.abs(
+        abs(
           sourceNormals[i] ** 2 +
             sourceNormals[i + 1] ** 2 +
             sourceNormals[i + 2] ** 2 -
@@ -184,19 +187,17 @@ function buildPart(
     size: V3 = [0, 0, 0];
   for (let j = 0; j < 3; j++) {
     center[j] = (hi[j] + lo[j]) / 2;
-    size[j] = Math.max(1e-5, hi[j] - lo[j]);
+    size[j] = max(1e-5, hi[j] - lo[j]);
   }
   const positions = new Float32Array(sourcePositions.length);
-  for (let k = 0; k < positions.length; k++)
-    positions[k] = (sourcePositions[k] - center[k % 3]) / size[k % 3];
+  for (let k = 0; k < positions.length; k += 3)
+    for (let j = 0; j < 3; j++)
+      positions[k + j] = (sourcePositions[k + j] - center[j]) / size[j];
   const normals = new Float32Array(sourceNormals);
   const indices = new Uint32Array(source.length);
   // Ground placement reflects Y, so reverse once here for both paint and Orbit.
   for (let i = 0; i < source.length; i += 3) {
-    if (
-      Math.max(source[i], source[i + 1], source[i + 2]) >=
-      positions.length / 3
-    )
+    if (max(source[i], source[i + 1], source[i + 2]) >= positions.length / 3)
       throw Error('Miniature index out of bounds');
     indices[i] = source[i];
     indices[i + 1] = source[i + 2];

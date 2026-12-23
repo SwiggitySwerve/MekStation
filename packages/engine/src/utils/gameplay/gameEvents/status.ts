@@ -29,6 +29,7 @@ export type {
 } from './statusHeat';
 export {
   createPilotHitEvent,
+  createPilotWakeUpRolledEvent,
   createUnitDestroyedEvent,
 } from './statusLifecycle';
 export type {

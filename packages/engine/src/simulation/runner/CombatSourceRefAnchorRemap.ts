@@ -157,7 +157,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'packages/engine/src/simulation/runner/phases/weaponAttack.ts#L880-L940':
     'packages/engine/src/simulation/runner/phases/weaponAttackToHit.ts#L25-L103',
   'packages/engine/src/simulation/runner/phases/weaponAttack.ts#L969-L1004':
-    'packages/engine/src/simulation/runner/phases/weaponAttackModifierPayload.ts#L75-L99',
+    'packages/engine/src/simulation/runner/phases/weaponAttackModifierPayload.ts#L69-L94',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L1136-L1141':
     'packages/engine/src/simulation/runner/UnitHydrationAmmo.ts#L61-L69',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L1160-L1184':

@@ -241,6 +241,7 @@ describe('Piloting Skill Rolls', () => {
       );
 
       expect(quadMods).toEqual([
+        { name: 'Quad bonus', source: 'quad', value: -2 },
         {
           name: 'Animal Mimicry',
           source: 'spa',

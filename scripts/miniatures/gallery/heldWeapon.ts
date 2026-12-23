@@ -9,7 +9,6 @@ import type {
   ISectionCutBounds,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionCutMode as Mode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
@@ -17,6 +16,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IFragmentRepair } from './repairFragments';
 import type { IFragment } from './verifyFragments';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { armNeighbors, supportedShoulder } from './armLinks';
 import { angledPlane } from './cutsReach';
 import { selectsExactly } from './cutsShell';

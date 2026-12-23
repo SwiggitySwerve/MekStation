@@ -4538,7 +4538,7 @@ it('keeps attacker sensor hits and pilot wounds aligned between preview and comm
     pilotWounds: 1,
     componentDamage: {
       ...buildDefaultComponentDamageState(),
-      sensorHits: 2,
+      sensorHits: 1,
     },
   });
   const grid = makeClearGrid(3);
@@ -4565,7 +4565,7 @@ it('keeps attacker sensor hits and pilot wounds aligned between preview and comm
   }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 
   expect(projection).toBeDefined();
-  // Base 4 (gunnery) + 1 (pilot wound) + 2 (two sensor hits) = 7.
+  // Base 4 (gunnery) + 1 (pilot wound) + 2 (one sensor hit) = 7.
   expect(projection).toMatchObject({
     attackable: true,
     toHitNumber: 7,
@@ -4615,9 +4615,10 @@ it('keeps attacker arm actuator damage aligned between preview and committed att
   let session = setupSessionAtWeaponAttack();
   session = withUnitState(session, 'a1', {
     ...session.currentState.units.a1,
+    weaponLocationById: { 'medium-laser': 'right_arm' },
     componentDamage: {
       ...buildDefaultComponentDamageState(),
-      actuators: { [ActuatorType.SHOULDER]: true },
+      actuatorsByLocation: { right_arm: { [ActuatorType.SHOULDER]: true } },
     },
   });
   const grid = makeClearGrid(3);

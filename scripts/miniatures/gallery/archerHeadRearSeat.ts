@@ -10,7 +10,6 @@ import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons'
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
@@ -19,6 +18,7 @@ import type { ISeatFit, Loadout } from './refine';
 import type { ISupportVerifier } from './refineSupport';
 import type { ISeatSample } from './seatProjection';
 
+import { seatHardware } from '../meshMemory';
 import { mentions, movableSeats, noNewIssues, trySeat } from './refine';
 import { galleryFacings, seatContact } from './seats';
 

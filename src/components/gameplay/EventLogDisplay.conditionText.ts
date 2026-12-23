@@ -38,6 +38,7 @@ import {
   type IRetreatTriggeredPayload,
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
+  type IPilotWakeUpRolledPayload,
   type IStartupAttemptPayload,
   type IStealthBonusPayload,
   type ISwarmAttachedPayload,
@@ -186,6 +187,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Shutdown check',
     (p) =>
       `${p.shutdownOccurred ? 'Shut down' : 'Avoided shutdown'} at heat ${p.heatLevel}${p.automatic ? '' : rollComparison(p.roll, p.targetNumber)}`,
+  ),
+  [GameEventType.PilotWakeUpRolled]: condition<IPilotWakeUpRolledPayload>(
+    'Pilot recovery',
+    (p) =>
+      `${p.awake ? 'Pilot came to' : 'Pilot still unconscious'}${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.StartupAttempt]: condition<IStartupAttemptPayload>(
     'Restart attempt',

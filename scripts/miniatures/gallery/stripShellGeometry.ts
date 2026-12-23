@@ -77,12 +77,22 @@ export function fragmentTree(
   return meshTree([{ positions, indices }]);
 }
 
+const shellTrees = new WeakMap<
+  IStripMesh,
+  Map<number, ReturnType<typeof meshTree>>
+>();
+
 export function shellTree(
   mesh: IStripMesh,
   id: number,
-  triangles: readonly number[] = mesh.shells[id].triangles,
+  triangles?: readonly number[],
 ): ReturnType<typeof meshTree> {
-  return fragmentTree(mesh, [{ triangles }]);
+  if (triangles) return fragmentTree(mesh, [{ triangles }]);
+  let trees = shellTrees.get(mesh);
+  if (!trees) shellTrees.set(mesh, (trees = new Map()));
+  let tree = trees.get(id);
+  if (!tree) trees.set(id, (tree = fragmentTree(mesh, [mesh.shells[id]])));
+  return tree;
 }
 
 /** Verify every required physical contact and rule out connections to

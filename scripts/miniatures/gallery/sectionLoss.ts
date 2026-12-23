@@ -6,11 +6,12 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   resolveOmittedSections,
   type SectionId,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+
+import { segmentBodySurfaces } from '../meshMemory';
 
 export interface ISectionLoss {
   /** The lost sections and everything that leaves with them. */

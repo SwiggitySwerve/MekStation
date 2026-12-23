@@ -17,7 +17,7 @@ import {
 import { boundedContours, type IContourSpan } from './boundedContours';
 import { SAME_LINE, uncappedLength } from './capCoverage';
 import { appendCapTriangles } from './capSurface';
-import { pointKey, unitNormal } from './clipEdgeSplits';
+import { forgetPoints, pointKey, unitNormal } from './clipEdgeSplits';
 import { determinant } from './frames';
 import {
   capLoops2D,
@@ -27,8 +27,29 @@ import {
   traceLoops,
   type IPlaneFrame,
 } from './planarClip';
+import { edgeKey, PointWeld } from './pointWeld';
 
 export { pointKey };
+
+// Looked up once: Jest's test environments make each global read dear.
+const abs = Math.abs,
+  max = Math.max,
+  min = Math.min;
+
+// Output buffers, reused by every surface of one body and copied out at
+// their used length. `clipPlane` is never re-entered while they are in use.
+let posOut = new Float32Array(0);
+let normOut = new Float32Array(0);
+let idxOut = new Uint32Array(0);
+
+/** Let go of what cuts keep for each other. A game cuts a body now and then,
+ * so nothing of it should stay in memory between two bodies. */
+export function releaseCutMemory(): void {
+  posOut = new Float32Array(0);
+  normOut = new Float32Array(0);
+  idxOut = new Uint32Array(0);
+  forgetPoints();
+}
 
 export const inBounds = (
   x: number,
@@ -58,7 +79,8 @@ export const signedDist = (
 export function planeTolerance(pieces: readonly IMiniatureSurface[]): number {
   let largest = 1;
   for (const { positions } of pieces)
-    for (const x of positions) largest = Math.max(largest, Math.abs(x));
+    for (let i = 0; i < positions.length; i++)
+      largest = max(largest, abs(positions[i]));
   return 1e-5 * largest;
 }
 
@@ -96,6 +118,17 @@ function ownsWall(
   return determinant([edge(b), edge(c), normal]) > 0;
 }
 
+/** Whether every vertex is drawn, in the order of its number, as in the
+ * surfaces that `clipPlane` writes. */
+function isTidy({ positions, indices }: IMiniatureSurface): boolean {
+  let next = 0;
+  for (let i = 0; i < indices.length; i++) {
+    if (indices[i] > next) return false;
+    if (indices[i] === next) next++;
+  }
+  return 3 * next === positions.length;
+}
+
 export function applyClipAndCapCut(
   surfaces: readonly IMiniatureSurface[],
   cut: ISectionCut,
@@ -123,22 +156,17 @@ function clipPlane(
   const frame = planeFrame(cut.plane.point, cut.plane.normal);
   const tol = planeTolerance(surfaces.filter((s) => s.group === cut.group));
 
-  const planePtId = new Map<string, number>();
+  const planePtId = new PointWeld(256);
   const planePts: FrameVec3[] = [];
   const spans: (IContourSpan | undefined)[] = [];
   const regPt = (p: FrameVec3) => {
-    const k = pointKey(p[0], p[1], p[2]);
-    let id = planePtId.get(k);
-    if (id === undefined) {
-      id = planePts.length;
-      planePtId.set(k, id);
-      planePts.push(p);
-    }
+    const id = planePtId.add(p[0], p[1], p[2]);
+    if (id === planePts.length) planePts.push(p);
     return id;
   };
 
   const boundary: (readonly [number, number])[] = [];
-  const removedOnPlane = new Set<string>();
+  const removedOnPlane = new Set<number>();
   const removedEdges: (readonly [number, number])[] = [];
   const keptOnPlane: (readonly [number, number])[] = [];
   // Other edges that stay in the plane: of faces that lie in it, and of faces
@@ -163,16 +191,36 @@ function clipPlane(
         s.positions[3 * v + 2],
         frame,
       );
-      dist[v] = Math.abs(d) <= tol ? 0 : d;
+      dist[v] = abs(d) <= tol ? 0 : d;
     }
     if (split?.skipCaps && s.indices.every((v) => dist[v] < 0)) {
       out.push(s);
       continue;
     }
 
-    const pos: number[] = [];
-    const norm: number[] = [];
-    const idx: number[] = [];
+    if (isTidy(s) && dist.every((d) => d < 0)) {
+      // Nothing is cut or even touched, and a copy would hold the same bits.
+      out.push(s);
+      continue;
+    }
+
+    const positions = s.positions,
+      normals = s.normals,
+      indices = s.indices;
+    const triangles = indices.length;
+    // A cut triangle adds two points at most and draws two triangles.
+    const room = 3 * (vCount + (2 * triangles) / 3 + 3);
+    if (posOut.length < room) {
+      posOut = new Float32Array(2 * room);
+      normOut = new Float32Array(2 * room);
+    }
+    if (idxOut.length < 2 * triangles + 6)
+      idxOut = new Uint32Array(4 * triangles + 6);
+    const pos = posOut,
+      norm = normOut,
+      idx = idxOut;
+    let points = 0,
+      drawn = 0;
     const remap = new Int32Array(vCount).fill(-1);
     const readP = (v: number): FrameVec3 => [
       s.positions[3 * v],
@@ -187,44 +235,65 @@ function clipPlane(
     const copyOrig = (v: number) => {
       let nv = remap[v];
       if (nv < 0) {
-        nv = pos.length / 3;
+        nv = points++;
         remap[v] = nv;
-        pos.push(...readP(v));
-        norm.push(...readN(v));
+        const from = 3 * v,
+          to = 3 * nv;
+        pos[to] = positions[from];
+        pos[to + 1] = positions[from + 1];
+        pos[to + 2] = positions[from + 2];
+        norm[to] = normals[from];
+        norm[to + 1] = normals[from + 1];
+        norm[to + 2] = normals[from + 2];
       }
       return nv;
     };
 
-    const edgesInPlane = (verts: readonly number[]) =>
-      [0, 1, 2].flatMap((e): (readonly [number, number])[] => {
-        const [a, b] = [verts[e], verts[(e + 1) % 3]];
-        if (dist[a] !== 0 || dist[b] !== 0) return [];
-        const [pa, pb] = [regPt(readP(a)), regPt(readP(b))];
-        return pa === pb ? [] : [[pa, pb]];
-      });
+    const edgesInPlane = (a: number, b: number, c: number) => {
+      const verts = [a, b, c];
+      const edges: (readonly [number, number])[] = [];
+      for (let e = 0; e < 3; e++) {
+        const from = verts[e],
+          to = verts[(e + 1) % 3];
+        if (dist[from] !== 0 || dist[to] !== 0) continue;
+        const pa = regPt(readP(from));
+        const pb = regPt(readP(to));
+        if (pa !== pb) edges.push([pa, pb]);
+      }
+      return edges;
+    };
 
-    for (let i = 0; i < s.indices.length; i += 3) {
-      const verts = [s.indices[i], s.indices[i + 1], s.indices[i + 2]];
-      if (
-        cut.bounds &&
-        !verts.some((v) =>
-          inBounds(
-            s.positions[3 * v],
-            s.positions[3 * v + 1],
-            s.positions[3 * v + 2],
-            cut.bounds!,
-            tol,
-          ),
-        )
-      ) {
-        idx.push(copyOrig(verts[0]), copyOrig(verts[1]), copyOrig(verts[2]));
-        if (measured) alsoOnPlane.push(...edgesInPlane(verts));
+    const bounds = cut.bounds;
+    const within = (v: number) =>
+      inBounds(
+        positions[3 * v],
+        positions[3 * v + 1],
+        positions[3 * v + 2],
+        bounds!,
+        tol,
+      );
+    const keep = (a: number, b: number, c: number) => {
+      idx[drawn] = copyOrig(a);
+      idx[drawn + 1] = copyOrig(b);
+      idx[drawn + 2] = copyOrig(c);
+      drawn += 3;
+    };
+
+    for (let i = 0; i < triangles; i += 3) {
+      const i0 = indices[i],
+        i1 = indices[i + 1],
+        i2 = indices[i + 2];
+      if (bounds && !within(i0) && !within(i1) && !within(i2)) {
+        keep(i0, i1, i2);
+        if (measured) alsoOnPlane.push(...edgesInPlane(i0, i1, i2));
         continue;
       }
 
-      const ds = [dist[verts[0]], dist[verts[1]], dist[verts[2]]];
-      const hi = Math.max(ds[0], ds[1], ds[2]);
-      const lo = Math.min(ds[0], ds[1], ds[2]);
+      const d0 = dist[i0],
+        d1 = dist[i1],
+        d2 = dist[i2];
+      const hi = max(d0, d1, d2);
+      const lo = min(d0, d1, d2);
 
       // Both sides need the rim of an earlier coplanar wall so that a
       // subsequent section cut can continue the contour along it.
@@ -233,27 +302,26 @@ function clipPlane(
         (!split ||
           split.keepsFlat ||
           lo < 0 ||
-          ownsWall(
-            readP(verts[0]),
-            readP(verts[1]),
-            readP(verts[2]),
-            frame.normal,
-          ))
+          ownsWall(readP(i0), readP(i1), readP(i2), frame.normal))
       ) {
-        idx.push(copyOrig(verts[0]), copyOrig(verts[1]), copyOrig(verts[2]));
-        if (lo === 0 && measured) alsoOnPlane.push(...edgesInPlane(verts));
+        keep(i0, i1, i2);
+        if (d0 !== 0 && d1 !== 0 && d2 !== 0) continue;
+        if (lo === 0 && measured) alsoOnPlane.push(...edgesInPlane(i0, i1, i2));
         else if (lo < 0 || split?.caps)
-          keptOnPlane.push(...edgesInPlane(verts));
+          keptOnPlane.push(...edgesInPlane(i0, i1, i2));
         continue;
       }
       if (lo >= 0) {
         removedTriangles++;
-        for (const edge of edgesInPlane(verts)) {
-          removedOnPlane.add(`${edge[0]}>${edge[1]}`);
+        if (d0 !== 0 && d1 !== 0 && d2 !== 0) continue;
+        for (const edge of edgesInPlane(i0, i1, i2)) {
+          removedOnPlane.add(edgeKey(edge[0], edge[1]));
           removedEdges.push(edge);
         }
         continue;
       }
+      const verts = [i0, i1, i2],
+        ds = [d0, d1, d2];
 
       const start = ds[0] < 0 ? 0 : ds[1] < 0 ? 1 : 2;
       const polyIdx: number[] = [];
@@ -290,9 +358,13 @@ function clipPlane(
             na[2] + t * (nb[2] - na[2]),
             na,
           );
-          const nv = pos.length / 3;
-          pos.push(...pCut);
-          norm.push(...nCut);
+          const nv = points++;
+          pos[3 * nv] = pCut[0];
+          pos[3 * nv + 1] = pCut[1];
+          pos[3 * nv + 2] = pCut[2];
+          norm[3 * nv] = nCut[0];
+          norm[3 * nv + 1] = nCut[1];
+          norm[3 * nv + 2] = nCut[2];
           const nodeId = regPt(pCut);
           if (split?.caps && !split.caps.has(s))
             spans[nodeId] =
@@ -306,20 +378,23 @@ function clipPlane(
         }
       }
       for (let j = 2; j < polyIdx.length; j++) {
-        idx.push(polyIdx[0], polyIdx[j - 1], polyIdx[j]);
+        idx[drawn] = polyIdx[0];
+        idx[drawn + 1] = polyIdx[j - 1];
+        idx[drawn + 2] = polyIdx[j];
+        drawn += 3;
       }
       if (enterNode >= 0 && exitNode >= 0 && enterNode !== exitNode) {
         boundary.push([enterNode, exitNode]);
       }
     }
 
-    if (idx.length > 0) {
+    if (drawn > 0) {
       out.push({
         group: s.group,
         material: s.material,
-        positions: new Float32Array(pos),
-        normals: new Float32Array(norm),
-        indices: new Uint32Array(idx),
+        positions: pos.slice(0, 3 * points),
+        normals: norm.slice(0, 3 * points),
+        indices: idx.slice(0, drawn),
       });
       if (split?.caps?.has(s)) split.caps.add(out[out.length - 1]);
     }
@@ -336,7 +411,7 @@ function clipPlane(
     ? liveEdges(kept, { preserveMultiplicity: true }).edges
     : keptOnPlane;
   for (const [pa, pb] of standing) {
-    if (removedOnPlane.has(`${pb}>${pa}`)) boundary.push([pb, pa]);
+    if (removedOnPlane.has(edgeKey(pb, pa))) boundary.push([pb, pa]);
   }
 
   let capTriangles = 0;

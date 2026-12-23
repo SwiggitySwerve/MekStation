@@ -20,9 +20,10 @@ import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatal
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
 import { prepareSculpture, readStl } from './convert';
+import { digest, hash } from './digest';
 import { encodeMiniature } from './encode';
 import { checkPack, writePack, type Save } from './output';
-import { digest, hash, thumbnail } from './preview';
+import { thumbnail } from './preview';
 import {
   readRecipes,
   checkRecipes,
