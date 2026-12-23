@@ -14,8 +14,8 @@ import {
 } from '@/utils/gameplay/criticalHitResolution';
 import { createPilotWakeUpRolledEvent } from '@/utils/gameplay/gameEvents';
 import {
-  applyRadicalHeatSinksChecked,
   rollRadicalHeatSinks,
+  withRadicalHeatSinksChecked,
 } from '@/utils/gameplay/gameState/radicalHeatSinks';
 import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
 import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
@@ -342,8 +342,5 @@ export function applyHeatRadicalSinks(options: {
       unit.id,
     ),
   );
-  return applyRadicalHeatSinksChecked(
-    { units: { [unit.id]: unit } } as unknown as IGameState,
-    payload,
-  ).units[unit.id];
+  return withRadicalHeatSinksChecked(unit, payload);
 }

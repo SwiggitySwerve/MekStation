@@ -1,4 +1,3 @@
-import { applyDumpingAmmoExplosions } from '@/simulation/runner/phases/weaponAttackAmmoExplosions';
 /**
  * A player dumps an ammunition bin of an Atlas AS7-D. MegaMek 48fcb2f64a1b
  * TWGameManager.java:25320-25345 (ordered in one turn, dumped through the
@@ -6,6 +5,7 @@ import { applyDumpingAmmoExplosions } from '@/simulation/runner/phases/weaponAtt
  * MoveStep.java:3915 (no running or jumping), TWDamageManager.java:950 (a
  * rear torso hit explodes the ammunition).
  */
+import { applyDumpingAmmoExplosions } from '@/simulation/runner/phases/weaponAttackAmmoExplosions';
 import {
   Facing,
   GameEventType,
@@ -13,9 +13,14 @@ import {
   MovementType,
   type IAmmoExplosionPayload,
   type IGameEvent,
+  PSRTrigger,
 } from '@/types/gameplay';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
+import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents';
+import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
+import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSR';
 import { withAmmoDumpLimits } from '@/utils/gameplay/gameState/ammoDump';
+import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
@@ -155,6 +160,42 @@ describe('an Atlas AS7-D dumping ammunition', () => {
       expect.objectContaining({ binId, source: 'DumpingHit' }),
     ]);
   });
+
+  it.each([
+    ['its back', 4, 1],
+    ['its front', 1, 0],
+  ])(
+    'that falls on %s (direction %i) sets off %i bins',
+    (_side, direction, count) => {
+      const battle = catalogBattle(ATLAS, 3);
+      order(battle, 'target', ac20Bin(battle, 'target').binId);
+      battle.nextWeaponPhase();
+      const session = battle.session.getSession();
+      const owed = appendEvent(
+        session,
+        createPSRTriggeredEvent({
+          gameId: session.id,
+          sequence: session.events.length,
+          turn: session.currentState.turn,
+          phase: session.currentState.phase,
+          unitId: 'target',
+          reason: 'Damage',
+          additionalModifier: 0,
+          triggerSource: 'damage',
+          reasonCode: PSRTrigger.PhaseDamage20Plus,
+        }),
+      );
+      // The check fails, the side it lands on, then hits on location 7.
+      const dice = [1, 1, direction, 3, 4, 3, 4];
+      const after = resolvePendingPSRs(owed, () => {
+        const die = dice.shift() ?? 6;
+        return createDiceRoll(die, die);
+      });
+      expect(explosions(after.events.slice(owed.events.length))).toHaveLength(
+        count,
+      );
+    },
+  );
 
   it('refuses an order that names no bin, or one already dumping', () => {
     const battle = catalogBattle(ATLAS, 3);

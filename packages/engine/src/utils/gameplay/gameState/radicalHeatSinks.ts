@@ -93,13 +93,11 @@ export function rollRadicalHeatSinks(
   };
 }
 
-/** Record the turn's roll; a failure destroys one slot of the system. */
-export function applyRadicalHeatSinksChecked(
-  state: IGameState,
-  { unitId, uses, failed }: IRadicalHeatSinksCheckedPayload,
-): IGameState {
-  const unit = state.units[unitId];
-  if (!unit) return state;
+/** The unit after the turn's roll; a failure destroys one slot of the system. */
+export function withRadicalHeatSinksChecked(
+  unit: IUnitGameState,
+  { uses, failed }: IRadicalHeatSinksCheckedPayload,
+): IUnitGameState {
   let destroyed = false;
   const manifest =
     failed && unit.criticalSlotManifest
@@ -118,17 +116,26 @@ export function applyRadicalHeatSinksChecked(
         )
       : unit.criticalSlotManifest;
   return {
+    ...unit,
+    radicalHeatSinkUses: uses,
+    radicalHeatSinkUsed: true,
+    ...(failed
+      ? { radicalHeatSinksFailed: true, criticalSlotManifest: manifest }
+      : {}),
+  };
+}
+
+export function applyRadicalHeatSinksChecked(
+  state: IGameState,
+  payload: IRadicalHeatSinksCheckedPayload,
+): IGameState {
+  const unit = state.units[payload.unitId];
+  if (!unit) return state;
+  return {
     ...state,
     units: {
       ...state.units,
-      [unitId]: {
-        ...unit,
-        radicalHeatSinkUses: uses,
-        radicalHeatSinkUsed: true,
-        ...(failed
-          ? { radicalHeatSinksFailed: true, criticalSlotManifest: manifest }
-          : {}),
-      },
+      [payload.unitId]: withRadicalHeatSinksChecked(unit, payload),
     },
   };
 }

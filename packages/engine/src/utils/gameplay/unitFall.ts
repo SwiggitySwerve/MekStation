@@ -47,7 +47,10 @@ import {
   createPilotHitEvent,
   createUnitFellEvent,
 } from './gameEvents';
-import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
+import {
+  appendCritInducedAmmoExplosionEvents,
+  appendDumpingAmmoExplosions,
+} from './gameSessionAttackResolution.ammoExplosions';
 import {
   emitLocationDamageEvents,
   emitPilotAndDestructionEvents,
@@ -297,8 +300,17 @@ function appendFallCluster(
   cluster: IFallDamageCluster,
   fall: IFallResult,
 ): ICombatLog {
-  const { d6Roller, session, unitId } = step;
-  const { turn } = session.currentState;
+  const { d6Roller, unitId } = step;
+  const { phase, turn } = step.session.currentState;
+  // Before the group's own damage (TWDamageManager.java:950-960).
+  const session = appendDumpingAmmoExplosions({
+    session: step.session,
+    unitId,
+    locations: [cluster.location],
+    phase,
+    d6Roller,
+  });
+  if (session.currentState.units[unitId].destroyed) return session;
   const damageState = buildDamageStateFromUnit(
     session.currentState.units[unitId],
   );
