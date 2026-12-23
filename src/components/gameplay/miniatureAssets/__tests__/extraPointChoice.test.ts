@@ -230,6 +230,48 @@ describe('who overflows is chosen by fit', () => {
   });
 });
 
+describe('two equal launchers and a plain bay', () => {
+  const plain = (width: number, height: number) =>
+    seat('bay', 40, {
+      podFace: { width, height, front: 0.65 },
+      emptyCover: { width, height, depth: 0.8 },
+    });
+  const bay = plain(12, 8);
+  const spare = extra('bay-extra-1', 60);
+  const rack = (id: string) => mount(id, 'srm-4', 'SRM 4', 2);
+
+  it('puts both on the bay and leaves the extra point free', () => {
+    for (const order of orders([rack('a'), rack('b')]))
+      expect(assemble([bay, spare], order)).toEqual({
+        at: { a: 'bay', b: 'bay' },
+        leftOff: [],
+      });
+  });
+
+  it('gives a third one the extra point', () => {
+    const loadout = [rack('a'), rack('b'), rack('c')];
+    expect(assemble([bay, spare], loadout)).toEqual({
+      at: { a: 'bay', b: 'bay', c: 'bay-extra-1' },
+      leftOff: [],
+    });
+  });
+
+  it('pairs them though another gun stands between them', () => {
+    for (const order of orders([rack('a'), laser('gun'), rack('b')]))
+      expect(assemble([bay, spare], order)).toEqual({
+        at: { a: 'bay', b: 'bay', gun: 'bay-extra-1' },
+        leftOff: [],
+      });
+  });
+
+  it('takes the extra point where the bay has no room for both', () => {
+    expect(assemble([plain(3, 3), spare], [rack('a'), rack('b')])).toEqual({
+      at: { a: 'bay', b: 'bay-extra-1' },
+      leftOff: [],
+    });
+  });
+});
+
 describe('the room of an extra point', () => {
   // The room as the size table gives it: that of the studio model.
   const table = gunExtents('laser.s2', MountLevel.Studio, sizing);

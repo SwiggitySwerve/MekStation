@@ -24,6 +24,7 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { isArmLocation } from '@/types/construction/mechConfigHelpers';
 
+import type { IHangingGun } from '../hangingGuns';
 import type { IBarrelAxis } from './barrelAxis';
 import type { IHeldAssembly } from './heldAssembly';
 import type { IHeldTool } from './heldTool';
@@ -65,6 +66,7 @@ import { clearArmShards } from './cutsShard';
 import { registerGrilleWalls } from './cutsShoulderWalls';
 import { dervishHipArmour } from './dervishHipArmour';
 import { finalizeLimbCuts } from './finalizeLimbCuts';
+import { hangingBacks, hoveringLenses, unheeled, withHeels } from './gunBacks';
 import {
   measureStock,
   type IStockLoadouts,
@@ -123,6 +125,8 @@ interface IMeasureInput extends IStockLoadouts {
   readonly assassinPods?: readonly IAssassinPod[];
   readonly armOptic?: IArmOptic;
   readonly bank?: ICheekBank;
+  /** The seats which an earlier pass found hovering at a lens's length. */
+  readonly lensless?: readonly string[];
 }
 
 interface IMeasuredLevel {
@@ -153,6 +157,11 @@ interface IMeasuredLevel {
     };
   };
   readonly stockIssues: readonly string[][];
+  /** The stock guns whose back stands in the air, per loadout. They are no
+   * issues of the variant, and are listed by themselves. */
+  readonly stockBacks: readonly IHangingGun[][];
+  /** The seats whose gun hovers at the length of a lens. */
+  readonly hovering: readonly string[];
   readonly customPlacements: readonly ICustomWeaponPlacement[];
   readonly artistStock?: IArtistStock;
   readonly png: Buffer | undefined;
@@ -189,8 +198,9 @@ export async function measureLevel(
     secondTool?: IHeldTool;
     observedTool?: IHeldTool;
   },
-  reference?: readonly ISeatHardpoint[],
+  studio?: readonly ISeatHardpoint[],
 ): Promise<IMeasuredLevel> {
+  const reference = studio && unheeled(studio);
   const { body, asset, geometry, stockId, loadouts } = input;
   const { configuration, sections, rigid, rearLocations } = geometry;
   const sizing = { tonnage: body.tonnage, chassisId: asset.id };
@@ -575,7 +585,9 @@ export async function measureLevel(
   } = settleLengths(placed, rows, verifier, {
     placements: (table, loadout) =>
       assembleCustomMount({ ...source, table, loadout }).placements,
+    sizing,
     studio: reference,
+    lensless: input.lensless,
   });
   const {
     table: finalized,
@@ -613,16 +625,21 @@ export async function measureLevel(
   const points = readPointsFile(asset.id);
   if (points)
     checkPointsSurface(points, asset.id, { [level]: surfaceDigest(handed) });
-  const table = withCoverPlates(
+  const plated = withCoverPlates(
     points ? mergePoints(finalized, points, level) : finalized,
     handed,
   );
   // Added points and plates are hardware the checks above did not see, so the
   // stock variants are checked again. The probe and custom guns are not.
-  if (table !== finalized) {
-    const merged = createGalleryVerifier(handed, table, level, body.tonnage);
+  if (plated !== finalized) {
+    const merged = createGalleryVerifier(handed, plated, level, body.tonnage);
     loadouts.forEach((row, i) => (stockIssues[i] = merged.checkLoadout(row)));
   }
+  // The seats are final. A hanging stock gun gets a longer heel where armor
+  // is close behind it; a heel changes no issue and moves nothing.
+  const scenery = { body: handed, level, tonnage: body.tonnage };
+  const table = withHeels(plated, loadouts, [probe, custom], scenery);
+  const hovering = hoveringLenses(table, rows, scenery);
   const issues = hardpointTableErrors(table);
   for (const mount of probe) {
     const facing = mount.isRearMounted
@@ -647,6 +664,11 @@ export async function measureLevel(
     observedTool,
     stockIssues,
   });
+  const selected = body.variantIds.indexOf(stockId);
+  const artists = artistStock?.pieces.map((p) => p.instanceId) ?? [];
+  const stockBacks = hangingBacks(table, loadouts, scenery, (i) =>
+    i === selected ? artists : [],
+  );
   addRaisedArmGaps(
     fittingWarnings,
     loadouts,
@@ -729,6 +751,8 @@ export async function measureLevel(
       damage: { omittedSections, lost, surviving },
     },
     stockIssues,
+    stockBacks,
+    hovering,
     customPlacements: fitted.placements,
     artistStock,
     grip,

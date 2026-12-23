@@ -73,6 +73,18 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', JAM)).toBeNull();
   });
 
+  it('keeps the question open while the pointer crosses the map', async () => {
+    render(<Campaign battle={stealthBattle()} />);
+    await userEvent.click(
+      corner().getByRole('button', { name: 'Stealth Armor Off' }),
+    );
+    await userEvent.hover(screen.getByTestId('hex-1-0'));
+    await userEvent.hover(screen.getByTestId('hex-1-1'));
+    expect(
+      corner().getByRole('group', { name: 'Stealth Armor Off?' }),
+    ).toBeVisible();
+  });
+
   it('proposes switching stealth armor off, and then offers it on', async () => {
     const battle = stealthBattle();
     const view = render(<Campaign battle={battle} />);

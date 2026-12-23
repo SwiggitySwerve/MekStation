@@ -24,8 +24,11 @@ import {
 
 /** Width each compact side rail reserves at the top of the map. */
 export const COMPACT_RAIL_WIDTH = 52;
-/** Height of the centred round/phase band at the top of the map. */
-export const COMPACT_PHASE_BAND_HEIGHT = 44;
+/**
+ * Height of the centred round/phase band at the top of the map: round, phase
+ * and a battle goal that wraps to two lines.
+ */
+export const COMPACT_PHASE_BAND_HEIGHT = 68;
 /**
  * Default width assumed for the centred round/phase band. Hosts that know
  * their band's measured width pass it instead.

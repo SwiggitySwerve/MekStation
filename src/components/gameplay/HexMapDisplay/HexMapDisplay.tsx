@@ -133,6 +133,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
       svgRef={interaction.svgRef}
       viewportWidth={interaction.viewportSize?.width}
       inMovementLegend={Boolean(mpLegend)}
+      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
     />
   );
 

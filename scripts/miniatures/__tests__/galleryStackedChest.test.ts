@@ -59,7 +59,7 @@ itWithModels(
         refined,
         C.BIPED,
       )!;
-      const { record, stockIssues } = await measureLevel(
+      const { record, stockIssues, stockBacks } = await measureLevel(
         { asset, geometry, body, stockId, loadouts, views: false },
         level,
         detail,
@@ -70,6 +70,7 @@ itWithModels(
       await expectListedBuild(asset.id, TONNAGE, body.variantIds, {
         record,
         stockIssues,
+        stockBacks,
       });
       // The current stock build itself has a place for every gun.
       expect(stockIssues[body.variantIds.indexOf(stockId)]).toEqual([]);

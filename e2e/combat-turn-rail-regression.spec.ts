@@ -597,6 +597,12 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expect(layer).toHaveAttribute('data-projection-mode', 'tabletop');
     await closeBattlePanel(page);
     await expectNarrowRailAndOverview(page);
+    // Ordinary phones keep a wider edge, which moves the phase pill down.
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ ...ADVERSARIAL_MOBILE_VIEWPORT, width });
+      await expect(page.getByTestId('minimap-svg')).toBeVisible();
+    }
+    await page.setViewportSize(ADVERSARIAL_MOBILE_VIEWPORT);
     await expectMobileCommandFraming(page);
   });
 

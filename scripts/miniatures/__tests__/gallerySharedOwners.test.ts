@@ -8,6 +8,7 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
+import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
   groupBounds,
   merge,
@@ -465,6 +466,74 @@ describe('own-print assembly', () => {
       resolveOmittedSections([S.LEFT_TORSO], C.BIPED),
     );
     expect(given.omittedSections).toContain(S.LEFT_HAND);
+  });
+
+  it('draws a printed gun without a barrel as long as its twin', () => {
+    const at = (id: string, x: number) => ({
+      ...seat,
+      id,
+      anchor: {
+        ...seat.anchor,
+        seatId: id,
+        rest: { ...seat.anchor.rest, origin: [x, 5, 5] as const },
+      },
+    });
+    const taker = at('gun', 0);
+    const giver = {
+      ...at('other', 10),
+      barrelFit: { width: 1, height: 1, front: 9 },
+    };
+    const seats = [taker, giver];
+    const selected = seats.map((s, i) => ({
+      key: s.id,
+      style: 'laser.s2' as const,
+      seat: s,
+      surfaces: [box(G.Upper, [10 * i - 1, 5, 4], [10 * i + 1, 9, 6])],
+    }));
+    const mounted = selected.map((p) => ({
+      ...placement,
+      instanceId: p.key,
+      hardpointId: p.seat.id,
+    }));
+    // The assembler takes every gun from the given hardware.
+    jest.mocked(assembleCustomMount).mockImplementation((input, hardware) => {
+      const guns = input.loadout.length ? selected : [];
+      return {
+        parts: [],
+        surfaces: merge([
+          ...input.bodySurfaces,
+          ...guns.flatMap(
+            (p) =>
+              hardware!(p.seat, [p.style], MountLevel.Board, { tonnage })
+                .weapons[0],
+          ),
+        ]),
+        placements: guns.length ? mounted : [],
+        emptyCovers: [],
+        leftOff: [],
+      };
+    });
+    const level = assembleOwnPrint(
+      { name: 'Family', scope: 'here' },
+      {
+        original: body,
+        body,
+        table: { ...table, hardpoints: seats },
+        level: MountLevel.Board,
+        selected,
+        loadout: seats.map((s) => ({
+          instanceId: s.id,
+          equipmentId: 'ml',
+          name: 'Medium Laser',
+        })),
+        tonnage,
+      },
+    );
+    const sizing = { tonnage, chassisId: table.chassisId };
+    const { twinReach } = placedSizing(seats, mounted, sizing)(taker);
+    // The seat faces along y from y = 5.
+    const { hi } = groupBounds(level.pieces[0].surfaces, G.Upper);
+    expect(hi[1] - 5).toBeCloseTo(twinReach!, 2);
   });
 
   it('rejects an invalid seat table', () => {
