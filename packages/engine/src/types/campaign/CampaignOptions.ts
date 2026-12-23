@@ -88,9 +88,11 @@ export interface ICampaignOptions {
   readonly techLevel: number;
 
   readonly useAcquisitionSystem?: boolean;
-  readonly usePlanetaryModifiers?: boolean;
+  readonly planetAffectsParts?: boolean;
   readonly acquisitionTransitUnit?: 'day' | 'week' | 'month';
   readonly clanPartsPenalty?: boolean;
+  readonly restockParts?: boolean;
+  readonly restockLevelPercent?: number;
 
   readonly limitByYear: boolean;
   readonly allowClanEquipment: boolean;

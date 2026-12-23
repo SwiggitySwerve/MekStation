@@ -94,6 +94,17 @@ const SECTIONS: readonly {
           { value: 'month', label: 'Months' },
         ],
       },
+      {
+        key: 'planetAffectsParts',
+        appliesWhen: (o) => o.useAcquisitionSystem === true,
+      },
+      {
+        key: 'clanPartsPenalty',
+        appliesWhen: (o) =>
+          o.useAcquisitionSystem === true && o.planetAffectsParts === true,
+      },
+      { key: 'restockParts' },
+      { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
     ],
   },
   {

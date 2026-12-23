@@ -93,6 +93,7 @@ describe('presetService', () => {
       // Full preset overrides
       expect(options.useTaxes).toBe(true);
       expect(options.useAcquisitionSystem).toBe(true);
+      expect(options.defaultLoanRate).toBe(10);
     });
 
     it('should return defaults plus hiring for CUSTOM preset with MERCENARY type', () => {
