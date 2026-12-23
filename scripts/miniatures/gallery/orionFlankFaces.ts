@@ -9,8 +9,11 @@
  * The face does not shut every view: it sits 0.3 inside the frame, so a strip
  * up to 3 pixels wide stays open beside it near the front view. A gap up to 7
  * pixels wide also stays open in steep views from behind, at headings of about
- * 340 to 350 and 10 to 20. On the board, under one pixel of the right face's
- * lower front corner shows through the collar.
+ * 340 to 350 and 10 to 20. That one is the collar's outer corner, which has no
+ * back wall, so from straight behind its tip looks detached. A damage cut
+ * cannot close either: the rear block and the collar are open shells, and a cut
+ * through an open shell gets no cap. On the board, under one pixel of the right
+ * face's lower front corner shows through the collar.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';

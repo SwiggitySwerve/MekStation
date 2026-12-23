@@ -199,3 +199,80 @@ itWithModels(
   },
   600000,
 );
+
+/** The round shoulder rim each arm ball sits in, read off the sculpt: the way
+ * it faces, in degrees below level, and how far out it lies along that way. */
+const RIMS = [
+  { arm: L.LEFT_ARM, side: -1, angle: 39.31, offset: -16.49 },
+  { arm: L.RIGHT_ARM, side: 1, angle: 29.34, offset: -9.26 },
+] as const;
+
+itWithModels(
+  'leaves a flat shoulder rim, not a ring of teeth, where an arm was',
+  async () => {
+    const { studio, board } = await bodies();
+    const seen = [studio, board].flatMap(({ surfaces, record }) =>
+      RIMS.map(({ arm, side, angle, offset }) => {
+        const a = (angle * Math.PI) / 180;
+        const omitted = omittedSectionsForLocations([arm], C.BIPED);
+        const left = segmentBodySurfaces(
+          surfaces,
+          omitted,
+          record.table.sectionCuts!,
+        ).surfaces;
+        // How far the shoulder still stands out past its rim.
+        let past = -Infinity;
+        for (const { group, positions: p, indices } of left)
+          if (group === G.Upper)
+            for (const i of Array.from(indices)) {
+              const x = side * p[3 * i],
+                z = p[3 * i + 2];
+              if (x > 10.5 && z > 36.5)
+                past = Math.max(
+                  past,
+                  x * Math.cos(a) - z * Math.sin(a) - offset,
+                );
+            }
+        return { arm, past, flat: past > -0.2 && past < 0.12 };
+      }),
+    );
+    expect(seen.filter((s) => !s.flat)).toEqual([]);
+    expect(studio.record.sectionIssues).toEqual([]);
+    expect(board.record.sectionIssues).toEqual([]);
+  },
+  600000,
+);
+
+itWithModels(
+  'trims the shoulder rim with its own arm only',
+  async () => {
+    const { studio, board } = await bodies();
+    for (const { surfaces, record } of [studio, board]) {
+      const cuts = record.table.sectionCuts!;
+      const trims = cuts.filter(
+        (c) =>
+          c.mode === Mode.CLIP_AND_CAP &&
+          [S.LEFT_UPPER_ARM, S.RIGHT_UPPER_ARM].includes(c.section),
+      );
+      expect(trims.map((c) => c.section)).toEqual([
+        S.LEFT_UPPER_ARM,
+        S.RIGHT_UPPER_ARM,
+      ]);
+      const rest = cuts.filter((c) => !trims.includes(c));
+      // With its side torso the whole shoulder is gone, so nothing is trimmed.
+      for (const location of [
+        L.HEAD,
+        L.LEFT_TORSO,
+        L.RIGHT_TORSO,
+        L.LEFT_LEG,
+        L.RIGHT_LEG,
+      ]) {
+        const omitted = omittedSectionsForLocations([location], C.BIPED);
+        const after = (list: readonly ISectionCut[]) =>
+          surfaceDigest(segmentBodySurfaces(surfaces, omitted, list).surfaces);
+        expect(after(cuts)).toBe(after(rest));
+      }
+    }
+  },
+  600000,
+);
