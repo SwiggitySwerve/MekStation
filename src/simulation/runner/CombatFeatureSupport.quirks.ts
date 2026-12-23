@@ -51,7 +51,7 @@ export const QUIRK_COMBAT_SUPPORT = {
   ),
   prototype: integrated(
     'prototype',
-    'getPrototypeCriticalHitModifier adds +2 once to the existing BattleMech ranged critical determination in session and runner, additive with Low Profile; forced-single criticals retain their count. Other families and physical attacks remain open.',
+    'getPrototypeCriticalHitModifier adds +2 once to the existing BattleMech ranged critical determination, through-armor hits included, in session and runner, additive with Low Profile. Other families and physical attacks remain open.',
     MEGAMEK_PROTOTYPE_CRITICAL_SOURCE_REFS,
   ),
   anti_air: integrated(

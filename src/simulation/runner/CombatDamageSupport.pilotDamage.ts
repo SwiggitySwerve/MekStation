@@ -25,7 +25,7 @@ export const PILOT_DAMAGE_COMBAT_SUPPORT = {
   ),
   'consciousness-check': integrated(
     'consciousness-check',
-    'applyPilotDamage rolls consciousness checks at 3 + total wounds',
+    'applyPilotDamage rolls once per hit taken at 3, 5, 7, 10 and 11 by total hits',
     MEKSTATION_PILOT_DAMAGE_SOURCE_REFS,
   ),
   unconsciousness: integrated(

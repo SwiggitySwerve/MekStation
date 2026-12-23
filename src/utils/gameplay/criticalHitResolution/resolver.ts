@@ -112,6 +112,12 @@ export function checkTACTrigger(
   }
 }
 
+/**
+ * Resolve a through-armor critical: the hit rolls 2d6 on the critical table
+ * like any other, for none, one, two or three criticals (MegaMek
+ * TWDamageManager.java:272-285 and TWGameManager.java:23251-23420). On a 12 a
+ * limb or head is lost instead; `locationBlownOff` and `headDestroyed` say so.
+ */
 export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
   const input = createTacInput(args);
   if (isHardenedArmor(input.armorType)) {
@@ -132,7 +138,7 @@ export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
     input.manifest,
     input.componentDamage,
     input.diceRoller,
-    1,
+    undefined,
     input.armorType,
     input.edgeOptions,
   );
