@@ -1,3 +1,4 @@
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
 
 import type { IMapPreset, IBattleModifier } from './ScenarioEnvironment';
@@ -66,6 +67,8 @@ export interface IScenarioGeneratorConfig {
   readonly skillLevel?: OpForSkillLevel;
   /** Maximum modifiers to apply */
   readonly maxModifiers: number;
+  /** Conditions already chosen; no modifier may change them. */
+  readonly conditions?: Partial<IEnvironmentalConditions>;
   /** Allow negative modifiers? */
   readonly allowNegativeModifiers: boolean;
   /** Random seed for reproducibility */

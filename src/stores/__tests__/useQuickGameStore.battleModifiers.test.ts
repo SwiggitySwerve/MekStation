@@ -201,4 +201,26 @@ describe('Quick Game battle modifiers reach the battle', () => {
     const session = finishSpectatorBattle(setInteractive.mock.calls[0][0]);
     expect(battleFacts(session)).toEqual(applied);
   });
+
+  it("under the player's own choice of light", async () => {
+    useQuickGameStore.getState().setScenarioConfig({
+      conditions: { light: 'pitch_black', gravity: 1.2 },
+    });
+    const setInteractive = jest
+      .spyOn(useGameplayStore.getState(), 'setInteractiveSession')
+      .mockImplementation(() => {});
+
+    await useQuickGameStore.getState().startInteractiveSkirmish();
+
+    const session = finishSpectatorBattle(setInteractive.mock.calls[0][0]);
+    expect(battleFacts(session)).toEqual({
+      ...applied,
+      conditions: expect.objectContaining({
+        light: 'pitch_black',
+        gravity: 1.2,
+        temperature: 'extreme_heat',
+      }),
+      light: 4,
+    });
+  });
 });

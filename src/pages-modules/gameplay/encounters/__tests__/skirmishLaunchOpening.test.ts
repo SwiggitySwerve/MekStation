@@ -17,6 +17,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { ISkirmishLaunchConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core';
 import {
@@ -147,10 +148,13 @@ async function attemptLaunch(options: {
   readonly minefields?: ISkirmishLaunchConfig['minefields'];
   readonly optionalRules?: readonly string[];
   readonly victoryConditions?: IEncounter['victoryConditions'];
+  readonly conditions?: IEncounter['mapConfig']['conditions'];
 }) {
   mockScaffolds.length = 0;
+  const base = makeEncounter(options.optionalRules ?? []);
   const encounter: IEncounter = {
-    ...makeEncounter(options.optionalRules ?? []),
+    ...base,
+    mapConfig: { ...base.mapConfig, conditions: options.conditions },
     ...(options.victoryConditions && {
       victoryConditions: options.victoryConditions,
     }),
@@ -181,6 +185,7 @@ async function launch(options: {
   readonly minefields?: ISkirmishLaunchConfig['minefields'];
   readonly optionalRules?: readonly string[];
   readonly victoryConditions?: IEncounter['victoryConditions'];
+  readonly conditions?: IEncounter['mapConfig']['conditions'];
 }): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
@@ -305,6 +310,17 @@ describe('skirmish launch opening', () => {
     expect(scaffold.config.victoryConditions).toEqual(
       live.config.victoryConditions,
     );
+  });
+
+  it('launches in the light, weather and gravity the encounter chose', async () => {
+    const conditions = battleConditions({
+      light: 'moonless',
+      blowingSand: true,
+      gravity: 0.8,
+    });
+    const { live } = await launch({ seedOverride: 5, conditions });
+    expect(live.config.environmentalConditions).toEqual(conditions);
+    expect(conditions.wind).toBe('moderate');
   });
 
   it('records the same producer version and defaults on both openings', async () => {

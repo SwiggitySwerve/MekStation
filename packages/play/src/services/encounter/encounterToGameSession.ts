@@ -98,6 +98,9 @@ export function buildGameConfigFromEncounter(
       victoryConditionToString,
     ),
     optionalRules: [...encounter.optionalRules],
+    ...(encounter.mapConfig.conditions && {
+      environmentalConditions: encounter.mapConfig.conditions,
+    }),
     encounterId: encounter.id,
     campaignId: linkage.campaignId ?? null,
     contractId: linkage.contractId ?? null,

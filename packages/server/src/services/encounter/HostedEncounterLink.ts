@@ -112,7 +112,11 @@ function hostedEncounterConfigError(
   encounter: IEncounter,
   match: Pick<
     IMatchConfig,
-    'mapRadius' | 'turnLimit' | 'optionalRules' | 'crippleThreshold'
+    | 'mapRadius'
+    | 'turnLimit'
+    | 'optionalRules'
+    | 'crippleThreshold'
+    | 'environmentalConditions'
   >,
 ): string | null {
   const local = coopMissionMatchConfig(encounter);
@@ -120,7 +124,9 @@ function hostedEncounterConfigError(
     local.turnLimit === match.turnLimit &&
     local.crippleThreshold === match.crippleThreshold &&
     toCanonicalJson(local.optionalRules) ===
-      toCanonicalJson(match.optionalRules ?? [])
+      toCanonicalJson(match.optionalRules ?? []) &&
+    toCanonicalJson(local.environmentalConditions ?? null) ===
+      toCanonicalJson(match.environmentalConditions ?? null)
     ? null
     : 'Encounter settings do not match the hosted mission';
 }
@@ -143,7 +149,11 @@ export function linkHostedEncounter(
     readonly active: boolean;
     readonly config: Pick<
       IMatchConfig,
-      'mapRadius' | 'turnLimit' | 'optionalRules' | 'crippleThreshold'
+      | 'mapRadius'
+      | 'turnLimit'
+      | 'optionalRules'
+      | 'crippleThreshold'
+      | 'environmentalConditions'
     >;
   },
 ): HostedEncounterLinkResult {

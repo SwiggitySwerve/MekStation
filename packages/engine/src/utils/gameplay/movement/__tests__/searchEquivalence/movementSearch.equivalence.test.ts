@@ -480,8 +480,8 @@ describe('P3/P4 movement search equivalence corpus', () => {
       expect(counts[test]).toMatchObject({
         projections: 107,
         rangeHexes: 16616,
-        cheaper: 637,
-        defaultCheaper: 529,
+        cheaper: 635,
+        defaultCheaper: 527,
         postureCheaper: 108,
         newlyReachable: 145,
         defaultNewlyReachable: 129,

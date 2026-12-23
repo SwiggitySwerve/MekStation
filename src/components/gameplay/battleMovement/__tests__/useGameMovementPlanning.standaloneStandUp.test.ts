@@ -264,7 +264,7 @@ describe('F2: useGameMovementPlanning standalone UnitStood preview & intent comp
   });
 
   it('reflects high-gravity Jump scaling in useGameMovementPlanning hover and envelope', () => {
-    const highGrav = createEnvironmentalConditions({ gravity: 2.0 });
+    const highGrav = createEnvironmentalConditions({ gravity: 1.5 });
     const jumperCap: IMovementCapability = {
       walkMP: 2,
       runMP: 3,
@@ -288,7 +288,7 @@ describe('F2: useGameMovementPlanning standalone UnitStood preview & intent comp
       }),
     );
 
-    // High gravity (2.0g) scales jumpMP 5 -> 3: N(3) reachable (3 MP), N(4) unreachable!
+    // High gravity (1.5g) scales jumpMP 5 -> 3: N(3) reachable (3 MP), N(4) unreachable!
     expect(result.current.resolveMovementHover(N3)).toMatchObject({
       hoverUnreachable: false,
       hoverMpCost: 3,

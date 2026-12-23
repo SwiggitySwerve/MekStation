@@ -17,10 +17,9 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'env_specialist',
-    missingSystem: 'weather_light',
     displayName: 'Environmental Specialist',
     description:
-      'Designate Fog, Light, Rain, Snow, or Wind; represented BattleMech combat applies source-backed weather/light ranged to-hit relief and Light physical to-hit relief.',
+      'Choose Fog, Light, Rain, Snow, or Wind: take 1 off what it adds to shots. Fog and Light also cost less MP, Light eases physical attacks, and Rain and Wind ease piloting rolls.',
     requiresDesignation: true,
     designationType: 'terrain',
     pipelines: ['to-hit'],

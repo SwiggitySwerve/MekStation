@@ -11,7 +11,7 @@ import type {
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
-import { withPilotingWeather } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -57,7 +57,7 @@ export function createRunnerOpening({
   // Play on the verified recorded values, as the GameCreated fold does.
   const state = {
     ...initialState,
-    units: withPilotingWeather(
+    units: withBattleConditions(
       initialState.units,
       opening.config.environmentalConditions,
     ),

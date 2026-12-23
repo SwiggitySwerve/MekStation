@@ -3,6 +3,8 @@
  * Type definitions for quick session mode - standalone games without campaign persistence.
  */
 
+import type { IEnvironmentalConditions } from '../gameplay/EnvironmentalConditions';
+
 import {
   GameStatus,
   GamePhase,
@@ -160,6 +162,11 @@ export interface IQuickGameScenarioConfig {
    * after it. A game saved without one draws its faction's whole list.
    */
   readonly era?: Era;
+  /**
+   * The light, weather, wind and gravity the player chose. What is absent is
+   * left to the scenario's battle modifiers.
+   */
+  readonly conditions?: Partial<IEnvironmentalConditions>;
   /** Biome preference */
   readonly biome?: string;
   /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in availabilityUtils for filtering logic. */

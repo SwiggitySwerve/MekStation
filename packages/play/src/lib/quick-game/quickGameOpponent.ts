@@ -1,3 +1,4 @@
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 /**
  * The enemy force of a Quick Game: what is asked of the generator, the force
  * built from its answer, and how the two compare.
@@ -8,6 +9,8 @@ import type {
   IQuickGameScenarioConfig,
 } from '@/types/quickgame';
 
+import { battleConditions } from '@/constants/scenario/battleConditions';
+import { getModifierConditions } from '@/constants/scenario/modifiers';
 import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
 import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates';
 import {
@@ -68,12 +71,30 @@ export function quickGameScenarioRequest(
     year: scenarioConfig.era && getEraDefinition(era)?.endYear,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
+    conditions: scenarioConfig.conditions,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,
     biome: (scenarioConfig.biome as BiomeType) || undefined,
     scenarioType: objectiveOf(scenarioConfig),
     skillLevel: SKILLS[scenarioConfig.aiTier ?? 'Regular'],
     seed,
   };
+}
+
+/**
+ * The conditions this game is fought in: what its modifiers set, under what
+ * the player chose. Undefined on an ordinary clear day.
+ */
+export function quickGameConditions({
+  scenario,
+  scenarioConfig,
+}: Pick<IQuickGameInstance, 'scenario' | 'scenarioConfig'>):
+  | IEnvironmentalConditions
+  | undefined {
+  const drawn = getModifierConditions(scenario?.modifiers ?? []);
+  const chosen = scenarioConfig.conditions ?? {};
+  return drawn || Object.keys(chosen).length > 0
+    ? battleConditions({ ...drawn, ...chosen })
+    : undefined;
 }
 
 /** The generated enemy force as Quick Game units, valued with their pilots. */

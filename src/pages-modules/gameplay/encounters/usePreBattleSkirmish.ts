@@ -183,7 +183,7 @@ async function createInteractiveSkirmishSession(
 ): Promise<InteractiveSession> {
   // One set of launch inputs: the scaffold and the real session must
   // record the same seed, terrain, flags and victory conditions.
-  const { turnLimit, victoryConditions } =
+  const { turnLimit, victoryConditions, environmentalConditions } =
     buildGameConfigFromEncounter(encounter);
   const launchConfig: ISkirmishLaunchConfig = {
     ...config,
@@ -220,6 +220,7 @@ async function createInteractiveSkirmishSession(
     victoryConditions: session.config.victoryConditions,
     optionalRules: session.config.optionalRules,
     minefields: launchConfig.minefields,
+    environmentalConditions,
     grid,
   });
   return engine.createInteractiveSession(

@@ -97,6 +97,7 @@ export function projectAIUnit(
     : supportsTorsoTwist && !unit.isBracing
       ? torsoTwistRange(unit)
       : 0;
+  const { animalMimicGait, environmentalSpecialty } = pilotMovementFacts(unit);
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
@@ -168,7 +169,8 @@ export function projectAIUnit(
       : {}),
     ...(unit.isEvading === true ? { isEvading: true } : {}),
     abilities: unit.abilities,
-    ...(pilotMovementFacts(unit).animalMimicGait && { animalMimicGait: true }),
+    ...(animalMimicGait && { animalMimicGait }),
+    ...(environmentalSpecialty && { environmentalSpecialty }),
     estimatedShotContext: {
       attackerState,
       targetState,

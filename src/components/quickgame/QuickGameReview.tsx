@@ -5,9 +5,11 @@
 
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
+import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 
 import { QuickGameForceBalance } from './QuickGameForceBalance';
@@ -293,6 +295,12 @@ export function QuickGameReview(): React.ReactElement {
               </p>
               <p className="text-text-theme-muted text-xs capitalize">
                 {scenario.mapPreset.biome}
+              </p>
+              <p
+                className="text-text-theme-muted text-xs"
+                data-testid="quick-game-conditions"
+              >
+                {describeBattleConditions(quickGameConditions(game))}
               </p>
             </div>
             <div>

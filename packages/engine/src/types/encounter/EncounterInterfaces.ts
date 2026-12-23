@@ -2,6 +2,7 @@
  * Encounter System Interfaces
  * Type definitions for encounter configuration and game setup.
  */
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 
 // =============================================================================
 // Enums
@@ -124,6 +125,8 @@ export interface IMapConfiguration {
   readonly playerDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Opponent deployment zone (opposite of player) */
   readonly opponentDeploymentZone: 'north' | 'south' | 'east' | 'west';
+  /** Light, weather, wind and gravity. Absent: a clear day at 1 G. */
+  readonly conditions?: IEnvironmentalConditions;
 }
 
 /**

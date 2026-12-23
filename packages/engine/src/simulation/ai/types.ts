@@ -246,6 +246,8 @@ export interface IAIUnitState {
   readonly abilities?: readonly string[];
   /** Animal Mimicry applies to this mover's woods costs. */
   readonly animalMimicGait?: boolean;
+  /** What this mover's Environmental Specialist was taken for. */
+  readonly environmentalSpecialty?: string;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 2.2: fraction of

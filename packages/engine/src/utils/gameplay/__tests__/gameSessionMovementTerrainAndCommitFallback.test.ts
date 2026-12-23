@@ -442,10 +442,10 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
     expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([]);
   });
 
-  it('T5: preserves environmentalConditions (dawn lighting) so a Maneuvering Ace running lateral shift on pavement emits no phantom Skidding PSRs', () => {
+  it('T5: preserves environmentalConditions (full moon) so a Maneuvering Ace running lateral shift on pavement emits no phantom Skidding PSRs', () => {
     const env: IEnvironmentalConditions = {
       ...DEFAULT_ENVIRONMENTAL_CONDITIONS,
-      light: 'dawn',
+      light: 'full_moon',
     };
     let session = sessionAtMovement({
       unit: { abilities: ['maneuvering_ace'] },
@@ -461,7 +461,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
     });
     const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
-    // Maneuvering Ace biped lateral shift in dawn: 1 (base) + 1 (dawn) + 1 (shift) = 3 MP.
+    // Maneuvering Ace biped lateral shift by moonlight: 1 (base) + 1 (full moon) + 1 (shift) = 3 MP.
     session = declareMovement(
       session,
       'm1',

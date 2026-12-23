@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import {
   battleRadiusSchema,
@@ -55,6 +56,7 @@ export const soloBattleSettingsSchema = z.object({
     terrain: z.enum(TerrainPreset),
     playerDeploymentZone: z.literal('south'),
     opponentDeploymentZone: z.literal('north'),
+    conditions: environmentalConditionsSchema.optional(),
   }),
   victoryConditions: z
     .array(

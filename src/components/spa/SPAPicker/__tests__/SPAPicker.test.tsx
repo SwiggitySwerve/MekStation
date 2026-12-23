@@ -23,7 +23,7 @@ describe('SPAPicker', () => {
     (mode) => {
       render(<SPAPicker onSelect={jest.fn()} mode={mode} availableXP={1000} />);
 
-      for (const id of ['golden_goose', 'foot_cav', 'weathered']) {
+      for (const id of ['golden_goose', 'foot_cav', 'cross_country']) {
         expect(screen.queryByTestId(`spa-item-${id}`)).toBeNull();
       }
       expect(screen.getByTestId('spa-item-sniper')).toBeInTheDocument();

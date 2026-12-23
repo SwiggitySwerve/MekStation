@@ -17,6 +17,8 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { scaleMovementPoints } from '@/utils/gameplay/environmentalModifiers';
+import { poorVisibilityMovementCost } from '@/utils/gameplay/movement/movementStepCost';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
@@ -189,7 +191,20 @@ export function catalogBattle(
     const away = home === Facing.North ? Facing.South : Facing.North;
     const heading = gap() < 0 ? away : home;
     const turning = facing === heading ? 0 : 3;
-    const steps = Math.min(Math.abs(gap()), Math.max(0, unit.walkMP - turning));
+    // Weather, light and gravity leave fewer hexes in a turn.
+    const walkMP = scaleMovementPoints(
+      unit.walkMP,
+      setting.conditions?.gravity ?? 1,
+    );
+    const hexCost =
+      1 +
+      poorVisibilityMovementCost('walk', {
+        environmentalConditions: setting.conditions,
+      });
+    const steps = Math.min(
+      Math.abs(gap()),
+      Math.max(0, Math.floor((walkMP - turning) / hexCost)),
+    );
     session.applyMovement(
       unit.id,
       {

@@ -12,7 +12,7 @@ import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
-import { withPilotingWeather } from '../pilotingSkillRolls/weatherModifiers';
+import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
@@ -46,7 +46,7 @@ export function applyGameCreated(
 
   const automaticC3Network = buildConservativeC3NetworkStateFromUnits(units);
 
-  const weathered = withPilotingWeather(
+  const weathered = withBattleConditions(
     units,
     payload.config?.environmentalConditions,
   );

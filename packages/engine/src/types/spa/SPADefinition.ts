@@ -91,7 +91,6 @@ export const SPA_MISSING_SYSTEM_LABELS = {
   target_choice: "way to choose the pilot's target in battle",
   force_commander: 'force commander',
   vehicle_terrain: 'terrain that keeps vehicles out',
-  weather_light: 'weather or light in battles where pilot abilities apply',
 } as const;
 
 export type SPAMissingSystem = keyof typeof SPA_MISSING_SYSTEM_LABELS;

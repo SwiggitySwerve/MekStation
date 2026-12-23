@@ -56,6 +56,7 @@ const SOURCE = {
   designatedRangeBracket: 'pilot',
   designatedEnvironment: 'pilot',
   pilotingWeather: 'scenario',
+  gravity: 'scenario',
   designatedClusterWeaponType: 'pilot',
   designatedUnitType: 'pilot',
 

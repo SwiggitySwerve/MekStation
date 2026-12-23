@@ -51,11 +51,11 @@ it('commits same-hex facing changes with authoritative turn MP', () => {
   expect(next.units['player-1'].facing).toBe(Facing.Northeast);
 });
 
-it('applies strong wind jump-distance reduction during runner movement validation', () => {
+it('applies gravity to jump MP during runner movement validation', () => {
   const target = { q: 3, r: 0 };
   const capability = { walkMP: 4, runMP: 6, jumpMP: 4 };
-  const calm = createEnvironmentalConditions({ wind: 'none' });
-  const strongWind = createEnvironmentalConditions({ wind: 'strong' });
+  const calm = createEnvironmentalConditions({});
+  const heavy = createEnvironmentalConditions({ gravity: 2 });
 
   const calmMove = runScriptedMove(
     createMinimalGrid(4),
@@ -67,21 +67,21 @@ it('applies strong wind jump-distance reduction during runner movement validatio
       environmentalConditions: calm,
     },
   );
-  const windyMove = runScriptedMove(
+  const heavyMove = runScriptedMove(
     createMinimalGrid(4),
     target,
     {},
     {
       movementType: MovementType.Jump,
       capability,
-      environmentalConditions: strongWind,
+      environmentalConditions: heavy,
     },
   );
 
   expect(calmMove.events).toHaveLength(1);
   expect(calmMove.next.units['player-1'].position).toEqual(target);
-  expectSingleMovementInvalid(windyMove.events, 'InsufficientMP');
-  expect(windyMove.next.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectSingleMovementInvalid(heavyMove.events, 'InsufficientMP');
+  expect(heavyMove.next.units['player-1'].position).toEqual({ q: 0, r: 0 });
 });
 
 it('applies represented low-light movement penalties and Nightwalker relief before committing runner movement', () => {

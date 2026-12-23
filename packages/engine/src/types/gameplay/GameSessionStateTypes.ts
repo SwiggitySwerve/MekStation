@@ -694,6 +694,8 @@ export interface IUnitGameState {
     IEnvironmentalConditions,
     'precipitation' | 'wind'
   >;
+  /** The battle's gravity, unless it is 1 G. */
+  readonly gravity?: number;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */

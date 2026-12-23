@@ -5,6 +5,7 @@ import type {
   IQuickGameScenarioConfig,
 } from '@/types/quickgame';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Card, Select } from '@/components/ui';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -265,6 +266,11 @@ function ScenarioControlsCard({
         />
         <EnemyControls config={config} setScenarioConfig={setScenarioConfig} />
         <BiomeControl config={config} setScenarioConfig={setScenarioConfig} />
+        <BattleConditionsControls
+          conditions={config?.conditions}
+          onChange={(conditions) => setScenarioConfig({ conditions })}
+          openLabel="From Battle Modifiers"
+        />
         <ScenarioTypeControl
           config={config}
           setScenarioConfig={setScenarioConfig}
