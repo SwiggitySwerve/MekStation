@@ -32,6 +32,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Player profiles survive a restart.** Local seats are saved but profiles live only in memory. _Where:_ `packages/play/src/lib/multiplayer/server/InMemoryPlayerStore.ts`. _Source:_ roadmap `PROGRESS.md`, `CF-SMOKEA1`.
 - **Guests see the hiring market.** The host now decides the hire and its price, but guests cannot see the offers and the host cannot decline one. _Where:_ the open change `add-coop-hire-offer-authority`, tasks 14 and 15.
 - **Several windows showing the same campaign.** The owner asked for this and said it blocks nothing; see [Owner decisions](OWNER-DECISIONS.md#desktop-app-and-windows). Today only the window holding the session token can save.
+- **A match still in its lobby does not survive a server restart.** The first player to rejoin is told "Match is closed." and the match cannot be opened again. Start-up recovery rebuilds only `active` matches; a lobby match is built from new, and its first events are already stored. `npm run validate:multiplayer:packaged-socket` fails on this. _Where:_ `createHost` in `packages/server/src/lib/multiplayer/server/MatchHostRegistry.ts`, `MatchRecovery.ts`.
 - **The HOST badge can appear on a campaign the profile does not host.** _Source:_ roadmap ledger, `ownerRuling20261025ReleaseBlockingSet`, item 2.
 
 ## Campaign
@@ -116,7 +117,10 @@ This work moves to its own repository. Until then its records stay where its scr
 - **Use less memory.** `equipmentBVCatalogData.ts` loads 38 files at start, and `CanonicalUnitService` never drops a unit it has loaded.
 - **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.
 - **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
-- **Browser proof for thirteen campaign areas.** `docs/qc/mekstation-subsystem-coverage.json` lists each with what it lacks: a seeded campaign, a test hook or the screen itself. Aging, random events and ranks with pay have no screen at all.
+- **Browser proof for thirteen campaign areas.** No browser test plays these through.
+  - Needs a prepared campaign: medical bay (an injured pilot), salvage (candidates), repair (tickets), refit (a unit in the mech bay), contract morale.
+  - Needs test hooks: the force tree and the turnover part of the day report.
+  - Has no screen yet: contract negotiation, faction reputation, random events, aging, rank and pay, and maintenance.
 
 ## Not checked yet
 

@@ -48,10 +48,6 @@ const GROUPS = {
       /^public\/data\/(equipment|units)\//,
     ],
   },
-  camp01: {
-    tests: [/^scripts\/__tests__\/(run-)?camp01-/],
-    keepWhen: [/camp01/i],
-  },
   'save-conversion': {
     tests: [/^src\/services\/persistence\/cutover\//],
     keepWhen: [/^src\/services\/persistence\//, /^scripts\/phase[45]\//],
@@ -66,9 +62,7 @@ const GROUPS = {
   },
   tooling: {
     tests: [
-      new RegExp(
-        `^scripts/__tests__/(?!(?:run-)?camp01-|(?:${KEPT_TOOLING.join('|')})\\.)`,
-      ),
+      new RegExp(`^scripts/__tests__/(?!(?:${KEPT_TOOLING.join('|')})\\.)`),
     ],
     keepWhen: [
       /^(scripts|config|desktop|docs|openspec|tools|\.github|\.husky)\//,

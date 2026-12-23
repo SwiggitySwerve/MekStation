@@ -131,7 +131,7 @@ describe('OpenSpec CI quality QC validator', () => {
     const result = runValidator();
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('workflowContracts=4/4');
+    expect(result.stdout).toContain('workflowContracts=5/5');
     expect(result.stdout).toContain('protectedContexts=1');
     expect(result.stdout).toMatch(/activeOpenSpecChanges=\d+/);
     expect(result.stdout).toMatch(/accountedActiveOpenSpecChanges=\d+/);

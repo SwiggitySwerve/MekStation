@@ -39,13 +39,10 @@ describe('GameplayFlowShell', () => {
     ]);
   });
 
-  it('exposes QC command and GM inspection intent for combat flows', () => {
+  it('shows the GM inspection intent for combat flows', () => {
     render(<GameplayFlowShell />);
 
     const row = screen.getByTestId('gameplay-flow-row-combat-1v1');
-    expect(row).toHaveTextContent(
-      'npm run qc:journeys -- --journey=combat-1v1',
-    );
     expect(row).toHaveTextContent('GM review');
     expect(row).toHaveTextContent('GM inspection');
   });

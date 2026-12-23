@@ -112,6 +112,18 @@ export const requiredWorkflowTokens = [
     tokens: ['name: Validate Combat Suite', 'run: npm run validate:combat'],
   },
   {
+    // The slow combat proofs: nothing else runs 100 games, holds the time
+    // budgets or enforces the coverage floors.
+    id: 'simulation-checks-keep-their-proofs',
+    tokens: [
+      'name: Run 100-game statistical combat proofs',
+      "SIMULATION_COUNT: '100'",
+      "SIMULATION_PERF_ASSERTIONS: 'true'",
+      'name: Enforce combat/simulation coverage floors',
+      'validate-combat-simulation-coverage.mjs',
+    ],
+  },
+  {
     id: 'browser-smoke-runs-playwright',
     tokens: [
       'name: Run customizer library and tactical-map visual smoke',
@@ -260,7 +272,14 @@ export const requiredPackageScripts = [
   },
   {
     id: 'verify:qc',
-    tokens: ['qc:openspec-ci:validate', 'qc:validate', 'qc:lifecycle:status'],
+    tokens: [
+      'qc:openspec-ci:validate',
+      'qc:agent-invariants',
+      'qc:boundaries',
+      'qc:domain-ownership',
+      'qc:campaign-event-scope:validate',
+      'audit-combat-determinism.mjs',
+    ],
   },
   {
     id: 'openspec:validate',

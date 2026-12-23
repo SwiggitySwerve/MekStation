@@ -1,35 +1,122 @@
 {
   "version": 1,
   "primaryRoutes": [
-    { "path": "/", "label": "dashboard" },
-    { "path": "/onboarding", "label": "onboarding" },
-    { "path": "/gameplay", "label": "gameplay hub" },
-    { "path": "/gameplay/quick", "label": "quick game" },
-    { "path": "/gameplay/pilots", "label": "pilot roster" },
-    { "path": "/gameplay/pilots/create", "label": "create pilot" },
-    { "path": "/gameplay/forces", "label": "force roster" },
-    { "path": "/gameplay/forces/create", "label": "create force" },
-    { "path": "/gameplay/campaigns", "label": "campaigns" },
-    { "path": "/gameplay/campaigns/create", "label": "create campaign" },
-    { "path": "/gameplay/encounters", "label": "encounters" },
-    { "path": "/gameplay/encounters/create", "label": "create encounter" },
-    { "path": "/gameplay/games", "label": "games" },
-    { "path": "/compendium", "label": "compendium" },
-    { "path": "/compendium/units", "label": "compendium units" },
-    { "path": "/compendium/equipment", "label": "compendium equipment" },
-    { "path": "/compendium/rules", "label": "compendium rules" },
-    { "path": "/compendium/chassis", "label": "compendium chassis" },
-    { "path": "/units", "label": "custom units" },
-    { "path": "/customizer", "label": "customizer" },
-    { "path": "/compare", "label": "unit comparison" },
-    { "path": "/multiplayer", "label": "multiplayer" },
-    { "path": "/audit/timeline", "label": "event timeline" },
-    { "path": "/replay-library", "label": "replay library" },
-    { "path": "/share", "label": "share links" },
-    { "path": "/contacts", "label": "vault contacts" },
-    { "path": "/shared", "label": "shared items" },
-    { "path": "/settings#vault", "label": "settings vault hash" },
-    { "path": "/settings", "label": "settings" }
+    {
+      "path": "/",
+      "label": "dashboard"
+    },
+    {
+      "path": "/onboarding",
+      "label": "onboarding"
+    },
+    {
+      "path": "/gameplay",
+      "label": "gameplay hub"
+    },
+    {
+      "path": "/gameplay/quick",
+      "label": "quick game"
+    },
+    {
+      "path": "/gameplay/pilots",
+      "label": "pilot roster"
+    },
+    {
+      "path": "/gameplay/pilots/create",
+      "label": "create pilot"
+    },
+    {
+      "path": "/gameplay/forces",
+      "label": "force roster"
+    },
+    {
+      "path": "/gameplay/forces/create",
+      "label": "create force"
+    },
+    {
+      "path": "/gameplay/campaigns",
+      "label": "campaigns"
+    },
+    {
+      "path": "/gameplay/campaigns/create",
+      "label": "create campaign"
+    },
+    {
+      "path": "/gameplay/encounters",
+      "label": "encounters"
+    },
+    {
+      "path": "/gameplay/encounters/create",
+      "label": "create encounter"
+    },
+    {
+      "path": "/gameplay/games",
+      "label": "games"
+    },
+    {
+      "path": "/compendium",
+      "label": "compendium"
+    },
+    {
+      "path": "/compendium/units",
+      "label": "compendium units"
+    },
+    {
+      "path": "/compendium/equipment",
+      "label": "compendium equipment"
+    },
+    {
+      "path": "/compendium/rules",
+      "label": "compendium rules"
+    },
+    {
+      "path": "/compendium/chassis",
+      "label": "compendium chassis"
+    },
+    {
+      "path": "/units",
+      "label": "custom units"
+    },
+    {
+      "path": "/customizer",
+      "label": "customizer"
+    },
+    {
+      "path": "/compare",
+      "label": "unit comparison"
+    },
+    {
+      "path": "/multiplayer",
+      "label": "multiplayer"
+    },
+    {
+      "path": "/audit/timeline",
+      "label": "event timeline"
+    },
+    {
+      "path": "/replay-library",
+      "label": "replay library"
+    },
+    {
+      "path": "/share",
+      "label": "share links"
+    },
+    {
+      "path": "/contacts",
+      "label": "vault contacts"
+    },
+    {
+      "path": "/shared",
+      "label": "shared items"
+    },
+    {
+      "path": "/settings#vault",
+      "label": "settings vault hash"
+    },
+    {
+      "path": "/settings",
+      "label": "settings"
+    }
   ],
   "recoveryRoutes": [
     {
@@ -51,7 +138,6 @@
         "/compendium/rules/[id]",
         "/compendium/units/[id]"
       ],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/compendium.spec.ts --workers=1",
       "proofTests": ["e2e/compendium.spec.ts"],
       "reason": "Catalog and rules detail routes need stable catalog-backed IDs before the route can prove useful recovery state."
     },
@@ -76,7 +162,6 @@
         "/gameplay/campaigns/[id]/salvage",
         "/gameplay/campaigns/[id]/starmap"
       ],
-      "proofCommand": "npm run verify:qc:campaign-economy:browser && npm run qc:campaign-long:browser && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/playtest-campaign-smoke.spec.ts e2e/playtest-subsystem-contracts.spec.ts e2e/playtest-subsystem-hiring.spec.ts e2e/playtest-subsystem-loans.spec.ts --workers=1",
       "proofTests": [
         "e2e/campaign-flow.spec.ts",
         "e2e/campaign-subroute-recovery.spec.ts",
@@ -94,7 +179,6 @@
     {
       "label": "solo campaign operations route",
       "patterns": ["/gameplay/campaigns/[id]/operations"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/campaign-solo-operations.spec.ts --workers=1",
       "proofTests": ["e2e/campaign-solo-operations.spec.ts"],
       "reason": "The operations desk renders only for a server-held solo campaign created through the campaign wizard, in the browser holding the path-scoped HttpOnly owner cookie issued at creation. No scenario pack seeds that campaign or credential, so the solo journeys prove the desk, deployment review, battle, result review and settlement states."
     },
@@ -106,7 +190,6 @@
         "/gameplay/encounters/[id]/select-force",
         "/gameplay/encounters/[id]/sim"
       ],
-      "proofCommand": "npm run verify:qc:encounter-combat-continuity && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/encounter-flow.spec.ts e2e/encounter.spec.ts --workers=1",
       "proofTests": [
         "e2e/encounter-flow.spec.ts",
         "e2e/encounter.spec.ts",
@@ -117,7 +200,6 @@
     {
       "label": "force and pilot generated detail routes",
       "patterns": ["/gameplay/forces/[id]", "/gameplay/pilots/[id]"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/force.spec.ts e2e/replay-player.spec.ts --workers=1",
       "proofTests": ["e2e/force.spec.ts", "e2e/replay-player.spec.ts"],
       "reason": "Force and pilot detail routes require a generated roster object to prove title, tabs, recovery state, and actions."
     },
@@ -130,7 +212,6 @@
         "/gameplay/games/[id]/victory",
         "/gameplay/matches/[id]"
       ],
-      "proofCommand": "npm run verify:qc:replay-recovery && node scripts/playwright/run-playwright.mjs test --project=chromium e2e/game.spec.ts e2e/quick-play.spec.ts e2e/encounter-combat-continuity.spec.ts --workers=1",
       "proofTests": [
         "e2e/active-session-recovery.spec.ts",
         "e2e/replay-player.spec.ts",
@@ -147,7 +228,6 @@
         "/multiplayer/lobby/[roomCode]",
         "/multiplayer/spectate/[matchId]"
       ],
-      "proofCommand": "npm run verify:qc:multiplayer:browser",
       "proofTests": [
         "e2e/p2p-sync.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts",
@@ -159,21 +239,18 @@
     {
       "label": "custom unit generated detail route",
       "patterns": ["/units/[id]"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/customizer.spec.ts --workers=1",
       "proofTests": ["e2e/customizer.spec.ts"],
       "reason": "Custom unit detail routes need a generated saved unit before page identity and action recovery are meaningful."
     },
     {
       "label": "guided battle tutorial",
       "patterns": ["/gameplay/demo"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/guided-battle.spec.ts --workers=1",
       "proofTests": ["e2e/guided-battle.spec.ts"],
       "reason": "The interactive tutorial fills the battle viewport. Its focused spec covers entry, playback, narrow layouts, keyboard review and isolation from live games."
     },
     {
       "label": "miniature workshop showcase route",
       "patterns": ["/gameplay/miniatures"],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/miniature-workshop.spec.ts --workers=1",
       "proofTests": ["e2e/miniature-workshop.spec.ts"],
       "reason": "The miniature workshop renders a build-time catalog with model controls, so a focused spec owns its identity, controls and no-live-game checks rather than the shared shell proof."
     }
@@ -189,7 +266,6 @@
         "/e2e/sync-test",
         "/e2e/tactical-map"
       ],
-      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/intel-tier-projection.spec.ts e2e/networked-command-proof.spec.ts e2e/simulation-viewer.spec.ts e2e/p2p-sync.spec.ts e2e/tactical-map-visual-smoke.spec.ts --workers=1",
       "proofTests": [
         "e2e/intel-tier-projection.spec.ts",
         "e2e/networked-command-proof.spec.ts",
@@ -204,44 +280,104 @@
     {
       "label": "Browse",
       "items": [
-        { "label": "My Units", "path": "/units" },
-        { "label": "Compendium", "path": "/compendium" }
+        {
+          "label": "My Units",
+          "path": "/units"
+        },
+        {
+          "label": "Compendium",
+          "path": "/compendium"
+        }
       ]
     },
     {
       "label": "Tools",
       "items": [
-        { "label": "Customizer", "path": "/customizer" },
-        { "label": "Compare", "path": "/compare" }
+        {
+          "label": "Customizer",
+          "path": "/customizer"
+        },
+        {
+          "label": "Compare",
+          "path": "/compare"
+        }
       ]
     },
     {
       "label": "Gameplay",
       "items": [
-        { "label": "Quick Game", "path": "/gameplay/quick" },
-        { "label": "Guided Battle", "path": "/gameplay/demo" },
-        { "label": "Miniature Workshop", "path": "/gameplay/miniatures" },
-        { "label": "Pilots", "path": "/gameplay/pilots" },
-        { "label": "Forces", "path": "/gameplay/forces" },
-        { "label": "Campaigns", "path": "/gameplay/campaigns" },
-        { "label": "Encounters", "path": "/gameplay/encounters" },
-        { "label": "Games", "path": "/gameplay/games" },
-        { "label": "Multiplayer", "path": "/multiplayer" }
+        {
+          "label": "Quick Game",
+          "path": "/gameplay/quick"
+        },
+        {
+          "label": "Guided Battle",
+          "path": "/gameplay/demo"
+        },
+        {
+          "label": "Miniature Workshop",
+          "path": "/gameplay/miniatures"
+        },
+        {
+          "label": "Pilots",
+          "path": "/gameplay/pilots"
+        },
+        {
+          "label": "Forces",
+          "path": "/gameplay/forces"
+        },
+        {
+          "label": "Campaigns",
+          "path": "/gameplay/campaigns"
+        },
+        {
+          "label": "Encounters",
+          "path": "/gameplay/encounters"
+        },
+        {
+          "label": "Games",
+          "path": "/gameplay/games"
+        },
+        {
+          "label": "Multiplayer",
+          "path": "/multiplayer"
+        }
       ]
     },
     {
       "label": "History",
       "items": [
-        { "label": "Timeline", "path": "/audit/timeline" },
-        { "label": "Replay Library", "path": "/replay-library" }
+        {
+          "label": "Timeline",
+          "path": "/audit/timeline"
+        },
+        {
+          "label": "Replay Library",
+          "path": "/replay-library"
+        }
       ]
     }
   ],
   "mobileNavItems": [
-    { "label": "Home", "path": "/" },
-    { "label": "Browse", "path": "/compendium" },
-    { "label": "Gameplay", "path": "/gameplay" },
-    { "label": "Multiplayer", "path": "/multiplayer" },
-    { "label": "Settings", "path": "/settings" }
+    {
+      "label": "Home",
+      "path": "/"
+    },
+    {
+      "label": "Browse",
+      "path": "/compendium"
+    },
+    {
+      "label": "Gameplay",
+      "path": "/gameplay"
+    },
+    {
+      "label": "Multiplayer",
+      "path": "/multiplayer"
+    },
+    {
+      "label": "Settings",
+      "path": "/settings"
+    }
   ]
 }

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
  * 4 / R6 / R9).
  *
  * Typed sidecar `scripts/qc/recapture-scenario-packs.mjs` spawns via `tsx`
- * (the `list-flow-audit.ts` / `validate-flow-audit.mjs` precedent) so this
+ * (as `run-flow-audit.mjs` does with `list-flow-audit.ts`) so this
  * file can import the pack library's real zod schemas, the manifest module,
  * and W3's `comparableRunState` invariant comparator directly — no
  * hand-duplicated field lists, no re-typed schema shapes.
