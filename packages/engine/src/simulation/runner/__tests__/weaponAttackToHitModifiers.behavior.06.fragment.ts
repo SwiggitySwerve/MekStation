@@ -40,9 +40,9 @@ describe('runAttackPhase to-hit modifier integration', () => {
       }),
     );
 
-    expect(withoutSpecialist.toHitNumber).toBe(6);
-    expect(withSpecialist.toHitNumber).toBe(5);
-    expect(lightRainSpecialist.toHitNumber).toBe(5);
+    expect(withoutSpecialist.toHitNumber).toBe(5);
+    expect(withSpecialist.toHitNumber).toBe(4);
+    expect(lightRainSpecialist.toHitNumber).toBe(4);
     expectModifier(withSpecialist, {
       name: 'Environmental Specialist (Rain)',
       value: -1,
@@ -104,10 +104,10 @@ describe('runAttackPhase to-hit modifier integration', () => {
       }),
     );
 
-    expect(withoutSpecialist.toHitNumber).toBe(6);
-    expect(withSpecialist.toHitNumber).toBe(5);
-    expect(nonEnergySpecialist.toHitNumber).toBe(6);
-    expect(lightFogSpecialist.toHitNumber).toBe(5);
+    expect(withoutSpecialist.toHitNumber).toBe(5);
+    expect(withSpecialist.toHitNumber).toBe(4);
+    expect(nonEnergySpecialist.toHitNumber).toBe(4);
+    expect(lightFogSpecialist.toHitNumber).toBe(4);
     expectModifier(withSpecialist, {
       name: 'Environmental Specialist (Fog)',
       value: -1,

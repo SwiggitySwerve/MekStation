@@ -1,12 +1,11 @@
-import {
-  GameEventType,
-  GamePhase,
-  type IGameEvent,
-  type IGameState,
-  type IHexCoordinate,
-  type IHexGrid,
-  type IRepresentedMinefieldState,
+import type {
+  IGameState,
+  IHexCoordinate,
+  IHexGrid,
+  IMinefieldChangedPayload,
+  IRepresentedMinefieldState,
 } from '@/types/gameplay';
+
 import {
   TerrainType,
   type ITerrainFeature,
@@ -14,8 +13,6 @@ import {
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
 import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
-
-import { createGameEvent } from './utils';
 
 export type RepresentedMinefieldEntry = {
   readonly effect:
@@ -36,108 +33,50 @@ const MINEFIELD_DENSITY_REDUCTION_STEP = 5;
 const MINIMUM_REPRESENTED_MINEFIELD_DENSITY = 5;
 const MINEFIELD_DENSITY_DEPLETED = 0;
 
-export function applyRepresentedMinefieldPostDetonation(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  phase: GamePhase;
+/**
+ * What a detonation does to the field in `coord`: thin it, remove it or mark it
+ * spent. Returns undefined when the field stays as it was.
+ */
+export function minefieldAfterDetonation(options: {
   unitId: string;
   coord: IHexCoordinate;
   minefield: IRepresentedMinefieldState;
   d6Roller: D6Roller;
-}): IGameState {
-  const { coord, d6Roller, events, gameId, minefield, phase, unitId } = options;
-  const reducedMinefield = reduceRepresentedMinefieldDensity(
-    minefield,
-    d6Roller,
-  );
-  if (reducedMinefield) {
-    if (isRepresentedDepletedMinefield(reducedMinefield)) {
-      events.push(
-        createGameEvent(
-          gameId,
-          events.length,
-          GameEventType.MinefieldChanged,
-          options.currentState.turn,
-          phase,
-          {
-            operation: 'remove',
-            hex: coord,
-            reason: 'movement_detonation',
-            sourceUnitId: unitId,
-          },
-          unitId,
-        ),
-      );
-
-      const nextMinefields = { ...(options.currentState.minefields ?? {}) };
-      delete nextMinefields[coordToKey(coord)];
-      return {
-        ...options.currentState,
-        minefields: nextMinefields,
-      };
-    }
-
-    events.push(
-      createGameEvent(
-        gameId,
-        events.length,
-        GameEventType.MinefieldChanged,
-        options.currentState.turn,
-        phase,
-        {
+}): IMinefieldChangedPayload | undefined {
+  const { coord, d6Roller, minefield, unitId } = options;
+  const detonation = {
+    hex: coord,
+    reason: 'movement_detonation',
+    sourceUnitId: unitId,
+  } as const;
+  const reduced = reduceRepresentedMinefieldDensity(minefield, d6Roller);
+  if (reduced) {
+    return isRepresentedDepletedMinefield(reduced)
+      ? { operation: 'remove', ...detonation }
+      : {
           operation: 'set',
-          hex: coord,
-          minefield: revealRepresentedMinefield(reducedMinefield),
-          reason: 'movement_detonation',
-          sourceUnitId: unitId,
-        },
-        unitId,
-      ),
-    );
-
-    return {
-      ...options.currentState,
-      minefields: {
-        ...(options.currentState.minefields ?? {}),
-        [coordToKey(coord)]: revealRepresentedMinefield(reducedMinefield),
-      },
-    };
+          minefield: revealRepresentedMinefield(reduced),
+          ...detonation,
+        };
   }
-
   if (hasRepresentedMinefieldDensity(minefield)) {
-    return options.currentState;
+    // It stays as strong as it was, but now everyone knows where it is.
+    return minefield.hidden && !minefield.detonated
+      ? {
+          operation: 'set',
+          minefield: revealRepresentedMinefield(minefield),
+          ...detonation,
+        }
+      : undefined;
   }
-
-  const detonatedMinefield: IRepresentedMinefieldState = {
-    ...revealRepresentedMinefield(minefield),
-    detonated: true,
-    source: minefield.source ?? 'event',
-  };
-  events.push(
-    createGameEvent(
-      gameId,
-      events.length,
-      GameEventType.MinefieldChanged,
-      options.currentState.turn,
-      phase,
-      {
-        operation: 'detonate',
-        hex: coord,
-        minefield: detonatedMinefield,
-        reason: 'movement_detonation',
-        sourceUnitId: unitId,
-      },
-      unitId,
-    ),
-  );
-
   return {
-    ...options.currentState,
-    minefields: {
-      ...(options.currentState.minefields ?? {}),
-      [coordToKey(coord)]: detonatedMinefield,
+    operation: 'detonate',
+    minefield: {
+      ...revealRepresentedMinefield(minefield),
+      detonated: true,
+      source: minefield.source ?? 'event',
     },
+    ...detonation,
   };
 }
 
@@ -177,7 +116,7 @@ export function minefieldDetonationTarget(density: number | undefined): number {
   return 7;
 }
 
-function revealRepresentedMinefield(
+export function revealRepresentedMinefield(
   minefield: IRepresentedMinefieldState,
 ): IRepresentedMinefieldState {
   if (minefield.hidden !== true) return minefield;
@@ -305,8 +244,11 @@ function representedMinefieldEntry(
 
   if (!isRepresentedConventionalMinefieldType(minefield.type)) return undefined;
 
+  // A field with no damage of its own per leg deals its density, as MegaMek's.
   const damagePerLeg = Math.trunc(minefield.damagePerLeg);
-  if (damagePerLeg <= 0 || !Number.isFinite(damagePerLeg)) return undefined;
+  const dealsDensity = damagePerLeg === 0 && (minefield.density ?? 0) > 0;
+  if (!dealsDensity && !(damagePerLeg > 0 && Number.isFinite(damagePerLeg)))
+    return undefined;
   return {
     effect: 'conventional-damage',
     damagePerLeg,

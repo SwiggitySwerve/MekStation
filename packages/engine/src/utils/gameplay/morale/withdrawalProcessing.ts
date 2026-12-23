@@ -20,7 +20,9 @@
  * (design D6).
  */
 
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
+import { hasReachedEdge, resolveEdge } from '@/simulation/ai/RetreatAI';
 import { type IGameSession } from '@/types/gameplay';
 import {
   createForcedWithdrawalTriggeredEvent,
@@ -30,7 +32,10 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
-import { collectForcedWithdrawals } from './forcedWithdrawal';
+import {
+  collectForcedWithdrawals,
+  forcedWithdrawalApplies,
+} from './forcedWithdrawal';
 import { buildMissingMoraleEvents } from './moraleEvaluation';
 
 /**
@@ -40,7 +45,7 @@ import { buildMissingMoraleEvents } from './moraleEvaluation';
  *
  * Stamps the new events with the session's current turn + phase.
  */
-export function applyMoralePass(session: IGameSession): IGameSession {
+export function applyMoralePass<Log extends ICombatLog>(session: Log): Log {
   const { turn, phase } = session.currentState;
   let updated = session;
   // A `MoraleShifted` event triggers no shift itself, so appending one never
@@ -57,14 +62,14 @@ export function applyMoralePass(session: IGameSession): IGameSession {
 }
 
 /**
- * Run the end-of-phase Forced Withdrawal check. When the scenario
- * config has `forcedWithdrawal` enabled, every unit whose side morale
+ * Run the end-of-phase Forced Withdrawal check. When the battle
+ * uses the rule (`forcedWithdrawalApplies`), every unit whose side morale
  * is broken — or that is crippled — and is not already withdrawing is
  * flagged: a `ForcedWithdrawalTriggered` event records the reason and
  * a paired `WithdrawalDeclared` (`declaredBy: 'forced'`) latches
  * `isWithdrawing` + the unit's target edge.
  *
- * When `forcedWithdrawal` is off the function is a no-op — nothing is
+ * When the rule is off the function is a no-op — nothing is
  * withdrawn, units fight to destruction (spec scenario "Rule disabled
  * leaves units fighting").
  *
@@ -72,13 +77,13 @@ export function applyMoralePass(session: IGameSession): IGameSession {
  * supplies a bot-style edge resolver. When it returns `null` the unit
  * is skipped (no edge to head toward).
  */
-export function applyForcedWithdrawalCheck(
-  session: IGameSession,
+export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
+  session: Log,
   resolveEdgeFor: (
     unitId: string,
   ) => 'north' | 'south' | 'east' | 'west' | null,
-): IGameSession {
-  if (!session.config.forcedWithdrawal) {
+): Log {
+  if (!forcedWithdrawalApplies(session.config)) {
     return session;
   }
 
@@ -131,7 +136,9 @@ export function applyForcedWithdrawalCheck(
  * fired first, `destroyed` is true and this function skips it (the
  * first-event-wins discriminator, design D7).
  */
-export function applyWithdrawalEdgeExits(session: IGameSession): IGameSession {
+export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
+  session: Log,
+): Log {
   let updated = session;
   for (const unitId of Object.keys(updated.currentState.units)) {
     const unit = updated.currentState.units[unitId];
@@ -162,6 +169,41 @@ export function applyWithdrawalEdgeExits(session: IGameSession): IGameSession {
     );
   }
   return updated;
+}
+
+/**
+ * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
+ * and the withdrawal-processing chain at the end of a phase. Order
+ * matters:
+ *
+ *   1. `applyMoralePass` folds new combat events into `MoraleShifted`
+ *      events so `battleMorale` is current before the next step reads
+ *      it.
+ *   2. `applyForcedWithdrawalCheck` withdraws eligible units when the
+ *      scenario rule is on (no-op otherwise).
+ *   3. `applyWithdrawalEdgeExits` emits `UnitRetreated` for any unit
+ *      (player-withdrawing or bot-retreating) that has reached its
+ *      target edge.
+ *
+ * The forced-withdrawal edge resolver heads each unit toward its
+ * nearest map edge via the existing `RetreatAI.resolveEdge` 'nearest'
+ * logic — the same edge resolution the bot uses (design D6).
+ */
+export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
+  session: Log,
+): Log {
+  let next = applyMoralePass(session);
+  next = applyForcedWithdrawalCheck(next, (unitId) => {
+    const unit = next.currentState.units[unitId];
+    if (!unit) return null;
+    return resolveEdge(
+      { retreatEdge: 'nearest' } as Parameters<typeof resolveEdge>[0],
+      unit.position,
+      next.config.mapRadius,
+    );
+  });
+  next = applyWithdrawalEdgeExits(next);
+  return next;
 }
 
 /**

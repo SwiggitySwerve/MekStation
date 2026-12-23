@@ -316,20 +316,22 @@ describe('per-turn reset parity: pinned divergences', () => {
     expect(turn3.runner.empInterferenceTurns).toBe(1);
   });
 
-  // MegaMek Entity.newRound: setSpotting(false); spotTargetId = NONE.
-  // Dormant today: nothing in the runner ever sets isSpotting.
-  it('DIVERGENCE D3: runner does not clear isSpotting / spotTargetId', () => {
-    expect(turn2.reducer.isSpotting).toBe(false);
-    expect(turn2.reducer.spotTargetId).toBeUndefined();
-    expect(turn2.runner.isSpotting).toBe(true);
-    expect(turn2.runner.spotTargetId).toBe('opponent-1');
+  // D3 and D4, FIXED. MegaMek 48fcb2f64 Entity.newRound: setSpotting(false),
+  // spotTargetId = NONE (Entity.java:8126-8127) and loadedThisTurn =
+  // unloadedThisTurn = false (Entity.java:8097-8098).
+  it('D3 (fixed): both paths clear isSpotting / spotTargetId', () => {
+    for (const { reducer, runner } of [turn2, turn3])
+      for (const unit of [reducer, runner]) {
+        expect(unit.isSpotting).toBe(false);
+        expect(unit.spotTargetId).toBeUndefined();
+      }
   });
 
-  // MegaMek Entity.newRound: loadedThisTurn = unloadedThisTurn = false.
-  // Dormant today: only the reducer's ground-object handlers set the flag.
-  it('DIVERGENCE D4: runner does not clear isLoadingOrUnloadingCargo', () => {
-    expect(turn2.reducer.isLoadingOrUnloadingCargo).toBe(false);
-    expect(turn2.runner.isLoadingOrUnloadingCargo).toBe(true);
+  it('D4 (fixed): both paths clear isLoadingOrUnloadingCargo', () => {
+    for (const { reducer, runner } of [turn2, turn3]) {
+      expect(reducer.isLoadingOrUnloadingCargo).toBe(false);
+      expect(runner.isLoadingOrUnloadingCargo).toBe(false);
+    }
   });
 
   // By design: lock state is the interactive lock protocol, which the runner

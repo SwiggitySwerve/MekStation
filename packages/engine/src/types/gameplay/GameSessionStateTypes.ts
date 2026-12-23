@@ -667,6 +667,8 @@ export interface IUnitGameState {
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   /** Launchers with an Apollo fire control system, working or not. */
   readonly apolloWeaponIds?: readonly string[];
+  /** Damage, reach and ammunition of each weapon, working or not. */
+  readonly weaponFirepowerById?: IGameUnit['weaponFirepowerById'];
   readonly edgePointsRemaining?: number;
   /**
    * Pilot SPA ids available to attack/to-hit resolvers. Kept as catalog ids
@@ -694,6 +696,8 @@ export interface IUnitGameState {
     IEnvironmentalConditions,
     'precipitation' | 'wind'
   >;
+  /** The battle's gravity, unless it is 1 G. */
+  readonly gravity?: number;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */
@@ -892,10 +896,17 @@ export interface IRepresentedMinefieldState {
  * Overall game state derived from events.
  */
 export interface IGameState {
+  /** From the opening; see `IGameCreatedPayload.directResolution`. */
+  readonly directResolution?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /**
+   * Armor, structure and troopers each unit had at the opening, kept only when
+   * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.
+   */
+  readonly pointsAtOpening?: Readonly<Record<string, number>>;
   /**
    * The Cripple victory condition, from the opening. Absent: the battle has no
    * such condition. Owner: `objectives/crippleVictory.ts`.
@@ -904,6 +915,11 @@ export interface IGameState {
     readonly threshold: number;
     readonly crippledAtStart: readonly string[];
   };
+  /**
+   * The Force Enemy Retreat victory condition, from the opening. Owner:
+   * `objectives/retreatVictory.ts`.
+   */
+  readonly retreatVictory?: true;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

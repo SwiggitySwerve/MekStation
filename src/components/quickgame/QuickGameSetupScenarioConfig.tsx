@@ -5,13 +5,15 @@ import type {
   IQuickGameScenarioConfig,
 } from '@/types/quickgame';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Card, Select } from '@/components/ui';
-import { FACTION_OPTIONS } from '@/constants/scenario/rats';
-import { resolveQuickGameEnemyFaction } from '@/lib/quick-game/quickGameEnemyFaction';
+import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
+
+import { EnemyControls } from './QuickGameEnemyControls';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
@@ -89,28 +91,6 @@ function DifficultyControl({
           <span>Hard</span>
         </div>
       </div>
-    </div>
-  );
-}
-
-function FactionControl({
-  config,
-  setScenarioConfig,
-}: ScenarioControlProps): React.ReactElement {
-  return (
-    <div>
-      <label
-        className="text-text-theme-secondary mb-2 block text-sm font-medium"
-        htmlFor="quick-game-enemy-faction"
-      >
-        Enemy Faction
-      </label>
-      <Select
-        id="quick-game-enemy-faction"
-        value={resolveQuickGameEnemyFaction(config)}
-        onChange={(e) => setScenarioConfig({ enemyFaction: e.target.value })}
-        options={[...FACTION_OPTIONS]}
-      />
     </div>
   );
 }
@@ -231,46 +211,93 @@ function BattleModifiersControl({
   );
 }
 
-function NegativeModifiersToggle({
-  config,
-  setScenarioConfig,
-}: ScenarioControlProps): React.ReactElement {
-  const allowNegativeModifiers = config?.allowNegativeModifiers ?? true;
+interface RuleSwitchProps {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
 
+function RuleSwitch({
+  id,
+  label,
+  description,
+  checked,
+  onChange,
+}: RuleSwitchProps): React.ReactElement {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-4">
       <div>
         <label
           className="text-text-theme-secondary text-sm font-medium"
-          htmlFor="quick-game-negative-modifiers"
+          htmlFor={id}
         >
-          Allow Negative Modifiers
+          {label}
         </label>
-        <p className="text-text-theme-muted mt-0.5 text-xs">
-          Include modifiers that work against you
-        </p>
+        <p className="text-text-theme-muted mt-0.5 text-xs">{description}</p>
       </div>
       <button
-        id="quick-game-negative-modifiers"
+        id={id}
         type="button"
         role="switch"
-        aria-checked={allowNegativeModifiers}
-        onClick={() =>
-          setScenarioConfig({
-            allowNegativeModifiers: !allowNegativeModifiers,
-          })
-        }
-        className={`relative h-6 w-11 rounded-full transition-colors ${
-          allowNegativeModifiers ? 'bg-cyan-500' : 'bg-surface-raised'
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+          checked ? 'bg-cyan-500' : 'bg-surface-raised'
         }`}
       >
         <span
           className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-            allowNegativeModifiers ? 'translate-x-5' : ''
+            checked ? 'translate-x-5' : ''
           }`}
         />
       </button>
     </div>
+  );
+}
+
+function NegativeModifiersToggle({
+  config,
+  setScenarioConfig,
+}: ScenarioControlProps): React.ReactElement {
+  return (
+    <RuleSwitch
+      id="quick-game-negative-modifiers"
+      label="Allow Negative Modifiers"
+      description="Include modifiers that work against you"
+      checked={config?.allowNegativeModifiers ?? true}
+      onChange={(allowNegativeModifiers) =>
+        setScenarioConfig({ allowNegativeModifiers })
+      }
+    />
+  );
+}
+
+function BattleRulesControl({
+  config,
+  setScenarioConfig,
+}: ScenarioControlProps): React.ReactElement {
+  const chosen = config?.optionalRules ?? [];
+  return (
+    <>
+      {BATTLE_SETUP_RULES.map(({ id, label, description }) => (
+        <RuleSwitch
+          key={id}
+          id={`quick-game-${id}`}
+          label={label}
+          description={description}
+          checked={chosen.includes(id)}
+          onChange={(checked) =>
+            setScenarioConfig({
+              optionalRules: checked
+                ? [...chosen, id]
+                : chosen.filter((rule) => rule !== id),
+            })
+          }
+        />
+      ))}
+    </>
   );
 }
 
@@ -285,8 +312,13 @@ function ScenarioControlsCard({
           config={config}
           setScenarioConfig={setScenarioConfig}
         />
-        <FactionControl config={config} setScenarioConfig={setScenarioConfig} />
+        <EnemyControls config={config} setScenarioConfig={setScenarioConfig} />
         <BiomeControl config={config} setScenarioConfig={setScenarioConfig} />
+        <BattleConditionsControls
+          conditions={config?.conditions}
+          onChange={(conditions) => setScenarioConfig({ conditions })}
+          openLabel="From Battle Modifiers"
+        />
         <ScenarioTypeControl
           config={config}
           setScenarioConfig={setScenarioConfig}
@@ -297,6 +329,10 @@ function ScenarioControlsCard({
           setScenarioConfig={setScenarioConfig}
         />
         <NegativeModifiersToggle
+          config={config}
+          setScenarioConfig={setScenarioConfig}
+        />
+        <BattleRulesControl
           config={config}
           setScenarioConfig={setScenarioConfig}
         />

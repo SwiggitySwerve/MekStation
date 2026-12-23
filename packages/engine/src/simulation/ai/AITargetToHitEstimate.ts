@@ -170,7 +170,7 @@ function evaluateShot(
         designatedEnvironment: base?.designatedEnvironment,
         neuralInterfaceActive: base?.neuralInterfaceActive,
       },
-      targetUnit: target,
+      targetUnit: { ...target, heat: ctx.target.heat },
     }),
   ];
   const altitude = calculateGroundToAirAltitudeModifier(shooter, target);

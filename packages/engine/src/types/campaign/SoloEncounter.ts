@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import {
   battleRadiusSchema,
@@ -55,6 +56,7 @@ export const soloBattleSettingsSchema = z.object({
     terrain: z.enum(TerrainPreset),
     playerDeploymentZone: z.literal('south'),
     opponentDeploymentZone: z.literal('north'),
+    conditions: environmentalConditionsSchema.optional(),
   }),
   victoryConditions: z
     .array(
@@ -63,6 +65,7 @@ export const soloBattleSettingsSchema = z.object({
           [
             VictoryConditionType.DestroyAll,
             VictoryConditionType.Cripple,
+            VictoryConditionType.Retreat,
             VictoryConditionType.TurnLimit,
           ],
           { error: 'Unsupported solo victory condition' },
@@ -75,6 +78,6 @@ export const soloBattleSettingsSchema = z.object({
     .refine(
       (conditions) =>
         new Set(conditions.map((item) => item.type)).size === conditions.length,
-      'Duplicate elimination, cripple or turn limit condition',
+      'Duplicate elimination, cripple, retreat or turn limit condition',
     ),
 });

@@ -4,12 +4,12 @@
  * The extraction must be behaviour-neutral, so this test freezes verbatim
  * copies of both old inline resets (origin/main 03647bfcc) and requires the
  * shared function to match them on a matrix of units, including which keys are
- * present. The copies are deleted when a later change deliberately moves the
- * runner onto the reducer's behaviour (D2-D4 in the C7 characterization).
+ * present.
  *
- * C7 PR 3 deliberately changed two things, and only these two: D8 (reducer
- * shape zeroes damageThisPhase) and D2 (runner shape decrements
- * empInterferenceTurns when carried). They are the `intended*` helpers below.
+ * Changed on purpose since, and only these: D8 (reducer shape zeroes
+ * damageThisPhase), D2 (runner shape decrements empInterferenceTurns when
+ * carried) and D3-D4 (runner shape clears spotting and cargo handling when
+ * carried). They are the `intended*` helpers below.
  */
 
 import {
@@ -135,21 +135,29 @@ function intendedReducerReset(unit: IUnitGameState): IUnitGameState {
 }
 
 /**
- * C7 PR 3 / D2: the runner shape now also decrements empInterferenceTurns when
- * the unit carries it (MegaMek 48fcb2f64 Entity.newRound, empInterferenceRounds--).
- * This is the only intended difference from the frozen runner reset above.
+ * The runner shape now also decrements empInterferenceTurns (D2) and clears
+ * spotting and cargo handling (D3-D4) when the unit carries them (MegaMek
+ * 48fcb2f64 Entity.newRound: empInterferenceRounds--, Entity.java:8097-8098 and
+ * 8126-8127). These are the only intended differences from the frozen runner
+ * reset above.
  */
 function intendedRunnerReset(unit: IUnitGameState): IUnitGameState {
-  const legacy = legacyRunnerReset(unit);
-  return unit.empInterferenceTurns === undefined
-    ? legacy
-    : {
-        ...legacy,
-        empInterferenceTurns: Math.max(
-          0,
-          Math.trunc(unit.empInterferenceTurns) - 1,
-        ),
-      };
+  return {
+    ...legacyRunnerReset(unit),
+    ...(unit.empInterferenceTurns === undefined
+      ? {}
+      : {
+          empInterferenceTurns: Math.max(
+            0,
+            Math.trunc(unit.empInterferenceTurns) - 1,
+          ),
+        }),
+    ...(unit.isSpotting === undefined ? {} : { isSpotting: false }),
+    ...(unit.spotTargetId === undefined ? {} : { spotTargetId: undefined }),
+    ...(unit.isLoadingOrUnloadingCargo === undefined
+      ? {}
+      : { isLoadingOrUnloadingCargo: false }),
+  };
 }
 
 function sortedKeys(unit: IUnitGameState): string[] {
@@ -166,7 +174,7 @@ describe('resetPerTurnUnitFields', () => {
       );
     });
 
-    it("sparse presence matches the runner's old inline reset plus the EMP interference decrement (D2), including which keys exist", () => {
+    it("sparse presence matches the runner's old inline reset plus the EMP decrement (D2) and cleared spotting and cargo (D3-D4), including which keys exist", () => {
       const reset = resetPerTurnUnitFields(unit, { presence: 'sparse' });
       expect(reset).toStrictEqual(intendedRunnerReset(unit));
       expect(sortedKeys(reset)).toEqual(sortedKeys(intendedRunnerReset(unit)));
@@ -245,23 +253,17 @@ describe('resetPerTurnUnitFields', () => {
     }
   });
 
-  it('only the reducer shape clears spotting and cargo (D3-D4, still pending a ruling); both decrement EMP interference (D2)', () => {
-    const dirty = MATRIX['fully dirtied unit'];
-    expect(
-      resetPerTurnUnitFields(dirty, { presence: 'explicit' }),
-    ).toMatchObject({
-      isSpotting: false,
-      isLoadingOrUnloadingCargo: false,
-      empInterferenceTurns: 2,
-    });
-    expect(resetPerTurnUnitFields(dirty, { presence: 'sparse' })).toMatchObject(
-      {
-        isSpotting: true,
-        spotTargetId: 'opponent-1',
-        isLoadingOrUnloadingCargo: true,
+  it('both shapes clear spotting and cargo (D3-D4) and decrement EMP interference (D2)', () => {
+    for (const presence of ['explicit', 'sparse'] as const) {
+      expect(
+        resetPerTurnUnitFields(MATRIX['fully dirtied unit'], { presence }),
+      ).toMatchObject({
+        isSpotting: false,
+        spotTargetId: undefined,
+        isLoadingOrUnloadingCargo: false,
         empInterferenceTurns: 2,
-      },
-    );
+      });
+    }
   });
 
   it('never touches persistent state or the lock protocol', () => {

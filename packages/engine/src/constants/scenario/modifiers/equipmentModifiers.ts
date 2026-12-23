@@ -6,7 +6,7 @@ export const MINEFIELD = defineBattleModifier({
   id: 'minefield',
   name: 'Minefield',
   descriptionParts: [
-    'The enemy has laid minefields in the approach. Random hexes contain mines that deal 10 damage when triggered.',
+    'Eight hidden minefields lie between the forces. A unit of either side that enters one sets it off on 9 or more and takes 10 damage.',
   ],
   effect: ModifierEffect.Negative,
   applicability: {
@@ -23,6 +23,7 @@ export const MINEFIELD = defineBattleModifier({
       mineDamage: 10,
       deploymentZone: 'center',
     },
+    minefields: { count: 8, density: 10 },
   },
   tags: ['hazard', 'mines', 'difficulty'],
 });

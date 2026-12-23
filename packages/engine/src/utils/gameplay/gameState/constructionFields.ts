@@ -41,6 +41,7 @@ export const CONSTRUCTION_FIELDS = [
   'targetingComputerEquipment',
   'tonnage',
   'unitQuirks',
+  'weaponFirepowerById',
   'weaponLocationById',
   'weaponQuirks',
 ] as const satisfies readonly (keyof IGameUnit & keyof IUnitGameState)[];

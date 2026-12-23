@@ -164,11 +164,36 @@ function applyMinefieldReveal(
   state: IGameState,
   payload: IMinefieldChangedPayload,
 ): IGameState {
-  return updateExistingMinefield(state, payload, (minefield) => ({
+  const revealed = updateExistingMinefield(state, payload, (minefield) => ({
     ...minefield,
     hidden: false,
     revealed: true,
   }));
+  return withInfernoHeat(revealed, payload);
+}
+
+/**
+ * An inferno field also leaves heat on the unit that set it off, which burns
+ * until the unit goes prone. Only payloads that carry `externalHeat` do.
+ */
+function withInfernoHeat(
+  state: IGameState,
+  { externalHeat, sourceUnitId }: IMinefieldChangedPayload,
+): IGameState {
+  const unit = sourceUnitId ? state.units[sourceUnitId] : undefined;
+  if (!externalHeat || !sourceUnitId || !unit) return state;
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      [sourceUnitId]: {
+        ...unit,
+        pendingExternalHeat:
+          Math.max(0, unit.pendingExternalHeat ?? 0) + externalHeat,
+        infernoBurning: true,
+      },
+    },
+  };
 }
 
 function applyMinefieldSet(

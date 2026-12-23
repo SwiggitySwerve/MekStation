@@ -1,0 +1,173 @@
+/**
+ * The light, weather, wind and gravity a battle can be set up with, and what
+ * each does. The rules live in `environmentalModifiers.ts` and
+ * `movementStepCost.ts`; the texts here only tell the player about them.
+ */
+import type {
+  IEnvironmentalConditions,
+  LightCondition,
+  WindCondition,
+} from '@/types/gameplay';
+
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
+
+export type BattleWeather =
+  | 'clear'
+  | 'light_rain'
+  | 'heavy_rain'
+  | 'snow'
+  | 'light_fog'
+  | 'heavy_fog'
+  | 'blowing_sand';
+
+interface IConditionOption<T extends string> {
+  readonly value: T;
+  readonly label: string;
+  /** What it does to a battle between 'Mechs and vehicles. */
+  readonly effect: string;
+}
+
+export const LIGHT_OPTIONS: readonly IConditionOption<LightCondition>[] = [
+  { value: 'daylight', label: 'Daylight', effect: 'No effect.' },
+  { value: 'dusk', label: 'Dusk', effect: '+1 to hit.' },
+  {
+    value: 'full_moon',
+    label: 'Full Moon',
+    effect: '+2 to hit and 1 extra MP per hex.',
+  },
+  {
+    value: 'glare',
+    label: 'Glare',
+    effect: '+2 to hit and 1 extra MP per hex.',
+  },
+  {
+    value: 'moonless',
+    label: 'Moonless Night',
+    effect: '+3 to hit, +1 on physical attacks and 2 extra MP per hex.',
+  },
+  {
+    value: 'solar_flare',
+    label: 'Solar Flare',
+    effect: '+3 to hit, +1 on physical attacks and 2 extra MP per hex.',
+  },
+  {
+    value: 'pitch_black',
+    label: 'Pitch Black',
+    effect: '+4 to hit, +2 on physical attacks and 3 extra MP per hex.',
+  },
+];
+
+type WeatherFields = Pick<
+  IEnvironmentalConditions,
+  'precipitation' | 'fog' | 'blowingSand'
+>;
+
+const CLEAR: WeatherFields = {
+  precipitation: 'none',
+  fog: 'none',
+  blowingSand: false,
+};
+
+export const WEATHER_OPTIONS: readonly (IConditionOption<BattleWeather> & {
+  readonly sets: WeatherFields;
+})[] = [
+  { value: 'clear', label: 'Clear', effect: 'No effect.', sets: CLEAR },
+  {
+    value: 'light_rain',
+    label: 'Light Rain',
+    effect: 'Troubles only conventional infantry.',
+    sets: { ...CLEAR, precipitation: 'light_rain' },
+  },
+  {
+    value: 'heavy_rain',
+    label: 'Heavy Rain',
+    effect: "+1 to hit and on 'Mech piloting rolls.",
+    sets: { ...CLEAR, precipitation: 'heavy_rain' },
+  },
+  {
+    value: 'snow',
+    label: 'Snow',
+    effect: '+1 to hit.',
+    sets: { ...CLEAR, precipitation: 'snow' },
+  },
+  {
+    value: 'light_fog',
+    label: 'Light Fog',
+    effect: '1 extra MP per hex.',
+    sets: { ...CLEAR, fog: 'light_fog' },
+  },
+  {
+    value: 'heavy_fog',
+    label: 'Heavy Fog',
+    effect: '+1 to hit with energy weapons and 2 extra MP per hex.',
+    sets: { ...CLEAR, fog: 'heavy_fog' },
+  },
+  {
+    value: 'blowing_sand',
+    label: 'Blowing Sand',
+    effect:
+      '+1 to hit with energy weapons. Sand needs at least a moderate gale.',
+    sets: { ...CLEAR, blowingSand: true },
+  },
+];
+
+export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
+  { value: 'none', label: 'Calm', effect: 'No effect.' },
+  {
+    value: 'moderate',
+    label: 'Moderate Gale',
+    effect: '+1 to hit with missiles.',
+  },
+  {
+    value: 'strong',
+    label: 'Strong Gale',
+    effect:
+      "+2 to hit with missiles, +1 with ballistic weapons and on 'Mech piloting rolls.",
+  },
+];
+
+/** MegaMek 48fcb2f64 PlanetaryConditionsDialog.java accepts the same range. */
+export const GRAVITY_RANGE = { min: 0.1, max: 10 } as const;
+
+/** Older battles recorded dawn and night; they count as dusk and full moon. */
+export function chosenLight(light: LightCondition): LightCondition {
+  if (light === 'dawn') return 'dusk';
+  return light === 'night' ? 'full_moon' : light;
+}
+
+export function chosenWeather(fields: Partial<WeatherFields>): BattleWeather {
+  if (fields.fog && fields.fog !== 'none') return fields.fog;
+  if (fields.precipitation && fields.precipitation !== 'none')
+    return fields.precipitation;
+  return fields.blowingSand ? 'blowing_sand' : 'clear';
+}
+
+/** Complete a setup's choices. Sand needs a moderate gale to blow. */
+export function battleConditions(
+  chosen: Partial<IEnvironmentalConditions>,
+): IEnvironmentalConditions {
+  const conditions = createEnvironmentalConditions(chosen);
+  return conditions.blowingSand && conditions.wind === 'none'
+    ? { ...conditions, wind: 'moderate' }
+    : conditions;
+}
+
+/** Everything out of the ordinary, or that nothing is. */
+export function describeBattleConditions(
+  conditions: Partial<IEnvironmentalConditions> | undefined,
+): string {
+  const { light, wind, gravity, ...weather } = battleConditions(
+    conditions ?? {},
+  );
+  const label = <T extends string>(
+    options: readonly IConditionOption<T>[],
+    chosen: T,
+  ) => options.find(({ value }) => value === chosen)?.label;
+  const parts = [
+    label(LIGHT_OPTIONS, chosenLight(light)),
+    label(WEATHER_OPTIONS, chosenWeather(weather)),
+    ...(wind === 'none' ? [] : [label(WIND_OPTIONS, wind)]),
+    ...(gravity === 1 ? [] : [`${gravity} G`]),
+  ];
+  return parts.filter(Boolean).join(', ');
+}

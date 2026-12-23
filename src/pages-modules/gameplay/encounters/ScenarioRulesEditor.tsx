@@ -1,11 +1,13 @@
 import type { ReactElement } from 'react';
 
 import { Card } from '@/components/ui';
+import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import {
   unjudgedVictoryNote,
   VictoryConditionType,
   type IVictoryCondition,
 } from '@/types/encounter';
+import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
 
 type PrimaryVictoryConditionType =
   | VictoryConditionType.DestroyAll
@@ -30,6 +32,7 @@ interface ScenarioRuleOption {
 }
 
 export const SCENARIO_OPTIONAL_RULES: readonly ScenarioRuleOption[] = [
+  ...BATTLE_SETUP_RULES,
   {
     id: 'tacops_los1',
     label: 'TacOps LOS diagram',
@@ -157,6 +160,10 @@ export function ScenarioRulesEditor({
   const turnLimit = turnLimitFrom(victoryConditions);
   const customDescription = primary.description ?? '';
   const unjudged = unjudgedVictoryNote(primaryType);
+  // Force Enemy Retreat turns Forced Withdrawal on by itself.
+  const setByObjective = (ruleId: string) =>
+    ruleId === FORCED_WITHDRAWAL &&
+    primaryType === VictoryConditionType.Retreat;
 
   const emitVictoryConditions = (
     patch: Partial<{
@@ -277,6 +284,12 @@ export function ScenarioRulesEditor({
             or gone.
           </p>
         )}
+        {primaryType === VictoryConditionType.Retreat && (
+          <p className="text-text-theme-muted mt-3 text-xs">
+            A side loses once all of its units are withdrawing, destroyed or
+            gone. Forced Withdrawal is on.
+          </p>
+        )}
         {unjudged && (
           <p
             role="note"
@@ -297,8 +310,10 @@ export function ScenarioRulesEditor({
                 type="checkbox"
                 className="mt-1"
                 data-testid={`optional-rule-${rule.id}`}
-                checked={optionalRules.includes(rule.id)}
-                disabled={disabled}
+                checked={
+                  setByObjective(rule.id) || optionalRules.includes(rule.id)
+                }
+                disabled={disabled || setByObjective(rule.id)}
                 onChange={(event) =>
                   toggleOptionalRule(rule.id, event.target.checked)
                 }

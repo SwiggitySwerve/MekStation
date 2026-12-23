@@ -9,7 +9,7 @@ import React from 'react';
 
 import type { IBattleModifier } from '@/types/scenario';
 
-import { MINEFIELD, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
+import { AMBUSH, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
 import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 
 const mockRouterPush = jest.fn();
@@ -172,13 +172,13 @@ describe('QuickGameReview play options', () => {
 
   it('lists only applied modifiers of a saved scenario, in current words', () => {
     mockQuickGameState.game.scenario.modifiers = [
-      MINEFIELD,
+      AMBUSH,
       { ...NIGHT_BATTLE, description: 'Saved earlier wording.' },
     ];
     render(<QuickGameReview />);
     mockQuickGameState.game.scenario.modifiers = [];
 
-    expect(screen.queryByText('Minefield')).not.toBeInTheDocument();
+    expect(screen.queryByText(AMBUSH.name)).not.toBeInTheDocument();
     expect(screen.getByText(NIGHT_BATTLE.description)).toBeInTheDocument();
   });
 

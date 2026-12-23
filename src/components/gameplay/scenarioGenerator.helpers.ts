@@ -9,19 +9,6 @@ export interface GeneratorConfig {
   skillLevel: OpForSkillLevel;
 }
 
-export const ERA_OPTIONS = [
-  {
-    value: Era.LATE_SUCCESSION_WARS,
-    label: 'Late Succession Wars (2901-3019)',
-  },
-  { value: Era.RENAISSANCE, label: 'Renaissance (3020-3049)' },
-  { value: Era.CLAN_INVASION, label: 'Clan Invasion (3050-3061)' },
-  { value: Era.CIVIL_WAR, label: 'Civil War (3062-3067)' },
-  { value: Era.JIHAD, label: 'Jihad (3068-3081)' },
-  { value: Era.DARK_AGE, label: 'Dark Age (3082-3150)' },
-  { value: Era.IL_CLAN, label: 'ilClan (3151+)' },
-];
-
 export const BIOME_OPTIONS = [
   { value: '', label: 'Random' },
   { value: BiomeType.Plains, label: 'Plains' },

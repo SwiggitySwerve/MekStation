@@ -40,7 +40,7 @@ interface IAIPhysicalAttackTurn {
 function declare(
   input: IAIPhysicalAttackTurn,
   targetId: string,
-  { attackType, limb }: IPhysicalAttackOrder,
+  { attackType, limb, twoHandedZweihander }: IPhysicalAttackOrder,
 ): IGameSession {
   const { session, unit } = input;
   return declarePhysicalAttack(session, unit.id, targetId, attackType, {
@@ -53,6 +53,7 @@ function declare(
       pilotingSkill: input.pilotingByUnit.get(unit.id),
     }),
     ...(limb ? { limb } : {}),
+    ...(twoHandedZweihander ? { twoHandedZweihander } : {}),
   });
 }
 

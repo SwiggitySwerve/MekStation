@@ -306,6 +306,9 @@ function buildDecompositionMovementContext(
         ...(stepDefaults.animalMimicGait !== undefined
           ? { animalMimicGait: stepDefaults.animalMimicGait }
           : {}),
+        ...(stepDefaults.environmentalSpecialty !== undefined
+          ? { environmentalSpecialty: stepDefaults.environmentalSpecialty }
+          : {}),
         ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
       };
   return movementCostContextForStep(baseContext, true);

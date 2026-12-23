@@ -241,6 +241,8 @@ export const PhysicalIntentSchema = z.object({
   targetId: z.string().min(1),
   attackType: z.enum(SUPPORTED_PHYSICAL_ATTACK_TYPES),
   limb: z.enum(['leftArm', 'rightArm', 'leftLeg', 'rightLeg']).optional(),
+  /** Swung with both hands (Zweihander). */
+  twoHandedZweihander: z.literal(true).optional(),
 });
 
 const RequestSpotIntentSchema = z.object({
