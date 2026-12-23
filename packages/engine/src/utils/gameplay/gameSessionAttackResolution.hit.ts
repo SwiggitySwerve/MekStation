@@ -19,6 +19,7 @@ import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
+import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
@@ -436,7 +437,10 @@ function applyHitGroup(
     location as CombatLocation,
     damage,
     d6Roller,
-    { rollCriticalHits: false },
+    {
+      rollCriticalHits: false,
+      hitKind: weaponHitKind(input.weaponId, input.weaponName),
+    },
   );
 
   currentSession = emitLocationDamageEvents({

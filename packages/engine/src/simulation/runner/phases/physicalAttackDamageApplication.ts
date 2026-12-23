@@ -96,6 +96,7 @@ function resolvePhysicalDamageResult(
     options.hitLocation,
     options.damage,
     options.d6Roller,
+    { hitKind: 'physical' },
   );
 }
 

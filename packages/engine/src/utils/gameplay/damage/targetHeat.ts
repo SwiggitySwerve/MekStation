@@ -23,6 +23,7 @@ import {
   isPlasmaRifle,
   tracksHeat,
 } from './plasmaCannon';
+import { hitKindArmorFor } from './specialArmor';
 
 export const EXTERNAL_HEAT_CAP_PER_TURN = 15;
 
@@ -134,7 +135,7 @@ export function heatArmorFor(
 ): 'heatdissipating' | 'reflective' | undefined {
   const name = armorType?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
   if (name.endsWith('heatdissipating')) return 'heatdissipating';
-  return name.endsWith('reflective') ? 'reflective' : undefined;
+  return hitKindArmorFor(armorType) === 'reflective' ? 'reflective' : undefined;
 }
 
 /**

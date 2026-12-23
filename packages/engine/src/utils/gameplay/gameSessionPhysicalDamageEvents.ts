@@ -83,6 +83,8 @@ interface IAppendPhysicalAttackDamageEventsOptions {
  * from the battle dice. Critical hits are left to `appendPhysicalLocationDamage`,
  * so no critical is rolled that no event records: version 4 (`sequencedTurns`)
  * determines them there, and producers 1-3 never recorded any.
+ *
+ * The hit is an impact unless the caller says otherwise with `null`.
  */
 export function resolvePhysicalLocationDamage(
   session: IGameSession,
@@ -90,6 +92,7 @@ export function resolvePhysicalLocationDamage(
   location: CombatLocation,
   damage: number,
   d6Roller: D6Roller,
+  hitKind: 'physical' | null = 'physical',
 ): PhysicalDamageResult {
   return resolveDamagePipeline(
     {
@@ -99,7 +102,7 @@ export function resolvePhysicalLocationDamage(
     location,
     damage,
     d6Roller,
-    { rollCriticalHits: false },
+    { rollCriticalHits: false, hitKind: hitKind ?? undefined },
   );
 }
 

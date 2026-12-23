@@ -296,7 +296,7 @@ function appendFallCluster(
     cluster.location,
     cluster.damage,
     d6Roller,
-    { rollCriticalHits: false },
+    { rollCriticalHits: false, hitKind: 'physical' },
   );
   let current = emitLocationDamageEvents({
     session,

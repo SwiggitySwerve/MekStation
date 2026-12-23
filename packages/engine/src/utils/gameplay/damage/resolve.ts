@@ -1,6 +1,7 @@
 import { CombatLocation } from '@/types/gameplay';
 
 import type { D6Roller } from '../diceTypes';
+import type { ArmorHitKind } from './specialArmor';
 
 import { finalizeDamageResolution } from './finalize';
 import {
@@ -22,10 +23,14 @@ export function resolveDamage(
   location: CombatLocation,
   damage: number,
   roller?: D6Roller,
-  options: { readonly rollCriticalHits?: boolean } = {},
+  options: {
+    readonly rollCriticalHits?: boolean;
+    /** What the hit is, for armor that treats it differently. */
+    readonly hitKind?: ArmorHitKind;
+  } = {},
 ): IResolveDamageResult {
   const { state: stateAfterDamage, results: locationDamages } =
-    applyDamageWithTransfer(state, location, damage);
+    applyDamageWithTransfer(state, location, damage, options.hitKind);
 
   return finalizeDamageResolution({
     initialState: state,

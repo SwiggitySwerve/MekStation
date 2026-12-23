@@ -20,6 +20,7 @@ import {
   resolveDamage,
 } from '@/utils/gameplay/damage';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
+import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import { determineHitLocation } from '@/utils/gameplay/hitLocation';
@@ -252,6 +253,7 @@ export function resolveWeaponHit(options: {
     location,
     damage,
     d6Roller,
+    { hitKind: weaponHitKind(weaponId, weapon.name) },
   );
   let manifestAfterCriticals = damageResult.manifest ?? targetManifest;
   let componentDamageAfterCriticals =

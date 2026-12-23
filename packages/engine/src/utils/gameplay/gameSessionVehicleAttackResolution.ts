@@ -20,6 +20,7 @@ import type {
 } from './nativeAttackHitEvents';
 
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
+import { weaponHitKind } from './damage/specialArmor';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -241,6 +242,9 @@ function strikeVehicle(
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
     physical,
+    energy:
+      !physical &&
+      weaponHitKind(params.weaponId, params.weaponData.weaponName) === 'energy',
     internal: pierce,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
