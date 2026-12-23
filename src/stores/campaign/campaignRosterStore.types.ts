@@ -6,7 +6,7 @@
  * the type surface (store state shape, action contract, and the public
  * payload/record interfaces) lives here as a co-located sibling. The store
  * module re-exports the public names (`UnitReadiness`, `ICampaignMissionRecord`,
- * `IUnitDamageState`, `CampaignRosterStore`) so all existing importers keep
+ * `CampaignRosterStore`) so all existing importers keep
  * working unchanged.
  *
  * @see ./useCampaignRosterStore.ts
@@ -31,32 +31,6 @@ export interface ICampaignMissionRecord {
   readonly deployedUnitIds: readonly string[];
   readonly completedAt?: string;
   readonly turnsPlayed?: number;
-}
-
-/**
- * Serializable damage carry-forward payload from the game-session layer.
- *
- * Produced by `GameSessionPage.states.tsx` from `IUnitGameState` after
- * a battle completes. Consumed by the roster store to (a) refresh the roster
- * projection's `readiness` field and (b) write deltas into the canonical
- * `ICampaign.unitCombatStates` via `useCampaignStore.updateCampaign`.
- *
- * NOTE: The name retains the legacy `IUnitDamageState` label because
- * another shape shares the name elsewhere
- * (`src/utils/gameplay/damage/types.ts`) and
- * this carry-forward shape has been the roster-store-local one all
- * along. The rename to a unique label is left to PR-C cleanup.
- */
-export interface IUnitDamageState {
-  readonly unitId: string;
-  /** Per-location armor damage (points lost). */
-  readonly armorDamage: Record<string, number>;
-  /** Per-location structure damage (points lost). */
-  readonly structureDamage: Record<string, number>;
-  /** Destroyed component names (synthesized to IDestroyedComponent on write). */
-  readonly destroyedComponents: string[];
-  /** Is unit completely destroyed? */
-  readonly destroyed: boolean;
 }
 
 /** Reactive state slice held by the campaign roster store. */
@@ -153,25 +127,13 @@ export interface CampaignRosterActions {
     missionId?: string,
   ) => string;
 
-  /** Record mission outcome and apply damage */
+  /** Record mission outcome */
   completeMission: (
     missionId: string,
     result: BattleResult,
-    damageStates: IUnitDamageState[],
     gameSessionId?: string,
     turnsPlayed?: number,
   ) => void;
-
-  /**
-   * Apply damage carry-forward from battle results.
-   *
-   * Refreshes the roster projection's `readiness` field. Canonical
-   * `unitCombatStates` is written only by `postBattleProcessor` (T1);
-   * this no longer writes it. Does NOT store armor /
-   * structure / destroyed-component lists on the projection itself
-   * (that conflated legacy roster-unit shape was deleted in PR-C).
-   */
-  applyDamageCarryForward: (damageStates: IUnitDamageState[]) => void;
 
   /** Get mission history */
   getMissionHistory: () => ICampaignMissionRecord[];
