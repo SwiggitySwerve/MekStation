@@ -2,8 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { Unit } from '../catalog';
 import type { BlkFile } from '../source';
 
+import { convertMtf } from '../families/battlemech/unit';
+import { writeJson } from '../json';
 import { readBlkFile } from '../source';
 
 /** A BLK file as a converter receives it. */
@@ -38,4 +41,15 @@ export function withFiles<T>(
   } finally {
     rmSync(folder, { recursive: true });
   }
+}
+
+/** Converts the lines of an MTF file; `warn` receives the warnings. */
+export function mtfUnit(
+  lines: readonly string[],
+  warn: (message: string) => void = () => undefined,
+): Unit {
+  const unit = convertMtf(lines, warn);
+  if (!unit) throw new Error('The converter gave no unit');
+  // As written: without the unset fields, and with objects in place of maps.
+  return JSON.parse(writeJson(unit)) as Unit;
 }
