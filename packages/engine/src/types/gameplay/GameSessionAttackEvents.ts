@@ -302,6 +302,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
    * hardened or Ferro-Lamellor armor makes it differ from `damage`.
    */
   readonly phaseDamage?: number;
+  /** Damage a Cowl quirk stopped in front of the armor. */
+  readonly cowlDamage?: number;
   /** Armor remaining after damage (hardened armor can keep a half point) */
   readonly armorRemaining: number;
   /** Structure remaining after damage */

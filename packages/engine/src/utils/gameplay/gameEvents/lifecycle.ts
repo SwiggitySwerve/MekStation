@@ -36,7 +36,7 @@ type GameCreatedEventArgs = [
   minefields?: Readonly<Record<string, IRepresentedMinefieldState>>,
 ];
 
-export interface ICreateGameCreatedEventInput {
+interface ICreateGameCreatedEventInput {
   readonly sequencedTurns?: boolean;
   readonly gameId: string;
   readonly config: IGameConfig;

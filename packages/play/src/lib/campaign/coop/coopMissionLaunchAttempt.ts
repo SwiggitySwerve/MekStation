@@ -1,15 +1,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { TACTICAL_PLAYER_SLOTS } from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 
 import type { LaunchCoopMissionResult } from './launchCoopMission';
-
-import {
-  getCoopMatchId,
-  getCoopLocalPlayerId,
-  getCoopOtherPlayerId,
-} from './coopRuntimeSession';
 
 export type CoopMissionLaunchReceipt = Pick<
   Extract<LaunchCoopMissionResult, { ok: true }>,
@@ -169,15 +164,11 @@ export type CoopCampaign = ICampaign & {
   readonly coopSession: NonNullable<ICampaign['coopSession']>;
 };
 
-export interface ICoopIdentity {
-  readonly matchId: string | null;
-  readonly localPlayerId: string;
-  readonly otherPlayerId: string;
-}
-
 export interface ICoopLaunchReadiness {
-  readonly bothChosen: boolean;
+  readonly allChosen: boolean;
   readonly noDeploy: boolean;
+  /** More players deploy than a mission has places for. */
+  readonly tooManyDeploy: boolean;
   readonly canLaunch: boolean;
 }
 
@@ -187,27 +178,18 @@ export function hasCoopSession(
   return Boolean(campaign?.coopSession);
 }
 
-export function coopIdentity(campaign: ICampaign | null): ICoopIdentity {
-  const coopSession = campaign?.coopSession;
-  return {
-    matchId: getCoopMatchId(coopSession) ?? null,
-    localPlayerId: coopSession ? getCoopLocalPlayerId(coopSession) : 'host',
-    otherPlayerId: coopSession ? getCoopOtherPlayerId(coopSession) : 'guest',
-  };
-}
-
-export function defaultParticipationChoice(
-  campaign: ICampaign | null,
-): CoopParticipationChoice {
-  return campaign?.coopSession?.mode === 'host' ? 'deploy' : 'command-hq';
-}
-
+/** Whether a mission can start with these players' picks, one per player. */
 export function coopLaunchReadiness(
-  localChoice: CoopParticipationChoice,
-  otherChoice: CoopParticipationChoice | undefined,
+  choices: readonly (CoopParticipationChoice | undefined)[],
 ): ICoopLaunchReadiness {
-  const bothChosen = otherChoice !== undefined;
-  const noDeploy =
-    bothChosen && localChoice !== 'deploy' && otherChoice !== 'deploy';
-  return { bothChosen, noDeploy, canLaunch: bothChosen && !noDeploy };
+  const allChosen = choices.length > 1 && !choices.includes(undefined);
+  const deploying = choices.filter((choice) => choice === 'deploy').length;
+  const noDeploy = allChosen && deploying === 0;
+  const tooManyDeploy = deploying > TACTICAL_PLAYER_SLOTS.length;
+  return {
+    allChosen,
+    noDeploy,
+    tooManyDeploy,
+    canLaunch: allChosen && !noDeploy && !tooManyDeploy,
+  };
 }

@@ -71,7 +71,7 @@ export interface IKillCredit {
   readonly cause: IUnitDestroyedPayload['cause'];
 }
 
-export interface IUnitPerformance {
+interface IUnitPerformance {
   readonly unitId: string;
   readonly damageDealt: number;
   readonly damageReceived: number;

@@ -266,7 +266,7 @@ const fixedSlots = (
     destroyed: false,
   }));
 
-export interface IStructuralCriticalSlotOptions {
+interface IStructuralCriticalSlotOptions {
   readonly engineType: EngineType;
   readonly gyroType?: GyroType;
   readonly isSuperheavy?: boolean;

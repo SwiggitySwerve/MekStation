@@ -16,7 +16,7 @@ import {
   type IBattleArmorEventContext,
 } from './battleArmorCommon';
 
-export interface ICreateVibroClawAttackResolvedEventInput extends IBattleArmorEventContext {
+interface ICreateVibroClawAttackResolvedEventInput extends IBattleArmorEventContext {
   readonly targetUnitId: string;
   /** Total damage dealt (missileHits × claws). */
   readonly damage: number;

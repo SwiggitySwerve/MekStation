@@ -20,6 +20,11 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { getAllUnits } from '@/types/campaign/Force';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
+import {
+  campaignUnitQuirks,
+  maintenanceCycleMultiplier,
+  maintenanceQuirkModifiers,
+} from '@/utils/gameplay/quirkModifiers';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
@@ -121,11 +126,18 @@ export function createMaintenanceProcessor(
       let shiftHours = DEFAULT_DAILY_REPAIR_HOURS;
 
       for (const unitId of maintainedUnits(campaign)) {
-        const before: IUnitMaintenance = kept[unitId] ?? NEW_UNIT_MAINTENANCE;
+        const { cycleLength: _, ...before }: IUnitMaintenance =
+          kept[unitId] ?? NEW_UNIT_MAINTENANCE;
         if (before.countedOn === day) continue;
+        const quirks = campaignUnitQuirks(
+          options,
+          campaign.unitMaxStates?.[unitId]?.maintenanceQuirks,
+        );
+        const rugged = maintenanceCycleMultiplier(quirks);
+        const length = rugged > 1 ? { cycleLength: cycle * rugged } : {};
         const cycleDays = before.cycleDays + weight;
-        if (cycleDays < cycle) {
-          kept[unitId] = { ...before, cycleDays, countedOn: day };
+        if (cycleDays < cycle * rugged) {
+          kept[unitId] = { ...before, ...length, cycleDays, countedOn: day };
           continue;
         }
 
@@ -135,6 +147,10 @@ export function createMaintenanceProcessor(
         const maintained = hiredSkill !== undefined || inShift;
         if (inShift) shiftHours -= HOURS_PER_CHECK;
 
+        const modifiers = maintenanceQuirkModifiers(
+          quirks,
+          date.getUTCFullYear(),
+        );
         const {
           quality,
           roll,
@@ -145,6 +161,10 @@ export function createMaintenanceProcessor(
             quality: before.quality,
             techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
             unpaid,
+            quirkModifier: modifiers.reduce(
+              (sum, { modifier }) => sum + modifier,
+              0,
+            ),
           },
           random,
         );
@@ -158,6 +178,7 @@ export function createMaintenanceProcessor(
           tickets.push(...broken.tickets);
         }
         kept[unitId] = {
+          ...length,
           quality,
           cycleDays: 0,
           countedOn: day,
@@ -169,6 +190,9 @@ export function createMaintenanceProcessor(
             targetNumber,
             qualityBefore: before.quality,
             ...(broken ? { damage: broken.damage } : {}),
+            ...(modifiers.length > 0
+              ? { quirks: modifiers.map(({ label }) => label) }
+              : {}),
           },
         };
         if (quality !== before.quality || !maintained || broken) {

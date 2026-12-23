@@ -15,8 +15,6 @@ import type {
 } from '../criticalHitResolution/types';
 import type { ArmorTypeByLocation } from './specialArmor';
 
-import { roll2d6 } from '../hitLocation';
-
 export type RearArmorLocation = 'center_torso' | 'left_torso' | 'right_torso';
 
 /**
@@ -51,6 +49,8 @@ export interface IUnitDamageState {
   readonly destroyedLocations: readonly CombatLocation[];
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  /** Points the Cowl quirk can still stop of a hit on the head. */
+  readonly cowlArmor?: number;
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;
   /** False when the pilot's neural interface is switched off. */
@@ -146,15 +146,6 @@ export interface IResolveDamageResult {
    * shots see the already-destroyed slots and don't re-roll them.
    */
   manifest?: CriticalSlotManifest;
-}
-
-export interface ITerrainDamageResult extends IResolveDamageResult {
-  terrainEffects?: {
-    drowningCheckTriggered: boolean;
-    drowningRoll?: ReturnType<typeof roll2d6>;
-    drowningCheckPassed?: boolean;
-    drowningDamage?: number;
-  };
 }
 
 export type PilotDamageSource =

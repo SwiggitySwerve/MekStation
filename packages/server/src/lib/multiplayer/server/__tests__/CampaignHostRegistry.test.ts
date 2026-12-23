@@ -534,28 +534,16 @@ describe('CampaignHostRegistry', () => {
       },
     });
 
-    const choice = (playerId: string, forceId: string, unitId: string) => ({
-      matchId: 'match-campaign',
-      missionId: 'mission-1',
-      playerId,
-      role: playerId === 'pid_host' ? ('host' as const) : ('guest' as const),
-      choice: 'deploy' as const,
-      force: {
-        id: forceId,
-        name: forceId,
-        subForceIds: [],
-        unitIds: [unitId],
-        forceType: ForceRole.STANDARD,
-        formationLevel: FormationLevel.LANCE,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      },
-    });
-
-    entry.publishParticipation(choice('pid_host', 'force-host', 'unit-host'));
-    entry.publishParticipation(
-      choice('pid_guest', 'force-guest', 'unit-guest'),
-    );
+    for (const [playerId, forceId] of [
+      ['pid_host', 'force-host'],
+      ['pid_guest', 'force-guest'],
+    ]) {
+      await entry.host.chooseMissionForce({
+        actorId: playerId,
+        pick: { missionId: 'mission-1', playerId, forceId, choice: 'deploy' },
+        isParticipant: () => true,
+      });
+    }
 
     const remaining = entry.getParticipationRecords('mission-1');
 

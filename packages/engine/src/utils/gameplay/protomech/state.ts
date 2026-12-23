@@ -124,7 +124,7 @@ export function protoHasLocation(
 /**
  * Construction parameters for a fresh proto combat state.
  */
-export interface ICreateProtoCombatStateParams {
+interface ICreateProtoCombatStateParams {
   readonly unitId: string;
   readonly chassisType: ProtoChassis;
   readonly hasMainGun: boolean;

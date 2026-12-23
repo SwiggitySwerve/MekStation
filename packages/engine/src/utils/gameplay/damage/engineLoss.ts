@@ -14,7 +14,7 @@ import type { ICriticalContext } from './types';
 
 import { applyCriticalHitEffect } from '../criticalHitResolution/effects';
 
-export interface ISideTorsoEngineLoss {
+interface ISideTorsoEngineLoss {
   readonly manifest: CriticalSlotManifest;
   readonly componentDamage: IComponentDamageState;
   /** One `critical_hit_resolved` per engine slot that went with the torso. */

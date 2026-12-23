@@ -104,3 +104,18 @@ export function calculatePilotingQuirkPSRModifier(
 
   return modifier;
 }
+
+/** Quirks on an aircraft's control roll (MegaMek 48fcb2f64 Aero.java:1585). */
+export function calculateControlRollQuirkModifier(
+  unitQuirks: readonly string[] = [],
+  pilotAbilities: readonly string[] = [],
+): number {
+  return (
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.ATMOSPHERIC_FLYER) ? -1 : 0) +
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.ATMOSPHERIC_INSTABILITY) ? 1 : 0) +
+    (hasQuirk(unitQuirks, UNIT_QUIRK_IDS.CRAMPED_COCKPIT) &&
+    !pilotAbilities.includes(SMALL_PILOT_ABILITY_ID)
+      ? 1
+      : 0)
+  );
+}

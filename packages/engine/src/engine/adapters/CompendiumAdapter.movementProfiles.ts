@@ -9,13 +9,10 @@ import type {
   MovementTerrainProfile,
 } from '@/types/gameplay/HexGridInterfaces';
 
-import { UNIT_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers';
-
 import {
   booleanField,
   normalizedKey,
   recordField,
-  stringArrayField,
   stringField,
 } from './CompendiumAdapter.fields';
 import {
@@ -218,9 +215,6 @@ export function standUpCapabilityFromUnitData(
     standUpArmActuatorsFromSource(source) ??
     standUpArmActuatorsFromSource(movement) ??
     standUpArmActuatorsFromSource(unitData);
-  const noMinimalArmsQuirk = stringArrayField(unitData, 'quirks').some(
-    (quirk) => normalizedKey(quirk) === normalizedKey(UNIT_QUIRK_IDS.NO_ARMS),
-  );
   const tacOpsAttemptingStand =
     booleanField(unitData, ...TAC_OPS_ATTEMPTING_STAND_FIELDS) ||
     booleanField(movement, ...TAC_OPS_ATTEMPTING_STAND_FIELDS) ||
@@ -240,13 +234,11 @@ export function standUpCapabilityFromUnitData(
 
   const standUpCapability: IMovementStandUpCapability = {
     ...(standUpLegProfile ? { standUpLegProfile } : {}),
-    ...(noMinimalArmsQuirk ? { noMinimalArmsQuirk } : {}),
     ...(tacOpsAttemptingStand ? { tacOpsAttemptingStand } : {}),
     ...(armActuators ? { armActuators } : {}),
   };
 
   return standUpCapability.standUpLegProfile ||
-    standUpCapability.noMinimalArmsQuirk ||
     standUpCapability.tacOpsAttemptingStand ||
     standUpCapability.armActuators !== undefined
     ? standUpCapability

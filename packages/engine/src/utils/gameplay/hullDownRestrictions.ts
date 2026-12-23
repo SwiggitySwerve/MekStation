@@ -15,11 +15,11 @@ export const HULL_DOWN_FRONT_WEAPON_BLOCKED_REASON =
 
 export const HULL_DOWN_KICK_BLOCKED_REASON = 'Attacker is hull down';
 
-export interface IWeaponWithMountLocation {
+interface IWeaponWithMountLocation {
   readonly location?: string | null;
 }
 
-export interface IWeaponWithVehicleMountLocation {
+interface IWeaponWithVehicleMountLocation {
   readonly mode?: WeaponFireMode;
   readonly vehicleMountLocation?:
     | VehicleLocation
@@ -28,7 +28,7 @@ export interface IWeaponWithVehicleMountLocation {
     | null;
 }
 
-export interface IRepresentedVehicleAttackerInput {
+interface IRepresentedVehicleAttackerInput {
   readonly unitType?: UnitType | string | null;
   readonly tokenUnitType?: TokenUnitType | null;
   readonly combatStateKind?: string | null;
@@ -142,7 +142,7 @@ export function isLegMountedWeaponLocation(
   return normalized === 'leg' || normalized.endsWith('_leg');
 }
 
-export function isFrontVehicleWeaponLocation(
+function isFrontVehicleWeaponLocation(
   location: VehicleLocation | VTOLLocation | string | null | undefined,
 ): boolean {
   return normalizeWeaponMountLocation(location) === 'front';

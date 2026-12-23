@@ -24,7 +24,7 @@ export const AERO_HEAT_AUTO_SHUTDOWN_THRESHOLD = 25;
 // Types
 // ============================================================================
 
-export interface IAerospaceHeatEffect {
+interface IAerospaceHeatEffect {
   /** Effective thrust penalty this turn from heat. */
   readonly thrustPenalty: number;
   /** True when a shutdown check is required. */
@@ -35,7 +35,7 @@ export interface IAerospaceHeatEffect {
   readonly autoShutdown: boolean;
 }
 
-export interface IResolveHeatParams {
+interface IResolveHeatParams {
   readonly state: IAerospaceCombatState;
   /** Heat generated this turn by weapon fire / engine hits / etc. */
   readonly heatGeneratedThisTurn: number;
@@ -43,7 +43,7 @@ export interface IResolveHeatParams {
   readonly diceRoller?: D6Roller;
 }
 
-export interface IResolveHeatResult {
+interface IResolveHeatResult {
   readonly state: IAerospaceCombatState;
   readonly effect: IAerospaceHeatEffect;
   /** True when the shutdown check was performed and failed. */

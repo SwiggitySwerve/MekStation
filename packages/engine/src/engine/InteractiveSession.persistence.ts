@@ -105,7 +105,7 @@ export class InteractiveSessionRecoveryCorruptError extends Error {
   }
 }
 
-export class InteractiveSessionLaunchPersistenceError extends Error {
+class InteractiveSessionLaunchPersistenceError extends Error {
   constructor(readonly originalError?: unknown) {
     super(INTERACTIVE_SESSION_LAUNCH_STORAGE_UNAVAILABLE_MESSAGE);
     this.name = 'InteractiveSessionLaunchPersistenceError';
@@ -268,7 +268,7 @@ async function reportTailDivergenceIfNeeded(
   }
 }
 
-export function showMatchLogDivergenceToast(): void {
+function showMatchLogDivergenceToast(): void {
   getInteractiveSessionHost()?.showError(MATCH_LOG_DIVERGENCE_MESSAGE);
 }
 

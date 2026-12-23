@@ -32,11 +32,11 @@ import { aggregateBatchOutcomes } from './aggregateBatchOutcomes';
 export const DEFAULT_RUN_COUNT = 100;
 
 /** Inclusive bounds for `options.runs`. */
-export const MIN_RUN_COUNT = 1;
-export const MAX_RUN_COUNT = 5000;
+const MIN_RUN_COUNT = 1;
+const MAX_RUN_COUNT = 5000;
 
 /** Spec § 8: yield to the event loop every N runs. */
-export const YIELD_INTERVAL = 10;
+const YIELD_INTERVAL = 10;
 
 /**
  * Spec § 7.2: abort the batch if more than this fraction of runs error
@@ -44,7 +44,7 @@ export const YIELD_INTERVAL = 10;
  * have been attempted (small batches are not aborted on a single bad
  * run).
  */
-export const SYSTEMIC_ERROR_THRESHOLD = 0.2;
+const SYSTEMIC_ERROR_THRESHOLD = 0.2;
 
 // =============================================================================
 // Public types

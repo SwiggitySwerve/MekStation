@@ -34,6 +34,10 @@ import {
 
 export { RECEIPTS_SUPERSEDED_TABLE };
 
+/**
+ * The match database's version, stamped on every open. A schema change that an
+ * older build must not open raises it; such a build then refuses the file.
+ */
 export const MATCH_STORE_SUPERSESSION_USER_VERSION = 1;
 
 /** Payload and delivery metadata shared by the live and archived outcome. */

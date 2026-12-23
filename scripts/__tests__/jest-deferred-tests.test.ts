@@ -48,15 +48,10 @@ describe('test groups a pull request leaves to main', () => {
     expect(deferred.deferredGroups([file])).toEqual([]);
   });
 
-  it('keeps the tooling tests that check product source', () => {
-    const isDeferred = deferred.deferredMatcher('all');
-    expect(
-      isDeferred('scripts/__tests__/server-runtime-graph-guard.test.ts'),
-    ).toBe(false);
-    expect(isDeferred('scripts/__tests__/check-domain-ownership.test.ts')).toBe(
-      false,
-    );
-    expect(isDeferred('scripts/__tests__/lint-units.test.ts')).toBe(true);
+  it('defers only the miniature model tests', () => {
+    const cut = testFiles.filter(deferred.deferredMatcher('all'));
+    expect(cut.length).toBeGreaterThan(0);
+    expect(cut.filter((file) => !/miniature/i.test(file))).toEqual([]);
   });
 
   it.each(Object.entries(deferred.GROUPS))(

@@ -21,7 +21,7 @@
 import { IForce } from '@/types/force/ForceInterfaces';
 
 /** Per-side unit counts in the shape `ISimulationConfig.unitCount` expects. */
-export interface ISwarmUnitCounts {
+interface ISwarmUnitCounts {
   /** Side A (runner-internal `player-*` units) — actual fielded count. */
   readonly player: number;
   /** Side B (runner-internal `opponent-*` units) — actual fielded count. */

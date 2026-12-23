@@ -390,7 +390,7 @@ it('rebuilds the last committed rules and unrelated changes from the journal bef
   expect((await send(edit(saved, 'paused', {}))).status).toBe(403);
   expect((await post(missionRequest(reopened), fixture.host)).status).toBe(403);
   reopened.syncSession.noteGmConnected();
-  acceptFixtureParticipation(reopened, fixture.contributors);
+  await acceptFixtureParticipation(reopened, fixture.contributors);
   expect((await post(missionRequest(reopened), fixture.host)).status).toBe(201);
 });
 
@@ -467,7 +467,7 @@ it('requires the GM and both players to review each change and retains both open
     return { matchId, recorded, log, request };
   };
   const first = await launch('mission-1', await view(edit(await view())));
-  acceptFixtureParticipation(entry, fixture.contributors, 'mission-2');
+  await acceptFixtureParticipation(entry, fixture.contributors, 'mission-2');
   const next = await launch(
     'mission-2',
     await view(edit(await view(), 'reset', {})),

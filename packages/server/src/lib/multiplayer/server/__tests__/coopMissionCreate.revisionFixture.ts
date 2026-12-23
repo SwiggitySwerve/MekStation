@@ -79,8 +79,10 @@ export interface IRosterSeed {
   readonly unitId: string;
   readonly unitRef: string;
   readonly sourceVersion?: number;
-  /** The pilot is a recruit with these skills and no record yet. */
-  readonly recruit?: IPilotSkills;
+  /** The pilot is a recruit with this offer data and no record yet. */
+  readonly recruit?: IPilotSkills & {
+    readonly abilityIds?: readonly string[];
+  };
 }
 
 export function libraryPayload(leftArm: number): Record<string, unknown> {
@@ -151,7 +153,7 @@ async function seedCampaign(
       ...(unit.sourceVersion === undefined
         ? {}
         : { sourceVersion: unit.sourceVersion }),
-      unitName: unit.unitId,
+      unitName: unit.unitId.replace('unit-', 'Mech '),
       pilotId: `pilot-${unit.unitId}`,
       chassisVariant: 'Fixture',
       readiness: 'Ready',
@@ -304,7 +306,7 @@ export async function openRevisionFixture(
       .parse(registered.body);
     const entry = getCampaignHostRegistry().get(matchId);
     assert.ok(entry);
-    acceptFixtureParticipation(entry, [
+    await acceptFixtureParticipation(entry, [
       { playerId: host.playerId, forceId: 'force-host', choice: 'deploy' },
       { playerId: guest.playerId, forceId: 'force-guest', choice: 'deploy' },
     ]);

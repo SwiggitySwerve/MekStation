@@ -72,6 +72,8 @@ export interface IMaintenanceCheckInput {
   readonly techSkill?: number;
   /** The campaign could not pay for its maintenance. */
   readonly unpaid: boolean;
+  /** The sum of the unit's quirk modifiers. */
+  readonly quirkModifier?: number;
 }
 
 export interface IMaintenanceCheckResult {
@@ -86,12 +88,14 @@ export function maintenanceTarget({
   quality,
   techSkill,
   unpaid,
+  quirkModifier = 0,
 }: IMaintenanceCheckInput): number {
   return (
     (techSkill ?? UNMAINTAINED_TARGET) +
     MAINTENANCE_BONUS +
     QUALITY_TN_MODIFIER[quality] +
-    (unpaid ? 1 : 0)
+    (unpaid ? 1 : 0) +
+    quirkModifier
   );
 }
 

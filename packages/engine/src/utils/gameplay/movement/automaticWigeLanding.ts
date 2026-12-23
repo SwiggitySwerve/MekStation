@@ -10,7 +10,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
-export const AUTOMATIC_WIGE_LANDING_REASON =
+const AUTOMATIC_WIGE_LANDING_REASON =
   'MegaMek automatic WiGE landing: unit moved below the minimum airborne distance';
 
 interface IAutomaticWigeLandingOwner {
@@ -19,7 +19,7 @@ interface IAutomaticWigeLandingOwner {
   readonly minimumDistance: number;
 }
 
-export interface IAutomaticWigeLandingContext {
+interface IAutomaticWigeLandingContext {
   readonly automaticLandingRequired: true;
   readonly automaticLandingReason: string;
   readonly automaticLandingMode: 'wige';

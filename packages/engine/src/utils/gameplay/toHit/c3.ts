@@ -18,7 +18,7 @@ import {
 import { IWeaponRangeProfile } from '../range';
 import { calculateToHit, type ICalculateToHitInput } from './calculate';
 
-export interface IC3ToHitInput {
+interface IC3ToHitInput {
   readonly attackerEntityId: string;
   readonly targetPosition: IHexCoordinate;
   readonly weaponRangeProfile: IWeaponRangeProfile;
@@ -27,13 +27,13 @@ export interface IC3ToHitInput {
   readonly targetingOptions?: IC3TargetingOptions;
 }
 
-export interface IC3RangeBracketSelection {
+interface IC3RangeBracketSelection {
   readonly weaponIndex: number;
   readonly effectiveRangeBracket: RangeBracket;
   readonly c3Result: IC3TargetingResult;
 }
 
-export interface ICalculateToHitWithC3Input extends ICalculateToHitInput {
+interface ICalculateToHitWithC3Input extends ICalculateToHitInput {
   readonly c3Input: IC3ToHitInput;
 }
 

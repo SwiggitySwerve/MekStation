@@ -45,6 +45,7 @@ import {
   requireCoopMissionMember,
 } from '@/lib/multiplayer/server/coopMissionAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { completeHostedEncounterIfEnded } from '@/lib/multiplayer/server/matchCompletion';
 import { validateContractLaunchLinkage } from '@/services/encounter/EncounterLifecycle';
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
@@ -77,9 +78,7 @@ async function readMatch(
   try {
     return await store.getMatchMeta(matchId);
   } catch (error) {
-    // REST and server.js load separate class graphs around the shared store.
-    if (error instanceof Error && error.name === 'MatchNotFoundError')
-      return null;
+    if (isMatchNotFound(error)) return null;
     throw error;
   }
 }

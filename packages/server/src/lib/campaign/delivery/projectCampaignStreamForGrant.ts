@@ -250,6 +250,10 @@ function toProjectedCampaignEvent(
       return freezeProjected(event);
     case 'CampaignMissionLaunched':
       return freezeProjected(event);
+    case 'BattleResultRecorded':
+      return freezeProjected(event);
+    case 'MissionForceChosen':
+      return freezeProjected(event);
     case 'CampaignSnapshotPublished':
       return freezeProjected(event);
   }

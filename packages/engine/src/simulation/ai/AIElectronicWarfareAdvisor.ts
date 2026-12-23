@@ -41,18 +41,12 @@ import type { IAIUnitState } from './types';
  * them as `coverageBonus - hostileBubblePenalty`, each scaled by its tier
  * weight.
  */
-export interface IElectronicWarfareAdvice {
+interface IElectronicWarfareAdvice {
   /** Penalty magnitude for ending inside a hostile ECM bubble (>= 0). */
   readonly hostileBubblePenalty: number;
   /** Bonus magnitude for an ECM carrier covering (>= 0). */
   readonly coverageBonus: number;
 }
-
-/** The inert advice — both terms zero. Returned on the disabled / no-data path. */
-const NO_ADVICE: IElectronicWarfareAdvice = {
-  hostileBubblePenalty: 0,
-  coverageBonus: 0,
-};
 
 /**
  * The inputs `adviseDestination` needs beyond the destination hex. The
@@ -164,13 +158,4 @@ export function adviseDestination(
   }
 
   return { hostileBubblePenalty, coverageBonus };
-}
-
-/**
- * Convenience guard for callers that resolved an inert advanced block — when
- * advanced systems are disabled the advisor is never consulted, but exposing
- * the inert advice keeps the call site uniform.
- */
-export function inertElectronicWarfareAdvice(): IElectronicWarfareAdvice {
-  return NO_ADVICE;
 }

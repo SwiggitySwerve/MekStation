@@ -10,6 +10,7 @@ import {
   CampaignCoopRouteSurfaceConnected,
   CoopSessionControls,
 } from '@/components/campaign/coop';
+import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
 import { DeleteCampaignDialog } from '@/components/campaign/DeleteCampaignDialog';
@@ -411,6 +412,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         dashboardMount
       />
       <CoopSessionControls coopSession={campaign.coopSession} />
+      <CoopPlayersPanel coopSession={campaign.coopSession} />
 
       {/*
        * Share surface (task 2.2). Reads the campaign's STORED authority,

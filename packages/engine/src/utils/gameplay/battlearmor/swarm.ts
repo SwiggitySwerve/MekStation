@@ -38,7 +38,7 @@ export const SWARM_DISMOUNT_TARGET_NUMBER = 8;
 // Attach
 // =============================================================================
 
-export interface ISwarmAttachParams {
+interface ISwarmAttachParams {
   readonly state: IBattleArmorCombatState;
   /** Whether the target is a mech (swarm only works vs mechs). */
   readonly targetIsMech: boolean;
@@ -127,7 +127,7 @@ export function resolveSwarmAttach(params: ISwarmAttachParams): {
 // Per-turn swarm damage tick
 // =============================================================================
 
-export interface ISwarmDamageTickParams {
+interface ISwarmDamageTickParams {
   readonly state: IBattleArmorCombatState;
   /**
    * Caller-supplied label for the random mech location hit this tick (the
@@ -164,7 +164,7 @@ export function resolveSwarmDamageTick(
 // Dismount attempt (by the attached mech)
 // =============================================================================
 
-export interface ISwarmDismountParams {
+interface ISwarmDismountParams {
   readonly state: IBattleArmorCombatState;
   /** Target mech pilot skill — rolled against TN 8 (TW). */
   readonly mechPilotingSkill: number;

@@ -258,6 +258,33 @@ describe('runFastForwardBattle', () => {
     adaptUnitMock.mockReset();
   });
 
+  it('fights without quirks when the campaign plays without them', async () => {
+    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+    const campaign = {
+      ...fixture.campaign,
+      options: { ...fixture.campaign.options, playWithoutQuirks: true },
+    };
+    establishFastForwardCampaign(campaign);
+    const store = useCampaignStore();
+    store.getState().switchCampaign(campaign);
+    const report = await store.getState().advanceDay();
+    const after = report!.campaign as ICampaignWithBridgeState;
+    const scenarioId = after.bridgedScenarioIds![0];
+    const bridged = after.bridgedEncounters![scenarioId];
+
+    const detail = await runFastForwardBattle({
+      scenarioId,
+      contractId: bridged.campaignMeta!.contractId,
+      encounterId: bridged.id,
+    });
+
+    expect(detail).not.toBeNull();
+    const fought = getEncounterRepository()
+      .getAllEncounters()
+      .filter(({ optionalRules }) => optionalRules.includes('quirks_off'));
+    expect(fought).toHaveLength(1);
+  });
+
   it('runs one bridged scenario end-to-end: real SQLite rows, W1-stamped derived seed, outcome lands in pendingBattleOutcomes via the store, and the NEXT advanceDay() applies pilot attribution through vault-shaped ids', async () => {
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
     establishFastForwardCampaign(fixture.campaign);

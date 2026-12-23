@@ -40,7 +40,7 @@ import {
 
 type PhysicalAttackUnit = IGameState['units'][string];
 
-export interface BuiltPhysicalAttackInput {
+interface BuiltPhysicalAttackInput {
   readonly attackInput: IPhysicalAttackInput;
   readonly effectiveLimb?: PhysicalAttackLimb;
   readonly targetHasINarcPods: boolean;

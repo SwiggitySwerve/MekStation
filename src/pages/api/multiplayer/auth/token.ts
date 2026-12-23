@@ -36,6 +36,7 @@ import {
 } from '@/lib/api/security';
 import { TokenIssueBodySchema } from '@/lib/api/securitySchemas';
 import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import {
@@ -169,6 +170,14 @@ export default async function handler(
     };
 
     const finalDisplayName = displayName ?? identity.displayName;
+    // Other players see this name on the seat and in the co-op player list.
+    const players = getDefaultPlayerStore();
+    await players.getOrCreatePlayer({
+      playerId,
+      publicKey: identity.publicKey,
+      displayName: finalDisplayName,
+    });
+    await players.updateProfile(playerId, { displayName: finalDisplayName });
 
     res.status(200).json({
       token: encodeTokenForWire(token),

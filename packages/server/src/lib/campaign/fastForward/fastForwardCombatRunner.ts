@@ -480,6 +480,7 @@ export async function runFastForwardBattle(
   const campaignView = {
     id: campaign.id,
     name: campaign.name,
+    options: campaign.options,
     missions: new Map([[missionId, missionView]]),
   };
 

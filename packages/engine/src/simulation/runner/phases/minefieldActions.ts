@@ -11,7 +11,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { createGameEvent } from './utils';
 
-export interface IRunnerMinefieldManualDetonationOptions {
+interface IRunnerMinefieldManualDetonationOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -19,7 +19,7 @@ export interface IRunnerMinefieldManualDetonationOptions {
   readonly unitId?: string;
 }
 
-export interface IRunnerMinefieldDetectionOptions {
+interface IRunnerMinefieldDetectionOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -27,7 +27,7 @@ export interface IRunnerMinefieldDetectionOptions {
   readonly unitId: string;
 }
 
-export interface IRunnerMinefieldCommandDetonationOptions {
+interface IRunnerMinefieldCommandDetonationOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -35,7 +35,7 @@ export interface IRunnerMinefieldCommandDetonationOptions {
   readonly unitId?: string;
 }
 
-export interface IRunnerMinefieldClearingOptions {
+interface IRunnerMinefieldClearingOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;
@@ -44,7 +44,7 @@ export interface IRunnerMinefieldClearingOptions {
   readonly reason?: 'clearing' | 'mine_sweeper';
 }
 
-export interface IRunnerMinefieldResetOptions {
+interface IRunnerMinefieldResetOptions {
   readonly state: IGameState;
   readonly events: IGameEvent[];
   readonly gameId: string;

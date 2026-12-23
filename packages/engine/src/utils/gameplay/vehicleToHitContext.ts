@@ -18,7 +18,7 @@ type VehicleToHitFields = Pick<
 >;
 
 /** A volley summary may only describe facts common to all selected mounts. */
-export function hasMixedVehicleMountContexts(
+function hasMixedVehicleMountContexts(
   weapons: readonly VehicleWeaponToHitContext[],
 ): boolean {
   const first = weapons[0];

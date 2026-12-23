@@ -71,7 +71,7 @@ function calculateAirMekMovementHeat(
  * the motive-mode gate. A single options object lets every caller pass the
  * full capability state so projection and engine compute identical heat.
  */
-export interface IMovementHeatOptions {
+interface IMovementHeatOptions {
   /** Chassis/squad motive mode; non-Mek modes generate no engine heat. */
   readonly movementMode?: MovementMotiveMode;
   /** Rules-level movement heat source (mek / airmek / none). */

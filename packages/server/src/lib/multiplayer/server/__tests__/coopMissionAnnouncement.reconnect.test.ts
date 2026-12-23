@@ -166,7 +166,7 @@ describe('durable mission launch reconnect', () => {
   }
 
   async function createMission(entry = fixture.entry, missionId = 'mission-1') {
-    acceptFixtureParticipation(entry, fixture.contributors, missionId);
+    await acceptFixtureParticipation(entry, fixture.contributors, missionId);
     if (entry.syncSession.isPaused())
       sockets.push(await fixture.join(getCampaignHostRegistry(), fixture.host));
     const matchId = await fixture.create(missionRequest(entry, missionId));
@@ -422,7 +422,11 @@ describe('durable mission launch reconnect', () => {
         sockets.push(
           await fixture.join(getCampaignHostRegistry(), fixture.host),
         );
-      acceptFixtureParticipation(source, fixture.contributors, 'mission-2');
+      await acceptFixtureParticipation(
+        source,
+        fixture.contributors,
+        'mission-2',
+      );
       const request = missionRequest(source, 'mission-2');
       const log = source.host.getEventLog();
       const read = log.getCampaignEvents.bind(log);
@@ -491,7 +495,7 @@ describe('durable mission launch reconnect', () => {
     await privateHistory();
     const entry = await preparePath('room-new');
     sockets.push(await fixture.join(getCampaignHostRegistry(), fixture.host));
-    acceptFixtureParticipation(entry, fixture.contributors);
+    await acceptFixtureParticipation(entry, fixture.contributors);
     const request = missionRequest(entry);
     const log = entry.host.getEventLog();
     const next = log.nextSequence.bind(log);

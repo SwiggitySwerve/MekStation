@@ -113,6 +113,20 @@ function requirePrebuiltServerRuntime(name) {
   return require(file);
 }
 
+let typeScriptLoads = false;
+
+/**
+ * Let Node load the TypeScript sources and their `@/` names. The first hook
+ * covers `require`; without the second, every `import()` in those sources
+ * fails with ERR_MODULE_NOT_FOUND. Both give out the same module instances.
+ */
+function loadTypeScript() {
+  if (typeScriptLoads) return;
+  typeScriptLoads = true;
+  require('tsx/cjs');
+  require('tsx/esm/api').register();
+}
+
 /**
  * Load the multiplayer runtime. `server.js` is CommonJS while
  * the authoritative host/registry live in TypeScript with `@/` aliases,
@@ -122,7 +136,7 @@ function requirePrebuiltServerRuntime(name) {
 function loadServerRuntime() {
   const prebuilt = requirePrebuiltServerRuntime('multiplayerRuntime');
   if (prebuilt) return prebuilt;
-  require('tsx/cjs');
+  loadTypeScript();
   return require('./packages/server/src/lib/server/customServerRuntime.ts');
 }
 
@@ -133,7 +147,7 @@ function loadServerRuntime() {
 function loadSameHostGuard() {
   const prebuilt = requirePrebuiltServerRuntime('sameHostGuard');
   if (prebuilt) return prebuilt;
-  require('tsx/cjs');
+  loadTypeScript();
   return require('./packages/server/src/lib/api/sameHostGuard.ts');
 }
 

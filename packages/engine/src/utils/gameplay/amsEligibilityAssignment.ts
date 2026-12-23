@@ -60,7 +60,7 @@ export interface IIncomingMissileHit {
   readonly from?: IHexCoordinate;
 }
 
-export interface IAMSDefender<TMount> {
+interface IAMSDefender<TMount> {
   readonly state: IUnitGameState;
   readonly mounts: readonly TMount[] | undefined;
   /** Mounts a declaration has already named this turn. */

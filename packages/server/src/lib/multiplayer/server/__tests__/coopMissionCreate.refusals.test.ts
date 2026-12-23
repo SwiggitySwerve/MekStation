@@ -301,7 +301,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
         .parse(vessel.body).matchId;
       const entry = getCampaignHostRegistry().get(sessionId);
       assert.ok(entry);
-      acceptFixtureParticipation(entry, fixture.contributors);
+      await acceptFixtureParticipation(entry, fixture.contributors);
       await reviewFixtureRules(
         entry,
         fixture.contributors.map((c) => c.playerId),
@@ -530,27 +530,24 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(fixture.census()).toEqual(before);
   });
 
-  it.each(['claim', 'publish'] as const)(
-    'refuses a new mission when accepted participation lacks %s',
-    async (missing) => {
-      // Given: the other authority fact is present, so it cannot mask this gap.
-      acceptFixtureParticipation(
-        fixture.entry,
-        fixture.contributors.map((item) => ({
-          ...item,
-          [missing]: false,
-        })),
-        'mission-2',
-      );
-      const request = missionRequest(fixture.entry, 'mission-2');
-      const before = fixture.census();
-      // When
-      const response = await post(request, fixture.host);
-      // Then
-      expect(response.status).toBe(400);
-      expect(fixture.census()).toEqual(before);
-    },
-  );
+  it('refuses a new mission while a player has not picked', async () => {
+    // Given: only the host has said what they bring.
+    await acceptFixtureParticipation(
+      fixture.entry,
+      fixture.contributors.slice(0, 1),
+      'mission-2',
+    );
+    const request = missionRequest(fixture.entry, 'mission-2');
+    const before = fixture.census();
+    // When
+    const response = await post(request, fixture.host);
+    // Then
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'COOP_MISSION_PARTICIPATION_REQUIRED',
+    });
+    expect(fixture.census()).toEqual(before);
+  });
 
   it('refuses a choice inconsistent with the accepted participation', async () => {
     // Given

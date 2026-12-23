@@ -40,7 +40,7 @@ export interface IWeaponCriticalSlotBindingOptions {
   readonly isSuperHeavy?: boolean;
 }
 
-export interface ICriticalSlotWeaponResolution {
+interface ICriticalSlotWeaponResolution {
   readonly weapon: IWeapon | undefined;
   readonly ambiguous: boolean;
   readonly candidateIds: readonly string[];
@@ -50,7 +50,7 @@ export interface ICriticalSlotWeaponBinding extends ICriticalSlotWeaponResolutio
   readonly slotIndex: number;
 }
 
-export interface IBindLocationCriticalSlotWeaponsOptions {
+interface IBindLocationCriticalSlotWeaponsOptions {
   /** True for SuperHeavy BattleMechs (half crits rounded up, `Mek.java:3490-3492`). */
   readonly isSuperHeavy?: boolean;
   /** Optional explicit slot count overrides keyed by weapon id or catalog base id. */
@@ -144,7 +144,7 @@ function slotNamesMount(slotText: string, weapon: IWeapon): boolean {
   );
 }
 
-export function criticalSlotMatchesWeapon(
+function criticalSlotMatchesWeapon(
   slotText: string,
   weapon: IWeapon,
   sourceLocation: string,
@@ -212,7 +212,7 @@ function splitWeaponsForCriticalSlot(
   );
 }
 
-export function matchingWeaponsForCriticalSlot(
+function matchingWeaponsForCriticalSlot(
   slotText: string,
   sourceLocation: string,
   aiWeapons: readonly IWeapon[],

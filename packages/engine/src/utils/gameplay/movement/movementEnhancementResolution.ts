@@ -23,7 +23,7 @@ export interface IEdgeBudget {
 }
 
 /** One 2d6 attempt. The two dice are recorded so a log never needs to re-draw. */
-export interface IEnhancementAttempt {
+interface IEnhancementAttempt {
   readonly dice: readonly [number, number];
   /** The dice total. */
   readonly roll: number;
@@ -37,7 +37,7 @@ export interface IEnhancementAttempt {
 }
 
 /** What a failed check does. Slot selection is the caller's job (see below). */
-export interface IMovementEnhancementFailureEffects {
+interface IMovementEnhancementFailureEffects {
   /** MASC: one critical slot in every leg, whatever any roll said. */
   readonly hitsEveryLeg: boolean;
   /** Supercharger: engine critical slots, from the hits roll. */

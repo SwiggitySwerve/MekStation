@@ -48,7 +48,7 @@ function normalizeDeg(deg: number): number {
 // Public: classify
 // ============================================================================
 
-export interface IClassifyAerospaceArcParams {
+interface IClassifyAerospaceArcParams {
   /** Aerospace unit's position. */
   readonly from: IHexLikeCoord;
   /** Target's position. */

@@ -409,7 +409,7 @@ export function applyPresetFeatures(
  * The string feature-type vocabulary used by `IMapPreset.features` in
  * `packages/engine/src/constants/scenario/mapPresets.ts`.
  */
-export type PresetFeatureType =
+type PresetFeatureType =
   | 'woods'
   | 'water'
   | 'rough'

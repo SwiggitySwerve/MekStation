@@ -29,7 +29,6 @@ import {
   getEditorSaveEra,
   serializeCustomUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
-import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import type {
   FamilyEditorState,
@@ -194,10 +193,7 @@ function writeFamily(editor: FamilyEditorState): IWritten {
 
 /** Saved facts the MTF writer has no line for. */
 function mechOmissions(state: UnitState): string[] {
-  const quirks = state.bvContext?.source.weaponQuirks;
-  const legacy = Object.keys(quirks ?? {}).filter(
-    (key) => !parseNativeWeaponQuirkKey(key),
-  );
+  const legacy = Object.keys(state.namedWeaponQuirks ?? {});
   return legacy.length === 0
     ? []
     : [

@@ -14,6 +14,7 @@ import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
 import { seedRetreatVictory } from '../objectives/retreatVictory';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
+import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
@@ -36,7 +37,7 @@ export function applyGameCreated(
     const condition = campaignDeployment ? unit.campaignCondition : undefined;
     units[unit.id] = applyCarriedDamage(
       createInitialUnitState(
-        unit,
+        withBattleQuirks(unit, payload.config?.optionalRules),
         position,
         facing,
         payload.config?.neuralInterfaceMode,

@@ -7,6 +7,7 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { ToastProvider } from '@/components/shared/Toast';
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   _resetCoopRuntimeSessions,
   getCoopRuntimeSessionByMatch,
@@ -240,6 +241,43 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
         call.map(String).join(' ').includes("reading 'finances'"),
       ),
     ).toBe(false);
+  });
+
+  it('lists the session players on the signed-in host dashboard', async () => {
+    const initialCampaign = seedHostCampaign();
+    const server = installCampaignServer(initialCampaign, 1);
+    const campaignRow = server.fetchMock.getMockImplementation()!;
+    server.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith('/participants')
+        ? jsonResponse(200, {
+            campaignId: initialCampaign.id,
+            participants: [
+              {
+                participantId: 'pid_sam',
+                isGameMaster: false,
+                displayName: 'Sam',
+                connected: true,
+              },
+            ],
+          })
+        : campaignRow(input, init),
+    );
+    storeCoopCampaignToken({
+      matchId: MATCH_ID,
+      playerId: 'pid_host',
+      wireToken: 'wire',
+      displayName: 'Host',
+    });
+
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+
+    expect(await screen.findByText('Sam')).toBeInTheDocument();
+    expect(screen.getByTestId('coop-players')).toBeInTheDocument();
+    window.sessionStorage.clear();
   });
 
   it('refetches a same-id guest campaign on reload and preserves guest authority', async () => {

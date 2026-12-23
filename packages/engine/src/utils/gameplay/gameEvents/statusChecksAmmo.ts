@@ -16,7 +16,7 @@ type AmmoConsumedEventArgs = [
   roundsRemaining: number,
 ];
 
-export interface ICreateAmmoConsumedEventInput
+interface ICreateAmmoConsumedEventInput
   extends statusCheckCommon.IStatusCheckEventContext {
   readonly binId: string;
   readonly weaponType: string;

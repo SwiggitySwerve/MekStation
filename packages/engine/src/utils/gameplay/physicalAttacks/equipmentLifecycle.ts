@@ -221,9 +221,6 @@ export function applyDamagedPhysicalEquipmentCritical(
   return unit;
 }
 
-export const applyDestroyedPhysicalEquipmentCritical =
-  applyDamagedPhysicalEquipmentCritical;
-
 export function applyDestroyedLocationPhysicalEquipmentState(
   unit: IUnitGameState,
   destroyedLocations: readonly string[],

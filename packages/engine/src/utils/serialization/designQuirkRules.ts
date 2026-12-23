@@ -1,0 +1,142 @@
+/**
+ * Which quirks the customizer offers a BattleMech and its weapons: those that
+ * do something and that MegaMek 48fcb2f64 allows (Quirks.java:220-277,
+ * WeaponQuirks.java:123-228). A unit file keeps whatever quirks it came with.
+ */
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
+
+import { MechLocation } from '@/types/construction';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
+import { EquipmentCategory } from '@/types/equipment';
+import { hasNativeWeaponBVFlag } from '@/utils/construction/equipmentBV/nativeWeaponFlags';
+import {
+  findQuirk,
+  QUIRK_CATALOG,
+  type IQuirkCatalogEntry,
+} from '@/utils/gameplay/quirkModifiers';
+
+type QuirkCarrier = Pick<
+  UnitState,
+  'configuration' | 'tonnage' | 'isOmni' | 'equipment' | 'armActuators'
+>;
+
+/** These need a year or a location, which the customizer cannot give them. */
+const NEEDS_DETAIL = ['obsolete', 'directional_torso_mount_360'];
+
+const AIRCRAFT_ONLY = ['atmo_flyer', 'atmo_instability'];
+
+const IMPROVED_TARGETING = [
+  'improved_targeting_short',
+  'improved_targeting_medium',
+  'improved_targeting_long',
+];
+
+/** Quirks a unit cannot have together. */
+const EXCLUDES: Readonly<Record<string, readonly string[]>> = {
+  variable_range_targeting: IMPROVED_TARGETING,
+  ...Object.fromEntries(
+    IMPROVED_TARGETING.map((id) => [id, ['variable_range_targeting']]),
+  ),
+  overhead_arms: ['low_arms'],
+};
+
+const isQuad = (unit: QuirkCarrier): boolean =>
+  unit.configuration === MechConfiguration.QUAD ||
+  unit.configuration === MechConfiguration.QUADVEE;
+
+type Arm = MechLocation.LEFT_ARM | MechLocation.RIGHT_ARM;
+
+/** A battle fist needs a hand; a barrel fist a lower arm without one. */
+function takesFist(unit: QuirkCarrier, arm: Arm, battle: boolean): boolean {
+  if (isQuad(unit)) return false;
+  const { hand, lowerArm } = unit.armActuators?.[arm] ?? {
+    hand: true,
+    lowerArm: true,
+  };
+  return battle ? hand : lowerArm && !hand;
+}
+
+function allowedOnUnit(id: string, unit: QuirkCarrier): boolean {
+  switch (id) {
+    case 'battle_fists_la':
+      return takesFist(unit, MechLocation.LEFT_ARM, true);
+    case 'battle_fists_ra':
+      return takesFist(unit, MechLocation.RIGHT_ARM, true);
+    case 'barrel_fists_la':
+      return takesFist(unit, MechLocation.LEFT_ARM, false);
+    case 'barrel_fists_ra':
+      return takesFist(unit, MechLocation.RIGHT_ARM, false);
+    case 'oversized':
+      return unit.tonnage >= 60;
+    case 'overhead_arms':
+      return (
+        !isQuad(unit) &&
+        (unit.isOmni ||
+          unit.equipment.some(
+            (mount) =>
+              (mount.location === MechLocation.LEFT_ARM ||
+                mount.location === MechLocation.RIGHT_ARM) &&
+              hasNativeWeaponBVFlag(mount.equipmentId, 'directFire') === true,
+          ))
+      );
+    default:
+      return !AIRCRAFT_ONLY.includes(id);
+  }
+}
+
+function allowedOnWeapon(
+  id: string,
+  unit: QuirkCarrier,
+  weapon: IMountedEquipmentInstance,
+): boolean {
+  if (id === 'direct_torso_mount_quad' && !isQuad(unit)) return false;
+  if (id.startsWith('direct_torso_mount'))
+    return (
+      weapon.category !== EquipmentCategory.PHYSICAL_WEAPON &&
+      !/heavy\s*gauss/i.test(weapon.name)
+    );
+  if (id.endsWith('_cooling')) return weapon.heat > 0;
+  return true;
+}
+
+function offered(
+  present: readonly string[],
+  allowed: (entry: IQuirkCatalogEntry) => boolean,
+): IQuirkCatalogEntry[] {
+  const held = new Set(present.map((id) => findQuirk(id)?.id));
+  return Object.values(QUIRK_CATALOG)
+    .filter(
+      (entry) =>
+        entry.pipelines.length > 0 &&
+        !NEEDS_DETAIL.includes(entry.id) &&
+        !held.has(entry.id) &&
+        !EXCLUDES[entry.id]?.some((other) => held.has(other)) &&
+        allowed(entry),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The quirks the player may add to the unit, by name. */
+export function offeredUnitQuirks(
+  unit: QuirkCarrier,
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  return offered(
+    present,
+    ({ id, category }) => category !== 'weapon' && allowedOnUnit(id, unit),
+  );
+}
+
+/** The quirks the player may add to one of its weapons, by name. */
+export function offeredWeaponQuirks(
+  unit: QuirkCarrier,
+  weapon: IMountedEquipmentInstance,
+  present: readonly string[],
+): IQuirkCatalogEntry[] {
+  return offered(
+    present,
+    ({ id, category }) =>
+      category === 'weapon' && allowedOnWeapon(id, unit, weapon),
+  );
+}

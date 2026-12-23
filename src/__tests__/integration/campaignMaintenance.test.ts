@@ -105,6 +105,7 @@ describe('regular maintenance', () => {
       expect(
         campaignStore()
           .getState()
+          // The log also holds what earlier campaigns of this file reported.
           .activityLog.filter(
             ({ campaignId, message }) =>
               campaignId === live().id &&

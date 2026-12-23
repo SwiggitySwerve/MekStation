@@ -17,6 +17,7 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import {
   labelSoloSalvage,
   soloOpponentDesignations,
@@ -25,10 +26,7 @@ import {
   assignedIdentity,
   unitMaxStateFromAdapted,
 } from '@/lib/campaign/maxState/unitMaxStateResolver';
-import {
-  deserializeRosterEntry,
-  serializeRosterEntry,
-} from '@/lib/campaign/persistence/rosterEntry';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
   serializeCampaign,
@@ -39,7 +37,6 @@ import {
 } from '@/lib/campaign/processors/planBattleOutcome';
 import { processSettlementRepairQueue } from '@/lib/campaign/processors/repairQueueBuilderProcessor';
 import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
-import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { hashState } from '@/utils/events/hashUtils';
@@ -216,7 +213,6 @@ export function planSoloSettlement(
     ...plan.pilotPatches.get(pilot.pilotId),
   }));
   const unitIds = plan.summary.unitsUpdated;
-  const deployed = new Set(unitIds);
   const result = battleResultForSide(report.winner);
   const missionId = combat.contractId ?? combat.scenarioId ?? matchId;
   const existing = old.missions.find(
@@ -236,25 +232,16 @@ export function planSoloSettlement(
     deployedUnitIds: unitIds,
   } satisfies SerializedCampaignRosterState['missions'][number];
   const rosterProjection: SerializedCampaignRosterState = {
-    ...old,
+    ...settledRoster(old, updatedRoster, unitIds, {
+      unitCombatStates: next.unitCombatStates,
+      unitMaxStates,
+    }),
     missionCount: Math.max(old.missionCount, number),
     activeMissionId:
       old.activeMissionId === missionId ? null : old.activeMissionId,
     missions: existing
       ? old.missions.map((row) => (row === existing ? mission : row))
       : [...old.missions, mission],
-    pilots: updatedRoster.map(serializeRosterEntry),
-    units: old.units.map((unit) =>
-      deployed.has(unit.unitId)
-        ? {
-            ...unit,
-            readiness: deriveRosterReadiness(
-              next.unitCombatStates[unit.unitId],
-              unitMaxStates[unit.unitId],
-            ),
-          }
-        : unit,
-    ),
   };
   const receipt: SoloSettlementReceipt = {
     matchId,

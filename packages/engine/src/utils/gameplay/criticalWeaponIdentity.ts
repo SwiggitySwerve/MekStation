@@ -185,7 +185,7 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
   };
 }
 
-export function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
+function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
   readonly entries: readonly string[] | undefined;
   readonly roster: readonly IWeaponIdentityCandidate[];
   readonly rosterKnownComplete: boolean;

@@ -17,7 +17,6 @@ import {
   type IDeclaredAttackLifecycle,
 } from './turnAttackEvents';
 export type {
-  DeclaredWeaponResolutionStatus,
   IDeclaredWeaponLifecycleSlot,
   IDeclaredAttackLifecycle,
 } from './turnAttackEvents';
@@ -26,19 +25,16 @@ export interface ITurnAttackLifecycle {
   readonly declarations: readonly IDeclaredAttackLifecycle[];
 }
 
-export type TurnWeaponUsageUnitState = Pick<
-  IUnitGameState,
-  'weaponsFiredThisTurn'
->;
+type TurnWeaponUsageUnitState = Pick<IUnitGameState, 'weaponsFiredThisTurn'>;
 
-export interface ITurnWeaponUsage {
+interface ITurnWeaponUsage {
   readonly offensiveWeaponIds: readonly string[];
   readonly amsWeaponIds: readonly string[];
   readonly attackedThisTurn: boolean;
   readonly effectiveWeaponsFiredThisTurn: readonly string[];
 }
 
-export interface ITurnWeaponUsageByUnit {
+interface ITurnWeaponUsageByUnit {
   readonly turn: number;
   readonly offensiveWeaponIdsByUnit: Readonly<
     Record<string, readonly string[]>

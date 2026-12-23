@@ -58,16 +58,6 @@ export interface IResolveAerospaceCriticalHitParams {
 // Roll → category
 // ============================================================================
 
-export function categoriseCritRoll(total: number): AerospaceCritCategory {
-  if (total <= 2) return 'none';
-  if (total === 3) return 'crewStunned';
-  if (total <= 5) return Math.random() < 0.5 ? 'cargo' : 'fuel'; // unused; resolver overrides
-  if (total <= 7) return 'avionics';
-  if (total <= 9) return 'engine';
-  if (total <= 11) return 'controlSurfaces';
-  return 'catastrophic';
-}
-
 /**
  * Deterministic variant — the 4-5 slot picks `cargo` or `fuel` based on
  * `cargoOrFuel`: when `cargoOrFuel` is truthy (e.g. odd tiebreak roll), pick

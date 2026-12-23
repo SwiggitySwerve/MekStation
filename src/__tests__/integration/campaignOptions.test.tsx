@@ -111,7 +111,7 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     ['scenarioXP', 1.5],
     ['turnoverCheckFrequency', 'hourly'],
     ['payForSalaries', 'yes'],
-    ['useQuirks', true],
+    ['trackAmmunition', false],
     // Taxes only exist with salaries by role.
     ['taxRate', 5],
   ] as const)
@@ -199,7 +199,7 @@ describe('the page', () => {
   it('shows an option only while it does something', () => {
     render(<Page />);
     expect(screen.queryByLabelText('Tax Rate (%)')).toBeNull();
-    expect(screen.queryByText(/quirk/i)).toBeNull();
+    expect(screen.queryByText(/Track Ammunition/i)).toBeNull();
     fireEvent.click(screen.getByLabelText('Salaries By Role'));
     expect(screen.getByLabelText('Tax Rate (%)')).toHaveValue(10);
     fireEvent.click(screen.getByLabelText('Taxes'));

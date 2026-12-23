@@ -346,7 +346,6 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
       <UnitQuirkSummary
         quirks={quirks}
         weaponQuirks={weaponQuirks}
-        badgeVariant="violet"
         className="mb-6"
       />
       <UnitInformationCard unit={unit} />

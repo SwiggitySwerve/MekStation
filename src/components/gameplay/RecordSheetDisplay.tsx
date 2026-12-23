@@ -11,6 +11,7 @@ import type {
   IPilotHitPayload,
 } from '@/types/gameplay';
 
+import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
 import {
   GameEventType,
   GameSide,
@@ -303,6 +304,17 @@ export function RecordSheetDisplay({
           description tooltip; empty list shows the "No SPAs"
           placeholder so the panel never renders an orphan header. */}
       <SpecialPilotAbilitiesSection spas={spas} />
+
+      {/* The state's quirks: empty in a battle played without them. */}
+      <UnitQuirkSummary
+        className="mt-3"
+        quirks={state.unitQuirks}
+        weaponQuirks={state.weaponQuirks}
+        weaponLabel={(id) => {
+          const weapon = weapons.find((item) => item.id === id);
+          return weapon && `${weapon.name} — ${weapon.location}`;
+        }}
+      />
 
       {/* Movement info */}
       <div

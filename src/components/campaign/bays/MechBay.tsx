@@ -81,9 +81,13 @@ interface MechBayRowProps {
 }
 
 function maintenanceText(kept: IUnitMaintenance): string {
-  const quality = `Quality: ${getQualityDisplayName(kept.quality)}`;
+  const rugged = kept.cycleLength
+    ? ` | Rugged: checked every ${kept.cycleLength} days`
+    : '';
+  const quality = `Quality: ${getQualityDisplayName(kept.quality)}${rugged}`;
   const check = kept.lastCheck;
   if (!check) return `${quality} | Not checked yet`;
+  const quirks = check.quirks ? ` | Quirks: ${check.quirks.join(', ')}` : '';
   const outcome =
     kept.quality === check.qualityBefore
       ? 'no change'
@@ -91,7 +95,7 @@ function maintenanceText(kept: IUnitMaintenance): string {
   const damage = check.damage
     ? `, ${unitLocationDisplayLabel(check.damage.location)} lost ${check.damage.points} ${check.damage.kind}`
     : '';
-  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}`;
+  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${damage}${check.maintained ? '' : ', no technician had time'}${quirks}`;
 }
 
 /**

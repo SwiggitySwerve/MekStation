@@ -207,6 +207,10 @@ const SECTIONS: readonly {
     ],
   },
   {
+    title: 'Rules Of Battle',
+    options: [{ key: 'playWithoutQuirks' }],
+  },
+  {
     title: 'Contracts',
     options: [
       { key: 'useAtBScenarios' },

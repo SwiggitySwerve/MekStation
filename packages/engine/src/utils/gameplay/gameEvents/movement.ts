@@ -17,13 +17,8 @@ export {
   createGoProneMovementDeclaredEvent,
   createMovementDeclaredEvent,
 } from './movementDeclared';
-export type {
-  ICreateGoProneMovementDeclaredEventInput,
-  ICreateMovementDeclaredEventInput,
-  IMovementDeclaredEventOptions,
-} from './movementDeclared';
+export type { IMovementDeclaredEventOptions } from './movementDeclared';
 export { createMovementInvalidEvent } from './movementInvalid';
-export type { ICreateMovementInvalidEventInput } from './movementInvalid';
 
 export function createMovementEnhancementActivatedEvent(
   gameId: string,
@@ -50,7 +45,7 @@ export function createMovementEnhancementActivatedEvent(
   };
 }
 
-export interface ICreateFacingChangedEventInput extends IGameplayEventContext {
+interface ICreateFacingChangedEventInput extends IGameplayEventContext {
   readonly payload: Omit<IFacingChangedPayload, 'unitId'>;
 }
 

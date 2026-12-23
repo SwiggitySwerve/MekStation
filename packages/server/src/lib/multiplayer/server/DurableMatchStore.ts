@@ -68,6 +68,7 @@ import {
   rejectPreparedThenable,
   SQLiteEventJournalWriter,
 } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import { assertMatchDatabaseNotNewer } from '@/lib/multiplayer/server/assertMatchDatabaseNotNewer';
 import { nextMatchSequenceAfter } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import {
   RoomCodeCollisionError,
@@ -658,6 +659,8 @@ export class DurableMatchStore
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
+      // Before anything opens the file for writing.
+      assertMatchDatabaseNotNewer(dbPath);
     }
     this.db = new Database(dbPath);
     // WAL mode keeps reads non-blocking during the hot append path.

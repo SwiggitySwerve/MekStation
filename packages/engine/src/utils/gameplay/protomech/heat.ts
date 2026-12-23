@@ -17,7 +17,7 @@
 /**
  * Heat policy for a proto combat pipeline.
  */
-export interface IProtoHeatModel {
+interface IProtoHeatModel {
   /** Base heat-sink count built into the engine (always 2). */
   readonly baseHeatSinks: number;
   /** Caller-supplied extra heat sinks (mounted equipment). */
