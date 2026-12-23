@@ -444,6 +444,10 @@ export interface IUnitGameState {
   readonly activeMASC?: boolean;
   /** Supercharger active for this movement declaration. */
   readonly activeSupercharger?: boolean;
+  /** A MASC check was rolled this turn; it is not rolled again, and the use counts. */
+  readonly mascUsedThisTurn?: boolean;
+  /** A Supercharger check was rolled this turn. */
+  readonly superchargerUsedThisTurn?: boolean;
   /** Consecutive previous turns of MASC use, for source-backed failure TNs. */
   readonly mascTurnsUsed?: number;
   /** Consecutive previous turns of Supercharger use, for source-backed failure TNs. */

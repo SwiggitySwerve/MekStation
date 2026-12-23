@@ -16,7 +16,7 @@ function normalizeBoosterTurnsUsed(value: number | undefined): number {
 }
 
 function advanceBoosterTurnCounter(options: {
-  readonly active: boolean | undefined;
+  readonly used: boolean | undefined;
   readonly turnsUsed: number | undefined;
   readonly failureLevelIncreasedLastTurn: boolean | undefined;
 }): {
@@ -25,7 +25,7 @@ function advanceBoosterTurnCounter(options: {
 } {
   const turnsUsed = normalizeBoosterTurnsUsed(options.turnsUsed);
 
-  if (options.active === true) {
+  if (options.used === true) {
     return {
       turnsUsed: Math.min(turnsUsed + 1, MAX_STANDARD_BOOSTER_FAILURE_LEVEL),
       failureLevelIncreasedLastTurn: true,
@@ -59,7 +59,8 @@ function shouldTrackSupercharger(unit: IUnitGameState): boolean {
 
 /**
  * MegaMek 48fcb2f64 Entity.incrementMASCAndSuperchargerLevels (16388–16414),
- * called by Mek.newRound (1240), advances use before clearing activation.
+ * called by Mek.newRound (1240), advances use before clearing activation. A
+ * booster armed but not needed for the distance moved was not used.
  * Movement entry also resets movement, but must not advance counters twice.
  */
 export function resetPerTurnMovementState(
@@ -82,12 +83,12 @@ export function resetPerTurnMovementState(
   if (options.advanceBoosterCounters === false) return updatedUnit;
 
   const mascCounter = advanceBoosterTurnCounter({
-    active: unit.activeMASC,
+    used: unit.mascUsedThisTurn,
     turnsUsed: unit.mascTurnsUsed,
     failureLevelIncreasedLastTurn: unit.mascFailureLevelIncreasedLastTurn,
   });
   const superchargerCounter = advanceBoosterTurnCounter({
-    active: unit.activeSupercharger,
+    used: unit.superchargerUsedThisTurn,
     turnsUsed: unit.superchargerTurnsUsed,
     failureLevelIncreasedLastTurn:
       unit.superchargerFailureLevelIncreasedLastTurn,
@@ -97,6 +98,7 @@ export function resetPerTurnMovementState(
     updatedUnit = {
       ...updatedUnit,
       activeMASC: false,
+      ...(unit.mascUsedThisTurn ? { mascUsedThisTurn: false } : {}),
       mascTurnsUsed: mascCounter.turnsUsed,
       mascFailureLevelIncreasedLastTurn:
         mascCounter.failureLevelIncreasedLastTurn,
@@ -106,6 +108,9 @@ export function resetPerTurnMovementState(
     updatedUnit = {
       ...updatedUnit,
       activeSupercharger: false,
+      ...(unit.superchargerUsedThisTurn
+        ? { superchargerUsedThisTurn: false }
+        : {}),
       superchargerTurnsUsed: superchargerCounter.turnsUsed,
       superchargerFailureLevelIncreasedLastTurn:
         superchargerCounter.failureLevelIncreasedLastTurn,

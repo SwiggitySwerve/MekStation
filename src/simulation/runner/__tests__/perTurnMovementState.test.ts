@@ -37,9 +37,11 @@ describe('runner per-turn movement reset', () => {
         heatSinks: 0,
         hasMASC: true,
         activeMASC: true,
+        mascUsedThisTurn: true,
         mascTurnsUsed: 1,
         hasSupercharger: true,
         activeSupercharger: true,
+        superchargerUsedThisTurn: true,
         superchargerTurnsUsed: 2,
       });
       const first = runHeatPhase({
@@ -85,8 +87,10 @@ describe('runner per-turn movement reset', () => {
     const unit = runtimeMovementUnit({
       id: 'player-1',
       activeMASC: true,
+      mascUsedThisTurn: true,
       mascTurnsUsed: 2,
-      activeSupercharger: false,
+      // Armed, but the move did not need it: that is an idle turn.
+      activeSupercharger: true,
       superchargerTurnsUsed: 3,
     });
     const second = resetTurnState({ ...stateWithUnit(unit), turn: 2 });

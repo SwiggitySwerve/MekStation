@@ -94,7 +94,9 @@ export function applyJumpJetCriticalDamage(
  * Apply explicit active MASC/Supercharger run and sprint MP. MegaMek derives
  * boosted MP from the already-effective walk MP: one active booster doubles
  * run MP and raises sprint MP to ceil(walk MP * 2.5); both active boosters
- * produce ceil(walk MP * 2.5) run MP and walk MP * 3 sprint MP.
+ * produce ceil(walk MP * 2.5) run MP and walk MP * 3 sprint MP. Applying it
+ * again changes nothing: the figures come from walk MP, and the unboosted run
+ * MP is kept from the first time.
  */
 export function applyActiveMPBoosters(
   capability: IMovementCapability,
@@ -120,7 +122,13 @@ export function applyActiveMPBoosters(
     ...capability,
     runMP,
     sprintMP,
+    unboostedRunMP: getUnboostedRunMP(capability),
   };
+}
+
+/** Run MP without boosters: all a unit may spend while evading (MoveStep.java:2510-2513). */
+export function getUnboostedRunMP(capability: IMovementCapability): number {
+  return capability.unboostedRunMP ?? capability.runMP;
 }
 
 /**
@@ -184,10 +192,17 @@ export function getMaxMP(
     case MovementType.Walk:
       return adjustedWalkMP;
     case MovementType.Run:
-    case MovementType.Evade:
       return Math.max(
         0,
         deriveRunMPFromAdjustedWalk(capability, adjustedWalkMP),
+      );
+    case MovementType.Evade:
+      return Math.max(
+        0,
+        deriveRunMPFromAdjustedWalk(
+          { ...capability, runMP: getUnboostedRunMP(capability) },
+          adjustedWalkMP,
+        ),
       );
     case MovementType.Sprint:
       return Math.max(
@@ -211,8 +226,9 @@ function getRawMaxMP(
     case MovementType.Walk:
       return capability.walkMP;
     case MovementType.Run:
-    case MovementType.Evade:
       return capability.runMP;
+    case MovementType.Evade:
+      return getUnboostedRunMP(capability);
     case MovementType.Sprint:
       return getSprintMPForCapability(capability);
     case MovementType.Jump:

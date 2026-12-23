@@ -125,7 +125,7 @@ export const LOCAL_PSR_RESOLUTION_SOURCE_REFS = [
     kind: 'mekstation-deviation',
     citation:
       'MekStation runPSRPhase resolves unit.pendingPSRs, emits PSRResolved/UnitFell/PilotHit/UnitDestroyed, and clears pendingPSRs after resolution.',
-    url: 'src/simulation/runner/phases/postCombatPsr.ts#L227-L282',
+    url: 'src/simulation/runner/phases/postCombatPsr.ts#L147-L202',
     sourceVersion: MEKSTATION_SOURCE_VERSION,
   },
   {

@@ -13,6 +13,7 @@ import type { IGroundTurnRules } from './groundTurnRules';
 
 import {
   getSprintMPForCapability,
+  getUnboostedRunMP,
   type IMovementCostContext,
 } from './calculations';
 import {
@@ -109,8 +110,9 @@ export function maxMovementCostForCapability(
     case MovementType.Walk:
       return capability.walkMP;
     case MovementType.Run:
-    case MovementType.Evade:
       return capability.runMP;
+    case MovementType.Evade:
+      return getUnboostedRunMP(capability);
     case MovementType.Sprint:
       return getSprintMPForCapability(capability);
     case MovementType.Jump:

@@ -80,24 +80,19 @@ export const MEGAMEK_MP_BOOSTER_FAILURE_SOURCE_REFS = [
     'L5994-L6024',
   ),
   mekstationDeviationRef(
-    'MekStation runPSRPhase routes failed MASCFailure and SuperchargerFailure resolution through movement-enhancement failure critical-damage helpers.',
-    'src/simulation/runner/phases/postCombatPsr.ts',
-    'L114-L158',
+    'MekStation appendMovementBoosterChecks rolls the MASC and Supercharger checks before a move, for the session and the runner, and writes their events.',
+    'src/utils/gameplay/movementBoosterCheck.ts',
+    'L110-L147',
   ),
   mekstationDeviationRef(
-    'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
-    'src/simulation/runner/phases/psrEdgeRerolls.ts',
-    'L23-L193',
+    'MekStation resolveMovementEnhancementChecks spends edge_when_masc_fails on a failed MASC or Supercharger check before any damage is applied.',
+    'src/utils/gameplay/movement/movementEnhancementResolution.ts',
+    'L118-L204',
   ),
   mekstationDeviationRef(
-    'MekStation movement-enhancement failure critical-damage helpers use the critical-slot manifest/effect pipeline for failed MASC and Supercharger checks.',
-    'src/simulation/runner/phases/movementEnhancementFailureDamage.ts',
-    'L157-L326',
-  ),
-  mekstationDeviationRef(
-    'MekStation movement-enhancement failure event translation emits CriticalHit/CriticalHitResolved/ComponentDestroyed events for failed MASC and Supercharger checks.',
-    'src/simulation/runner/phases/movementEnhancementFailureEvents.ts',
-    'L11-L133',
+    'MekStation appendFailureDamage uses the critical-slot manifest/effect pipeline for failed MASC and Supercharger checks.',
+    'src/utils/gameplay/movementBoosterCheck.ts',
+    'L207-L291',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

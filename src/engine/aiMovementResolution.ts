@@ -10,9 +10,11 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { canAttemptRunnerStandUp } from '@/simulation/runner/phases/movementStandUp';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { createGoProneMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import {
   appendEvent,
@@ -30,7 +32,9 @@ import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/cal
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getStandingCost } from '@/utils/gameplay/movement/validation';
+import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 
 import {
   chooseAIMovement,
@@ -175,6 +179,12 @@ function executeProneAIMovement(
     if (!validation.valid) {
       return lockMovement(session, unitId);
     }
+    const boosted = rollAIBoosterChecks(input, {
+      movementType: moveEvent.payload.movementType,
+      mpUsed: validation.mpCost,
+    });
+    if (boosted.retry) return boosted.retry();
+    session = boosted.session;
 
     const beforeStandEventCount = session.events.length;
     session = attemptStandUp(
@@ -253,6 +263,43 @@ function executeProneAIMovement(
     : session;
 }
 
+/**
+ * Roll the booster checks of an accepted AI move. After a failure the unit has
+ * not moved; `retry` is its next attempt, with whatever MP it has left.
+ */
+function rollAIBoosterChecks(
+  input: IExecuteAuthoritativeAIMovementInput,
+  move: { readonly movementType: MovementType; readonly mpUsed: number },
+): { readonly session: IGameSession; readonly retry?: () => IGameSession } {
+  const { unit, unitId } = input;
+  const { session, mayMove } = appendMovementBoosterChecks(
+    input.session,
+    {
+      unit,
+      capability: input.capability,
+      ...move,
+      heatPenalty: getHeatMovementPenalty(unit.heat),
+      optionalRules: input.session.config.optionalRules,
+    },
+    () => input.d6Roller ?? defaultD6Roller,
+  );
+  if (mayMove) return { session };
+  const next = session.currentState.units[unitId];
+  const raw = input.movementByUnit?.get(unitId) ?? input.capability;
+  return {
+    session,
+    retry: () =>
+      next.destroyed
+        ? session
+        : executeAuthoritativeAIMovement({
+            ...input,
+            session,
+            unit: next,
+            capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
+          }),
+  };
+}
+
 export interface IExecuteAuthoritativeAIMovementInput extends IAIMovementTurn {
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly handleGoProne?: boolean;
@@ -316,6 +363,12 @@ export function executeAuthoritativeAIMovement(
     if (!validation.valid) {
       return lockMovement(session, unitId);
     }
+    const boosted = rollAIBoosterChecks(input, {
+      movementType: moveEvent.payload.movementType,
+      mpUsed: validation.mpCost,
+    });
+    if (boosted.retry) return boosted.retry();
+    session = boosted.session;
 
     // Record the route validation charged for; jumps and turns in place
     // have none and keep the event-path builder.

@@ -139,6 +139,12 @@ function adaptedCombatSeedPatch(
   if (unit.cockpitType === undefined && adapted.cockpitType !== undefined) {
     patch.cockpitType = adapted.cockpitType;
   }
+  if (unit.hasMASC === undefined && adapted.hasMASC === true) {
+    patch.hasMASC = true;
+  }
+  if (unit.hasSupercharger === undefined && adapted.hasSupercharger === true) {
+    patch.hasSupercharger = true;
+  }
 
   if (adapted.vehicleInit !== undefined) {
     patch.unitType =

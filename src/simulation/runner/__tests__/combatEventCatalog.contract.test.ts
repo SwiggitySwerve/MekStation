@@ -180,7 +180,7 @@ describe('BattleMech combat event support catalog', () => {
       expect.arrayContaining([
         'src/utils/gameplay/gameEvents/statusChecksUnitState.ts#L1-L213',
         'src/utils/gameplay/gameSessionPSRResolution.ts#L60-L346',
-        'src/simulation/runner/phases/postCombatPsr.ts#L67-L282',
+        'src/simulation/runner/phases/postCombatPsr.ts#L60-L202',
       ]),
     );
   });

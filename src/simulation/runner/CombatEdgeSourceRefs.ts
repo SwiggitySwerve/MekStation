@@ -91,12 +91,12 @@ export const MEKSTATION_EDGE_EXPLOSION_SOURCE_REFS = [
 
 export const MEKSTATION_EDGE_MASC_SUPERCHARGER_SOURCE_REFS = [
   edgeMekStationRef(
-    'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
-    'src/simulation/runner/phases/psrEdgeRerolls.ts#L23-L193',
+    'MekStation resolveMovementEnhancementChecks consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure checks before applying booster-failure damage.',
+    'src/utils/gameplay/movement/movementEnhancementResolution.ts#L118-L204',
   ),
   edgeMekStationRef(
-    'MekStation runner PSR tests prove edge_when_masc_fails rerolls failed MASC and Supercharger checks, spends Edge, and suppresses fall, critical-hit, and destruction aftermath when the reroll passes.',
-    'src/simulation/runner/__tests__/psrPhase.behavior.05.fragment.ts#L53-L108',
+    'MekStation movement booster tests prove edge_when_masc_fails rerolls a failed check, spends Edge, and suppresses the failure damage when the reroll passes.',
+    'src/engine/__tests__/movementBoosters.test.ts#L328-L342',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

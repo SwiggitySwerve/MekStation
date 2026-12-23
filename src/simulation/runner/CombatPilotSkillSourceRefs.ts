@@ -93,7 +93,7 @@ const MEKSTATION_PHYSICAL_PILOTING_SOURCE_REFS = [
 const MEKSTATION_PSR_PILOTING_SOURCE_REFS = [
   mekstationRef(
     'MekStation runPSRPhase resolves each unit pending PSRs with the unit piloting skill before emitting PSRResolved and fall aftermath events.',
-    'src/simulation/runner/phases/postCombatPsr.ts#L257-L265',
+    'src/simulation/runner/phases/postCombatPsr.ts#L177-L185',
   ),
   mekstationRef(
     'MekStation resolvePSR and resolveAllPSRs compute PSR target numbers from pilotingSkill plus accumulated modifiers.',
@@ -113,10 +113,6 @@ const MEKSTATION_PSR_EVENT_STAMPING_SOURCE_REFS = [
   mekstationRef(
     'MekStation heatCriticalDamage stamps basePilotingSkill when translating heat-critical PSR trigger events.',
     'src/simulation/runner/phases/heatCriticalDamage.ts#L151-L152',
-  ),
-  mekstationRef(
-    'MekStation movementEnhancementFailureEvents stamps basePilotingSkill for MASC/Supercharger failure PSR trigger events.',
-    'src/simulation/runner/phases/movementEnhancementFailureEvents.ts#L121-L123',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -156,7 +152,7 @@ const MEKSTATION_RANGED_WOUND_SOURCE_REFS = [
 const MEKSTATION_PSR_WOUND_SOURCE_REFS = [
   mekstationRef(
     'MekStation runPSRPhase threads current unit pilotWounds into runner PSR resolution.',
-    'src/simulation/runner/phases/psrEdgeRerolls.ts#L88-L111',
+    'src/simulation/runner/phases/psrEdgeRerolls.ts#L44-L61',
   ),
   mekstationRef(
     'MekStation calculatePSRModifiers adds one PSR target-number modifier per pilot wound.',

@@ -38,7 +38,10 @@ import {
   hexDistance,
   hexNeighbors,
 } from '@/utils/gameplay/hexMath';
-import { getSprintMPForCapability } from '@/utils/gameplay/movement';
+import {
+  getSprintMPForCapability,
+  getUnboostedRunMP,
+} from '@/utils/gameplay/movement';
 import {
   canEndMovementAt,
   canLeaveMovementHex,
@@ -80,8 +83,9 @@ function mpBudget(
     case MovementType.Walk:
       return capability.walkMP;
     case MovementType.Run:
-    case MovementType.Evade:
       return capability.runMP;
+    case MovementType.Evade:
+      return getUnboostedRunMP(capability);
     case MovementType.Sprint:
       return getSprintMPForCapability(capability);
     case MovementType.Jump:

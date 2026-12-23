@@ -332,6 +332,8 @@ export interface IMovementCapability {
   readonly walkMP: number;
   /** Running MP (calculated: ceil(walkMP * 1.5)) */
   readonly runMP: number;
+  /** Running MP without boosters, set while `runMP` counts an armed MASC or Supercharger. */
+  readonly unboostedRunMP?: number;
   /** Optional TacOps Sprint MP (calculated from walk MP and boosters) */
   readonly sprintMP?: number;
   /** Jump MP (0 if no jump jets) */

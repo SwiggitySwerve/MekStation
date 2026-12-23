@@ -220,7 +220,7 @@ it('pins every canonical SPA scope row to anchored source refs', () => {
   ).toEqual(
     expect.arrayContaining([
       'MegaMek TWGameManager consumes EDGE_WHEN_MASC_FAILS to reroll failed MASC checks, spends Edge, and suppresses failure processing when the reroll passes.',
-      'MekStation psrEdgeRerolls consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure PSRs before applying fall or booster-failure aftermath.',
+      'MekStation resolveMovementEnhancementChecks consumes edge_when_masc_fails to reroll failed MASCFailure and SuperchargerFailure checks before applying booster-failure damage.',
       'MekStation Edge SPA table defines trigger-specific canonical Edge rows; canonicalPilotAbilityScope marks proven Mek Edge triggers integrated row-by-row, keeps aggregate Edge helper rows separate, and splits Aero Edge triggers out-of-scope.',
     ]),
   );

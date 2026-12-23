@@ -8,6 +8,7 @@ import {
   GamePhase,
   GameSide,
   type IGameEvent,
+  PSRTrigger,
 } from '@/types/gameplay';
 import {
   createPSRResolvedEvent,
@@ -48,6 +49,30 @@ function partial(type: GameEventType, payload: unknown = {}) {
 }
 
 describe('battle history uses the delivered piloting check', () => {
+  it('names a MASC or Supercharger check instead of a piloting check', () => {
+    const roll = { ...context, modifiers: 0, targetNumber: 3, roll: 2 };
+    expect(
+      formatEvent(
+        createPSRResolvedEvent({
+          ...roll,
+          passed: false,
+          reason: 'MASC failure',
+          reasonCode: PSRTrigger.MASCFailure,
+        }),
+      ).text,
+    ).toMatch(/^MASC check · failed/);
+    expect(
+      formatEvent(
+        createPSRTriggeredEvent({
+          ...check,
+          reason: 'Supercharger failure',
+          reasonCode: PSRTrigger.SuperchargerFailure,
+          fixedTargetNumber: 5,
+        }),
+      ).text,
+    ).toBe('Supercharger check · TN 5+');
+  });
+
   it('does not invent a target from a modifier and base piloting skill', () => {
     expect(
       formatEvent(createPSRTriggeredEvent({ ...check, basePilotingSkill: 4 })),

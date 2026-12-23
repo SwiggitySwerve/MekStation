@@ -33,6 +33,11 @@ export function diceRollerFromD6(d6: D6Roller): DiceRoller {
   return Object.assign(() => roll2d6(d6), { d6 });
 }
 
+/** Single dice from a 2d6 roller: its own source, or the first of each pair. */
+export function d6RollerFromDice(diceRoller: DiceRoller): D6Roller {
+  return diceRoller.d6 ?? (() => diceRoller().dice[0]);
+}
+
 // =============================================================================
 // Dice Rolling Functions
 // =============================================================================

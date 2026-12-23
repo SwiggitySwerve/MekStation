@@ -13,90 +13,21 @@ import {
   resolvePSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
-import {
-  canUseEdge,
-  type EdgeTriggerType,
-  type IEdgeState,
-  useEdge as consumeEdgePoint,
-} from '@/utils/gameplay/spaModifiers';
-
-const MASC_SUPERCHARGER_EDGE_TRIGGER =
-  'edge_when_masc_fails' satisfies EdgeTriggerType;
-
-export interface IRunnerPSRResult extends IPSRResult {
-  readonly edgeReroll?: boolean;
-  readonly edgeSuperseded?: boolean;
-  readonly edgeTrigger?: EdgeTriggerType;
-  readonly edgePointsRemaining?: number;
-}
 
 export interface IRunnerPSRBatchResult extends IPSRBatchResult {
-  readonly results: readonly IRunnerPSRResult[];
-  readonly failedResult?: IRunnerPSRResult;
   readonly unit: IUnitGameState;
-}
-
-function isMASCOrSuperchargerFailurePSR(psr: IPendingPSR): boolean {
-  const reason = psr.reasonCode ?? psr.triggerSource;
-  return (
-    reason === PSRTrigger.MASCFailure ||
-    reason === PSRTrigger.SuperchargerFailure
-  );
 }
 
 function isStuckFailurePSR(psr: IPendingPSR): boolean {
   return (psr.reasonCode ?? psr.triggerSource) === PSRTrigger.SwampBogDown;
 }
 
-function canUseMASCFailureEdge(
-  unit: IUnitGameState,
-  psr: IRunnerPSRResult,
-): boolean {
-  const edgePoints = unit.edgePointsRemaining ?? 0;
-  const edgeState: IEdgeState = {
-    maxPoints: edgePoints,
-    remainingPoints: edgePoints,
-    usageHistory: [],
-  };
-  return (
-    isMASCOrSuperchargerFailurePSR(psr.psr) &&
-    (unit.abilities ?? []).includes(MASC_SUPERCHARGER_EDGE_TRIGGER) &&
-    canUseEdge(edgeState, MASC_SUPERCHARGER_EDGE_TRIGGER)
-  );
-}
-
-function consumeMASCFailureEdge(options: {
-  readonly unit: IUnitGameState;
-  readonly unitId: string;
-  readonly turn: number;
-  readonly psr: IRunnerPSRResult;
-}): IUnitGameState {
-  const edgePoints = options.unit.edgePointsRemaining ?? 0;
-  const nextEdge = consumeEdgePoint(
-    {
-      maxPoints: edgePoints,
-      remainingPoints: edgePoints,
-      usageHistory: [],
-    },
-    MASC_SUPERCHARGER_EDGE_TRIGGER,
-    options.turn,
-    options.unitId,
-    `${options.psr.psr.reason} reroll`,
-  );
-  return {
-    ...options.unit,
-    edgePointsRemaining: nextEdge.remainingPoints,
-  };
-}
-
 export function resolveRunnerPSRs(options: {
   readonly unit: IUnitGameState;
-  readonly unitId: string;
   readonly pendingPSRs: readonly IPendingPSR[];
   readonly componentDamage: IComponentDamageState;
   readonly pilotingSkill: number;
   readonly d6Roller: D6Roller;
-  readonly turn: number;
   /** The runner keeps the critical slots beside the unit. */
   readonly manifest?: CriticalSlotManifest;
 }): IRunnerPSRBatchResult {
@@ -109,9 +40,8 @@ export function resolveRunnerPSRs(options: {
     };
   }
 
-  const results: IRunnerPSRResult[] = [];
+  const results: IPSRResult[] = [];
   const clearedPSRs: IPendingPSR[] = [];
-  let currentUnit = options.unit;
   const unitInputs = buildPsrUnitModifierInputs({
     ...options.unit,
     criticalSlotManifest: options.manifest ?? options.unit.criticalSlotManifest,
@@ -119,11 +49,11 @@ export function resolveRunnerPSRs(options: {
 
   for (let i = 0; i < options.pendingPSRs.length; i++) {
     const psr = options.pendingPSRs[i];
-    const result: IRunnerPSRResult = resolvePSR(
+    const result: IPSRResult = resolvePSR(
       options.pilotingSkill,
       psr,
       options.componentDamage,
-      currentUnit.pilotWounds,
+      options.unit.pilotWounds,
       options.d6Roller,
       unitInputs,
     );
@@ -131,50 +61,6 @@ export function resolveRunnerPSRs(options: {
 
     if (result.passed) {
       continue;
-    }
-
-    if (canUseMASCFailureEdge(currentUnit, result)) {
-      currentUnit = consumeMASCFailureEdge({
-        unit: currentUnit,
-        unitId: options.unitId,
-        turn: options.turn,
-        psr: result,
-      });
-      results[results.length - 1] = {
-        ...result,
-        edgeSuperseded: true,
-        edgeTrigger: MASC_SUPERCHARGER_EDGE_TRIGGER,
-        edgePointsRemaining: currentUnit.edgePointsRemaining,
-      };
-
-      const reroll: IRunnerPSRResult = {
-        ...resolvePSR(
-          options.pilotingSkill,
-          psr,
-          options.componentDamage,
-          currentUnit.pilotWounds,
-          options.d6Roller,
-          unitInputs,
-        ),
-        edgeReroll: true,
-        edgeTrigger: MASC_SUPERCHARGER_EDGE_TRIGGER,
-        edgePointsRemaining: currentUnit.edgePointsRemaining,
-      };
-      results.push(reroll);
-      if (reroll.passed) {
-        continue;
-      }
-
-      for (let j = i + 1; j < options.pendingPSRs.length; j++) {
-        clearedPSRs.push(options.pendingPSRs[j]);
-      }
-      return {
-        results,
-        unitFell: true,
-        clearedPSRs,
-        failedResult: reroll,
-        unit: currentUnit,
-      };
     }
 
     for (let j = i + 1; j < options.pendingPSRs.length; j++) {
@@ -187,7 +73,7 @@ export function resolveRunnerPSRs(options: {
         unitStuck: true,
         clearedPSRs,
         failedResult: result,
-        unit: currentUnit,
+        unit: options.unit,
       };
     }
     return {
@@ -195,7 +81,7 @@ export function resolveRunnerPSRs(options: {
       unitFell: true,
       clearedPSRs,
       failedResult: result,
-      unit: currentUnit,
+      unit: options.unit,
     };
   }
 
@@ -203,6 +89,6 @@ export function resolveRunnerPSRs(options: {
     results,
     unitFell: false,
     clearedPSRs: [],
-    unit: currentUnit,
+    unit: options.unit,
   };
 }

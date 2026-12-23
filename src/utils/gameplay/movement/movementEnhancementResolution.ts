@@ -10,11 +10,7 @@ import {
 
 import type { IMovementEnhancementCheck } from './movementEnhancementPlan';
 
-import {
-  MASC_FAILURE_LEG_CRITICAL_LOCATIONS,
-  type MascFailureLeg,
-  superchargerEngineHitsFromRoll,
-} from './movementEnhancementFailure';
+import { superchargerEngineHitsFromRoll } from './movementEnhancementFailure';
 
 const EDGE_TRIGGER = 'edge_when_masc_fails' satisfies EdgeTriggerType;
 
@@ -42,8 +38,8 @@ export interface IEnhancementAttempt {
 
 /** What a failed check does. Slot selection is the caller's job (see below). */
 export interface IMovementEnhancementFailureEffects {
-  /** MASC: one critical slot in each of these legs, whatever any roll said. */
-  readonly legCrits: readonly MascFailureLeg[];
+  /** MASC: one critical slot in every leg, whatever any roll said. */
+  readonly hitsEveryLeg: boolean;
   /** Supercharger: engine critical slots, from the hits roll. */
   readonly engineHits: number;
   /** Supercharger only: the 2d6 hits roll. MASC never draws one. */
@@ -74,7 +70,7 @@ export interface IMovementEnhancementResolution {
  * hits roll: the pin rolls it and ignores it, so MekStation omits a draw with
  * no outcome. The per-leg and engine slot rolls come after this, from the
  * shared critical-hit helpers the caller already uses; this function returns
- * which legs and how many engine hits, not which slots.
+ * how many engine hits, not which slots.
  *
  * The roller is required and has no default. `roll2d6` falls back to
  * `Math.random` when handed `undefined`, so the check is explicit.
@@ -169,14 +165,14 @@ function failureEffects(
 ): IMovementEnhancementFailureEffects {
   if (check.enhancement === 'MASC') {
     return {
-      legCrits: MASC_FAILURE_LEG_CRITICAL_LOCATIONS,
+      hitsEveryLeg: true,
       engineHits: 0,
       destroyEnhancement: false,
     };
   }
   const failureHitsRoll = roll2d6(roller).total;
   return {
-    legCrits: [],
+    hitsEveryLeg: false,
     engineHits: superchargerEngineHitsFromRoll(failureHitsRoll),
     failureHitsRoll,
     destroyEnhancement: true,

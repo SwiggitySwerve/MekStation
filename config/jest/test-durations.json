@@ -493,6 +493,7 @@
   "src/engine/__tests__/interactiveSessionDeterminism.test.ts": 2730,
   "src/engine/__tests__/interactiveSideslipFlanking.wiring.test.ts": 1550,
   "src/engine/__tests__/interactiveStuckRecovery.test.ts": 3140,
+  "src/engine/__tests__/movementBoosters.test.ts": 4000,
   "src/engine/__tests__/runToCompletionPsrDrain.test.ts": 3020,
   "src/engine/adapters/__tests__/nativeAmmoHydration.test.ts": 1270,
   "src/hooks/__tests__/useGameplayHotkeys.test.tsx": 1780,
