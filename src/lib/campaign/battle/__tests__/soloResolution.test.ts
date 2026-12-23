@@ -10,6 +10,7 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { campaignActivation, CampaignActionRefused } from '../campaignAction';
 import { playCampaignBattle } from '../campaignAutomation';
@@ -172,11 +173,20 @@ it('still refuses an invalid new declaration without consuming dice or an activa
   const design = (
     player ? battle.deployment.playerAdapted : battle.deployment.opponentAdapted
   )[0];
+  // Either side may win initiative, so take the acting unit's shortest weapon,
+  // which cannot reach across the opening distance.
+  const shortest = [...design.weapons].sort(
+    (a, b) => a.longRange - b.longRange,
+  )[0];
+  const { units } = battle.session.currentState;
+  expect(
+    hexDistance(units[playerId].position, units[opponentId].position),
+  ).toBeGreaterThan(shortest.longRange);
   const action = {
     kind: 'Attack',
     attackerId,
     targetId: player ? opponentId : playerId,
-    weaponIds: [design.weapons[0].id],
+    weaponIds: [shortest.id],
   };
   const before = saveCampaignBattle(battle);
   const cursor = battle.diceState;
