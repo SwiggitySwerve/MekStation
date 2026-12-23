@@ -2080,6 +2080,10 @@ export class ServerMatchHost {
       }
       this.tryPublishOutcome();
     }
+    // A seat handed to the computer may leave others awaited: name only those.
+    if (envelope.intent.kind === 'MarkSeatAi' && this.isPausedForReconnect()) {
+      this.broadcastPauseState();
+    }
     return messages;
   }
 }
