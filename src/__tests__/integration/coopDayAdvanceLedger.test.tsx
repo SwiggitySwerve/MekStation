@@ -21,6 +21,16 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import {
+  bearerOf,
+  callId,
+  eventTypes,
+  intentOf,
+  journal,
+  mintIdentity,
+  replayed,
+  useTempCampaignDatabase,
+} from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { useCampaignApplicationConsumer } from '@/components/campaign/coop/useCampaignApplicationConsumer';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
@@ -56,17 +66,6 @@ import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
-
-import {
-  bearerOf,
-  callId,
-  eventTypes,
-  intentOf,
-  journal,
-  mintIdentity,
-  replayed,
-  useTempCampaignDatabase,
-} from '../api/campaigns/campaignJournalEffectsFixture';
 
 const MATCH_ID = 'match-day-ledger';
 const ROOM_CODE = 'ABC234';

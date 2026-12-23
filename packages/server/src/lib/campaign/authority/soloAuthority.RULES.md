@@ -16,4 +16,4 @@ Whole-record writes discard a submitted initial selection and carry the saved se
 
 The credential authorizes the local operations flow, including staging a generated offer. It grants no shared seat or co-op command rights. The headless caller retains the secret returned by creation. There is no credential recovery flow.
 
-See [enrollment](__tests__/soloEnrollment.test.ts), [assignment](__tests__/soloAssignment.test.ts), [legacy route isolation](../../../../../../src/__tests__/api/campaigns/soloWorkspaceLegacyIsolation.test.ts), [proof reuse](__tests__/soloJournal.proofCache.test.ts), [authority and restart checks](__tests__/soloHouseRules.test.ts) and [launch races](../battle/__tests__/soloEncounterAuthority.test.ts).
+See [enrollment](__tests__/soloEnrollment.test.ts), [assignment](__tests__/soloAssignment.test.ts), [legacy route isolation](../../../../../../packages/server/src/__tests__/api/campaigns/soloWorkspaceLegacyIsolation.test.ts), [proof reuse](__tests__/soloJournal.proofCache.test.ts), [authority and restart checks](__tests__/soloHouseRules.test.ts) and [launch races](../battle/__tests__/soloEncounterAuthority.test.ts).

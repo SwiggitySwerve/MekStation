@@ -5,7 +5,7 @@
  * `projectEditableMech`'s input (`buildEditableMechProjectionInput`).
  *
  * Real catalog units, loader, store, calculator and components. Stubs, as in
- * `src/__tests__/components/customizer/EditorBVProjectionOwner.test.tsx`, cover only what the BV does
+ * `src/components/customizer/__tests__/EditorBVProjectionOwner.test.tsx`, cover only what the BV does
  * not read, including canvas drawing, the preview frame and the registry readiness flag.
  *
  * Java (pinned MegaMek 48fcb2f64, MekBVCalculator.java:80-123; Mek.java:1062-1087 owns donor-tonnage
@@ -19,11 +19,11 @@ import React from 'react';
 
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
-import { initializeEquipment } from '@/__tests__/service/printing/catalogRecordSheets.helpers';
 import { RecordSheetPreview } from '@/components/customizer/preview/RecordSheetPreview';
 import { PreviewTab } from '@/components/customizer/tabs/PreviewTab';
 import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
 import { buildEditableMechProjectionInput } from '@/services/construction/editableMechProjection';
+import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitStoreContext, createUnitStore } from '@/stores/unit/useUnitStore';

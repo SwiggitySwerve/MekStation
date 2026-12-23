@@ -25,9 +25,9 @@ const recordSheetSuites = catalogFamilies.flatMap((family) =>
   family === 'battlemechs'
     ? [1, 2, 3].map(
         (n) =>
-          `src/__tests__/service/printing/catalogRecordSheets.battlemechs.${n}.test.ts`,
+          `src/services/printing/__tests__/catalogRecordSheets.battlemechs.${n}.test.ts`,
       )
-    : [`src/__tests__/service/printing/catalogRecordSheets.${family}.test.ts`],
+    : [`src/services/printing/__tests__/catalogRecordSheets.${family}.test.ts`],
 );
 
 const corpusSuites = [

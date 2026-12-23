@@ -1,1 +1,0 @@
-import './EquipmentNameResolver.test-helpers';

@@ -31,7 +31,7 @@ const COMBAT_VALIDATION_TESTS = [
   'packages/engine/src/simulation/runner/__tests__/withdrawalIntentBoundary.behavior.test.ts',
   'packages/engine/src/simulation/__tests__/scenarioObjectiveEngine.integration.test.ts',
   'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
-  'src/__tests__/unit/utils/gameplay/lineOfSight.test.ts',
+  'packages/engine/src/utils/gameplay/__tests__/lineOfSight.test.ts',
   'src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts',
   'src/hooks/gameplay/__tests__/usePhaseQueueProjection.test.ts',
   'packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts',

@@ -14,13 +14,13 @@ import { renderHook } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createISComponentTechBases } from '@/__tests__/helpers/storeTestHelpers';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
 import {
   decodeBlkArmorType,
   encodeBlkArmorType,
 } from '@/services/conversion/BlkArmorCodes';
 import { mapArmorType } from '@/services/units/unitLoaderService/componentMappers';
+import { createISComponentTechBases } from '@/stores/__tests__/storeTestHelpers';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
 import { ARMOR_TYPE } from '@/utils/serialization/CustomUnitSerializer.tags';

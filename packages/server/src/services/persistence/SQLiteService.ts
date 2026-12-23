@@ -49,7 +49,7 @@ export interface IDatabaseConfig {
 }
 
 /**
- * Set only by jest.setup.js (src/__tests__/helpers/migratedDatabases.ts), so a
+ * Set only by jest.setup.js (packages/server/src/services/persistence/__tests__/migratedDatabases.ts), so a
  * test file runs the whole ladder once and copies the result for its other
  * empty databases. Never set in development or production builds.
  */

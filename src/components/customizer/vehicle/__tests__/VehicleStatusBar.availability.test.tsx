@@ -30,7 +30,7 @@ const catalog = new Map<string, IEquipmentItem>();
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () =>
     jest
-      .requireActual('@/__tests__/helpers/equipmentRegistryHook.test-helpers')
+      .requireActual('@/hooks/__tests__/equipmentRegistryHook.test-helpers')
       .equipmentRegistryHookResult(
         mockReady ? 'ready' : mockError ? 'failed' : 'loading',
         mockError,
