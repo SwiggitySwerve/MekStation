@@ -16,6 +16,7 @@ import {
   pointKey,
   signedDist,
 } from './bodySegmentationClip';
+import { dropScraps } from './cutScraps';
 import {
   SectionCutMode,
   type ISectionCut,
@@ -283,12 +284,21 @@ function applyRemoveShellsCut(
   return { surfaces: out, removedTriangles };
 }
 
+export interface ISegmentationOptions {
+  /** Close an outline that a plane without box walls leaves open, and drop the
+   * thin scraps. The game asks for this, because it cuts most prints with
+   * guessed planes. Gallery tools must not: they look for planes that close
+   * without help, and a plane that does gives the same result either way. */
+  readonly repair?: boolean;
+}
+
 /** Segments real artist mesh surfaces for the given omitted SectionIds.
  * Preserves exact reference identity on `surfaces` when `omitted` is empty. */
 export function segmentBodySurfaces(
   surfaces: readonly IMiniatureSurface[],
   omitted: readonly SectionId[],
   cuts?: readonly ISectionCut[],
+  { repair }: ISegmentationOptions = {},
 ): ISegmentationResult {
   if (omitted.length === 0)
     return { surfaces, removedTriangles: 0, capTriangles: 0 };
@@ -319,8 +329,8 @@ export function segmentBodySurfaces(
       current = step.surfaces;
       removedTriangles += step.removedTriangles;
     } else {
-      const step = applyClipAndCapCut(current, cut);
-      current = step.surfaces;
+      const step = applyClipAndCapCut(current, cut, repair);
+      current = step.repaired ? dropScraps(step.surfaces, cut) : step.surfaces;
       removedTriangles += step.removedTriangles;
       capTriangles += step.capTriangles;
     }

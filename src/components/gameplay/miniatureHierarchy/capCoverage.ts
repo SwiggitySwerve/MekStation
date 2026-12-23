@@ -6,6 +6,8 @@
  */
 import type { Uv2 } from './planarClip';
 
+import { liveEdges } from './clipEdgeSplits';
+
 type Edge = readonly [number, number];
 type Triangle = readonly [number, number, number];
 
@@ -23,16 +25,11 @@ interface IRun {
 }
 
 /** Directed edges that no opposite edge cancels, with their surplus. */
-export function netEdges(edges: readonly Edge[]): [Edge, number][] {
-  const count = new Map<string, number>();
-  for (const [a, b] of edges)
-    count.set(`${a}>${b}`, (count.get(`${a}>${b}`) ?? 0) + 1);
+function netEdges(edges: readonly Edge[]): [Edge, number][] {
   const net = new Map<string, [Edge, number]>();
-  for (const edge of edges) {
-    const [a, b] = edge;
-    const key = `${a}>${b}`;
-    const copies = count.get(key)! - (count.get(`${b}>${a}`) ?? 0);
-    if (a !== b && copies > 0) net.set(key, [edge, copies]);
+  for (const edge of liveEdges(edges, { preserveMultiplicity: true }).edges) {
+    const key = `${edge[0]}>${edge[1]}`;
+    net.set(key, [edge, (net.get(key)?.[1] ?? 0) + 1]);
   }
   return [...net.values()];
 }
