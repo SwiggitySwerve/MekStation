@@ -142,6 +142,8 @@ export interface IGameEndedPayload {
 export interface ITurnStartedPayload {
   /** Intentionally empty - turn number is in the event base */
   readonly _type?: 'turn_started';
+  /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
+  readonly sweptINarcPods?: readonly string[];
 }
 
 /**
@@ -161,6 +163,8 @@ export interface IPhaseChangedPayload {
   readonly fromPhase: GamePhase;
   /** New phase */
   readonly toPhase: GamePhase;
+  /** Vehicles whose crews picked off their iNarc pods as the turn ended. */
+  readonly sweptINarcPods?: readonly string[];
 }
 
 /**

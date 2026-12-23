@@ -44,6 +44,7 @@ import {
 } from './gameSessionActivation';
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
+import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
 import {
   mayOrderTurretJamCleared,
   turretJamClearedEvent,
@@ -311,6 +312,9 @@ export function advancePhase(session: IGameSession): IGameSession {
     nextTurn,
     phase,
     nextPhase,
+    startsTurn
+      ? vehiclesSweepingINarcPods(session.currentState, session.events, turn)
+      : [],
   );
 
   const advanced = appendEvent(session, event);

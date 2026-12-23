@@ -9,6 +9,7 @@ import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
+import { iNarcLoadedStatus } from './designatorMarkers';
 import { weaponRangeProfile } from './range';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -95,7 +96,7 @@ export function loadedStatus(
   ammoState: AmmoState,
 ): IWeaponStatus {
   const rack = longRangeRack(weapon, weapon.mode, ammoState);
-  if (rack === undefined) return weapon;
+  if (rack === undefined) return iNarcLoadedStatus(weapon, ammoState);
   return {
     ...weapon,
     damage: rack,

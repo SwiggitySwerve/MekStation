@@ -8,11 +8,9 @@ import {
   spotterHasLOS,
   findBestSpotter,
   isIndirectFireCapable,
-  ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
   resolveIndirectFire,
   resolveSemiGuidedLRM,
   resolveIndirectFireWithSemiGuided,
-  semiGuidedTagIndirectFireBlockedReason,
   ISpotterCandidate,
   IIndirectFireRequest,
   ISemiGuidedContext,
@@ -171,7 +169,6 @@ describe('Semi-Guided LRM with TAG', () => {
       expect(result.isSemiGuided).toBe(true);
       expect(result.tagActive).toBe(false);
       expect(result.useStandardToHit).toBe(false);
-      expect(semiGuidedTagIndirectFireBlockedReason(context)).toBeUndefined();
     });
 
     it('should not activate semi-guided for non-semi-guided weapons', () => {
@@ -185,7 +182,8 @@ describe('Semi-Guided LRM with TAG', () => {
       expect(result.tagActive).toBe(false);
     });
 
-    it('should respect ECM nullifying TAG', () => {
+    // TAGHandler.java:61-92 marks the target with no ECM check.
+    it('should keep TAG active on a target under ECM', () => {
       const context: ISemiGuidedContext = {
         weaponId: 'semi-guided-lrm-5',
         equipment: { isSemiGuided: true },
@@ -193,14 +191,8 @@ describe('Semi-Guided LRM with TAG', () => {
       };
       const result = resolveSemiGuidedLRM(context);
       expect(result.isSemiGuided).toBe(true);
-      expect(result.tagActive).toBe(false);
-      expect(result.useStandardToHit).toBe(false);
-      expect(result.description).toBe(
-        ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
-      );
-      expect(semiGuidedTagIndirectFireBlockedReason(context)).toBe(
-        ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
-      );
+      expect(result.tagActive).toBe(true);
+      expect(result.useStandardToHit).toBe(true);
     });
 
     it('should recognize isSemiGuided equipment flag even if weapon name differs', () => {
@@ -301,7 +293,7 @@ describe('Semi-Guided LRM with TAG', () => {
       expect(result.toHitPenalty).toBe(0);
     });
 
-    it('should reject semi-guided TAG when ECM nullifies the designation and no spotter is available', () => {
+    it('should permit semi-guided TAG fire without a spotter at a target under ECM', () => {
       const semiGuidedContext: ISemiGuidedContext = {
         weaponId: 'semi-guided-lrm-5',
         equipment: { isSemiGuided: true },
@@ -314,9 +306,8 @@ describe('Semi-Guided LRM with TAG', () => {
         }),
         semiGuidedContext,
       );
-      expect(result.permitted).toBe(false);
-      expect(result.isIndirect).toBe(false);
-      expect(result.toHitPenalty).toBe(0);
+      expect(result.permitted).toBe(true);
+      expect(result.basis).toBe('semi-guided-tag');
     });
 
     it('should keep indirect penalty when TAG not active', () => {

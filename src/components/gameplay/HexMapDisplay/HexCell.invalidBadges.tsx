@@ -145,7 +145,6 @@ function movementReasonText(
 function combatReasonText(combatInfo: ICombatRangeHex): string | undefined {
   return (
     combatInfo.attackInvalidDetails ??
-    combatInfo.indirectFireUnavailableReason ??
     combatInfo.lineOfSightBlockerReason ??
     combatInfo.visibilityBlockedReason ??
     combatInfo.blockedReason ??

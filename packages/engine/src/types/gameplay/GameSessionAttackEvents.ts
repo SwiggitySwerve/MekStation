@@ -125,6 +125,12 @@ export interface IWeaponAttackData {
   readonly toHitNumber?: number;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
+  /** Friendly Nemesis-podded units these missiles go for first, in order. */
+  readonly nemesisShots?: readonly {
+    readonly targetId: string;
+    readonly toHitNumber: number;
+    readonly modifiers: readonly IToHitModifier[];
+  }[];
 }
 
 /** Damage of one group of projectiles; no location when cover stopped it. */

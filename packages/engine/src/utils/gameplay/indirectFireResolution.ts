@@ -230,7 +230,6 @@ export function resolveRepresentedIndirectFire(
   const beaconStatus = extractTargetIndirectBeaconStatus(
     gameState,
     targetEntityId,
-    attackerUnit,
   );
   const spotterCandidates = buildSpotterCandidatesFromGameState(
     gameState,
@@ -273,7 +272,6 @@ export function resolveRepresentedIndirectFire(
       equipment: semiGuidedEquipment ?? { isSemiGuided: false },
       targetStatus: {
         tagDesignated: beaconStatus.tagDesignated,
-        ecmProtected: beaconStatus.ecmProtected,
       },
     },
   );

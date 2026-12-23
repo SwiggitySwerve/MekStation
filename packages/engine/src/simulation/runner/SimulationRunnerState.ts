@@ -17,6 +17,7 @@ import {
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
+import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
@@ -137,9 +138,13 @@ export function synthesizeGameUnits(
   return result;
 }
 
-export function resetTurnState(state: IGameState): IGameState {
+export function resetTurnState(
+  state: IGameState,
+  sweptINarcPods?: readonly string[],
+): IGameState {
   const updatedUnits: Record<string, IUnitGameState> = {};
-  for (const [id, unit] of Object.entries(state.units)) {
+  const swept = sweepINarcPods(state, sweptINarcPods).units;
+  for (const [id, unit] of Object.entries(swept)) {
     // damageThisPhase stays here: the runner zeroes it per turn, the reducer per
     // phase (C7 D1). 'sparse' keeps the runner's serialized shape unchanged.
     // advanceVehicleCrewStun (C14) is its own once-per-round step.

@@ -111,13 +111,20 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
     })
     .strict(),
   [GameEventType.TurnStarted]: z
-    .object({ _type: z.literal('turn_started').optional() })
+    .object({
+      _type: z.literal('turn_started').optional(),
+      sweptINarcPods: z.array(z.string()).optional(),
+    })
     .strict(),
   [GameEventType.TurnEnded]: z
     .object({ _type: z.literal('turn_ended').optional() })
     .strict(),
   [GameEventType.PhaseChanged]: z
-    .object({ fromPhase: gamePhaseSchema, toPhase: gamePhaseSchema })
+    .object({
+      fromPhase: gamePhaseSchema,
+      toPhase: gamePhaseSchema,
+      sweptINarcPods: z.array(z.string()).optional(),
+    })
     .strict(),
   [GameEventType.InitiativeRolled]: z
     .object({

@@ -151,9 +151,15 @@ function formatTurnStarted(event: IGameEvent): IEventFormatParts {
   return { text: `Turn ${event.turn} started` };
 }
 
-function formatPhaseChanged(event: IGameEvent): IEventFormatParts {
+function formatPhaseChanged(
+  event: IGameEvent,
+  { unitName }: IEventFormatContext,
+): IEventFormatParts {
   const entry = event.payload as IPhaseChangedPayload;
-  return { text: `${phaseEntryStage(entry)} begins` };
+  const swept = entry.sweptINarcPods
+    ?.map((id) => `${unitName(id)} picked off its iNarc pods. `)
+    .join('');
+  return { text: `${swept ?? ''}${phaseEntryStage(entry)} begins` };
 }
 
 function formatInitiativeOrder(event: IGameEvent): IEventFormatParts {

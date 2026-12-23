@@ -83,6 +83,17 @@ const weaponAttackDataSchema = z
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),
+    nemesisShots: z
+      .array(
+        z
+          .object({
+            targetId: z.string(),
+            toHitNumber: finiteNumber,
+            modifiers: z.array(toHitModifierSchema),
+          })
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 

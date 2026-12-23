@@ -999,7 +999,6 @@ function expectDeclaredToHitMatchesIndependentEngineToHit({
     {
       isSemiGuided: isSemiGuidedLRM(weapon.id) || isSemiGuidedLRM(weapon.name),
       targetTagDesignated: targetUnit.tagDesignated,
-      targetEcmProtected: (targetUnit.ecmSuites?.length ?? 0) > 0,
     },
   );
 
@@ -4192,12 +4191,13 @@ it('keeps moving-target semi-guided TAG to-hit anchored to an independent engine
   });
 });
 
+// TAGHandler.java:61-92 marks the target with no ECM check.
 it.each([
-  ['non-TAG target', false, false],
-  ['ECM-protected TAG target', true, true],
+  ['non-TAG target', false, false, 6],
+  ['ECM-protected TAG target', true, true, 4],
 ])(
-  'keeps moving-target semi-guided attacks from over-cancelling TMM for a %s',
-  (_caseName, tagDesignated, ecmProtected) => {
+  'cancels a moving target TMM for semi-guided fire only on a %s with a mark',
+  (_caseName, tagDesignated, ecmProtected, toHitNumber) => {
     const session = setupSessionAtWeaponAttack();
     session.currentState.units.t1 = {
       ...session.currentState.units.t1,
@@ -4242,7 +4242,7 @@ it.each([
     }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 
     expect(projection).toBeDefined();
-    expect(projection).toMatchObject({ attackable: true, toHitNumber: 6 });
+    expect(projection).toMatchObject({ attackable: true, toHitNumber });
 
     const result = applyInteractiveSessionAttack({
       session,
@@ -4266,11 +4266,11 @@ it.each([
       session,
       weapon,
     });
-    expect(payload.modifiers).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'Semi-guided TAG target movement' }),
-      ]),
-    );
+    expect(
+      payload.modifiers.some(
+        ({ name }) => name === 'Semi-guided TAG target movement',
+      ),
+    ).toBe(tagDesignated);
   },
 );
 

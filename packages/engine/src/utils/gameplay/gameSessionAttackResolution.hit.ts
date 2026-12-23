@@ -20,6 +20,7 @@ import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
 import { hitEffect } from './damage/targetHeat';
+import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
@@ -100,11 +101,14 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     units[input.attackerId],
     units[input.targetId],
   );
-  const weaponDamage = ppcHitDamage(
-    damageAtRange(input.weaponName, input.weaponData.damage, distance),
-    input.weaponName,
-    holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
-    units[input.targetId],
+  const weaponDamage = iNarcRoundDamage(
+    input.ammoBinIdForResolved ?? undefined,
+    ppcHitDamage(
+      damageAtRange(input.weaponName, input.weaponData.damage, distance),
+      input.weaponName,
+      holdsCharge(units[input.attackerId].ppcCapacitors?.[input.weaponId]),
+      units[input.targetId],
+    ),
   );
   let resolvedWeaponData: IWeaponAttackData = {
     ...input.weaponData,
