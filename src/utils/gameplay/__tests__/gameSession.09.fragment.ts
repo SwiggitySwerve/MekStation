@@ -243,7 +243,7 @@ describe('rollInitiative', () => {
     ];
     let session = createGameSession(config, units);
     session = startGame(session, GameSide.Player);
-    const dice = [1, 1, 2, 3];
+    const dice = [1, 1, 2, 2];
 
     const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);
     const event = rolled.events.find(
@@ -253,7 +253,7 @@ describe('rollInitiative', () => {
     expect(rolled.currentState.initiativeWinner).toBe(GameSide.Player);
     expect(event.payload).toMatchObject({
       playerRoll: 2,
-      opponentRoll: 5,
+      opponentRoll: 4,
       playerModifier: 3,
       playerTotal: 5,
       winner: GameSide.Player,
