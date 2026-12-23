@@ -5,6 +5,7 @@
     "lib": ["es2023", "dom"],
     "types": ["node"],
     "allowJs": false,
+    "allowImportingTsExtensions": true,
     "incremental": false,
     "plugins": []
   },
@@ -12,6 +13,7 @@
     "validate-bv.ts",
     "validate-parity.ts",
     "data-migration/**/*.ts",
+    "desktop-update/*.ts",
     "miniatures/*.ts",
     "miniatures/mounts/**/*.ts",
     "miniatures/fetch/**/*.ts",

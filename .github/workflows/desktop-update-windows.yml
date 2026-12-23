@@ -1,0 +1,140 @@
+name: Desktop Update (Windows)
+
+# Updates the published 2.1.3 to this build and checks that multiplayer
+# matches survive. 2.1.3 kept them in the install folder, which every update
+# deletes (desktop/installer/preserve-matches.nsh). The build is a test
+# version that is never published.
+#
+# The runner is an administrator without UAC, so the elevated all-users path
+# is not covered here.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/desktop-update-windows.yml'
+      - 'desktop/electron/main.matchStorage.ts'
+      - 'desktop/installer/**'
+      - 'electron-builder.yml'
+      - 'scripts/desktop-update/**'
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-update-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NEW_VERSION: 99.0.0
+
+jobs:
+  build:
+    name: Build Test Installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node + caches + install deps
+        uses: ./.github/actions/setup-node-and-install
+        with:
+          node-version: '22'
+          fetch-assets: 'true'
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Build Electron TypeScript
+        working-directory: desktop
+        run: npm run build
+
+      - name: Rebuild native modules
+        working-directory: desktop
+        run: npm run rebuild:next-standalone
+
+      # Uncompressed: built and unpacked once per case, never shipped.
+      - name: Build installer and portable app
+        working-directory: desktop
+        shell: bash
+        run: >-
+          npx electron-builder --win nsis portable --x64
+          --config.extraMetadata.version="$NEW_VERSION"
+          --config.compression=store --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload test installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-update-test
+          path: desktop/release/*.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  update:
+    name: Update / ${{ matrix.case }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - single-user
+          - all-users
+          - silent
+          - custom-folder
+          - failed-rescue
+          - running-new-folder
+          - running-to-all-users
+          - new-database-exists
+          - both-installs
+          - no-old-matches
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/desktop-update
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Download test installer
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-update-test
+          path: installers
+
+      - name: Download MekStation 2.1.3
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.1.3 --repo "$GITHUB_REPOSITORY" \
+            --pattern MekStation-2.1.3-win-x64.exe --dir installers
+          echo "4c703d381ccac79ef7800d7dea70f15428656a7d1823dada394065adea665bed *installers/MekStation-2.1.3-win-x64.exe" | sha256sum --check
+
+      - name: Update and check matches
+        shell: bash
+        env:
+          OLD_INSTALLER: installers/MekStation-2.1.3-win-x64.exe
+          NEW_INSTALLER: installers/MekStation-${{ env.NEW_VERSION }}-win-x64.exe
+          NEW_PORTABLE: installers/MekStation-${{ env.NEW_VERSION }}-portable.exe
+        run: node scripts/desktop-update/run-case.ts "${{ matrix.case }}"
+
+      - name: Upload logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-test-logs-${{ matrix.case }}
+          path: update-test-logs
+          retention-days: 7

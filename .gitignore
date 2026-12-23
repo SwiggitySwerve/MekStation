@@ -133,6 +133,8 @@ scripts/**
 !scripts/ci/**
 !scripts/perf/
 !scripts/perf/**
+!scripts/desktop-update/
+!scripts/desktop-update/**
 !scripts/megameklab-conversion/
 !scripts/megameklab-conversion/catalog-families.json
 !scripts/megameklab-conversion/unit-index-rules.json
