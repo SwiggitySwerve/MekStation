@@ -20,6 +20,7 @@ import {
   ejectIntent,
   endPhaseIntent,
   goProneIntent,
+  passActivationIntent,
   requestSpotIntent,
   standIntent,
   clearTurretJamIntent,
@@ -454,6 +455,18 @@ describe('toServerIntent — endPhase / concede', () => {
     expect(toServerIntent(endPhaseIntent(PEER))).toEqual({
       kind: 'AdvancePhase',
     });
+  });
+
+  it('maps confirmHeat to AdvancePhase', () => {
+    expect(
+      toServerIntent({ type: 'confirmHeat', payload: {}, authorPeerId: PEER }),
+    ).toEqual({ kind: 'AdvancePhase' });
+  });
+
+  it('maps passActivation to the Pass wire payload', () => {
+    const wire = toServerIntent(passActivationIntent(PEER, 'player-1'));
+    expect(wire).toEqual({ kind: 'Pass', unitId: 'player-1' });
+    expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
   });
 
   it('maps eject to the Eject wire payload', () => {

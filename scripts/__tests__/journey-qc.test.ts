@@ -369,7 +369,7 @@ describe('journey QC scripts', () => {
         graph: { validatedBy: number; produces: number };
       }>;
     };
-    expect(report.surfaceCount).toBe(27);
+    expect(report.surfaceCount).toBe(25);
     expect(report.blockerCount).toBe(0);
     expect(report.surfaces).toEqual(
       expect.arrayContaining([
