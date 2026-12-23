@@ -515,7 +515,9 @@ it('accepts only the owner’s current quote and authenticates retries after a l
   expect((await call(undefined, credential)).body.desk).toEqual(desk);
   const paid = await call(proposal, credential);
   expect(paid).toMatchObject({ status: 200, cache: 'private, no-store' });
-  expect(paid.body.desk.balance).toBe(desk.balance - practice.cost);
+  expect(paid.body.desk.balance).toBe(
+    desk.balance - practice.cost - practice.upkeep,
+  );
   expect(paid.body.desk.currentDate).toBe(practice.endsOn);
   restart();
   expect(await call(proposal, 'a'.repeat(64))).toMatchObject({

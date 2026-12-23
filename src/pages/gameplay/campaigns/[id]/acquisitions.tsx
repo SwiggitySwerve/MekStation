@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
+import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
+import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
+import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -13,7 +16,6 @@ import {
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import {
   addAcquisitionRequest,
-  orderedPartPrice,
   removeAcquisitionRequest,
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
@@ -99,6 +101,16 @@ export default function AcquisitionsPage(): React.ReactElement {
             orderedPartPrice(campaign.options, part, quantity)
           }
           funds={campaign.finances.balance.amount}
+          rollNeeded={
+            campaign.options.useAcquisitionSystem
+              ? ({ availability, isConsumable, partId }) =>
+                  calculateAcquisitionTN(
+                    availability,
+                    isConsumable,
+                    acquisitionModifiers(campaign, partId),
+                  )
+              : undefined
+          }
           onAddRequest={handleAddRequest}
           onRemoveRequest={handleRemoveRequest}
           onAdvanceDay={() => void handleAdvanceDay()}

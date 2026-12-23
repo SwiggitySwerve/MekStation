@@ -19,6 +19,10 @@ export interface TimelineFiltersProps {
   filters: ITimelineFilters;
   /** Callback when filters change */
   onChange: (filters: ITimelineFilters) => void;
+  /** Categories with events to filter; every category when omitted. */
+  categories?: ReadonlySet<EventCategory>;
+  /** Whether any event has a cause, so "root events only" can hide one. */
+  hasCausedEvents?: boolean;
   /** Custom class name */
   className?: string;
 }
@@ -70,6 +74,8 @@ const CATEGORY_COLORS: Record<string, string> = {
 export function TimelineFilters({
   filters,
   onChange,
+  categories,
+  hasCausedEvents = true,
   className = '',
 }: TimelineFiltersProps): React.ReactElement {
   // Handle category selection
@@ -99,7 +105,10 @@ export function TimelineFilters({
           Category
         </label>
         <div className="flex flex-wrap gap-1.5">
-          {CATEGORY_OPTIONS.map((option) => {
+          {CATEGORY_OPTIONS.filter(
+            (option) =>
+              !categories || !option.value || categories.has(option.value),
+          ).map((option) => {
             const isActive = filters.category === option.value;
             const colorClass = option.value
               ? CATEGORY_COLORS[option.value]
@@ -125,36 +134,38 @@ export function TimelineFilters({
       </div>
 
       {/* Root Events Toggle */}
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={filters.rootEventsOnly ?? false}
-          onClick={handleRootEventsToggle}
-          className={`relative h-5 w-10 rounded-full transition-colors duration-200 ${
-            filters.rootEventsOnly
-              ? 'bg-accent'
-              : 'bg-surface-raised border-border-theme border'
-          } `}
-        >
-          <span
-            className={`absolute top-0.5 h-4 w-4 rounded-full transition-transform duration-200 ${
+      {hasCausedEvents && (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={filters.rootEventsOnly ?? false}
+            onClick={handleRootEventsToggle}
+            className={`relative h-5 w-10 rounded-full transition-colors duration-200 ${
               filters.rootEventsOnly
-                ? 'bg-surface-deep translate-x-5'
-                : 'bg-text-theme-muted translate-x-0.5'
+                ? 'bg-accent'
+                : 'bg-surface-raised border-border-theme border'
             } `}
-          />
-        </button>
-        <label
-          className="text-text-theme-secondary cursor-pointer text-sm select-none"
-          onClick={handleRootEventsToggle}
-        >
-          Root events only
-          <span className="text-text-theme-muted block text-xs">
-            Hide events triggered by other events
-          </span>
-        </label>
-      </div>
+          >
+            <span
+              className={`absolute top-0.5 h-4 w-4 rounded-full transition-transform duration-200 ${
+                filters.rootEventsOnly
+                  ? 'bg-surface-deep translate-x-5'
+                  : 'bg-text-theme-muted translate-x-0.5'
+              } `}
+            />
+          </button>
+          <label
+            className="text-text-theme-secondary cursor-pointer text-sm select-none"
+            onClick={handleRootEventsToggle}
+          >
+            Root events only
+            <span className="text-text-theme-muted block text-xs">
+              Hide events triggered by other events
+            </span>
+          </label>
+        </div>
+      )}
 
       {/* Active Filters Summary */}
       {(filters.category || filters.rootEventsOnly) && (

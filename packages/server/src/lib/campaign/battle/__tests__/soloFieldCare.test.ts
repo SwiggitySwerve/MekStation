@@ -29,6 +29,7 @@ import { findSoloBattle } from './soloFixture';
 import {
   freshAccess,
   operationSettings,
+  orderRows,
   enrollSeededCompany,
 } from './soloOperationsFixture';
 
@@ -107,9 +108,11 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
       restartWithLibrary();
       recoverSoloCampaign(access, command);
       const after = read();
-      expect(after.balance).toBe(before.balance - quote!.cost);
+      expect(after.balance).toBe(before.balance - quote!.cost - quote!.upkeep);
       expect(after.currentDate).toBe(quote!.endsOn);
-      expect(after.transactions).toHaveLength(before.transactions.length + 1);
+      expect(orderRows(after.transactions)).toHaveLength(
+        orderRows(before.transactions).length + 1,
+      );
       return quote!;
     };
     const matchId = first.session.id;

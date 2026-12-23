@@ -23,6 +23,11 @@ export function generatePayloadSummary(payload: unknown): string {
     return '';
   }
 
+  // A sentence speaks for itself, without its key.
+  if (typeof objectPayload.message === 'string') {
+    return objectPayload.message;
+  }
+
   for (const key of MEANINGFUL_PAYLOAD_KEYS) {
     const value = objectPayload[key];
     if (typeof value === 'string' || typeof value === 'number') {

@@ -32,6 +32,7 @@ import type {
   IUnitPrestige,
   MoraleState,
 } from '@/types/campaign/Prestige';
+import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type {
@@ -182,6 +183,8 @@ export interface SerializedCampaignState {
   unitConfigurations?: Readonly<Record<string, MechBuildConfig>>;
   /** Per-unit prestige scores (D7; D-1 sweep). */
   unitPrestige?: readonly IUnitPrestige[];
+  /** How well each unit is kept, by unit id. */
+  unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
   /** Company morale state (D8; D-1 sweep). */
   moraleState?: MoraleState;
   /** Company morale transition history (D9; D-1 sweep). */
@@ -344,6 +347,7 @@ export function serializeCampaign(
     refitOrders: campaign.refitOrders,
     unitConfigurations: campaign.unitConfigurations,
     unitPrestige: campaign.unitPrestige,
+    unitMaintenance: campaign.unitMaintenance,
     moraleState: campaign.moraleState,
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
@@ -453,6 +457,7 @@ export function deserializeCampaign(
     refitOrders: serialized.refitOrders,
     unitConfigurations: serialized.unitConfigurations,
     unitPrestige: serialized.unitPrestige,
+    unitMaintenance: serialized.unitMaintenance,
     moraleState: serialized.moraleState,
     moraleTransitions: serialized.moraleTransitions,
     moraleCountedMatchIds: serialized.moraleCountedMatchIds,
