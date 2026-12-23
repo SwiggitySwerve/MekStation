@@ -26,8 +26,8 @@ import { Refusal } from './face';
 import { gunShape, type IGunShape } from './gunShape';
 import { noWorse, type IGun, type ILoadoutGroup, type Tables } from './judge';
 import { separateTouching } from './moves';
-import { mirrored, type ISpotCandidate } from './spots';
-import { createState, seatPoint } from './state';
+import { mirrored, type IPoorSpot, type ISpotCandidate } from './spots';
+import { createState, REFUSED, seatPoint, type IRefusedSpot } from './state';
 
 /** What was looked at for one location and facing. */
 export interface ISearchNote {
@@ -37,6 +37,8 @@ export interface ISearchNote {
   looked: number;
   tried: number;
   outOfTime: boolean;
+  /** The best looking spot which holds the gun and looks stuck on. */
+  poor?: IPoorSpot;
   /** Spots refused by the armor, and spots refused by the live check. */
   readonly refused: Map<string, number>;
   readonly failed: Map<string, number>;
@@ -76,8 +78,12 @@ const KINDS: readonly (readonly [string, string])[] = [
 const describe = (issue: string) =>
   KINDS.find(([prefix]) => issue.startsWith(prefix))?.[1] ?? issue;
 
-export function searchPoints(mech: IMech, seconds: number): ISearchResult {
-  const state = createState(mech, seconds);
+export function searchPoints(
+  mech: IMech,
+  seconds: number,
+  refused: readonly IRefusedSpot[] = [],
+): ISearchResult {
+  const state = createState(mech, seconds, refused);
   const { judge, spots, groups, sizing, seats, points, stuck } = state;
   const notes = new Map<string, ISearchNote>();
 
@@ -196,28 +202,75 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
     ).sort((a, b) => b.length - a.length || wanting(b) - wanting(a));
   }
 
+  const openAt = (
+    g: ILoadoutGroup,
+    location: MechLocation,
+    facing: HardpointFacing,
+  ) =>
+    state
+      .outcome(g)
+      .open.filter(
+        (gun) => gun.mount.location === location && facingOf(gun) === facing,
+      );
+  const waiting = (location: MechLocation, facing: HardpointFacing) =>
+    groups.filter((g) => openAt(g, location, facing).length);
+  const seatsAt = (location: MechLocation, facing: HardpointFacing) =>
+    state
+      .standing(state.having(new Set([location])))
+      .map((s) => s.seat)
+      .filter((s) => s.location === location && s.facing === facing);
+
+  const emptyNote = (
+    location: MechLocation,
+    facing: HardpointFacing,
+  ): ISearchNote => ({
+    location,
+    facing,
+    aims: 0,
+    looked: 0,
+    tried: 0,
+    outOfTime: false,
+    refused: new Map(),
+    failed: new Map(),
+  });
+
+  /** Where both sides wait, put the exact mirror image of a kept spot on the
+   * other side at once, so that the pair is solved together. */
+  function mirrorSpot(
+    candidate: ISpotCandidate,
+    shape: IGunShape,
+    location: MechLocation,
+    facing: HardpointFacing,
+  ): void {
+    const twin = mirrored(location);
+    if (!twin) return;
+    const demanding = waiting(twin, facing);
+    if (!demanding.length) return;
+    const image = spots.image(
+      {
+        location: twin,
+        facing,
+        shape,
+        standing: state.standing(demanding),
+        twins: seatsAt(location, facing),
+        twinNeeds: !!waiting(location, facing).length,
+      },
+      candidate,
+    );
+    if (image)
+      trySpot(image, shape, twin, facing, demanding, emptyNote(twin, facing));
+  }
+
   function fill(location: MechLocation, facing: HardpointFacing): void {
     const key = noteKey(location, facing);
-    const note: ISearchNote = {
-      location,
-      facing,
-      aims: 0,
-      looked: 0,
-      tried: 0,
-      outOfTime: false,
-      refused: new Map(),
-      failed: new Map(),
-    };
-    const open = (g: ILoadoutGroup) =>
-      state
-        .outcome(g)
-        .open.filter(
-          (gun) => gun.mount.location === location && facingOf(gun) === facing,
-        );
+    const note = emptyNote(location, facing);
+    const open = (g: ILoadoutGroup) => openAt(g, location, facing);
     for (let added = 0; added < MOST_EXTRAS; added++) {
-      const demanding = groups.filter((g) => open(g).length);
+      const demanding = waiting(location, facing);
       if (!demanding.length) break;
       notes.set(key, note);
+      // Only what this pass sees still holds: points have been added since.
+      note.poor = undefined;
       const volume = (style: ModuleStyle) => {
         const box = gunExtents(style, MountLevel.Studio, sizing);
         return box.width * box.height * box.length;
@@ -227,12 +280,7 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
       ].sort((a, b) => volume(b) - volume(a) || a.localeCompare(b));
       const twin = mirrored(location);
       const stands = state.standing(demanding);
-      const twins = twin
-        ? state
-            .standing(state.having(new Set([twin])))
-            .map((s) => s.seat)
-            .filter((s) => s.location === twin && s.facing === facing)
-        : [];
+      const twins = twin ? seatsAt(twin, facing) : [];
       let kept = false;
       // A point for all of them first, then for ever fewer of them.
       for (const set of sharing(styles, demanding.map(open))) {
@@ -244,26 +292,29 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
           shape,
           standing: stands,
           twins,
-          twinNeeds:
-            !!twin &&
-            groups.some((g) =>
-              state
-                .outcome(g)
-                .open.some(
-                  (gun) =>
-                    gun.mount.location === twin && facingOf(gun) === facing,
-                ),
-            ),
+          twinNeeds: !!twin && !!waiting(twin, facing).length,
         });
         note.aims = Math.max(note.aims, list.aims);
         note.looked += list.looked;
         for (const [why, n] of list.refused)
           note.refused.set(why, (note.refused.get(why) ?? 0) + n);
-        for (const candidate of list.candidates.slice(0, MOST_TRIES)) {
+        if (list.poor && !(note.poor && note.poor.score <= list.poor.score))
+          note.poor = list.poor;
+        const allowed = list.candidates.filter(({ aim, x, z, foot }) => {
+          const face = spots.face(MountLevel.Studio, aim)!;
+          if (!state.refuses(location, face.world(x, foot.depth, z)))
+            return true;
+          count(note.failed, REFUSED);
+          return false;
+        });
+        for (const candidate of allowed.slice(0, MOST_TRIES)) {
           if (state.late()) break;
           note.tried++;
           kept = trySpot(candidate, shape, location, facing, demanding, note);
-          if (kept) break;
+          if (kept) {
+            mirrorSpot(candidate, shape, location, facing);
+            break;
+          }
         }
       }
       if (!kept) break;

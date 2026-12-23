@@ -16,8 +16,8 @@ import type { IMech } from './mech';
 import { assembleCustomMount } from '../meshMemory';
 import { StockGapKind, type IStockGap } from '../weaponSizeCheck';
 import { Refusal } from './face';
+import { LOOKS_LIMIT } from './rank';
 import { noteKey, type ISearchNote, type ISearchResult } from './search';
-import { TURNS } from './spots';
 
 export interface ISolved {
   readonly variant: string;
@@ -30,6 +30,21 @@ export interface IUnsolved {
   readonly entry: string;
   readonly reason: string;
   readonly searched: string;
+}
+
+/** The best spot which was refused for its looks, with its worst faults. */
+function bestRefused({ poor }: ISearchNote): string | undefined {
+  if (!poor) return;
+  const faults = [...poor.costs]
+    .filter(([, cost]) => cost > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+    .map(([why, cost]) => `${why} ${cost.toFixed(1)}`)
+    .join(', ');
+  return (
+    `at ${poor.origin.map((v) => v.toFixed(2)).join(', ')} on ${poor.section}, ` +
+    `score ${poor.score.toFixed(1)} over ${LOOKS_LIMIT} (${faults})`
+  );
 }
 
 /** The line of an entry, as the committed list writes it. */
@@ -100,11 +115,13 @@ function searched(note: ISearchNote): string {
       .slice(0, 4)
       .map(([why, n]) => `${why}: ${n}`)
       .join('; ') || 'none';
+  const poor = bestRefused(note);
   return (
-    `${note.facing} of ${note.location}, ${note.aims} firing directions up to ${Math.max(...TURNS)} degrees from straight or from the first gun, ` +
+    `${note.facing} of ${note.location}, ${note.aims} firing directions, straight or as a first gun is turned, ` +
     `${note.looked} spots, ${note.tried} tried with the live check. ` +
     `Refused by the armor: ${list(note.refused)}. ` +
-    `Refused by the check: ${list(note.failed)}.`
+    `Refused by the check: ${list(note.failed)}.` +
+    (poor ? ` Best spot refused for its looks: ${poor}.` : '')
   );
 }
 
@@ -155,12 +172,17 @@ export function unsolvedGap(
   const armor = counted(note.refused).find(
     ([why]) => why !== Refusal.Elsewhere,
   );
+  const looks = bestRefused(note);
+  // Where spots were tried and the check refused some, that says more.
+  const poor = note.tried && check ? undefined : looks;
   const reason = note.outOfTime
     ? 'not found: the time limit ended the search'
-    : check
-      ? `not found: most often ${check[0]} (${check[1]} of ${note.tried} spots tried)`
-      : armor
-        ? `not found: no further spot to try, most often ${armor[0]} (${armor[1]} of ${note.looked} spots)`
-        : 'not found: no spot of this location shows in any direction';
+    : poor
+      ? `no good-looking spot: the best was ${poor}`
+      : check
+        ? `not found: most often ${check[0]} (${check[1]} of ${note.tried} spots tried)`
+        : armor
+          ? `not found: no further spot to try, most often ${armor[0]} (${armor[1]} of ${note.looked} spots)`
+          : 'not found: no spot of this location shows in any direction';
   return said(rejected ?? reason, searched(note));
 }

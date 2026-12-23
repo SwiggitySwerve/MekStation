@@ -30,6 +30,17 @@ import {
 } from './judge';
 import { createSpots, type IAim, type ISpots, type IStanding } from './spots';
 
+/** A spot which a person has turned down. */
+export interface IRefusedSpot {
+  readonly origin: readonly number[];
+  readonly location: string;
+  readonly why: string;
+}
+
+/** No point goes this close to a refused one of its location. */
+export const REFUSED_WITHIN = 1.5;
+export const REFUSED = 'a person refused a spot this close';
+
 export interface ISearchState {
   readonly judge: IJudge;
   readonly spots: ISpots;
@@ -55,6 +66,8 @@ export interface ISearchState {
   /** The guns which stand on seats in these groups, at their largest. */
   standing(of: readonly ILoadoutGroup[]): IStanding[];
   late(): boolean;
+  /** Whether a person has turned a spot there down. */
+  refuses(location: string, origin: readonly number[]): boolean;
 }
 
 const round = (v: number) => Math.round(v * 1000) / 1000 || 0;
@@ -92,9 +105,28 @@ export function seatPoint(
   };
 }
 
-export function createState(mech: IMech, seconds: number): ISearchState {
+export function createState(
+  mech: IMech,
+  seconds: number,
+  refused: readonly IRefusedSpot[] = [],
+): ISearchState {
   const started = Date.now();
-  const judge = createJudge(mech);
+  const refuses = (location: string, origin: readonly number[]) =>
+    refused.some(
+      (spot) =>
+        spot.location === location &&
+        Math.hypot(...spot.origin.map((v, i) => v - origin[i])) <=
+          REFUSED_WITHIN,
+    );
+  const gallery = createJudge(mech);
+  // Added and moved seats alike are asked about here.
+  const judge: IJudge = {
+    ...gallery,
+    tables: (next) =>
+      next.some((p) => refuses(p.location, p.anchor.rest.origin))
+        ? REFUSED
+        : gallery.tables(next),
+  };
   const groups = loadoutGroups(mech);
   const sizing: IGunSizing = {
     tonnage: mech.tonnage,
@@ -148,5 +180,6 @@ export function createState(mech: IMech, seconds: number): ISearchState {
       ),
     standing,
     late: () => Date.now() - started > seconds * 1000,
+    refuses,
   };
 }

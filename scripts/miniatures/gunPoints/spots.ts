@@ -31,17 +31,25 @@ import {
   faceOf,
   footprint,
   Refusal,
+  surroundings,
   type IBearing,
   type IFace,
   type IFootprint,
 } from './face';
-import { spotScore, type INeighbor } from './rank';
+import {
+  faultsOf,
+  LOOKS_LIMIT,
+  spotCosts,
+  type INeighbor,
+  type ISpot,
+  type SpotCost,
+} from './rank';
 import { isBuried } from './solid';
 
 export interface IAim {
   readonly forward: FrameVec3;
   readonly up: FrameVec3;
-  /** Degrees from straight ahead. */
+  /** Degrees from the first gun, or from straight ahead without one. */
   readonly angle: number;
 }
 
@@ -60,19 +68,29 @@ export interface ISpotCandidate {
   readonly foot: IFootprint;
 }
 
+/** A spot which holds the gun and looks stuck on, and why. */
+export interface IPoorSpot {
+  /** The sum of its faults. */
+  readonly score: number;
+  readonly origin: FrameVec3;
+  readonly section: string;
+  readonly costs: readonly SpotCost[];
+}
+
 export interface ISpotList {
+  /** Spots which look good enough, best first. */
   readonly candidates: readonly ISpotCandidate[];
+  /** The best looking spot of those which do not. */
+  readonly poor?: IPoorSpot;
   /** Spots looked at, and why the refused ones could not take the gun. */
   readonly looked: number;
   readonly refused: ReadonlyMap<string, number>;
   readonly aims: number;
 }
 
-/** A gun looks crooked when it is turned farther than this from straight
- * ahead, or from the first gun, only to follow the armor. */
-export const TURNS = [8] as const;
-/** A first gun within this angle of the axis lends its direction. */
-const ALONG_AXIS = 25;
+/** A first gun within this angle of the axis lends its direction. A turn of
+ * a new gun alone, to follow the armor, looks crooked and is not tried. */
+const ALONG_AXIS = 10;
 const DEGREES = 180 / Math.PI;
 
 const round = (v: number) => Math.round(v * 1e12) / 1e12 || 0;
@@ -93,31 +111,30 @@ export function turned(
   };
 }
 
-/** Straight ahead, the directions of the guns already there, then turns. */
+const degrees = (a: readonly number[], b: readonly number[]) => {
+  const cosine = a.reduce((sum, v, i) => sum + v * b[i], 0);
+  const angle = Math.acos(Math.min(1, cosine)) * DEGREES;
+  return angle > 0.5 ? angle : 0;
+};
+
+/** The directions of the committed guns of the location which are about
+ * straight, then straight ahead. An extra point lends none. */
 export function aimsFor(
   facing: HardpointFacing,
   firstGuns: readonly ISeatHardpoint[],
 ): IAim[] {
   const straight = turned(facing, 0, 0);
-  const own = firstGuns.flatMap(({ anchor: { rest } }) => {
-    const cosine = rest.forward.reduce(
-      (sum, v, i) => sum + v * straight.forward[i],
-      0,
-    );
-    const angle = Math.acos(Math.min(1, cosine)) * DEGREES;
-    return angle > 0.5 && angle <= ALONG_AXIS
+  const own = firstGuns.flatMap(({ extraPoint, anchor: { rest } }) =>
+    !extraPoint && degrees(rest.forward, straight.forward) <= ALONG_AXIS
       ? // Parallel to the first gun counts as straight.
         [{ forward: rest.forward, up: rest.up, angle: 0 }]
-      : [];
-  });
-  const rest = TURNS.flatMap((t) => [
-    turned(facing, t, 0),
-    turned(facing, -t, 0),
-    turned(facing, 0, t),
-    turned(facing, 0, -t),
-  ]);
+      : [],
+  );
+  const angle = own.length
+    ? Math.min(...own.map((a) => degrees(a.forward, straight.forward)))
+    : 0;
   const seen = new Set<string>();
-  return [...own, straight, ...rest].filter((aim) => {
+  return [...own, { ...straight, angle }].filter((aim) => {
     const key = aim.forward.map((v) => v.toFixed(3)).join();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -146,6 +163,14 @@ export interface ISpotRequest {
 
 export interface ISpots {
   find(request: ISpotRequest): ISpotList;
+  /** What the ranking sees of a gun at one place of one direction. */
+  look(
+    request: ISpotRequest,
+    aim: IAim,
+  ): ((x: number, z: number, foot: IFootprint) => ISpot) | undefined;
+  /** The exact mirror image of a spot, on the other side which `request`
+   * asks for; nothing when the gun cannot stand or looks stuck on there. */
+  image(request: ISpotRequest, of: ISpotCandidate): ISpotCandidate | undefined;
   /** The mirror image of a body point on the other side of a location. */
   mirror(
     point: readonly number[],
@@ -183,6 +208,15 @@ export interface ISpots {
   ): IBearing;
 }
 
+const total = (costs: readonly SpotCost[]) =>
+  costs.reduce((sum, [, cost]) => sum + cost, 0);
+
+/** The parts of an arm from the body outward. */
+const ARM_PARTS = ['shoulder', 'upper-arm', 'forearm', 'hand'];
+/** A gun this far in front or behind is not beside another one. */
+const NEARBY = 4;
+/** A mirror image is this exact. */
+const EXACT = 0.05;
 /** Free space between two guns which are stacked or side by side. */
 const GAPS = [0.15, 0.7];
 /** Seats of both sides within this height of each other are a pair. */
@@ -333,6 +367,11 @@ export function createSpots(mech: IMech): ISpots {
     const cx = (shape.section.x0 + shape.section.x1) / 2;
     const cz = (shape.section.z0 + shape.section.z1) / 2;
     const list: [number, number][] = [];
+    // The exact mirror images first: of places close by, the first one stays.
+    for (const seat of twins) {
+      const [x, , z] = found.local(mirror(seat.anchor.rest.origin, location));
+      list.push([x, z]);
+    }
     const own = standing.filter((s) => s.seat.location === location);
     for (const other of own) {
       const [x, , z] = found.local(other.seat.anchor.rest.origin);
@@ -341,10 +380,6 @@ export function createSpots(mech: IMech): ISpots {
         const dz = (other.height + height) / 2 + gap;
         list.push([x + dx, z], [x - dx, z], [x, z + dz], [x, z - dz]);
       }
-    }
-    for (const seat of twins) {
-      const [x, , z] = found.local(mirror(seat.anchor.rest.origin, location));
-      list.push([x, z]);
     }
     for (const plate of found.plates(location)) {
       list.push([plate.x - cx, plate.z - cz]);
@@ -372,56 +407,167 @@ export function createSpots(mech: IMech): ISpots {
     });
   }
 
-  function find(request: ISpotRequest): ISpotList {
-    const { location, facing, shape, standing, twins } = request;
-    const aims = aimsFor(
-      facing,
-      standing.filter((s) => s.seat.location === location).map((s) => s.seat),
+  const flip = ([x, y, z]: FrameVec3): FrameVec3 => [-x || 0, y, z];
+  const flipped = (aim: IAim): IAim => ({
+    ...aim,
+    forward: flip(aim.forward),
+    up: flip(aim.up),
+  });
+  const part = (section: string) =>
+    ARM_PARTS.findIndex((name) => section.endsWith(name));
+
+  /** The guns of the body with which this location came, facing this way. */
+  const firstGuns = ({ location, facing, standing }: ISpotRequest) =>
+    standing.filter(
+      ({ seat }) =>
+        !seat.extraPoint &&
+        seat.location === location &&
+        seat.facing === facing,
     );
+
+  function look(request: ISpotRequest, aim: IAim) {
+    const { location, shape, standing, twins } = request;
+    const found = face(MountLevel.Studio, aim);
+    if (!found?.view.visible.get(location)) return;
     const width = shape.section.x1 - shape.section.x0;
     const height = shape.section.z1 - shape.section.z0;
     const cx = (shape.section.x0 + shape.section.x1) / 2;
     const cz = (shape.section.z0 + shape.section.z1) / 2;
-    const refused = new Map<string, number>();
-    const candidates: ISpotCandidate[] = [];
-    const forearm = (section: string) => section.includes('forearm');
-    let looked = 0;
     const twin = request.twinNeeds ? mirrored(location) : undefined;
     /** Whether the mirror image of a spot holds the gun as well. */
-    const imageFits = (aim: IAim, seat: readonly number[]) => {
+    const imageFits = (seat: readonly number[]) => {
       if (!twin) return false;
-      const flip = ([x, y, z]: FrameVec3): FrameVec3 => [-x || 0, y, z];
-      const other = face(MountLevel.Studio, {
-        ...aim,
-        forward: flip(aim.forward),
-        up: flip(aim.up),
-      });
+      const other = face(MountLevel.Studio, flipped(aim));
       if (!other) return false;
-      const [x, , z] = other.local(mirror(seat, location));
-      return typeof footprint(other, shape, x, z, twin) !== 'string';
+      const [x, depth, z] = other.local(mirror(seat, location));
+      if (typeof footprint(other, shape, x, z, twin) === 'string') return false;
+      return standing.every(({ seat: there, width: w, height: h }) => {
+        if (there.location !== twin) return true;
+        const [ox, along, oz] = other.local(there.anchor.rest.origin);
+        return (
+          Math.abs(along - depth) >= NEARBY ||
+          Math.abs(ox - x - cx) >= (w + width) / 2 ||
+          Math.abs(oz - z - cz) >= (h + height) / 2
+        );
+      });
     };
-    const onForearm = aims.some((aim) =>
-      face(MountLevel.Studio, aim)
-        ?.view.visible.get(location)
-        ?.some((s) => forearm(s.section)),
+    const firsts = firstGuns(request);
+    // The part of an arm which carries its gun, or else its outermost one.
+    const carrier = location.includes('Arm')
+      ? Math.min(
+          ARM_PARTS.indexOf('forearm'),
+          Math.max(
+            ...(firsts.length
+              ? firsts.map(({ seat }) => part(seat.section))
+              : (found.view.visible.get(location) ?? []).map((s) =>
+                  part(s.section),
+                )),
+          ),
+        )
+      : -1;
+    const near = standing.flatMap(({ seat, width: w, height: h }) => {
+      const { forward, origin } = seat.anchor.rest;
+      // Only guns which point roughly the same way stand beside.
+      const same = forward.reduce((s, v, i) => s + v * aim.forward[i], 0);
+      if (same < 0.8) return [];
+      const [x, along, z] = found.local(origin);
+      const pixel = found.pixel(x, z);
+      const own = seat.location === location;
+      const first = own && !seat.extraPoint;
+      return [{ x, z, along, width: w, height: h, pixel, own, first }];
+    });
+    const images = twins.flatMap((seat) => {
+      const { forward, origin } = seat.anchor.rest;
+      const turn = flip(forward as FrameVec3);
+      return degrees(turn, aim.forward)
+        ? []
+        : [found.local(mirror(origin, location))];
+    });
+    const size = Math.max(width, height);
+    return (x: number, z: number, foot: IFootprint): ISpot => {
+      const neighbors: INeighbor[] = near
+        // A gun far in front or behind does not crowd this one.
+        .filter((n) => Math.abs(n.along - foot.depth) < NEARBY)
+        .map((n) => ({
+          ...n,
+          behind: n.along - foot.depth,
+          samePlate:
+            !!foot.plate && found.plate(location, n.pixel) === foot.plate,
+        }));
+      const own = near.filter((n) => n.own);
+      const ahead = (
+        own.some((n) => n.first) ? own.filter((n) => n.first) : own
+      ).map((n) => n.along);
+      const seat = found.world(x, foot.depth, z);
+      const far = firsts.map(
+        ({ seat: { anchor } }) =>
+          Math.hypot(...anchor.rest.origin.map((v, i) => v - seat[i])) / size,
+      );
+      return {
+        x: x + cx,
+        z: z + cz,
+        width,
+        height,
+        angle: aim.angle,
+        plate: foot.plate,
+        neighbors,
+        uneven: foot.uneven,
+        onPlate: foot.onPlate,
+        covered: foot.covered,
+        mirrored: images.some(
+          ([mx, along, mz]) =>
+            Math.hypot(x - mx, z - mz) < EXACT &&
+            Math.abs(along - foot.depth) < 1,
+        ),
+        pairs: imageFits(seat),
+        twinNeeds: !!twin,
+        onArm: location.includes('Arm'),
+        offArm: carrier >= 0 && part(foot.sample.section) < carrier,
+        setBack: ahead.length
+          ? Math.max(0, Math.min(...ahead) - foot.depth)
+          : 0,
+        far: far.length ? Math.min(...far) : 0,
+        ...surroundings(found, shape, x, z, foot, location),
+      };
+    };
+  }
+
+  function image(
+    request: ISpotRequest,
+    of: ISpotCandidate,
+  ): ISpotCandidate | undefined {
+    const { location, shape } = request;
+    const other = mirrored(location)!;
+    const from = face(MountLevel.Studio, of.aim)!;
+    // The image on this side of a spot of the other one.
+    const aim = flipped(of.aim);
+    const see = look(request, aim);
+    if (!see) return;
+    const found = face(MountLevel.Studio, aim)!;
+    const [x, , z] = found.local(
+      mirror(from.world(of.x, of.foot.depth, of.z), other),
     );
+    const foot = footprint(found, shape, x, z, location);
+    if (typeof foot === 'string') return;
+    const costs = spotCosts(see(x, z, foot));
+    if (!costs || faultsOf(costs) > LOOKS_LIMIT) return;
+    return { aim, x, z, score: total(costs), foot };
+  }
+
+  function find(request: ISpotRequest): ISpotList {
+    const { location, facing, shape, standing } = request;
+    const aims = aimsFor(
+      facing,
+      standing.filter((s) => s.seat.location === location).map((s) => s.seat),
+    );
+    const refused = new Map<string, number>();
+    const candidates: ISpotCandidate[] = [];
+    let looked = 0;
+    let poor: IPoorSpot | undefined;
     for (const aim of aims) {
-      const found = face(MountLevel.Studio, aim);
-      if (!found?.view.visible.get(location)) continue;
-      const near = standing.flatMap(({ seat, width: w, height: h }) => {
-        const { forward, origin } = seat.anchor.rest;
-        // Only guns which point roughly the same way stand beside.
-        const same = forward.reduce((s, v, i) => s + v * aim.forward[i], 0);
-        if (same < 0.8) return [];
-        const [x, along, z] = found.local(origin);
-        const pixel = found.pixel(x, z);
-        const own = seat.location === location;
-        return [{ x, z, along, width: w, height: h, pixel, own }];
-      });
-      const images = twins.map((seat) => {
-        const [x, , z] = found.local(mirror(seat.anchor.rest.origin, location));
-        return [x, z] as const;
-      });
+      const see = look(request, aim);
+      if (!see) continue;
+      const found = face(MountLevel.Studio, aim)!;
       for (const [x, z] of places(found, request)) {
         looked++;
         const foot = footprint(found, shape, x, z, location);
@@ -429,43 +575,26 @@ export function createSpots(mech: IMech): ISpots {
           refused.set(foot, (refused.get(foot) ?? 0) + 1);
           continue;
         }
-        const neighbors: INeighbor[] = near
-          // A gun far in front or behind does not crowd this one.
-          .filter((n) => Math.abs(n.along - foot.depth) < 4)
-          .map((n) => ({
-            ...n,
-            behind: n.along - foot.depth,
-            samePlate:
-              !!foot.plate && found.plate(location, n.pixel) === foot.plate,
-          }));
-        const ahead = near.filter((n) => n.own).map((n) => n.along);
-        const score = spotScore({
-          x: x + cx,
-          z: z + cz,
-          width,
-          height,
-          angle: aim.angle,
-          plate: foot.plate,
-          neighbors,
-          uneven: foot.uneven,
-          onPlate: foot.onPlate,
-          covered: foot.covered,
-          mirrored: images.some(([mx, mz]) => Math.hypot(x - mx, z - mz) < 0.5),
-          pairs: imageFits(aim, found.world(x, foot.depth, z)),
-          offForearm:
-            location.includes('Arm') &&
-            onForearm &&
-            !forearm(foot.sample.section),
-          setBack: ahead.length
-            ? Math.max(0, Math.min(...ahead) - foot.depth)
-            : 0,
-        });
-        if (score === undefined) {
+        const costs = spotCosts(see(x, z, foot));
+        if (costs === undefined) {
           const why = 'it would stand in a gun which is there';
           refused.set(why, (refused.get(why) ?? 0) + 1);
           continue;
         }
-        candidates.push({ aim, x, z, score, foot });
+        const faults = faultsOf(costs);
+        if (faults <= LOOKS_LIMIT)
+          candidates.push({ aim, x, z, score: total(costs), foot });
+        else {
+          const why = 'it would look stuck on there';
+          refused.set(why, (refused.get(why) ?? 0) + 1);
+          if (!poor || faults < poor.score)
+            poor = {
+              score: faults,
+              origin: found.world(x, foot.depth, z),
+              section: foot.sample.section,
+              costs,
+            };
+        }
       }
     }
     candidates.sort((a, b) => a.score - b.score);
@@ -479,8 +608,8 @@ export function createSpots(mech: IMech): ISpots {
         )
       )
         kept.push(c);
-    return { candidates: kept, looked, refused, aims: aims.length };
+    return { candidates: kept, poor, looked, refused, aims: aims.length };
   }
 
-  return { find, mirror, at, face, settle, bearing: rests };
+  return { find, look, image, mirror, at, face, settle, bearing: rests };
 }

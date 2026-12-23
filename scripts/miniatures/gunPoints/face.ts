@@ -340,3 +340,57 @@ export function footprint(
     plate,
   };
 }
+
+/** Armor this far behind the seat still carries the eye past the gun. */
+const BEHIND = 1.5;
+/** The least width of the ring around a gun, and its share of the gun. */
+const RING = 0.6;
+const RING_SHARE = 0.3;
+const SIDE = 8;
+
+/**
+ * What a gun at a spot hides and what goes on around it: the share of its
+ * cross section in front of another location or of a hand it does not stand
+ * on, and the share of a ring just outside it with armor of its own location.
+ */
+export function surroundings(
+  face: IFace,
+  shape: IGunShape,
+  x: number,
+  z: number,
+  { depth, sample }: Pick<IFootprint, 'depth' | 'sample'>,
+  location: MechLocation,
+): { readonly hides: number; readonly around: number } {
+  const { samples } = face.view;
+  const hand = (section: string) => section.endsWith('hand');
+  const hidden = shape.outline.filter((cell) => {
+    const at = samples[face.pixel(x + cell.x, z + cell.z)];
+    return (
+      at !== undefined &&
+      (at.location !== location || (hand(at.section) && !hand(sample.section)))
+    );
+  }).length;
+  const { x0, x1, z0, z1 } = shape.section;
+  const m = Math.max(RING, RING_SHARE * Math.min(x1 - x0, z1 - z0));
+  let held = 0,
+    ring = 0;
+  for (let i = 0; i <= SIDE; i++) {
+    const along = x0 - m + ((x1 - x0 + 2 * m) * i) / SIDE;
+    const up = z0 - m + ((z1 - z0 + 2 * m) * i) / SIDE;
+    for (const [rx, rz] of [
+      [along, z0 - m],
+      [along, z1 + m],
+      [x0 - m, up],
+      [x1 + m, up],
+    ]) {
+      ring++;
+      const p = face.pixel(x + rx, z + rz);
+      if (
+        samples[p]?.location === location &&
+        face.view.depth[p] > depth - BEHIND
+      )
+        held++;
+    }
+  }
+  return { hides: hidden / shape.outline.length, around: held / ring };
+}

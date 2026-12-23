@@ -5,6 +5,7 @@
  */
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -22,8 +23,16 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISeatSample, ISeatView } from '../gallery/seatProjection';
 import type { IGunShape } from '../gunPoints/gunShape';
+import type { ISeatPoint } from '../mounts/points';
 
-import { findPoints, main, openPrints, parseArguments } from '../findGunPoints';
+import {
+  findPoints,
+  main,
+  openPrints,
+  parseArguments,
+  readRefused,
+  reviewInputs,
+} from '../findGunPoints';
 import { readGalleryJobs } from '../gallery/inputs';
 import {
   faceOf,
@@ -43,7 +52,14 @@ import {
   without,
 } from '../gunPoints/mech';
 import { shifted } from '../gunPoints/moves';
-import { spotScore, type ISpot } from '../gunPoints/rank';
+import {
+  LOOKS_LIMIT,
+  spotCosts,
+  spotFaults,
+  spotScore,
+  type ISpot,
+} from '../gunPoints/rank';
+import { unsolvedGap } from '../gunPoints/report';
 import { searchPoints } from '../gunPoints/search';
 import { sheetRows } from '../gunPoints/sheet';
 import { isBuried } from '../gunPoints/solid';
@@ -233,10 +249,38 @@ describe('the ranking', () => {
     covered: 1,
     mirrored: false,
     pairs: false,
-    offForearm: false,
+    twinNeeds: false,
+    onArm: false,
+    offArm: false,
     setBack: 0,
+    far: 1,
+    hides: 0,
+    around: 1,
   };
   const score = (change: Partial<ISpot>) => spotScore({ ...spot, ...change })!;
+
+  it('counts a spot alone, away from the first gun, as out of line', () => {
+    const off = (change: Partial<ISpot>) =>
+      score({ plate: undefined, ...change });
+    expect(off({})).toBeLessThan(off({ neighbors: [] }));
+    // With no gun in the location there is nothing to line up with.
+    expect(off({ neighbors: [], far: 0 })).toBeLessThan(off({}));
+  });
+
+  it('counts set back twice on an arm', () => {
+    const setBack = (onArm: boolean) =>
+      score({ onArm, setBack: 6 }) - score({ onArm });
+    expect(setBack(true)).toBeCloseTo(2 * setBack(false));
+  });
+
+  it('does not let mirroring make a stuck on spot good', () => {
+    const stuck = { offArm: true, setBack: 8, neighbors: [] };
+    const faults = (mirrored: boolean) =>
+      spotFaults({ ...spot, ...stuck, mirrored })!;
+    expect(faults(true)).toBe(faults(false));
+    // It still ranks the better of two spots.
+    expect(score({ ...stuck, mirrored: true })).toBeLessThan(faults(true));
+  });
 
   it('refuses a spot inside a gun which is there', () => {
     expect(spotScore({ ...spot, z: 0 })).toBeUndefined();
@@ -246,11 +290,48 @@ describe('the ranking', () => {
     expect(score({})).toBeLessThan(score({ x: 1.2 }));
   });
 
-  it('likes it straight, mirrored and on the forearm', () => {
+  it('likes it straight, mirrored and on the outer arm', () => {
     expect(score({})).toBeLessThan(score({ angle: 8 }));
     expect(score({ mirrored: true })).toBeLessThan(score({}));
     expect(score({ pairs: true })).toBeLessThan(score({}));
-    expect(score({})).toBeLessThan(score({ offForearm: true }));
+    expect(score({})).toBeLessThan(score({ offArm: true }));
+    // Where the other side needs a gun too, a spot it cannot copy is worse.
+    expect(score({})).toBeLessThan(score({ twinNeeds: true }));
+    expect(score({ twinNeeds: true, pairs: true })).toBe(
+      score({ pairs: true }),
+    );
+  });
+
+  it('likes it near the first gun, on armor, with nothing hidden', () => {
+    expect(score({})).toBeLessThan(score({ far: 4 }));
+    // Farther still counts against an arm gun.
+    expect(score({ far: 4 })).toBeLessThan(score({ far: 4, onArm: true }));
+    expect(score({})).toBeLessThan(score({ hides: 0.3 }));
+    expect(score({})).toBeLessThan(score({ around: 0.2 }));
+    expect(score({ setBack: 10 })).toBeLessThan(score({ setBack: 20 }));
+  });
+
+  it('puts a good spot under the limit and a stuck on one above it', () => {
+    expect(score({})).toBeLessThan(LOOKS_LIMIT);
+    // A shoulder spot: off the forearm, far from the arm gun and behind it.
+    const shoulder = {
+      onArm: true,
+      offArm: true,
+      far: 4,
+      setBack: 8,
+      neighbors: [],
+    };
+    expect(score(shoulder)).toBeGreaterThan(LOOKS_LIMIT);
+    const why = spotCosts({ ...spot, ...shoulder })!;
+    expect(why.map(([name]) => name)).toEqual(
+      expect.arrayContaining([
+        'not on the part of the arm which carries its gun',
+        'set back behind the first gun',
+      ]),
+    );
+    expect(why.reduce((sum, [, cost]) => sum + cost, 0)).toBeCloseTo(
+      score(shoulder),
+    );
   });
 
   it('dislikes a gun set back more than one which stands out', () => {
@@ -260,21 +341,164 @@ describe('the ranking', () => {
     expect(score({})).toBeLessThan(score({ setBack: 5 }));
   });
 
-  it('turns no gun far from straight, and follows the first gun', () => {
+  it('turns a gun only as a committed first gun is turned', () => {
     const straight = turned(HardpointFacing.FRONT, 0, 0);
     expect(straight.forward).toEqual([0, 1, 0]);
     expect(turned(HardpointFacing.REAR, 0, 0).forward).toEqual([0, -1, 0]);
-    const toed = turned(HardpointFacing.FRONT, 10, 0);
-    const aims = aimsFor(HardpointFacing.FRONT, [
-      { anchor: { rest: { forward: toed.forward, up: toed.up } } },
-    ] as unknown as Parameters<typeof aimsFor>[1]);
-    expect(aims[0]).toEqual({ forward: toed.forward, up: toed.up, angle: 0 });
-    expect(Math.max(...aims.map((a) => a.angle))).toBeLessThanOrEqual(8);
+    const seats = (degrees: number, extra = false) =>
+      [
+        {
+          extraPoint: extra ? {} : undefined,
+          anchor: {
+            rest: turned(HardpointFacing.FRONT, degrees, 0),
+          },
+        },
+      ] as unknown as Parameters<typeof aimsFor>[1];
+    const angles = (guns: Parameters<typeof aimsFor>[1]) =>
+      aimsFor(HardpointFacing.FRONT, guns).map((a) => [a.forward[0], a.angle]);
+    expect(angles([])).toEqual([[0, 0]]);
+    // Parallel to the first gun counts as straight, straight ahead then not.
+    const [lent, ahead] = angles(seats(8));
+    expect(lent[0]).toBeCloseTo(Math.sin((8 * Math.PI) / 180));
+    expect(lent[1]).toBe(0);
+    expect(ahead[0]).toBe(0);
+    expect(ahead[1]).toBeCloseTo(8);
+    // Too crooked to copy, and a new point never lends its direction.
+    expect(angles(seats(22))).toEqual([[0, 0]]);
+    expect(angles(seats(8, true))).toEqual([[0, 0]]);
   });
 
   it('pairs a location with its other side', () => {
     expect(mirrored(MechLocation.LEFT_TORSO)).toBe(MechLocation.RIGHT_TORSO);
     expect(mirrored(MechLocation.CENTER_TORSO)).toBeUndefined();
+  });
+});
+
+describe('an entry without a spot', () => {
+  const proved = {
+    rows: [
+      {
+        stockId: 'one',
+        loadout: [
+          {
+            instanceId: 'a',
+            name: 'Medium Laser',
+            location: MechLocation.LEFT_ARM,
+          },
+        ],
+      },
+    ],
+  } as unknown as Parameters<typeof unsolvedGap>[0];
+  const gap = {
+    body: 'print',
+    variant: 'one',
+    gun: 'Medium Laser',
+    location: MechLocation.LEFT_ARM,
+    kind: StockGapKind.Missing,
+  };
+  const note = {
+    location: MechLocation.LEFT_ARM,
+    facing: HardpointFacing.FRONT,
+    aims: 1,
+    looked: 9,
+    tried: 0,
+    outOfTime: false,
+    refused: new Map<string, number>(),
+    failed: new Map<string, number>(),
+    poor: {
+      score: 12.25,
+      origin: [1.234, 2, 3] as const,
+      section: 'left-shoulder',
+      costs: [
+        ['set back behind the first gun', 5],
+        ['not on the part of the arm which carries its gun', 6],
+      ] as const,
+    },
+  };
+  const said = (tried: number, failed = 2) =>
+    unsolvedGap(proved, gap, {
+      notes: new Map([
+        [
+          'Left Arm|front',
+          { ...note, tried, failed: new Map(failed ? [['x', failed]] : []) },
+        ],
+      ]),
+      stuck: new Map(),
+    });
+
+  it('names the best spot which was refused for its looks', () => {
+    const { reason } = said(0);
+    expect(reason).toContain('no good-looking spot');
+    expect(reason).toContain('1.23, 2.00, 3.00 on left-shoulder');
+    expect(reason).toContain('12.3');
+    expect(reason).toContain('not on the part of the arm');
+  });
+
+  it('names it too when the spots tried before went to other guns', () => {
+    expect(said(3, 0).reason).toContain('no good-looking spot');
+  });
+
+  it('keeps the live check as the reason when spots were tried', () => {
+    const { reason, searched } = said(3);
+    expect(reason).toContain('not found: most often x');
+    expect(searched).toContain('1.23, 2.00, 3.00 on left-shoulder');
+  });
+});
+
+describe('what a person has decided', () => {
+  const temp = () => mkdtempSync(join(tmpdir(), 'gun-points-review-'));
+  const origin = [1, 2, 3];
+  const refusal = { origin, location: 'Left Torso', why: 'on a joint' };
+
+  it('is read from the options, or from the review folder if present', () => {
+    const argv = ['--out', 'o', '--keep', 'k', '--refuse', 'r.json', 'a'];
+    expect(parseArguments(argv)).toMatchObject({
+      keep: 'k',
+      refuse: 'r.json',
+    });
+    const dir = temp();
+    try {
+      expect(reviewInputs({}, dir)).toEqual({});
+      mkdirSync(join(dir, 'keep'));
+      writeFileSync(join(dir, 'refuse.json'), '{}');
+      expect(reviewInputs({}, dir)).toEqual({
+        keep: join(dir, 'keep'),
+        refuse: join(dir, 'refuse.json'),
+      });
+      expect(reviewInputs({ keep: 'mine' }, dir).keep).toBe('mine');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a refuse file it cannot follow', () => {
+    const dir = temp();
+    const file = join(dir, 'refuse.json');
+    const read = (content: unknown) => {
+      writeFileSync(file, JSON.stringify(content));
+      return readRefused(file);
+    };
+    try {
+      expect(read({ a: [refusal] })).toEqual({ a: [refusal] });
+      for (const bad of [
+        { origin: [1, 2], location: 'Left Torso', why: 'w' },
+        { origin, location: 'Left Elbow', why: 'w' },
+        { origin, location: 'Left Torso' },
+      ])
+        expect(() => read({ a: [bad] })).toThrow(/a, entry 1/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('exits 2 for a keep folder or refuse file which is not there', async () => {
+    const said = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const missing = join(tmpdir(), 'no-such-gun-points-input');
+    for (const option of ['--keep', '--refuse'])
+      expect(await main(['--out', 'o', option, missing, 'dart-drt-6t'])).toBe(
+        2,
+      );
+    said.mockRestore();
   });
 });
 
@@ -386,6 +610,55 @@ describe('one small print', () => {
       }
     },
     240_000,
+  );
+});
+
+describe('a kept and a refused point', () => {
+  itWithModels(
+    'keeps the one exactly and finds no new one near the other',
+    async () => {
+      const temp = mkdtempSync(join(tmpdir(), 'gun-points-test-'));
+      const [first, second, third] = ['1', '2', '3'].map((n) => join(temp, n));
+      for (const dir of [first, second, third]) mkdirSync(dir);
+      const seats = (dir: string) =>
+        (
+          JSON.parse(
+            readFileSync(join(dir, 'dart-drt-6t.points.json'), 'utf8'),
+          ) as { seats: ISeatPoint[] }
+        ).seats;
+      try {
+        await findPoints('dart-drt-6t', first, 120);
+        const [point] = seats(first);
+        const again = await findPoints('dart-drt-6t', second, 120, {
+          keep: first,
+        });
+        expect(seats(second)).toEqual([point]);
+        expect(again.kept).toEqual([point.id]);
+        expect([again.entriesBefore, again.entriesAfter]).toEqual([3, 0]);
+        expect(again.solved.map((s) => s.seatId)).toEqual(
+          Array(3).fill(point.id),
+        );
+
+        const refuse = join(temp, 'refuse.json');
+        const { origin } = point.anchor.rest;
+        writeFileSync(
+          refuse,
+          JSON.stringify({
+            'dart-drt-6t': [{ origin, location: point.location, why: 'test' }],
+          }),
+        );
+        const other = await findPoints('dart-drt-6t', third, 120, { refuse });
+        expect(other.refused).toBe(1);
+        if (existsSync(join(third, 'dart-drt-6t.points.json')))
+          for (const { anchor } of seats(third))
+            expect(
+              Math.hypot(...anchor.rest.origin.map((v, i) => v - origin[i])),
+            ).toBeGreaterThan(1.5);
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
+    },
+    600_000,
   );
 });
 

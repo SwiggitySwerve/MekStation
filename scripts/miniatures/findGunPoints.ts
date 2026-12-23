@@ -5,17 +5,28 @@
  * the weapon size check runs again. Needs the model files.
  *
  *   node --import tsx scripts/miniatures/findGunPoints.ts --out <dir>
- *     [--seconds <per print>] <printId> [<printId> ...]
+ *     [--seconds <per print>] [--keep <dir>] [--refuse <file>]
+ *     <printId> [<printId> ...]
  *   node --import tsx scripts/miniatures/findGunPoints.ts --list
  *
  * Writes `<printId>.points.json` when it found something (the format of
  * `mounts/points/<printId>.json`), `<printId>.report.json` and `<printId>.png`.
+ * `--keep` names a folder of points files (`<printId>.points.json` or
+ * `<printId>.json`) which a person accepted: their seats stay exactly, are
+ * obstacles, and only what is still open is searched. `--refuse` names a file
+ * `{"<printId>": [{"origin": [x,y,z], "location": "...", "why": "..."}]}`: no
+ * point goes within 1.5 body units of such an origin in that location.
+ * Without the options, `gunPoints/review/keep` and
+ * `gunPoints/review/refuse.json` are used where they are committed.
+ *
  * Exit 0 ran, 1 a print failed to run, 2 bad input.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -23,6 +34,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import {
   addsNothing,
@@ -42,6 +55,7 @@ import {
 } from './gunPoints/report';
 import { searchPoints, type ISearchResult } from './gunPoints/search';
 import { drawSheet } from './gunPoints/sheet';
+import { type IRefusedSpot } from './gunPoints/state';
 import { readPointsFile, type IPointsFile } from './mounts/points';
 import {
   gapKey,
@@ -56,6 +70,64 @@ export interface IArguments {
   readonly out: string;
   readonly seconds: number;
   readonly prints: readonly string[];
+  readonly keep?: string;
+  readonly refuse?: string;
+}
+
+/** What a person decided about earlier proposals. */
+export interface IReviewInputs {
+  readonly keep?: string;
+  readonly refuse?: string;
+}
+
+export const REVIEW_DIR = join(__dirname, 'gunPoints', 'review');
+
+/** The folder and file named, or else those committed for review. */
+export function reviewInputs(
+  given: IReviewInputs,
+  directory = REVIEW_DIR,
+): IReviewInputs {
+  const committed = (name: string) => {
+    const path = join(directory, name);
+    return existsSync(path) ? path : undefined;
+  };
+  const keep = given.keep ?? committed('keep');
+  const refuse = given.refuse ?? committed('refuse.json');
+  return { ...(keep ? { keep } : {}), ...(refuse ? { refuse } : {}) };
+}
+
+/** The refused spots by print. */
+export function readRefused(file: string): Record<string, IRefusedSpot[]> {
+  const content = JSON.parse(readFileSync(file, 'utf8')) as Record<
+    string,
+    IRefusedSpot[]
+  >;
+  const locations: readonly string[] = Object.values(MechLocation);
+  for (const [print, spots] of Object.entries(content)) {
+    if (!Array.isArray(spots)) throw Error(`${file}: ${print} needs a list`);
+    spots.forEach(({ origin, location, why }, i) => {
+      const where = `${file}: ${print}, entry ${i + 1}: `;
+      if (
+        !Array.isArray(origin) ||
+        origin.length !== 3 ||
+        !origin.every(Number.isFinite)
+      )
+        throw Error(where + '"origin" needs three numbers');
+      if (!locations.includes(location))
+        throw Error(where + '"location" names no location: ' + location);
+      if (typeof why !== 'string' || !why.trim())
+        throw Error(where + '"why" is missing');
+    });
+  }
+  return content;
+}
+
+/** The points file a person accepted for a print, if there is one. */
+function keptFile(printId: string, directory: string): IPointsFile | undefined {
+  const named = join(directory, printId + '.points.json');
+  return existsSync(named)
+    ? (JSON.parse(readFileSync(named, 'utf8')) as IPointsFile)
+    : readPointsFile(printId, directory);
 }
 
 /** Time for one print: preparation, search, proof and picture. */
@@ -70,6 +142,8 @@ export function parseArguments(argv: readonly string[]): IArguments {
     options: {
       out: { type: 'string' },
       seconds: { type: 'string' },
+      keep: { type: 'string' },
+      refuse: { type: 'string' },
       list: { type: 'boolean', default: false },
     },
   });
@@ -85,6 +159,8 @@ export function parseArguments(argv: readonly string[]): IArguments {
     out: values.out ?? '',
     seconds,
     prints: Array.from(new Set(positionals)),
+    ...(values.keep === undefined ? {} : { keep: values.keep }),
+    ...(values.refuse === undefined ? {} : { refuse: values.refuse }),
   };
 }
 
@@ -101,6 +177,12 @@ export interface IReport {
   readonly solved: readonly ISolved[];
   readonly unsolved: readonly IUnsolved[];
   readonly seconds: number;
+  /** Seats taken over from the kept points file, and what they add to the
+   * faults of the live check. */
+  readonly kept: readonly string[];
+  readonly keptFaults: readonly string[];
+  /** Spots of this print which a person refused. */
+  readonly refused: number;
 }
 
 /** The committed seats with the new ones, and what each variant puts there. */
@@ -137,7 +219,7 @@ export function pointsFile(
   };
 }
 
-/** Run the gallery and the weapon size check with the proposed points. */
+/** Run the gallery and the weapon size check with these points. */
 async function prove(printId: string, file: IPointsFile): Promise<IMech> {
   const directory = mkdtempSync(join(tmpdir(), 'gun-points-'));
   try {
@@ -160,9 +242,16 @@ export async function findPoints(
   printId: string,
   out: string,
   seconds: number,
+  inputs: IReviewInputs = {},
 ): Promise<IReport> {
   const started = Date.now();
   const elapsed = () => (Date.now() - started) / 1000;
+  const refused = inputs.refuse
+    ? (readRefused(inputs.refuse)[printId] ?? [])
+    : [];
+  const keep = inputs.keep ? keptFile(printId, inputs.keep) : undefined;
+  const kept = keep?.seats.map((s) => s.id) ?? [];
+  let keptFaults: readonly string[] = [];
   const report = (
     tonnage: number | null,
     before: number,
@@ -178,6 +267,9 @@ export async function findPoints(
       solved,
       unsolved,
       seconds: Math.round(elapsed()),
+      kept,
+      keptFaults,
+      refused: refused.length,
     };
     writeFileSync(
       join(out, printId + '.report.json'),
@@ -188,9 +280,9 @@ export async function findPoints(
   // A file of an earlier run must not pass for one of this run.
   rmSync(join(out, printId + '.points.json'), { force: true });
 
-  let mech: IMech;
+  let plain: IMech;
   try {
-    mech = await prepareMech(printId);
+    plain = await prepareMech(printId);
   } catch (error) {
     if (!(error instanceof Unmeasurable)) throw error;
     const open = listed(printId);
@@ -208,14 +300,39 @@ export async function findPoints(
     );
   }
   const prepared = elapsed();
+  // The kept seats join the committed ones before anything is searched.
+  let committed = readPointsFile(printId);
+  let mech = plain;
+  if (keep) {
+    const ids = new Set(kept);
+    committed = {
+      ...keep,
+      seats: [
+        ...(committed?.seats ?? []).filter((s) => !ids.has(s.id)),
+        ...keep.seats,
+      ],
+    };
+    mech = await prove(printId, committed);
+    keptFaults = [
+      ...without(mech.live.faults, plain.live.faults, String),
+      ...without(mech.live.wrong, plain.live.wrong, String),
+      ...without(mech.live.gaps, plain.live.gaps, gapKey).map(
+        (g) => `${g.variant} ${entryOf(g)}`,
+      ),
+    ];
+  }
   // The proof prepares the print once more.
-  const budget = Math.max(LEAST_SEARCH, seconds - 2 * prepared - 10);
-  const search = searchPoints(mech, budget);
-  const committed = readPointsFile(printId);
+  const budget = Math.max(
+    LEAST_SEARCH,
+    seconds - (keep ? 3 : 2) * prepared - 10,
+  );
+  const search = searchPoints(mech, budget, refused);
 
   let proved = mech;
   let points = search.points;
-  let file: IPointsFile | undefined;
+  // The kept seats are offered again, with or without new ones.
+  let file = keep ? pointsFile(mech, mech, [], committed) : undefined;
+  let accepted = false;
   let rejected: string | undefined;
   const dropped = new Set<string>();
   // A second try leaves out the points of the locations which gained entries.
@@ -234,6 +351,7 @@ export async function findPoints(
       if (after.live.gaps.length < mech.live.gaps.length) {
         proved = after;
         file = pointsFile(mech, after, points, committed);
+        accepted = true;
       }
       break;
     }
@@ -255,13 +373,15 @@ export async function findPoints(
     points = bad.length ? points.filter((p) => !bad.includes(p)) : [];
   }
   // Points which the proof did not confirm are not offered.
-  if (!file) points = [];
+  if (!accepted) points = [];
 
-  const solvedGaps = without(mech.live.gaps, proved.live.gaps, gapKey);
-  const solved = solvedEntries(proved, solvedGaps, points);
+  const solvedGaps = without(plain.live.gaps, proved.live.gaps, gapKey);
+  const offered = [...(keep?.seats ?? []), ...points];
+  const solved = solvedEntries(proved, solvedGaps, offered);
   const unsolved = proved.live.gaps.map((gap) => {
     // After a second try the rejection explains only what it took out.
-    const lost = !file || [...dropped].some((l) => gap.location.includes(l));
+    const lost =
+      !accepted || [...dropped].some((l) => gap.location.includes(l));
     return unsolvedGap(proved, gap, search, lost ? rejected : undefined);
   });
   if (file)
@@ -271,13 +391,13 @@ export async function findPoints(
     );
   await drawSheet(
     proved,
-    new Set(points.map((p) => p.id)),
+    new Set(offered.map((p) => p.id)),
     new Set(solvedGaps.map((g) => g.variant)),
     join(out, printId + '.png'),
   );
   return report(
     mech.tonnage,
-    mech.live.gaps.length,
+    plain.live.gaps.length,
     proved.live.gaps.length,
     solved,
     unsolved,
@@ -286,8 +406,15 @@ export async function findPoints(
 
 export async function main(argv: readonly string[]): Promise<number> {
   let input: IArguments;
+  let review: IReviewInputs = {};
   try {
     input = parseArguments(argv);
+    if (!input.list) {
+      review = reviewInputs(input);
+      // Fail here, not once for every print.
+      if (review.keep) readdirSync(review.keep);
+      if (review.refuse) readRefused(review.refuse);
+    }
     const known = printReferences();
     const unknown = input.prints.filter((id) => !known.has(id));
     if (unknown.length) throw Error('Unknown print ' + unknown.join(', '));
@@ -305,7 +432,12 @@ export async function main(argv: readonly string[]): Promise<number> {
   let code = 0;
   for (const printId of input.prints) {
     try {
-      const result = await findPoints(printId, input.out, input.seconds);
+      const result = await findPoints(
+        printId,
+        input.out,
+        input.seconds,
+        review,
+      );
       process.stdout.write(
         `gun points ${printId}: ${result.entriesBefore} entries before, ${result.entriesAfter} after, ${result.seconds} s\n`,
       );
