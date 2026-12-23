@@ -17,6 +17,7 @@ import {
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
 import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
+import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
 import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 
 import type { IWeapon } from '../../ai/types';
@@ -121,6 +122,43 @@ export function applyCritAmmoExplosions(
   return { currentState, critUnitDestroyed, critDestructionCause };
 }
 
+/** Explode each bin being dumped when damage lands on a rear torso. */
+export function applyDumpingAmmoExplosions(
+  context: IExplosionContext,
+  state: IGameState,
+  locations: readonly string[],
+): IGameState {
+  const { targetId, weaponsByUnit } = context;
+  return dumpingBinsHit(state.units[targetId], locations).reduce(
+    (current, bin) => {
+      const unit = current.units[targetId];
+      if (unit.destroyed) return current;
+      const emptied = {
+        ...unit,
+        ammoState: {
+          ...unit.ammoState,
+          [bin.binId]: { ...bin, remainingRounds: 0 },
+        },
+      };
+      return applyExplosion(
+        context,
+        { ...current, units: { ...current.units, [targetId]: emptied } },
+        {
+          location: bin.location,
+          binId: bin.binId,
+          weaponType: bin.weaponType,
+          roundsDestroyed: bin.remainingRounds,
+          damage:
+            bin.remainingRounds *
+            damagePerRoundForBin(bin, weaponsByUnit?.get(targetId)),
+        },
+        'DumpingHit',
+      );
+    },
+    state,
+  );
+}
+
 /**
  * One explosion inside a unit, whether a critical hit or heat set it off: the
  * explosion, its damage chain, the criticals the structure takes (with any
@@ -130,7 +168,7 @@ export function applyExplosion(
   context: IExplosionContext,
   state: IGameState,
   explosion: ICriticalExplosion,
-  source: 'CritInduced' | 'HeatInduced',
+  source: 'CritInduced' | 'HeatInduced' | 'DumpingHit',
 ): IGameState {
   const { d6Roller, events, gameId, manifestsByUnit, targetId, unitId } =
     context;

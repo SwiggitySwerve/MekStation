@@ -10,6 +10,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
+import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -427,12 +428,15 @@ export function resolveRuntimeMovementCapability(
   // A converted QuadVee (QuadVee.java:301-308) or LAM moves by its other
   // mode's MP, which no equipment here raises. A LAM's comes from its thrust,
   // so leg damage does not count there.
-  if (converted) return adjusted;
-  return withLegDamageRunLimits(
+  if (converted) return withAmmoDumpLimits(unit, adjusted);
+  return withAmmoDumpLimits(
     unit,
-    withArmedBoosters(
+    withLegDamageRunLimits(
       unit,
-      withActiveTSM(unit, withPartialWing(unit, adjusted)),
+      withArmedBoosters(
+        unit,
+        withActiveTSM(unit, withPartialWing(unit, adjusted)),
+      ),
     ),
   );
 }

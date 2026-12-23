@@ -22,6 +22,7 @@ import {
   PHASE_LOCK_EVENTS,
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
+import { ammoDumpOrderId } from './gameState/ammoDump';
 import {
   RADICAL_HEAT_SINKS_ORDER_ID,
   radicalHeatSinksDamaged,
@@ -133,6 +134,36 @@ function radicalHeatSinkOrders(
   ];
 }
 
+/** One order for each loaded bin of a 'Mech that is not already dumping. */
+function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  // The rear hit that sets a dumping bin off is played for 'Mechs only.
+  if (unit.combatState !== undefined) return [];
+  return Object.values(unit.ammoState ?? {}).flatMap(
+    (bin): IEquipmentOrder[] => {
+      // A one-shot round is part of its launcher.
+      if (
+        bin.weaponId !== undefined ||
+        bin.dump === 'dumping' ||
+        bin.remainingRounds <= 0
+      )
+        return [];
+      const on = bin.dump === undefined;
+      const location = LOCATION_LABEL[bin.location.toLowerCase()];
+      const name = `${bin.weaponType}, ${location ?? bin.location}, ${bin.remainingRounds} rounds`;
+      return [
+        {
+          weaponId: ammoDumpOrderId(bin.binId),
+          on,
+          label: `${on ? 'Dump Ammunition' : 'Keep Ammunition'} (${name})`,
+          detail: on
+            ? 'Dumps through the next turn: no running or jumping, no fire from this bin, and a rear torso hit explodes it.'
+            : 'Takes back the order to dump it.',
+        },
+      ];
+    },
+  );
+}
+
 /**
  * What the unit may be told to switch now: in its own activation. The damper
  * needs to be whole; a burned out one is gone for the battle.
@@ -169,6 +200,7 @@ export function equipmentOrders(
   return [
     ...shield,
     ...radicalHeatSinkOrders(unit),
+    ...ammoDumpOrders(unit),
     ...capacitorOrders(session, unit),
     ...vibrobladeOrders(unit),
   ];

@@ -64,6 +64,7 @@ import {
 } from '@/types/gameplay';
 import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { ammoDumpOrderBin } from '@/utils/gameplay/gameState/ammoDump';
 import { RADICAL_HEAT_SINKS_ORDER_ID } from '@/utils/gameplay/gameState/radicalHeatSinks';
 
 import { humanLocation } from './damageFeedback';
@@ -169,13 +170,15 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
     (p, name) =>
-      p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID
-        ? `${name(p.unitId)} switches its radical heat sinks ${p.on ? 'on' : 'off'}`
-        : vibrobladeOrderArm(p.weaponId)
-          ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
-          : p.weaponId
-            ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-            : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+      ammoDumpOrderBin(p.weaponId) !== undefined
+        ? `${name(p.unitId)} ${p.on ? 'orders ammunition dumped from next turn' : 'keeps the ammunition after all'}`
+        : p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID
+          ? `${name(p.unitId)} switches its radical heat sinks ${p.on ? 'on' : 'off'}`
+          : vibrobladeOrderArm(p.weaponId)
+            ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
+            : p.weaponId
+              ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+              : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',

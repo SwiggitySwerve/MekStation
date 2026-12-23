@@ -450,7 +450,8 @@ export interface IAmmoExplosionPayload {
   /** CASE protection that modified downstream damage transfer, when known. */
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Why the bin exploded */
-  readonly source: 'HeatInduced' | 'CritInduced';
+  /** `DumpingHit`: a rear torso hit on a unit dumping the bin. */
+  readonly source: 'HeatInduced' | 'CritInduced' | 'DumpingHit';
 }
 
 /**

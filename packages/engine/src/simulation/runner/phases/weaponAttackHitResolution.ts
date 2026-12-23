@@ -35,7 +35,10 @@ import {
 } from '../SimulationRunnerState';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { appendAttackResolvedEvent } from './utils';
-import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
+import {
+  applyCritAmmoExplosions,
+  applyDumpingAmmoExplosions,
+} from './weaponAttackAmmoExplosions';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
 import {
   DestructionCause,
@@ -205,6 +208,22 @@ export function resolveWeaponHit(options: {
       toHitNumber,
       projectileCount,
     });
+
+  // Before the hit's own damage (TWDamageManager.java:950-960).
+  currentState = applyDumpingAmmoExplosions(
+    {
+      events,
+      gameId,
+      targetId,
+      unitId,
+      d6Roller,
+      weaponsByUnit,
+      manifestsByUnit,
+      optionalRules,
+    },
+    currentState,
+    [location],
+  );
 
   const targetBefore = currentState.units[targetId];
   const { damage, targetHeat } = hitEffect(

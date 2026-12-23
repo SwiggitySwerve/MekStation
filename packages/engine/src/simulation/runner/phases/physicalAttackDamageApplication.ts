@@ -32,7 +32,10 @@ import {
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
-import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
+import {
+  applyCritAmmoExplosions,
+  applyDumpingAmmoExplosions,
+} from './weaponAttackAmmoExplosions';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 export interface IApplyPhysicalDamageOptions {
@@ -319,6 +322,16 @@ export function applyPhysicalDamage(
     state: nextState,
     criticalEvents: damageResult.criticalEvents,
   });
+  nextState = applyDumpingAmmoExplosions(
+    {
+      ...options,
+      targetId: options.unitId,
+      unitId: options.sourceUnitId ?? options.unitId,
+      phase: GamePhase.PhysicalAttack,
+    },
+    nextState,
+    damageResult.result.locationDamages.map(({ location }) => location),
+  );
   emitNeuralFeedbackPilotEvent({
     events: options.events,
     gameId: options.gameId,

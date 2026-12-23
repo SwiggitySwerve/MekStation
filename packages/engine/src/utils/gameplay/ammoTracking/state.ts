@@ -207,9 +207,11 @@ function takenPerRound(
 
 /** Rounds a weapon can still fire from a bin; a part of a salvo is none. */
 export function roundsInBin(
-  bin: Pick<IAmmoSlotState, 'weaponType' | 'remainingRounds'>,
+  bin: Pick<IAmmoSlotState, 'weaponType' | 'remainingRounds' | 'dump'>,
   weaponType: string,
 ): number {
+  // Nothing fires from a bin that is dumping (ComputeToHitIsImpossible.java:189).
+  if (bin.dump === 'dumping') return 0;
   return Math.floor(bin.remainingRounds / takenPerRound(bin, weaponType));
 }
 

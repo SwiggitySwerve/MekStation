@@ -25,6 +25,7 @@ import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
+import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {
   resolveMissileClusterDamage,
   resolveSelectedAMSCluster,
@@ -401,6 +402,15 @@ function applyHitGroup(
       edge: edgePayload,
     }),
   );
+
+  // Before the hit's own damage (TWDamageManager.java:950-960).
+  currentSession = appendDumpingAmmoExplosions({
+    session: currentSession,
+    unitId: input.targetId,
+    locations: [location],
+    phase: currentSession.currentState.phase,
+    d6Roller: () => input.diceRoller().dice[0],
+  });
 
   const preAttackDamageThisPhase =
     currentSession.currentState.units[input.targetId]?.damageThisPhase ?? 0;

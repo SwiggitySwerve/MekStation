@@ -136,6 +136,8 @@ export interface IAmmoSlotState {
   readonly damagePerRound?: number;
   /** CASE protection represented at this ammo location, when known. */
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
+  /** Ordered to be dumped, or dumping now; absent on any other bin. */
+  readonly dump?: 'ordered' | 'dumping';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */

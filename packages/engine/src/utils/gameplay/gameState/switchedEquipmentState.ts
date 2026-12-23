@@ -21,6 +21,11 @@ import {
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
 import {
+  ammoDumpOrderBin,
+  nextTurnAmmoDump,
+  withAmmoDumpOrdered,
+} from './ammoDump';
+import {
   nextTurnRadicalHeatSinks,
   RADICAL_HEAT_SINKS_ORDER_ID,
 } from './radicalHeatSinks';
@@ -288,6 +293,8 @@ export function applyEquipmentSwitched(
   { unitId, weaponId, on }: IEquipmentSwitchedPayload,
 ): IGameState {
   return changeUnit(state, unitId, (unit) => {
+    const dumpBin = ammoDumpOrderBin(weaponId);
+    if (dumpBin !== undefined) return withAmmoDumpOrdered(unit, dumpBin, on);
     // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
     if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
       return { ...unit, radicalHeatSinksOn: on };
@@ -373,6 +380,7 @@ export function nextTurnSwitchedGear(
 ): Partial<IUnitGameState> {
   return {
     ...nextTurnRadicalHeatSinks(unit),
+    ...nextTurnAmmoDump(unit),
     ...(unit.ppcCapacitors
       ? {
           ppcCapacitors: Object.fromEntries(

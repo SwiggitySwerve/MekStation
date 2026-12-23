@@ -19,6 +19,7 @@ import {
 } from './damage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
+import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
 import {
   buildDamageStateFromUnit,
@@ -146,6 +147,17 @@ export function appendPhysicalLocationDamage<Log extends ICombatLog>(
       }),
     );
   }
+
+  // After the blow's damage events, which carry the armor it left.
+  currentSession = appendDumpingAmmoExplosions({
+    session: currentSession,
+    unitId: options.unitId,
+    locations: options.damageResult.result.locationDamages.map(
+      (damage) => damage.location,
+    ),
+    phase,
+    d6Roller: options.d6Roller,
+  });
 
   if (!sequenced) return currentSession;
 
