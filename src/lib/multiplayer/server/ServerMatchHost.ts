@@ -198,6 +198,7 @@ import {
   type IRewindRebuildHost,
   type IRewindRebuildRequest,
 } from './ServerMatchHostRewindRebuild';
+import { ServerMatchHostUnitControl } from './ServerMatchHostUnitControl';
 import { ServerMatchSocketLifecycle } from './ServerMatchSocketLifecycle';
 
 type ReconnectMetadataReader = Pick<MatchLogStorage, 'getMatchMetadata'>;
@@ -575,7 +576,10 @@ export class ServerMatchHost {
       playerUnits: units.filter((unit) => unit.side === GameSide.Player),
       opponentUnits: units.filter((unit) => unit.side === GameSide.Opponent),
     });
-    if (mission) await host.bindCampaignPause(mission.sessionId);
+    if (mission) {
+      await host.unitControl.load();
+      await host.bindCampaignPause(mission.sessionId);
+    }
     // Pass 0 for terminal combat: a crash after the terminal transaction but
     // before notification resumes from the row before this host accepts work.
     await host.publishDurableCombatOutcome();
@@ -647,6 +651,7 @@ export class ServerMatchHost {
       // the queue: the host may close while this waits its turn (D-2b).
       if (this.closed) return;
       await this.runRewindRebuild(input);
+      await this.settleUnitControl();
       await this.driveOpponent();
     });
   };
@@ -699,6 +704,7 @@ export class ServerMatchHost {
       );
       return;
     }
+    await this.settleUnitControl();
     await this.driveOpponent();
   }
 
@@ -1004,6 +1010,7 @@ export class ServerMatchHost {
     // so the order matches the proposal: replay → LobbyUpdated →
     // MatchResumed.
     this.pendingPeers.clearPending(playerId);
+    this.unitControl.noteReturned(playerId);
     this.lifecycle.attach(socket, playerId);
   };
 
@@ -1018,6 +1025,56 @@ export class ServerMatchHost {
     }
     this.lifecycle.detach(socket);
   };
+
+  /** Co-op missions: who commands each unit while a player is away. */
+  private readonly unitControl = new ServerMatchHostUnitControl({
+    store: () => this.store,
+    matchId: () => this.matchId,
+    session: () => this.session.getSession(),
+    connectedSince: () => this.lifecycle.snapshotConnectedSince(),
+    context: () => buildIntentContext(this.internals(true)),
+  });
+
+  /**
+   * The reconnect time of `playerId` ran out. In a co-op mission a teammate
+   * takes over inside the match queue; false leaves other matches to concede.
+   */
+  private takeOverUnits = (playerId: string): boolean => {
+    if (!this.unitControl.noteLost(playerId)) return false;
+    void this.queueCommand(async () => {
+      await this.settleUnitControl();
+      // A rewind may have left nothing to hand over: then play on. While the
+      // pause lasts, the missing seat has no reconnect time left to show.
+      if (!this.maybeResume() && this.isPaused && !this.closed)
+        this.broadcastPauseState();
+      await this.driveOpponent();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] unit takeover failed', error);
+    });
+    return true;
+  };
+
+  /** Commit the unit handovers due now and lift a pause they resolve. */
+  private async settleUnitControl(): Promise<readonly IServerMessage[]> {
+    const messages = await this.unitControl.settle();
+    if (messages.length > 0) this.maybeResume();
+    return messages;
+  }
+
+  /**
+   * After a restart nobody's reconnect time is running. Start it for each
+   * commander who had been in this battle and is not back yet. A player who
+   * never opened the battle is waited for, as before.
+   */
+  private async startMissingReconnectTimes(): Promise<void> {
+    for (const playerId of this.unitControl.unannouncedAbsentees())
+      if (
+        !this.pendingPeers.isPending(playerId) &&
+        (this.rewindReplayCeiling !== null ||
+          this.deliveryCursors.issued(playerId) > 0)
+      )
+        await this.maybeMarkPlayerPending(playerId);
+  }
 
   /**
    * Wave 4: look up whether `playerId` occupies a `human` seat in an
@@ -1087,6 +1144,15 @@ export class ServerMatchHost {
       return;
     }
     await this.migrateHostIfNeeded(playerId);
+    if (meta.coopMission) {
+      // A stand-in who leaves hands units back to an owner who is here now.
+      await this.settleUnitControl();
+      if (!this.unitControl.battleNeeds(playerId)) {
+        // The drop stopped the opponent's turn; nobody is awaited, so go on.
+        await this.driveOpponent();
+        return;
+      }
+    }
     await this.maybeMarkPlayerPending(playerId);
   }
 
@@ -1119,6 +1185,7 @@ export class ServerMatchHost {
       matchId: this.matchId,
       isPaused: this.isPaused,
       pendingPeers: this.pendingPeers,
+      unattended: this.unitControl.unattended(),
       setPaused: (paused) => {
         this.isPaused = paused;
       },
@@ -1135,9 +1202,21 @@ export class ServerMatchHost {
     buildPauseSnapshot({
       matchId: this.matchId,
       pending: this.pendingPeers.getAllPending(),
-      gmAbsent: this.campaignPause?.isPaused() === true,
+      unattended: this.unitControl.unattended(),
+      gmAbsent: this.isGmAwaited(),
       opponentFaulted: this.opponentFaulted,
     });
+
+  /**
+   * The campaign GM is away and the battle waits for them. A GM who deployed
+   * here is not awaited once teammates command all their units.
+   */
+  private isGmAwaited(): boolean {
+    return (
+      this.campaignPause?.isPaused() === true &&
+      !this.unitControl.battleRunsWithoutHost()
+    );
+  }
 
   /** M-H3: broadcast the snapshot, or `MatchResumed` once no cause remains. */
   private broadcastPauseState(): void {
@@ -1388,6 +1467,8 @@ export class ServerMatchHost {
         const retry =
           this.opponentFaulted && (await this.isSeatedParticipant(playerId));
         if (retry) this.opponentFaulted = false;
+        await this.settleUnitControl();
+        await this.startMissingReconnectTimes();
         await this.driveOpponent();
         if (retry && !this.opponentFaulted) this.broadcastPauseState();
       }
@@ -1436,11 +1517,11 @@ export class ServerMatchHost {
     const entry = await getCampaignHostRegistry().getOrCreate(sessionId);
     if (!entry || this.closed) return;
     this.campaignPause = entry.syncSession;
-    this.releaseCampaignPause = entry.syncSession.onPauseChanged((paused) => {
+    this.releaseCampaignPause = entry.syncSession.onPauseChanged(() => {
       this.opponentEpoch += 1;
       // M-H3: players learn the GM left or returned.
       if (!this.closed) this.broadcastPauseState();
-      if (!paused)
+      if (!this.isPausedForReconnect())
         void this.queueCommand(() => this.driveOpponent()).catch((error) => {
           logger.error('[ServerMatchHost] opponent resume failed', error);
         });
@@ -1458,6 +1539,7 @@ export class ServerMatchHost {
       bindCampaign: (sessionId) => this.bindCampaignPause(sessionId),
       connected: (playerId) =>
         this.lifecycle.snapshotConnectedSince().has(playerId),
+      crewConnected: () => this.unitControl.crewConnected(),
       halt: () => {
         this.opponentFaulted = true;
         this.broadcastPauseState();
@@ -1483,6 +1565,9 @@ export class ServerMatchHost {
       // arriving command will be refused for naming the previous view.
       if (await this.retryPendingPublication(envelope.intentId))
         await this.driveOpponent();
+      // A takeover the store refused is tried again before the next order.
+      if (this.unitControl.unattended().length > 0)
+        await this.settleUnitControl();
       const messages = await handleIntentWithContext(
         {
           ...buildIntentContext(this.internals(false, connectionKey)),
@@ -1501,7 +1586,14 @@ export class ServerMatchHost {
         !messages.some((message) => message.kind === 'Event')
       )
         return messages;
-      return [...messages, ...(await this.driveOpponent())];
+      // The order may have opened the phase in which units change hands, and
+      // so may the opponent's reply.
+      return [
+        ...messages,
+        ...(await this.settleUnitControl()),
+        ...(await this.driveOpponent()),
+        ...(await this.settleUnitControl()),
+      ];
     });
   };
 
@@ -1676,9 +1768,7 @@ export class ServerMatchHost {
 
   /** Wave 4 test/observability: is the match currently paused? */
   isPausedForReconnect = (): boolean =>
-    this.isPaused ||
-    this.opponentFaulted ||
-    this.campaignPause?.isPaused() === true;
+    this.isPaused || this.opponentFaulted || this.isGmAwaited();
 
   /** Wave 4 test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
@@ -1730,6 +1820,7 @@ export class ServerMatchHost {
       safeSend: (socket, message) => this.safeSend(socket, message),
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
+      takeOverUnits: this.takeOverUnits,
       installFreshCapture: () => this.installFreshCapture(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)

@@ -120,6 +120,7 @@ function CoopMissionTacticalSession({
   credential,
   hostPlayerId,
   localSide,
+  unitOwners,
   campaignId,
   missionId,
   onRetry,
@@ -131,6 +132,7 @@ function CoopMissionTacticalSession({
   readonly localSide: Parameters<
     typeof NetworkedGameSurface
   >[0]['verifiedLocalSide'];
+  readonly unitOwners: Parameters<typeof NetworkedGameSurface>[0]['unitOwners'];
   readonly onRetry: () => void;
   readonly fetchImpl: typeof fetch;
 }): ReactElement {
@@ -195,6 +197,7 @@ function CoopMissionTacticalSession({
         playerId={credential.playerId}
         hostPlayerId={hostPlayerId}
         verifiedLocalSide={localSide}
+        unitOwners={unitOwners}
         status={session.status}
         pausedInfo={session.pausedInfo}
         closedInfo={session.closedInfo}
@@ -267,6 +270,7 @@ export function CoopMissionTacticalPanel(
           credential={state.credential}
           hostPlayerId={state.hostPlayerId}
           localSide={state.localSide}
+          unitOwners={state.unitOwners}
           campaignId={campaignId}
           missionId={missionId}
           onRetry={retry}

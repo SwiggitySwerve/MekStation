@@ -40,7 +40,7 @@ export const BATTLEMECH_TURN_PHASE_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation event dispatch routes lifecycle and attack-reveal events to replay handlers while treating TurnEnded as a no-op log entry.',
     'src/utils/gameplay/gameState/eventDispatch.ts',
-    'L187-L307',
+    'L188-L309',
   ),
   mekstationDeviationSourceRef(
     'MekStation SimulationRunner emits TurnStarted through the runner turn-boundary factory and TurnEnded at the End phase after objective control resolution.',
@@ -73,7 +73,7 @@ export const BATTLEMECH_ATTACK_REVEAL_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation event dispatch routes AttacksRevealed events into the action-locking replay helper.',
     'src/utils/gameplay/gameState/eventDispatch.ts',
-    'L219-L220',
+    'L220-L221',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -147,7 +147,7 @@ export const BATTLEMECH_MINEFIELD_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation event dispatch routes MinefieldChanged and EmpMinefieldEffectApplied events into replay reducers.',
     'src/utils/gameplay/gameState/eventDispatch.ts',
-    'L290-L296',
+    'L291-L297',
   ),
   mekstationDeviationSourceRef(
     'MekStation status replay reducer replays EmpMinefieldEffectApplied into EMP interference or shutdown unit state.',

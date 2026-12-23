@@ -69,12 +69,12 @@ export const MOVEMENT_RULE_COMBAT_SUPPORT = {
       mekstationDeviationSourceRef(
         'MekStation applySwarmDismounted clears isSwarming and swarmingUnitId from replayed swarmer state.',
         'src/utils/gameplay/gameState/eventDispatch.ts',
-        'L155-L183',
+        'L156-L184',
       ),
       mekstationDeviationSourceRef(
         'MekStation event dispatch replays SwarmDismounted through applySwarmDismounted.',
         'src/utils/gameplay/gameState/eventDispatch.ts',
-        'L297-L298',
+        'L298-L299',
       ),
     ],
   ),

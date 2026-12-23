@@ -10,6 +10,10 @@
  */
 import { z } from 'zod';
 
+import {
+  readUnitOwners,
+  type UnitOwners,
+} from '@/lib/multiplayer/coopUnitControl';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 export { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
@@ -39,6 +43,8 @@ export type CoopMissionEntry =
       readonly playerId: string;
       readonly hostPlayerId: string;
       readonly localSide: GameSide;
+      /** Who deployed each unit, for the units the server names an owner. */
+      readonly unitOwners?: UnitOwners;
     }
   | { readonly kind: 'command-hq' }
   | { readonly kind: 'completed' }
@@ -55,6 +61,11 @@ const coopMissionMetaSchema = z.object({
     }),
   ),
   status: z.enum(['lobby', 'active', 'completed']),
+  unitBootstrap: z
+    .array(
+      z.object({ unitId: z.string(), ownerPlayerId: z.string().optional() }),
+    )
+    .optional(),
   coopMission: z
     .object({
       campaignId: z.string(),
@@ -104,11 +115,13 @@ export function resolveCoopMissionEntry(
     (assignment) => assignment.playerId === expected.playerId,
   );
   if (!assigned) return refused('binding-mismatch');
+  const unitOwners = readUnitOwners(meta.unitBootstrap);
   return {
     kind: 'tactical',
     matchId: meta.matchId,
     playerId: expected.playerId,
     hostPlayerId: meta.hostPlayerId,
     localSide: assigned.side === 'player' ? GameSide.Player : GameSide.Opponent,
+    ...(unitOwners.size > 0 ? { unitOwners } : {}),
   };
 }
