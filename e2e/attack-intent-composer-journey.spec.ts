@@ -93,13 +93,20 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
       await dialog.dismiss();
     });
     // Four units guarantee at least two opponents. The Marauder has two
-    // long-range weapons.
-    await startInteractiveQuickSkirmish(page, [
-      /Marauder MAD-3R/i,
-      /Atlas AS7-D/i,
-      /Wolverine WVR-6R/i,
-      /Hunchback HBK-4G/i,
-    ]);
+    // long-range weapons. No battle modifiers: at night the second target
+    // is out of reach once it also counts as a secondary target.
+    await startInteractiveQuickSkirmish(
+      page,
+      [
+        /Marauder MAD-3R/i,
+        /Atlas AS7-D/i,
+        /Wolverine WVR-6R/i,
+        /Hunchback HBK-4G/i,
+      ],
+      undefined,
+      undefined,
+      0,
+    );
     const setup = await preparePlayerWeaponAttack(page);
     await expectBattleRoot(page);
 
