@@ -98,6 +98,22 @@ Per-body calibrated section cuts, seat roles (`PRIMARY | ALTERNATE | CLEAR_ONLY`
 - **WHEN** the model-gated `bodySegmentation.test.ts` runs with `MEKSTATION_REQUIRE_MODELS=1`
 - **THEN** every calibrated cut on Panther, Wasp, and Catapult C1 SHALL clip >0 triangles, retain >0 surviving triangles, and emit `Frame` cap triangles on `CLIP_AND_CAP` cuts
 
+### Requirement: Fitted Loss Cuts For Released Prints
+
+Loss cuts fitted offline to a released print SHALL be data written by `scripts/miniatures/fittedLossCuts.ts`: one closed box for each lost section, for all sections of a loss (head, either arm, either leg) or none of them, stamped with the board mesh the boxes belong to. A side torso SHALL keep its plain plane. The writer SHALL take only losses that the fit results call new and that `scripts/miniatures/fittedLossCutsRejected.json` does not name, and SHALL refuse a box that cannot remove anything. A rejected loss SHALL keep the default cuts until its line is removed. The writer SHALL NOT give unchanged boxes of the data another mesh stamp. `--check` SHALL fail on an unusable entry, an unreleased print, a rejected loss, another mesh, or data that differs from what the fit folder yields.
+
+#### Scenario: A rejected loss is named with its batch
+
+- **GIVEN** a fit folder whose results call a rejected loss new
+- **WHEN** the writer runs on its batch
+- **THEN** the data SHALL hold no box for that loss and SHALL hold the other new losses of the print
+
+#### Scenario: The pack is minted again
+
+- **GIVEN** data fitted to a board mesh that the manifest no longer names
+- **WHEN** the writer runs again on the same fit
+- **THEN** it SHALL refuse and SHALL leave the data as it was
+
 ### Requirement: Retirement Of Blocky Procedural BattleMech Fallbacks
 
 The application SHALL NOT fall back to blocky procedural BattleMech builders (`buildSculpture`, `buildMechModel`, or Orbit 3D `BIPED`/`SHOULDER_PODS` box robots) when rendering battle units, Workshop cards, or Customizer previews. The `'fitted'` appearance choice SHALL be removed from preferences, the catalog, and appearance selectors; any legacy stored `'fitted'` choice SHALL be ignored and treated as Automatic.

@@ -1,0 +1,121 @@
+{
+  "avatar-av1-oc": {
+    "mesh": "2a3a84f573a9e8b7",
+    "cuts": {
+      "head": [0, 0, 44.067, 0, 0.707107, 0.707107, -3.792, null, 32, 2.896, null, null],
+      "left-upper-arm": [-14.338, 0, 0, -1, 0, 0, null, null, null, -14.338, null, null],
+      "left-forearm": [-0.002, 0, 37.744, 0, 0, -1, null, null, null, -13.442, null, null],
+      "left-hand": [-6.6, 0, 0, -1, 0, 0, -7.6, -9, 46.050000000000004, -6.6, -5.3, 47.599999999999994],
+      "right-upper-arm": [14.334, 0, 0, 1, 0, 0, 14.334, null, null, null, null, null],
+      "right-forearm": [-0.002, 0, 35.334, 0, 0, -1, 13.438, null, null, null, null, null],
+      "right-hand": [-0.002, 0, 28.103, 0, 0, -1, 13.438, null, null, null, null, null],
+      "left-thigh": [-6.2, 0, 0, -1, 0, 0, null, null, null, -6.2, null, null],
+      "left-shin": [0, 0, 19.79, 0, 0, -1, null, null, null, 0, null, null],
+      "left-foot": [0, -6.04, 0, 0, -1, 0, null, null, null, 0, -6.04, null],
+      "right-thigh": [6.2, 0, 0, 1, 0, 0, 6.2, null, null, null, null, null],
+      "right-shin": [0, 0, 19.79, 0, 0, -1, 0, null, null, null, null, null],
+      "right-foot": [0, 6.54, 0, 0, 1, 0, 0, 6.54, null, null, null, null]
+    }
+  },
+  "blackjack-bj2-o": {
+    "mesh": "596fe19509350215",
+    "cuts": {
+      "head": [0, 0, 44.19, 0, 0.5, 0.866025, -4.724, null, null, 4.724, null, null],
+      "left-upper-arm": [-11.219, 0, 0, -1, 0, 0, null, null, null, -11.219, null, null],
+      "left-forearm": [0, 0, 39.955, 0, 0, -1, null, null, null, -11.219, null, null],
+      "left-hand": [0, 0, 35.78, 0, 0, -1, null, null, null, -11.219, null, null],
+      "right-upper-arm": [11.219, 0, 0, 1, 0, 0, 11.219, null, null, null, null, null],
+      "right-forearm": [0, 0, 39.955, 0, 0, -1, 11.219, null, null, null, null, null],
+      "right-hand": [0, 0, 35.78, 0, 0, -1, 11.219, null, null, null, null, null],
+      "left-thigh": [-4.242, 1.502, 0, -0.942641, 0.333807, 0, null, null, null, null, null, null],
+      "left-shin": [0, 0, 0, -0.942641, 0.333807, 0, null, null, null, null, null, 21],
+      "left-foot": [0, 0, 0, -0.942641, 0.333807, 0, null, null, null, null, null, 8],
+      "right-thigh": [4.242, -1.502, 0, 0.942641, -0.333807, 0, null, null, null, null, null, null],
+      "right-shin": [0, 0, 0, 0.942641, -0.333807, 0, null, null, null, null, null, 21],
+      "right-foot": [0, 0, 0, 0.942641, -0.333807, 0, null, null, null, null, null, 8]
+    }
+  },
+  "hatamoto-mizo-htm-27y": {
+    "mesh": "9593a5261b4ee0f0",
+    "cuts": {
+      "head": [-1.04, 0, 37, 0, 0.5, 0.866025, -6.81, null, 39.4, 6.9, null, null],
+      "left-upper-arm": [-7.335, 0, 0, -1, 0, 0, null, null, null, -7.335, null, null],
+      "left-forearm": [0.661, 0, 36.288, 0, 0, -1, null, null, null, -7.335, null, null],
+      "left-hand": [0.661, 0, 29.036, 0, 0, -1, null, null, null, -7.335, null, null],
+      "right-upper-arm": [8.657, 0, 0, 1, 0, 0, 8.657, null, null, null, null, null],
+      "right-forearm": [0.661, 0, 41.122, 0, 0, -1, 7.203, null, null, null, null, null],
+      "right-hand": [0.661, 0, 29.036, 0, 0, -1, 7.203, null, null, null, null, null],
+      "left-thigh": [-4.3, 0, 0, -1, 0, 0, null, null, null, null, null, null],
+      "left-shin": [0.6, 0, 0, -1, 0, 0, null, null, null, null, null, 19.5],
+      "left-foot": [0.6, 0, 0, -1, 0, 0, null, null, null, null, null, 8],
+      "right-thigh": [4.3, 0, 0, 1, 0, 0, null, null, null, null, null, null],
+      "right-shin": [0, 0, 0, 1, 0, 0, null, null, null, null, null, 19.5],
+      "right-foot": [0, 0, 0, 1, 0, 0, null, null, null, null, null, 8]
+    }
+  },
+  "rakshasa-mdg-1a": {
+    "mesh": "aec0cc8cbb9856b7",
+    "cuts": {
+      "head": [-0.004, 0, 51.789, 0, 0.642788, 0.766044, -6.819, null, null, 6.811, null, null],
+      "left-upper-arm": [-13.987, 0, 0, -1, 0, 0, null, null, null, -13.987, null, null],
+      "left-forearm": [0, 0, 37.035, 0, 0, -1, null, null, null, -11.189, null, null],
+      "left-hand": [0, 0, 30.359, 0, 0, -1, null, null, null, -11.189, null, null],
+      "right-upper-arm": [13.987, 0, 0, 1, 0, 0, 13.987, null, null, null, null, null],
+      "right-forearm": [0, 0, 37.035, 0, 0, -1, 10.49, null, null, null, null, null],
+      "right-hand": [0, 0, 30.359, 0, 0, -1, 10.49, null, null, null, null, null],
+      "left-thigh": [-2.987, 0, 0, -1, 0, 0, null, null, null, -2.987, null, null],
+      "left-shin": [2.568, 0, 16.727, 0, 0, -1, null, null, null, 0.717, null, null],
+      "left-foot": [2.568, 0, 8.364, 0, 0, -1, null, null, null, 2.568, null, null],
+      "right-thigh": [3, 0, 0, 1, 0, 0, 3, null, null, null, null, null],
+      "right-shin": [0, 0, 24.2, 0, 0, -1, 0.4, null, null, null, null, null],
+      "right-foot": [2.568, 0, 8.364, 0, 0, -1, 2.568, null, null, null, null, null]
+    }
+  },
+  "revenant-ubm-2r3": {
+    "mesh": "5c4ec96b6a111226",
+    "cuts": {
+      "left-thigh": [-8.49, 0, 0, -1, 0, 0, null, null, null, -8.49, null, 17],
+      "left-shin": [0, 0, 22.255, 0, 0, -1, null, null, null, -2.612, null, null],
+      "left-foot": [0, 0, 11.127, 0, 0, -1, null, null, null, 0, null, null],
+      "right-thigh": [8.49, 0, 0, 1, 0, 0, 8.49, null, null, null, null, 17],
+      "right-shin": [0, 0, 22.255, 0, 0, -1, 2.612, null, null, null, null, null],
+      "right-foot": [0, 0, 11.127, 0, 0, -1, 0, null, null, null, null, null]
+    }
+  },
+  "thunderbolt-iic-standard": {
+    "mesh": "1298af7e8e1f7e57",
+    "cuts": {
+      "head": [0, 4, 35, 0, 0.707107, 0.707107, -4.2, null, null, 4.2, null, 39.5],
+      "left-upper-arm": [-11.15, 0, 0, -1, 0, 0, null, null, null, -11.15, null, null],
+      "left-forearm": [0.004, 0, 39.266, 0, 0, -1, null, null, null, -8.919, null, null],
+      "left-hand": [0.004, 0, 26.228, 0, 0, -1, null, null, null, -8.919, null, null],
+      "right-upper-arm": [8.926, 0, 0, 1, 0, 0, 8.926, null, null, null, null, null],
+      "right-forearm": [0.004, 0, 34.051, 0, 0, -1, 8.183, null, null, null, null, null],
+      "right-hand": [0.004, 0, 26.228, 0, 0, -1, 8.183, null, null, null, null, null],
+      "left-thigh": [-2.832, 0, 0, -1, 0, 0, null, null, null, -2.832, null, null],
+      "left-shin": [-0.066, 0, 13.994, 0, 0, -1, null, null, null, -0.066, null, null],
+      "left-foot": [-0.066, 0, 6.997, 0, 0, -1, null, null, null, -0.066, null, null],
+      "right-thigh": [2.701, 0, 0, 1, 0, 0, 2.701, null, null, null, null, null],
+      "right-shin": [-0.066, 0, 13.994, 0, 0, -1, -0.066, null, null, null, null, null],
+      "right-foot": [-0.066, 0, 6.997, 0, 0, -1, -0.066, null, null, null, null, null]
+    }
+  },
+  "wendigo-vp-a": {
+    "mesh": "f6ca64175f79260e",
+    "cuts": {
+      "head": [0, 0, 55.467, 0, 0.866025, 0.5, -4.645, null, null, 4.645, null, null],
+      "left-upper-arm": [-13.756, 0, 0, -1, 0, 0, null, null, null, -13.756, null, null],
+      "left-forearm": [0, 0, 41.662, 0, 0, -1, null, null, null, -12.839, null, null],
+      "left-hand": [0, 0, 33.508, 0, 0, -1, null, null, null, -12.839, null, null],
+      "right-upper-arm": [13.756, 0, 0, 1, 0, 0, 13.756, null, null, null, null, null],
+      "right-forearm": [0, 0, 38.4, 0, 0, -1, 13.756, null, null, null, null, null],
+      "right-hand": [0, 0, 33.508, 0, 0, -1, 13.756, null, null, null, null, null],
+      "left-thigh": [-5.601, 2.15, 0, -0.93358, 0.358368, 0, null, null, null, null, null, null],
+      "left-shin": [0, 0, 0, -0.93358, 0.358368, 0, null, null, null, null, null, 19.5],
+      "left-foot": [0, 0, 0, -0.93358, 0.358368, 0, null, null, null, null, null, 8],
+      "right-thigh": [5.601, -2.15, 0, 0.93358, -0.358368, 0, null, null, null, null, null, null],
+      "right-shin": [0, 0, 0, 0.93358, -0.358368, 0, null, null, null, null, null, 19.5],
+      "right-foot": [0, 0, 0, 0.93358, -0.358368, 0, null, null, null, null, null, 8]
+    }
+  }
+}

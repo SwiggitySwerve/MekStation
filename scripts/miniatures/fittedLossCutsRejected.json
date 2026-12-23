@@ -1,0 +1,51 @@
+{
+  "arion-walker-configuration": {
+    "head": "by eye: a deep notch between the launchers, with thin fins left standing"
+  },
+  "avatar-av1-ob": {
+    "head": "measured: head with a side torso leaves a longer opening than the default cuts (studio)"
+  },
+  "catapult-cplt-c6": {
+    "right_arm": "measured: right torso loss leaves a longer opening than the default cuts (board)"
+  },
+  "firestarter-fs9-ox": {
+    "head": "measured: head with the right torso leaves a longer opening than the default cuts"
+  },
+  "hatamoto-suna-htm-30s": {
+    "right_leg": "by eye: the box bites the toe or heel of the other leg"
+  },
+  "hauptmann-ha1-ob": {
+    "head": "measured: head with the right torso leaves a longer opening than the default cuts"
+  },
+  "hauptmann-ha1-of": {
+    "head": "measured: head with the left torso leaves a longer opening than the default cuts (board)"
+  },
+  "hauptmann-ha1-ot": {
+    "head": "measured: head with a side torso leaves a longer opening than the default cuts"
+  },
+  "lightning-lhn-c5": {
+    "right_arm": "measured: head, right arm and left torso leave a longer opening than the default cuts (board)"
+  },
+  "penetrator-ptr-6m": {
+    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  },
+  "penetrator-ptr-8d": {
+    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  },
+  "rakshasa-mdg-2a": {
+    "left_leg": "by eye: the box bites the toe or heel of the other leg",
+    "right_leg": "measured: with the left leg rejected, both legs lost leave loose pieces and a longer opening"
+  },
+  "rokurokubi-rk-4t": {
+    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  },
+  "stormwolf-c": {
+    "right_leg": "by eye: the box bites the toe or heel of the other leg"
+  },
+  "sunder-sd1-oc": {
+    "right_leg": "by eye: the box bites the toe or heel of the other leg"
+  },
+  "sunder-sd1-oe": {
+    "left_leg": "by eye: the box bites the toe or heel of the other leg"
+  }
+}

@@ -4,7 +4,7 @@
 
 A battle miniature SHALL omit every section, hardpoint, and fitted weapon that a disclosed destroyed location removes under the chassis section hierarchy, in both Tabletop and Orbit, directly on the unit's real artist model rather than falling back to a blocky procedural BattleMech sculpture (owner ruling, 19 December 2026). Destroyed locations SHALL reach the board only through the miniature roster, read from the same session snapshot the tokens were projected from; a board that cannot guarantee that SHALL supply none. A unit's destroyed locations SHALL be used only for a biped unit that already passes every existing miniature disclosure gate, and only where that unit's weapon rows may be disclosed. With fog of war on, an enemy SHALL contribute nothing. In a solo operation only the player's units SHALL contribute.
 
-When a disclosed unit with an artist model has at least one omitted section, the board SHALL segment and cap the real artist model's surfaces via `segmentBodySurfaces` (using calibrated chassis `sectionCuts` when present, or deterministic biped bounding-box cuts otherwise) and omit all affected hardpoints and mounted weapons. When a prepared bare body is available under manifest v2, custom loadouts and damaged units SHALL assemble directly on the bare body via `assembleCustomMount`. An intact unit SHALL keep its exact approved mount or gallery print unchanged. The omitted set SHALL NOT trigger a network refetch on each subsequent location loss, and the filtered/segmented parts list SHALL keep the same reference until the omitted set or the loaded artist surfaces change. When no artist model is available or loads, both battle views SHALL render clean non-miniature tactical tokens instead of blocky procedural robots. Actuator critical hits SHALL NOT remove sections. Section loss SHALL NOT change combat data, the session, saves, replays, the multiplayer protocol, or any digest.
+When a disclosed unit with an artist model has at least one omitted section, the board SHALL segment and cap the real artist model's surfaces via `segmentBodySurfaces` (using the calibrated `sectionCuts` of a prepared table when it has them; otherwise the loss cuts fitted to that print, when there are usable ones for its current board mesh; otherwise deterministic biped bounding-box cuts) and omit all affected hardpoints and mounted weapons. When a prepared bare body is available under manifest v2, custom loadouts and damaged units SHALL assemble directly on the bare body via `assembleCustomMount`. An intact unit SHALL keep its exact approved mount or gallery print unchanged. The omitted set SHALL NOT trigger a network refetch on each subsequent location loss, and the filtered/segmented parts list SHALL keep the same reference until the omitted set or the loaded artist surfaces change. When no artist model is available or loads, both battle views SHALL render clean non-miniature tactical tokens instead of blocky procedural robots. Actuator critical hits SHALL NOT remove sections. Section loss SHALL NOT change combat data, the session, saves, replays, the multiplayer protocol, or any digest.
 
 #### Scenario: Damaged artist model clips real artist mesh instead of procedural fallback
 
@@ -18,6 +18,25 @@ When a disclosed unit with an artist model has at least one omitted section, the
 - **GIVEN** a visible biped with an artist model whose right torso is destroyed
 - **WHEN** it is drawn
 - **THEN** the right torso, right shoulder, right arm chain, and all Right Torso and Right Arm weapons SHALL be removed from the real artist mesh while the center torso, head, left side, and legs remain intact
+
+#### Scenario: Released print with fitted loss cuts
+
+- **GIVEN** a visible biped whose print has no calibrated `sectionCuts` and has fitted loss cuts for its current board mesh
+- **WHEN** a location with a fitted box is destroyed
+- **THEN** each lost section with a box SHALL be cut by that box and every other lost section by its default cut
+
+#### Scenario: Prepared table with and without cuts
+
+- **GIVEN** a print with a prepared table and fitted loss cuts
+- **WHEN** a location is destroyed
+- **THEN** the table's `sectionCuts` SHALL be used when the table has them
+- **AND** the fitted cuts SHALL be used when the table has none, as for Catapult CPLT-C3 and CPLT-K3
+
+#### Scenario: Fitted cuts that no longer apply
+
+- **GIVEN** fitted loss cuts recorded for another board mesh of the print, or an unusable entry
+- **WHEN** a location is destroyed
+- **THEN** the print SHALL be cut with the default cuts
 
 #### Scenario: Hidden damage never leaks
 

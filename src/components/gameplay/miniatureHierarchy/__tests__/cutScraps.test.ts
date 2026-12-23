@@ -342,6 +342,19 @@ describe('a lost section', () => {
     ).toBeGreaterThan(openInPlane(mesh, plain, cut));
   });
 
+  it('judges the gain against the mesh as it was before the cut', () => {
+    // Against nothing, every rim counts as opened by the cut, and the plain
+    // cut wins with its hole.
+    const mesh = [
+      ...open(box([-3, 4, -6], [1, 8, -4])),
+      ...box([0.5, 0, 0], [3, 10, 4]),
+      ...box([-1, 4, -4], [3, 6, 4], { shift: 2 ** -21 }),
+      ...open(box([0.5, 4, -8], [1, 6, 4])),
+    ];
+    expect(openInPlane(mesh, lose(mesh, false), cut)).toBeGreaterThan(0);
+    expect(openInPlane(mesh, lose(mesh, true), cut)).toBe(0);
+  });
+
   it('changes nothing where the plain cut closes', () => {
     const whole = [...box([-4, 0, 0], [3, 4, 4]), ...arm];
     expect(lose(whole, true)).toEqual(lose(whole, false));

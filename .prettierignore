@@ -41,3 +41,7 @@ public/miniature-mounts/manifest.json
 
 # miniatures:hardpoints --check compares this generated table byte for byte.
 src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json
+
+# scripts/miniatures/fittedLossCuts.ts writes one line per section, and its
+# --check compares the bytes.
+src/components/gameplay/miniatureHierarchy/data/fittedLossCuts.json

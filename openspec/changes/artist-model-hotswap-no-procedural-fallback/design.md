@@ -83,6 +83,15 @@ All 12 files under `scripts/miniatures/mounts/weapons/` move verbatim into `src/
 
 This change explicitly supersedes `chassis-hardpoint-hierarchy-and-hotswap` Decision 5 ("Prints and mounts with a disclosed loss fall back to the procedural body") and `roll-out-prepared-weapon-mounts` procedural fallback wording, per the owner's 19 December 2026 ruling.
 
+### 6. Loss cuts fitted to released prints
+
+Prints without a prepared table end their default boxes inside the hull, so most lost heads, arms and legs stay open. A third source of cuts fills that gap without touching `bodies/*.json` or the pack:
+
+- Order: the table's `sectionCuts`, then the print's fitted cuts, then `defaultBipedSectionCuts`. A table without cuts does not block a fit.
+- The boxes are fitted offline and written into `miniatureHierarchy/data/fittedLossCuts.json`, which loads with the battle loader chunk.
+- Each entry names its board mesh. Another mesh means default cuts, so a re-minted pack never gets boxes of the old shape.
+- What a measure or a look rejected is listed in `scripts/miniatures/fittedLossCutsRejected.json`, so that naming a batch cannot ship it.
+
 ## Contract (frozen)
 
 All paths are relative to the repository root. Interfaces use the `I` prefix; enums use PascalCase names and UPPER_SNAKE_CASE values. Every new file carries an `@spec` link to this change's delta.

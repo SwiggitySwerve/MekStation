@@ -31,6 +31,7 @@ import {
   loadBodySurfaces,
   loadModel,
 } from '../miniatureAssets/load';
+import { fittedLossCuts } from '../miniatureHierarchy/fittedLossCuts';
 import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import { modelConfiguration } from '../miniatureWorkshop/catalog';
 import { loadStockMounts } from '../miniatureWorkshop/stockLoadout';
@@ -168,7 +169,9 @@ async function loadSegmentedAsset(
       kind: 'surfaces',
       assetId: asset.id,
       surfaces: rawSurfaces,
-      sectionCuts: table?.sectionCuts,
+      // Cuts of a prepared table win over cuts fitted to the print. A table
+      // without cuts leaves the print to its fit.
+      sectionCuts: table?.sectionCuts ?? fittedLossCuts(asset, rawSurfaces),
       tonnage,
     });
   } catch {
