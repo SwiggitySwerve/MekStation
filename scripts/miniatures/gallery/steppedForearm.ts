@@ -83,7 +83,6 @@ function expose(strip: IStripResult, location: L) {
       .toArray();
     roots.push({
       ...root,
-      steppedLens: true,
       axis: { ...axis, frame: { ...axis.frame, up } },
     });
   }

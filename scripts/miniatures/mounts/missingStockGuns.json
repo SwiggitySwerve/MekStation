@@ -292,14 +292,14 @@
   "balius-u": {
     "balius-a": [
       "missing: ER Medium Laser (Clan) (Center Torso)",
-      "collision: lt-front-2[plate0] + ER Large Laser (Clan) (Left Torso)",
-      "collision: lt-front[plate0] + ER Large Laser (Clan) (Left Torso)"
+      "collision: ER Medium Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "collision: lt-front-2 + ER Large Laser (Clan) (Left Torso)"
     ],
     "balius-b": [
+      "collision: Small Heavy Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "collision: Small Heavy Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
       "missing: Small Heavy Laser (Clan) (Left Torso)",
       "missing: Small Heavy Laser (Clan) (Left Torso)",
-      "collision: lt-front-2[plate0] + ER Large Laser (Clan) (Left Torso)",
-      "collision: lt-front[plate0] + ER Large Laser (Clan) (Left Torso)",
       "missing: Small Heavy Laser (Clan) (Right Torso)",
       "missing: Small Heavy Laser (Clan) (Right Torso)",
       "missing: Small Heavy Laser (Clan) (Right Torso)"
@@ -310,15 +310,15 @@
     ],
     "balius-d": [
       "missing: Medium Pulse Laser (Clan) (Center Torso)",
-      "collision: lt-front-2[plate0] + ER PPC (Clan) (Left Torso)",
-      "collision: lt-front[plate0] + ER PPC (Clan) (Left Torso)",
+      "collision: lt-front + ER PPC (Clan) (Left Torso)",
+      "collision: lt-front-2 + ER PPC (Clan) (Left Torso)",
       "missing: ER Medium Laser (Clan) (Right Torso)",
       "missing: ER Medium Laser (Clan) (Right Torso)"
     ],
     "balius-prime": [
       "missing: Medium Pulse Laser (Clan) (Center Torso)",
-      "collision: lt-front-2[plate0] + ER Large Laser (Clan) (Left Torso)",
-      "collision: lt-front[plate0] + ER Large Laser (Clan) (Left Torso)"
+      "collision: Medium Pulse Laser (Clan) + ER Large Laser (Clan) (Left Torso)",
+      "collision: lt-front-2 + ER Large Laser (Clan) (Left Torso)"
     ],
     "balius-u": [
       "collision: SRT 6 + ER Large Laser (Clan) (Left Torso)",
@@ -748,7 +748,7 @@
     ],
     "fire-falcon-d": ["collision: SRM 4 (Clan) + SRM 4 (Clan) (Left Torso)"],
     "fire-falcon-e": [
-      "collision: ATM 12 + lt-front-2[plate0] (Left Torso)",
+      "collision: ATM 12 + lt-front-2 (Left Torso)",
       "blocked: ATM 12 (Left Torso)"
     ],
     "fire-falcon-f": [

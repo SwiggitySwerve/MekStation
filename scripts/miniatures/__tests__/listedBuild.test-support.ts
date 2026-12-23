@@ -5,7 +5,6 @@
  */
 import type { measureLevel } from '../gallery/measure';
 
-import { isGunGap } from '../gallery/fittingIssues';
 import { weaponSizeReport, withRosters } from '../weaponSizeCheck';
 import { listedGaps, listedVariants } from './listedGaps.test-support';
 
@@ -22,8 +21,6 @@ export async function expectListedBuild(
   { record, stockIssues }: Measured,
 ): Promise<void> {
   expect(stockIssues).toHaveLength(stockIds.length);
-  // The report reads only gun gaps, so no other kind of issue may appear.
-  expect(stockIssues.flat().filter((issue) => !isGunGap(issue))).toEqual([]);
   const build = {
     modelId,
     variants: stockIds.map((stockId) => ({ stockId })),
@@ -37,7 +34,10 @@ export async function expectListedBuild(
       stockId,
       table: record.table,
       tonnage,
-      issues: stockIssues[i],
+      // One table stands for both levels here.
+      issues: { studio: stockIssues[i], board: stockIssues[i] },
+      // Tools are fitted after the levels: only a whole record knows them.
+      shown: { unresolved: [], warnings: [] },
     })),
   );
   expect(weaponSizeReport(rows, listedGaps(build)).failures).toEqual([]);

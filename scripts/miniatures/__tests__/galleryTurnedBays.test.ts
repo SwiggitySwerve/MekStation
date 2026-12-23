@@ -21,7 +21,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { clusterScale } from '../gallery/gunCluster';
+import { sharesCasting } from '../gallery/gunCluster';
 import { heldAssembly } from '../gallery/heldAssembly';
 import { readGalleryJobs } from '../gallery/inputs';
 import { pairObservedSword } from '../gallery/observedSword';
@@ -228,15 +228,9 @@ itWithModels(
         );
         expect(housings).toHaveLength(3);
         for (const seat of housings) {
-          expect(clusterScale(seat, housings)).toBe(1);
-          // The staggered casting envelopes overlap on the left, but the
-          // actual flamer nozzles clear the armor and each other at full size.
-          if (side === L.LEFT_TORSO) {
-            expect(clusterScale(seat, housings, table.hardpoints)).toBeCloseTo(
-              0.813,
-              3,
-            );
-          }
+          expect(housings.some((peer) => sharesCasting(seat, peer))).toBe(
+            false,
+          );
         }
         // The flamers of one side already collide, so the new overlap
         // puts one of them onto a flamer of the other side.

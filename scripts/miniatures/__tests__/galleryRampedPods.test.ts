@@ -24,15 +24,15 @@ import { pairedBoardSocket } from '../gallery/pods';
 import { prepareBody } from '../gallery/prepare';
 import { detailComparison } from '../gallery/registration';
 import { stripMesh } from '../gallery/stripMesh';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 85;
-const SIZING = { tonnage: TONNAGE };
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 85;
+const SIZING = { tonnage: TONNAGE };
 
 const profile = {
   outline: [

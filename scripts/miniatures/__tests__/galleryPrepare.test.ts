@@ -1,3 +1,6 @@
+/**
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
 import {
   existsSync,
   mkdtempSync,
@@ -8,9 +11,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
@@ -298,6 +298,8 @@ describe('offline candidate preparation', () => {
           ).toBeGreaterThan(barrelFit!.width * anchor.rest.scale);
           blocked = ['blocked:la-front[0]'];
         }
+        // The flush lens keeps its front, so a custom PPC ends in the armor.
+        if (id === 'tundra-wolf-2') blocked = ['blocked:rt-front[0]'];
         // A table-size Flamer on the recessed port sits behind body armor.
         if (id === 'silver-fox-svr-5x') blocked = ['blocked:ra-front[0]'];
         expect(customIssues).toEqual(blocked);

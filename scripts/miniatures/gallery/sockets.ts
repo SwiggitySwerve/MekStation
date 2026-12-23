@@ -21,7 +21,7 @@ import { addRackNeighbors } from './deepRacks';
 import { seatDiagonalBank } from './diagonalBank';
 import { seatTorsoArray } from './diamondSeats';
 import { seatFlankBattery } from './flankBattery';
-import { clusterScale } from './gunCluster';
+import { sharesCasting } from './gunCluster';
 import { seatQuadArrays } from './quadArrays';
 import { crownMounts } from './quadCrownFit';
 import { seatScene, type ISeatScene } from './seatProjection';
@@ -182,7 +182,7 @@ function narrowBore(
       makeSeat(best, id),
       ...shared,
     ]);
-    if (peers.some((s) => clusterScale(placed, [s]) >= 1)) return;
+    if (!peers.every((s) => sharesCasting(placed, s))) return;
   }
   return best;
 }

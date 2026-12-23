@@ -7,6 +7,7 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -25,8 +26,6 @@ import { galleryFacings, seatContact } from './seats';
 const SINK = 0.15;
 const STEP = 0.5;
 
-/** The primitive Archer is the 70 t body; its tonnage sets the gun's size. */
-const SIZING = { tonnage: 70, chassisId: 'archer-primitive' };
 /** The guns the ARC-6S and ARC-7S carry aft. One gun per connection point, so
  * the seat is measured for one of them. */
 const STOCK_REAR: readonly ModuleStyle[] = ['laser.er.s1', 'pulse.s1'];
@@ -34,7 +33,7 @@ const STOCK_REAR: readonly ModuleStyle[] = ['laser.er.s1', 'pulse.s1'];
 /** The box of either table-size gun about an aft-facing seat origin, at both
  * detail levels, in model units. The bottom is that of the shallower gun, so
  * that each of them reaches into the deck. */
-function rearGunBox(seat: ISeatHardpoint, scale: number) {
+function rearGunBox(seat: ISeatHardpoint, scale: number, sizing: IGunSizing) {
   const probe: ISeatHardpoint = {
     ...seat,
     anchor: {
@@ -45,7 +44,7 @@ function rearGunBox(seat: ISeatHardpoint, scale: number) {
   const boxes = LEVELS.flatMap((level) =>
     STOCK_REAR.map((style) =>
       groupBounds(
-        seatHardware(probe, [style], level, SIZING).weapons[0],
+        seatHardware(probe, [style], level, sizing).weapons[0],
         seat.group,
       ),
     ),
@@ -62,6 +61,7 @@ export function fitArcherHeadRearSeat(
   fit: ISeatFit,
   rows: readonly Loadout[],
   rearLocations: readonly L[] | undefined,
+  sizing: IGunSizing,
   verifier: ISupportVerifier,
   samples: (seat: ISeatHardpoint, fine?: boolean) => readonly ISeatSample[],
 ): ISeatFit {
@@ -74,7 +74,7 @@ export function fitArcherHeadRearSeat(
   const front = table.hardpoints.find((s) => s.id === 'hd-front');
   if (!seat || !front) throw Error('Archer rear head seat: seats missing');
   const { scale } = front.anchor.rest;
-  const gun = rearGunBox(seat, scale);
+  const gun = rearGunBox(seat, scale, sizing);
   // Look straight down on both owners of the spine, on this level's own mesh.
   const top = [L.HEAD, L.CENTER_TORSO].flatMap((location) =>
     samples(

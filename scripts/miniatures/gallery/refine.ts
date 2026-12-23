@@ -29,14 +29,6 @@ export interface ISeatFit {
   readonly moved: string[];
 }
 
-const EXERCISE_ID = 'probe-';
-
-/** Whether a row is the exercise loadout or a custom cut of it, so that its
- * guns are not a stock variant's. */
-export function isExerciseLoadout(row: Loadout): boolean {
-  return row.some((mount) => mount.instanceId.startsWith(EXERCISE_ID));
-}
-
 /** All locations at once is a geometry stress case, not a legal build. */
 export function exerciseLoadout(
   configuration: MechConfiguration,
@@ -50,8 +42,7 @@ export function exerciseLoadout(
         isRearMounted,
         name,
         equipmentId: name,
-        instanceId:
-          EXERCISE_ID + location + (isRearMounted ? '-rear' : '-front'),
+        instanceId: 'probe-' + location + (isRearMounted ? '-rear' : '-front'),
       };
     }),
   );

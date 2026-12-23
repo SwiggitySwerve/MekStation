@@ -69,6 +69,7 @@ itWithModels(
       custom: false,
     });
     await expectListedGaps(record);
+    expect(record.variants.length).toBe(9);
     expect(row.clear).toBe(
       record.variants.length - listedVariants(record).length,
     );

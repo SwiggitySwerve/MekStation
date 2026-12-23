@@ -475,6 +475,7 @@ for (const level of LEVELS) {
             { table: short, issues, moved: [] },
             rows,
             [L.HEAD],
+            { tonnage: record.tonnage, chassisId: table.chassisId },
             verifier,
             () => [],
           ),
@@ -498,6 +499,7 @@ for (const level of LEVELS) {
           { table, issues, moved: [] },
           rows,
           [L.HEAD],
+          { tonnage: record.tonnage, chassisId: table.chassisId },
           { ...verifier, checkLoadout },
           floating,
         ),
@@ -527,7 +529,14 @@ for (const level of LEVELS) {
         const before = { table: given, issues: [], moved: [] };
         for (const rear of [undefined, [], [L.CENTER_TORSO]])
           expect(
-            fitArcherHeadRearSeat(before, rows, rear, verifier, () => []),
+            fitArcherHeadRearSeat(
+              before,
+              rows,
+              rear,
+              { tonnage: record.tonnage, chassisId: table.chassisId },
+              verifier,
+              () => [],
+            ),
           ).toBe(before);
       }
     },

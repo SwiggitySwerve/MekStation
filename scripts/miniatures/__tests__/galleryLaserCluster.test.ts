@@ -268,11 +268,8 @@ itWithModels(
       }
       // The same gun at its full table length reaches clear of the wrist,
       // so the check above is about the flush muzzle.
-      const stretched = {
-        ...wrist,
-        barrelFit: { ...fit, estimated: true as const },
-      };
-      expect(inspect({ seat: stretched, styles }).issues).toEqual([]);
+      const { barrelFit: _, ...unmeasured } = wrist;
+      expect(inspect({ seat: unmeasured, styles }).issues).toEqual([]);
       reference = record.table.hardpoints;
     }
   },

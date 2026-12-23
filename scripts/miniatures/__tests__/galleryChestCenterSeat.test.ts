@@ -105,6 +105,8 @@ itWithModels(
           gunExtents(style, level, sizing).height,
           4,
         );
+        // The middle, not the top: the full-size gun reaches 0.18 to 0.23 units
+        // into the cockpit box, in front of armour, and the seat did not move.
         expect((lo[2] + hi[2]) / 2).toBeLessThan(head.lo[2]);
         expect(lo[0]).toBeGreaterThan(head.lo[0]);
         expect(hi[0]).toBeLessThan(head.hi[0]);

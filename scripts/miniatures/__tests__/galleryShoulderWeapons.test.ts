@@ -21,10 +21,6 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 90;
-const SIZING = { tonnage: TONNAGE };
-
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -65,6 +61,9 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
         directory,
       );
       const { geometry, asset } = pick;
+      // The mech's tonnage sets every gun's size.
+      const { tonnage } = job.body;
+      const sizing = { tonnage };
       const night = location === L.RIGHT_TORSO;
       expect(asset.id).toBe(model);
       expect(pick.score.identified).toBe(night);
@@ -187,7 +186,7 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
             seat,
             [weapon.style],
             level,
-            SIZING,
+            sizing,
           ).weapons[0];
           const components = stripMesh(originalGun, G.Upper).shells;
           expect(components).toHaveLength(4);
@@ -202,12 +201,12 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
           );
           expect(
             surfaceDigest(
-              artistStock!.hardware(seat, ['machine-gun.s1'], level, SIZING)
+              artistStock!.hardware(seat, ['machine-gun.s1'], level, sizing)
                 .weapons[0],
             ),
           ).toBe(
             surfaceDigest(
-              seatHardware(seat, ['machine-gun.s1'], level, SIZING).weapons[0],
+              seatHardware(seat, ['machine-gun.s1'], level, sizing).weapons[0],
             ),
           );
           const aerial = table.hardpoints.find((s) => s.location === L.HEAD)!;
@@ -273,7 +272,7 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
         const opposite = night ? L.LEFT_TORSO : L.RIGHT_TORSO;
         const assembled = (loss: L) =>
           assembleCustomMount({
-            tonnage: TONNAGE,
+            tonnage,
             table,
             level,
             assetId: asset.id,

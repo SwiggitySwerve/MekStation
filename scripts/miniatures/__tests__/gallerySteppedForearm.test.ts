@@ -71,7 +71,10 @@ itWithModels(
     const high = stripGalleryWeapons(studio.original, geometry, roster.loadout);
     const low = stripGalleryWeapons(board.original, geometry, roster.loadout);
     const match = pairedSteppedForearm({ high, low }, geometry, status);
-    expect(match?.high.removals.filter((r) => r.steppedLens)).toHaveLength(2);
+    // Only the two exposed lenses are removals on the weapon arm.
+    expect(
+      match?.high.removals.filter((r) => r.location === L.RIGHT_ARM),
+    ).toHaveLength(2);
     expect(
       pairedSteppedForearm(
         { high, low: { ...low, surfaces: match!.low.surfaces } },

@@ -48,6 +48,7 @@ itWithModels(
     const { studio, board } = await print();
     const { record, row } = await measurement();
     await expectListedGaps(record);
+    expect(row.variants).toBe(4);
     expect(row.clear).toBe(row.variants - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       registration: true,
@@ -208,6 +209,7 @@ itWithModels(
   async () => {
     const { record, row } = await measurement();
     await expectListedGaps(record);
+    expect(row.variants).toBe(4);
     expect(row.clear).toBe(row.variants - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       registration: true,

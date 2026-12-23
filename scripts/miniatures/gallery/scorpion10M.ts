@@ -52,8 +52,10 @@ import type { GalleryTable } from './refine';
 import type { IGalleryGeometry, IRemoval } from './types';
 
 import { connectedVertices } from '../articulation';
-import { checkedGalleryUnit } from '../mounts/hardpoints';
-import { physicalSectionsForBody } from '../mounts/hardpoints';
+import {
+  checkedGalleryUnit,
+  physicalSectionsForBody,
+} from '../mounts/hardpoints';
 import { galleryCutPlan } from './cuts';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { assembleOwnPrint, ownPrintTreatment } from './ownPrint';

@@ -372,11 +372,27 @@ describe("what the gallery's own check found", () => {
     ...gun('b', 'small-laser', 'Small Laser'),
     location: MechLocation.CENTER_TORSO,
   };
-  const found = (...issues: string[]) =>
+  const both = (issues: readonly string[]) => ({
+    studio: issues,
+    board: issues,
+  });
+  const report = (
+    issues: ReturnType<typeof both>,
+    boardSeats = [seat, other],
+  ) =>
     weaponSizeReport(
-      [{ ...row([gun('a'), chest], [seat, other]), issues }],
+      [
+        {
+          ...row([gun('a'), chest], [seat, other]),
+          boardTable: { ...table, hardpoints: boardSeats },
+          issues,
+        },
+      ],
       [],
-    ).found.map(({ kind, gun: name, location }) => [kind, name, location]);
+    );
+  const gaps = (result: ReturnType<typeof report>) =>
+    result.found.map(({ kind, gun: name, location }) => [kind, name, location]);
+  const found = (...issues: string[]) => gaps(report(both(issues)));
 
   it('names the guns that run into something', () => {
     expect(
@@ -401,15 +417,63 @@ describe("what the gallery's own check found", () => {
     ]);
   });
 
-  it('decides which guns have no place', () => {
+  it('names both guns where their plates meet, in lines the list can hold', () => {
+    const { found: gap } = report(
+      both(['collision:arm[plate0]/chest[plate1]']),
+    );
+    expect(gap).toHaveLength(1);
+    expect(readMissingList(JSON.parse(formatMissingList(gap)))).toEqual(gap);
+    expect(gap[0].gun).toBe('Medium Laser + Small Laser');
+  });
+
+  it('reads each level against its own guns', () => {
+    // The two seats of one location change places between the levels.
+    const second = {
+      ...seat,
+      id: 'arm-2',
+      anchor: { ...seat.anchor, seatId: 'arm-2' },
+    };
+    const large = gun('b', 'large-laser', 'Large Laser');
+    const result = weaponSizeReport(
+      [
+        {
+          ...row([gun('a'), large], [seat, second]),
+          boardTable: { ...table, hardpoints: [second, seat] },
+          issues: { studio: [], board: ['blocked:arm-2[0]'] },
+        },
+      ],
+      [],
+    );
+    expect(gaps(result)).toEqual([['blocked', 'Medium Laser', 'Right Arm']]);
+  });
+
+  it('adds the guns without a place that the gallery did not name', () => {
     expect(found('missing:a')).toEqual([
       ['missing', 'Medium Laser', 'Right Arm'],
     ]);
-    // A fit only the gallery knows: this check would leave the gun off.
-    const three = row([gun('a'), gun('c')]);
+    const three = { ...row([gun('a'), gun('c')]), issues: both([]) };
     expect(weaponSizeReport([three], []).found).toHaveLength(1);
-    expect(weaponSizeReport([{ ...three, issues: [] }], []).found).toEqual([]);
+    // Only a hand fit, which this check cannot replay, holds a second gun.
+    expect(weaponSizeReport([{ ...three, handFit: true }], []).found).toEqual(
+      [],
+    );
   });
+
+  it.each(['floating:arm[0]', 'cross-group:arm', 'placement:a@arm'])(
+    'fails on %s, which no list excuses',
+    (issue) => {
+      const issues = both(['blocked:arm[0]', issue]);
+      const { found: listed } = report(both(['blocked:arm[0]']));
+      const { failures } = weaponSizeReport(
+        [{ ...row([gun('a'), chest], [seat, other]), issues }],
+        listed,
+      );
+      expect(failures).toEqual([
+        expect.stringContaining(issue + ' at board'),
+        expect.stringContaining(issue + ' at studio'),
+      ]);
+    },
+  );
 });
 
 const moved: ISeatHardpoint = {

@@ -7,10 +7,34 @@
  */
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
+export enum StockGapKind {
+  /** No connection point holds the gun. */
+  Missing = 'missing',
+  /** A reviewed pair on one point. */
+  Shared = 'shared',
+  /** The roster cannot draw the weapon: no style, or no facing. */
+  Withheld = 'withheld',
+  /** Two guns run into each other at their table sizes. */
+  Collision = 'collision',
+  /** Armor or another gun stands in front of the muzzle. */
+  Blocked = 'blocked',
+  /** The gun hits the mech when the waist turns. */
+  Twist = 'twist',
+}
+
+/** The kinds which only a check against the drawn mech can find. */
+export const CONTACT_KINDS = [
+  StockGapKind.Collision,
+  StockGapKind.Blocked,
+  StockGapKind.Twist,
+] as const;
+
 /** The gaps a gun can have: no place, into another gun, a covered muzzle, or
  * into the mech when the waist turns. */
 export const isGunGap = (issue: string): boolean =>
-  /^(?:missing|collision|blocked|twist):/.test(issue);
+  [StockGapKind.Missing, ...CONTACT_KINDS].some((k) =>
+    issue.startsWith(k + ':'),
+  );
 
 /** Whether the issue names one of these guns, tools or seats. */
 function names(issue: string, parts: readonly string[]): boolean {

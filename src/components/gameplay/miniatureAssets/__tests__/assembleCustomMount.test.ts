@@ -670,6 +670,26 @@ describe('assembleCustomMount', () => {
     expect(doubleRa.leftOff).toEqual(['ra-2']);
   });
 
+  it('names a weapon without a location as left off, and no other equipment', () => {
+    const result = assembleCustomMount({
+      assetId: 'custom-panther',
+      level: 'board',
+      bodySurfaces: testBodySurfaces(),
+      tonnage: TONNAGE,
+      table: testTable(),
+      loadout: [
+        {
+          instanceId: 'loose',
+          equipmentId: 'small-laser',
+          name: 'Small Laser',
+        },
+        { instanceId: 'sink', equipmentId: 'heat-sink', name: 'Heat Sink' },
+      ],
+    });
+    expect(result.placements).toEqual([]);
+    expect(result.leftOff).toEqual(['loose']);
+  });
+
   it('caps unoccupied emptyCover seats when all weapons are removed', () => {
     const result = assembleCustomMount({
       assetId: 'bare-panther',

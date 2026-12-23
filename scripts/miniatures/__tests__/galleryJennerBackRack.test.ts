@@ -102,6 +102,17 @@ const PINS: Record<string, { row: string; studio: string; board: string }> = {
   },
 };
 
+/** The JR7-F body without any gun, as round 1 left it. */
+const BARE_BODY = {
+  studio: 'f1bb78af45c0fa9030a6154fd6171a27eb117e83b164463cbe34384a4c7b22f1',
+  board: '439e14e28d449383cc7868a163b2b5664111054acb86bf2ce0f690c1d5823566',
+};
+/** The box of the artist's back rack. Tubes at table size stay inside it. */
+const RACK_BOX = {
+  studio: { lo: [-4.7206, -6.2205, 47.226], hi: [4.7181, -3.2917, 50.1546] },
+  board: { lo: [-4.7206, -6.2431, 47.2034], hi: [4.7181, -3.3009, 50.1455] },
+};
+
 async function read() {
   const {
     jobs: [job],
@@ -237,6 +248,7 @@ for (const level of LEVELS) {
     async () => {
       const { record, bodies, rosters } = await load();
       const { table } = record.levels[level];
+      expect(surfaceDigest(bodies[level])).toBe(BARE_BODY[level]);
       for (const [stockId, pin] of Object.entries(PINS)) {
         const variant = record.variants.find((v) => v.stockId === stockId)!;
         expect(sha(variant)).toBe(pin.row);
@@ -286,8 +298,15 @@ for (const level of LEVELS) {
         const { lo, hi } = groupBounds(parts, G.Upper);
         expect(lo[2]).toBeGreaterThan(chin.anchor.rest.origin[2] + 8);
         expect(hi[1]).toBeLessThan(PLATEAU_FRONT);
+        for (const axis of [0, 1, 2]) {
+          expect(lo[axis]).toBeCloseTo(RACK_BOX[level].lo[axis], 3);
+          expect(hi[axis]).toBeCloseTo(RACK_BOX[level].hi[axis], 3);
+        }
         expect(rack.slotFrames?.[0].forward[1]).toBeCloseTo(Math.SQRT1_2, 2);
         expect(rack.slotFrames?.[0].forward[2]).toBeCloseTo(Math.SQRT1_2, 2);
+        expect(() => hardware(chin, [SRM, SRM], level, SIZING)).toThrow(
+          'One gun per connection point: ' + chin.id,
+        );
         // The armour it bolts to survives the head loss.
         expect(attached(meshTree(parts), G.Upper, retained)).toBe(true);
         const roster = rosters.get(stockId)!;

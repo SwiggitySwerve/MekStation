@@ -159,6 +159,16 @@ for (const sample of cases) {
           expect(side.issue).toBeUndefined();
           expect(Math.abs(main.depth! - sample.mainReach)).toBeLessThan(0.2);
           expect(Math.abs(side.depth! - sample.sideReach)).toBeLessThan(0.2);
+          // The sleeves are still measured off the artist's barrels.
+          for (const [row, width] of [
+            [main, sample.mainWidth],
+            [side, sample.sideWidth],
+          ] as const) {
+            const { anchor, barrelFit } = table.hardpoints.find(
+              (s) => s.id === row.seat,
+            )!;
+            expect(barrelFit!.width * anchor.rest.scale).toBeCloseTo(width, 1);
+          }
           // Each gun has its table thickness, whatever the sleeve.
           for (const row of [main, side]) {
             const { style } = stockPlacements.find(

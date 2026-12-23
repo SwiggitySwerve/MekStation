@@ -11,8 +11,10 @@ import {
   sculpt,
   surfaces,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { sculptModule } from '@/components/gameplay/miniatureAssets/weapons';
-import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
+import {
+  parseStyle,
+  sculptModule,
+} from '@/components/gameplay/miniatureAssets/weapons';
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';

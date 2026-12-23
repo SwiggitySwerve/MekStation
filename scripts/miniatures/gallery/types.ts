@@ -56,8 +56,6 @@ export interface IRemoval {
   readonly stackedLens?: true;
   /** A stepped three-gun torso array confirmed on both artist meshes. */
   readonly stackedGun?: true;
-  /** One of two staggered lenses seated in the same weapon forearm. */
-  readonly steppedLens?: true;
   /** Axial displacement of the board housing relative to its studio lens. */
   readonly coverShift?: number;
   readonly location: MechLocation;

@@ -24,6 +24,7 @@ import {
   artistReach,
   gunExtents,
   gunFactors,
+  type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
@@ -36,21 +37,19 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import { weaponLayout } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { readBodyRecipes } from '../mounts/bodies';
 import { crosses, meshTree } from '../mounts/checks';
 import { PrimitiveKind, resolvePlacements } from '../mounts/contract';
 import {
   buildPreparedHardpointTables,
+  checkedGalleryUnit,
   readBodyCuts,
   readSeatSections,
 } from '../mounts/hardpoints';
 import list from '../mounts/missingStockGuns.json';
 import { readMissingList, StockGapKind } from '../weaponSizeCheck';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 20;
-const SIZING = { tonnage: TONNAGE };
 
 const recipes = readBodyRecipes();
 const tables = buildPreparedHardpointTables(recipes, readSeatSections());
@@ -67,7 +66,17 @@ function fixture(
 }
 const wasp = 'wasp-wsp-1l',
   panther = 'panther-alley-cat-1';
-const PANTHER = { tonnage: 35 };
+/** The mech's tonnage sets every gun's size: from the recipe of a carrier
+ * body, from the record of a gallery body. */
+function recipeSizing(base: string) {
+  return { tonnage: recipes.find((r) => r.body.id === base)!.body.tonnage };
+}
+const WASP = recipeSizing(wasp);
+const PANTHER = recipeSizing(panther);
+const CATAPULT = {
+  tonnage: checkedGalleryUnit('catapult-cplt-c1', MechConfiguration.BIPED)
+    .tonnage,
+};
 const STREAK: ModuleStyle = 'streak.srm.s1.r4';
 const gaps = readMissingList(list);
 
@@ -181,8 +190,13 @@ function expectSameMesh(
 }
 
 /** A gun alone at a seat, measured along the seat's own axes. */
-function alone(seat: ISeatHardpoint, style: ModuleStyle, level: MountLevel) {
-  const [weapon] = seatHardware(seat, [style], level, SIZING).weapons;
+function alone(
+  seat: ISeatHardpoint,
+  style: ModuleStyle,
+  level: MountLevel,
+  sizing: IGunSizing,
+) {
+  const [weapon] = seatHardware(seat, [style], level, sizing).weapons;
   const { lo, hi } = groupBounds(
     transformByFrame(weapon, invertFrame({ ...seat.anchor.rest, scale: 1 })),
     seat.group,
@@ -190,7 +204,7 @@ function alone(seat: ISeatHardpoint, style: ModuleStyle, level: MountLevel) {
   return {
     weapon,
     box: [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]],
-    table: gunExtents(style, level, SIZING),
+    table: gunExtents(style, level, sizing),
   };
 }
 
@@ -206,8 +220,8 @@ function tableModule(
   seat: ISeatHardpoint,
   style: ModuleStyle,
   level: MountLevel,
+  sizing: IGunSizing,
   front?: number,
-  sizing: typeof SIZING = SIZING,
 ) {
   const { across, along } = gunFactors(style, sizing);
   const draw = (long: number) =>
@@ -240,7 +254,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           s.id.startsWith(side + '-torso-'),
         );
         const fitted = assembleCustomMount({
-          tonnage: TONNAGE,
+          tonnage: CATAPULT.tonnage,
           assetId: base,
           level,
           table,
@@ -257,10 +271,12 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           [lower.id, style],
         ]);
         expect(fitted.leftOff).toEqual(['2']);
-        const racks = [upper, lower].map((s) => alone(s, style, level));
+        const racks = [upper, lower].map((s) =>
+          alone(s, style, level, CATAPULT),
+        );
         racks.forEach(expectTableSize);
         expect(() =>
-          seatHardware(upper, [style, style], level, SIZING),
+          seatHardware(upper, [style, style], level, CATAPULT),
         ).toThrow('One gun per connection point: ' + upper.id);
         // Full-size racks on adjacent plugs touch. The spec has that contact
         // reported, not removed by narrowing a rack or moving a plug.
@@ -272,9 +288,9 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
   it('draws one full-size gun on a plug and never a shared pair', () => {
     const snap = fixture('catapult-cplt-c1', 'left-torso-laser');
     expect(() =>
-      seatHardware(snap, ['laser.s2', 'laser.s2'], level, SIZING),
+      seatHardware(snap, ['laser.s2', 'laser.s2'], level, CATAPULT),
     ).toThrow('One gun per connection point: ' + snap.id);
-    expectTableSize(alone(snap, 'laser.s2', level));
+    expectTableSize(alone(snap, 'laser.s2', level, CATAPULT));
   });
   it.each([
     ['Arrow IV', 'Medium Laser', 'artillery.arrow-iv.s3', 'laser.s2'],
@@ -295,7 +311,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           b = fixture(base, side + '-torso-lower-laser');
         const build = (names: string[]) =>
           assembleCustomMount({
-            tonnage: TONNAGE,
+            tonnage: CATAPULT.tonnage,
             assetId: base,
             level,
             bodySurfaces: [],
@@ -311,7 +327,9 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         const pair = build([top, bottom]);
         expect(pair.placements.map((p) => p.style)).toEqual([first, second]);
         const actual = groupBounds(pair.surfaces, a.group);
-        const guns = [a, b].map((s, i) => alone(s, i ? second : first, level));
+        const guns = [a, b].map((s, i) =>
+          alone(s, i ? second : first, level, CATAPULT),
+        );
         guns.forEach(expectTableSize);
         const source = [a, b].map((s, i) =>
           groupBounds(guns[i].weapon, s.group),
@@ -329,7 +347,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         const laser = build(['Medium Laser']);
         expect(surfaceDigest(laser.surfaces)).toBe(
           surfaceDigest(
-            seatHardware(a, ['laser.s2'], level, SIZING).weapons[0],
+            seatHardware(a, ['laser.s2'], level, CATAPULT).weapons[0],
           ),
         );
       }
@@ -354,7 +372,8 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
       // The committed table players load. A table built here would follow
       // any edit of the clearance entry that the expectation also follows.
       const seat = fixture(base, id, PREPARED_HARDPOINTS.table(base)!);
-      const actual = seatHardware(seat, styles, level, SIZING);
+      const sizing = base === wasp ? WASP : PANTHER;
+      const actual = seatHardware(seat, styles, level, sizing);
       expect(actual.weapons).toHaveLength(styles.length);
       // The recipe poses the seat as it was before a reviewed move. The
       // whole expected gun travels with the seat to where it is now.
@@ -394,16 +413,22 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
                 0,
               );
         const expected = onSeat
-          ? transformByFrame(tableModule(seat, styles[i], level, reach), {
-              ...seat.anchor.rest,
-              scale: 1,
-            })
-          : carried(
-              transformByFrame(tableModule(seat, styles[i], level, muzzle), {
-                ...p.frame,
-                origin: [x, y, depth],
+          ? transformByFrame(
+              tableModule(seat, styles[i], level, sizing, reach),
+              {
+                ...seat.anchor.rest,
                 scale: 1,
-              }),
+              },
+            )
+          : carried(
+              transformByFrame(
+                tableModule(seat, styles[i], level, sizing, muzzle),
+                {
+                  ...p.frame,
+                  origin: [x, y, depth],
+                  scale: 1,
+                },
+              ),
             );
         for (const [j, s] of expected.entries()) {
           const observed = actual.weapons[i][j];
@@ -467,10 +492,10 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     );
     expectSameMesh(
       a.weapons[0],
-      transformByFrame(
-        tableModule(seat, styles[0], level, undefined, PANTHER),
-        { ...laser.frame, scale: 1 },
-      ),
+      transformByFrame(tableModule(seat, styles[0], level, PANTHER), {
+        ...laser.frame,
+        scale: 1,
+      }),
     );
     expectSameMesh(
       a.weapons[1],
@@ -542,14 +567,14 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         if (layout.slots.length !== 2) continue;
         const seat = fixture(wasp, hp.id);
         const styles = layout.slots.map((s) => s.style);
-        const { supports, weapons } = seatHardware(seat, styles, level, SIZING);
+        const { supports, weapons } = seatHardware(seat, styles, level, WASP);
         const pair = weapons.map((w) => meshTree(w));
         const key = hp.id + ' ' + styles.join('+');
         if (crosses(pair[0], pair[1])) {
           // The assembler never shares a point whose pair crosses.
           const gun = styles[0] === 'pulse.s1' ? 'Small Pulse' : 'Small';
           const name = gun + ' Laser';
-          const built = onPoint(wasp, seat, [name, name], level, TONNAGE);
+          const built = onPoint(wasp, seat, [name, name], level, WASP.tonnage);
           expect(built.placements).toHaveLength(1);
           expect(built.leftOff).toEqual(['1']);
           expectListed(wasp, name, seat.location);
@@ -564,7 +589,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
           );
           const stock = groupBounds(
             // In seat units: a gun's size ignores the seat's scale.
-            transformByFrame(tableModule(seat, slot.style, level), {
+            transformByFrame(tableModule(seat, slot.style, level, WASP), {
               ...slot.frame,
               scale: 1 / seat.anchor.rest.scale,
             }),
@@ -592,7 +617,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     const seat = fixture(wasp, 'right-elbow');
     const styles = ['laser.er.s2', 'ppc.s2'] as const;
     const lookup = (s: ISeatHardpoint) =>
-      seatHardware(s, styles, level, SIZING).weapons.map(surfaceDigest);
+      seatHardware(s, styles, level, WASP).weapons.map(surfaceDigest);
     const refused = 'One gun per connection point: right-elbow';
     expect(() => lookup(seat)).toThrow(refused);
     expect(() => lookup({ ...seat, weaponLayouts: undefined })).toThrow(

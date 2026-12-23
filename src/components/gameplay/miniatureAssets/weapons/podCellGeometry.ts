@@ -14,7 +14,12 @@ import type { ModuleStyle } from './styles';
 import { HEEL_INSET, type IPodFace } from '../../miniatureHierarchy/hardpoints';
 import { BodyRegion } from './layout';
 import { profileLayout } from './podProfile';
-import { CELL_DEPTH, cellBoreRadius, MIN_PITCH } from './rackCells';
+import {
+  CELL_DEPTH,
+  cellBoreRadius,
+  DEFAULT_BORE,
+  MIN_PITCH,
+} from './rackCells';
 
 type Layout = ReturnType<typeof profileLayout>;
 
@@ -49,7 +54,7 @@ function tubeGrid(cells: Layout['cells'], tube: number) {
     radius: tube / 2,
     moved: spread > 1,
     // The default steel lip of a tube this wide, inside the tube spacing.
-    diameter: Math.min(tube / 0.788, pitch * spread),
+    diameter: Math.min(tube / (2 * DEFAULT_BORE), pitch * spread),
   };
 }
 

@@ -272,6 +272,19 @@ describeWithModels('H2 damage', () => {
     result = await prepareCatapultH2(asset, id);
   }, 90000);
 
+  it.each([
+    [
+      'studio',
+      '59728009f56fb10f5d74054a892c3d149f18457f573b5c85b225ebac68bf2b1c',
+    ],
+    [
+      'board',
+      '59525afdac3f7c65c60126065e873e514b3a8f80f22f2b0b6ca462364cc2f748',
+    ],
+  ] as const)('keeps the %s body without its guns', (level, digest) => {
+    expect(surfaceDigest(result.levels[level].body)).toBe(digest);
+  });
+
   // The shared hip check compares these triangles and paint with the artist's.
   it.each([
     [

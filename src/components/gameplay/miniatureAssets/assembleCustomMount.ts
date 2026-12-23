@@ -64,7 +64,8 @@ export interface ICustomMountResult {
   readonly placements: readonly ICustomWeaponPlacement[];
   /** Hardpoint IDs that received a flush cover plate because they were unoccupied. */
   readonly emptyCovers: readonly string[];
-  /** Instance IDs of weapons left off: no free point is large enough. */
+  /** Instance IDs of weapons left off: no free point is large enough, or the
+   * weapon has no location yet. */
   readonly leftOff: readonly string[];
 }
 
@@ -89,9 +90,9 @@ function winsBySize(request: ISeatRequest, partner: ISeatRequest): boolean {
 /**
  * Whether the request should have the larger bore instead of its partner.
  * The heavier of two known, different tonnages wins, except that a gun never
- * takes the bore from a launcher that the size rule puts there: in the small
- * bore a large rack shrinks to a box that can run into the gun. Without two
- * such tonnages the size rule decides.
+ * takes the bore from a launcher that the size rule puts there: a rack is wide,
+ * and in the small bore it would run into the gun. Without two such tonnages
+ * the size rule decides.
  */
 function outranks(request: ISeatRequest, partner: ISeatRequest): boolean {
   const own = request.mount.weight;
@@ -229,9 +230,12 @@ function assignSeats(
   });
   const leftOff: IMiniatureMount[] = [];
   const requests = loadout.flatMap((mount): ISeatRequest[] => {
-    if (!mount.location) return [];
     const style = weaponModuleStyle(mount);
     if (!style) return [];
+    if (!mount.location) {
+      leftOff.push(mount);
+      return [];
+    }
     const facing = mount.isRearMounted
       ? HardpointFacing.REAR
       : HardpointFacing.FRONT;
@@ -446,7 +450,8 @@ export function assembleCustomMount(
     // A destroyed location takes its guns with it, placed or not.
     leftOff: leftOff
       .filter((mount) => {
-        const section = effectiveSection(undefined, mount.location!);
+        const section =
+          mount.location && effectiveSection(undefined, mount.location);
         return !section || !omittedSet.has(section);
       })
       .map((mount) => mount.instanceId),

@@ -83,6 +83,7 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.approved).toBe(false);
     await expectListedGaps(record);
+    expect(record.variants.length).toBe(4);
     expect(row.clear).toBe(
       record.variants.length - listedVariants(record).length,
     );

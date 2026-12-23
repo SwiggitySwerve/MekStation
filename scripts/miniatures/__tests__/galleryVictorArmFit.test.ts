@@ -28,6 +28,7 @@ import list from '../mounts/missingStockGuns.json';
 import {
   readMissingList,
   recordRows,
+  StockGapKind,
   weaponSizeReport,
   withRosters,
 } from '../weaponSizeCheck';
@@ -275,10 +276,21 @@ itWithModels(
     });
     expect(record.review).toEqual([]);
     // The list names this mech after its 9D print. Its entries for these
-    // four loads hold on the 9B print too.
-    const listed = readMissingList(list).filter(
-      (gap) => gap.body === 'victor-vtr-9d' && variantIds.includes(gap.variant),
-    );
+    // four loads hold on the 9B print too, which has one more: its left
+    // torso has a single seat, and the 9A carries two guns there.
+    const listed = [
+      ...readMissingList(list).filter(
+        (gap) =>
+          gap.body === 'victor-vtr-9d' && variantIds.includes(gap.variant),
+      ),
+      {
+        body: 'victor-vtr-9d',
+        variant: 'victor-vtr-9a',
+        gun: 'Machine Gun',
+        location: 'Left Torso',
+        kind: StockGapKind.Missing,
+      },
+    ];
     const { failures } = weaponSizeReport(
       await withRosters(recordRows(record)),
       listed.map((gap) => ({ ...gap, body: record.modelId })),

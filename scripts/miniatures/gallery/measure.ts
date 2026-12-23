@@ -535,6 +535,7 @@ export async function measureLevel(
       fitArcherSecondarySeat(fit, rows, verifier, samples),
       rows,
       rearLocations,
+      sizing,
       verifier,
       samples,
     ),
@@ -610,8 +611,9 @@ export async function measureLevel(
     points ? mergePoints(finalized, points, level) : finalized,
     handed,
   );
-  if (points) {
-    const merged = createGalleryVerifier(surfaces, table, level, body.tonnage);
+  // Added points and plates are hardware the checks above did not see.
+  if (table !== finalized) {
+    const merged = createGalleryVerifier(handed, table, level, body.tonnage);
     loadouts.forEach((row, i) => (stockIssues[i] = merged.checkLoadout(row)));
   }
   const issues = hardpointTableErrors(table);
