@@ -1,4 +1,5 @@
 /** The orders that charge a PPC capacitor or switch a Blue Shield or vibroblade. */
+
 import {
   GameEventType,
   GamePhase,
@@ -8,6 +9,7 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
 
@@ -26,7 +28,6 @@ import {
   holdsCharge,
   ppcCapacitorMounts,
   VIBROBLADE_ARMS,
-  vibrobladeOrderId,
   workingVibroblade,
 } from './gameState/switchedEquipmentState';
 import { getUnitOperability } from './unitOperability';

@@ -12,6 +12,8 @@ import type {
   IEquipmentSwitchedPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
+import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
+
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
 import {
@@ -31,22 +33,7 @@ type Gear = Pick<
   | 'weaponLocationById'
 >;
 
-/** A vibroblade is ordered by its arm, in the order's `weaponId`. */
-const VIBROBLADE_ORDER_PREFIX = 'vibroblade:';
 export const VIBROBLADE_ARMS = ['right_arm', 'left_arm'] as const;
-
-export function vibrobladeOrderId(location: string): string {
-  return `${VIBROBLADE_ORDER_PREFIX}${location}`;
-}
-
-/** The arm an order's `weaponId` names, if it orders a vibroblade. */
-export function vibrobladeOrderArm(
-  weaponId: string | undefined,
-): string | undefined {
-  return weaponId?.startsWith(VIBROBLADE_ORDER_PREFIX)
-    ? weaponId.slice(VIBROBLADE_ORDER_PREFIX.length)
-    : undefined;
-}
 
 /** The arm's vibroblade while it and the arm are whole. */
 export function workingVibroblade(

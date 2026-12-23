@@ -61,8 +61,8 @@ import {
   type IVTOLCrashCheckPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
+import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
-import { vibrobladeOrderArm } from '@/utils/gameplay/gameState/switchedEquipmentState';
 
 import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';

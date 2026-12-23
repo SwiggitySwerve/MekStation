@@ -590,11 +590,27 @@ export interface IEmpMinefieldEffectAppliedPayload {
   readonly source: 'minefield';
 }
 
-/** An order to charge the capacitor of `weaponId`, or to switch the Blue Shield. */
+/** An order to charge the capacitor of `weaponId`, or to switch a vibroblade or the Blue Shield. */
 export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
   readonly on: boolean;
   readonly weaponId?: string;
+}
+
+/** A vibroblade is ordered by its arm, in the order's `weaponId`. */
+const VIBROBLADE_ORDER_PREFIX = 'vibroblade:';
+
+export function vibrobladeOrderId(location: string): string {
+  return `${VIBROBLADE_ORDER_PREFIX}${location}`;
+}
+
+/** The arm an order's `weaponId` names, if it orders a vibroblade. */
+export function vibrobladeOrderArm(
+  weaponId: string | undefined,
+): string | undefined {
+  return weaponId?.startsWith(VIBROBLADE_ORDER_PREFIX)
+    ? weaponId.slice(VIBROBLADE_ORDER_PREFIX.length)
+    : undefined;
 }
 
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */

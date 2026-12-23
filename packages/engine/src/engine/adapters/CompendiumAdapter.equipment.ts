@@ -1,5 +1,6 @@
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 /** Mounted equipment and quirks the combat rules read from a unit in battle. */
+
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionFields';
