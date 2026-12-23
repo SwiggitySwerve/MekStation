@@ -11,12 +11,15 @@ interface UnitsTableProps {
   units: IUnitEntry[];
   sort: { column: SortColumn; direction: SortDirection };
   onSort: (column: SortColumn) => void;
+  /** Battle Value is still being calculated for these rows. */
+  bvPending?: boolean;
 }
 
 export function UnitsTable({
   units,
   sort,
   onSort,
+  bvPending,
 }: UnitsTableProps): React.ReactElement {
   return (
     <Card variant="dark" className="overflow-hidden pb-20">
@@ -139,7 +142,7 @@ export function UnitsTable({
                     {rulesLevelLabel(unit.rulesLevel)}
                   </td>
                   <td className="text-accent px-3 py-2 text-right font-mono text-xs font-medium whitespace-nowrap">
-                    {unit.bv?.toLocaleString() ?? '—'}
+                    {unit.bv?.toLocaleString() ?? (bvPending ? 'Pending' : '—')}
                   </td>
                 </tr>
               ))

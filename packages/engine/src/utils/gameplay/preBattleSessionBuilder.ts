@@ -100,6 +100,8 @@ export interface ISkirmishLaunchConfig {
   readonly opponent: ISkirmishSideConfig;
   /** Turn limit (engine default 30 if omitted). */
   readonly turnLimit?: number;
+  /** As `buildGameConfigFromEncounter` records them; elimination if omitted. */
+  readonly victoryConditions?: readonly string[];
   /** The encounter's configured scenario flags, recorded verbatim. */
   readonly optionalRules?: readonly string[];
   /**
@@ -117,7 +119,7 @@ export interface ISkirmishLaunchOpening {
   readonly grid: IHexGrid;
 }
 
-/** Recorded by every skirmish launch since the interactive engine took over. */
+/** Recorded when a skirmish names no victory condition. */
 export const SKIRMISH_VICTORY_CONDITIONS: readonly string[] = ['elimination'];
 
 export { resolveBattleSeed as resolveSkirmishLaunchSeed } from './identitySeed';
@@ -258,7 +260,9 @@ export function buildFromSkirmishConfig(
   const gameConfig: IGameConfig = {
     mapRadius: config.mapRadius,
     turnLimit: config.turnLimit ?? 30,
-    victoryConditions: [...SKIRMISH_VICTORY_CONDITIONS],
+    victoryConditions: [
+      ...(config.victoryConditions ?? SKIRMISH_VICTORY_CONDITIONS),
+    ],
     optionalRules: [...(config.optionalRules ?? [])],
     ...(opening ? { seed: opening.seed } : {}),
   };

@@ -7,6 +7,9 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import type { IBattleModifier } from '@/types/scenario';
+
+import { MINEFIELD, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
 import { navigateToGameSession } from '@/lib/gameplay/tacticalNavigation';
 
 const mockRouterPush = jest.fn();
@@ -99,7 +102,7 @@ const mockQuickGameState = {
       },
       mapPreset: { name: 'Open Field', biome: 'grassland' },
       turnLimit: 10,
-      modifiers: [],
+      modifiers: [] as IBattleModifier[],
     },
   },
   previousStep: mockPreviousStep,
@@ -165,6 +168,29 @@ describe('QuickGameReview play options', () => {
 
     const label = screen.getByText('Enemy Faction');
     expect(label.nextElementSibling).toHaveTextContent(/^Pirates$/);
+  });
+
+  it('lists only applied modifiers of a saved scenario, in current words', () => {
+    mockQuickGameState.game.scenario.modifiers = [
+      MINEFIELD,
+      { ...NIGHT_BATTLE, description: 'Saved earlier wording.' },
+    ];
+    render(<QuickGameReview />);
+    mockQuickGameState.game.scenario.modifiers = [];
+
+    expect(screen.queryByText('Minefield')).not.toBeInTheDocument();
+    expect(screen.getByText(NIGHT_BATTLE.description)).toBeInTheDocument();
+  });
+
+  it('names what really ends the battle, not the template objective', () => {
+    render(<QuickGameReview />);
+
+    expect(screen.getByText('Destroy All Enemies')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'After turn 10 the battle is a draw if both sides still stand.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('starts auto-resolve only from the explicit user action', () => {

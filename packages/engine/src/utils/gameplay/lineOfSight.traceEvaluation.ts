@@ -19,6 +19,7 @@ import {
   getTerrainHeight,
   GROUNDED_DROPSHIP_COVER_HEIGHT,
   interveningLosDensity,
+  LOS_DENSITY_LIMITS,
   type ICoveringDropShip,
   coveringDropShip,
   maximumBuildingHeight,
@@ -226,9 +227,9 @@ function applyPendingTerrainEffect(
 
 function terrainDensityBlocks(state: ILOSInterveningTraceState): boolean {
   return (
-    state.cumulativeWoodsSmokeLosDensity > 2 ||
-    state.cumulativeHeavyIndustrial > 2 ||
-    state.cumulativePlantedFields > 5
+    state.cumulativeWoodsSmokeLosDensity > LOS_DENSITY_LIMITS['woods-smoke'] ||
+    state.cumulativeHeavyIndustrial > LOS_DENSITY_LIMITS['heavy-industrial'] ||
+    state.cumulativePlantedFields > LOS_DENSITY_LIMITS['planted-field']
   );
 }
 

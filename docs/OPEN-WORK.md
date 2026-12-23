@@ -8,13 +8,6 @@ Take an item off when it is built. Add one when you leave something undone.
 
 **See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Repository split plan](repository-split/2026-12-22-repository-split.md) · [Reusable miniature weapon connections](../openspec/planning/miniature-weapon-mounts.md)
 
-## Agreed next
-
-The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`; the number is its item.
-
-- **Catalog matches before Battle Value has loaded.** Mark the value as pending. A Battle Value filter must not count a pending value as zero. _Source:_ playthrough, 8.
-- **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
-
 ## Playing together
 
 - **End a co-op campaign session.** Nothing in the app ends one. The server keeps the session live until it restarts, and until then refuses to delete the campaign with "end the live co-op session before deleting this campaign". The host needs an End Session control, and closing the match must also close the campaign's host. _Where:_ `dispose` in `packages/server/src/lib/multiplayer/server/CampaignHostRegistry.ts` has no caller; the DELETE branch of `src/pages/api/campaigns/[id].ts`; `src/pages/api/multiplayer/matches/[id].ts` closes only the battle host. _Source:_ roadmap ledger, `FN-u96-campaign-host-entries-never-disposed`.
@@ -57,6 +50,10 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 
 ## Battles and rules
 
+- **"Force enemy retreat" and "Custom objective" as victory conditions.** No battle can judge them, so new encounters do not offer them; a saved one shows what decides it instead. A retreat needs a unit that is told to withdraw to do so in the simulator and the older auto-resolve, and a rule for player units. A custom objective needs someone to say when it is met. _Where:_ `unjudgedVictoryNote` in `packages/engine/src/types/encounter/EncounterInterfaces.ts`.
+- **Quick Game scenario types and battle modifiers.** Every type is won by destroying the enemy force; bases, convoys and exits are not judged. Minefield, Reinforcements, Artillery Support, Ambush, Sensor Ghosts, Intel Advantage and Battered Force are not offered, because no battle applies them. _Source:_ `packages/engine/src/constants/scenario/modifiers/`.
+- **Clear out an opponent that Generate Scenario replaced.** Using a second generated scenario on an encounter leaves the first force and its pilots in the player's lists. Nothing marks them as generated or shows that the player has since changed them or used them elsewhere, and those must be kept. _Where:_ `src/pages-modules/gameplay/encounters/applyGeneratedScenario.ts`.
+- **A unit crippled by weak or empty weapons.** MegaMek also counts a unit as crippled when its working weapons are out of ammunition, or deal under 5 damage and reach under 6 hexes. The battle state holds no weapon damage or range, so only destroyed or jammed weapons count. _Where:_ `packages/engine/src/utils/gameplay/crippledUnit.ts`.
 - **Enemy forces for every faction on the list.** The Quick Game setup offers 13 factions but only five have a unit list: Lyran Commonwealth, Draconis Combine, Federated Suns, Clan Wolf and Pirates. Choose Clan Jade Falcon or ComStar and you fight pirates. The era is also ignored when a faction has only one list. _Where:_ `getRAT` in `packages/engine/src/constants/scenario/rats/ratRegistry.ts`, `QuickGameSetupScenarioConfig.tsx`. _Source:_ found in the code on 22 December; I found no old record of it.
 - **Arrow IV and other artillery.** These weapons can be mounted but not fired as artillery. _Where:_ `packages/engine/src/utils/gameplay/indirectFire.ts`.
 - **Check the rules against the published books.** The app follows a pinned MegaMek revision. No one has compared the results with the printed editions and errata. The gyro step and patchwork armor on fixed-wing units are not measured against MegaMek either.

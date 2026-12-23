@@ -268,19 +268,16 @@ const defaultSourceAnchors = [
       'buildTimeCascadeCommand',
       'GmCampaignInterventionActions',
       'TIME_CASCADE_ID',
-      'TIME_CASCADE_MANUAL_ID',
     ],
   },
   {
     id: 'time-cascade-gm-ledger-actions',
     path: 'src/components/campaign/gm/GmCampaignInterventionActions.tsx',
     tokens: [
-      // Time previews now flow through the unified correction-type <select>
-      // ("time" / "time-conflict" options) + the single "Generate correction"
-      // control, not standalone per-type buttons.
+      // Time previews flow through the correction-type <select> and the GM's
+      // own day count.
       'gm-ledger-correction-type',
-      'onTimePreview(false)',
-      'onTimePreview(true)',
+      'gm-ledger-days',
     ],
   },
   {
@@ -289,11 +286,11 @@ const defaultSourceAnchors = [
     tokens: [
       'previews and approves a time cascade with player-safe output',
       'previews and applies roster recovery external effects on time approval',
-      'gm-ledger-correction-type',
+      'previewCorrection',
       'gm-ledger-preview-time-effect',
       'gm-ledger-preview-external-effects',
       'Mira Holt recovery advanced 2 days',
-      'Hidden time cascade',
+      'Table ruling',
       'timeCascadeEvents',
     ],
   },
@@ -302,7 +299,6 @@ const defaultSourceAnchors = [
     path: 'e2e/gm-campaign-ledger-control-plane.spec.ts',
     tokens: [
       'previews and approves an accumulated time cascade',
-      'blocks unprojected external time effects until manual takeover',
       'gm-ledger-correction-type',
       'generateCorrection',
       'timeCascadeEventCount',

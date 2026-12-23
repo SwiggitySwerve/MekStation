@@ -1,5 +1,6 @@
 import type { GameEngine } from '@/engine/GameEngine';
 
+import { getModifierConditions } from '@/constants/scenario/modifiers';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
@@ -48,6 +49,9 @@ function createEngineForQuickGame(
     mapRadius,
     turnLimit: game.scenario?.turnLimit,
     grid,
+    environmentalConditions: getModifierConditions(
+      game.scenario?.modifiers ?? [],
+    ),
   });
 }
 

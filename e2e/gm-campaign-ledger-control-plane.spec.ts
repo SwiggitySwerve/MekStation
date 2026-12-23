@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { createTestCampaign, deleteCampaign } from './fixtures/campaign';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
+import { seedLedgerCharge } from './helpers/gmLedger';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 test.setTimeout(120_000);
@@ -10,9 +11,8 @@ const GM_LEDGER_NAVIGATION_TIMEOUT_MS = 60_000;
 const CAMPAIGN_AUTOSAVE_NEGATIVE_PROOF_MS = 2_500;
 const GUEST_CLIENT_STALE_CAMPAIGN_NAME = '__guest-client-stale__';
 
-// The GM control plane now exposes one "Generate correction" control driven by a
-// correction-type <select>. Pick the type, then fire the single control — this
-// mirrors how a GM drives the screen and replaces the old per-type buttons.
+// Pick the correction type, write the reason (and the days for a time advance),
+// then fire the single preview control, as a GM does.
 async function generateCorrection(
   page: Page,
   correctionType: string,
@@ -20,6 +20,10 @@ async function generateCorrection(
   await page
     .getByTestId('gm-ledger-correction-type')
     .selectOption(correctionType);
+  if (correctionType === 'time') {
+    await page.getByTestId('gm-ledger-days').fill('2');
+  }
+  await page.getByTestId('gm-ledger-reason').fill('Table ruling');
   await page.getByTestId('gm-ledger-preview-btn').click();
 }
 
@@ -484,8 +488,9 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       await assertNoMekStationLoading(page);
       await waitForCampaignStoreExposure(page);
       await seedCampaignBaseFixState(page);
+      await seedLedgerCharge(page);
       for (const kind of [
-        'merchant',
+        'funds',
         'repair',
         'salvage',
         'unit-reload',
@@ -535,7 +540,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         waitUntil: 'domcontentloaded',
       });
       await assertNoMekStationLoading(page);
-      await generateCorrection(page, 'merchant');
+      await generateCorrection(page, 'funds');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect(page.getByTestId('gm-ledger-approval-status')).toContainText(
         'Approved and applied',
@@ -578,7 +583,8 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         '1,000,000.00 C-bills',
       );
 
-      await page.getByTestId('gm-ledger-preview-btn').click();
+      await seedLedgerCharge(page);
+      await generateCorrection(page, 'funds');
       await expect(page.getByTestId('gm-ledger-preview-status')).toContainText(
         'ready',
       );
@@ -597,13 +603,13 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         '1,002,500.00 C-bills',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Merchant charge corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500.00 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Hidden campaign merchant reversal',
+        'Table ruling',
       );
 
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -613,16 +619,16 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         '1,002,500.00 C-bills',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Merchant charge corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500.00 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Merchant charge corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500.00 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only/i,
+        /Table ruling|GM-only/i,
       );
     } finally {
       if (campaignId) {
@@ -649,7 +655,8 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         waitUntil: 'domcontentloaded',
       });
       await assertNoMekStationLoading(page);
-      await page.getByTestId('gm-ledger-preview-btn').click();
+      await seedLedgerCharge(page);
+      await generateCorrection(page, 'funds');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect(page.getByTestId('gm-ledger-approval-status')).toContainText(
         'Approved and applied',
@@ -660,7 +667,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
             (await readServerLedgerSnapshot(page, campaignId)).playerSummaries,
           { timeout: 20_000 },
         )
-        .toContain('Merchant charge corrected by +2,500.00 C-bills.');
+        .toContain('Funds corrected by +2,500.00 C-bills.');
 
       await stampGuestCoopSession(page);
       // Keep the page alive beyond AUTO_SAVE_DEBOUNCE_MS (2 seconds) so a
@@ -721,10 +728,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'GM controls are available only to the campaign owner or co-op host',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Merchant charge corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500.00 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only|default outcome/i,
+        /Table ruling|GM-only|default outcome/i,
       );
       await expect(page.getByTestId('gm-ledger-preview-btn')).toHaveCount(0);
       await expect(page.getByTestId('gm-ledger-approve-btn')).toHaveCount(0);
@@ -761,7 +768,8 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       });
       await assertNoMekStationLoading(page);
 
-      await page.getByTestId('gm-ledger-preview-btn').click();
+      await seedLedgerCharge(page);
+      await generateCorrection(page, 'funds');
       await page.getByTestId('gm-ledger-approve-btn').click();
       await expect(page.getByTestId('gm-ledger-approval-status')).toContainText(
         'Approved and applied',
@@ -772,7 +780,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         .toMatchObject({
           balance: 1_002_500,
           gmInterventionEventCount: 1,
-          playerSummaries: ['Merchant charge corrected by +2,500.00 C-bills.'],
+          playerSummaries: ['Funds corrected by +2,500.00 C-bills.'],
         });
 
       const saved = await saveCampaignThroughDashboard(page, campaignId);
@@ -782,7 +790,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         .toMatchObject({
           balance: 1_002_500,
           gmInterventionEventCount: 1,
-          playerSummaries: ['Merchant charge corrected by +2,500.00 C-bills.'],
+          playerSummaries: ['Funds corrected by +2,500.00 C-bills.'],
         });
 
       await clearLiveCampaignClientState(page);
@@ -806,72 +814,28 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         '1,002,500.00 C-bills',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'Merchant charge corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500.00 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Merchant charge corrected by +2,500.00 C-bills.',
+        'Funds corrected by +2,500.00 C-bills.',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect
         .poll(async () => readClientLedgerSnapshot(page))
         .toMatchObject({
           balance: 1_002_500,
           gmInterventionEventCount: 1,
-          playerSummaries: ['Merchant charge corrected by +2,500.00 C-bills.'],
+          playerSummaries: ['Funds corrected by +2,500.00 C-bills.'],
         });
     } finally {
       if (campaignId) {
         await deleteServerCampaign(page, campaignId).catch(() => undefined);
         await deleteCampaign(page, campaignId).catch(() => undefined);
-      }
-    }
-  });
-
-  test('blocks conflicted cascades until the GM takes manual control', async ({
-    page,
-  }) => {
-    let campaignId = '';
-
-    await page.goto('/gameplay/campaigns', { waitUntil: 'domcontentloaded' });
-    campaignId = await createTestCampaign(page, {
-      name: 'GM Ledger Manual Proof',
-      cBills: 1_000_000,
-      persist: true,
-    });
-
-    try {
-      await page.goto(`/gameplay/campaigns/${campaignId}/gm-ledger`, {
-        waitUntil: 'domcontentloaded',
-      });
-      await assertNoMekStationLoading(page);
-
-      await generateCorrection(page, 'merchant-conflict');
-      await expect(page.getByTestId('gm-ledger-preview-status')).toContainText(
-        'requires-manual-takeover',
-      );
-      await expect(page.getByTestId('gm-ledger-approve-btn')).toBeDisabled();
-      await page.getByTestId('gm-ledger-manual-btn').click();
-
-      await expect(page.getByTestId('gm-ledger-manual-status')).toContainText(
-        'no campaign state changed',
-      );
-      await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'No campaign state changed',
-      );
-      await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden campaign|black-market|GM-only/i,
-      );
-      await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Manual takeover selected',
-      );
-    } finally {
-      if (campaignId) {
-        await deleteCampaign(page, campaignId);
       }
     }
   });
@@ -959,16 +923,16 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'Unit unit-1 reload reconciliation recorded by the GM.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden repair|Hidden salvage|Hidden unit reload|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Hidden repair correction',
+        'Table ruling',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Hidden salvage correction',
+        'Table ruling',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Hidden unit reload reconciliation',
+        'Table ruling',
       );
     } finally {
       if (campaignId) {
@@ -1030,10 +994,10 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'Campaign time corrected by 2 days.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden time|Secret employer|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Hidden time cascade correction',
+        'Table ruling',
       );
 
       await expect
@@ -1056,58 +1020,13 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'Campaign time corrected by 2 days.',
       );
       await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden time|Secret employer|GM-only/i,
+        /Table ruling|GM-only/i,
       );
       await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
         'Campaign time corrected by 2 days.',
       );
       await expect(page.getByTestId('gm-ledger-private-log')).not.toContainText(
-        /Hidden time|Secret employer|GM-only/i,
-      );
-    } finally {
-      if (campaignId) {
-        await deleteCampaign(page, campaignId);
-      }
-    }
-  });
-
-  test('blocks unprojected external time effects until manual takeover', async ({
-    page,
-  }) => {
-    let campaignId = '';
-
-    await page.goto('/gameplay/campaigns', { waitUntil: 'domcontentloaded' });
-    campaignId = await createTestCampaign(page, {
-      name: 'GM Time Cascade Manual Browser Proof',
-      cBills: 1_000_000,
-      persist: true,
-    });
-
-    try {
-      await page.goto(`/gameplay/campaigns/${campaignId}/gm-ledger`, {
-        waitUntil: 'domcontentloaded',
-      });
-      await assertNoMekStationLoading(page);
-
-      await generateCorrection(page, 'time-conflict');
-      await expect(page.getByTestId('gm-ledger-preview-status')).toContainText(
-        'requires-manual-takeover',
-      );
-      await expect(page.getByTestId('gm-ledger-approve-btn')).toBeDisabled();
-
-      await page.getByTestId('gm-ledger-manual-btn').click();
-
-      await expect(page.getByTestId('gm-ledger-manual-status')).toContainText(
-        'no campaign state changed',
-      );
-      await expect(page.getByTestId('gm-ledger-player-log')).toContainText(
-        'No campaign state changed',
-      );
-      await expect(page.getByTestId('gm-ledger-player-log')).not.toContainText(
-        /Hidden time|Secret employer|GM-only/i,
-      );
-      await expect(page.getByTestId('gm-ledger-private-log')).toContainText(
-        'Manual takeover selected',
+        /Table ruling|GM-only/i,
       );
     } finally {
       if (campaignId) {

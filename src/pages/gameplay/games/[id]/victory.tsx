@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { IGameSession } from '@/types/gameplay';
 
+import { SaveReplayButton } from '@/components/audit/replay/SaveReplayButton';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
@@ -40,7 +41,7 @@ import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   derivePostBattleReport,
-  victoryReasonLabel,
+  battleEndLabel,
 } from '@/utils/gameplay/postBattleReport';
 
 // =============================================================================
@@ -94,11 +95,11 @@ export function VictoryScreen({
     color: outcomeColorClass,
   } = battleResultBanner(report.winner, playerSide);
 
-  // victoryReasonLabel takes 'winner'|'loser' perspective. The loser
+  // battleEndLabel takes 'winner'|'loser' perspective. The loser
   // gets the personalized "You conceded" copy.
   const perspective: 'winner' | 'loser' =
     outcome === 'defeat' ? 'loser' : 'winner';
-  const reasonText = victoryReasonLabel(report.reason, perspective);
+  const reasonText = battleEndLabel(report, perspective);
 
   return (
     <div
@@ -225,6 +226,7 @@ export function VictoryScreen({
               Back to Encounter Hub
             </Link>
           )}
+          <SaveReplayButton gameId={session.id} events={session.events} />
           <PostBattleResultLinks
             matchId={session.id}
             showQuickGameResults={showQuickGameResults}

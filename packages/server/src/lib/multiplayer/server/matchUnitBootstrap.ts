@@ -50,6 +50,7 @@ import {
 import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
 import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
+import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -307,6 +308,9 @@ export async function buildMatchHostBootstrapFromMeta(
     gameUnits: adapted.map((entry) => entry.gameUnit),
     linkage: buildHostBootstrapLinkage(meta),
     optionalRules,
+    ...(meta.config.crippleThreshold !== undefined && {
+      victoryConditions: [crippleVictoryToken(meta.config.crippleThreshold)],
+    }),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }
       : {}),

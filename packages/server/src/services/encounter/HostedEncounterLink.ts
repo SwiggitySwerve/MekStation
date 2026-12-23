@@ -114,11 +114,15 @@ export function hostedEncounterLinkDigest(
 /** The stored match must have been created from this encounter's settings. */
 export function hostedEncounterConfigError(
   encounter: IEncounter,
-  match: Pick<IMatchConfig, 'mapRadius' | 'turnLimit' | 'optionalRules'>,
+  match: Pick<
+    IMatchConfig,
+    'mapRadius' | 'turnLimit' | 'optionalRules' | 'crippleThreshold'
+  >,
 ): string | null {
   const local = coopMissionMatchConfig(encounter);
   return local.mapRadius === match.mapRadius &&
     local.turnLimit === match.turnLimit &&
+    local.crippleThreshold === match.crippleThreshold &&
     toCanonicalJson(local.optionalRules) ===
       toCanonicalJson(match.optionalRules ?? [])
     ? null
@@ -143,7 +147,7 @@ export function linkHostedEncounter(
     readonly active: boolean;
     readonly config: Pick<
       IMatchConfig,
-      'mapRadius' | 'turnLimit' | 'optionalRules'
+      'mapRadius' | 'turnLimit' | 'optionalRules' | 'crippleThreshold'
     >;
   },
 ): HostedEncounterLinkResult {

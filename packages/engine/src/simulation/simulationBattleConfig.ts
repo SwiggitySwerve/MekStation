@@ -3,6 +3,7 @@ import type { IGameConfig } from '@/types/gameplay';
 
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { prepareUnlinkedBattle } from '@/utils/gameplay/battleOpening';
+import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { ISimulationConfig } from './core/types';
 
@@ -20,6 +21,9 @@ export function simulationBattleConfig(
       turnLimit: config.turnLimit === -1 ? 0 : config.turnLimit,
       victoryConditions: [
         objective === ScenarioObjectiveType.Destroy ? 'destruction' : objective,
+        ...(config.crippleThreshold !== undefined
+          ? [crippleVictoryToken(config.crippleThreshold)]
+          : []),
       ],
       optionalRules: config.optionalRules ?? [],
       seed: config.seed,

@@ -3,6 +3,17 @@ import React from 'react';
 import type { IGeneratedScenario } from '@/types/scenario';
 
 import { Card, Button } from '@/components/ui';
+import { TerrainPreset } from '@/types/encounter';
+
+import { generatedEncounterMap } from './generatedEncounterMap';
+
+const TERRAIN_LABELS: Readonly<Record<TerrainPreset, string>> = {
+  [TerrainPreset.Clear]: 'Open Ground',
+  [TerrainPreset.LightWoods]: 'Light Woods',
+  [TerrainPreset.HeavyWoods]: 'Heavy Woods',
+  [TerrainPreset.Urban]: 'Urban',
+  [TerrainPreset.Rough]: 'Rough',
+};
 
 interface ScenarioPreviewProps {
   scenario: IGeneratedScenario;
@@ -15,7 +26,8 @@ export function ScenarioPreview({
   onAccept,
   onRegenerate,
 }: ScenarioPreviewProps): React.ReactElement {
-  const { template, mapPreset, opFor, modifiers, turnLimit } = scenario;
+  const { mapPreset, opFor } = scenario;
+  const map = generatedEncounterMap(mapPreset);
 
   return (
     <Card data-testid="scenario-preview">
@@ -23,82 +35,16 @@ export function ScenarioPreview({
         Generated Scenario Preview
       </h3>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div>
-          <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
-            Scenario
-          </h4>
-          <div className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3">
-            <div className="text-text-theme-primary font-medium">
-              {template.name}
-            </div>
-            <div className="text-text-theme-muted mt-1 text-sm">
-              {template.description}
-            </div>
-            {turnLimit > 0 && (
-              <div className="text-accent mt-2 text-sm">
-                Turn Limit: {turnLimit}
-              </div>
-            )}
-          </div>
-
-          <h4 className="text-text-theme-secondary mt-4 mb-2 text-sm font-medium">
-            Victory Conditions
-          </h4>
-          <ul className="space-y-1">
-            {template.victoryConditions.map((vc, i) => (
-              <li
-                key={i}
-                className="text-text-theme-primary flex items-start gap-2 text-sm"
-              >
-                <span className="text-accent">•</span>
-                {vc.name}
-                {vc.primary && (
-                  <span className="text-accent text-xs">(Primary)</span>
-                )}
-              </li>
-            ))}
-          </ul>
+      <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
+        Map
+      </h4>
+      <div className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3">
+        <div className="text-text-theme-primary font-medium">
+          {TERRAIN_LABELS[map.terrain]}, {map.radius * 2 + 1}x
+          {map.radius * 2 + 1} hexes
         </div>
-
-        <div>
-          <h4 className="text-text-theme-secondary mb-2 text-sm font-medium">
-            Map
-          </h4>
-          <div className="bg-surface-raised border-border-theme-subtle rounded-lg border p-3">
-            <div className="text-text-theme-primary font-medium">
-              {mapPreset.name}
-            </div>
-            <div className="text-text-theme-muted mt-1 text-sm">
-              Biome: {mapPreset.biome} | Radius: {mapPreset.radius} hexes
-            </div>
-          </div>
-
-          {modifiers.length > 0 && (
-            <>
-              <h4 className="text-text-theme-secondary mt-4 mb-2 text-sm font-medium">
-                Battle Modifiers
-              </h4>
-              <ul className="space-y-1">
-                {modifiers.map((mod) => (
-                  <li key={mod.id} className="flex items-start gap-2 text-sm">
-                    <span
-                      className={
-                        mod.effect === 'positive'
-                          ? 'text-green-400'
-                          : mod.effect === 'negative'
-                            ? 'text-red-400'
-                            : 'text-yellow-400'
-                      }
-                    >
-                      •
-                    </span>
-                    <span className="text-text-theme-primary">{mod.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+        <div className="text-text-theme-muted mt-1 text-sm">
+          Your victory conditions stay as you set them.
         </div>
       </div>
 

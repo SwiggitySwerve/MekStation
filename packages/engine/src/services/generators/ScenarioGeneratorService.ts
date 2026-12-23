@@ -14,6 +14,7 @@ import {
   BATTLE_MODIFIERS,
   getModifiersForBiome,
   getModifiersForScenarioType,
+  isModifierApplied,
 } from '../../constants/scenario/modifiers';
 import {
   getScenarioTemplateById,
@@ -351,7 +352,11 @@ export class ScenarioGeneratorService {
       }
     }
 
-    return selected;
+    // Drop what a battle would not apply only after drawing, so a seed
+    // keeps the same random sequence.
+    return selected.filter((modifier) =>
+      isModifierApplied(modifier, template.turnLimit),
+    );
   }
 
   /**

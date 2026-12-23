@@ -7,6 +7,7 @@
 
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { getAppliedModifiers } from '@/constants/scenario/modifiers';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -93,9 +94,27 @@ function ForceDisplay({
 // Modifier Display
 // =============================================================================
 
+/**
+ * What ends a Quick Game. The template's own objective is not used: no Quick
+ * Game battle has a base, convoy or map edge to judge.
+ */
+function quickGameVictoryConditions(turnLimit: number): readonly string[] {
+  return [
+    'Destroy every enemy unit or force it off the map.',
+    ...(turnLimit > 0
+      ? [
+          `After turn ${turnLimit} the battle is a draw if both sides still stand.`,
+        ]
+      : []),
+  ];
+}
+
 function ModifierDisplay(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
-  const modifiers = game?.scenario?.modifiers ?? [];
+  const modifiers = getAppliedModifiers(
+    game?.scenario?.modifiers ?? [],
+    game?.scenario?.turnLimit ?? 0,
+  );
 
   if (modifiers.length === 0) {
     return (
@@ -257,9 +276,6 @@ export function QuickGameReview(): React.ReactElement {
               <h3 className="text-text-theme-primary text-lg font-semibold">
                 {scenario.template.name}
               </h3>
-              <p className="text-text-theme-muted mt-1 text-sm">
-                {scenario.template.description}
-              </p>
             </div>
             <div className="text-right">
               <p className="text-text-theme-muted text-xs">Turn Limit</p>
@@ -283,9 +299,7 @@ export function QuickGameReview(): React.ReactElement {
             </div>
             <div>
               <p className="text-text-theme-muted">Objective</p>
-              <p className="text-text-theme-primary capitalize">
-                {scenario.template.objectiveType.replace('_', ' ')}
-              </p>
+              <p className="text-text-theme-primary">Destroy All Enemies</p>
             </div>
             <div>
               <p className="text-text-theme-muted">Enemy Faction</p>
@@ -323,8 +337,8 @@ export function QuickGameReview(): React.ReactElement {
         </div>
         <div className="p-4">
           <ul className="space-y-2">
-            {scenario.template.victoryConditions.map((condition, index) => (
-              <li key={index} className="flex items-start gap-2 text-sm">
+            {quickGameVictoryConditions(scenario.turnLimit).map((condition) => (
+              <li key={condition} className="flex items-start gap-2 text-sm">
                 <SvgIcon
                   size="inline"
                   className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400"
@@ -339,9 +353,7 @@ export function QuickGameReview(): React.ReactElement {
                     d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </SvgIcon>
-                <span className="text-text-theme-secondary">
-                  {condition.description}
-                </span>
+                <span className="text-text-theme-secondary">{condition}</span>
               </li>
             ))}
           </ul>

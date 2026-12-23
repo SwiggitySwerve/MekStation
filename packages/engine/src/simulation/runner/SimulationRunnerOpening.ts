@@ -13,6 +13,7 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -59,6 +60,7 @@ export function createRunnerOpening({
   const state = {
     ...initialState,
     rangedRules: opening.config.houseRules!.values,
+    ...seedCrippleVictory(opening.config.victoryConditions, initialState.units),
   };
   return { opening, state };
 }

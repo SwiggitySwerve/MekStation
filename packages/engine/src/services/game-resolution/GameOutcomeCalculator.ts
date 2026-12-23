@@ -143,6 +143,7 @@ function generateVictoryDescription(
   reason: VictoryReason,
   playerSurviving: number,
   opponentSurviving: number,
+  crippleThreshold: number | undefined,
 ): string {
   switch (reason) {
     case 'elimination':
@@ -165,6 +166,14 @@ function generateVictoryDescription(
       }
 
     case 'objective':
+      if (crippleThreshold !== undefined) {
+        const share = `At least ${crippleThreshold}% of`;
+        const fate = 'force is crippled, destroyed or gone.';
+        if (winner === 'draw') return `Draw. ${share} each ${fate}`;
+        return winner === 'player'
+          ? `Victory! ${share} the enemy ${fate}`
+          : `Defeat. ${share} your ${fate}`;
+      }
       if (winner === 'player') {
         return 'Victory! Objective completed.';
       } else {
@@ -205,8 +214,7 @@ function objectiveOutcomeDecision(
   }
 
   return {
-    winner:
-      objectiveOutcome.winningSide === GameSide.Player ? 'player' : 'opponent',
+    winner: `${objectiveOutcome.winningSide}`,
     reason: 'objective',
   };
 }
@@ -319,6 +327,9 @@ export function calculateGameOutcome(
     reason,
     playerSurviving,
     opponentSurviving,
+    evaluateObjectiveOutcome(state)?.objectiveType === 'cripple'
+      ? state.crippleVictory?.threshold
+      : undefined,
   );
 
   return {
@@ -429,9 +440,7 @@ export function determineWinner(
   // survive on both sides.
   const objectiveOutcome = evaluateObjectiveOutcome(state, config.turnLimit);
   if (objectiveOutcome !== null) {
-    return objectiveOutcome.winningSide === GameSide.Player
-      ? 'player'
-      : 'opponent';
+    return `${objectiveOutcome.winningSide}`;
   }
 
   const playerSurviving = countSurvivingUnits(state, GameSide.Player);

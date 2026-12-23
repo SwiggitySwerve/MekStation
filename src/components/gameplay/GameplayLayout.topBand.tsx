@@ -3,6 +3,8 @@ import React from 'react';
 import type { GameSide, IGameSession } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
+import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+
 import { MoraleIndicator } from './MoraleIndicator';
 import { ShellSlot } from './TacticalCommandShell';
 import {
@@ -78,6 +80,7 @@ export function GameplayTopBand({
             ? turnInstruction(session.currentState, playerSide)
             : undefined
         }
+        goal={battleGoal(session.currentState, session.config.turnLimit)}
         passControl={passControl}
         isHiddenFromViewer={isHiddenFromViewer}
         selectedUnitId={selectedUnitId}
