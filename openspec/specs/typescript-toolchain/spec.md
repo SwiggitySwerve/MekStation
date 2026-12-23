@@ -18,7 +18,9 @@ Every type-check gate SHALL run a TypeScript compiler whose major version is 7:
 
 A root gate SHALL invoke the TypeScript 7 entry point by explicit path, or through the root `typecheck` script. It SHALL NOT invoke a bare `tsc`, `npx tsc`, or `node_modules/typescript/bin/tsc`, because in the root package those resolve to the TypeScript 6 compatibility package.
 
-The root `typecheck` script SHALL run `tsrs`, pinned to one exact version, in its default mode. It SHALL NOT use `--fast`, which does not promise the same errors as Microsoft's compiler for every program. Microsoft's TypeScript 7 SHALL stay installed as `typescript7`, at the TypeScript version `tsrs` reports, and an advisory CI check SHALL compare the two compilers' diagnostics.
+The root `typecheck` script SHALL run `tsrs`, pinned to one exact version, in its default mode. It SHALL NOT use `--fast`, which does not promise the same errors as Microsoft's compiler for every program. Microsoft's TypeScript 7 SHALL stay installed as `typescript7`, at the TypeScript version `tsrs` reports, and a blocking CI check SHALL compare the two compilers' diagnostics.
+
+The comparison SHALL run on pushes to main, on the nightly schedule, and on pull requests that change the root `package.json`, `package-lock.json` or any `tsconfig*.json`. Other pull requests SHALL NOT run it. It SHALL fail its job when both compilers run properly on a project and their diagnostics differ, when the installed `tsrs` is not the pinned version, or when a compiler is missing or cannot start. A run that times out, crashes or prints unusable output SHALL be retried once; if it still fails, the check SHALL emit a warning annotation naming the project and SHALL NOT fail for that project.
 
 A repository test SHALL fail when any of these gates resolves a compiler whose major version is not 7.
 
@@ -38,8 +40,35 @@ A repository test SHALL fail when any of these gates resolves a compiler whose m
 #### Scenario: The two TypeScript 7 compilers disagree
 
 - **GIVEN** `tsrs` and Microsoft's compiler report different diagnostics for the same project
-- **WHEN** the advisory comparison runs on main or in the nightly build
-- **THEN** its summary SHALL report `MISMATCH` and list each differing diagnostic.
+- **WHEN** the comparison runs
+- **THEN** its summary SHALL report `MISMATCH` and list each differing diagnostic
+- **AND** the job SHALL fail, even when another project could not be compared.
+
+#### Scenario: A compiler run fails once
+
+- **GIVEN** a compiler times out, crashes or prints unusable output on its first run
+- **WHEN** the retry produces comparable output
+- **THEN** the check SHALL compare the retry and report no warning.
+
+#### Scenario: A compiler run keeps failing
+
+- **GIVEN** a compiler times out, crashes or prints unusable output on both runs
+- **AND** no project has a mismatch
+- **WHEN** the comparison finishes
+- **THEN** it SHALL emit a `::warning::` annotation naming the project
+- **AND** the job SHALL NOT fail.
+
+#### Scenario: The installed compiler is not the pinned one
+
+- **GIVEN** the installed `tsrs` differs from the version `package.json` pins, or a compiler is missing
+- **WHEN** the comparison starts
+- **THEN** the job SHALL fail without comparing.
+
+#### Scenario: A pull request that cannot change the compilers
+
+- **GIVEN** a pull request that changes none of the root `package.json`, `package-lock.json` or a `tsconfig*.json`
+- **WHEN** PR Checks runs
+- **THEN** the comparison SHALL NOT run.
 
 ### Requirement: Compiler API consumers are isolated on the TypeScript 6 compatibility package
 

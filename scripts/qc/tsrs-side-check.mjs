@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Advisory comparison: tsrs, the required typecheck gate, against Microsoft's TS7.
+// Compares tsrs, the required typecheck gate, with Microsoft's TS7. Exits 1 on
+// a diagnostic mismatch or a setup error. A run that times out, crashes or
+// prints unusable output is retried once, then reported as a warning.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +14,9 @@ export const PROJECTS = [
 ];
 const BLOCK_LIMIT = 64 * 1024;
 const SUMMARY_LIMIT = 900 * 1024;
-const RUN_TIMEOUT_MS = 3 * 60 * 1000;
+// Two projects, two compilers and one retry each: eight runs, at most eight
+// minutes, inside the workflow step's ten.
+const RUN_TIMEOUT_MS = 60 * 1000;
 
 export function classifyExit(status) {
   if (status === 0) return 'clean';
@@ -56,41 +60,43 @@ export function normalizeDiagnostics(output, cwd) {
   };
 }
 
-export function compareRuns(baseline, candidate, cwd) {
-  const normalize = (run) => ({
+function normalizeRun(run, cwd) {
+  return {
     exit: classifyExit(run.status),
     stdout: normalizeDiagnostics(run.stdout ?? '', cwd),
     stderr: normalizeDiagnostics(run.stderr ?? '', cwd),
-  });
-  const ts7 = normalize(baseline);
-  const tsrs = normalize(candidate);
-  const problems = [];
+  };
+}
+
+// Why a run cannot be compared (timeout, crash, unusable output), or null.
+function runProblem(name, run, cwd) {
+  if (run.error?.code === 'ETIMEDOUT')
+    return `${name}: TIMEOUT after ${RUN_TIMEOUT_MS / 1000}s`;
+  const { exit, stdout, stderr } = normalizeRun(run, cwd);
+  const count = stdout.diagnostics.length + stderr.diagnostics.length;
+  if (
+    run.error ||
+    run.signal ||
+    exit === 'error' ||
+    (exit === 'diagnostics' && count === 0) ||
+    (exit === 'clean' && count > 0) ||
+    stdout.unparsed.length ||
+    stderr.unparsed.length
+  )
+    return `${name}: status=${run.status}, signal=${run.signal ?? 'none'}, error=${run.error?.message ?? 'none'}; unexpected exit/output`;
+  return null;
+}
+
+export function compareRuns(baseline, candidate, cwd) {
+  const ts7 = normalizeRun(baseline, cwd);
+  const tsrs = normalizeRun(candidate, cwd);
   const timedOut = [baseline, candidate].some(
     (run) => run.error?.code === 'ETIMEDOUT',
   );
-  for (const [name, run, normalized] of [
-    ['TS7', baseline, ts7],
-    ['tsrs', candidate, tsrs],
-  ]) {
-    const count =
-      normalized.stdout.diagnostics.length +
-      normalized.stderr.diagnostics.length;
-    if (run.error?.code === 'ETIMEDOUT') {
-      problems.push(`${name}: TIMEOUT after ${RUN_TIMEOUT_MS / 1000}s`);
-    } else if (
-      run.error ||
-      run.signal ||
-      normalized.exit === 'error' ||
-      (normalized.exit === 'diagnostics' && count === 0) ||
-      (normalized.exit === 'clean' && count > 0) ||
-      normalized.stdout.unparsed.length ||
-      normalized.stderr.unparsed.length
-    ) {
-      problems.push(
-        `${name}: status=${run.status}, signal=${run.signal ?? 'none'}, error=${run.error?.message ?? 'none'}; unexpected exit/output`,
-      );
-    }
-  }
+  const problems = [
+    runProblem('TS7', baseline, cwd),
+    runProblem('tsrs', candidate, cwd),
+  ].filter(Boolean);
   const diff = [];
   if (ts7.exit !== tsrs.exit)
     diff.push(`Exit classification: TS7=${ts7.exit}, tsrs=${tsrs.exit}`);
@@ -139,14 +145,50 @@ export function fenced(text, limit = BLOCK_LIMIT) {
   return `${fence}text\n${body}\n${fence}\n`;
 }
 
+const COMPILERS = [
+  ['TS7', 'node_modules/typescript7/bin/tsc'],
+  ['tsrs', 'node_modules/tsrs/bin/tsrs'],
+];
+
+// One cold compiler process. The root build info is removed around it.
+function runCompiler(cwd, launcher, args, buildInfo) {
+  if (buildInfo) fs.rmSync(buildInfo, { force: true });
+  try {
+    return spawnSync(process.execPath, [launcher, ...args], {
+      cwd,
+      encoding: 'utf8',
+      timeout: RUN_TIMEOUT_MS,
+      maxBuffer: 32 * 1024 * 1024,
+      env: { ...process.env, NO_COLOR: '1' },
+    });
+  } finally {
+    if (buildInfo) fs.rmSync(buildInfo, { force: true });
+  }
+}
+
+// Throws when a compiler is not installed or cannot start (for example its
+// native package is missing). A timed-out or killed probe is left to the runs.
+function assertCompilersStart(cwd) {
+  for (const [name, launcher] of COMPILERS) {
+    if (!fs.existsSync(path.join(cwd, launcher)))
+      throw new Error(`${name} is not installed: ${launcher} is missing`);
+    const probe = runCompiler(cwd, launcher, ['--version']);
+    if (
+      probe.status !== null &&
+      (probe.status !== 0 || !probe.stdout.includes('Version '))
+    )
+      throw new Error(`${name} cannot start:\n${probe.stdout}${probe.stderr}`);
+  }
+}
+
 export function runSideCheck({
   cwd = process.cwd(),
   summary = process.env.GITHUB_STEP_SUMMARY,
 }) {
   const report = [
-    '## tsrs Side-Check (advisory)',
+    '## tsrs Side-Check',
     '',
-    "Extra, non-required check: the tsrs typecheck gate against Microsoft's compiler (TS7). Times are cold wall seconds, not a benchmark.",
+    "The tsrs typecheck gate against Microsoft's compiler (TS7). Times are cold wall seconds, not a benchmark.",
     '',
   ];
   const fullReport = [...report];
@@ -170,43 +212,40 @@ export function runSideCheck({
       );
     const microsoft = readJson('node_modules/typescript7/package.json').version;
     add(`tsrs: ${installed}; Microsoft TypeScript: ${microsoft}.`, '');
+    assertCompilersStart(cwd);
     for (const [project, args] of PROJECTS) {
       const runs = [];
-      for (const [name, launcher] of [
-        ['TS7', 'node_modules/typescript7/bin/tsc'],
-        ['tsrs', 'node_modules/tsrs/bin/tsrs'],
-      ]) {
-        const buildInfo = path.join(cwd, 'tsconfig.tsbuildinfo');
-        if (project === 'root') fs.rmSync(buildInfo, { force: true });
-        const start = performance.now();
+      const buildInfo =
+        project === 'root' ? path.join(cwd, 'tsconfig.tsbuildinfo') : undefined;
+      for (const [name, launcher] of COMPILERS) {
         let result;
-        try {
-          result = spawnSync(
-            process.execPath,
-            [launcher, ...args, '--pretty', 'false'],
-            {
-              cwd,
-              encoding: 'utf8',
-              timeout: RUN_TIMEOUT_MS,
-              maxBuffer: 32 * 1024 * 1024,
-              env: { ...process.env, NO_COLOR: '1' },
-            },
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const start = performance.now();
+          result = runCompiler(
+            cwd,
+            launcher,
+            [...args, '--pretty', 'false'],
+            buildInfo,
           );
-        } finally {
-          if (project === 'root') fs.rmSync(buildInfo, { force: true });
+          const seconds = ((performance.now() - start) / 1000).toFixed(3);
+          add(
+            `- ${project} / ${name}: ${seconds}s; exit ${result.status}; ${result.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : classifyExit(result.status)}.`,
+          );
+          const problem = runProblem(name, result, cwd);
+          if (!problem || attempt === 2) break;
+          add(`- ${project} / ${name}: retrying once after: ${problem}`);
         }
-        const seconds = ((performance.now() - start) / 1000).toFixed(3);
         runs.push(result);
-        add(
-          `- ${project} / ${name}: ${seconds}s; exit ${result.status}; ${result.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : classifyExit(result.status)}.`,
-        );
       }
       const comparison = compareRuns(...runs, cwd);
-      failed ||= comparison.parity !== 'MATCH';
+      failed ||= comparison.parity === 'MISMATCH';
       add('', `${project} parity: **${comparison.parity}**`, '');
       if (comparison.diff.length) addBlock(comparison.diff.join('\n'));
       // Preserve unexpected output (including compiler crashes) for diagnosis.
       if (comparison.parity === 'ERROR' || comparison.parity === 'TIMEOUT') {
+        // A workflow command: GitHub shows it on the pull request's checks.
+        const warning = `::warning title=TypeScript compilers not compared::${project} project: ${comparison.parity} after one retry`;
+        add(warning);
         for (const [index, run] of runs.entries()) {
           addBlock(
             `${index === 0 ? 'TS7' : 'tsrs'} stdout:\n${run.stdout ?? ''}\nstderr:\n${run.stderr ?? ''}`,
@@ -222,7 +261,6 @@ export function runSideCheck({
   const markdown = report.join('\n') + '\n';
   if (summary) fs.appendFileSync(summary, clip(markdown, SUMMARY_LIMIT));
   process.stdout.write(fullReport.join('\n') + '\n');
-  // Job-level continue-on-error makes disagreements visible without gating the PR.
   return failed ? 1 : 0;
 }
 

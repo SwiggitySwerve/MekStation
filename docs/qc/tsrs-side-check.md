@@ -3,7 +3,7 @@
 `npm run typecheck` runs [`tsrs`](https://github.com/oxc-project/tsrs), a Rust
 build of the TypeScript 7 compiler, for the root and scripts projects. The
 pre-commit hook and the pull-request `Type Check` step run the same script.
-Microsoft's compiler stays installed as `typescript7`, and an advisory CI step
+Microsoft's compiler stays installed as `typescript7`, and a CI step
 compares the two.
 
 ## Why tsrs
@@ -32,16 +32,27 @@ use it.
 
 ## The side-check
 
-`scripts/qc/tsrs-side-check.mjs` is one advisory step at the end of the Ubuntu
-`Simulation Checks and Linux Pack` job in `pr-checks.yml`. It runs on main and
-nightly, not on pull requests. It uses `continue-on-error: true`, so it never
-fails that job or `Lint and Test`, and it must stay outside branch protection.
+`scripts/qc/tsrs-side-check.mjs` is one step at the end of the Ubuntu
+`Simulation Checks and Linux Pack` job in `pr-checks.yml`. It runs on main
+pushes, on the nightly schedule, and on pull requests that change
+`package.json`, `package-lock.json` or a `tsconfig*.json` (the `compilers` gate
+in `scripts/ci/ci-changes.mjs`). Draft pull requests run it once they are marked
+ready. A failure fails that job, and so `Lint and Test`.
 
 It runs both typecheck projects cold with both compilers and compares every
 diagnostic: location, code, full message and count. Order, colors and path
 separators are ignored. The step summary shows `MATCH`, `MISMATCH`, `TIMEOUT` or
-`ERROR` with any difference. Each compiler run has a three-minute timeout. It
-refuses to run when the installed `tsrs` is not the version `package.json` pins.
+`ERROR` for each project, with any difference.
+
+| Result                                                         | Step                        |
+| -------------------------------------------------------------- | --------------------------- |
+| `MATCH`                                                        | passes                      |
+| `MISMATCH`, in any project                                     | fails                       |
+| `TIMEOUT` or `ERROR` (crash, unusable output), after one retry | passes with a `::warning::` |
+| Wrong `tsrs` version, or a compiler missing or unable to start | fails                       |
+
+Each compiler run has a one-minute timeout. A warning means that project was not
+compared, so read the log before relying on the run.
 
 A `MISMATCH` means `tsrs` may be missing or inventing an error. Read the
 difference, and go back to Microsoft's compiler (below) if `tsrs` is wrong.
