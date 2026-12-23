@@ -35,7 +35,7 @@
  *    demonstration) — one clean contract closure (income) + daily salary
  *    expenses (`useRoleBasedSalaries: false`) yields ≥1 contract paid,
  *    mixed transaction types.
- *  - **maintenance**: `combatTeamCount: 11` with a manually-driven
+ *  - **maintenance**: `combatTeamCount: 8` with a manually-driven
  *    bridge/fight/drain loop (NOT the all-in-one `fastForwardCampaign()`
  *    helper) so `campaign.unitMaxStates` can be injected BETWEEN the fight
  *    day and the drain day (verified empirically during authoring:
@@ -399,12 +399,12 @@ async function fightAndDrainMaintenanceFixture(
  * with on first use.
  */
 async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
-  // The live AI now uses actual range. Eight teams produce 6.4 hours of
-  // repairs, so no ordering can leave partial work after an eight-hour day.
-  // Eleven teams produce 11.4 hours at the same seed. The real queue,
-  // Move Up action and day processor still decide which job spans days.
+  // Eight teams produce 12.1 hours of repairs, so an order exists that leaves
+  // partial work after an eight-hour day. Eleven teams' battle logs no longer
+  // fit the browser store's 5 MB while they wait to be processed. The real
+  // queue, Move Up action and day processor still decide which job spans days.
   const { afterDrain, startingBalanceCents, captured } =
-    await fightAndDrainMaintenanceFixture(11);
+    await fightAndDrainMaintenanceFixture(8);
   const store = useCampaignStore();
   const mintedRepairQueue = afterDrain.repairQueue ?? [];
   if (mintedRepairQueue.length === 0) {

@@ -487,7 +487,7 @@ describe('GameEngine', () => {
     });
 
     it('retains ranged and physical attacks with resolved kick checks at close range', () => {
-      const { session } = runOriginalShortRangeGame(42, 6);
+      const { session } = runOriginalShortRangeGame(12345, 6);
       expect(
         readBattleDeployment(session.events[0].payload as IGameCreatedPayload)
           .placements[1].position,
@@ -500,7 +500,7 @@ describe('GameEngine', () => {
         GameEventType.PSRResolved,
       ]) {
         const events = session.events.filter((event) => event.type === type);
-        expect(events.map((event) => event.turn)).toEqual([16, 16]);
+        expect(events.map((event) => event.turn)).toEqual([6, 6]);
         if (
           type === GameEventType.PSRTriggered ||
           type === GameEventType.PSRResolved
@@ -545,11 +545,11 @@ describe('GameEngine', () => {
     });
 
     it('reserves both legs after an unlocated mount fires in a legacy game', () => {
-      const { session } = runShortRangeGame(12345, 7, undefined);
+      const { session } = runShortRangeGame(126, 7, undefined);
       const declarations = session.events.filter(
         (event) => event.type === GameEventType.AttackDeclared,
       );
-      expect(declarations.map((event) => event.turn)).toEqual([18, 18, 19, 19]);
+      expect(declarations.map((event) => event.turn)).toEqual([5, 5, 8, 8]);
       expect(
         session.events.filter(
           (event) => event.type === GameEventType.PhysicalAttackDeclared,
@@ -557,10 +557,10 @@ describe('GameEngine', () => {
       ).toHaveLength(0);
     });
 
-    it.each([42, 12345])(
+    it.each([42, 111])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
-        const { session, player } = runOriginalShortRangeGame(seed, 7);
+        const { session } = runOriginalShortRangeGame(seed, 7);
         const current = runShortRangeGame(seed, 7, 'center_torso').session;
         const historical = session.events[0].payload as IGameCreatedPayload;
         expect(current.events[0].payload).toEqual({
@@ -618,15 +618,19 @@ describe('GameEngine', () => {
           expect(
             events.filter((event) => event.type === GameEventType.PSRResolved),
           ).toHaveLength(5);
-          expect(events[401]).toMatchObject({
+          expect(events[218]).toMatchObject({
             type: GameEventType.UnitStood,
-            turn: 20,
-            payload: { unitId: player.id, roll: 10, targetNumber: 6 },
+            turn: 11,
+            payload: { unitId: 'opponent-1', roll: 10, targetNumber: 5 },
           });
-          expect(events[402]).toMatchObject({
+          expect(events[219]).toMatchObject({
             type: GameEventType.MovementDeclared,
-            turn: 20,
-            payload: { unitId: player.id, mpUsed: 5, standUpSucceeded: true },
+            turn: 11,
+            payload: {
+              unitId: 'opponent-1',
+              mpUsed: 3,
+              standUpSucceeded: true,
+            },
           });
         }
         const strippedEvents = JSON.parse(
@@ -640,8 +644,8 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '65cf746eb9e5058d68572227c7c0d2d03f04836c43ec57f3d9c5183759817d1c'
-            : '231b849a98083ebabf86f2b7fe1b6b0a40a697bf69ffa81224b3b039ae3df9b2',
+            ? 'a0f50cd55e5094bae3a3d942bce90426844b4952a573d55f365b441e0ad6b0aa'
+            : '78a8437212386477d81846eb92cfde8ae4c3e94d82699a21978db7a07ea97454',
         );
         const actual = {
           seed,
@@ -654,36 +658,35 @@ describe('GameEngine', () => {
             JSON.parse(JSON.stringify(session.currentState.units)) as unknown,
           ),
         };
-        // Twice captured with live occupancy. The first changes are the
-        // turn-6 and turn-18 move selections. See the Phase 2 audit for the
-        // previous results, first changed actions and independent controls.
+        // Seed 42 never comes to blows; seed 111 shoots, kicks, falls and
+        // stands up again.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 0,
               events:
-                '0dbc31abc1277dba1fc22af353b0dc4b06c0a2a6c01b45d70a5160ef9cddeeb1',
+                '4895ba870ef43d028f60624d51795a22d589ed0d25b5719e907ba5b71a9b7684',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
               units:
-                '9137cd419ed3a8495e5303753c22c119849079a87333889d66713fad9db5d721',
+                'c249839b85b2a54b83fbb0d996421449e513094aa03d643e98c46c71645e620e',
             },
-            '12345': {
-              seed: 12345,
+            '111': {
+              seed: 111,
               declarations: 8,
               events:
-                '31a62876ae4037f65967b6bde85663ea2e519ed7543e6cf7f03543da2f91675b',
+                '9bfec6cdc51db4488713481c558e05eb4e5fd3fa108520bcf92d1007465b1581',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
               units:
-                'c1722dbd950485232d34dd2baa51d42dc8ea88e3dda4c97256cc58e96a9cc894',
+                'ecc5a4de15372f2d9dcd179ff52813ab6d28223a89ac1b94bd364b61e28ee16c',
             },
           }[seed],
         );

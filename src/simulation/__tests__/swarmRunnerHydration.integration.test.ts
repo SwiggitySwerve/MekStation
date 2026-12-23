@@ -91,14 +91,10 @@ describe('add-always-on-event-log Phase 1 — swarm runner catalog hydration', (
   it('Atlas-on-side-A swarm run emits hydrated multi-weapon AttackDeclared coverage', async () => {
     // Build hydration the same way the CLI does (per-side runner-internal IDs,
     // both 1-indexed) and run explicit seeded 1v1 matches at mapRadius 4
-    // (keeping seed 1 and adding seed 4 after wiring real Atlas AS7-D 3/5 MP
-    // into `runMovementPhase`):
-    // - On seed 1 with real 3/5 MP, Turn 1 places `player-1` facing away at
-    //   range 8 (rear medium-laser arc only) and Turns 2-10 stay at range 1-5
-    //   (inside LRM-20 minimum range 6), exercising `ac-20`, `srm-6`, and
-    //   `medium-laser`.
-    // - On seed 4 at the same mapRadius 4, Turn 4 opens to range 7 (outside
-    //   LRM-20 minimum range), exercising all four Atlas weapon families
+    // with the real Atlas AS7-D 3/5 MP:
+    // - Seed 2 stays inside the LRM-20 minimum range, exercising `ac-20`,
+    //   `srm-6`, and `medium-laser`.
+    // - Seed 9 also opens the range, exercising all four Atlas weapon families
     //   (`ac-20`, `lrm-20`, `srm-6`, `medium-laser`).
     const hydration = await buildAtlasMirrorSwarmHydration();
 
@@ -156,18 +152,18 @@ describe('add-always-on-event-log Phase 1 — swarm runner catalog hydration', (
       return declaredWeaponBaseIds;
     };
 
-    const seed1BaseIds = runSeed(1);
-    expect(seed1BaseIds).toContain('ac-20');
-    expect(seed1BaseIds).toContain('srm-6');
-    expect(seed1BaseIds).toContain('medium-laser');
-    expect(seed1BaseIds.size).toBeGreaterThanOrEqual(3);
+    const seed2BaseIds = runSeed(2);
+    expect(seed2BaseIds).toContain('ac-20');
+    expect(seed2BaseIds).toContain('srm-6');
+    expect(seed2BaseIds).toContain('medium-laser');
+    expect(seed2BaseIds.size).toBeGreaterThanOrEqual(3);
 
-    const seed4BaseIds = runSeed(4);
-    expect(seed4BaseIds).toContain('ac-20');
-    expect(seed4BaseIds).toContain('lrm-20');
-    expect(seed4BaseIds).toContain('srm-6');
-    expect(seed4BaseIds).toContain('medium-laser');
-    expect(seed4BaseIds.size).toBe(4);
+    const seed9BaseIds = runSeed(9);
+    expect(seed9BaseIds).toContain('ac-20');
+    expect(seed9BaseIds).toContain('lrm-20');
+    expect(seed9BaseIds).toContain('srm-6');
+    expect(seed9BaseIds).toContain('medium-laser');
+    expect(seed9BaseIds.size).toBe(4);
   });
 
   it('hydration map keys match the runner-internal ID convention', async () => {

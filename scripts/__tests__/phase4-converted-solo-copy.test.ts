@@ -149,6 +149,10 @@ it.each(['snapshot', 'journal'] as const)(
   'carries torso damage into a second %s deployment without changing the first replay',
   async (mode) => {
     const older = writeOlderCampaignInput(workspace);
+    // This campaign seed's battle damages the torso and leaves the pilot fit.
+    const save = JSON.parse(readFileSync(older.path, 'utf8'));
+    save.body.rngSeed = 3052;
+    writeFileSync(older.path, JSON.stringify(save));
     const access = newAccess(older.campaignId);
     convertOlderCampaignCopy({
       workspace,

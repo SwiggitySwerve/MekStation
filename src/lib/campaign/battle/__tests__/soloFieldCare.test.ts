@@ -37,7 +37,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
     const access = freshAccess();
     enrollSeededCompany(access, mode, customCompany(designId), {
       currentDate: '2026-01-01T00:00:00.000Z',
-      rngSeed: 1,
+      rngSeed: 6,
     });
     const read = () => soloOperationDesk(access);
     const deploy = (commandId: string, opponentRef: string) => {

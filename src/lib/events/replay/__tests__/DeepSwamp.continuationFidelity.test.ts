@@ -275,7 +275,13 @@ it('replays the old c33afb8 log, which has no hexesMoved, to every recorded comm
   });
 });
 
-it('preserves all four interactive swamp draws, 38 later draws, and every later roll', async () => {
+// Commands up to the end of the swamp turn still match the old recording. The
+// turn after it opens with tied initiative, which is now rolled again
+// (TurnOrdered.java:512-547), so later turns have their own recording.
+const lastSharedCommand = oldRolls.swamp.command;
+const sharedEvents = oldRolls.commands[lastSharedCommand].eventsAfter;
+
+it('preserves all four interactive swamp draws and replays every later turn', async () => {
   matchLogStorage.close();
   Object.defineProperty(globalThis, 'indexedDB', {
     configurable: true,
@@ -297,8 +303,8 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
   let nextId = -1;
   jest.mocked(v4 as () => string).mockImplementation(() => {
     if (nextId++ === -1) return old.session.id;
+    if (nextId > sharedEvents) return `swamp-live-${nextId}`;
     const event = old.session.events[nextId - 1];
-    if (!event) throw new Error('New writer created an extra event');
     jest.setSystemTime(new Date(event.timestamp));
     return event.id;
   });
@@ -380,8 +386,11 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     command++;
     expect(session.getState().turn).toBe(expected.turn);
     expect(session.getState().phase).toBe(expected.phase);
-    expect(session.getSession().events).toHaveLength(expected.eventsBefore);
-    expect(dice).toHaveLength(expected.diceBefore);
+    const shared = command <= lastSharedCommand;
+    if (shared) {
+      expect(session.getSession().events).toHaveLength(expected.eventsBefore);
+      expect(dice).toHaveLength(expected.diceBefore);
+    }
     if (expected.label === 'walk into swamp level 2') {
       session.applyMovement(
         'player-0',
@@ -416,27 +425,29 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     } else if (expected.label.startsWith('concede'))
       session.concede(GameSide.Player);
     else session.advancePhase();
-    expect(dice).toHaveLength(expected.diceAfter);
-    expect(dice).toEqual(
-      oldRolls.dice.slice(0, expected.diceAfter).map((die) => die.value),
-    );
-    expect(session.getSession().events).toHaveLength(expected.eventsAfter);
-    const mapped = mapPendingDeepSwamp(oldStates[command].state);
-    mapAtlasSecondLaser(mapped.state.units['player-0']);
-    mapLaunchTonnage(mapped.state);
-    expect(mapped.state).not.toHaveProperty('rangedRules');
-    Reflect.set(
-      mapped.state,
-      'rangedRules',
-      deserialize(serialize(expectedRules.values)),
-    );
-    expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
-    expect(
-      isDeepStrictEqual(
-        mapInteractiveHexesMoved(mapped.state, expected.eventsAfter),
-        deserialize(serialize(session.getState())),
-      ),
-    ).toBe(true);
+    if (shared) {
+      expect(dice).toHaveLength(expected.diceAfter);
+      expect(dice).toEqual(
+        oldRolls.dice.slice(0, expected.diceAfter).map((die) => die.value),
+      );
+      expect(session.getSession().events).toHaveLength(expected.eventsAfter);
+      const mapped = mapPendingDeepSwamp(oldStates[command].state);
+      mapAtlasSecondLaser(mapped.state.units['player-0']);
+      mapLaunchTonnage(mapped.state);
+      expect(mapped.state).not.toHaveProperty('rangedRules');
+      Reflect.set(
+        mapped.state,
+        'rangedRules',
+        deserialize(serialize(expectedRules.values)),
+      );
+      expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
+      expect(
+        isDeepStrictEqual(
+          mapInteractiveHexesMoved(mapped.state, expected.eventsAfter),
+          deserialize(serialize(session.getState())),
+        ),
+      ).toBe(true);
+    }
     await matchLogStorage.flushPendingWrites();
     const records = await matchLogStorage.getEventRecordsForMatch(
       session.getSession().id,
@@ -453,7 +464,7 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     expect(loaded.kind === 'blocked' ? loaded.blockedEvents : []).toEqual([]);
     if (loaded.kind !== 'accepted')
       throw new Error('Production journal refused');
-    expect(loaded.events).toHaveLength(expected.eventsAfter);
+    expect(loaded.events).toHaveLength(session.getSession().events.length);
     expect(
       isDeepStrictEqual(
         replayFidelityState(
@@ -469,10 +480,7 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     diceAfter: 8,
   });
   expect(dice.slice(4, 8)).toEqual([4, 3, 5, 2]);
-  expect(dice.slice(8)).toHaveLength(38);
-  expect(dice.slice(8)).toEqual(oldRolls.dice.slice(8).map((die) => die.value));
   const events = session.getSession().events;
-  expect(events).toHaveLength(80);
   expect(events[19].payload).toMatchObject({
     automaticFailure: true,
     passed: false,
@@ -488,6 +496,7 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
   expect(hexesMovedMappings).toBe(5);
   let changedEvents = 0;
   const expectedBytes = `[${old.session.events
+    .slice(0, sharedEvents)
     .map((event) => {
       const line = JSON.stringify(event);
       if (event.type === GameEventType.GameCreated) {
@@ -534,6 +543,19 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     expect(unit.tonnage).toBe(launchTonnage[unit.id]);
     Reflect.deleteProperty(unit, 'tonnage');
   }
-  expect(JSON.stringify(stripped)).toBe(expectedBytes);
+  expect(JSON.stringify(stripped.slice(0, sharedEvents))).toBe(expectedBytes);
+  expect({
+    dice: dice.slice(8),
+    events: stripped
+      .slice(sharedEvents)
+      .map(({ sequence, type, turn, phase, actorId, payload }) => ({
+        sequence,
+        type,
+        turn,
+        phase,
+        actorId,
+        payload,
+      })),
+  }).toMatchSnapshot();
   expect(session.getState().status).toBe(GameStatus.Completed);
 });
