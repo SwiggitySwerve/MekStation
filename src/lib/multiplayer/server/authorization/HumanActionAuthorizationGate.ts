@@ -93,7 +93,7 @@ export type HumanActionAuthorizationFailureCode =
  * exists.
  */
 export class HumanActionAuthorizationError extends Error {
-  public readonly name = 'HumanActionAuthorizationError';
+  public override readonly name = 'HumanActionAuthorizationError';
   public constructor(
     public readonly code: HumanActionAuthorizationFailureCode,
     message: string,

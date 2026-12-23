@@ -116,7 +116,7 @@ export type AuthorityRecoveryVerdict<TState> =
  * lets it propagate still refuses truthfully.
  */
 export class AuthorityRecoveryBlockedError extends Error {
-  public readonly name = 'AuthorityRecoveryBlockedError';
+  public override readonly name = 'AuthorityRecoveryBlockedError';
   public constructor(
     public readonly verdict: Extract<
       AuthorityRecoveryVerdict<never>,

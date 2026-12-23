@@ -38,7 +38,7 @@ export function isClanCaseSourceId(sourceId: string): boolean {
 /** A source token expires when the resolved equipment ID is replaced. */
 export function getVehicleSourceIdentity(
   mount: Pick<IVehicleMountedEquipment, 'equipmentId' | 'sourceIdentity'>,
-) {
+): IVehicleMountedEquipment['sourceIdentity'] {
   const source = mount.sourceIdentity;
   return source && source.resolvedId === mount.equipmentId ? source : undefined;
 }

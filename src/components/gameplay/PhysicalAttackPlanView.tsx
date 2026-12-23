@@ -31,7 +31,7 @@ export function PhysicalAttackPlanView({
   targetOptions,
   children,
   ...rows
-}: PhysicalAttackPlanViewProps) {
+}: PhysicalAttackPlanViewProps): React.ReactElement {
   const announcement = physicalAttackAnnouncement(
     meleeTargets.length,
     rows.hasTarget,

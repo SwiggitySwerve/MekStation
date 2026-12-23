@@ -1,0 +1,144 @@
+/**
+ * Every recorded event reads as a sentence about a named unit, and an event
+ * missing its details still says what happened.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+ */
+import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
+import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
+
+const names = { a: 'Atlas', b: 'Raven' };
+const line = (type: GameEventType, payload: unknown) =>
+  formatEvent(
+    {
+      id: 'e',
+      gameId: 'g',
+      sequence: 1,
+      timestamp: '2026-12-22T00:00:00.000Z',
+      turn: 3,
+      phase: GamePhase.WeaponAttack,
+      type,
+      payload,
+    } as IGameEvent,
+    {},
+    names,
+  );
+
+it.each<[GameEventType, Record<string, unknown>, string]>([
+  [
+    GameEventType.AmmoConsumed,
+    { unitId: 'a', weaponType: 'AC/20', roundsConsumed: 1, roundsRemaining: 4 },
+    'Used 1 round of AC/20 ammo',
+  ],
+  [
+    GameEventType.AmmoExplosion,
+    { unitId: 'a', location: 'left_torso', weaponType: 'LRM 20', damage: 40 },
+    '⚠ LRM 20 ammo exploded in Left Torso: 40 damage',
+  ],
+  [
+    GameEventType.LocationDestroyed,
+    { unitId: 'a', location: 'left_torso', cascadedTo: 'left_arm' },
+    '✕ Left Torso destroyed, taking Left Arm with it',
+  ],
+  [
+    GameEventType.TransferDamage,
+    {
+      unitId: 'a',
+      fromLocation: 'left_arm',
+      toLocation: 'left_torso',
+      damage: 7,
+    },
+    '7 damage carried from Left Arm to Left Torso',
+  ],
+  [
+    GameEventType.UnitStood,
+    { unitId: 'a', turn: 3, roll: 9, targetNumber: 5 },
+    'Stood up (rolled 9, needed 5+)',
+  ],
+  [
+    GameEventType.ShutdownCheck,
+    {
+      unitId: 'a',
+      heatLevel: 18,
+      targetNumber: 6,
+      roll: 4,
+      shutdownOccurred: true,
+    },
+    'Shut down at heat 18 (rolled 4, needed 6+)',
+  ],
+  [
+    GameEventType.HeatEffectApplied,
+    { unitId: 'a', threshold: 5, effect: 'movement_penalty', heatLevel: 6 },
+    'Slowed by heat (heat 6)',
+  ],
+  [
+    GameEventType.UnitRetreated,
+    { unitId: 'a', retreatEdge: 'north', turn: 3 },
+    'Left the battlefield by the north edge',
+  ],
+  [
+    GameEventType.SpottingDeclared,
+    { unitId: 'a', targetId: 'b', turn: 3 },
+    'Spotting Raven for indirect fire',
+  ],
+  [
+    GameEventType.SwarmAttached,
+    { unitId: 'a', targetUnitId: 'hidden', rollTotal: 9, targetNumber: 8 },
+    'Swarmed an unidentified unit (rolled 9, needed 8+)',
+  ],
+  [
+    GameEventType.ObjectiveCaptured,
+    { objectiveId: 'obj-1', hexKey: '0,0', capturingSide: 'player', turn: 3 },
+    'Player captured an objective',
+  ],
+])('words %s as a sentence', (type, payload, text) => {
+  const formatted = line(type, payload);
+  expect(formatted.text).toBe(text);
+  if ('unitId' in payload) expect(formatted.unitId).toBe('a');
+});
+
+/** Types with their own formatter, whose fields are always recorded. */
+const DETAILED = new Set<GameEventType>([
+  GameEventType.InitiativeRolled,
+  GameEventType.InitiativeOrderSet,
+  GameEventType.PhaseChanged,
+  GameEventType.MovementDeclared,
+  GameEventType.MovementInvalid,
+  GameEventType.RuntimeMovementStateChanged,
+  GameEventType.AttackDeclared,
+  GameEventType.AttackResolved,
+  GameEventType.DamageApplied,
+  GameEventType.IndirectFireSpotterSelected,
+  GameEventType.IndirectFireSpotterLost,
+  GameEventType.IndirectFireForwardObserver,
+  GameEventType.IndirectFireNarcOverride,
+  GameEventType.HeatGenerated,
+  GameEventType.HeatDissipated,
+  GameEventType.PilotHit,
+  GameEventType.CriticalHitResolved,
+  GameEventType.PSRTriggered,
+  GameEventType.PSRResolved,
+  GameEventType.PhysicalAttackDeclared,
+  GameEventType.PhysicalAttackResolved,
+]);
+
+it.each(Object.values(GameEventType).filter((type) => !DETAILED.has(type)))(
+  'keeps %s readable when only the unit is known',
+  (type) => {
+    const { text } = line(type, { unitId: 'a' });
+    expect(text).toMatch(/^[⚠✕]? ?[A-Z]/);
+    expect(text).not.toMatch(/undefined|null|NaN|_|\[object/);
+  },
+);
+
+it('does not say who laid or found a minefield', () => {
+  for (const operation of ['add', 'detect', 'reveal', 'clear']) {
+    const { text, unitId } = line(GameEventType.MinefieldChanged, {
+      operation,
+      hex: { q: 1, r: 2 },
+      sourceUnitId: 'b',
+    });
+    expect(text).toBe('Minefield changed');
+    expect(unitId).toBeUndefined();
+  }
+});

@@ -1,7 +1,7 @@
 # tsrs typecheck and its side-check
 
 `npm run typecheck` runs [`tsrs`](https://github.com/oxc-project/tsrs), a Rust
-build of the TypeScript 7 compiler, for the root and scripts projects. The
+build of the TypeScript 7 compiler, for the root, scripts and script-test projects. The
 pre-commit hook and the pull-request `Type Check` step run the same script.
 Microsoft's compiler stays installed as `typescript7`, and an advisory CI step
 compares the two.
@@ -37,7 +37,7 @@ use it.
 nightly, not on pull requests. It uses `continue-on-error: true`, so it never
 fails that job or `Lint and Test`, and it must stay outside branch protection.
 
-It runs both typecheck projects cold with both compilers and compares every
+It runs every typecheck project cold with both compilers and compares every
 diagnostic: location, code, full message and count. Order, colors and path
 separators are ignored. The step summary shows `MATCH`, `MISMATCH`, `TIMEOUT` or
 `ERROR` with any difference. Each compiler run has a three-minute timeout. It
@@ -57,6 +57,6 @@ and run the side-check before merging.
 
 ## Going back
 
-In `package.json`, change both `node_modules/tsrs/bin/tsrs` paths in `typecheck`
+In `package.json`, change every `node_modules/tsrs/bin/tsrs` path in `typecheck`
 to `node_modules/typescript7/bin/tsc`. Nothing else in the build uses `tsrs`.
 The two toolchain tests name the path, so update them in the same change.

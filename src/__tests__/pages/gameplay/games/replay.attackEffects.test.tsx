@@ -379,6 +379,56 @@ describe('Standalone replay load recovery', () => {
     checkShot();
   });
 
+  it('tells the battle in sentences and opens any event from the full list', async () => {
+    // jsdom has no scrolling.
+    Element.prototype.scrollIntoView = jest.fn();
+    const log = [
+      ...makeStandardEvents(),
+      makeEvent({
+        sequence: 60,
+        type: GameEventType.MovementDeclared,
+        payload: {
+          unitId: 'player-1',
+          from: { q: 0, r: -2 },
+          to: { q: -1, r: 0 },
+          facing: Facing.North,
+          movementType: MovementType.Walk,
+          mpUsed: 3,
+          heatGenerated: 1,
+        },
+      }),
+      makeEvent({
+        sequence: 70,
+        phase: GamePhase.Heat,
+        type: GameEventType.HeatGenerated,
+        payload: {
+          unitId: 'opponent-1',
+          amount: 2,
+          source: 'movement',
+          newTotal: 6,
+        },
+      }),
+    ];
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    fireEvent.click(screen.getByRole('button', { name: 'Battle Log' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Atlas Walked 3 MP',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Current Event' }));
+    const detail = screen.getByRole('region', { name: 'Current event' });
+    expect(detail).toHaveTextContent('#60');
+    expect(detail).toHaveTextContent('From 0,-2 to -1,0');
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(detail).toHaveTextContent(
+      'Stalker STK-3F Heat +2 from moving (total: 6)',
+    );
+    expect(detail).not.toHaveTextContent(/unitId|opponent-1|amount|source/);
+  });
+
   it('uses only the chosen game recording, with no parallel browser audit reader', async () => {
     const audit = jest.requireMock('@/hooks/audit');
     audit.useGameTimeline.mockClear();
@@ -443,7 +493,7 @@ describe('Standalone replay load recovery', () => {
     );
     expect(screen.getByTestId('jsonl-loader-mock')).not.toHaveAttribute(
       'data-source',
-      'loaded from match log',
+      'Loaded from match log',
     );
     expect(screen.getByTestId('hex-map-display-mock')).toHaveAttribute(
       'data-projection',
@@ -512,7 +562,7 @@ describe('Standalone replay load recovery', () => {
     await act(async () => pending.resolve(matchResponse(200)));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from match log',
+      'Loaded from match log',
     );
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
       'data-event-count',
@@ -544,7 +594,7 @@ describe('Standalone replay load recovery', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from file',
+      'Loaded from file',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Clear upload.jsonl' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/not found/i);
@@ -567,7 +617,7 @@ describe('Standalone replay load recovery', () => {
       '1',
     );
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from file',
+      'Loaded from file',
     );
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
@@ -583,7 +633,7 @@ describe('Standalone replay load recovery', () => {
       screen.getByRole('button', { name: /step forward/i }),
     ).toBeDisabled();
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from match log',
+      'Loaded from match log',
     );
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
@@ -604,7 +654,7 @@ describe('Standalone replay load recovery', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from file',
+      'Loaded from file',
     );
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
       'data-event-count',
@@ -617,7 +667,7 @@ describe('Standalone replay load recovery', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Clear upload.jsonl' }));
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from match log',
+      'Loaded from match log',
     );
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
       'data-event-count',
@@ -737,7 +787,7 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     render(<GameReplayPage />);
 
     expect(await screen.findByTestId('replay-loaded-source')).toHaveTextContent(
-      'loaded from match log',
+      'Loaded from match log',
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(

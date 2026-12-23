@@ -7,7 +7,7 @@
  * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import React from 'react';
 
 import type { IMechToken } from '@/types/gameplay';
@@ -41,8 +41,12 @@ const TOKEN: IMechToken = {
   unitType: TokenUnitType.Mech,
 };
 
-function draw(tabletop: boolean, token: IMechToken = TOKEN): HTMLElement {
-  const ui = <MechToken token={token} eventState={EVENT_STATE} />;
+function draw(
+  tabletop: boolean,
+  token: IMechToken = TOKEN,
+  eventState = EVENT_STATE,
+): HTMLElement {
+  const ui = <MechToken token={token} eventState={eventState} />;
   return render(
     <svg>
       {tabletop ? (
@@ -67,6 +71,27 @@ describe('MechToken tabletop mode', () => {
     expect(has(c, 'tabletop-mech')).toBe(true);
     expect(has(c, 'mech-sprite')).toBe(false);
     expect(c.querySelector('text')).toBeNull();
+  });
+
+  it.each([
+    ['below the miniature on the tabletop, clear of its name tag', true],
+    ['above the token on the flat board', false],
+  ])('starts the damage number %s', (_name, tabletop) => {
+    jest.useFakeTimers();
+    try {
+      const c = draw(tabletop, TOKEN, {
+        ...EVENT_STATE,
+        damageEntries: [{ id: 'hit', amount: 20, location: 'CTR' }],
+      });
+      act(() => void jest.advanceTimersByTime(1));
+      const number = c.querySelector('[data-testid="damage-floater"] text')!;
+      expect(number.textContent).toBe('-20 CTR');
+      const start = Number(number.getAttribute('y'));
+      if (tabletop) expect(start).toBeGreaterThan(30);
+      else expect(start).toBe(-30);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('keeps target and armour overlays', () => {

@@ -79,54 +79,39 @@ describe('sequenced lock action styling', () => {
 });
 
 /** @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
-describe('in-place compact phase confirmation', () => {
-  const prompt = 'Confirm Lock shooting';
-  it('keeps the confirm and cancel actions on the board and does not commit on Escape', () => {
+describe('one press to advance', () => {
+  it.each(['click', 'Enter'])(
+    'advances on the first %s, asking nothing',
+    (by) => {
+      const onAdvance = jest.fn();
+      render(
+        <PhaseAdvanceControl
+          control={control({ label: 'Lock shooting', onAdvance })}
+        />,
+      );
+      if (by === 'click') fireEvent.click(lockButton());
+      else fireEvent.keyDown(window, { key: 'Enter' });
+      expect(onAdvance).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+      expect(lockButton()).toHaveAccessibleName(/^Lock shooting/);
+    },
+  );
+
+  it('does nothing while a unit still has to act', () => {
     const onAdvance = jest.fn();
     render(
-      <PhaseAdvanceControl
-        inlineConfirmation
-        control={control({
-          label: 'Lock shooting',
-          requiresConfirmation: true,
-          onAdvance,
-        })}
-      />,
+      <PhaseAdvanceControl control={control({ disabled: true, onAdvance })} />,
     );
     fireEvent.click(lockButton());
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: prompt })).toBeEnabled();
-    const cancel = screen.getByRole('button', { name: 'Cancel' });
-    expect(cancel).toHaveFocus();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: prompt })).toBeNull();
-    expect(lockButton()).toHaveFocus();
-    fireEvent.click(lockButton());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.keyDown(window, { key: 'Enter' });
     expect(onAdvance).not.toHaveBeenCalled();
-    fireEvent.click(lockButton());
-    fireEvent.click(screen.getByRole('button', { name: prompt }));
-    expect(onAdvance).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: prompt })).toBeNull();
   });
 
-  it('withdraws an outstanding confirmation if the command gate closes', () => {
-    const props = control({
-      label: 'Lock shooting',
-      requiresConfirmation: true,
-    });
-    const { rerender } = render(
-      <PhaseAdvanceControl inlineConfirmation control={props} />,
-    );
-    fireEvent.click(lockButton());
-    rerender(
-      <PhaseAdvanceControl
-        inlineConfirmation
-        control={{ ...props, disabled: true }}
-      />,
-    );
-    expect(screen.queryByRole('button', { name: prompt })).toBeNull();
-    expect(lockButton()).toBeDisabled();
-    expect(props.onAdvance).not.toHaveBeenCalled();
+  it('ignores a held Enter, so one press never runs through two stages', () => {
+    const onAdvance = jest.fn();
+    render(<PhaseAdvanceControl control={control({ onAdvance })} />);
+    fireEvent.keyDown(window, { key: 'Enter', repeat: true });
+    expect(onAdvance).not.toHaveBeenCalled();
   });
 });

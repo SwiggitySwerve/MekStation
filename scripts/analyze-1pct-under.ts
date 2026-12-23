@@ -22,8 +22,8 @@ console.log(`=== 1-2% UNDERCALCULATED: ${under1to2.length} units ===\n`);
 // For each unit, compute what the gap is in base offensive terms
 const gaps: Array<{
   unitId: string;
-  techBase: string;
-  tonnage: number;
+  techBase: string | undefined;
+  tonnage: number | undefined;
   diff: number;
   pct: number;
   baseGap: number;

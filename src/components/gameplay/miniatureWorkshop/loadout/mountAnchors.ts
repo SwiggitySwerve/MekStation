@@ -180,6 +180,7 @@ export function raisedSite(
       if (missile && left) return roof(parts.get('shoulder-cap-l')!, 5, 4, 6);
       break;
   }
+  return undefined;
 }
 
 function arm(

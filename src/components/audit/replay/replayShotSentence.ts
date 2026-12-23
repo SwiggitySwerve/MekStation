@@ -1,21 +1,36 @@
 /** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
-import { shotOutcome } from '@/components/gameplay/turnSequence/shotOutcome';
+import {
+  shotOutcome,
+  ShotOutcomeKind,
+} from '@/components/gameplay/turnSequence/shotOutcome';
 import {
   attackSentence,
   mountKey,
   revealedWeaponNames,
 } from '@/components/gameplay/turnSequence/shotSummary';
 import { getAttackResolvedPayload } from '@/utils/gameplay/eventPayloads';
-import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
+
+export interface IReplayShotSentence {
+  readonly attackerId?: string;
+  readonly targetId?: string;
+  /** Absent until a declaration has revealed it. */
+  readonly weapon?: string;
+  readonly hit: boolean;
+  /** The roll was good, but cover took the shot. */
+  readonly covered: boolean;
+  readonly damage?: number;
+  readonly location?: string;
+  readonly text: string;
+}
 
 /** A resolved shot may use only the names and results already on this recording. */
-export function replayShotDescription(
+export function replayShotSentence(
   events: readonly IGameEvent[],
   index: number,
-  tokens: readonly IUnitToken[],
-): string | undefined {
+  names: Readonly<Record<string, string>>,
+): IReplayShotSentence | undefined {
   const event = events[index];
   const shot = event && getAttackResolvedPayload(event);
   if (
@@ -32,11 +47,6 @@ export function replayShotDescription(
   )
     return undefined;
 
-  const names: Record<string, string> = Object.create(null);
-  for (const token of tokens) {
-    if (isTokenVisibleToViewer(token) && token.name !== token.unitId)
-      names[token.unitId] = token.name;
-  }
   // Even an immediately following terrain change is still in the future.
   const seen = events.slice(0, index + 1);
   const weapons = revealedWeaponNames(seen);
@@ -47,11 +57,21 @@ export function replayShotDescription(
     weapons[mountKey(shot.attackerId, shot.weaponId)];
   // The live formatter also accepts a local mount catalog. A replay has only
   // the recording and must never substitute a mount id for a withheld name.
-  const sentence = attackSentence(
+  const outcome = attacker ? shotOutcome(seen, index) : undefined;
+  const text = attackSentence(
     identified ? shot : { ...shot, weaponId: '' },
     names,
     weapons,
-    attacker ? shotOutcome(seen, index) : undefined,
+    outcome,
   );
-  return attacker ? attacker + ' \u00b7 ' + sentence : sentence;
+  return {
+    attackerId: shot.attackerId,
+    targetId: shot.targetId,
+    weapon: identified || undefined,
+    hit: shot.hit,
+    covered: outcome?.kind === ShotOutcomeKind.CoverAbsorbed,
+    damage: shot.damage,
+    location: shot.location,
+    text,
+  };
 }

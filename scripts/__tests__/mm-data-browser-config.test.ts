@@ -85,7 +85,7 @@ describe('mm-data browser manifest synchronization', () => {
     expect(fs.readFileSync(targetPath(root)).equals(source)).toBe(true);
     expect(parseOutput(written).sourceSha256).toBe(sha256(source));
 
-    const before = fs.statSync(targetPath(root)).mtimeNs;
+    const before = fs.statSync(targetPath(root), { bigint: true }).mtimeNs;
     const checked = invoke(root, '--check');
     expect(checked.status).toBe(0);
     expect(parseOutput(checked)).toEqual(
@@ -97,7 +97,9 @@ describe('mm-data browser manifest synchronization', () => {
     expect(parseOutput(unchanged)).toEqual(
       expect.objectContaining({ action: 'unchanged', status: 'ok' }),
     );
-    expect(fs.statSync(targetPath(root)).mtimeNs).toBe(before);
+    expect(fs.statSync(targetPath(root), { bigint: true }).mtimeNs).toBe(
+      before,
+    );
 
     fs.writeFileSync(targetPath(root), '{"version":"drift"}\n');
     const drift = invoke(root, '--check');

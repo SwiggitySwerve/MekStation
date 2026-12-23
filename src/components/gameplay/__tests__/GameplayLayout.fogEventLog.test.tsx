@@ -188,7 +188,7 @@ describe('live battle event log under fog of war', () => {
     const storedEvents = session.events;
     const rows = renderLog(session).join('\n');
 
-    expect(rows).not.toMatch(/Unit moved/);
+    expect(rows).not.toMatch(/Walked/);
     expect(rows).not.toMatch(/movement locked/i);
     expect(rows).not.toMatch(/Heat \+7/);
     expect(rows).not.toMatch(/total: 17/);
@@ -208,16 +208,16 @@ describe('live battle event log under fog of war', () => {
   it('keeps full detail for own-unit and visible-enemy events', () => {
     const rows = renderLog(buildSession(true)).join('\n');
 
-    expect(rows).toMatch(/Heat \+2 \(total: 6\)/);
-    expect(rows).toMatch(/Heat \+4 \(total: 11\)/);
+    expect(rows).toMatch(/Heat \+2 from \w+ \(total: 6\)/);
+    expect(rows).toMatch(/Heat \+4 from \w+ \(total: 11\)/);
   });
 
   it('shows every event with full detail when fog is off', () => {
     const session = buildSession(false);
     const rows = renderLog(session).join('\n');
 
-    expect(rows).toMatch(/Unit moved \(walk, 3 MP\)/);
-    expect(rows).toMatch(/Heat \+7 \(total: 17\)/);
+    expect(rows).toMatch(/Walked \(3 MP\)/);
+    expect(rows).toMatch(/Heat \+7 from \w+ \(total: 17\)/);
     expect(rows).toMatch(/took 9 damage/);
     expect(rows).toMatch(/Hunchback HBK-4G destroyed \(cumulative damage\)/);
     expect(screen.getByTestId('event-log-count')).toHaveTextContent(
@@ -304,7 +304,7 @@ describe('live battle event log as appendEvent grows the session', () => {
       session.events.slice(-2).map((event) => event.id),
     );
     const rowsAfter = eventRows().join('\n');
-    expect(rowsAfter).toMatch(/Heat \+4 \(total: 11\)/);
+    expect(rowsAfter).toMatch(/Heat \+4 from \w+ \(total: 11\)/);
     expect(rowsAfter).not.toMatch(/Heat \+7|total: 17/);
     expect(eventRows()).toHaveLength(rowsBefore.length + 1);
   });

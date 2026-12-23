@@ -11,7 +11,7 @@ export const KERNEL_CHANNELS = ['library-crdt', 'save-ledger'] as const;
 export type KernelChannel = (typeof KERNEL_CHANNELS)[number];
 
 export class KernelConsistencyError extends Error {
-  public readonly name = 'KernelConsistencyError';
+  public override readonly name = 'KernelConsistencyError';
 
   public constructor(
     public readonly mutationKind: KernelMutationKind,

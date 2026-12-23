@@ -233,13 +233,17 @@ export class GameReplayReadPage extends BasePage {
   }
 
   /**
-   * The event type under the cursor, from the Current Event card in replay
-   * details. On a phone the details drawer must be open first.
+   * The Current Event card in replay details; `data-event-type` holds the
+   * recorded type. On a phone the details drawer must be open first.
    */
-  currentEventType(): Locator {
+  currentEvent(): Locator {
     return this.page
       .getByRole('region', { name: 'Current event', exact: true })
-      .getByRole('heading', { level: 3 });
+      .getByTestId('replay-current-event');
+  }
+
+  currentEventType(): Promise<string | null> {
+    return this.currentEvent().getAttribute('data-event-type');
   }
 
   /** Read the cursor, stage and unit placement in one pass. */

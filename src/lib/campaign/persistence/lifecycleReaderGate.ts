@@ -153,8 +153,22 @@ export function lifecycleRefusalMessageFor(
     : message;
 }
 
+interface ILifecycleRefusalBody extends Pick<
+  LifecycleRefusal,
+  | 'code'
+  | 'reason'
+  | 'requiredLifecycleRules'
+  | 'readerLifecycleRules'
+  | 'source'
+> {
+  readonly kind: 'refused';
+  readonly error: string;
+}
+
 /** The 426/422 body. `error` is what a person reads; the rest is for code. */
-export function lifecycleRefusalBody(refusal: LifecycleRefusal) {
+export function lifecycleRefusalBody(
+  refusal: LifecycleRefusal,
+): ILifecycleRefusalBody {
   const { requiredLifecycleRules: required, readerLifecycleRules: reader } =
     refusal;
   const error =

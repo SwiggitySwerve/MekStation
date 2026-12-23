@@ -703,12 +703,29 @@ above each token that takes damage, visualizing the magnitude of hits.
 - **AND** the number SHALL rise upward ~40 pixels over 800ms while
   fading to transparent
 
+#### Scenario: Damage number clears the tabletop name tag
+
+- **GIVEN** the tabletop board, where each unit carries a name tag above it
+- **WHEN** the floater renders
+- **THEN** the number SHALL start below the unit and rise toward it
+- **AND** the number SHALL NOT start behind the name tag
+
+#### Scenario: Damage numbers in a replay
+
+- **GIVEN** a recording with several hits
+- **WHEN** the playhead reaches or jumps to an event
+- **THEN** only that event's damage SHALL float
+- **AND** earlier hits SHALL NOT replay
+- **AND** a hit reached again after a rewind SHALL show its number again
+
 #### Scenario: Multiple hits stack vertically
 
 - **GIVEN** a cluster attack that lands 3 hits for 2 damage each
 - **WHEN** the floaters render
 - **THEN** three floaters SHALL render with 50ms stagger
 - **AND** each floater SHALL rise independently
+- **AND** numbers on screen together SHALL NOT overlap
+- **AND** each number SHALL clear on time even when another hit lands first
 
 ### Requirement: Pilot Wound Flash
 
@@ -2349,7 +2366,7 @@ The tactical map interface SHALL provide phase progression controls that disting
 - **AND** pressing the hint key while focus is on the page body or the map SHALL activate the same button
 - **AND** the hint key SHALL do nothing while a dialog is open or the control is disabled
 - **AND** a disabled advance button SHALL expose its reason to assistive technology
-- **AND** an advance that requires confirmation SHALL open a confirmation dialog before advancing
+- **AND** once every required action is resolved, one press SHALL advance without asking for confirmation
 
 #### Scenario: The rail and the dock agree on readiness
 - **GIVEN** it is the player's turn in the Movement, Weapon Attack or Physical Attack phase

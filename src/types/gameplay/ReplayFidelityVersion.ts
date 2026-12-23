@@ -53,7 +53,7 @@ export const REPLAY_FIDELITY_RELOAD_REASON =
   'reload-required: Reload this tab to open this match.';
 
 export class ReplayFidelityVersionError extends Error {
-  readonly name = 'ReplayFidelityVersionError';
+  override readonly name = 'ReplayFidelityVersionError';
 
   constructor(
     readonly code:

@@ -225,7 +225,10 @@ export const MechToken = React.memo(function MechToken({
         critCount={eventState.critCount}
         radius={MECH_RING_RADIUS}
       />
-      <DamageFloater entries={eventState.damageEntries} />
+      <DamageFloater
+        entries={eventState.damageEntries}
+        nameTagAbove={tabletop !== null}
+      />
     </>
   );
 });

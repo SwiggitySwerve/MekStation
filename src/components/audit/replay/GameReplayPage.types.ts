@@ -1,5 +1,4 @@
 import type { UseSharedReplayPlayerReturn } from '@/hooks/replay';
-import type { IBaseEvent } from '@/types/events';
 
 export type ReplayViewTab = 'timeline' | 'events';
 
@@ -22,6 +21,4 @@ export type ReplayTransport = Pick<
 >;
 
 export type ReplayProjection = ReplayTransport &
-  Pick<UseSharedReplayPlayerReturn, 'jumpToEvent' | 'setSpeed'> & {
-    readonly currentEvent: IBaseEvent | null;
-  };
+  Pick<UseSharedReplayPlayerReturn, 'setSpeed'>;

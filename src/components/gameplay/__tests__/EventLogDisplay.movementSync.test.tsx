@@ -48,7 +48,9 @@ describe('EventLogDisplay movement animation sync', () => {
       />,
     );
 
-    expect(screen.queryByText(/Unit moved/)).toBeNull();
+    expect(
+      screen.queryByText(/(Walked|Ran|Jumped|Stood still|Moved)/),
+    ).toBeNull();
     expect(screen.queryByText(/Heat \+1/)).toBeNull();
 
     rerender(
@@ -57,7 +59,9 @@ describe('EventLogDisplay movement animation sync', () => {
       />,
     );
 
-    expect(screen.getByText(/Unit moved/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/(Walked|Ran|Jumped|Stood still|Moved)/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Heat \+1/)).toBeInTheDocument();
   });
 

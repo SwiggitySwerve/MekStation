@@ -99,6 +99,7 @@ export function DemoTimelinePanel({
       `[data-step-index="${activeIndex}"]`,
     );
     if (row) return followInspectorRow(list, row);
+    return undefined;
   }, [activeIndex, visible]);
 
   return (

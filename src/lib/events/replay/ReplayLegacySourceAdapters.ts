@@ -78,7 +78,7 @@ export type LegacySourceAttributionCode =
   | 'missing-event-version';
 
 export class LegacySourceAttributionError extends Error {
-  public readonly name = 'LegacySourceAttributionError';
+  public override readonly name = 'LegacySourceAttributionError';
   public constructor(
     public readonly code: LegacySourceAttributionCode,
     public readonly formatId: string,

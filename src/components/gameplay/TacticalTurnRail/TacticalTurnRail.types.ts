@@ -62,7 +62,6 @@ export interface PhaseAdvanceControlProps {
   readonly disabled: boolean;
   readonly disabledReason?: string;
   readonly blockerReasons: readonly string[];
-  readonly requiresConfirmation?: boolean;
   /**
    * Keyboard shortcut that already triggers this command (e.g. `Enter`).
    * Shown as a hint and exposed as `aria-keyshortcuts` only when supplied,

@@ -137,7 +137,7 @@ const VEHICLE_LOCATION_MAP: Record<
 export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportVehicle> {
   readonly unitType = UnitType.SUPPORT_VEHICLE;
   readonly displayName = 'Support Vehicle';
-  protected readonly isSupportVehicleHandler = true;
+  protected override readonly isSupportVehicleHandler = true;
 
   /**
    * Get available locations for support vehicles

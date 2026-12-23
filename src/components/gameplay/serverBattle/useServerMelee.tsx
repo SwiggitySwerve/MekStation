@@ -11,6 +11,8 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 import { projectSelectedUnit } from '@/stores/useGameplayStore.selectors';
 import { GamePhase } from '@/types/gameplay';
 
+import type { PhysicalAttackIntent } from '../PhysicalAttackPanel';
+
 import { legalPhysicalOptions } from '../GameplayLayout.physicalAttacks';
 import {
   buildMeleeTargets,
@@ -25,6 +27,15 @@ interface IMeleeDraft {
   readonly hover?: IPhysicalAttackOption;
 }
 
+interface IServerMelee {
+  readonly targetId: string | undefined;
+  readonly intent: PhysicalAttackIntent | null;
+  readonly render: (
+    byTarget: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,
+  ) => React.ReactElement;
+}
+
+/** Undefined outside the physical phase, or when no unit can act. */
 export function useServerMelee({
   key,
   session,
@@ -39,7 +50,7 @@ export function useServerMelee({
   readonly available: boolean;
   readonly isHidden: (unitId: string) => boolean;
   readonly send: (order: CampaignAction) => void;
-}) {
+}): IServerMelee | undefined {
   const [draft, setDraft] = useState<IMeleeDraft | null>(null);
   if (session.currentState.phase !== GamePhase.PhysicalAttack || !actor) return;
   const selected = projectSelectedUnit(actor, session);

@@ -63,4 +63,5 @@ export async function offlineSheetLookup(
     // Cache storage may be disabled. Preserve the original network error.
     return undefined;
   }
+  return undefined;
 }
