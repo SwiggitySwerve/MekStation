@@ -194,7 +194,7 @@ function readEquipment(tags: BlkTags, squad: string, count: number) {
 function readArmor(tags: BlkTags) {
   const perTrooper = integer(tags, 'armor');
   // Without a code the armor is the standard battle armor, code 28.
-  const type = blkArmorType(blockText(tags, 'armor_type') ?? '28');
+  const type = blkArmorType(tags.get('armor_type') ?? '28');
   const techTag = ['armor_tech_level', 'armor_tech'].find((tag) =>
     tags.has(tag),
   );
