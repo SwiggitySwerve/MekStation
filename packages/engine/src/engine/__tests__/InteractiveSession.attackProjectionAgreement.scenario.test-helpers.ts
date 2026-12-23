@@ -4617,9 +4617,10 @@ it('keeps attacker arm actuator damage aligned between preview and committed att
   let session = setupSessionAtWeaponAttack();
   session = withUnitState(session, 'a1', {
     ...session.currentState.units.a1,
+    weaponLocationById: { 'medium-laser': 'right_arm' },
     componentDamage: {
       ...buildDefaultComponentDamageState(),
-      actuators: { [ActuatorType.SHOULDER]: true },
+      actuatorsByLocation: { right_arm: { [ActuatorType.SHOULDER]: true } },
     },
   });
   const grid = makeClearGrid(3);

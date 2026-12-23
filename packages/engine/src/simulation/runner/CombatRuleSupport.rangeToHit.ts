@@ -272,7 +272,7 @@ export const RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT = {
   ),
   'actuator-damage': integrated(
     'actuator-damage',
-    'runAttackPhase maps coarse arm actuator damage from componentDamage into calculateToHit',
+    'runAttackPhase passes the damage of the arm each weapon is in into calculateToHit',
     MEGAMEK_ACTUATOR_DAMAGE_TO_HIT_SOURCE_REFS,
   ),
   'attacker-prone': integrated(

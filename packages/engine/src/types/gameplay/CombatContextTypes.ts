@@ -150,7 +150,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   /** Set only for the cockpits that change a battle rule. */
   readonly cockpitType?: string;
   readonly hasIndustrialStructure?: boolean;
-  readonly actuatorDamage?: IActuatorDamage;
+  /** Arm damage by weapon id, for the weapons in a damaged arm. */
+  readonly armDamageByWeapon?: Readonly<Record<string, IActuatorDamage>>;
   readonly targetingComputer?: boolean;
   readonly prone?: boolean;
   readonly isSpotting?: boolean;

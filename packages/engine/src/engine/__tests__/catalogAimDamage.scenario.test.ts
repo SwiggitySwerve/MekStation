@@ -1,7 +1,7 @@
 /**
- * What destroyed sensors do to a unit's shots, in a player's battle, in the
+ * What destroyed sensors and arm actuators do to a unit's shots, in a player's battle, in the
  * preview before it and in the computer player's estimate (Compute.java:
- * 2563-2612, ComputeToHitIsImpossible.java:396-414, MegaMek 48fcb2f64a1b).
+ * 2551-2612, ComputeToHitIsImpossible.java:396-414, MegaMek 48fcb2f64a1b).
  */
 import type {
   IAttackDeclaredPayload,
@@ -9,6 +9,7 @@ import type {
 } from '@/types/gameplay';
 
 import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
+import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { GameEventType } from '@/types/gameplay';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -34,17 +35,22 @@ type Hit = readonly [location: string, component: string, type?: string];
 const HEAD_SENSOR: Hit = ['head', 'Sensors', 'sensor'];
 const TORSO_SENSOR: Hit = ['center_torso', 'Sensors', 'sensor'];
 
-/** Two units standing still three hexes apart; the shooter then takes `hits`. */
-function damagedShot(name: string, weaponName: string, hits: readonly Hit[]) {
+/** Two units standing still three hexes apart; the shooter then takes `hits`.
+ * `mount` is a weapon's name, and its location when it has several. */
+function damagedShot(name: string, mount: string, hits: readonly Hit[]) {
   const file = files.find((path) => path.endsWith(`/${name}`));
   if (!file) throw new Error(`No unit file ${name}`);
   const battle = catalogBattle(readCatalogUnit(file), 3);
   battle.nextWeaponPhase();
   for (const hit of hits)
     loseSystem(battle.session, battle.attacker.id, ...hit);
-  const weapon = battle.attacker.weapons.find((w) => w.name === weaponName);
+  const weapon = battle.attacker.weapons.find(
+    (w) => mount === w.name || mount === `${w.name} ${w.location}`,
+  );
   if (!weapon) {
-    throw new Error(battle.attacker.weapons.map((w) => w.name).join(', '));
+    throw new Error(
+      battle.attacker.weapons.map((w) => `${w.name} ${w.location}`).join(', '),
+    );
   }
 
   const { units } = battle.session.getSession().currentState;
@@ -117,5 +123,32 @@ describe('sensor hits', () => {
     ['Peacekeeper PK-6 SecurityMech', 'Medium Laser', [HEAD_SENSOR], REFUSED],
   ])('%s fires its %s after %j', (name, weaponName, hits, expected) => {
     expect(damagedShot(name, weaponName, hits)).toEqual(expected);
+  });
+});
+
+describe('arm actuator hits', () => {
+  const arm = (location: string, actuator: ActuatorType): Hit => [
+    location,
+    actuator,
+  ];
+  const SHOULDER = arm('left_arm', ActuatorType.SHOULDER);
+  const UPPER = arm('left_arm', ActuatorType.UPPER_ARM);
+  const LOWER = arm('left_arm', ActuatorType.LOWER_ARM);
+
+  it.each<[string, string, readonly Hit[], number]>([
+    ['Atlas AS7-D', 'Medium Laser LEFT_ARM', [UPPER], 5],
+    ['Atlas AS7-D', 'Medium Laser LEFT_ARM', [UPPER, LOWER], 6],
+    // The shoulder stands for the rest of the arm.
+    ['Atlas AS7-D', 'Medium Laser LEFT_ARM', [SHOULDER], 8],
+    ['Atlas AS7-D', 'Medium Laser LEFT_ARM', [SHOULDER, UPPER, LOWER], 8],
+    // The other arm and the torso do not feel it.
+    ['Atlas AS7-D', 'Medium Laser RIGHT_ARM', [SHOULDER], 4],
+    ['Atlas AS7-D', 'AC/20 RIGHT_TORSO', [SHOULDER], 4],
+    // Eight of this gun's ten slots are in the arm.
+    ['King Crab KGC-000', 'AC/20 LEFT_TORSO', [SHOULDER], 8],
+    ['King Crab KGC-000', 'LRM 15 LEFT_TORSO', [], 8],
+    ['King Crab KGC-000', 'LRM 15 LEFT_TORSO', [SHOULDER], 8],
+  ])('%s fires its %s after %j at %i', (name, mount, hits, toHit) => {
+    expect(damagedShot(name, mount, hits)).toEqual(all(toHit));
   });
 });

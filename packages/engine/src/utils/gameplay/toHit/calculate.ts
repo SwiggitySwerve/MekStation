@@ -310,6 +310,7 @@ function collectAttackerConditionModifiers({
   target,
   rangeBracket,
   directRangeBracket = rangeBracket,
+  weaponId,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers = [
     ...attacker.damageModifiers,
@@ -320,9 +321,9 @@ function collectAttackerConditionModifiers({
   appendModifier(modifiers, calculateSensorDamageModifier(attacker));
   appendModifier(
     modifiers,
-    attacker.actuatorDamage
-      ? calculateActuatorDamageModifier(attacker.actuatorDamage)
-      : null,
+    calculateActuatorDamageModifier(
+      weaponId ? attacker.armDamageByWeapon?.[weaponId] : undefined,
+    ),
   );
   appendModifier(
     modifiers,

@@ -114,21 +114,24 @@ describe('BattleMech to-hit support matrix modifiers', () => {
   }> = [
     {
       id: 'actuator-damage',
-      expectedDelta: 6,
+      expectedDelta: 4,
       expectedModifierName: 'Actuator Damage',
       calculate: () =>
-        calculateToHit(
-          makeAttacker({
-            actuatorDamage: {
-              shoulderDestroyed: true,
-              upperArmDestroyed: true,
-              lowerArmDestroyed: true,
+        calculateToHit({
+          attacker: makeAttacker({
+            armDamageByWeapon: {
+              'medium-laser': {
+                shoulderDestroyed: true,
+                upperArmDestroyed: true,
+                lowerArmDestroyed: true,
+              },
             },
           }),
-          makeTarget(),
-          RangeBracket.Short,
-          3,
-        ),
+          target: makeTarget(),
+          rangeBracket: RangeBracket.Short,
+          range: 3,
+          weaponId: 'medium-laser',
+        }),
     },
     {
       id: 'attacker-prone',

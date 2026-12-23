@@ -1,7 +1,5 @@
 import type {
-  IActuatorDamage,
   IAttackerState,
-  IComponentDamageState,
   ISecondaryTarget,
   ITargetState,
   IUnitGameState,
@@ -9,9 +7,9 @@ import type {
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { armDamageByWeapon } from '../armDamage';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
@@ -27,6 +25,7 @@ interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly id: string;
   readonly name: string;
   readonly category?: string;
+  readonly location?: string;
 }
 
 /**
@@ -66,25 +65,6 @@ function hasRepresentedTripleCoreProcessorAimedShotCapability(
     hasSPA(abilities, 'triple_core_processor') &&
     (hasSPA(abilities, 'vdni') || hasSPA(abilities, 'bvdni'))
   );
-}
-
-export function buildWeaponAttackActuatorDamage(
-  componentDamage: IComponentDamageState | undefined,
-): IActuatorDamage | undefined {
-  const actuators = componentDamage?.actuators;
-  if (!actuators) return undefined;
-
-  const actuatorDamage: IActuatorDamage = {
-    shoulderDestroyed: actuators[ActuatorType.SHOULDER] ?? false,
-    upperArmDestroyed: actuators[ActuatorType.UPPER_ARM] ?? false,
-    lowerArmDestroyed: actuators[ActuatorType.LOWER_ARM] ?? false,
-  };
-
-  return actuatorDamage.shoulderDestroyed ||
-    actuatorDamage.upperArmDestroyed ||
-    actuatorDamage.lowerArmDestroyed
-    ? actuatorDamage
-    : undefined;
 }
 
 /** Keep crew injuries before any modifiers calculated for this particular
@@ -130,7 +110,7 @@ export function buildWeaponAttackAttackerToHitState(
     sensorHits: unitSensorHits(unit),
     cockpitType: unit.cockpitType,
     hasIndustrialStructure: unit.hasIndustrialStructure,
-    actuatorDamage: buildWeaponAttackActuatorDamage(unit.componentDamage),
+    armDamageByWeapon: armDamageByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
       hasRepresentedTripleCoreProcessorAimedShotCapability(

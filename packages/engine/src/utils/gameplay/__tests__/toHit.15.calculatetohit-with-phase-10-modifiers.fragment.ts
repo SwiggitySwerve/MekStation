@@ -79,16 +79,24 @@ describe('calculateToHit with Phase 10 modifiers', () => {
   it('should apply actuator damage penalty', () => {
     const attacker = createTestAttackerState({
       gunnery: 4,
-      actuatorDamage: {
-        shoulderDestroyed: true,
-        upperArmDestroyed: false,
-        lowerArmDestroyed: true,
+      armDamageByWeapon: {
+        'medium-laser': {
+          shoulderDestroyed: true,
+          upperArmDestroyed: false,
+          lowerArmDestroyed: true,
+        },
       },
     });
     const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + shoulder 4 + lower arm 1 = 9
-    expect(result.finalToHit).toBe(9);
+    const result = calculateToHit({
+      attacker,
+      target,
+      rangeBracket: RangeBracket.Short,
+      range: 3,
+      weaponId: 'medium-laser',
+    });
+    // Gunnery 4 + shoulder 4 = 8; the shoulder stands for the whole arm.
+    expect(result.finalToHit).toBe(8);
     expect(result.modifiers.some((m) => m.name === 'Actuator Damage')).toBe(
       true,
     );

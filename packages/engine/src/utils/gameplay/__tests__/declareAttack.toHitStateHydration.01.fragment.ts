@@ -306,10 +306,13 @@ describe('declareAttack to-hit state hydration', () => {
             ...session.currentState.units.attacker,
             pilotWounds: 1,
             prone: true,
+            weaponLocationById: { 'medium-laser-1': 'RIGHT_ARM' },
             componentDamage: {
               ...componentDamage,
               sensorHits: 1,
-              actuators: { [ActuatorType.UPPER_ARM]: true },
+              actuatorsByLocation: {
+                right_arm: { [ActuatorType.UPPER_ARM]: true },
+              },
             },
           },
         },

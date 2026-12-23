@@ -176,13 +176,13 @@ describe('calculateActuatorDamageModifier', () => {
     expect(calculateActuatorDamageModifier(damage)?.value).toBe(1);
   });
 
-  it('should be cumulative: shoulder + upper arm + lower arm = +6', () => {
+  it('should let the shoulder stand for the whole arm', () => {
     const damage: IActuatorDamage = {
       shoulderDestroyed: true,
       upperArmDestroyed: true,
       lowerArmDestroyed: true,
     };
-    expect(calculateActuatorDamageModifier(damage)?.value).toBe(6);
+    expect(calculateActuatorDamageModifier(damage)?.value).toBe(4);
   });
 
   it('should be cumulative: upper + lower = +2', () => {
@@ -205,12 +205,12 @@ describe('calculateActuatorDamageModifier', () => {
 
   it('should list damaged parts in description', () => {
     const damage: IActuatorDamage = {
-      shoulderDestroyed: true,
+      shoulderDestroyed: false,
       upperArmDestroyed: true,
-      lowerArmDestroyed: false,
+      lowerArmDestroyed: true,
     };
     const mod = calculateActuatorDamageModifier(damage);
-    expect(mod?.description).toContain('shoulder');
+    expect(mod?.description).toContain('lower arm');
     expect(mod?.description).toContain('upper arm');
   });
 });

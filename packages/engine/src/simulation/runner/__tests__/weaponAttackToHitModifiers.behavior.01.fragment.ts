@@ -79,10 +79,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
         attacker: {
           pilotWounds: 1,
           prone: true,
+          weaponLocationById: { [MEDIUM_LASER_ID]: 'RIGHT_ARM' },
           componentDamage: {
             ...DEFAULT_COMPONENT_DAMAGE,
             sensorHits: 1,
-            actuators: { [ActuatorType.UPPER_ARM]: true },
+            actuatorsByLocation: {
+              right_arm: { [ActuatorType.UPPER_ARM]: true },
+            },
           },
         },
       }),
