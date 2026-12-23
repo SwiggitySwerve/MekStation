@@ -11,12 +11,28 @@ import { writeJson } from '../unit-conversion/json';
 import { validate } from '../unit-conversion/schema';
 import { InventoryError, buildInventory } from './source-inventory';
 
+type SourceProvenance = {
+  readonly format: string;
+  readonly version: string;
+  readonly sources: readonly {
+    readonly source: {
+      readonly kind: string;
+      readonly repository: string;
+      readonly commit: string;
+      readonly path: string;
+      readonly blob: string | undefined;
+    };
+    readonly originalFormat: string | null;
+    readonly sha256: string;
+  }[];
+};
+
 /** Keeps every source row; rejects coverage that the contract cannot express. */
 export function buildSourceProvenance(
   repo: string,
   commit: string,
   { repository }: { readonly repository: string },
-) {
+): SourceProvenance {
   const inventory = buildInventory(repo, commit, { repository });
   const archives = inventory.entries
     .filter((row) => row.kind === 'archive')

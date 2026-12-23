@@ -39,7 +39,6 @@ import {
   parseIntText,
   repr,
   splitLines,
-  strip,
   truncate,
 } from '../python-values';
 import { blkArmorType, blkTechFields, eraOfYear, unitId } from '../tables';

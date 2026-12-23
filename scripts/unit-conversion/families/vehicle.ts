@@ -296,7 +296,7 @@ export const vehicle = {
   convertOther: aerospace.convert,
   manifestEntry: (unit: Unit): JsonObject => pick(unit, MANIFEST_FIELDS),
   // Also no `\ * ? " < > |`, which Windows refuses in a file name.
-  fileName: (name: string) => name.replace(/[\\/:*?"<>|]/g, '-'),
+  fileName: (name: string): string => name.replace(/[\\/:*?"<>|]/g, '-'),
   parity: {
     field: 'tonnage',
     suffix: '_tons',

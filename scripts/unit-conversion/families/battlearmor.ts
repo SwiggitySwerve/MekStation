@@ -146,8 +146,13 @@ export function parseMounts(lines: readonly string[]): Mount[] {
   return lines.filter((line) => strip(line)).map(parseMount);
 }
 
+type ArmManipulators = {
+  readonly rightArm: string | null;
+  readonly leftArm: string | null;
+};
+
 /** The first manipulator of each arm (BattleArmor.java:1820-1828). */
-export function armManipulators(mounts: readonly Mount[]) {
+export function armManipulators(mounts: readonly Mount[]): ArmManipulators {
   const first = (arm: string) =>
     mounts.find(
       (item) =>

@@ -208,7 +208,13 @@ function toRow(
   };
 }
 
-function counts(rows: readonly Row[]) {
+/** Written to the report as it stands, so it is a `type`: an interface is no JsonObject. */
+type Counts = Record<
+  Status | 'sourceEntries' | 'archiveMembers' | 'uniqueDesigns',
+  number
+>;
+
+function counts(rows: readonly Row[]): Counts {
   const [loaded, failed, excluded, pending] = STATUSES.map(
     (status) => rows.filter((row) => row.status === status).length,
   );
@@ -228,7 +234,10 @@ function counts(rows: readonly Row[]) {
 }
 
 /** Counts per group, in the order of the group names. */
-function grouped(rows: readonly Row[], key: 'family' | 'entityClass') {
+function grouped(
+  rows: readonly Row[],
+  key: 'family' | 'entityClass',
+): ReadonlyMap<string, Counts> {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
     const group = groups.get(row[key]);
@@ -253,6 +262,20 @@ function compareIdentity(
   return 0;
 }
 
+type Design = {
+  readonly designIdentity: readonly string[];
+  readonly sourceRows: readonly string[];
+};
+
+type Reconciliation = {
+  readonly totals: Counts;
+  readonly byFamily: ReadonlyMap<string, Counts>;
+  readonly byClass: ReadonlyMap<string, Counts>;
+  readonly exclusions: readonly Fields[];
+  readonly rows: readonly Row['record'][];
+  readonly duplicateDesigns: readonly Design[];
+};
+
 /**
  * Counts exact [class, chassis, model] identities and keeps every source row.
  *
@@ -264,7 +287,7 @@ export function reconcileInventory(
   inventory: { readonly entries: readonly InventoryEntry[] },
   loads: readonly JsonValue[],
   exclusions: JsonValue = [],
-) {
+): Reconciliation {
   const found = inventory.entries.filter((entry) => entry.kind === 'source');
   const sources = new Map(
     found.map((entry) => [sourcePath(entry.path), entry]),

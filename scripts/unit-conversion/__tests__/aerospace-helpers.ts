@@ -15,7 +15,7 @@ export function convert(
 }
 
 /** A value as a reader of the written file sees it. */
-export function written(value: JsonValue) {
+export function written(value: JsonValue): ReturnType<typeof JSON.parse> {
   return JSON.parse(writeJson(value));
 }
 

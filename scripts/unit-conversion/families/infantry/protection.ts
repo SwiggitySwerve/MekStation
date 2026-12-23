@@ -83,12 +83,23 @@ function readProsthetics(tags: BlkTags) {
   return { enhancements, counts };
 }
 
+interface Protection {
+  readonly armorKit: string | null;
+  readonly customArmorDamageDivisor: number | Float;
+  readonly damageDivisor: Float;
+  readonly armorFlags: readonly string[];
+  readonly effectiveArmorFlags: readonly string[];
+  readonly augmentations: readonly string[];
+  readonly prostheticEnhancements: Readonly<Record<string, string>>;
+  readonly prostheticEnhancementCounts: Readonly<Record<string, number>>;
+}
+
 /** The protection facts of a platoon, checked in the order that decides which error is reported. */
 export function readProtection(
   tags: BlkTags,
   troopers: readonly string[],
   beastDivisor: number,
-) {
+): Protection {
   const custom = customDivisor(tags);
   const customValue = custom instanceof Float ? custom.value : custom;
   const armorFlags = INFANTRY_ARMOR_FLAG_TAGS.filter((flag) => tags.has(flag));

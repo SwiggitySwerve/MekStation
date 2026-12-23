@@ -25,29 +25,32 @@ export function vehicleText(
   );
 }
 
+/** The fields that the tests read, as plain JSON. */
+interface WrittenVehicle {
+  [field: string]: unknown;
+  unitType: string;
+  motionType: string;
+  weightClass: string;
+  techBase: string;
+  rulesLevel: string;
+  engine: { type: string; rating: number };
+  armor: {
+    type: string;
+    barRating?: number;
+    barMaterialRating?: number;
+    byLocation: Record<string, number>;
+    typeByLocation?: Record<string, number>;
+    barRatingByLocation?: Record<string, number>;
+  };
+  equipment: { location: string; name: string }[];
+  componentTechBases?: { chassis?: string; armor?: string };
+}
+
 /** The converted unit as the catalog file holds it, read back as plain JSON. */
-export function convertVehicle(text: string) {
+export function convertVehicle(text: string): WrittenVehicle {
   const unit = vehicle.convert(blkFile(text), () => {});
   if (!unit) throw new Error('The converter gave no unit');
-  return JSON.parse(writeJson(unit as JsonValue)) as {
-    [field: string]: unknown;
-    unitType: string;
-    motionType: string;
-    weightClass: string;
-    techBase: string;
-    rulesLevel: string;
-    engine: { type: string; rating: number };
-    armor: {
-      type: string;
-      barRating?: number;
-      barMaterialRating?: number;
-      byLocation: Record<string, number>;
-      typeByLocation?: Record<string, number>;
-      barRatingByLocation?: Record<string, number>;
-    };
-    equipment: { location: string; name: string }[];
-    componentTechBases?: { chassis?: string; armor?: string };
-  };
+  return JSON.parse(writeJson(unit as JsonValue)) as WrittenVehicle;
 }
 
 /** The armor array of a layout: the values 1 to `count`. */

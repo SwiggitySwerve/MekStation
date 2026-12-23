@@ -59,8 +59,18 @@ export function goalPins(design: string): Pins {
   return { megamek, megameklab, mekhq, 'mm-data': mmData };
 }
 
+type InvocationSettings = {
+  readonly crew: { readonly state: string };
+  readonly network: { readonly attachedGame: boolean };
+  readonly bvOverrides: Readonly<Record<string, boolean>>;
+  readonly battleValueMode: string;
+};
+
 /** Declarations cite the invocation documentation; they are no crew instrumentation. */
-export function invocationSettings(readme: string, exporter: string) {
+export function invocationSettings(
+  readme: string,
+  exporter: string,
+): InvocationSettings {
   const crew = /its (default loaded crew\/state) and no attached game/.exec(
     readme,
   );
@@ -102,7 +112,7 @@ interface Checkout {
   readonly path: string;
 }
 
-export function generate(runtimeRoot: string, configReceipt: string) {
+function generate(runtimeRoot: string, configReceipt: string) {
   const design = readText(
     path.join(
       REPO,
