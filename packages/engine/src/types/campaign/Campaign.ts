@@ -27,7 +27,12 @@ import type {
 } from './LegacyCombatStateMigration';
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IMoraleTransition, IUnitPrestige, MoraleState } from './Prestige';
-import type { IPrisoner, IPrisonerRansomOffer } from './Prisoner';
+import type {
+  ICapturedPerson,
+  ICapturedRansomOffer,
+  IPrisoner,
+  IPrisonerRansomOffer,
+} from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
 import type { IRefitOrder } from './Refit';
 import type { IRepairTicket } from './RepairTicket';
@@ -330,6 +335,12 @@ export interface ICampaign {
 
   /** The ransom offer open on some of them. Absent when none. */
   readonly prisonerRansomOffer?: IPrisonerRansomOffer;
+
+  /** The company's own people in enemy hands. Absent when none. */
+  readonly capturedPeople?: readonly ICapturedPerson[];
+
+  /** What the enemy asks for some of them. Absent when nothing is offered. */
+  readonly capturedRansomOffer?: ICapturedRansomOffer;
 }
 
 // =============================================================================

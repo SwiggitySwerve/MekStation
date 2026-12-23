@@ -162,29 +162,43 @@ function moneyWarnings(
   ];
 }
 
-/** An open ransom offer lapses when a later first of the month passes. */
+/** A ransom offer, for either side's prisoners, lapses when a later first of the month passes. */
 function ransomWarnings(
   campaign: ICampaign,
   days: number,
 ): readonly IDayWarning[] {
-  const offer = campaign.prisonerRansomOffer;
-  if (!offer) return [];
-  const lapses = Array.from({ length: days }, (_, index) =>
-    addCampaignDays(campaign.currentDate, index),
-  ).some(
-    (date) =>
-      isFirstOfMonth(date) && campaignDay(date) > offer.offeredOn.slice(0, 10),
-  );
-  return lapses
-    ? [
-        {
-          id: 'ransom-offer',
-          text: `The ransom offer of ${new Money(offer.amount).format()} for ${counted(offer.prisonerIds.length, 'prisoner')} lapses.`,
-          href: `/gameplay/campaigns/${campaign.id}/personnel`,
-          linkLabel: 'Open Personnel',
-        },
-      ]
-    : [];
+  const lapses = (offeredOn: string): boolean =>
+    Array.from({ length: days }, (_, index) =>
+      addCampaignDays(campaign.currentDate, index),
+    ).some(
+      (date) =>
+        isFirstOfMonth(date) && campaignDay(date) > offeredOn.slice(0, 10),
+    );
+  const warning = (id: string, text: string): IDayWarning => ({
+    id,
+    text,
+    href: `/gameplay/campaigns/${campaign.id}/personnel`,
+    linkLabel: 'Open Personnel',
+  });
+  const { prisonerRansomOffer: theirs, capturedRansomOffer: ours } = campaign;
+  return [
+    ...(theirs && lapses(theirs.offeredOn)
+      ? [
+          warning(
+            'ransom-offer',
+            `The ransom offer of ${new Money(theirs.amount).format()} for ${counted(theirs.prisonerIds.length, 'prisoner')} lapses.`,
+          ),
+        ]
+      : []),
+    ...(ours && lapses(ours.offeredOn)
+      ? [
+          warning(
+            'captive-ransom-offer',
+            `The enemy's offer to return ${counted(ours.pilotIds.length, 'captured pilot')} for ${new Money(ours.amount).format()} lapses.`,
+          ),
+        ]
+      : []),
+  ];
 }
 
 /** Everything worth stopping for before `days` pass; empty when nothing is. */

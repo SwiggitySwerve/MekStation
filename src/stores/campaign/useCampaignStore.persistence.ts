@@ -33,6 +33,8 @@ import type {
   MoraleState,
 } from '@/types/campaign/Prestige';
 import type {
+  ICapturedPerson,
+  ICapturedRansomOffer,
   IPrisoner,
   IPrisonerRansomOffer,
 } from '@/types/campaign/Prisoner';
@@ -204,6 +206,9 @@ export interface SerializedCampaignState {
   /** Prisoners of war and the ransom offer open on them. */
   prisoners?: readonly IPrisoner[];
   prisonerRansomOffer?: IPrisonerRansomOffer;
+  /** Our own people in enemy hands and the enemy's price. */
+  capturedPeople?: readonly ICapturedPerson[];
+  capturedRansomOffer?: ICapturedRansomOffer;
   /**
    * Co-op session metadata round-trip (`wire-coop-campaign-route`, Wave 6.1).
    * Absent on single-player campaigns; present on host or guest mirror
@@ -363,6 +368,8 @@ export function serializeCampaign(
     arrivesOn: campaign.arrivesOn,
     prisoners: campaign.prisoners,
     prisonerRansomOffer: campaign.prisonerRansomOffer,
+    capturedPeople: campaign.capturedPeople,
+    capturedRansomOffer: campaign.capturedRansomOffer,
     // Audit D-10 (W3.4): the replayability seed travels with the campaign.
     rngSeed: campaign.rngSeed,
     // Per `wire-coop-campaign-route` Wave 6.1: the coopSession bit is
@@ -476,6 +483,8 @@ export function deserializeCampaign(
     arrivesOn: serialized.arrivesOn,
     prisoners: serialized.prisoners,
     prisonerRansomOffer: serialized.prisonerRansomOffer,
+    capturedPeople: serialized.capturedPeople,
+    capturedRansomOffer: serialized.capturedRansomOffer,
     // Audit D-10 (W3.4): rehydrate the replayability seed. Absent on
     // pre-fix snapshots — daily RNG falls back to an id-derived seed.
     rngSeed: serialized.rngSeed,
