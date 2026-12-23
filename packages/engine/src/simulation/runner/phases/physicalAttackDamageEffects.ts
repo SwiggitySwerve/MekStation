@@ -1,4 +1,5 @@
 import { IGameState } from '@/types/gameplay';
+import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   chargeAttackerHitArc,
   isZweihanderPhysicalAttackType,
@@ -13,10 +14,12 @@ import {
   LANCE_PIERCE_DAMAGE,
   rollLancePierce,
 } from '@/utils/gameplay/physicalAttacks/lancePenetration';
+import { rollRetractableBladeBreak } from '@/utils/gameplay/physicalAttacks/retractableBlade';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
 
 import type { PhysicalAttackResolutionOptions } from './physicalAttackResolutionTypes';
 
+import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import {
   applyDfaAttackerLegDamage,
   applyPhysicalCriticalHits,
@@ -39,6 +42,7 @@ export function applyPhysicalDamageEffects(
   },
 ): IGameState {
   let currentState = applyTargetPhysicalDamage(options);
+  currentState = applyBladeBreak({ ...options, state: currentState });
   currentState = applyWeakLegsChecks(
     { ...options, state: currentState },
     'target',
@@ -120,6 +124,30 @@ function applyTargetPhysicalDamage(
     lance: options.attackType === 'lance',
   });
   return applyLancePierce({ ...options, state });
+}
+
+function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
+  const { events, state, unitId } = options;
+  const broken = rollRetractableBladeBreak({
+    attackType: options.attackType,
+    hit: options.result.hit,
+    unitId,
+    manifest:
+      options.manifestsByUnit?.get(unitId) ??
+      state.units[unitId]?.criticalSlotManifest,
+    limb: options.effectiveLimb,
+    d6Roller: options.d6Roller,
+  });
+  if (!broken) return state;
+  const from = events.length;
+  emitPhysicalCriticalEvents({
+    events,
+    gameId: options.gameId,
+    turn: state.turn,
+    targetId: unitId,
+    critEvents: [broken],
+  });
+  return events.slice(from).reduce(applyEvent, state);
 }
 
 function applyLancePierce(

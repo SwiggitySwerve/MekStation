@@ -43,6 +43,7 @@ import {
   LANCE_PIERCE_DAMAGE,
   rollLancePierce,
 } from './physicalAttacks/lancePenetration';
+import { rollRetractableBladeBreak } from './physicalAttacks/retractableBlade';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
@@ -452,6 +453,10 @@ export function appendPhysicalAttackDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
   let currentSession = appendTargetPhysicalDamageEvents(options);
+  currentSession = appendBladeBreakEvents({
+    ...options,
+    session: currentSession,
+  });
   currentSession = appendWeakLegsChecks(
     { ...options, session: currentSession },
     'target',
@@ -471,6 +476,25 @@ export function appendPhysicalAttackDamageEvents(
   return appendChargeAttackerDamageEvents({
     ...options,
     session: currentSession,
+  });
+}
+
+function appendBladeBreakEvents(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+): IGameSession {
+  const { payload, result, session, turn } = options;
+  const unit = session.currentState.units[payload.attackerId];
+  const broken = rollRetractableBladeBreak({
+    attackType: payload.attackType,
+    hit: result.hit,
+    unitId: payload.attackerId,
+    manifest: unit?.criticalSlotManifest,
+    limb: payload.limb,
+    d6Roller: options.d6Roller,
+  });
+  if (!broken) return session;
+  return emitCriticalEvents(session, [broken], turn, payload.attackerId, {
+    phase: GamePhase.PhysicalAttack,
   });
 }
 
