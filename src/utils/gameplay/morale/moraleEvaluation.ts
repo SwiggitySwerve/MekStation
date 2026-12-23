@@ -17,11 +17,12 @@ import {
   GamePhase,
   GameSide,
   type IGameEvent,
+  type IGameState,
   type IMoraleShiftedPayload,
   type MoraleLevel,
 } from '@/types/gameplay';
 import { createMoraleShiftedEvent } from '@/utils/gameplay/gameEvents/morale';
-import { deriveState } from '@/utils/gameplay/gameState';
+import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 
 import {
   computeMoraleShifts,
@@ -68,7 +69,9 @@ function isMoraleTriggerEvent(event: IGameEvent): boolean {
  *
  * The fold walks events in sequence order, maintaining running morale
  * per side and the set of units whose vital-crit downshift has already
- * been counted (the spec caps that shift to once per unit).
+ * been counted (the spec caps that shift to once per unit). One running
+ * state supplies the state before each trigger; it is folded only as far as
+ * the last trigger.
  */
 export function deriveAllMoraleShifts(
   events: readonly IGameEvent[],
@@ -81,6 +84,9 @@ export function deriveAllMoraleShifts(
   const vitalCritCounted = new Set<string>();
   const result: IPendingMoraleEvent[] = [];
 
+  let priorState: IGameState | undefined;
+  let folded = 0;
+
   for (let i = 0; i < ordered.length; i++) {
     const event = ordered[i];
     if (!isMoraleTriggerEvent(event)) continue;
@@ -88,7 +94,10 @@ export function deriveAllMoraleShifts(
     // Morale shifts are evaluated against the state BEFORE this
     // event's own reducer runs — `UnitDestroyed` for a unit must still
     // be able to read that unit's side and heaviness.
-    const priorState = deriveState(event.gameId, ordered.slice(0, i));
+    priorState ??= createInitialGameState(event.gameId);
+    for (; folded < i; folded++) {
+      priorState = applyEvent(priorState, ordered[folded]);
+    }
     const shifts = computeMoraleShifts(priorState, event, vitalCritCounted);
     for (const shift of shifts) {
       if (shift.delta === 0) continue;
