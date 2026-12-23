@@ -800,15 +800,16 @@ function readProposalIntentKind(proposal: unknown): string | null {
  * other intent kinds are deliberately never gated, so delivery
  * to healthy clients keeps flowing while someone lags. A behind verdict
  * first waits for acknowledgements already in flight
- * (`evaluateProgression`, shared with the guarded door), unless the
- * command is a `duplicate` of one already committed.
+ * (`evaluateProgression`, shared with the guarded door), unless it is a
+ * `duplicate` the arbiter answers without committing. A host command that
+ * already committed never comes here: its replay progresses nothing.
  */
 async function refuseUnconvergedProgression(
   entry: ICampaignHostRegistryEntry,
   socket: IWireCampaignSocket,
   matchId: string,
   correlationId: string | undefined,
-  duplicate: boolean,
+  duplicate = false,
 ): Promise<boolean> {
   const gate = await entry.syncSession.evaluateProgression(
     entry.syncSession.evaluateScenarioLaunch,
@@ -1002,12 +1003,12 @@ async function handleCampaignHostIntent({
   if (
     envelope.intent.kind === 'AdvanceDay' &&
     launch === null &&
+    !(await entry.host.hasCommittedIntent(envelope.intent)) &&
     (await refuseUnconvergedProgression(
       entry,
       socket,
       matchId,
       envelope.intent.intentId,
-      await entry.host.hasCommittedIntent(envelope.intent),
     ))
   ) {
     return;
@@ -1100,6 +1101,14 @@ async function handleCampaignHostIntent({
     // normal path completes the audit event, seat revoke, and retained-set
     // removal as one logical command operation.
     applyCommittedParticipantRemovals(entry, result.events, membership);
+    // The sender's own answer, for a fresh commit and for a replay of one
+    // alike: the broadcast event names no intent, and a replay has none.
+    send(socket, {
+      kind: 'IntentAck',
+      matchId,
+      ts: nowIso(),
+      intentId: envelope.intent.intentId,
+    });
   }
   if (!result.ok) {
     // A stale head is neither fatal nor the client's fault, so it keeps
@@ -1627,8 +1636,6 @@ async function handleCampaignDecision({
       socket,
       matchId,
       envelope.proposalId,
-      // Still pending, so nothing under it has committed.
-      false,
     ))
   ) {
     return;

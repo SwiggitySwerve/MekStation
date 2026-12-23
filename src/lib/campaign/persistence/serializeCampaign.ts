@@ -176,6 +176,7 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     pendingQuarantineRecords: campaign.pendingQuarantineRecords,
     gmInterventionEvents: campaign.gmInterventionEvents,
     timeCascadeEvents: campaign.timeCascadeEvents,
+    owedDayWork: campaign.owedDayWork,
     recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes,
     dailyBattleAudit,
     // The loan ledger (CP2b — `add-campaign-command-ui`, design D4) is
@@ -254,6 +255,7 @@ export function deserializeCampaignBody(
     pendingQuarantineRecords: body.pendingQuarantineRecords,
     gmInterventionEvents: body.gmInterventionEvents,
     timeCascadeEvents: body.timeCascadeEvents,
+    owedDayWork: body.owedDayWork,
     // Old records have no `appliedOn` (their `capturedAt` is a wall-clock
     // instant, not a campaign date): stamp the loaded campaign's date.
     recentlyAppliedOutcomes: stampMissingAppliedOn(

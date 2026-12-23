@@ -39,6 +39,7 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { finishOwedDay } from './owedDayCommit';
 
 export { COOP_ADVANCE_TIMEOUT_MS } from './coopDayAdvance';
 
@@ -129,11 +130,17 @@ function advanceOneDay(
   return advanceHostOrLocalDay(set, get, campaign);
 }
 
+/**
+ * One day's work for a campaign that may move its clock: a day it still owes
+ * first (finishOwedDay, which leaves the date alone), otherwise the next day.
+ */
 function advanceHostOrLocalDay(
   set: CampaignSet,
   get: CampaignGet,
   campaign: ICampaign,
 ): MaybePromise<DayReport | null> {
+  const finished = finishOwedDay(set, get, campaign);
+  if (finished !== undefined) return finished;
   const transport = coopHostTransport(campaign);
   if (transport) {
     return advanceCoopDayThroughHost(set, get, transport, campaign);

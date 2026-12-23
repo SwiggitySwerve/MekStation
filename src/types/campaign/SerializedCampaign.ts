@@ -218,6 +218,8 @@ export interface SerializedCampaignBody {
   readonly pendingQuarantineRecords?: readonly IUnappliedDeltaQuarantineRecord[];
   readonly gmInterventionEvents?: readonly IGmCampaignProjectedEffect[];
   readonly timeCascadeEvents?: readonly IGmTimeCascadeProjectedEffect[];
+  /** Days whose work a co-op advance still owes (`ICampaign.owedDayWork`). */
+  readonly owedDayWork?: readonly string[];
   readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
   /** Daily post-battle audit entries shown on the campaign dashboard. */
   readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];

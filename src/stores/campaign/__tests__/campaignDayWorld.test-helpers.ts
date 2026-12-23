@@ -133,7 +133,10 @@ function routeCampaignRequests(server: ICampaignServer): void {
 export interface IControlledHost {
   readonly transport: ICampaignSyncTransport;
   readonly sent: ICampaignIntent[];
-  /** The host commits the AdvanceDay: the record moves a day and a version. */
+  /**
+   * The host commits the AdvanceDay as the real one does: the record moves a
+   * day and a version and owes that day's work, then the intent is acked.
+   */
   readonly commit: () => void;
   /** The host refuses the AdvanceDay with an Error frame. */
   readonly refuse: () => void;
@@ -159,6 +162,10 @@ function controlledHost(
           currentDate: new Date(
             Date.parse(record.body.currentDate) + DAY_MS,
           ).toISOString(),
+          owedDayWork: [
+            ...(record.body.owedDayWork ?? []),
+            record.body.currentDate,
+          ],
         },
       };
       const ts = new Date().toISOString();
@@ -175,6 +182,12 @@ function controlledHost(
           scope: 'campaign',
           payload: { newDay: sent.length },
         },
+      } as IServerMessage);
+      emit({
+        kind: 'IntentAck',
+        matchId,
+        ts,
+        intentId: sent[sent.length - 1].intentId,
       } as IServerMessage);
     },
     refuse: () =>

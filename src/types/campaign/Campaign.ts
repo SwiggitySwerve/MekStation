@@ -220,6 +220,12 @@ export interface ICampaign {
    */
   readonly timeCascadeEvents?: readonly IGmTimeCascadeProjectedEffect[];
 
+  /**
+   * Days (ISO dates, oldest first) a co-op host's clock left before their
+   * work was done (owedDayWork). Absent when none is owed.
+   */
+  readonly owedDayWork?: readonly string[];
+
   /** Applied outcomes retained for current morale/windowed processors. */
   readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
 

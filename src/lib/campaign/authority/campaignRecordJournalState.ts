@@ -36,6 +36,7 @@ import { TransactionType } from '@/types/campaign/Transaction';
 
 import { addCampaignDays } from '../campaignCalendar';
 import { hiredPilotId } from '../markets/offerLifecycle';
+import { withOwedDayWork } from '../owedDayWork';
 import { replayCampaignEvents } from '../sync/applyCampaignEvent';
 import {
   CAMPAIGN_STREAM_TYPE,
@@ -223,7 +224,8 @@ const STATUS_READINESS = {
  * `stored` at `version` with `state`'s balance and, when the stored date
  * does not already map to `state.day`, the campaign start date plus
  * `state.day` calendar days (the inverse of the projection's day). A record
- * with no start date keeps its date: its projected day is always 0. Each
+ * with no start date keeps its date: its projected day is always 0. The days
+ * the date moves over are recorded as owing their work (owedDayWork). Each
  * roster projection unit the journal also holds takes the readiness of its
  * journal status; a projection unit the journal lacks, the projection's
  * other fields and force membership are kept, and a record without a roster
@@ -255,6 +257,11 @@ function recordAtJournalState(
     start !== undefined && dayBetween(start, body.currentDate) !== state.day
       ? addCampaignDays(new Date(start), state.day).toISOString()
       : body.currentDate;
+  const owedDayWork = withOwedDayWork(
+    body.owedDayWork,
+    new Date(body.currentDate),
+    new Date(currentDate),
+  );
   const roster = body.rosterProjection;
   return {
     ...stored,
@@ -262,6 +269,7 @@ function recordAtJournalState(
     body: {
       ...body,
       currentDate,
+      ...(owedDayWork === undefined ? {} : { owedDayWork }),
       finances: { ...body.finances, balance: state.balance },
       ...withoutConsumedOffers(body, state),
       ...(roster === undefined

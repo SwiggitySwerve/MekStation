@@ -47,7 +47,6 @@ import {
 } from '@/lib/campaign/processors';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { PROGRESSION_ACK_WAIT_MS } from '@/lib/multiplayer/server/progressionAckWait';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -145,29 +144,21 @@ describe('T6 compute-first against the real co-op host', () => {
   afterEach(resetWorld);
 
   it.each([
+    ['snapshot-authority, guest has not caught up', false, false],
     [
-      'snapshot-authority, resend refused by the convergence gate',
-      false,
-      'convergence-gate',
-    ],
-    [
-      'journal-native (record rewrite emulated), resend refused by the convergence gate',
+      'journal-native (record rewrite emulated), guest has not caught up',
       true,
-      'convergence-gate',
-    ],
-    [
-      'snapshot-authority, resend replayed from the receipt',
       false,
-      'receipt-replay',
     ],
+    ['snapshot-authority, guest has caught up', false, true],
     [
-      'journal-native (record rewrite emulated), resend replayed from the receipt',
+      'journal-native (record rewrite emulated), guest has caught up',
       true,
-      'receipt-replay',
+      true,
     ],
   ] as const)(
-    '%s: computed before the send, one AdvanceDay committed, saved at the host version, no processor twice',
-    async (_name, journalNative, resendPath) => {
+    '%s: one AdvanceDay committed, saved at the host version, and a resend is acknowledged without a second day',
+    async (_name, journalNative, guestCaughtUp) => {
       const store = useCampaignStore();
       store.getState().createCampaign('T6 Real Host', 'mercenary', undefined, {
         coopSession: createHostCoopSession(ROOM_CODE, MATCH_ID),
@@ -256,6 +247,7 @@ describe('T6 compute-first against the real co-op host', () => {
               currentDate: new Date(
                 Date.parse(server.record.body.currentDate) + DAY_MS,
               ).toISOString(),
+              owedDayWork: [server.record.body.currentDate],
             },
           };
         }
@@ -314,9 +306,7 @@ describe('T6 compute-first against the real co-op host', () => {
       );
 
       // The resend of the committed intent.
-      if (resendPath === 'receipt-replay') {
-        // The guest acknowledges the revision of the commit it applied, so
-        // the convergence gate lets the resend through to the receipt.
+      if (guestCaughtUp) {
         const applied = [...guestSocket.sent].reverse().find(isDayAdvanced) as
           | { readonly event: { readonly sequence: number } }
           | undefined;
@@ -332,35 +322,18 @@ describe('T6 compute-first against the real co-op host', () => {
         await flushAsyncHandlers();
       }
       const before = hostSocket.sent.length;
-      // The guest was handed the commit and has not acknowledged it, so the
-      // gate holds the resend for that ack before refusing (2.3.45).
-      if (resendPath === 'convergence-gate') {
-        jest.useFakeTimers({
-          doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
-        });
-      }
       transport.sendHostIntent(lastIntent as never);
       await flushAsyncHandlers();
-      if (resendPath === 'convergence-gate') {
-        jest.advanceTimersByTime(PROGRESSION_ACK_WAIT_MS);
-        await flushAsyncHandlers();
-        jest.useRealTimers();
-      }
       await new Promise((resolve) => setTimeout(resolve, 20));
-      const answer = hostSocket.sent.slice(before);
-      if (resendPath === 'convergence-gate') {
-        // refuseUnconvergedProgression (bindCampaignSyncConnection).
-        expect(answer).toEqual([
-          expect.objectContaining({
-            kind: 'Error',
-            code: 'CAMPAIGN_NOT_CONVERGED',
-            intentId: (lastIntent as unknown as { intentId: string }).intentId,
-          }),
-        ]);
-      } else {
-        // applyHostIntent's receipt replay: no answer frame at all (B-1).
-        expect(answer).toEqual([]);
-      }
+      // Nothing new commits, so nobody has to catch up first: the host
+      // answers from its receipt, to the sender only.
+      expect(hostSocket.sent.slice(before)).toEqual([
+        expect.objectContaining({
+          kind: 'IntentAck',
+          intentId: (lastIntent as unknown as { intentId: string }).intentId,
+        }),
+      ]);
+      expect(guestSocket.sent.some((m) => m.kind === 'IntentAck')).toBe(false);
       // Either way the day is not committed again.
       expect(hostSocket.sent.filter(isDayAdvanced)).toHaveLength(1);
       expect(entry.host.getState().day).toBe(hostDayBefore + 1);
@@ -522,6 +495,7 @@ describe('a dirty co-op host advances the day with a joined guest', () => {
             currentDate: new Date(
               Date.parse(server.record.body.currentDate) + DAY_MS,
             ).toISOString(),
+            owedDayWork: [server.record.body.currentDate],
           },
         };
       }
