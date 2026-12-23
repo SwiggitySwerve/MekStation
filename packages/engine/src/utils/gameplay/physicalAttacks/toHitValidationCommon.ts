@@ -1,7 +1,10 @@
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { calculateEnvironmentalSpecialistPhysicalToHitModifier } from '@/utils/gameplay/environmentalModifiers';
-import { getBattleFistPunchToHitModifier } from '@/utils/gameplay/quirkModifiers';
+import {
+  getBattleFistPunchToHitModifier,
+  hasOverheadArms,
+} from '@/utils/gameplay/quirkModifiers';
 import {
   calculateFrogmanPhysicalToHitModifier,
   calculateMeleeSpecialistModifier,
@@ -268,6 +271,7 @@ export function appendMeleeArmActuatorModifiers(
   input: IPhysicalAttackInput,
 ): void {
   if (!meleeWeaponIsArmMounted(input)) return;
+  appendOverheadArmsModifier(modifiers, input);
   if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) {
     modifiers.push({
       name: 'Upper arm actuator destroyed',
@@ -451,6 +455,16 @@ export function appendBattleFistModifier(
     value: modifier,
     source: 'quirk',
   });
+}
+
+/** +2 to punch or to swing a weapon mounted in an arm. */
+export function appendOverheadArmsModifier(
+  modifiers: IPhysicalModifier[],
+  input: IPhysicalAttackInput,
+): void {
+  if (hasOverheadArms(input.unitQuirks ?? [])) {
+    modifiers.push({ name: 'Overhead Arms', value: 2, source: 'quirk' });
+  }
 }
 
 export function jumpJetTargetObjectIsAutomaticSuccess(

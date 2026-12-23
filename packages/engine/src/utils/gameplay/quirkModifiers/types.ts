@@ -13,6 +13,7 @@ export type QuirkCategory =
   | 'initiative'
   | 'combat'
   | 'crit'
+  | 'heat'
   | 'campaign'
   | 'weapon';
 

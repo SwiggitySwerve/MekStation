@@ -49,6 +49,7 @@ import {
   isMultiMissileLauncher,
   loadedStatus,
 } from '@/utils/gameplay/mmlRounds';
+import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
   turretFacingOf,
@@ -356,6 +357,10 @@ export function buildLedgerModel(
     (context.unit?.heat ?? 0) +
       standing +
       totals.weaponHeat -
+      combatComputerCooling(
+        context.unit ?? {},
+        context.movementHeat + standing + totals.weaponHeat,
+      ) -
       context.heatDissipation,
   );
 

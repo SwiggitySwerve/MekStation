@@ -7,6 +7,7 @@ export {
   getQuirksByCategory,
 } from './catalog';
 export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
+export { combatComputerCooling, lifeSupportHeat } from './heatQuirks';
 export type { QuirkCategory, QuirkPipeline, IQuirkCatalogEntry } from './types';
 export {
   calculateAntiAirQuirkModifier,
@@ -30,6 +31,9 @@ export {
 } from './weaponQuirks';
 export {
   getBattleFistPunchToHitModifier,
+  hasBarrelFist,
+  hasOverheadArms,
+  hasReinforcedLegs,
   getPrototypeCriticalHitModifier,
   getWeakLegsCriticalLocations,
   hasNoArms,

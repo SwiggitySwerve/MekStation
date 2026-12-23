@@ -14,6 +14,7 @@ import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { iNarcHomingTeams } from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
+import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -67,7 +68,9 @@ function heatDissipationForAI(unit: IUnitGameState): number {
       unit.heatSinks ?? BASE_HEAT_SINKS,
       unit.heatSinkType,
       unit.componentDamage?.heatSinksDestroyed,
-    ) - standingHeat(unit)
+    ) -
+    standingHeat(unit) +
+    combatComputerCooling(unit, Infinity)
   );
 }
 

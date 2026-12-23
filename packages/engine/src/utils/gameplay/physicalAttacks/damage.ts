@@ -2,6 +2,7 @@ import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import physicalWeaponFormulas from '@/types/equipment/physicalWeaponFormulas.json';
 import { type IFormula } from '@/types/equipment/VariableEquipment';
+import { hasReinforcedLegs } from '@/utils/gameplay/quirkModifiers';
 import { getMeleeSpecialistDamageBonus } from '@/utils/gameplay/spaModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
@@ -18,6 +19,7 @@ import {
   getJumpJetAttackDamage,
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
+import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import { attackerHasActiveTsm } from './toHitValidationCommon';
 import { IPhysicalAttackInput, isZweihanderPhysicalAttackType } from './types';
@@ -234,10 +236,9 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
       ? handWeaponBaseDamage('claw', input.attackerTonnage)
       : Math.ceil(input.attackerTonnage / PUNCH_DAMAGE_DIVISOR)) +
     twoHandedZweihanderDamageBonus(input);
-  const actuators = input.componentDamage.actuators;
   let multiplier = tsmMultiplier(input);
-  if (actuators[ActuatorType.UPPER_ARM]) multiplier /= 2;
-  if (actuators[ActuatorType.LOWER_ARM]) multiplier /= 2;
+  if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) multiplier /= 2;
+  if (selectedArmActuatorDown(input, ActuatorType.LOWER_ARM)) multiplier /= 2;
   const damage = Math.floor(base * multiplier) + punchDamageBonus(input);
 
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
@@ -327,7 +328,10 @@ export function calculateDFADamageToTarget(
 export function calculateDFADamageToAttacker(
   input: IPhysicalAttackInput,
 ): number {
-  return Math.ceil(input.attackerTonnage / DFA_ATTACKER_DAMAGE_DIVISOR);
+  const damage = Math.ceil(input.attackerTonnage / DFA_ATTACKER_DAMAGE_DIVISOR);
+  return hasReinforcedLegs(input.unitQuirks ?? [])
+    ? Math.floor(damage / 2)
+    : damage;
 }
 
 export function calculateHatchetDamage(input: IPhysicalAttackInput): number {

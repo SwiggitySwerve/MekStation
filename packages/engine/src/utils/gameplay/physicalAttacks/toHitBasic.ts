@@ -1,4 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { hasBarrelFist } from '@/utils/gameplay/quirkModifiers';
 
 import type {
   IPhysicalAttackInput,
@@ -17,6 +18,7 @@ import {
   UPPER_ARM_PUNCH_MODIFIER,
   UPPER_LEG_KICK_MODIFIER,
 } from './constants';
+import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import {
   canCharge,
   canDFA,
@@ -28,6 +30,8 @@ import {
 import {
   appendCommonModifiers,
   appendBattleFistModifier,
+  appendOverheadArmsModifier,
+  selectedPunchArm,
   appendPilotingDifferentialModifier,
   appendDfaTargetClassModifier,
   appendEnvironmentalSpecialistPhysicalModifier,
@@ -59,9 +63,7 @@ export function calculatePunchToHit(
   if (automaticSuccess) return automaticSuccess;
 
   const modifiers: IPhysicalModifier[] = [];
-  const actuators = input.componentDamage.actuators;
-
-  if (actuators[ActuatorType.UPPER_ARM]) {
+  if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) {
     modifiers.push({
       name: 'Upper arm actuator destroyed',
       value: UPPER_ARM_PUNCH_MODIFIER,
@@ -69,18 +71,23 @@ export function calculatePunchToHit(
     });
   }
 
-  if (actuators[ActuatorType.LOWER_ARM]) {
+  if (selectedArmActuatorDown(input, ActuatorType.LOWER_ARM)) {
     modifiers.push({
-      name: 'Lower arm actuator destroyed',
+      name: 'Lower arm actuator missing or destroyed',
       value: LOWER_ARM_PUNCH_MODIFIER,
       source: 'actuator',
     });
   }
 
+  // A missing hand counts like a destroyed one (PunchAttackAction.java:321-329).
   const usingClaws = selectedPunchArmHasClaw(input);
-  if (actuators[ActuatorType.HAND] && !usingClaws) {
+  if (
+    !usingClaws &&
+    selectedArmActuatorDown(input, ActuatorType.HAND) &&
+    !hasBarrelFist(input.unitQuirks ?? [], selectedPunchArm(input))
+  ) {
     modifiers.push({
-      name: 'Hand actuator destroyed',
+      name: 'Hand actuator missing or destroyed',
       value: HAND_PUNCH_MODIFIER,
       source: 'actuator',
     });
@@ -100,6 +107,7 @@ export function calculatePunchToHit(
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendBattleFistModifier(modifiers, input);
+  appendOverheadArmsModifier(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 

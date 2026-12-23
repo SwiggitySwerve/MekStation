@@ -38,6 +38,16 @@ export const UNIT_QUIRK_IDS = {
   NO_ARMS: 'no_arms',
   LOW_ARMS: 'low_arms',
 
+  BARREL_FISTS_LA: 'barrel_fists_la',
+  BARREL_FISTS_RA: 'barrel_fists_ra',
+  OVERHEAD_ARMS: 'overhead_arms',
+  REINFORCED_LEGS: 'reinforced_legs',
+
+  // Heat quirks
+  COMBAT_COMPUTER: 'combat_computer',
+  IMPROVED_LIFE_SUPPORT: 'imp_life_support',
+  POOR_LIFE_SUPPORT: 'poor_life_support',
+
   // Initiative quirks
   COMMAND_MECH: 'command_mech',
   BATTLE_COMPUTER: 'battle_computer',
@@ -241,6 +251,67 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'physical',
     pipelines: ['physical'],
     combatEffect: 'Registered quirk; no source-backed combat resolver',
+    isPositive: false,
+  },
+
+  [UNIT_QUIRK_IDS.BARREL_FISTS_LA]: {
+    id: UNIT_QUIRK_IDS.BARREL_FISTS_LA,
+    name: 'Barrel Fists (LA)',
+    category: 'physical',
+    pipelines: ['physical'],
+    combatEffect: 'No +1 to punch with a left arm that has no working hand',
+    isPositive: true,
+  },
+  [UNIT_QUIRK_IDS.BARREL_FISTS_RA]: {
+    id: UNIT_QUIRK_IDS.BARREL_FISTS_RA,
+    name: 'Barrel Fists (RA)',
+    category: 'physical',
+    pipelines: ['physical'],
+    combatEffect: 'No +1 to punch with a right arm that has no working hand',
+    isPositive: true,
+  },
+  [UNIT_QUIRK_IDS.OVERHEAD_ARMS]: {
+    id: UNIT_QUIRK_IDS.OVERHEAD_ARMS,
+    name: 'Overhead Arms',
+    category: 'physical',
+    pipelines: ['physical'],
+    combatEffect: '+2 to punch or swing a weapon held in an arm',
+    isPositive: true,
+  },
+  [UNIT_QUIRK_IDS.REINFORCED_LEGS]: {
+    id: UNIT_QUIRK_IDS.REINFORCED_LEGS,
+    name: 'Reinforced Legs',
+    category: 'physical',
+    pipelines: ['physical', 'damage'],
+    combatEffect: 'Takes half the damage of its own Death from Above',
+    isPositive: true,
+  },
+
+  // Heat quirks
+  [UNIT_QUIRK_IDS.COMBAT_COMPUTER]: {
+    id: UNIT_QUIRK_IDS.COMBAT_COMPUTER,
+    name: 'Combat Computer',
+    category: 'heat',
+    pipelines: ['heat'],
+    combatEffect: 'Up to 4 less heat each turn',
+    isPositive: true,
+  },
+  [UNIT_QUIRK_IDS.IMPROVED_LIFE_SUPPORT]: {
+    id: UNIT_QUIRK_IDS.IMPROVED_LIFE_SUPPORT,
+    name: 'Improved Life Support',
+    category: 'heat',
+    pipelines: ['heat'],
+    combatEffect:
+      'With damaged life support, heat hurts the pilot as if it were 5 lower',
+    isPositive: true,
+  },
+  [UNIT_QUIRK_IDS.POOR_LIFE_SUPPORT]: {
+    id: UNIT_QUIRK_IDS.POOR_LIFE_SUPPORT,
+    name: 'Poor Life Support',
+    category: 'heat',
+    pipelines: ['heat'],
+    combatEffect:
+      'With damaged life support, heat hurts the pilot as if it were 5 higher',
     isPositive: false,
   },
 
