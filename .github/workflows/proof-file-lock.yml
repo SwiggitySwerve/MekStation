@@ -1,0 +1,31 @@
+name: Proof / Windows File Lock
+
+# Throwaway: proves scripts/desktop-update lockFile without any installer.
+on:
+  push:
+    branches: [proof/windows-file-lock-20261222]
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/desktop-update
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Find or install NSIS
+        shell: bash
+        run: |
+          nsis="/c/Program Files (x86)/NSIS"
+          [ -f "$nsis/makensis.exe" ] || choco install nsis -y --no-progress
+          "$nsis/makensis.exe" -VERSION
+      - name: Prove the lock
+        shell: bash
+        run: node scripts/desktop-update/prove-lock.ts
