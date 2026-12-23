@@ -16,19 +16,19 @@
  * playtest/swarm-runs/smoke/ (gitignored).
  *
  * Usage:
- *   node scripts/swarm-configs/smoke/run-matrix.js               # full matrix
- *   node scripts/swarm-configs/smoke/run-matrix.js --runs=5      # cheaper sweep
- *   node scripts/swarm-configs/smoke/run-matrix.js --seed=42     # override seed
+ *   node scripts/swarm-configs/smoke/run-matrix.mjs               # full matrix
+ *   node scripts/swarm-configs/smoke/run-matrix.mjs --runs=5      # cheaper sweep
+ *   node scripts/swarm-configs/smoke/run-matrix.mjs --seed=42     # override seed
  *
  * PT-Phase 1 of `~/.claude/plans/snappy-sprouting-giraffe.md`.
  */
 
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const SMOKE_DIR = path.join(__dirname);
-const PROJECT_ROOT = path.resolve(__dirname, '..', '..', '..');
+const SMOKE_DIR = import.meta.dirname;
+const PROJECT_ROOT = path.resolve(SMOKE_DIR, '..', '..', '..');
 const OUTPUT_ROOT = path.join(PROJECT_ROOT, 'playtest', 'swarm-runs', 'smoke');
 
 function parseArgs() {
@@ -236,7 +236,7 @@ function emitAggregate(results, totalMs) {
 
 function main() {
   const args = parseArgs();
-  const configs = listConfigs().filter((f) => f !== 'run-matrix.js'); // safety
+  const configs = listConfigs().filter((f) => f !== 'run-matrix.mjs'); // safety
   // README.md isn't a JSON config but listConfigs filters by .json, so it's
   // already excluded. Same for any non-json artifact.
   console.log(

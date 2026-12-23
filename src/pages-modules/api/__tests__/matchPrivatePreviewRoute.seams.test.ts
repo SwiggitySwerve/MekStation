@@ -232,7 +232,7 @@ describe('U5a admission: production export reachability', () => {
     });
     await exportHandler(req, res);
     expect(res._getStatusCode()).toBe(200);
-    const httpBody: Record<string, unknown> = res._getJSONData();
+    const httpBody = res._getJSONData() as Record<string, unknown>;
     expect(httpBody).toHaveProperty('lineage');
     expect(serviceBody).not.toHaveProperty('lineage');
     const { lineage: _lineage, ...withoutLineage } = httpBody;

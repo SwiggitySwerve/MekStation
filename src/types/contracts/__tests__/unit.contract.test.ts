@@ -29,8 +29,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  isDefinitionForFamily,
+  UNIT_DEFINITION_FAMILIES,
+} from '@/services/units/unitLoaderService/definitionTypes';
 import { assertUnitShape } from '@/services/units/unitShapeGuard';
-import { UnitContract } from '@/types/contracts';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 
 // cwd is the repo root under Jest (as unit.tonnage.contract.test.ts relies on).
@@ -43,6 +47,11 @@ function readUnit(relPath: string): unknown {
   const fullPath = path.join(UNITS_ROOT, relPath);
   const raw = fs.readFileSync(fullPath, 'utf-8');
   return JSON.parse(raw);
+}
+
+function readSchema(): { properties: { unitType: { enum: string[] } } } {
+  const file = 'public/data/equipment/_schema/unit-schema.json';
+  return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
 }
 
 // One representative fixture per unitType present in the corpus today.
@@ -62,6 +71,51 @@ const REPRESENTATIVE_FIXTURES = [
     relPath: 'infantry/foot-rifle-platoon.json',
   },
 ];
+
+const MOVEMENT_POINTS = [
+  'walk',
+  'jump',
+  'cruiseMP',
+  'flankMP',
+  'jumpMP',
+  'groundMP',
+  'umuMP',
+  'vtolMP',
+  'safeThrust',
+  'maxThrust',
+];
+
+const isCount = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/**
+ * Rules of `docs/data/portable-unit-contract.md` that the JSON Schema cannot
+ * state for every family: family membership, whole movement points, the battle
+ * armor trooper count and a non-negative stored BV.
+ */
+function portableContractIssues(
+  family: UnitFamily,
+  unit: IUnitContract,
+): string[] {
+  const facts: Readonly<Record<string, unknown>> = unit;
+  const movement = (facts.movement ?? {}) as Readonly<Record<string, unknown>>;
+  const issues = MOVEMENT_POINTS.filter(
+    (key) => key in movement && !isCount(movement[key]),
+  ).map((key) => `movement.${key} is not a whole number`);
+  if (!isDefinitionForFamily(family, unit))
+    issues.push('unitType not in family');
+  if ((facts.family ?? family) !== family) issues.push('family conflicts');
+  if (family === 'battlearmor' && facts.tonnage !== undefined) {
+    if (!isCount(facts.tonnage) || facts.tonnage === 0)
+      issues.push('tonnage is not a trooper count');
+    else if ((facts.squadSize ?? facts.tonnage) !== facts.tonnage)
+      issues.push('tonnage conflicts with squadSize');
+  }
+  const { bv } = facts;
+  if (bv != null && !(typeof bv === 'number' && bv >= 0))
+    issues.push('bv is not a non-negative number');
+  return issues;
+}
 
 describe('UnitContract round-trip', () => {
   describe('Per-unitType representative fixtures', () => {
@@ -100,18 +154,28 @@ describe('UnitContract round-trip', () => {
         expect(index.units).toHaveLength(index.totalUnits);
 
         const failures: { file: string; id: unknown; issue: unknown }[] = [];
-        let validated = 0;
-        for (const row of index.units) {
-          const file = path.relative(REPO_ROOT, path.join(dir, row.path));
+        const rows = new Map(index.units.map((row) => [row.path, row.id]));
+        const ids = new Set<string>();
+        let indexed = 0;
+        // Walk the files on disk: a few are not listed in index.json.
+        const files = fs
+          .readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+          .map((name) => name.split(path.sep).join('/'))
+          .filter(
+            (name) =>
+              name.endsWith('.json') &&
+              !/(^|\/)(index|units-manifest)\.json$/.test(name),
+          );
+        for (const name of files) {
+          const file = path.relative(REPO_ROOT, path.join(dir, name));
+          const rowId = rows.get(name);
           let parsed: unknown;
           try {
-            parsed = JSON.parse(
-              fs.readFileSync(path.join(dir, row.path), 'utf-8'),
-            );
+            parsed = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf-8'));
           } catch (e) {
             failures.push({
               file,
-              id: row.id,
+              id: rowId,
               issue: `JSON read/parse error: ${e}`,
             });
             continue;
@@ -120,19 +184,27 @@ describe('UnitContract round-trip', () => {
           if (!result.success) {
             failures.push({
               file,
-              id: row.id,
+              id: rowId,
               // First issue keeps the failure summary readable.
               issue: result.error.issues[0],
             });
             continue;
           }
-          try {
-            assertUnitShape(parsed, { id: row.id, family }, file);
-          } catch (e) {
-            failures.push({ file, id: row.id, issue: String(e) });
+          const issues = portableContractIssues(family, result.data);
+          if (ids.has(result.data.id)) issues.push('duplicate id in family');
+          ids.add(result.data.id);
+          if (issues.length > 0) {
+            failures.push({ file, id: result.data.id, issue: issues });
             continue;
           }
-          validated++;
+          if (rowId === undefined) continue;
+          try {
+            assertUnitShape(parsed, { id: rowId, family }, file);
+          } catch (e) {
+            failures.push({ file, id: rowId, issue: String(e) });
+            continue;
+          }
+          indexed++;
         }
 
         if (failures.length > 0) {
@@ -142,10 +214,20 @@ describe('UnitContract round-trip', () => {
           );
         }
         // Every indexed unit was actually validated, none skipped.
-        expect(validated).toBe(index.units.length);
+        expect(indexed).toBe(index.units.length);
       },
       // Allow extra time — the BattleMech walk parses ~4.3k JSON files.
       60_000,
+    );
+  });
+
+  it('assigns every schema unitType to exactly one family', () => {
+    const assigned: string[] = UNIT_FAMILIES.flatMap((family) => [
+      ...UNIT_DEFINITION_FAMILIES[family].unitTypes,
+    ]);
+    const schema = readSchema();
+    expect([...assigned].sort()).toEqual(
+      [...schema.properties.unitType.enum].sort(),
     );
   });
 

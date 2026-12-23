@@ -295,7 +295,7 @@ New runs SHALL NOT write the legacy `simulation-reports/games/<run-timestamp>/<g
 
 ### Requirement: Readable Event-Log Companion Formatter Contract
 
-`scripts/format-event-log.py` SHALL convert a `<gameId>.jsonl` log (from Per-Game Event Log Persistence) into `<gameId>.readable.txt`. It SHALL read only canonical engine field names and SHALL NOT invent fields:
+`scripts/format-event-log.ts` SHALL convert a `<gameId>.jsonl` log (from Per-Game Event Log Persistence) into `<gameId>.readable.txt`. It SHALL read only canonical engine field names and SHALL NOT invent fields:
 
 | Event type | Canonical payload fields the formatter MUST read |
 |---|---|
@@ -352,7 +352,7 @@ New runs SHALL NOT write the legacy `simulation-reports/games/<run-timestamp>/<g
 
 ### Requirement: Readable Event-Log Companion Columnar Layout
 
-`scripts/format-event-log.py` SHALL emit each event as a fixed-width prefix plus variable summary, so `awk`, `grep` and `cut` work without per-type regexes:
+`scripts/format-event-log.ts` SHALL emit each event as a fixed-width prefix plus variable summary, so `awk`, `grep` and `cut` work without per-type regexes:
 
 ```
 s<seq:5d> t<turn:2d> <phase:8s> <side:9s> <actor:14s> <action:24s>  <action-summary>

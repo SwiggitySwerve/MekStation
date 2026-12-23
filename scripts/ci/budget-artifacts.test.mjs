@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
+import tar from 'tar-stream';
 
 import { checkPackageMetrics, installerMetrics } from './budget-artifacts.mjs';
+import { measureWeb, verifyInstaller } from './budget-census.mjs';
 import { loadBudgets, serializeBudgets } from './budget-config.mjs';
 
 const source = process.cwd();
@@ -26,7 +29,7 @@ test('former package byte breaches remain exact advisory measurements', () => {
   }
 });
 
-function fixture(fn) {
+async function fixture(fn) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'budget-package-'));
   const write = (file, contents) => {
     const target = path.join(root, file);
@@ -35,19 +38,13 @@ function fixture(fn) {
   };
   try {
     write('config/ci/budgets.json', serializeBudgets(loadBudgets()));
-    write(
-      'scripts/ci/budget-package.py',
-      fs.readFileSync('scripts/ci/budget-package.py'),
-    );
-    for (const file of ['budget_files.py', 'budget-installer.py'])
-      write(`scripts/ci/${file}`, fs.readFileSync(`scripts/ci/${file}`));
     write('.next/standalone/server.js', 'server');
     write('.next/standalone/.next/BUILD_ID', 'build');
     write('.next/static/hidden.js', 'static');
     write('desktop/dist/electron/main.js', 'desktop');
     write('public/record-sheets/sheet.svg', 'sheet');
     write('.next/standalone/public/record-sheets/sheet.svg', 'sheet');
-    return fn(root, write);
+    return await fn(root, write);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -66,8 +63,29 @@ function run(root, args = [], env = process.env) {
   );
 }
 
+/** Gzipped tar of the given [header, content] entries. */
+async function tarGz(entries) {
+  const pack = tar.pack();
+  for (const [header, content] of entries) pack.entry(header, content);
+  pack.finalize();
+  const chunks = [];
+  for await (const chunk of pack) chunks.push(chunk);
+  return gzipSync(Buffer.concat(chunks));
+}
+
+/** Tar entries for every file under directory, below the prefix. */
+function fileEntries(directory, prefix) {
+  return fs
+    .readdirSync(directory, { recursive: true })
+    .filter((name) => fs.statSync(path.join(directory, name)).isFile())
+    .map((name) => [
+      { name: `${prefix}/${name.split(path.sep).join('/')}` },
+      fs.readFileSync(path.join(directory, name)),
+    ]);
+}
+
 test('Linux installer must include every unpacked member and identical public bytes', () =>
-  fixture((root, write) => {
+  fixture(async (root, write) => {
     const unpacked = path.join(root, 'desktop/release/linux-unpacked');
     write(
       'desktop/release/linux-unpacked/resources/next-standalone/server.js',
@@ -80,21 +98,12 @@ test('Linux installer must include every unpacked member and identical public by
     write('desktop/release/linux-unpacked/MekStation', 'complete runtime');
     write('desktop/release-upload/MekStation.tar.gz', 'placeholder');
     const archive = path.join(root, 'desktop/release-upload/MekStation.tar.gz');
-    const create = () => {
-      const result = spawnSync(
-        'python',
-        [
-          '-B',
-          '-c',
-          'import sys,tarfile;t=tarfile.open(sys.argv[1],"w:gz");t.add(sys.argv[2],arcname="MekStation");t.close()',
-          archive,
-          unpacked,
-        ],
-        { stdio: ['ignore', 'pipe', 'pipe'] },
+    const create = async () =>
+      fs.writeFileSync(
+        archive,
+        await tarGz(fileEntries(unpacked, 'MekStation')),
       );
-      assert.equal(result.status, 0);
-    };
-    create();
+    await create();
     const complete = run(root, ['--kind', 'installers', '--report', 'r.json']);
     assert.equal(complete.status, 0, complete.stderr);
     assert.equal(
@@ -109,12 +118,12 @@ test('Linux installer must include every unpacked member and identical public by
       run(root, ['--kind', 'installers', '--report', 'r.json']).status,
       1,
     );
-    create();
+    await create();
     write(
       'desktop/release/linux-unpacked/resources/next-standalone/public/record-sheets/sheet.svg',
       'wrong public',
     );
-    create();
+    await create();
     assert.equal(
       run(root, ['--kind', 'installers', '--report', 'r.json']).status,
       1,
@@ -164,22 +173,68 @@ test('existing ZIP omission/tampering cannot count as the same complete artifact
     const result = run(root, ['--kind', 'web', '--report', 'r.json']);
     assert.equal(result.status, 0, result.stderr);
     fs.writeFileSync(path.join(root, 'web-build.zip'), 'not a zip');
-    const verify = spawnSync(
-      'python',
-      [
-        '-B',
-        path.join(source, 'scripts/ci/budget-package.py'),
-        '--root',
-        root,
-        '--archive',
-        path.join(root, 'web-build.zip'),
-        '--report',
-        path.join(root, 'verify.json'),
-        '--verify-existing',
-      ],
-      { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] },
+    const archive = path.join(root, 'web-build.zip');
+    const verify = () => measureWeb(root, archive, { verifyExisting: true });
+    assert.throws(verify, /Not a ZIP archive/);
+    assert.equal(run(root, ['--kind', 'web', '--report', 'r.json']).status, 0);
+    const zip = fs.readFileSync(archive);
+    assert.equal(verify().webZipBytes, zip.length);
+    // Same size, different bytes; then a file the ZIP never saw.
+    fs.writeFileSync(path.join(root, '.next/static/hidden.js'), 'STATIC');
+    assert.throws(verify, /ZIP byte mismatch/);
+    fs.writeFileSync(path.join(root, '.next/static/hidden.js'), 'static');
+    fs.writeFileSync(path.join(root, '.next/static/new.js'), 'new');
+    assert.throws(verify, /ZIP inventory differs/);
+    fs.unlinkSync(path.join(root, '.next/static/new.js'));
+    const corrupt = Buffer.from(zip);
+    corrupt[corrupt.indexOf('PK\x01\x02') + 16] ^= 0xff; // recorded CRC
+    fs.writeFileSync(archive, corrupt);
+    assert.throws(verify, /Corrupt ZIP member/);
+    assert.throws(
+      () => measureWeb(root, path.join(root, 'public/web-build.zip')),
+      /outside artifact inputs/,
     );
-    assert.notEqual(verify.status, 0);
+  }));
+
+test('installer members cannot traverse, repeat, leave the root or be special files', () =>
+  fixture(async (root, write) => {
+    const unpacked = path.join(root, 'unpacked');
+    const runtime = 'resources/next-standalone';
+    write(`unpacked/${runtime}/server.js`, 'server');
+    write(`unpacked/${runtime}/public/sheet.svg`, 'sheet');
+    write('unpacked/copy', 'server');
+    write(`unpacked/${runtime}/public/record-sheets/sheet.svg`, 'sheet');
+    write('public/sheet.svg', 'sheet');
+    const archive = path.join(root, 'installer.tar.gz');
+    const verify = async (extra, omit = '') => {
+      const entries = fileEntries(unpacked, 'app').filter(
+        ([header]) => header.name !== omit,
+      );
+      fs.writeFileSync(archive, await tarGz([...entries, ...extra]));
+      return verifyInstaller(archive, unpacked, path.join(root, 'public'));
+    };
+    assert.equal((await verify([])).members, 4);
+    const hardLink = {
+      name: 'app/copy',
+      type: 'link',
+      linkname: `app/${runtime}/server.js`,
+    };
+    assert.equal((await verify([[hardLink]], 'app/copy')).members, 4);
+    for (const [header, message] of [
+      [{ name: 'app/../escape' }, /Unsafe\/duplicate/],
+      [{ name: 'app//etc/passwd' }, /Unsafe\/duplicate/],
+      [{ name: 'app/copy' }, /Unsafe\/duplicate/],
+      [{ name: 'elsewhere' }, /outside application root/],
+      [{ name: `other/${runtime}/server.js` }, /missing\/ambiguous/],
+      [{ name: 'app/pipe', type: 'fifo' }, /Unknown installer member type/],
+      [{ name: 'app/dangling', type: 'link', linkname: 'no' }, /unreadable/],
+      [{ name: 'app/extra' }, /differ from complete unpacked/],
+    ])
+      await assert.rejects(
+        verify([[header, header.type ? undefined : 'x']]),
+        message,
+        header.name,
+      );
   }));
 
 test('web census distinguishes present and dangling npm links and rejects real escapes', (context) =>
@@ -269,7 +324,7 @@ test('web measurement keeps both its report and exact ZIP beside the requested e
   }));
 
 test('installer CLI counts every installer, rejects missing inventory and cannot accept subsets', () =>
-  fixture((root, write) => {
+  fixture(async (root, write) => {
     assert.equal(
       run(root, ['--kind', 'installers', '--report', 'r.json']).status,
       1,
@@ -284,7 +339,7 @@ test('installer CLI counts every installer, rejects missing inventory and cannot
       Buffer.byteLength('larger installer'),
     );
     assert.deepEqual(report.violations, []);
-    assert.equal(installerMetrics(root).files.length, 2);
+    assert.equal((await installerMetrics(root)).files.length, 2);
     assert.equal(
       run(root, [
         '--kind',
