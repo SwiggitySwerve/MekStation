@@ -486,10 +486,13 @@ test('plans sight from each leg, turns to aim and commits one run @game', async 
   page,
 }, info) => {
   await page.setViewportSize(viewport(720, 320));
+  // No battle modifiers: drawn weather and ground change what a run can reach.
   await startInteractiveQuickSkirmish(
     page,
     [/Wolverine WVR-6R/i, /Marauder MAD-3R/i],
     987,
+    undefined,
+    0,
   );
   await beginPlayerMovement(page);
   await page.getByTestId('compact-focus').tap();
@@ -1584,7 +1587,7 @@ async function withLowBuilding(page: Page) {
       if (!host) return;
       stop();
       const { hexes } = host.getGrid();
-      const key = '-2,-3';
+      const key = '-2,-2';
       const hex = hexes.get(key)!;
       hexes.set(key, {
         ...hex,
@@ -1601,6 +1604,9 @@ async function withLowBuilding(page: Page) {
   });
 }
 
+/** The enemy closes in: an Awesome ends its move behind the low building, a
+ * Thunderbolt inside it and a Warhammer beside it. No battle modifiers, so the
+ * drawn weather and light do not change the odds. */
 async function readyToFire(page: Page) {
   await startInteractiveQuickSkirmish(
     page,
@@ -1612,6 +1618,7 @@ async function readyToFire(page: Page) {
     ],
     987,
     withLowBuilding,
+    0,
   );
   await advance(page).tap();
   const choice = page.getByRole('button', { name: 'Go first', exact: true });
@@ -1734,7 +1741,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await readyToFire(page);
   const palette = page.getByTestId('attack-intent-composer');
   const candidates = page.getByTestId('compact-targets');
-  const thunderbolt = candidates.getByRole('button', { name: /Thunderbolt/i });
+  const covered = candidates.getByRole('button', { name: /Awesome/i });
   const fire = page.getByTestId('volley-fire-button');
   const capture = (name: string) =>
     page.screenshot({
@@ -1743,16 +1750,16 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     });
   await capture('ready-844');
   await page.setViewportSize(viewport(390, 844));
-  await expectFiringRow(thunderbolt);
+  await expectFiringRow(covered);
   await capture('ready-390');
   await checkAimLabels(page);
   await page.setViewportSize(viewport(844, 390));
   await expect(candidates.getByRole('button').first()).toHaveAccessibleName(
-    /Shadow Hawk.*6\+.*72%/i,
+    /Warhammer.*7 hexes, 8\+, 42%/i,
   );
-  await expect(thunderbolt).toHaveAccessibleName(/9 hexes, 8\+, 42%/);
-  const target = (await thunderbolt.getAttribute('data-target-unit'))!;
-  const contact = await thunderbolt.getAttribute('data-target-number');
+  await expect(covered).toHaveAccessibleName(/8 hexes, 8\+, 42%/);
+  const target = (await covered.getAttribute('data-target-unit'))!;
+  const contact = await covered.getAttribute('data-target-number');
   expect(contact).toMatch(/^\d+$/);
   await expect(page.getByTestId('compact-target-odds-' + target)).toHaveText(
     '#' + contact + ' 42%',
@@ -1772,7 +1779,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await capture('target-844');
   await expect(page.getByTestId('compact-target-reticle')).toHaveAttribute(
     'data-hex',
-    '-2,-4',
+    '-2,-3',
   );
   await page.setViewportSize(viewport(390, 844));
   await capture('target-390');
@@ -1781,7 +1788,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await expect(roll).toHaveAttribute('data-open-target-number', '7');
   await expect(page.getByTestId('cover-shot-preview-cover')).toHaveAttribute(
     'data-hex',
-    '-2,-3',
+    '-2,-2',
   );
   await expect(page.getByTestId('cover-shot-preview')).toHaveAttribute(
     'pointer-events',
@@ -1996,7 +2003,7 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   await expect(fire).toBeDisabled();
   await expect(other).toHaveAttribute('aria-pressed', 'true');
   expect((await draft(page)).attack.assignments).toEqual([]);
-  await choices.getByRole('button', { name: /Thunderbolt/ }).tap();
+  await choices.getByRole('button', { name: /Awesome/ }).tap();
   const primary = await aim.getAttribute('data-target-id');
   await expect(fire).toHaveText('Fire 2');
   await grip.tap();
@@ -2034,7 +2041,7 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   } finally {
     await input.detach();
   }
-  await expect(aim).toHaveAccessibleName(/Shadow Hawk/);
+  await expect(aim).toHaveAccessibleName(/Thunderbolt/);
   await expect(choices).toBeHidden();
   expect((await draft(page)).attack.assignments).toEqual(
     pair.attack.assignments,
@@ -2045,12 +2052,12 @@ test('aims a staged weapon from the ranked list, locks its torso and edits split
   await expect(aim).toHaveAttribute('data-target-id', primary!);
   await expect(aim).toBeFocused();
   await aim.tap();
-  const shadow = choices.getByRole('button', { name: /Shadow Hawk/i });
-  const second = await shadow.getAttribute('data-target-unit');
+  const thunderbolt = choices.getByRole('button', { name: /Thunderbolt/i });
+  const second = await thunderbolt.getAttribute('data-target-unit');
   await capture('compare-390');
   const camera = page.getByTestId('map-viewport-sizer');
   const framing = await camera.getAttribute('viewBox');
-  await shadow.tap();
+  await thunderbolt.tap();
   await expect(aim).toHaveAttribute('data-target-id', second!);
   expect((await draft(page)).attack.assignments).toEqual(
     pair.attack.assignments,
@@ -2132,10 +2139,9 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
   const choices = page.getByTestId('compact-targets');
   const enemy = (name: RegExp) => choices.getByRole('button', { name });
   const before = await draft(page);
-  const primary =
-    (await enemy(/Thunderbolt/).getAttribute('data-target-unit'))!;
-  const second = (await enemy(/Shadow Hawk/).getAttribute('data-target-unit'))!;
-  const number = await enemy(/Shadow Hawk/).getAttribute('data-target-number');
+  const primary = (await enemy(/Awesome/).getAttribute('data-target-unit'))!;
+  const second = (await enemy(/Thunderbolt/).getAttribute('data-target-unit'))!;
+  const number = await enemy(/Thunderbolt/).getAttribute('data-target-number');
   const aimAt = (id: string) =>
     page
       .getByTestId('unit-token-' + id)
@@ -2177,7 +2183,7 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
         await expect(current).toHaveAccessibleName(/Medium Laser.*Left Arm/);
         await expect(readout).toContainText('M Laser · LA');
         await expect(odds).toHaveText(/17%/);
-        await expect(enemy(/Thunderbolt/)).toHaveAccessibleName(/17%/);
+        await expect(enemy(/Awesome/)).toHaveAccessibleName(/17%/);
         expect(await draft(page)).toEqual(before);
       }
     }
@@ -2251,7 +2257,7 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
   );
   await laser.tap();
   await expect(grip).toHaveAttribute('aria-expanded', 'false');
-  await expect(enemy(/Shadow Hawk/)).toHaveAttribute(
+  await expect(enemy(/Thunderbolt/)).toHaveAttribute(
     'data-target-number',
     number!,
   );
@@ -2272,10 +2278,10 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
   await capture('wheel-split-390');
   for (const width of [320, 360, 380, 390]) {
     await page.setViewportSize(viewport(width, width === 320 ? 568 : 844));
-    await expect(current).toHaveAccessibleName(/Medium Laser.*Right Arm.*#3/);
+    await expect(current).toHaveAccessibleName(/Medium Laser.*Right Arm.*#2/);
     for (const label of [
       current.getByText('M Laser', { exact: true }),
-      page.getByTestId('attack-focused-target').getByText('Shadow Hawk'),
+      page.getByTestId('attack-focused-target').getByText('Thunderbolt'),
     ]) {
       await expect(label).toBeVisible();
       const fits = await label.evaluate(
@@ -2285,11 +2291,11 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
     }
     if (width === 320) {
       await checkAimLabels(page);
-      // The selected Shadow Hawk sits directly below two other enemies.
-      // Its price should stay beside its sights instead of above the group.
+      // The selected Thunderbolt stands directly in front of the Awesome.
+      // Its price should stay beside its sights instead of above both.
       const need = page.getByTestId('cover-shot-preview-need');
       const sights = page.getByTestId('compact-target-reticle');
-      await expect(need).toHaveText('9+');
+      await expect(need).toHaveText('11+ → 12+');
       await expect
         .poll(async () => {
           const a = (await need.boundingBox())!;

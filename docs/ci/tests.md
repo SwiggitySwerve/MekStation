@@ -22,6 +22,6 @@ Engine, play and server tests import nothing above their own package, and `npm r
 
 ## Still to do
 
-When the engine rework is done, run the slow groups on pull requests again (#3729). Delete `config/jest/deferred-tests.js`, its test `scripts/__tests__/jest-deferred-tests.test.ts`, its use in `jest.config.js` and `scripts/jest/cached-tests.js`, and the step "Leave slow unrelated test groups to main" in `pr-checks.yml`.
+Pull requests leave the miniature model tests to main (#3729). When the models have moved to their own repository, delete `config/jest/deferred-tests.js`, its test `scripts/__tests__/jest-deferred-tests.test.ts`, its use in `jest.config.js` and `scripts/jest/cached-tests.js`, and the step "Leave the miniature model tests to main" in `pr-checks.yml`.
 
 After the first complete run in CI, refresh the weights that balance the jobs: `npm run test:durations -- <reports>`, with the `jest-results-*.json` reports of every package job, shard and extra suite.

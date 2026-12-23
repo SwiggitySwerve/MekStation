@@ -546,9 +546,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-pr-
 
-      # During the engine rework (config/jest/deferred-tests.js). Main pushes
-      # and the daily run skip this step, so they run every group.
-      - name: Leave slow unrelated test groups to main
+      # Which tests and why: config/jest/deferred-tests.js. Main pushes and the
+      # daily run skip this step, so they run them all.
+      - name: Leave the miniature model tests to main
         if: ${{ github.event_name == 'pull_request' }}
         run: node config/jest/deferred-tests.js >> "$GITHUB_ENV"
 
