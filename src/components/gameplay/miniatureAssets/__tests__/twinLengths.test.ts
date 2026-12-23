@@ -500,6 +500,17 @@ describe('a gun which would follow a flush lens', () => {
     },
   );
 
+  it('reads only its own list, whatever the lens is called', () => {
+    const named = { ...seat('la', lens(4)), id: 'constructor' };
+    const { anchor } = named;
+    const giver = { ...named, anchor: { ...anchor, seatId: 'constructor' } };
+    const got = muzzles(
+      [seat('ra', suits('lt', 'laser.s2')), giver],
+      pair(LASER),
+    );
+    expect(got.ra).toBeCloseTo(plainLength(), 4);
+  });
+
   it('passes over a lens for a farther one it was measured with', () => {
     const got = muzzles(
       [

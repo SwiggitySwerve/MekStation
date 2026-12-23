@@ -102,6 +102,30 @@ describe('the guns of a run against the list', () => {
     expect(failures([row([hang(0.915)])], [listed(0.9)])).toEqual([]);
   });
 
+  it('fails for a listed gun which has lost the armor behind it', () => {
+    const lost = [row([hang(0.3, 'a', true)])];
+    expect(failures(lost, [listed(0.9)])).toEqual([
+      'probe probe-1: Medium Laser on lt-front hangs 0.30 with no armor behind it, which its line does not say',
+    ]);
+    expect(failures(lost, [listed(0.9, { open: true })])).toEqual([]);
+    // The distance is named first where it is worse too.
+    expect(failures([row([hang(2, 'a', true)])], [listed(0.9)])).toEqual([
+      'probe probe-1: Medium Laser on lt-front hangs 2.00, farther than the listed 0.90',
+    ]);
+  });
+
+  it('names the variant which has lost the armor behind it', () => {
+    const rows = [row([hang(0.7)]), row([], [hang(0.3, 'a', true)], 'probe-2')];
+    // With its own distance, not with the greater one of a backed gun.
+    expect(failures(rows, [listed(0.9)])).toEqual([
+      'probe probe-2: Medium Laser on lt-front hangs 0.30 with no armor behind it, which its line does not say',
+    ]);
+    rows.push(row([hang(0.5, 'a', true)], [], 'probe-3'));
+    rows.push(row([hang(0.4, 'a', true)], [], 'probe-4'));
+    expect(failures(rows, [listed(0.9)])[0]).toContain('probe-3: Medium');
+    expect(failures(rows, [listed(0.9)])[0]).toContain('hangs 0.50 with no');
+  });
+
   it('passes a gun which hangs less, or no longer', () => {
     expect(failures([row([hang(0.6)])], [listed(0.9)])).toEqual([]);
     expect(failures([row([])], [listed(0.9)])).toEqual([]);
