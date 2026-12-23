@@ -13,6 +13,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -27,11 +28,14 @@ itWithModels(
   async () => {
     const { job, recipes, directory } = exactGalleryPrint(ref, model);
     const { record, row } = await prepareBody(job, recipes, directory, false);
-    expect(row.clear).toBe(2);
+    await expectListedGaps(record);
+    expect(row.variants).toBe(2);
+    expect(row.clear).toBe(2 - listedVariants(record).length);
+    expect(record.review).toEqual([]);
     expect(record.checks).toMatchObject({
       requested: 7,
       paired: 7,
-      geometry: true,
+      removals: true,
       sections: true,
       registration: true,
       custom: true,

@@ -21,7 +21,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { AUTHORITY_HISTORY_START } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import { AUTHORITY_HISTORY_START } from '@/lib/events/checkpoints/AuthorityRecovery';
 import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';

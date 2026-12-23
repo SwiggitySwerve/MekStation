@@ -25,11 +25,19 @@ const END_INSET = 0.317;
 export const CELL_END_DEPTH = (1 - END_INSET) * CELL_DEPTH;
 export const CELL_END_RADIUS = 0.9;
 
+/** Radius of a tube over the width of its cell: where nothing was measured,
+ * and the widest one that leaves a steel lip. */
+export const DEFAULT_BORE = 0.394;
+const WIDEST_BORE = 0.48;
+
+/** A tube's clear width over the distance to the next tube center. */
+export const MIN_PITCH = 2 * WIDEST_BORE;
+
 /** Preserve a printed opening where it fits, with a thin steel lip. */
 export function cellBoreRadius(step: number, measured?: number): number {
   return measured === undefined
-    ? step * 0.394
-    : Math.min(measured, step * 0.48);
+    ? step * DEFAULT_BORE
+    : Math.min(measured, step * WIDEST_BORE);
 }
 
 export function cellSideCount(close: boolean): number {

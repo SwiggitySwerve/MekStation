@@ -17,6 +17,7 @@ import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -137,7 +138,8 @@ itWithModels(
       expect(result.registrationIssues).toEqual([]);
       expect(result.sectionIssues).toEqual([]);
     }
-    expect(row.clear).toBe(row.variants);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(row.variants - listedVariants(record).length);
     expect(record.checks.custom).toBe(true);
   },
   90000,

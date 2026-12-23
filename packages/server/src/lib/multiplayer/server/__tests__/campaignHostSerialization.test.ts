@@ -32,9 +32,8 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-
-import { CampaignMatchHost } from '../CampaignMatchHost';
 
 const CAMPAIGN_ID = 'campaign-serial';
 const HOST_ID = 'host-player-1';

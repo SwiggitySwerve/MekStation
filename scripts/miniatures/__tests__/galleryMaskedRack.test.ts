@@ -37,6 +37,7 @@ import { stripMesh } from '../gallery/stripMesh';
 import { wellGraph } from '../gallery/stripWells';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { missingArmRacks } from './orionArmRacks.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -51,10 +52,11 @@ function shoulderRows(
   seat: ISeatHardpoint,
   level: MountLevel,
   lip: ILauncherOutline,
+  tonnage: number,
 ) {
   const original = invertFrame(lip.frame);
   const mouths = (style: ModuleStyle) => {
-    const [parts] = seatHardware(seat, [style], level).weapons;
+    const [parts] = seatHardware(seat, [style], level, { tonnage }).weapons;
     const mesh = stripMesh(
       parts.filter((p) => p.material === M.Weapon),
       G.Upper,
@@ -111,7 +113,7 @@ function shoulderRows(
   // The shield's highest point is 0.11967 model units behind the
   // replacement lip. The dark ends must clear it even on the larger grid.
   for (const style of ['missile.mrm.s3.r30', 'missile.mrm.s3.r40'] as const) {
-    const [parts] = seatHardware(seat, [style], level).weapons;
+    const [parts] = seatHardware(seat, [style], level, { tonnage }).weapons;
     const frame = stripMesh(
       parts.filter((p) => p.material === M.Frame),
       G.Upper,
@@ -335,6 +337,7 @@ itWithModels(
               seat,
               level,
               print[level].paired.find((r) => r.openings === 15)!.face!,
+              body.tonnage,
             ),
           );
       }
@@ -371,7 +374,9 @@ itWithModels(
         ...record.probeIssues,
       ]).toEqual([]);
       expect(stockIssues).toHaveLength(body.variantIds.length);
-      expect(stockIssues.flat()).toEqual([]);
+      const racks = missingArmRacks(stock);
+      expect(racks.flat()).toHaveLength(16);
+      expect(stockIssues).toEqual(racks);
       reference = table.hardpoints;
     }
     expect(banks).toEqual([

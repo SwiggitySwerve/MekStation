@@ -17,7 +17,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
  *   5. 500 on `persistEncounterGame` throw.
  *
  * The persist pipeline itself is covered by
- * `src/components/encounter/__tests__/persistEncounterGame.test.ts`
+ * `packages/server/src/replay-library/__tests__/persistEncounterGame.test.ts`
  * which exercises the actual filesystem write against a tmpdir cwd.
  * This suite mocks `persistEncounterGame` so we test ONLY the route's
  * input-validation + dedup-guard + result-forwarding behavior.
@@ -74,10 +74,10 @@ jest.mock('@/services/persistence/SQLiteService', () => ({
   getSQLiteService: () => ({ initialize: jest.fn() }),
 }));
 
-jest.mock('@/components/encounter/persistEncounterGame', () => {
+jest.mock('@/replay-library/persistEncounterGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/components/encounter/persistEncounterGame')
-  >('@/components/encounter/persistEncounterGame');
+    typeof import('@/replay-library/persistEncounterGame')
+  >('@/replay-library/persistEncounterGame');
   return {
     __esModule: true,
     // Re-export `buildEncounterManifestEntry` from the real module — the
@@ -90,13 +90,13 @@ jest.mock('@/components/encounter/persistEncounterGame', () => {
   };
 });
 
-// Import AFTER the mock is registered.
-// eslint-disable-next-line import/first
-import { persistEncounterGame } from '@/components/encounter/persistEncounterGame';
 // eslint-disable-next-line import/first
 import handler, {
   config as routeConfig,
 } from '@/pages/api/replay-library/encounter';
+// Import AFTER the mock is registered.
+// eslint-disable-next-line import/first
+import { persistEncounterGame } from '@/replay-library/persistEncounterGame';
 
 const mockedPersistEncounterGame = persistEncounterGame as jest.MockedFunction<
   typeof persistEncounterGame

@@ -2,6 +2,7 @@
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   frameErrors,
@@ -16,6 +17,11 @@ import { prepareBody } from '../gallery/prepare';
 import { pairedRemovals } from '../gallery/registration';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 95;
+const SIZING = { tonnage: TONNAGE };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -41,7 +47,9 @@ itWithModels(
   async () => {
     const { studio, board } = await print();
     const { record, row } = await measurement();
-    expect(row.clear).toBe(4);
+    await expectListedGaps(record);
+    expect(row.variants).toBe(4);
+    expect(row.clear).toBe(row.variants - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       registration: true,
       sections: true,
@@ -66,7 +74,7 @@ itWithModels(
       expect(fit.height * scale).toBeCloseTo(reduced ? 1.489 : 1.477, 2);
       const {
         weapons: [gun],
-      } = seatHardware(seat, [placement.style], level);
+      } = seatHardware(seat, [placement.style], level, SIZING);
       expect(crosses(meshTree(gun), meshTree(detail.strip.surfaces))).toBe(
         true,
       );
@@ -200,7 +208,9 @@ itWithModels(
   'separates each light PPC and reserves opposite corners for a Streak launcher and an EMP cannon',
   async () => {
     const { record, row } = await measurement();
-    expect(row.clear).toBe(4);
+    await expectListedGaps(record);
+    expect(row.variants).toBe(4);
+    expect(row.clear).toBe(row.variants - listedVariants(record).length);
     expect(record.checks).toMatchObject({
       registration: true,
       sections: true,
@@ -219,8 +229,10 @@ itWithModels(
       expect(fitted).toHaveLength(5);
       for (const r of fitted) {
         expect(r.source).toBe('Measured barrel');
-        expect(r.width).toBeGreaterThan(1.16);
-        expect(r.width).toBeLessThan(1.22);
+        expect(r.width).toBeCloseTo(
+          gunExtents('ppc.light.s1', level as MountLevel, SIZING).width,
+          4,
+        );
         expect(r.issue).toBeUndefined();
       }
       const seats = selected.table.hardpoints.filter(

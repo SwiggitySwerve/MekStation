@@ -14,10 +14,8 @@ import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
-import {
-  executeSoloRequest,
-  soloCommandSchema,
-} from '@/pages-modules/api/soloCampaignCommands';
+import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
+import { executeSoloRequest } from '@/pages-modules/api/soloCampaignCommands';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { GameSide } from '@/types/gameplay';
 

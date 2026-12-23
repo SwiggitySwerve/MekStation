@@ -104,6 +104,49 @@ describe('hardpoints', () => {
     }
   });
 
+  it.each([
+    [{}, true],
+    [{ board: [14, 2, 0] }, true],
+    [{ board: [14, 2] }, false],
+    [{ studio: [14, 2, Infinity] }, false],
+    [{ far: [14, 2, 0] }, false],
+    ['14, 2, 0', false],
+  ])('takes %j as the origins of a seat: %s', (origins, valid) => {
+    const table = validPreparedTable();
+    const [seat, ...rest] = table.hardpoints;
+    const errors = hardpointTableErrors({
+      ...table,
+      hardpoints: [{ ...seat, anchor: { ...seat.anchor, origins } }, ...rest],
+    });
+    expect(errors).toEqual(valid ? [] : [expect.stringMatching(/origins/)]);
+  });
+
+  it.each([
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1, 2] }, true],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1], triangles: [0, 1, 2] }, false],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, NaN], triangles: [0, 1, 2] }, false],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1, 3] }, false],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1] }, false],
+    [{ points: [], triangles: [] }, false],
+    [{ points: [0, 1, 0], triangles: [0, 0, 0] }, false],
+    // A sliver beside a real triangle, as sculpted faces have them.
+    [
+      {
+        points: [0, 1, 0, 1, 1, 0, 0, 1, 1, 2, 1, 0],
+        triangles: [0, 1, 2, 0, 1, 3],
+      },
+      true,
+    ],
+  ])('takes %j as a cover plate: %s', (coverPlate, valid) => {
+    const table = validPreparedTable();
+    const [seat, ...rest] = table.hardpoints;
+    const errors = hardpointTableErrors({
+      ...table,
+      hardpoints: [{ ...seat, coverPlate }, ...rest],
+    });
+    expect(errors).toEqual(valid ? [] : [expect.stringMatching(/coverPlate/)]);
+  });
+
   it('rejects inconsistent cut groups even when no seat uses the affected section', () => {
     const base = {
       ...validPreparedTable(),
@@ -730,7 +773,6 @@ describe('hardpoints', () => {
       { front: -1 },
       { width: 1e39 },
       { estimated: false },
-      { housingScale: 0.5 },
       { sleeveWells: 2 },
     ])(
       'keeps rejecting an invalid barrelFit %p with or without a cover',
@@ -740,6 +782,27 @@ describe('hardpoints', () => {
         expect(errors({ ...bad, emptyCover: cover })).toEqual(dedicated);
       },
     );
+
+    it('accepts a round socket only as the circle around its square bore', () => {
+      const round = {
+        width: 1.4,
+        height: 1.4,
+        front: 0.96,
+        socketRadius: 1.4 * Math.SQRT1_2,
+      };
+      expect(errors({ ...seat, barrelFit: round })).toEqual([]);
+      for (const change of [
+        { socketRadius: 0 },
+        { socketRadius: NaN },
+        { socketRadius: 1.3 },
+        { height: 1.5 },
+        { estimated: true },
+        { sleeveWells: 3 },
+      ])
+        expect(errors({ ...seat, barrelFit: { ...round, ...change } })).toEqual(
+          dedicated,
+        );
+    });
 
     it('keeps rejecting invalid covers and non-candidate barrel seats', () => {
       for (const emptyCover of [

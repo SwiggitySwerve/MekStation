@@ -299,6 +299,27 @@ it('gives a stock unit its catalog tonnage after a section loss', async () => {
   ]);
 });
 
+it('gives the tonnage where every measured bore was moved', async () => {
+  // A move drops the barrel measured at the old place, but the seat choice
+  // still goes by it.
+  const moved = twoBores.hardpoints.map((seat) => {
+    if (!('barrelFit' in seat)) return seat;
+    const { barrelFit: _, ...rest } = seat;
+    return {
+      ...rest,
+      moved: { from: [0, 0, 0] as const, why: 'nearer the arm', was: seat },
+    };
+  });
+  jest
+    .mocked(PREPARED_HARDPOINTS.table)
+    .mockReturnValue({ ...twoBores, hardpoints: moved });
+  await loadBattleParts(
+    damagedStock([row('one', 'AC/5', 'LA', FiringArc.Front)]),
+    signal,
+  );
+  expect(weights(seated())).toEqual([['AC/5', 8]]);
+});
+
 it('keeps a known weight and replaces a 0', async () => {
   const mount = {
     instanceId: 'stock',
@@ -400,6 +421,7 @@ it.each(['wasp-wsp-1l', 'panther-alley-cat-1', 'catapult-cplt-c1'])(
       level: 'board',
       bodySurfaces,
       table,
+      tonnage: 65,
       loadout: [
         {
           instanceId: '0',

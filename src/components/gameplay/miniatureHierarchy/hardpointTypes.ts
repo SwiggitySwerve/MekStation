@@ -11,7 +11,6 @@ import {
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import type { ModuleStyle } from '../miniatureAssets/weapons/styles';
 import type { FrameVec3, IFrame, ISectionJoint } from './frames';
 import type { IPodProfile } from './podProfile';
 import type { IWeaponLayout } from './weaponLayouts';
@@ -115,17 +114,14 @@ export interface IBarrelFit {
   readonly sleeveWells?: number;
   /** Both meshes agree on size but do not establish an independent bore. */
   readonly estimated?: true;
-  /** Transverse clearance for individual tubes sharing a tight housing. */
-  readonly housingScale?: number;
-  /** A recessed opening may constrain only some replacement muzzles.
-   * Without this list, housingScale applies to every gun on the seat. */
-  readonly housingStyles?: readonly ModuleStyle[];
-  /** Only the listed styles need to reach a measured projecting lip.
-   * Keep the original muzzle plane for every other substitution. */
-  readonly rim?: {
-    readonly front: number;
-    readonly styles: readonly ModuleStyle[];
-  };
+}
+
+/** A flat patch of the body in seat coordinates and body units. */
+export interface ICoverPlate {
+  /** x, y, z per corner. */
+  readonly points: readonly number[];
+  /** Three corner indices per triangle. */
+  readonly triangles: readonly number[];
 }
 
 /** Bearing block of a side-mounted weapon, in seat coordinates. */
@@ -139,6 +135,12 @@ export interface ISeatAnchor {
   readonly seatId: string;
   /** Reviewed rest frame in body units (contract.ts seat `rest`). */
   readonly rest: IFrame;
+  /** Origin per detail level, where one table serves both levels and a
+   * points file measured them apart. */
+  readonly origins?: {
+    readonly board?: FrameVec3;
+    readonly studio?: FrameVec3;
+  };
 }
 
 export interface IProceduralAnchor {
@@ -171,8 +173,32 @@ export interface IHardpoint {
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
   readonly saddle?: ISeatSaddle;
+  /** Marks an extra connection point: the largest gun measured clear there,
+   * in body units. Used only once every ordinary seat of its location and
+   * facing has a gun, and never by a larger gun. */
+  readonly extraPoint?: {
+    readonly width: number;
+    readonly height: number;
+    readonly length: number;
+  };
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;
+  /** Body units from the seat origin to the muzzle of the artist's print,
+   * where no barrel was cut out to measure it (`barrelFit`). */
+  readonly muzzle?: number;
+  /** Body units by which the back of a gun alone on this seat is carried
+   * straight into the armor, where corners of it would stand in the air. */
+  readonly heelDepth?: number;
+  /** The flat body face under a measured printed barrel. */
+  readonly coverPlate?: ICoverPlate;
+  /** A corrected position from a points file. */
+  readonly moved?: {
+    readonly from: FrameVec3;
+    readonly why: string;
+    /** The seat as it was measured. What goes on it is chosen from this,
+     * so a move never changes which gun a seat takes. */
+    readonly was: IHardpoint;
+  };
 }
 
 export interface ISeatHardpoint extends IHardpoint {

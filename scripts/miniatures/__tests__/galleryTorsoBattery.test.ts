@@ -11,6 +11,7 @@ import type { ILauncherOutline } from '../gallery/launcherOutline';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { matchingColumn } from '../gallery/torsoBattery';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -30,20 +31,23 @@ itWithModels(
       paired: 14,
       requested: 14,
       registration: true,
-      custom: true,
+      custom: false,
       sections: true,
       removals: true,
     });
     expect(record.approved).toBe(false);
-    expect(record.variants.map((v) => v.clear)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(record.variants).toHaveLength(4);
+    await expectListedGaps(record);
+    // A table-size arm gun is wider than the artist's short muzzle.
+    const blocked = {
+      studio: ['blocked:la-front[0]', 'blocked:ra-front[0]'],
+      board: ['blocked:la-front[0]'],
+    };
     for (const level of ['studio', 'board'] as const) {
       const fit = record.levels[level];
       expect(fit.warnings).toEqual([]);
+      expect(fit.customIssues).toEqual(blocked[level]);
+      expect(fit.probeIssues).toEqual(blocked[level]);
       const seats = fit.table.hardpoints;
       const laser = seats.find((s) => s.id === 'hd-front')!;
       expect(laser.barrelFit).toBeDefined();

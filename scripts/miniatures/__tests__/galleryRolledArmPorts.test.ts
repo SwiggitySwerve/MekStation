@@ -21,6 +21,7 @@ import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { crosses, meshTree } from '../mounts/checks';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -46,9 +47,15 @@ itWithModels(
       custom: true,
     });
     expect(record.variants).toHaveLength(12);
-    expect(record.variants.flatMap((v) => [...v.board, ...v.studio])).toEqual(
-      [],
-    );
+    await expectListedGaps(record);
+    // A gun without a place is the only fault a variant may have.
+    expect(
+      record.variants
+        .flatMap((v) => [...v.board, ...v.studio])
+        .filter((issue) => !issue.startsWith('missing:')),
+    ).toEqual([]);
+    // The mech's tonnage sets every gun's size.
+    const { tonnage } = job.body;
     const rosters = new Map<string, IGalleryRoster>();
     for (const id of job.body.variantIds)
       rosters.set(id, await readGalleryRoster(id, C.BIPED));
@@ -108,7 +115,9 @@ itWithModels(
           (p) => p.hardpointId === bank.id,
         )!.style;
         expect(style).toBe('missile.lrm.s2.r10');
-        const rack = meshTree(seatHardware(bank, [style], level).weapons[0]);
+        const rack = meshTree(
+          seatHardware(bank, [style], level, { tonnage }).weapons[0],
+        );
         const fullArm = effectiveSection(undefined, arm)!;
         const opposite = side === S.LEFT_TORSO ? S.RIGHT_TORSO : S.LEFT_TORSO;
         expect(crosses(rack, intact)).toBe(true);
@@ -154,6 +163,7 @@ itWithModels(
         for (const section of [limb, fullArm, side]) {
           const omittedSections = sectionSubtree(section, C.BIPED);
           const damaged = assembleCustomMount({
+            tonnage,
             assetId: record.modelId,
             level,
             table,

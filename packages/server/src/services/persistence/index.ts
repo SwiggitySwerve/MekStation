@@ -5,21 +5,6 @@
  */
 
 export {
-  IndexedDBService,
-  getIndexedDBService,
-  _resetIndexedDBService,
-  STORES,
-} from '@/services/persistence/IndexedDBService';
-export type { IIndexedDBService } from '@/services/persistence/IndexedDBService';
-
-export {
-  FileService,
-  getFileService,
-  _resetFileService,
-} from '@/services/persistence/FileService';
-export type { IFileService } from '@/services/persistence/FileService';
-
-export {
   SQLiteService,
   getSQLiteService,
   resetSQLiteService,

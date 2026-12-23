@@ -1,0 +1,126 @@
+{
+  "body": "wasp-wsp-1l",
+  "tonnage": 20,
+  "surfaceHash": {
+    "studio": "77c1f876b12c2e28a9eb3a4bec25558d5de91b99c67670fd32d6a6b7876f37b8",
+    "board": "3d60d8566d88cb80235b3f1044eec990ad0be0c0d2657efbbc4491df97efac44"
+  },
+  "seats": [
+    {
+      "id": "right-elbow",
+      "section": "right-forearm",
+      "location": "Right Arm",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "right-elbow",
+        "rest": {
+          "origin": [12.44, 5.41, 30.86],
+          "forward": [0, 1, 0],
+          "up": [-0.24192189559966773, 0, 0.9702957262759965],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [13.207, 2.394, 29.227],
+        "why": "owner asked for the hand-held gun at the front end of the forearm: middle of the flat end face, same tilt; today's place is where the artist's SRM box hung, so a full-size gun lies half inside the forearm"
+      }
+    },
+    {
+      "id": "left-chest",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "upper",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "left-chest",
+        "rest": {
+          "origin": [-4.18, 3.81, 36.37],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
+          "scale": 1
+        }
+      },
+      "existing": true,
+      "moved": {
+        "from": [-3.76, 4.939, 36.315],
+        "why": "today's origin is in front of the sloped chest plate, so full-size guns float and the old sunk poses bury the machine gun; moved back onto the middle of the plate, still pointing forward"
+      }
+    }
+  ],
+  "loadouts": {
+    "wasp-c": {
+      "right-elbow": "laser.er.s3"
+    },
+    "wasp-wsp-1": {
+      "right-elbow": "laser.s2"
+    },
+    "wasp-wsp-1a": {
+      "right-elbow": "laser.s2"
+    },
+    "wasp-wsp-1d": {
+      "right-elbow": "laser.s2",
+      "left-chest": "laser.s1"
+    },
+    "wasp-wsp-1k": {
+      "right-elbow": "laser.s2",
+      "left-chest": "machine-gun.s1"
+    },
+    "wasp-wsp-1y": {
+      "right-elbow": "laser.s2"
+    },
+    "wasp-wsp-3k": {
+      "right-elbow": "laser.s2"
+    },
+    "wasp-wsp-3x": {
+      "right-elbow": "laser.s2"
+    },
+    "wasp-wsp-1l": {
+      "right-elbow": "missile.srm.s1.r4"
+    },
+    "wasp-wsp-1s": {
+      "right-elbow": "pulse.s2",
+      "left-chest": "flamer.s1"
+    },
+    "wasp-wsp-3a": {
+      "right-elbow": "pulse.s2"
+    },
+    "wasp-wsp-3m": {
+      "right-elbow": "pulse.s2"
+    },
+    "wasp-wsp-1w": {
+      "right-elbow": "laser.s1",
+      "left-chest": "laser.s1"
+    },
+    "wasp-wsp-3w": {
+      "right-elbow": "pulse.s1",
+      "left-chest": "laser.s1"
+    },
+    "wasp-wsp-3l": {
+      "right-elbow": "laser.er.s2"
+    },
+    "wasp-wsp-3p": {
+      "right-elbow": "laser.er.s2"
+    },
+    "wasp-wsp-4w": {
+      "right-elbow": "laser.er.s2",
+      "left-chest": "laser.er.s2"
+    },
+    "wasp-wsp-5a": {
+      "right-elbow": "laser.er.s2"
+    },
+    "wasp-wsp-7maf": {
+      "right-elbow": "laser.er.s2",
+      "left-chest": "missile.mml.s1.r5"
+    },
+    "wasp-wsp-3s": {
+      "right-elbow": "laser.er.s2"
+    },
+    "wasp-wsp-8t": {
+      "right-elbow": "ppc.light.s1"
+    }
+  }
+}

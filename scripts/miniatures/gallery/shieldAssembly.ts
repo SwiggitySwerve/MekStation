@@ -5,6 +5,8 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
+
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
@@ -29,6 +31,7 @@ import type { GalleryTable } from './refine';
 import type { rosterStatus } from './rosters';
 
 import { galleryCutPlan } from './cuts';
+import { donorGaps, type IFittingGate } from './fittingIssues';
 import { attachTools, heldAssembly } from './heldAssembly';
 import { shieldArms } from './shieldArms';
 import { enclosedHatchet, fittedShield } from './shieldGrip';
@@ -36,6 +39,7 @@ import { shieldWeapons } from './shieldWeapons';
 import { candidateLibrary, type IArtistStock } from './stockPieces';
 import { galleryBounds, StripEdits, stripMesh } from './stripMesh';
 import { shellWitness, span } from './stripShellGeometry';
+import { tableSized } from './tableSized';
 import { continuousToolClearance } from './toolClearance';
 import { createGalleryVerifier } from './verify';
 import { indices } from './verifyClearance';
@@ -119,6 +123,14 @@ export function shieldParts(
   };
 }
 
+/** The artist's guns at the size of the weapon table, as every gun is drawn. */
+const sizedGuns = (
+  { guns }: INative,
+  weapons: Weapons,
+  level: MountLevel,
+  sizing: IGunSizing,
+) => guns.map((g, i) => tableSized(g, g.seat, weapons[i].style, level, sizing));
+
 export function shieldLevel(
   input: IHeldToolInput,
   level: MountLevel,
@@ -126,6 +138,8 @@ export function shieldLevel(
   weapons: Weapons,
   axeId: string,
   shieldId: string,
+  tonnage: number,
+  gate: IFittingGate,
 ):
   | {
       readonly hatchet: IHeldTool;
@@ -174,12 +188,14 @@ export function shieldLevel(
   if (hardpointTableErrors(table).length) return;
   const tools = [hatchet, shield].map((t) => heldAssembly(t, table, body));
   if (tools.some((t) => !(t.continuousGap > 0))) return;
-  const entries = guns.map((g, i) => ({
+  const sizing = { tonnage, chassisId: modelId };
+  const sized = sizedGuns(raw, weapons, level, sizing);
+  const entries = guns.map((_, i) => ({
     key: weapons[i].instanceId,
-    surfaces: g.surfaces,
+    surfaces: sized[i].surfaces,
   }));
   const library = candidateLibrary({ bodyId: modelId, level }, body, entries);
-  const resolve: IArtistStock['hardware'] = (seat, styles, at) => {
+  const resolve: IArtistStock['hardware'] = (seat, styles, at, sizing) => {
     const i = guns.findIndex((g) => g.seat === seat);
     if (
       i < 0 ||
@@ -187,25 +203,48 @@ export function shieldLevel(
       styles.length !== 1 ||
       styles[0] !== weapons[i].style
     )
-      return seatHardware(seat, styles, at);
+      return seatHardware(seat, styles, at, sizing);
     const mesh = library.pieces.get(entries[i].key)!;
-    return { supports: [], weapons: [[...mesh]], mouths: guns[i].mouths };
+    return { supports: [], weapons: [[...mesh]], mouths: sized[i].mouths };
   };
-  const verify = createGalleryVerifier(body, table, level, resolve, tools);
+  const verify = createGalleryVerifier(
+    body,
+    table,
+    level,
+    tonnage,
+    resolve,
+    tools,
+  );
   const { loadout } = roster;
+  // The donor's print takes over the whole body, so its own guns without
+  // the hands are the plain build here.
+  const plain = createGalleryVerifier(body, table, level, tonnage, resolve);
   if (
-    verify.checkLoadout(loadout).length ||
+    !gate.allows(
+      level,
+      verify.checkLoadout(loadout),
+      [axeId, shieldId],
+      donorGaps(plain.checkLoadout(loadout)),
+    ) ||
     verify.checkLoadout([]).length ||
     verify.checkSections().length
   )
     return;
-  const base = { assetId: modelId, bodySurfaces: body, table, level, loadout };
+  const base = {
+    assetId: modelId,
+    bodySurfaces: body,
+    table,
+    level,
+    loadout,
+    tonnage,
+  };
   const empty = assembleCustomMount({ ...base, loadout: [] }, resolve);
   if (empty.placements.length || indices(empty.surfaces) !== indices(body))
     return;
   const stock = assembleCustomMount(base, resolve);
   const proof = nativeProof(
     raw,
+    sized,
     table,
     weapons,
     axeId,
@@ -244,6 +283,7 @@ export function shieldLevel(
  * the assembly resolver or its selected placements. */
 function nativeProof(
   raw: INative,
+  sized: ReturnType<typeof sizedGuns>,
   table: GalleryTable,
   weapons: Weapons,
   axeId: string,
@@ -254,7 +294,7 @@ function nativeProof(
   const gear = [
     ...guns.map((g, i) => ({
       key: weapons[i].instanceId,
-      surfaces: g.surfaces,
+      surfaces: sized[i].surfaces,
       owner: g.seat.section,
     })),
     { key: axeId, surfaces: shaft, owner: S.RIGHT_HAND },
@@ -319,6 +359,8 @@ export function matchesShieldSource(
   raw: INative,
   proof: ReturnType<typeof nativeProof>,
   weapons: Weapons,
+  level: MountLevel,
+  tonnage: number,
 ): boolean {
   const { table, hatchet, shield, inputHash } = proof;
   const cuts = table.sectionCuts?.filter((c) =>
@@ -338,6 +380,7 @@ export function matchesShieldSource(
     proof,
     nativeProof(
       raw,
+      sizedGuns(raw, weapons, level, { tonnage, chassisId: table.chassisId }),
       table,
       weapons,
       hatchet.instanceId,

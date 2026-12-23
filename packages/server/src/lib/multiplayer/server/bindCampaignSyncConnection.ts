@@ -4,6 +4,11 @@ import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantS
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
+import type {
+  CampaignGuardedCommit,
+  ICampaignProposalReservation,
+} from '@/lib/multiplayer/server/CampaignGmArbiter';
+import type { CampaignDoorOutcome } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import type { IMatchProgressionReservation } from '@/lib/multiplayer/server/IMatchStore';
 import type {
   CampaignHostCommand,
@@ -24,6 +29,7 @@ import {
   captureCampaignConnectionBaseline,
 } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
+import { resultOfDoor } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import {
   formatCampaignProgressionRefusalReason,
   isCampaignProgressionLateRefusal,
@@ -46,14 +52,9 @@ import {
 
 import type { ICampaignApplicationReceiptPort } from './campaignApplicationConnection';
 import type {
-  CampaignGuardedCommit,
-  ICampaignProposalReservation,
-} from './CampaignGmArbiter';
-import type {
   CampaignHostRegistry,
   ICampaignHostRegistryEntry,
 } from './CampaignHostRegistry';
-import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
@@ -68,7 +69,6 @@ import {
   createCampaignReplicaStoreFromSqlite,
 } from './campaignGrantChannelDeps';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
-import { resultOfDoor } from './CampaignMatchHost.doors';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {

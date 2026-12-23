@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { persistQuickGame } from '@/components/quickgame/persistQuickGame';
+import { persistQuickGame } from '@/replay-library/persistQuickGame';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 

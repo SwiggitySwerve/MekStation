@@ -22,6 +22,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -35,6 +36,8 @@ const cases = [
     paired: 10,
     requested: 12,
     count: 2,
+    // Probe guns without a clear place, at each level.
+    probes: { board: [], studio: [] },
   },
   {
     ref: 'juggernaut-jg-r9t1',
@@ -43,6 +46,9 @@ const cases = [
     paired: 19,
     requested: 26,
     count: 4,
+    // The table lens is wider than the printed hole; only the board mesh
+    // stands in front of it.
+    probes: { board: ['blocked:la-front-3[0]'], studio: [] },
   },
 ];
 for (const sample of cases) {
@@ -223,13 +229,16 @@ for (const sample of cases) {
         removals: false,
         geometry: false,
         sections: true,
-        custom: true,
+        custom: sample.probes.board.length === 0,
       });
       expect(record.variants).toHaveLength(sample.count);
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       for (const level of ['board', 'studio'] as const) {
         const { table, removals, warnings, registrationIssues, damage } =
           record.levels[level];
+        const { customIssues, probeIssues } = record.levels[level];
+        expect(customIssues).toEqual(sample.probes[level]);
+        expect(probeIssues).toEqual(sample.probes[level]);
         expect(damage.lost).toContain('probe-Left Arm-front');
         expect(damage.surviving).toContain('probe-Right Arm-front');
         if (sample.bilateral) {

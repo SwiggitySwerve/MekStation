@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';
+import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -34,6 +35,7 @@ import type { registerPreviewContacts } from './previewRegistration';
 import type { IGalleryPrint } from './selection';
 
 import { meshTree } from '../mounts/checks';
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import {
   measureJennerBackRack,
   rackPlacement,
@@ -81,10 +83,13 @@ type Proof = Readonly<Record<MountLevel, IFit>>;
 interface IVariant {
   readonly stockId: string;
   readonly clear: boolean;
+  readonly studio: readonly string[];
+  readonly board: readonly string[];
   readonly weapons: Stock['status']['weapons'];
   readonly backRack?: Proof;
 }
 interface ICandidate {
+  readonly tonnage: number;
   readonly referenceId: string;
   readonly modelId: string;
   readonly stockId: string;
@@ -106,6 +111,12 @@ function stockRack(id: string, weapons: IVariant['weapons']) {
     Object.hasOwn(ROSTERS, id) && matchesStockWeapons(weapons, ROSTERS[id])
   );
 }
+
+/** The chin socket and the launcher on it are the fitting's own. */
+const ownParts = (weapons: IVariant['weapons']) => [
+  'ct-front',
+  ...weapons.flatMap((w) => (w.style === SRM ? [w.instanceId] : [])),
+];
 
 /** The bare centre-torso chin plug that the round-1 fit uses. */
 function chinSeat(table: Table): ISeatHardpoint | undefined {
@@ -137,11 +148,14 @@ function hardwareFor(
   { frame, podFace }: IRackPlacement,
   level: MountLevel,
 ): typeof seatHardware {
-  return (s, styles, l) => {
+  return (s, styles, l, sizing) => {
     if (s !== seat || l !== level || styles.length !== 1 || styles[0] !== SRM)
-      return seatHardware(s, styles, l);
+      return seatHardware(s, styles, l, sizing);
     const rack = { ...s, anchor: { ...s.anchor, rest: frame }, podFace };
-    return { ...seatHardware(rack, styles, l), slotFrames: [frame] };
+    return {
+      ...seatHardware(rack, styles, l, sizing),
+      slotFrames: [frame],
+    };
   };
 }
 
@@ -149,11 +163,13 @@ function hardwareHash(
   seat: ISeatHardpoint,
   fit: IRackPlacement,
   level: MountLevel,
+  sizing: IGunSizing,
 ) {
   const { supports, weapons } = hardwareFor(seat, fit, level)(
     seat,
     [SRM],
     level,
+    sizing,
   );
   return surfaceDigest([...supports, ...weapons.flat()]);
 }
@@ -165,13 +181,14 @@ function heldAfterHeadLoss(
   hardware: typeof seatHardware,
   seat: ISeatHardpoint,
   level: MountLevel,
+  sizing: IGunSizing,
 ) {
   const omitted = sectionSubtree(S.HEAD, table.configuration);
   const cuts = (table.sectionCuts ?? []).filter((c) =>
     omitted.includes(c.section),
   );
   if (!cuts.length) return false;
-  const { supports, weapons } = hardware(seat, [SRM], level);
+  const { supports, weapons } = hardware(seat, [SRM], level, sizing);
   const retained = segmentBodySurfaces(body, omitted, cuts).surfaces;
   return attached(
     meshTree([...supports, ...weapons.flat()]),
@@ -190,6 +207,7 @@ export function fitVariantBackRack(
   high: readonly IMiniatureSurface[],
   low: readonly IMiniatureSurface[],
   directory: string,
+  gate = fittingGate(),
 ): Proof | undefined {
   if (
     !Object.hasOwn(ROSTERS, item.id) ||
@@ -221,26 +239,39 @@ export function fitVariantBackRack(
     const { table } = row,
       { loadout } = item.roster;
     const hardware = hardwareFor(seat, placement, level);
+    const sizing = { tonnage: body.tonnage, chassisId: table.chassisId };
     const verifier = createGalleryVerifier(
       bodySurfaces,
       table,
       level,
+      body.tonnage,
       hardware,
     );
     if (
-      verifier.checkLoadout(loadout).length ||
+      !gate.allows(
+        level,
+        verifier.checkLoadout(loadout),
+        ownParts(item.status.weapons),
+      ) ||
       verifier.checkSections().length ||
-      !heldAfterHeadLoss(bodySurfaces, table, hardware, seat, level)
+      !heldAfterHeadLoss(bodySurfaces, table, hardware, seat, level, sizing)
     )
       return;
     const result = assembleCustomMount(
-      { assetId: model, bodySurfaces, table, level, loadout },
+      {
+        assetId: model,
+        bodySurfaces,
+        table,
+        level,
+        loadout,
+        tonnage: body.tonnage,
+      },
       hardware,
     );
     return {
       ...placement,
       carrierHash: row.surfaceHash,
-      hardwareHash: hardwareHash(seat, placement, level),
+      hardwareHash: hardwareHash(seat, placement, level, sizing),
       stockHash: surfaceDigest(result.surfaces),
     };
   }
@@ -291,7 +322,7 @@ export function verifiedBackRack(
     record.modelId !== model ||
     record.stockId !== model ||
     !record.selection.identified ||
-    !variant.clear ||
+    !keepsOnlyGaps(variant, ownParts(variant.weapons)) ||
     !stockRack(variant.stockId, variant.weapons) ||
     !proof.studio ||
     !proof.board ||
@@ -306,7 +337,11 @@ export function verifiedBackRack(
       !!seat &&
       validPlacement(seat, fit) &&
       fitsCarrier(fit, row.surfaceHash) &&
-      fit.hardwareHash === hardwareHash(seat, fit, level)
+      fit.hardwareHash ===
+        hardwareHash(seat, fit, level, {
+          tonnage: record.tonnage,
+          chassisId: row.table.chassisId,
+        })
     );
   });
 }

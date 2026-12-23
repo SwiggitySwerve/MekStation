@@ -6,6 +6,7 @@ import {
 } from '@/components/gameplay/miniatureWorkshop/sculpture/sculpt';
 
 import { plate, shaft, type IModuleOptions } from './guns';
+import { DEFAULT_BORE } from './rackCells';
 import { rackBody, rackShape } from './racks';
 const { Armor: blue, Frame: graphite, Weapon: steel, Eye: glass } = M;
 
@@ -113,7 +114,7 @@ function thunderbolt(f: Sculpt, { rating }: IModuleOptions): void {
   rackBody(f, { n: 1, cols: 1, w, h, end });
   // The face opening, as `face` and `cells` size it.
   const step = Math.min(w - 0.033 - 0.28, h - 0.061 - 0.28);
-  const bore = step * 0.394,
+  const bore = step * DEFAULT_BORE,
     back = end - step * 0.52;
   f.lathe(
     'warhead',
@@ -182,7 +183,7 @@ function narc(f: Sculpt): void {
     end = 4.25;
   rackBody(f, { n: 1, cols: 1, w, h, end });
   const step = Math.min(w - 0.033 - 0.28, h - 0.061 - 0.28);
-  const bore = step * 0.394;
+  const bore = step * DEFAULT_BORE;
   sleeve(f, end - 0.12, end + 1.05, bore * 1.28, bore * 0.98);
   shaft(f, 'band', blue, end + 0.35, end + 0.6, bore * 1.33, 0.02);
   f.lathe(
@@ -330,7 +331,7 @@ export function grenade(f: Sculpt): void {
     end = 3.55;
   rackBody(f, { n: 1, cols: 1, w, h, end });
   const step = Math.min(w - 0.033 - 0.28, h - 0.061 - 0.28);
-  const bore = step * 0.394;
+  const bore = step * DEFAULT_BORE;
   sleeve(f, end - 0.1, end + 0.55, bore * 1.3, bore * 0.98);
   f.block(
     'hopper',

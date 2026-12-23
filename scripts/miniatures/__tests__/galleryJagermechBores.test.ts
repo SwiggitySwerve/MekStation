@@ -11,6 +11,9 @@ import { prepareBody } from '../gallery/prepare';
 import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -62,6 +65,7 @@ for (const level of LEVELS) {
         const prefix = 'mount:' + arm + ':';
         for (const id of ids) {
           const { placements } = assembleCustomMount({
+            tonnage: TONNAGE,
             assetId: record.modelId,
             level,
             bodySurfaces: print[level].strip.surfaces,
@@ -80,6 +84,7 @@ for (const level of LEVELS) {
       // The swap must not change which weapons leave with each arm.
       const h = rosters.get('jagermech-jm6-h')!.loadout;
       const input = {
+        tonnage: TONNAGE,
         assetId: record.modelId,
         level,
         bodySurfaces: print[level].strip.surfaces,

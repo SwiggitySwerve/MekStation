@@ -11,6 +11,7 @@ import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaign
 import { CAMPAIGN_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CampaignBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   CampaignEventMessageSchema,
@@ -18,7 +19,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
-import { CampaignMatchHost } from '../CampaignMatchHost';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import {
   LAUNCH,

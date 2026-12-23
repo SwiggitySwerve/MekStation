@@ -7,6 +7,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import {
   isCampaignWireEvent,
@@ -28,7 +29,6 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
-import { readCoopCampaignToken } from './coopCampaignAuthTokenStore';
 import { markCoopSessionEnded } from './coopSessionEnded';
 
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;

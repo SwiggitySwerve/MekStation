@@ -23,7 +23,7 @@ import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
-import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 
 import {
   callId,

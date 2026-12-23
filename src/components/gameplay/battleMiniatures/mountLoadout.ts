@@ -34,7 +34,9 @@ export async function fillMountTonnage(
   table: IChassisHardpointTable,
   loadout: readonly IMiniatureMount[],
 ): Promise<readonly IMiniatureMount[]> {
-  if (!table.hardpoints.some((seat) => seat.barrelFit)) return loadout;
+  // A moved seat is chosen by the barrel measured before the move.
+  if (!table.hardpoints.some((seat) => (seat.moved?.was ?? seat).barrelFit))
+    return loadout;
   try {
     const { getEquipmentEntry } =
       await import('@/utils/construction/equipmentBVResolver');

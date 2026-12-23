@@ -237,7 +237,7 @@ export {
   type IPurgeOldMatchesResult,
   type MatchLogStatus,
   type MatchLogStoreName,
-} from './matchLogStorage';
+} from '@/lib/p2p/matchLogStorage';
 
 export {
   reconcileMatchLogMirror,

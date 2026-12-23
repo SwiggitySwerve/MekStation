@@ -34,6 +34,7 @@ import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritati
 import { rehydrateContractMarket } from '@/lib/campaign/persistence/missionSerialization';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
@@ -48,7 +49,6 @@ import type {
 } from './campaignCommandPipeline';
 
 import {
-  computeCampaignStateDigest,
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';

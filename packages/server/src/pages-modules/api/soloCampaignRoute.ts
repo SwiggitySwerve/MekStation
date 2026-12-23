@@ -19,6 +19,7 @@ import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
+import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
@@ -33,7 +34,7 @@ import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import { logger } from '@/utils/logger';
 
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
-import { executeSoloRequest, soloCommandSchema } from './soloCampaignCommands';
+import { executeSoloRequest } from './soloCampaignCommands';
 
 const COOKIE = 'mekstation-solo';
 const querySchema = z.strictObject({

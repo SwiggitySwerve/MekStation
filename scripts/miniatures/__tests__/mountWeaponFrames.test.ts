@@ -2,6 +2,8 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
+import { join } from 'node:path';
+
 import { SeatRole } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { weaponLayout } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
 
@@ -26,6 +28,9 @@ const saddle = 'right-forearm';
 const alternate = 'right-forearm-turned';
 const sections = readSeatSections()[body];
 const cuts = readBodyCuts()[body];
+/** No points files: the rule reads the seats as each body was fitted. The
+ * Panther's file moves its forearm, and a moved seat drops these poses. */
+const AS_FITTED = join(__dirname, 'no-points-files');
 
 function panther() {
   return readBodyRecipes().find((recipe) => recipe.body.id === body)!;
@@ -36,6 +41,7 @@ function frames(recipe: IMountRecipe, section = sections[alternate]) {
     [recipe],
     { [body]: { ...sections, [alternate]: section } },
     { [body]: cuts },
+    AS_FITTED,
   );
   const layouts = table.hardpoints.find(
     (hp) => hp.id === saddle,
@@ -52,6 +58,8 @@ describe('reviewed weapon poses on a primary saddle', () => {
     const tables = buildPreparedHardpointTables(
       readBodyRecipes(),
       readSeatSections(),
+      readBodyCuts(),
+      AS_FITTED,
     );
     const affected = tables.flatMap((t) =>
       t.hardpoints
@@ -76,6 +84,32 @@ describe('reviewed weapon poses on a primary saddle', () => {
     expect(affected).toEqual([
       [body, saddle, SeatRole.PRIMARY, ['laser.er.s3', 'laser.s3']],
     ]);
+  });
+
+  it('keeps every pose of a seat that stays and drops those for one gun on a moved seat', () => {
+    const build = (points?: string) =>
+      buildPreparedHardpointTables(
+        readBodyRecipes(),
+        readSeatSections(),
+        readBodyCuts(),
+        points,
+      ).flatMap((t) => t.hardpoints.map((hp) => ({ at: t.chassisId, hp })));
+    const released = build();
+    let kept = 0;
+    const dropped: string[] = [];
+    for (const { at, hp } of build(AS_FITTED)) {
+      if (!hp.weaponLayouts) continue;
+      const now = released.find((r) => r.at === at && r.hp.id === hp.id)!.hp;
+      const stays = now.moved
+        ? hp.weaponLayouts.filter((l) => l.slots.length > 1)
+        : hp.weaponLayouts;
+      expect(now.weaponLayouts ?? []).toEqual(stays);
+      kept += stays.length;
+      if (stays.length < hp.weaponLayouts.length)
+        dropped.push(at + ' ' + hp.id);
+    }
+    expect(kept).toBeGreaterThan(0);
+    expect(dropped).toEqual([body + ' ' + saddle, 'wasp-wsp-1l left-chest']);
   });
 
   it.each([

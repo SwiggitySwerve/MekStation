@@ -32,6 +32,10 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 30;
+const SIZING = { tonnage: TONNAGE };
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -95,13 +99,13 @@ describeWithModels('a short launcher beneath a fixed gun arm', () => {
       const radius = wristRadius(fit.width, fit.height);
       const frame = { ...IDENTITY_FRAME, origin: [0, 0, (-9 * radius) / 16] };
       expect(seat.weaponLayouts).toEqual([{ slots: [{ style, frame }] }]);
-      const moved = seatHardware(seat, [style], level);
+      const moved = seatHardware(seat, [style], level, SIZING);
       expect(obstructed(level, moved.slotFrames![0])).toHaveLength(0);
       for (const variant of record.variants) {
         const gun = variant.weapons.find((w) => w.location === seat.location)!;
         if (gun.style === style) continue;
         const digest = (s: typeof seat) =>
-          surfaceDigest(seatHardware(s, [gun.style], level).weapons[0]);
+          surfaceDigest(seatHardware(s, [gun.style], level, SIZING).weapons[0]);
         expect(digest(seat)).toBe(digest(original));
       }
     }
@@ -142,6 +146,7 @@ describeWithModels('a short launcher beneath a fixed gun arm', () => {
       { ...table, hardpoints: [raw] },
       carrier[level].strip.surfaces,
       level,
+      SIZING,
       warnings,
       [row.loadout],
       reference,

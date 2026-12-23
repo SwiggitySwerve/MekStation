@@ -17,6 +17,10 @@ import { pairPrint } from '../gallery/pairedPrint';
 import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { expectListedBuild } from './listedBuild.test-support';
+
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 80;
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -83,7 +87,10 @@ itWithModels(
         views: false,
       };
       const { record, stockIssues } = await measureLevel(input, level, data);
-      expect(stockIssues).toEqual([[]]);
+      await expectListedBuild(asset.id, TONNAGE, [stockId], {
+        record,
+        stockIssues,
+      });
       expect(record.sectionIssues).toEqual([]);
       expect(record.registrationIssues).toEqual([]);
       const seats = record.table.hardpoints.filter(
@@ -103,6 +110,7 @@ itWithModels(
           (w) => w.location !== L.RIGHT_ARM || drop-- <= 0,
         );
         const result = assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: asset.id,
           level,
           bodySurfaces: strip.surfaces,
@@ -155,7 +163,10 @@ itWithModels(
         level,
         data,
       );
-      expect(stockIssues).toEqual([[]]);
+      await expectListedBuild(asset.id, TONNAGE, [stockId], {
+        record,
+        stockIssues,
+      });
       expect(record.sectionIssues).toEqual([]);
       expect(record.registrationIssues).toEqual([]);
       expect(record.customIssues).toEqual([]);

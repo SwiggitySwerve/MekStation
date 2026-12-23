@@ -1,7 +1,9 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { fittedBarrelSize } from '@/components/gameplay/miniatureAssets/fitBarrel';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
@@ -12,6 +14,7 @@ import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -126,7 +129,7 @@ for (const sample of cases) {
       expect(record.selection.identified).toBe(false);
       expect(record.review).toContain('strip-unlabeled:' + job.asset.id);
       expect(record.variants).toHaveLength(sample.variants);
-      expect(record.variants.every((v) => v.clear)).toBe(true);
+      await expectListedGaps(record);
       for (const level of ['studio', 'board'] as const) {
         const { removals, warnings, table, stockPlacements } =
           record.levels[level];
@@ -156,30 +159,33 @@ for (const sample of cases) {
           expect(side.issue).toBeUndefined();
           expect(Math.abs(main.depth! - sample.mainReach)).toBeLessThan(0.2);
           expect(Math.abs(side.depth! - sample.sideReach)).toBeLessThan(0.2);
-          expect(side.width).toBeCloseTo(sample.sideWidth, 1);
+          // The sleeves are still measured off the artist's barrels.
+          for (const [row, width] of [
+            [main, sample.mainWidth],
+            [side, sample.sideWidth],
+          ] as const) {
+            const { anchor, barrelFit } = table.hardpoints.find(
+              (s) => s.id === row.seat,
+            )!;
+            expect(barrelFit!.width * anchor.rest.scale).toBeCloseTo(
+              width,
+              sample.primary === 'AC/5' && row === main ? 2 : 1,
+            );
+          }
+          // Each gun has its table thickness, whatever the sleeve.
+          for (const row of [main, side]) {
+            const { style } = stockPlacements.find(
+              (p) => p.instanceId === row.instanceId,
+            )!;
+            expect(row.width).toBeCloseTo(
+              gunExtents(style, level as MountLevel, {
+                tonnage: record.tonnage,
+              }).width,
+              4,
+            );
+          }
+          expect(main.issue).toBeUndefined();
           if (sample.primary === 'AC/5') {
-            const gun = table.hardpoints.find((s) => s.id === main.seat)!;
-            const fit = gun.barrelFit!;
-            expect(main.issue).toMatch(
-              /^Housing narrowed to 9[89]\.\d% for clearance$/,
-            );
-            expect(main.width).toBeGreaterThan(sample.mainWidth * 0.98);
-            expect(main.width).toBeLessThan(sample.mainWidth);
-            expect(fit.width * gun.anchor.rest.scale).toBeCloseTo(
-              sample.mainWidth,
-              2,
-            );
-            // Every gun of a stock variant that fills both arm bores. The
-            // lone Gauss Rifle of the JM6-DG keeps its size.
-            expect(fit.housingStyles).toEqual([
-              'autocannon.lb-x.s1.r2',
-              'autocannon.light.s1.r2',
-              'autocannon.s1.r2',
-              'autocannon.s1.r5',
-              'autocannon.ultra.s1.r5',
-              'laser.s3',
-            ]);
-            expect(fittedBarrelSize(fit, 'gauss.s2').width).toBe(fit.width);
             const yaw = location === L.LEFT_ARM ? -2.5 : 1.5;
             expect(main.yaw).toBeCloseTo(yaw, 1);
             expect(side.yaw).toBeCloseTo(yaw, 1);
@@ -187,9 +193,6 @@ for (const sample of cases) {
             expect(warnings).toContain(
               'strip-unresolved:Right Torso:front:0/1',
             );
-          } else {
-            expect(main.issue).toBeUndefined();
-            expect(main.width).toBeCloseTo(sample.mainWidth, 1);
           }
         }
       }

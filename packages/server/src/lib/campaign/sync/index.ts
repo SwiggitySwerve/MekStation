@@ -13,7 +13,10 @@ export {
   applyCampaignEvent,
   replayCampaignEvents,
 } from '@/lib/campaign/sync/applyCampaignEvent';
-export { CampaignEventLog, getCampaignEvents } from './campaignEventLog';
+export {
+  CampaignEventLog,
+  getCampaignEvents,
+} from '@/lib/campaign/sync/campaignEventLog';
 export {
   CAMPAIGN_EVENT_DEFAULT_SCOPE,
   assertCampaignEventScopeTableCompleteness,
@@ -23,5 +26,5 @@ export {
 export {
   CampaignEventSequenceCollisionError,
   type ICampaignEventStore,
-} from './ICampaignEventStore';
-export { InMemoryCampaignEventStore } from './InMemoryCampaignEventStore';
+} from '@/lib/campaign/sync/ICampaignEventStore';
+export { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';

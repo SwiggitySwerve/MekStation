@@ -9,6 +9,7 @@
  *
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
@@ -595,6 +596,18 @@ export async function buildMounts(
   const recipes = options.bodies.length
     ? all.filter((r) => options.bodies.includes(r.body.id))
     : all;
+  // Only a pack with bare bodies draws guns at table size on them. It is the
+  // one way a body reaches the game's own assembly.
+  if (options.parts) {
+    const { MISSING_LIST, packGapErrors, readMissingList } =
+      await import('../weaponSizeCheck');
+    const refused = packGapErrors(
+      recipes.map((r) => r.body.id),
+      readMissingList(JSON.parse(readFileSync(MISSING_LIST, 'utf8'))),
+    );
+    if (refused.length)
+      throw Error('Not ready for a pack:\n' + refused.join('\n'));
+  }
   const models: IMountAsset[] = [];
   const mountBodies: IMountBodyFiles[] = [];
   const drafts: Record<string, IApproval[]> = {};

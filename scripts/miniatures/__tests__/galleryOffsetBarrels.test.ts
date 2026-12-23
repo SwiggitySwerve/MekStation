@@ -12,6 +12,7 @@ import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -77,7 +78,10 @@ itWithModels(
       directory,
     } = readGalleryJobs([ref]);
     const { record, row } = await prepareBody(job, recipes, directory, false);
-    expect(row.clear).toBe(6);
+    await expectListedGaps(record);
+    expect(row.clear).toBe(
+      record.variants.length - listedVariants(record).length,
+    );
     expect(record.approved).toBe(false);
     expect(record.review).toContain('strip-paired:6/8');
     expect(record.checks).toMatchObject({

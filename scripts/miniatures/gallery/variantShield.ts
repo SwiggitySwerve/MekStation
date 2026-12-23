@@ -32,6 +32,7 @@ import {
   checkedGalleryUnit,
   physicalSectionsForBody,
 } from '../mounts/hardpoints';
+import { fittingGate, keepsOnlyGaps } from './fittingIssues';
 import { galleryDir, readGalleryLevel } from './inputs';
 import { rosterStatus } from './rosters';
 import { distance } from './seats';
@@ -139,7 +140,11 @@ interface IShieldFit {
   readonly board: Level;
 }
 
-export function fitVariantShield(input: IHeldToolInput):
+export function fitVariantShield(
+  input: IHeldToolInput,
+  tonnage: number,
+  gate = fittingGate(),
+):
   | {
       readonly roster: IGalleryRoster;
       readonly status: ReturnType<typeof rosterStatus>;
@@ -204,10 +209,21 @@ export function fitVariantShield(input: IHeldToolInput):
     weapons,
     axe.key,
     guard.key,
+    tonnage,
+    gate,
   );
   const board =
     studio &&
-    shieldLevel(input, MountLevel.Board, low, weapons, axe.key, guard.key);
+    shieldLevel(
+      input,
+      MountLevel.Board,
+      low,
+      weapons,
+      axe.key,
+      guard.key,
+      tonnage,
+      gate,
+    );
   if (
     !studio ||
     !board ||
@@ -250,12 +266,13 @@ export function verifiedVariantShield(
   },
 ): boolean {
   const { stockId, shieldFit: proof, weapons } = variant;
+  // Without the fit the OE carrier still has no style for the hatchet.
   if (proof === undefined)
     return !(
       canFitVariantShield(body) &&
       asset.id === carrierId &&
       stockId === stock &&
-      variant.clear
+      !variant.warnings?.some((w) => w.startsWith('missing-style:'))
     );
   const donor = shieldPrint(body, asset, stockId);
   if (
@@ -263,11 +280,8 @@ export function verifiedVariantShield(
     !proof ||
     proof.modelId !== stock ||
     proof.sourceHash !== donor.sourceHash ||
-    !variant.clear ||
     variant.heldTool ||
     variant.secondTool ||
-    variant.studio.length ||
-    variant.board.length ||
     variant.unresolved.length ||
     !nativeWeapons(weapons)
   )
@@ -275,6 +289,10 @@ export function verifiedVariantShield(
   const pair = stockPair();
   if (
     !pair ||
+    !keepsOnlyGaps(
+      variant,
+      pair.map((p) => p.key),
+    ) ||
     variant.warnings.some((w) => w.startsWith('missing-style:')) ||
     !variant.warnings.includes('fitting:' + pair[1].key)
   )
@@ -305,10 +323,29 @@ export function verifiedVariantShield(
   const high = shieldParts(
     readGalleryLevel(donor, MountLevel.Studio, galleryDir),
   );
-  if (!high || !matchesShieldSource(high, proof.studio, weapons)) return false;
+  if (
+    !high ||
+    !matchesShieldSource(
+      high,
+      proof.studio,
+      weapons,
+      MountLevel.Studio,
+      body.tonnage,
+    )
+  )
+    return false;
   const low = shieldParts(
     readGalleryLevel(donor, MountLevel.Board, galleryDir),
     high.casting,
   );
-  return !!low && matchesShieldSource(low, proof.board, weapons);
+  return (
+    !!low &&
+    matchesShieldSource(
+      low,
+      proof.board,
+      weapons,
+      MountLevel.Board,
+      body.tonnage,
+    )
+  );
 }
