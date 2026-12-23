@@ -8,6 +8,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 import {
   movementStepsUseBackwardMovement,
   movementStepsUseMechanicalJumpBooster,
@@ -33,12 +34,15 @@ type DeclaredMovementState = Pick<
   | 'sprintedThisTurn'
 >;
 
-export function declaredMovementState(payload: Move): DeclaredMovementState {
+export function declaredMovementState(
+  payload: Move,
+  unit: IUnitGameState,
+): DeclaredMovementState {
   const isEvading = payload.movementType === MovementType.Evade;
   return {
     position: payload.to,
     facing: payload.facing,
-    secondaryFacing: payload.facing,
+    secondaryFacing: turretFacingAfterChassisTurn(unit, payload.facing),
     torsoTwist: undefined,
     movementThisTurn: payload.movementType,
     hexesMovedThisTurn: payload.hexesMoved ?? payload.mpUsed,

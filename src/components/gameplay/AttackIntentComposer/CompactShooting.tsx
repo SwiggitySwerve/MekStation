@@ -4,17 +4,22 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
+import type { Facing } from '@/types/gameplay';
 import type {
   IAttackIntentState,
   IUnitGameState,
   WeaponFireMode,
 } from '@/types/gameplay';
+import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { fireModeLabel } from '@/utils/gameplay/weaponAttackBuilder';
 
-import type { ILedgerModel } from './AttackIntentComposer.model';
+import type {
+  ILedgerModel,
+  ITurretControl,
+} from './AttackIntentComposer.model';
 import type {
   IAttackComposerContext,
   IResolverGroupLine,
@@ -30,7 +35,10 @@ import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
 import { CompactTorsoControl } from './CompactTorsoControl';
 import { WeaponWheel } from './WeaponWheel';
 
-interface ICompactShootingProps extends TwistControlProps {
+interface ICompactShootingProps extends Omit<TwistControlProps, 'turret'> {
+  /** Set for a vehicle, whose turrets replace the torso control. */
+  readonly turrets?: readonly ITurretControl[];
+  readonly onSetTurret: (twist: Facing | null, turret: VehicleTurret) => void;
   readonly context: IAttackComposerContext;
   readonly unit: IUnitGameState;
   readonly intent: IAttackIntentState;
@@ -111,6 +119,8 @@ export function CompactShooting(
     ledger,
     options,
     onSetTwist,
+    turrets,
+    onSetTurret,
     onToggle,
     onMode,
     fireEnabled,
@@ -206,11 +216,25 @@ export function CompactShooting(
         numbers={shooting?.targetNumbers}
       />
 
-      <CompactTorsoControl
-        unit={unit}
-        options={options}
-        onSetTwist={onSetTwist}
-      />
+      {turrets ? (
+        <div className={styles.turrets} data-map-fit-inset>
+          {turrets.map((turret) => (
+            <CompactTorsoControl
+              key={turret.turret}
+              unit={unit}
+              turret={turret}
+              options={turret.options}
+              onSetTwist={(facing) => onSetTurret(facing, turret.turret)}
+            />
+          ))}
+        </div>
+      ) : (
+        <CompactTorsoControl
+          unit={unit}
+          options={options}
+          onSetTwist={onSetTwist}
+        />
+      )}
       <div className={styles.queue} data-map-fit-inset>
         {selected && alternateMode && selected.assignedTargetId && (
           <button

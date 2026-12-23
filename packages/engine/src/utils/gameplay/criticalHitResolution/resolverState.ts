@@ -60,13 +60,20 @@ export function markResolvedSlotDestroyed(
 ): CriticalSlotManifest {
   const linkedCriticalWeaponId = getLinkedCriticalWeaponId(result);
   const slotDestroyed = result.slotDestroyed !== false;
-  return updateLocationSlots(manifest, location, (candidate) =>
-    candidate.slotIndex === slot.slotIndex ||
-    (linkedCriticalWeaponId !== undefined &&
-      candidate.weaponId === linkedCriticalWeaponId)
-      ? { ...candidate, destroyed: slotDestroyed }
-      : candidate,
-  );
+  return updateLocationSlots(manifest, location, (candidate) => {
+    // One charge explodes once: a second critical of the same roll on the
+    // PPC or its capacitor finds it spent.
+    const spent =
+      slot.chargedCapacitor !== undefined &&
+      candidate.chargedCapacitor === slot.chargedCapacitor
+        ? { ...candidate, explosionDamage: undefined }
+        : candidate;
+    return candidate.slotIndex === slot.slotIndex ||
+      (linkedCriticalWeaponId !== undefined &&
+        candidate.weaponId === linkedCriticalWeaponId)
+      ? { ...spent, destroyed: slotDestroyed }
+      : spent;
+  });
 }
 
 export function markLocationSlotsDestroyed(

@@ -538,7 +538,7 @@ describe('CompendiumAdapter', () => {
       });
     });
 
-    it('preserves represented vehicle turret mounts as all chassis arcs', () => {
+    it('gives represented vehicle turret mounts the forward arc of the turret', () => {
       const result = adaptUnitFromData(
         createVehicleData({
           turret: {
@@ -561,13 +561,8 @@ describe('CompendiumAdapter', () => {
       );
 
       expect(result.weapons).toHaveLength(1);
-      expect(result.weapons[0].mountingArc).toBeUndefined();
-      expect(result.weapons[0].mountingArcs).toEqual([
-        FiringArc.Front,
-        FiringArc.Left,
-        FiringArc.Right,
-        FiringArc.Rear,
-      ]);
+      expect(result.weapons[0].mountingArc).toBe(FiringArc.Front);
+      expect(result.weapons[0].mountingArcs).toEqual([FiringArc.Front]);
       expect(result.weapons[0]).toMatchObject({
         vehicleMountLocation: VehicleLocation.TURRET,
         vehicleIsTurretMounted: true,

@@ -13,6 +13,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getTorsoTwistFromSecondaryFacing } from './firingArc';
 import { createFacingChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { pivotVehicleTurret } from './gameSessionVehiclePivot';
 import { isPrimaryTurretLocked } from './vehicleFiringArc';
 import { torsoTwistRange } from './weaponMountFiringArc';
 
@@ -38,6 +39,9 @@ export function torsoTwist(
   unitId: string,
   secondaryFacing: Facing,
 ): IGameSession {
+  // A tank takes the same order for its main turret (Tank.java:550-567).
+  if (session.currentState.units[unitId]?.combatState?.kind === 'vehicle')
+    return pivotVehicleTurret(session, unitId, secondaryFacing);
   const legality = validateTorsoTwist(session, unitId, secondaryFacing);
   if (!legality.ok) return session;
 

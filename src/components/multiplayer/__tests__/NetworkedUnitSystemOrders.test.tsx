@@ -11,7 +11,7 @@ import {
   tankBattle,
 } from '@/components/gameplay/__tests__/unitSystemOrders.test-helpers';
 import { deriveTurnOwnership } from '@/lib/multiplayer/turnOwnership';
-import { GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide } from '@/types/gameplay';
 
 import { NetworkedActionBar } from '../NetworkedGameSurface.actionbar';
 import { useNativeDialogStub } from './nativeDialog.test-support';
@@ -70,6 +70,55 @@ describe('unit system orders in the online bar', () => {
       type: 'switchStealthArmor',
       payload: { unitId: ACTOR, on: false },
     });
+  });
+
+  it('sends the order to switch an ECM suite once confirmed', () => {
+    const sent = open(stealthBattle());
+    const button = 'unit-order-eccm-button';
+    expect(screen.getByTestId(button)).toHaveTextContent('Switch to ECCM');
+    fireEvent.click(screen.getByTestId(button));
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId(`${button}-confirm`));
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      type: 'giveUnitOrder',
+      payload: { unitId: ACTOR, order: 'eccm' },
+    });
+  });
+
+  it('sends the order to activate a unit supercharger', () => {
+    const battle = tankBattle();
+    const session = battle.getSession();
+    const { units } = session.currentState;
+    const sent = jest.fn();
+    render(
+      <NetworkedActionBar
+        session={{
+          ...session,
+          currentState: {
+            ...session.currentState,
+            phase: GamePhase.Movement,
+            units: {
+              ...units,
+              [ACTOR]: { ...units[ACTOR], hasSupercharger: true },
+            },
+          },
+        }}
+        ownership={deriveTurnOwnership(session, GameSide.Player)}
+        selectedUnitId={ACTOR}
+        selectedHex={null}
+        targetUnitId={null}
+        paused={false}
+        onSendIntent={sent}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Activate Supercharger' }),
+    );
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      type: 'activateMovementEnhancement',
+      payload: { unitId: ACTOR, enhancement: 'Supercharger' },
+    });
+    expect(screen.queryByRole('button', { name: 'Activate MASC' })).toBeNull();
   });
 
   it('offers neither to a tank whose turret turns freely', () => {

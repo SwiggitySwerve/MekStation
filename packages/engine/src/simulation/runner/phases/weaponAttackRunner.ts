@@ -16,6 +16,7 @@ import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { IViolation } from '../../invariants/types';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createD6Roller, resetPhaseDamage } from './utils';
+import { assignRunnerAMS } from './weaponAttackAMS';
 import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
 import {
   type IDeclaredWeaponShot,
@@ -115,7 +116,10 @@ export function runAttackPhase(options: {
     currentState = declared.state;
     shots.push(...declared.shots);
   }
-  currentState = shots.reduce(resolveDeclaredWeaponShot, currentState);
+  currentState = assignRunnerAMS(currentState, shots).reduce(
+    resolveDeclaredWeaponShot,
+    currentState,
+  );
 
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;

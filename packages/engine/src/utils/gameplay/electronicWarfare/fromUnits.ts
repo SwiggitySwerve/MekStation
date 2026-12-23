@@ -6,6 +6,7 @@ import type {
   IECMSuite,
   IECMSuiteMount,
   IElectronicWarfareState,
+  ECMMode,
 } from './types';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
@@ -25,7 +26,7 @@ const EW_EQUIPMENT = /(?:ew|electronicwarfare)equipment/;
  * The electronic warfare on the board as the units stand: each working ECM
  * suite and active probe at its carrier's present hex and side. Nothing is
  * stored, so a suite moves with its carrier and goes when the carrier or the
- * equipment does. A suite with no stated mode is on ECM.
+ * equipment does.
  */
 export function electronicWarfareFromUnits(
   units: Readonly<Record<string, IUnitGameState>>,
@@ -46,7 +47,7 @@ export function electronicWarfareFromUnits(
       ecmSuites.push({
         ...at,
         type: mount.type,
-        mode: mount.mode ?? 'ecm',
+        mode: ecmSuiteMode(unit, mount),
         operational: true,
         // CoreRulesEquipment.java:138, MegaMek 48fcb2f64a1b.
         ...(EW_EQUIPMENT.test(normalizeEquipmentText(mount.sourceEquipmentId))
@@ -92,8 +93,26 @@ export function hasWorkingECM(unit: IUnitGameState): boolean {
   if (unit.destroyed || unit.shutdown === true || !unit.ecmSuites) return false;
   const lost = lostEquipment(unit);
   return unit.ecmSuites.some(
-    (mount) => (mount.mode ?? 'ecm') === 'ecm' && !isECMSuiteLost(mount, lost),
+    (mount) =>
+      ecmSuiteMode(unit, mount) === 'ecm' && !isECMSuiteLost(mount, lost),
   );
+}
+
+/** The mode the unit was switched to, else the unit file's, else ECM. */
+export function ecmSuiteMode(
+  unit: IUnitGameState,
+  mount: IECMSuiteMount,
+): ECMMode {
+  return unit.ecmMode ?? mount.mode ?? 'ecm';
+}
+
+/** The unit's ECM suites that are still there, whatever their mode. */
+export function intactECMSuites(
+  unit: IUnitGameState,
+): readonly IECMSuiteMount[] {
+  if (!unit.ecmSuites?.length) return [];
+  const lost = lostEquipment(unit);
+  return unit.ecmSuites.filter((mount) => !isECMSuiteLost(mount, lost));
 }
 
 /** A 'Mech, vehicle or fighter; battle armor's stealth is a different rule. */
@@ -136,9 +155,8 @@ export function isStealthArmorActive(unit: IUnitGameState): boolean {
  * (EquipmentActivation.java `hasEcmAvailableForStealth`).
  */
 export function hasECMSuiteForStealth(unit: IUnitGameState): boolean {
-  const lost = lostEquipment(unit);
-  return (unit.ecmSuites ?? []).some(
-    (mount) => mount.mode !== 'off' && !isECMSuiteLost(mount, lost),
+  return intactECMSuites(unit).some(
+    (mount) => ecmSuiteMode(unit, mount) !== 'off',
   );
 }
 

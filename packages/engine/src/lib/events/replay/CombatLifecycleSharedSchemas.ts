@@ -316,7 +316,12 @@ const ammoConstructionInitSchema = z
     isExplosive: z.boolean(),
     weaponId: z.string().optional(),
     munition: z
-      .enum(['artemis-capable', 'artemis-v-capable', 'narc-capable'])
+      .enum([
+        'artemis-capable',
+        'artemis-v-capable',
+        'narc-capable',
+        'semi-guided',
+      ])
       .optional(),
   })
   .strict();
@@ -348,6 +353,7 @@ const criticalSlotEntrySchema = z
     hotLoaded: z.boolean().optional(),
     linkedCriticalWeaponId: z.string().optional(),
     linkedCriticalWeaponName: z.string().optional(),
+    chargedCapacitor: z.string().optional(),
     explosionDamage: finiteNumber.optional(),
     explosionRequiresSecondaryEffects: z.boolean().optional(),
   })
@@ -645,6 +651,7 @@ const vehicleInitSchema = z
     structure: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     altitude: finiteNumber.optional(),
     armoredMotiveSystem: z.literal(true).optional(),
+    hasCase: z.literal(true).optional(),
     criticalAvailability: vehicleCriticalAvailabilityProfileSchema.optional(),
   })
   .strict();
@@ -739,6 +746,7 @@ export const gameUnitSchema = z
     leftArmHasClaw: z.boolean().optional(),
     rightArmHasClaw: z.boolean().optional(),
     hasStealthArmor: z.boolean().optional(),
+    hasBlueShield: z.boolean().optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
     conversionMode: z

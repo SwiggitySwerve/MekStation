@@ -40,7 +40,7 @@ function hasPlaytest3AMSRule(
  * - `PLAYTEST_3` (`getAMSMultiShot`): 2 shots (`MissileWeaponHandler.java:597-608`).
  * - Standard Total Warfare: 1 shot (`MissileWeaponHandler.java:592-595`).
  */
-function amsMaxShotsPerPhase(
+export function amsMaxShotsPerPhase(
   mount: { readonly amsMultiUse?: boolean },
   optionalRules: readonly string[] | undefined,
 ): number {

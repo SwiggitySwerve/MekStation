@@ -1,6 +1,8 @@
 import type { EligibilityBaseInput } from './eligibilityBaseInput';
 import type { IEligibilityContext } from './eligibilityContext';
+import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
+import { carriedPhysicalWeapons } from './carriedWeapons';
 import { buildOption } from './eligibilityOptionFactory';
 import {
   canBrushOffPhysical,
@@ -16,38 +18,12 @@ import {
   canThrashPhysical,
   canTripPhysical,
 } from './restrictions';
-import {
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type IPhysicalAttackInput,
-  type IPhysicalAttackOption,
-  type PhysicalAttackLimb,
-  type PhysicalAttackType,
-} from './types';
 
-const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPE_SET = new Set<string>(
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-);
 const TACOPS_JUMP_JET_ATTACK_OPTIONS = new Set([
   'tacops_jump_jet_attack',
   'advanced_combat_tac_ops_jump_jet_attack',
   'jump_jet_attack',
 ]);
-
-function isRuntimeMeleeWeaponAttackType(
-  weaponType: PhysicalAttackType,
-): boolean {
-  return SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPE_SET.has(weaponType);
-}
-
-function meleeWeaponArmOptions(
-  weaponType: PhysicalAttackType,
-): readonly PhysicalAttackLimb[] {
-  return weaponType === 'wrecking-ball' ? [] : ['leftArm', 'rightArm'];
-}
-
-function meleeWeaponArm(limb: PhysicalAttackLimb): IPhysicalAttackInput['arm'] {
-  return limb === 'leftArm' ? 'left' : 'right';
-}
 
 function jumpJetAttackOptionEnabled(context: IEligibilityContext): boolean {
   if (context.tacOpsJumpJetAttackEnabled === true) return true;
@@ -205,36 +181,22 @@ function appendMeleeWeaponOptions(
   baseInput: EligibilityBaseInput,
   context: IEligibilityContext,
 ): void {
-  for (const weaponType of context.meleeWeaponsEquipped ?? []) {
-    if (!isRuntimeMeleeWeaponAttackType(weaponType)) continue;
-
-    const armOptions = meleeWeaponArmOptions(weaponType);
-    if (armOptions.length === 0) {
-      const meleeInput: IPhysicalAttackInput = {
-        ...baseInput,
-        attackType: weaponType,
-      };
-      attackOptions.push(
-        buildOption(weaponType, meleeInput, canMeleeWeapon(meleeInput)),
-      );
-      continue;
-    }
-
-    for (const limb of armOptions) {
-      const meleeInput: IPhysicalAttackInput = {
-        ...baseInput,
-        attackType: weaponType,
-        arm: meleeWeaponArm(limb),
-        limb,
-        weaponsFiredFromArm:
-          limb === 'leftArm'
-            ? context.weaponsFiredFromLeftArm
-            : context.weaponsFiredFromRightArm,
-      };
-      attackOptions.push(
-        buildOption(weaponType, meleeInput, canMeleeWeapon(meleeInput), limb),
-      );
-    }
+  for (const { attackType, limb } of carriedPhysicalWeapons(
+    baseInput.attackerCriticalSlots,
+  )) {
+    const meleeInput: IPhysicalAttackInput = {
+      ...baseInput,
+      attackType,
+      arm: limb === 'leftArm' ? 'left' : 'right',
+      limb,
+      weaponsFiredFromArm:
+        limb === 'leftArm'
+          ? context.weaponsFiredFromLeftArm
+          : context.weaponsFiredFromRightArm,
+    };
+    attackOptions.push(
+      buildOption(attackType, meleeInput, canMeleeWeapon(meleeInput), limb),
+    );
   }
 }
 

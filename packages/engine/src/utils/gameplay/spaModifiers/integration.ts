@@ -48,7 +48,6 @@ import { infantryKind } from '../infantry/identity';
 import { calculateBloodStalkerModifier } from './abilityModifiers';
 import { calculateMultiTaskerModifier } from './abilityModifiers';
 import { calculateJumpingJackModifier } from './abilityModifiers';
-import { calculateDodgeManeuverModifier } from './abilityModifiers';
 import { calculateShakyStickModifier } from './abilityModifiers';
 import { calculateTerrainMasterDefensiveToHitModifier } from './abilityModifiers';
 import { calculateVdniRangedToHitModifier } from './abilityModifiers';
@@ -152,13 +151,6 @@ export function calculateAttackerSPAModifiers(
     );
     if (jumpMod) modifiers.push(jumpMod);
   }
-
-  const dodgeMod = calculateDodgeManeuverModifier(
-    targetAbilities,
-    target.isDodging,
-    target.unitType,
-  );
-  if (dodgeMod) modifiers.push(dodgeMod);
 
   const terrainMasterDefensiveMod =
     calculateTerrainMasterDefensiveToHitModifier(

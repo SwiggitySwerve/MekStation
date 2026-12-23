@@ -6,9 +6,10 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IAttackIntent } from '@/types/multiplayer/Protocol';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, type Facing } from '@/types/gameplay';
 import { GameplayActionRefused } from '@/utils/gameplay/gameSessionActivation';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { frontTurretFacingOf } from '@/utils/gameplay/vehicleFiringArc';
 import {
   buildViewerVisibility,
   isUnitHiddenFromViewer,
@@ -24,7 +25,8 @@ export function dispatchComposedAttack(
   session: InteractiveSession,
   intent: IAttackIntent,
 ): void {
-  const { attackerId, secondaryFacing, secondaryTargets } = intent;
+  const { attackerId, secondaryFacing, frontTurretFacing, secondaryTargets } =
+    intent;
   const battle = session.getSession();
   const { units, phase, sequencedTurns } = battle.currentState;
   const actor = units[attackerId];
@@ -65,6 +67,11 @@ export function dispatchComposedAttack(
     const current = session.getSession().currentState.units[attackerId];
     if ((current.secondaryFacing ?? current.facing) !== secondaryFacing)
       refuse();
+  }
+  if (frontTurretFacing !== undefined) {
+    session.pivotTurret(attackerId, frontTurretFacing as Facing, 'front');
+    const current = session.getSession().currentState.units[attackerId];
+    if (frontTurretFacingOf(current) !== frontTurretFacing) refuse();
   }
   const before = session.getSession().events.length;
   session.applyVolley(attackerId, groups);

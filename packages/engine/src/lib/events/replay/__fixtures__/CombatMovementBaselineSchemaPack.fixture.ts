@@ -128,6 +128,22 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     unitId: 'player-1-atlas-as7-d',
     on: false,
   },
+  unit_order_given: {
+    unitId: 'player-1-atlas-as7-d',
+    order: 'shut-down',
+  },
+  equipment_switched: {
+    unitId: 'player-1-atlas-as7-d',
+    on: true,
+    weaponId: 'atlas-as7-d-ppc-1',
+  },
+  blue_shield_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    turnsUsed: 6,
+    targetNumber: 3,
+    roll: 2,
+    burnedOut: true,
+  },
 });
 
 /**

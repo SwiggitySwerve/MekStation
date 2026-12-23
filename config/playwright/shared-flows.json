@@ -251,6 +251,21 @@
       "notes": "Exercise alternating activations, touch controls, fullscreen fallback and route consequences together on branch Nightly while collecting measured shard timings. The turn rail, tactical command and movement rules retain their existing PR journeys."
     },
     {
+      "id": "battle-gear-orders",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/unitSystemOrders.ts",
+        "src/components/gameplay/TacticalActionDock/commands/facingCommands.ts",
+        "src/components/gameplay/AttackIntentComposer/{CompactTorsoControl,TwistControl}.tsx",
+        "src/components/gameplay/UnitToken/VehicleToken.tsx",
+        "packages/engine/src/utils/gameplay/{unitOrders,equipmentSwitch,vehicleTurretLifecycle}.ts",
+        "e2e/battle-gear-orders.spec.ts"
+      ],
+      "specs": ["e2e/battle-gear-orders.spec.ts"],
+      "tier": "nightly",
+      "notes": "See each order and weapon that a unit's gear gives it at phone and desktop width. The rules behind them have their own catalog battle tests."
+    },
+    {
       "id": "guided-battle",
       "owner": "C4",
       "paths": [

@@ -163,7 +163,13 @@ export function resolvePhysicalAttack(
         diceRoller,
         hasPhysicalAptitude(input.attackType, input.pilotAbilities),
       ).total;
-  const hit = automaticHit || roll >= toHitResult.finalToHit;
+  // TWGameManager.java:14347-14385: a flail or wrecking ball that rolls a
+  // natural 2 misses and lands on its owner for half damage.
+  const hitsOwner =
+    !automaticHit &&
+    roll === 2 &&
+    (input.attackType === 'flail' || input.attackType === 'wrecking-ball');
+  const hit = automaticHit || (!hitsOwner && roll >= toHitResult.finalToHit);
 
   if (hit) {
     const damageResult = calculatePhysicalDamage(input);
@@ -199,6 +205,24 @@ export function resolvePhysicalAttack(
       targetDisplaced: damageResult.targetDisplaced,
       automaticHit: toHitResult.automaticHit,
       automaticHitReason: toHitResult.automaticHitReason,
+    };
+  }
+
+  if (hitsOwner) {
+    return {
+      attackType: input.attackType,
+      toHitNumber: toHitResult.finalToHit,
+      roll,
+      hit: false,
+      targetDamage: 0,
+      attackerDamage: Math.ceil(
+        calculatePhysicalDamage(input).targetDamage / 2,
+      ),
+      targetPSR: false,
+      attackerPSR: true,
+      attackerPSRModifier: 0,
+      hitLocation: determinePhysicalHitLocation('normal', diceRoller),
+      targetDisplaced: false,
     };
   }
 

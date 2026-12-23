@@ -1,3 +1,7 @@
+import type {
+  VehicleLocation,
+  VTOLLocation,
+} from '@/types/construction/UnitLocation';
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 /**
  * Game session attack, heat, and PSR event payloads
@@ -81,6 +85,8 @@ export interface ISelectedAMSWeaponMountData {
   readonly mountingArc?: FiringArc;
   /** Multi-arc mount coverage, when known. */
   readonly mountingArcs?: readonly FiringArc[];
+  /** A vehicle's mount: a turret system covers its turret's forward arc. */
+  readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
   /** Explicit multi-use AMS mount state, when already authored. */
   readonly amsMultiUse?: boolean;
 }
@@ -583,6 +589,8 @@ interface IPSRResolvedDetails {
   readonly edgeSuperseded?: boolean;
   readonly edgeTrigger?: string;
   readonly edgePointsRemaining?: number;
+  /** Set on an aircraft's control roll: how it flies after the roll. */
+  readonly outOfControl?: boolean;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
    * compose `roll`. OPTIONAL — see `IInitiativeRolledPayload.rolls`.

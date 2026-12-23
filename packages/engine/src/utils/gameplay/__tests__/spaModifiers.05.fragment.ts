@@ -186,19 +186,6 @@ describe('spaModifiers', () => {
         expectedFinalToHit: 5,
       },
       {
-        id: 'dodge-maneuver',
-        modifierName: 'Dodge Maneuver',
-        attacker: baseAttacker,
-        target: {
-          ...baseTarget,
-          abilities: ['dodge-maneuver'],
-          isDodging: true,
-        },
-        rangeBracket: RangeBracket.Short,
-        range: 1,
-        expectedFinalToHit: 6,
-      },
-      {
         id: 'tm_forest_ranger',
         modifierName: 'Forest Ranger',
         attacker: baseAttacker,

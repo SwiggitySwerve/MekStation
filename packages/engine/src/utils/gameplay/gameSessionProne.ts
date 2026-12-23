@@ -42,6 +42,7 @@ export function goProne(session: IGameSession, unitId: string): IGameSession {
     unit.destroyed ||
     unit.hasRetreated ||
     unit.hasEjected ||
+    unit.shutdown ||
     !canUnitGoProne(unit)
   ) {
     return session;

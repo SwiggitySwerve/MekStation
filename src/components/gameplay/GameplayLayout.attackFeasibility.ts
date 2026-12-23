@@ -31,6 +31,7 @@ export interface IAttackInfeasibilityInput {
   readonly grid: IHexGrid | null;
   readonly playerSide: GameSide;
   readonly composedTwist: Facing | null;
+  readonly composedFrontTurret?: Facing | null;
   /**
    * Whether the viewer can see a unit, by the rule its map token's fog
    * status follows (`isUnitHiddenFromViewer`). The markers feed the tokens,
@@ -61,6 +62,7 @@ export function deriveAttackInfeasibleReasons(
       weapons,
       ...geometry.forTarget(state),
       composedTwist: input.composedTwist,
+      composedFrontTurret: input.composedFrontTurret,
       grid,
       minimumRangeApplies: true,
     });

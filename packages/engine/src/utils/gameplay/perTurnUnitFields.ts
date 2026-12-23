@@ -1,5 +1,10 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { attachPendingPods } from './designatorMarkers';
+import {
+  markSwitchedGear,
+  nextTurnSwitchedGear,
+} from './gameState/switchedEquipmentState';
 import {
   clearPendingMovementCosts,
   perTurnMovementFields,
@@ -51,8 +56,8 @@ export function resetPerTurnUnitFields(
   options: { readonly presence: PerTurnResetPresence },
 ): IUnitGameState {
   const explicit = options.presence === 'explicit';
-  return clearPendingMovementCosts({
-    ...unit,
+  const next = clearPendingMovementCosts({
+    ...attachPendingPods(unit),
     ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],
@@ -63,6 +68,11 @@ export function resetPerTurnUnitFields(
           pendingStealthArmorOn: undefined,
         }
       : {}),
+    // So does an ECM mode order (MiscType.java, setInstantModeSwitch(false)).
+    ...(unit.pendingECMMode !== undefined
+      ? { ecmMode: unit.pendingECMMode, pendingECMMode: undefined }
+      : {}),
+    ...nextTurnSwitchedGear(unit),
     ...(explicit ? { isLoadingOrUnloadingCargo: false } : {}),
     tagDesignated: false,
     externalHeatThisTurn: 0,
@@ -97,6 +107,7 @@ export function resetPerTurnUnitFields(
             : {}),
         }),
   });
+  return markSwitchedGear(next);
 }
 
 /** MegaMek 48fcb2f64 Entity.newRound: `empInterferenceRounds--`, floored at 0. */

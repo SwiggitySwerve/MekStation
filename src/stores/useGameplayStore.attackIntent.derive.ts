@@ -58,6 +58,7 @@ export interface IIntentAttackerGeometry {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
   readonly secondaryFacing?: Facing;
+  readonly frontTurretFacing?: Facing;
   readonly torsoTwist?: TorsoTwistDirection;
   readonly prone?: boolean;
   readonly unitType?: string | null;
@@ -68,6 +69,7 @@ export interface IIntentAttackerGeometry {
 function intentAttackerArcContext(
   attacker: IIntentAttackerGeometry,
   composedTwist: Facing | null,
+  composedFrontTurret?: Facing | null,
 ): IAttackerArcContext {
   return {
     unitId: '_composer-attacker',
@@ -76,6 +78,8 @@ function intentAttackerArcContext(
     secondaryFacing: attacker.secondaryFacing,
     torsoTwist: attacker.torsoTwist,
     composedTwist,
+    frontTurretFacing: attacker.frontTurretFacing,
+    composedFrontTurret,
     prone: attacker.prone === true,
     unitType: attacker.unitType,
     tokenUnitType: attacker.tokenUnitType,
@@ -145,6 +149,7 @@ export function deriveWeaponLegalityForTarget({
   weapons,
   attacker,
   composedTwist,
+  composedFrontTurret,
   targetPosition,
   grid,
   minimumRangeApplies,
@@ -154,6 +159,7 @@ export function deriveWeaponLegalityForTarget({
   readonly weapons: readonly IWeaponStatus[];
   readonly attacker: IIntentAttackerGeometry;
   readonly composedTwist: Facing | null;
+  readonly composedFrontTurret?: Facing | null;
   readonly targetPosition: IHexCoordinate;
   readonly grid: IHexGrid;
   readonly minimumRangeApplies: boolean;
@@ -178,7 +184,11 @@ export function deriveWeaponLegalityForTarget({
         attacker.position,
       )
     : { distance: hexDistance(attacker.position, targetPosition) };
-  const attackerContext = intentAttackerArcContext(attacker, composedTwist);
+  const attackerContext = intentAttackerArcContext(
+    attacker,
+    composedTwist,
+    composedFrontTurret,
+  );
   return deriveCombatWeaponRangeOptions({
     weapons,
     ...geometry,
@@ -241,7 +251,11 @@ export function deriveSecondaryTargetContext(
   targetPosition: IHexCoordinate,
 ): ISecondaryTarget | undefined {
   return secondaryTargetForPosition(
-    intentAttackerArcContext(attacker, state.composedTwist),
+    intentAttackerArcContext(
+      attacker,
+      state.composedTwist,
+      state.composedFrontTurret,
+    ),
     targetPosition,
     targetId,
     selectPrimaryTargetId(state),

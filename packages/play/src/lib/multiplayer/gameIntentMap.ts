@@ -29,9 +29,13 @@ import {
   type GameIntentType,
   type IGameIntent,
   type MovementEnhancementActivationKind,
+  type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
   AttackIntentSchema,
+  ClearWeaponJamIntentSchema,
+  SwitchEquipmentIntentSchema,
+  UnitOrderIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -81,6 +85,22 @@ export interface IClearTurretJamPayload {
   readonly unitId: string;
 }
 
+export interface IClearWeaponJamPayload {
+  readonly unitId: string;
+  readonly weaponId: string;
+}
+
+export interface ISwitchEquipmentPayload {
+  readonly unitId: string;
+  readonly on: boolean;
+  readonly weaponId?: string;
+}
+
+export interface IUnitOrderPayload {
+  readonly unitId: string;
+  readonly order: UnitOrder;
+}
+
 export interface ISwitchStealthArmorPayload {
   readonly unitId: string;
   readonly on: boolean;
@@ -95,6 +115,7 @@ export interface IDeclareAttackPayload {
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId?: IVolleyGroup['modesByWeaponId'];
   readonly secondaryFacing?: number;
+  readonly frontTurretFacing?: number;
   readonly secondaryTargets?: readonly IVolleyGroup[];
 }
 
@@ -187,11 +208,32 @@ export function clearTurretJamIntent(
   return { type: 'clearTurretJam', payload, authorPeerId };
 }
 
+export function clearWeaponJamIntent(
+  authorPeerId: string,
+  payload: IClearWeaponJamPayload,
+): IGameIntent {
+  return { type: 'clearWeaponJam', payload, authorPeerId };
+}
+
 export function switchStealthArmorIntent(
   authorPeerId: string,
   payload: ISwitchStealthArmorPayload,
 ): IGameIntent {
   return { type: 'switchStealthArmor', payload, authorPeerId };
+}
+
+export function switchEquipmentIntent(
+  authorPeerId: string,
+  payload: ISwitchEquipmentPayload,
+): IGameIntent {
+  return { type: 'switchEquipment', payload, authorPeerId };
+}
+
+export function unitOrderIntent(
+  authorPeerId: string,
+  payload: IUnitOrderPayload,
+): IGameIntent {
+  return { type: 'giveUnitOrder', payload, authorPeerId };
 }
 
 export function declareAttackIntent(
@@ -298,7 +340,10 @@ const SERVER_INTENT_MAPPERS: Partial<
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
+  clearWeaponJam: toClearWeaponJamIntent,
   switchStealthArmor: toSwitchStealthArmorIntent,
+  switchEquipment: toSwitchEquipmentIntent,
+  giveUnitOrder: toUnitOrderIntent,
   declareAttack: toAttackIntent,
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
@@ -381,6 +426,27 @@ function toTorsoTwistIntent(payload: unknown): IIntentPayload | null {
     unitId,
     secondaryFacing: ((Math.trunc(secondaryFacing) % 6) + 6) % 6,
   };
+}
+
+function toClearWeaponJamIntent(payload: unknown): IIntentPayload | null {
+  const result = ClearWeaponJamIntentSchema.safeParse(
+    isRecord(payload) ? { ...payload, kind: 'ClearWeaponJam' } : payload,
+  );
+  return result.success ? result.data : null;
+}
+
+function toSwitchEquipmentIntent(payload: unknown): IIntentPayload | null {
+  const result = SwitchEquipmentIntentSchema.safeParse(
+    isRecord(payload) ? { ...payload, kind: 'SwitchEquipment' } : payload,
+  );
+  return result.success ? result.data : null;
+}
+
+function toUnitOrderIntent(payload: unknown): IIntentPayload | null {
+  const result = UnitOrderIntentSchema.safeParse(
+    isRecord(payload) ? { ...payload, kind: 'UnitOrder' } : payload,
+  );
+  return result.success ? result.data : null;
 }
 
 function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {

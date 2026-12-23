@@ -10,7 +10,8 @@ import React from 'react';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameSide } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { TacticalActionDock } from '../TacticalActionDock';
 import { GameplayLayout } from './addInteractiveCombatCoreUI.smoke.test-helpers';
@@ -36,8 +37,8 @@ const ctx = {
   canAct: true,
 };
 
-const giveOrder = (action: string) =>
-  useGameplayStore.getState().handleAction(action);
+const giveOrder = (action: string, payload?: object) =>
+  useGameplayStore.getState().handleAction(action, payload);
 
 function Board({ battle }: { readonly battle: InteractiveSession }) {
   const session = useGameplayStore((state) => state.session)!;
@@ -135,9 +136,86 @@ describe.each(['dock', 'board'] as const)('on the %s', (surface) => {
     );
   });
 
+  it('switches an ECM suite to ECCM once the player confirms', async () => {
+    const battle = stealthBattle();
+    open(battle);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Switch to ECCM' }),
+    );
+    expect(question()).toHaveTextContent('Takes effect next turn.');
+    expect(actor(battle).pendingECMMode).toBeUndefined();
+    await userEvent.click(
+      within(question()).getByRole('button', {
+        name: 'Confirm Switch to ECCM',
+      }),
+    );
+    expect(actor(battle).pendingECMMode).toBe('eccm');
+    expect(screen.getByRole('button', { name: 'Switch to ECM' })).toBeVisible();
+    if (surface === 'board') {
+      await userEvent.click(screen.getByTestId('compact-unit'));
+      expect(screen.getByTestId('unit-systems')).toHaveTextContent(
+        'ECM Suite: ECM, ECCM from next turn',
+      );
+    }
+  });
+
   it('offers neither to a tank whose turret turns freely', () => {
     open(tankBattle());
     expect(screen.queryByRole('button', JAM)).toBeNull();
     expect(screen.queryByRole('button', STEALTH)).toBeNull();
+  });
+});
+
+describe('shutting a unit down from the dock', () => {
+  /** Both sides hold until the actor's next movement. */
+  function untilMovement(battle: InteractiveSession): void {
+    const { turn } = battle.getState();
+    for (let step = 0; step < 16; step++) {
+      const active = battle.getActiveUnitId();
+      const { phase, turn: now } = battle.getState();
+      if (now > turn && phase === GamePhase.Movement && active === ACTOR)
+        return;
+      if (active) battle.passActivation(active);
+      else {
+        const chooses = pendingInitiativeWinner(battle.getSession()) !== null;
+        battle.advancePhase(chooses ? GameSide.Player : undefined);
+      }
+    }
+    throw new Error('The unit never came to move');
+  }
+
+  function dock(battle: InteractiveSession) {
+    useGameplayStore.setState({
+      session: battle.getSession(),
+      interactiveSession: battle,
+    });
+    return render(
+      <TacticalActionDock
+        ctx={{ ...ctx, phase: GamePhase.Movement }}
+        shellMode="combat"
+        onAction={giveOrder}
+      />,
+    );
+  }
+
+  const button = (name: string) => screen.queryByRole('button', { name });
+
+  it('asks first, and then offers only to start it up', async () => {
+    const battle = stealthBattle();
+    untilMovement(battle);
+    const first = dock(battle);
+    expect(button('Rotate Left')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Shut Down' }));
+    expect(actor(battle).shutdown).toBeFalsy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirm Shut Down' }),
+    );
+    expect(actor(battle).shutdown).toBe(true);
+    first.unmount();
+
+    untilMovement(battle);
+    dock(battle);
+    expect(button('Start Up')).not.toBeNull();
+    expect(button('Rotate Left')).toBeNull();
   });
 });

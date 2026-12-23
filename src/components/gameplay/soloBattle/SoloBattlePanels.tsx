@@ -13,6 +13,7 @@ import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import type { SoloActivationOwner } from './soloBattleBoard.model';
 
@@ -108,6 +109,7 @@ function conditionFlags(unit: IUnitGameState): string[] {
     unit.shutdown && 'Shut down',
     !unit.pilotConscious && 'Pilot unconscious',
     unit.isWithdrawing && 'Withdrawing',
+    ...unitSystemStatus(unit),
   ].filter((flag): flag is string => typeof flag === 'string');
 }
 

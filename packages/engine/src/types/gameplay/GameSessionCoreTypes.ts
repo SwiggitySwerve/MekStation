@@ -93,6 +93,9 @@ export enum GameEventType {
   MovementEnhancementActivated = 'movement_enhancement_activated',
   FacingChanged = 'facing_changed',
   StealthArmorSwitched = 'stealth_armor_switched',
+  EquipmentSwitched = 'equipment_switched',
+  BlueShieldChecked = 'blue_shield_checked',
+  UnitOrderGiven = 'unit_order_given',
 
   // Combat events
   AttackDeclared = 'attack_declared',
@@ -418,7 +421,10 @@ export const GAME_INTENT_TYPES = [
   'activateMovementEnhancement',
   'torsoTwist',
   'clearTurretJam',
+  'clearWeaponJam',
   'switchStealthArmor',
+  'switchEquipment',
+  'giveUnitOrder',
   'declareAttack',
   'declarePhysical',
   'requestSpot',

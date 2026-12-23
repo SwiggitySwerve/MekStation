@@ -2,7 +2,9 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameIntent } from '@/types/gameplay';
 
 import {
+  activateMovementEnhancementIntent,
   clearTurretJamIntent,
+  clearWeaponJamIntent,
   concedeIntent,
   declareAttackIntent,
   declareMovementIntent,
@@ -10,6 +12,8 @@ import {
   endPhaseIntent,
   passActivationIntent,
   switchStealthArmorIntent,
+  switchEquipmentIntent,
+  unitOrderIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import { GameSide } from '@/types/gameplay';
 
@@ -28,9 +32,26 @@ export function hostedBattleIntent(
       });
     case 'ClearTurretJam':
       return clearTurretJamIntent(peer, { unitId: order.unitId });
+    case 'ClearWeaponJam':
+      return clearWeaponJamIntent(peer, {
+        unitId: order.unitId,
+        weaponId: order.weaponId,
+      });
     case 'SwitchStealthArmor': {
       const { unitId, on } = order;
       return switchStealthArmorIntent(peer, { unitId, on });
+    }
+    case 'SwitchEquipment': {
+      const { unitId, on, weaponId } = order;
+      return switchEquipmentIntent(peer, { unitId, on, weaponId });
+    }
+    case 'UnitOrder': {
+      const { unitId, order: given } = order;
+      return unitOrderIntent(peer, { unitId, order: given });
+    }
+    case 'ActivateMovementEnhancement': {
+      const { unitId, enhancement } = order;
+      return activateMovementEnhancementIntent(peer, { unitId, enhancement });
     }
     case 'Move': {
       const { kind: _, ...payload } = order;

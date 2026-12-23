@@ -10,6 +10,7 @@ import {
   type IStartupAttemptPayload,
 } from '@/types/gameplay';
 
+import { addPendingPod } from '../designatorMarkers';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyShutdownCheck(
@@ -23,6 +24,8 @@ export function applyShutdownCheck(
   return updateUnitState(state, payload.unitId, (unit) => ({
     ...unit,
     shutdown: true,
+    // A shutdown from heat starts up by the usual roll.
+    ...(unit.manualShutdown ? { manualShutdown: false } : {}),
   }));
 }
 
@@ -116,6 +119,9 @@ export function applyDesignatorMarkerApplied(
     if (!payload.teamId) {
       return undefined;
     }
+
+    // Events written before pods waited for the next turn attach at once.
+    if (payload.fromNextTurn) return addPendingPod(target, payload);
 
     if (payload.marker === 'inarc') {
       const podType = payload.podType ?? 'homing';

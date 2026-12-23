@@ -38,10 +38,30 @@ function stated(facts: ConstructionFacts): ConstructionFacts {
   );
 }
 
+/** A 'Mech names the damper in its slots, a vehicle in its equipment. */
+function hasBlueShield(fullUnit: IFullUnit): boolean {
+  const { equipment, criticalSlots } = fullUnit as Record<string, unknown>;
+  const names = [
+    ...(Array.isArray(equipment) ? equipment : []).map(
+      (entry) => recordField(entry)?.id,
+    ),
+    ...Object.values(recordField(criticalSlots) ?? {}).flat(),
+  ];
+  return names.some(
+    (name) =>
+      typeof name === 'string' &&
+      name
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')
+        .includes('blueshield'),
+  );
+}
+
 /** Equipment any unit family can mount. */
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
+    hasBlueShield: hasBlueShield(fullUnit),
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),
@@ -54,6 +74,19 @@ function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
   const { structure } = fullUnit as Record<string, unknown>;
   const type = recordField(structure)?.type ?? structure;
   return typeof type === 'string' && /^industrial/i.test(type);
+}
+
+/** What a combat vehicle or a fighter mounts of the gear a 'Mech also can. */
+export function vehicleOrFighterEquipment(
+  fullUnit: IFullUnit,
+): ConstructionFacts {
+  return stated({
+    hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
+    // A VTOL cannot use a supercharger (VTOL.java:700-707).
+    hasSupercharger:
+      (fullUnit as Record<string, unknown>).motionType !== 'VTOL' &&
+      hydrateHasSuperchargerFromFullUnit(fullUnit),
+  });
 }
 
 /** Equipment only a 'Mech mounts. */

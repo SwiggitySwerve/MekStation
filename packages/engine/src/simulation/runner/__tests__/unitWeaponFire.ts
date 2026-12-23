@@ -1,5 +1,6 @@
 import type { IGameState } from '@/types/gameplay';
 
+import { assignRunnerAMS } from '../phases/weaponAttackAMS';
 import { resolveDeclaredWeaponShot } from '../phases/weaponAttackShots';
 import { declareWeaponAttacksForUnit } from '../phases/weaponAttackUnit';
 
@@ -8,5 +9,5 @@ export function runWeaponAttackForUnit(
   options: Parameters<typeof declareWeaponAttacksForUnit>[0],
 ): IGameState {
   const { state, shots } = declareWeaponAttacksForUnit(options);
-  return shots.reduce(resolveDeclaredWeaponShot, state);
+  return assignRunnerAMS(state, shots).reduce(resolveDeclaredWeaponShot, state);
 }

@@ -49,6 +49,7 @@ import type { ICombatRangeHex } from './CombatProjectionInterfaces';
 import type { IMovementRangeHex } from './GameplayUIInterfaces';
 import type { IAttackInvalidPayload } from './GameSessionAttackEvents';
 import type { GamePhase, LockState } from './GameSessionCoreTypes';
+import type { UnitOrder } from './GameSessionMovementEvents';
 import type { IComponentDamageState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
@@ -60,7 +61,7 @@ import type {
  * Top-level command categories. Determines dock grouping and which
  * context surfaces a command appears in:
  *
- *   - `movement`   — walk/run/jump/stand/stabilize/etc. Shown in dock
+ *   - `movement`   — walk/run/jump/stand/etc. Shown in dock
  *                    during Movement; in token menu (own unit) +
  *                    hex menu (move-to-hex).
  *   - `facing`     — change facing without changing hex (e.g. torso
@@ -100,6 +101,14 @@ export type CommandAvailability =
   | { readonly available: true }
   | { readonly available: false; readonly reason: string };
 
+export interface IEquipmentOrder {
+  /** The PPC whose capacitor is ordered; absent for the Blue Shield. */
+  readonly weaponId?: string;
+  readonly on: boolean;
+  readonly label: string;
+  readonly detail: string;
+}
+
 /**
  * Selection context passed into command availability/preview/commit.
  *
@@ -108,6 +117,11 @@ export type CommandAvailability =
  * functions do NOT pull from the store directly — that would defeat
  * unit-testability and make availability predicates non-pure.
  */
+export interface IWeaponJamOrder {
+  readonly weaponId: string;
+  readonly name: string;
+}
+
 export interface ITacticalCommandContext {
   /**
    * Unit id whose turn it is. Commands bind here, NOT to selectedUnit.
@@ -119,7 +133,7 @@ export interface ITacticalCommandContext {
    * (tactical-movement-intent 'Single Movement Authority'). Movement builders
    * drop the posture/traversal verbs from the dock so the composer's palette
    * is their ONLY home; equipment/state commands (MASC, Supercharger,
-   * Stabilize, Cancel) stay dock-side. The composer palette itself imports
+   * Cancel) stay dock-side. The composer palette itself imports
    * the command arrays directly, so its legality predicates are unaffected.
    */
   readonly movementComposerActive?: boolean;
@@ -134,8 +148,14 @@ export interface ITacticalCommandContext {
   readonly attackComposerActive?: boolean;
   /** The active unit is a vehicle that may clear its jammed turret now. */
   readonly activeUnitCanClearTurretJam?: boolean;
+  /** The jammed guns the active unit may clear now. */
+  readonly activeUnitWeaponJams?: readonly IWeaponJamOrder[];
   /** Set when the active unit may switch its stealth armor: what it would order. */
   readonly activeUnitStealthArmorOrder?: 'on' | 'off';
+  /** The capacitor and Blue Shield orders the active unit may give. */
+  readonly activeUnitEquipmentOrders?: readonly IEquipmentOrder[];
+  /** The ECM, shutdown, startup and dodge orders the active unit may give. */
+  readonly activeUnitOrders?: readonly UnitOrder[];
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */

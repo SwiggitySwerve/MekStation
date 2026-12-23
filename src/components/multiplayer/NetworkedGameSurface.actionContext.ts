@@ -112,6 +112,7 @@ export function buildActionControlContext(
         input.selectedUnitId
           ? input.session.currentState.units[input.selectedUnitId]
           : undefined,
+        input.session.currentState.phase,
       ),
     canAdvancePhase: input.canAdvancePhase && !refused,
     authorPeerId: input.authorPeerId,

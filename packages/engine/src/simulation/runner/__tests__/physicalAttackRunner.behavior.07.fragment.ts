@@ -111,7 +111,7 @@ it('applies source-backed push displacement when the target hex is valid', () =>
 });
 
 it('honors an injected melee weapon declaration and applies damage', () => {
-  const { events, result } = runPhase('sword');
+  const { events, initialState, result } = runPhase('sword');
 
   const resolved = resolvedPayload(events);
   expect(resolved).toMatchObject({
@@ -123,10 +123,12 @@ it('honors an injected melee weapon declaration and applies damage', () => {
     hit: true,
     damage: 8,
   });
-  expect(
-    events.some((event) => event.type === GameEventType.DamageApplied),
-  ).toBe(true);
-  expect(result.units['opponent-1'].armor.right_torso).toBeLessThan(22);
+  const struck = events.find(
+    (event) => event.type === GameEventType.DamageApplied,
+  )?.payload as { readonly location: string };
+  expect(result.units['opponent-1'].armor[struck.location]).toBeLessThan(
+    initialState.units['opponent-1'].armor[struck.location],
+  );
 });
 
 it('honors selected-arm melee weapon declarations in runner legality and events', () => {

@@ -48,6 +48,7 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
 
 /** The guidance a missile bin's name says its rounds take. */
 function guidedMunition(name: string): GuidedMunition | undefined {
+  if (/semi-?guided/i.test(name)) return 'semi-guided';
   const match = /(artemis[ -]v|artemis|narc)-capable/i.exec(name);
   return match
     ? (`${match[1].toLowerCase().replace(' ', '-')}-capable` as GuidedMunition)
@@ -56,7 +57,7 @@ function guidedMunition(name: string): GuidedMunition | undefined {
 
 function ammoLookupCandidates(slotText: string): readonly string[] {
   const cleaned = slotEquipmentName(slotText)
-    .replace(/\b(?:artemis|narc)-capable\b/gi, ' ')
+    .replace(/\b(?:(?:artemis|narc)-capable|semi-?guided)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const candidates = new Set<string>([cleaned]);
@@ -237,17 +238,23 @@ export function hydrateAmmoStateFromFullUnit(
  * (Entity.java:5117-5175, 48fcb2f64), so it cannot explode in a critical hit.
  */
 export function oneShotAmmoState(
-  weapons: readonly { readonly id: string; readonly ammoWeaponType?: string }[],
+  weapons: readonly {
+    readonly id: string;
+    readonly ammoWeaponType?: string;
+    readonly isOneShot?: boolean;
+  }[],
 ): Record<string, IAmmoSlotState> {
   const state: Record<string, IAmmoSlotState> = {};
   const mounts = new Map<string, number>();
   for (const weapon of weapons) {
     const weaponType = selectedAmmoWeaponType(weapon);
-    if (!Object.hasOwn(nativeOneShotAmmoMounts, weaponType)) continue;
+    const listed = Object.hasOwn(nativeOneShotAmmoMounts, weaponType);
+    if (!listed && !weapon.isOneShot) continue;
     const mount = (mounts.get(weaponType) ?? 0) + 1;
     mounts.set(weaponType, mount);
     const binId = `one-shot-${weaponType}-${mount}`;
-    const rounds = nativeOneShotAmmoMounts[weaponType];
+    // An SRM, Streak or Narc one-shot that resolved to its ordinary launcher.
+    const rounds = listed ? nativeOneShotAmmoMounts[weaponType] : 1;
     state[binId] = {
       binId,
       weaponType,

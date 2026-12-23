@@ -26,7 +26,8 @@ export function orderedStealthArmorOn(unit: IUnitGameState): boolean {
 
 /**
  * Whether the unit may be told to switch now: in its own activation, and only
- * with an ECM suite left, without which it is off (ServerHelper.java:494).
+ * with an ECM suite left and not ordered off, without which it is off
+ * (ServerHelper.java:468-477).
  */
 export function mayOrderStealthArmorSwitch(
   session: IGameSession,
@@ -42,6 +43,7 @@ export function mayOrderStealthArmorSwitch(
     getUnitOperability(unit).canAct &&
     !isActivationComplete(unit) &&
     getActivePhaseUnitId(session) === unit.id &&
+    unit.pendingECMMode !== 'off' &&
     hasECMSuiteForStealth(unit)
   );
 }

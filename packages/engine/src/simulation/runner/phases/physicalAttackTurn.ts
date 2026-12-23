@@ -42,7 +42,12 @@ export function runPhysicalAttackForUnit(options: {
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
-  const unit = options.currentState.units[options.unitId];
+  const stored = options.currentState.units[options.unitId];
+  // The slots as this run has damaged them, which say what the arms still hold.
+  const manifest = options.manifestsByUnit?.get(options.unitId);
+  const unit = manifest
+    ? { ...stored, criticalSlotManifest: manifest }
+    : stored;
   if (isInactivePhysicalAttackUnit(unit)) {
     return { state: options.currentState, grid: options.grid };
   }

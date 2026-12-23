@@ -19,6 +19,7 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { PendingPilotingChecks } from './PendingPilotingChecks';
 import { projectRecordSheetLocations } from './recordSheetLiveFacts';
@@ -192,6 +193,11 @@ export function RecordSheetDisplay({
     [state, maxArmor, maxStructure],
   );
 
+  const systems = [
+    ...(state.shutdown ? ['Shut down'] : []),
+    ...unitSystemStatus(state),
+  ];
+
   return (
     <section
       aria-label={`${unitName} record sheet`}
@@ -210,6 +216,12 @@ export function RecordSheetDisplay({
         tonnage={tonnage}
         chassis={chassis}
       />
+
+      {systems.length > 0 && (
+        <p className="mt-2 text-xs font-medium" data-testid="unit-systems">
+          {systems.join(' · ')}
+        </p>
+      )}
 
       {/* Live status: pilot and heat share one instrument card,
           separated by a fine divider instead of two stacked cards. */}

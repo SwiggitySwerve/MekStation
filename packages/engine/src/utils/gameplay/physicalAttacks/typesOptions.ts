@@ -1,5 +1,6 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import type { FiringArc, IUnitGameState } from '@/types/gameplay';
 
+import type { CriticalSlotManifest } from '../criticalHitResolution';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
 import type { ThrashAttackBlockingTerrain } from './thrashEligibility';
@@ -20,7 +21,10 @@ export interface IChooseBestPhysicalAttackOptions {
   attackerMovedBackwardThisTurn?: boolean;
   attackerUsedMechanicalJumpBooster?: boolean;
   isJumping?: boolean;
-  hasMeleeWeapon?: PhysicalAttackType;
+  /** The hand weapons are read from these slots. */
+  attackerCriticalSlots?: CriticalSlotManifest;
+  targetArcFromTorso?: FiringArc;
+  targetProne?: boolean;
   weaponsFiredFromLeftArm?: readonly string[];
   weaponsFiredFromRightArm?: readonly string[];
   attackerProne?: boolean;

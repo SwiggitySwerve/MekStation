@@ -1,9 +1,5 @@
 import type { ThrashAttackBlockingTerrain } from './thrashEligibility';
-import type {
-  IPhysicalAttackInput,
-  PhysicalAttackLimb,
-  PhysicalAttackType,
-} from './types';
+import type { IPhysicalAttackInput, PhysicalAttackLimb } from './types';
 
 export interface IEligibilityContext {
   readonly attackerTonnage: number;
@@ -97,8 +93,6 @@ export interface IEligibilityContext {
   readonly proneTargetElevationInRange?: boolean;
   readonly targetDirectlyAheadOfFeet?: boolean;
   readonly targetDirectlyBehindFeet?: boolean;
-  /** Equipped melee weapon types (hatchet / sword / mace / lance). */
-  readonly meleeWeaponsEquipped?: readonly PhysicalAttackType[];
   /** False when the computed push destination is off-map or occupied. */
   readonly pushDestinationValid?: boolean;
   /** Pilot abilities and unit quirks that modify physical attacks. */

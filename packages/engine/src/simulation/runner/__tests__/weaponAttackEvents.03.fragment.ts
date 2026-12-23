@@ -162,7 +162,10 @@ it('NARC beacon hits attach a target marker without applying damage', () => {
     persistent: true,
     teamId: GameSide.Player,
   });
-  expect(result.state.units['opponent-1'].narcedBy).toContain(GameSide.Player);
+  // The pod works from the next turn (Entity.java:8555-8567).
+  expect(result.state.units['opponent-1'].pendingPods).toEqual([
+    expect.objectContaining({ marker: 'narc', teamId: GameSide.Player }),
+  ]);
   expect(
     result.events.some((event) => event.type === GameEventType.DamageApplied),
   ).toBe(false);

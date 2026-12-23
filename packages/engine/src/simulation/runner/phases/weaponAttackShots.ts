@@ -20,6 +20,7 @@ import {
   hasGunneryAptitude,
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
+import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -84,6 +85,8 @@ export interface IDeclaredWeaponShot {
   readonly weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]> | undefined;
   readonly selectedAMSWeaponId: string | undefined;
   readonly distance: number;
+  /** Rolled early, when anti-missile systems had to choose (assignRunnerAMS). */
+  readonly attackRoll?: number;
 }
 
 /** Whether a round is left for the shot; the log says so when none is. */
@@ -232,10 +235,9 @@ export function resolveDeclaredWeaponShot(
   const targetBefore = currentState.units[targetId];
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
-  const attackRoll = rollSkillDice(
-    d6Roller,
-    hasGunneryAptitude(attackerBefore.abilities),
-  ).total;
+  const attackRoll =
+    shot.attackRoll ??
+    rollSkillDice(d6Roller, hasGunneryAptitude(attackerBefore.abilities)).total;
   const oneShot = singleShotWeapon(baseWeapon, selectedMode);
   const shotWeapon = {
     ...oneShot,
@@ -303,8 +305,19 @@ export function resolveDeclaredWeaponShot(
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
     attackRange: distance,
-    incomingAttackArc: firingArc,
-    targetWeapons: weaponsByUnit?.get(targetId),
+    incomingAttackArc: incomingArcOnMount(
+      targetStateForAMS,
+      weaponsByUnit
+        ?.get(targetId)
+        ?.find((weapon) => weapon.id === selectedAMSWeaponId),
+      attackerBefore.position,
+      firingArc,
+    ),
+    // No system chosen for this shot means none fires at it.
+    targetWeapons:
+      selectedAMSWeaponId === undefined
+        ? undefined
+        : weaponsByUnit?.get(targetId),
     targetAmmoState: targetBefore.ammoState,
     targetState: targetStateForAMS,
     unavailableAMSWeaponIds: targetBefore.weaponsFiredThisTurn,

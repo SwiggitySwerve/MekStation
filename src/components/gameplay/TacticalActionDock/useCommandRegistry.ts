@@ -59,7 +59,12 @@ export function buildCommandRegistry(
     families.push(...buildGmReferralCommands());
   }
 
-  return filterCommandsByPhase(families, ctx.phase);
+  // A unit that may be started up is shut down: it cannot move or turn.
+  const down = ctx.activeUnitOrders?.includes('start-up');
+  return filterCommandsByPhase(families, ctx.phase).filter(
+    ({ id, category }) =>
+      !down || (category !== 'movement' && !id.startsWith('facing.rotate')),
+  );
 }
 
 /**
@@ -98,7 +103,10 @@ export function useCommandRegistry(
       ctx.activeUnitInfantryMounted,
       ctx.activeUnitInfantryMountHeight,
       ctx.activeUnitCanClearTurretJam,
+      ctx.activeUnitWeaponJams,
       ctx.activeUnitStealthArmorOrder,
+      ctx.activeUnitEquipmentOrders,
+      ctx.activeUnitOrders,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
       ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'

@@ -96,6 +96,7 @@ export function appendPhysicalCriticalChecks(
     readonly sourceUnitId: string;
     readonly locations: readonly CombatLocation[];
     readonly d6Roller: D6Roller;
+    readonly criticalHitModifier?: number;
   },
 ): IGameSession {
   let current = session;
@@ -116,6 +117,7 @@ export function appendPhysicalCriticalChecks(
         edgePointsRemaining: unit.edgePointsRemaining,
         turn: current.currentState.turn,
         unitId: options.unitId,
+        criticalHitModifier: options.criticalHitModifier,
       },
     );
     current = emitCriticalEvents(

@@ -100,6 +100,8 @@ export interface ICatalogBattleSetting {
   readonly woods?: readonly IHexCoordinate[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
+  /** Pilot abilities by unit id. */
+  readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
   readonly attackerPilot?: Partial<IGameUnit>;
   readonly targetPilot?: Partial<IGameUnit>;
@@ -153,7 +155,10 @@ export function catalogBattle(
       { ...pilot(target.id, GameSide.Opponent), ...setting.targetPilot },
       ...friends.map(({ id }) => pilot(id, GameSide.Player)),
       ...foes.map(({ id }) => pilot(id, GameSide.Opponent)),
-    ],
+    ].map((unit) => {
+      const abilities = setting.abilities?.[unit.id];
+      return abilities ? { ...unit, abilities } : unit;
+    }),
     {},
     d6,
     [...optionalRules],

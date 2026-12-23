@@ -34,6 +34,7 @@ import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
 import { applyInitialDamageToArmor } from './CompendiumAdapter.armor';
 import { unitHeightFromUnitData } from './CompendiumAdapter.movementHeight';
 import {
+  battleWeapons,
   extractWeapons,
   ammoFromWeapons,
   ammoConstructionFromState,
@@ -163,7 +164,7 @@ export function tryAdaptAerospaceUnit(
     lockState: LockState.Pending,
     tonnage,
     unitHeight: unitHeightFromUnitData(fullUnit),
-    weapons,
+    weapons: battleWeapons(weapons),
     walkMP: safeThrust,
     runMP: maxThrust,
     jumpMP: 0,

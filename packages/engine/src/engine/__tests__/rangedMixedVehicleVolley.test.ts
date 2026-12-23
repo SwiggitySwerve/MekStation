@@ -80,6 +80,8 @@ interface IVehicleVolleyContext {
   readonly attacker: Partial<IGameUnit>;
   readonly targetPosition: IHexCoordinate;
   readonly targetFacing: Facing;
+  /** Where the chin turret turns to bring the target into its arc. */
+  readonly turretFacing: Facing;
   readonly chinWeapon: IWeapon;
   readonly bodyWeapon: IWeapon;
 }
@@ -93,6 +95,7 @@ const CONTEXTS: readonly IVehicleVolleyContext[] = [
     },
     targetPosition: { q: 0, r: -2 },
     targetFacing: Facing.South,
+    turretFacing: Facing.Northeast,
     chinWeapon: makeVehicleLaser(
       'chin-front-laser',
       VehicleLocation.TURRET,
@@ -113,6 +116,7 @@ const CONTEXTS: readonly IVehicleVolleyContext[] = [
     },
     targetPosition: { q: -2, r: 2 },
     targetFacing: Facing.Northeast,
+    turretFacing: Facing.Southwest,
     chinWeapon: makeVehicleLaser(
       'chin-vtol-laser',
       VTOLLocation.TURRET,
@@ -174,7 +178,7 @@ function buildContextSession(
   const combat = session.currentState.units.p1.combatState;
   if (combat?.kind !== 'vehicle') throw new Error('Missing vehicle fixture');
   if (combat.state.turretType !== TurretType.NONE) {
-    return pivotVehicleTurret(session, 'p1', Facing.Northeast);
+    return pivotVehicleTurret(session, 'p1', ctx.turretFacing);
   }
   // A turretless vehicle cannot pivot. Exercise corrupted input on pure paths only.
   const p1 = {
@@ -791,7 +795,8 @@ describe('homogeneous short-range compact declarations', () => {
 });
 
 describe('negative controls: no pivot, non-chin turret, and no turret', () => {
-  it.each(CONTEXTS)(
+  // Only a target ahead of the hull is in a chin turret's arc without a pivot.
+  it.each(CONTEXTS.slice(0, 1))(
     'applies no pivot modifier and keeps compact declarations when chin turret did not pivot ($name)',
     (ctx) => {
       for (const order of MOUNT_ORDERS) {

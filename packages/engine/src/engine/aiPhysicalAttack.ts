@@ -14,6 +14,7 @@ import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { GameEventType } from '@/types/gameplay';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
+import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import {
   isEarlyPhysical,
   movementAttack,
@@ -75,6 +76,11 @@ export function chooseAIPhysicalAttack(
     input.enemies,
     {
       attackTypes: input.attackTypes ?? (early ? [early] : undefined),
+      weapons: carriedPhysicalWeapons(unit.criticalSlotManifest).map(
+        ({ attackType }) => attackType,
+      ),
+      attackerTonnage: input.tonnageByUnit?.get(unit.id),
+      pilotingSkill: input.pilotingByUnit.get(unit.id),
       toHitFor: (targetId, order) => {
         const declared = declare(input, targetId, order)
           .events.slice(session.events.length)

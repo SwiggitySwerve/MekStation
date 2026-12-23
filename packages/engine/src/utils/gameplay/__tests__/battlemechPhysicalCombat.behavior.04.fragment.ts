@@ -6,6 +6,7 @@ import {
   unitState,
   getEligiblePhysicalAttacks,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
+import { handWeapons } from './handWeapons.test-helpers';
 
 describe('BattleMech physical combat behavior validation lane', () => {
   it('surfaces distinct physical restriction reasons instead of hiding them', () => {
@@ -15,6 +16,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       { q: 0, r: 0 },
       {
         facing: Facing.Southeast,
+        criticalSlotManifest: handWeapons('Hatchet'),
       },
     );
     const target = unitState('target', GameSide.Opponent, { q: 1, r: 0 });
@@ -27,7 +29,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       limbsUsedThisTurn: ['rightLeg'],
       attackerRanThisTurn: false,
       attackerJumpedThisTurn: false,
-      meleeWeaponsEquipped: ['hatchet'],
       pushDestinationValid: false,
     });
 

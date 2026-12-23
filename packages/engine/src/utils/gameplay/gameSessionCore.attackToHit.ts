@@ -16,16 +16,19 @@ import type {
 import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
 import {
   buildSecondaryTargetState,
-  primaryTargetThisTurn,
+  primaryFireTargetThisTurn,
 } from './attackTargets';
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
+import { boardINarcHomingModifiers } from './designatorMarkers';
 import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
 } from './electronicWarfare';
+import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { loadedSemiGuided } from './indirectFireSemiGuided';
 import {
   strictestApplicableMinimumRange,
   getWeaponRangeBracket,
@@ -47,7 +50,6 @@ import {
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
 import { sessionCombatState } from './unitRosterTypes';
-import { weaponTypeText } from './weaponTypeText';
 
 export function normalizeIndirectFireResolution(
   input: IndirectFireResolutionInput,
@@ -77,9 +79,10 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      isSemiGuidedLRM(
-        weaponTypeText(primaryWeapon.weaponId, primaryWeapon.weaponName),
-      ),
+      loadedSemiGuided(participants.attackerUnit.ammoState, {
+        id: primaryWeapon.weaponId,
+        name: primaryWeapon.weaponName,
+      }),
     targetTagDesignated: participants.targetUnit.tagDesignated,
     targetEcmProtected,
     isIndirectFire:
@@ -111,12 +114,15 @@ function buildBaseToHit(
         }
       : undefined,
     context.targetId,
-    buildSecondaryTargetState(
-      context.session.currentState,
-      context.attackerId,
-      context.targetId,
-      primaryTargetThisTurn(context.session, context.attackerId),
-    ),
+    // TAG fires in a phase of its own, so it is no secondary target.
+    primaryWeapon && isTagShot(primaryWeapon.weaponId, primaryWeapon.weaponName)
+      ? undefined
+      : buildSecondaryTargetState(
+          context.session.currentState,
+          context.attackerId,
+          context.targetId,
+          primaryFireTargetThisTurn(context.session, context.attackerId),
+        ),
     {
       volley: context.weapons,
       firingFacts:
@@ -138,12 +144,23 @@ function buildBaseToHit(
       ),
     },
   );
-  const attackerToHitState = groundToAirAltitudeModifier
+  const shotModifiers = [
+    ...(groundToAirAltitudeModifier ? [groundToAirAltitudeModifier] : []),
+    ...(primaryWeapon
+      ? boardINarcHomingModifiers(
+          context.session.currentState.units,
+          context.attackerId,
+          context.targetId,
+          { id: primaryWeapon.weaponId, name: primaryWeapon.weaponName },
+        )
+      : []),
+  ];
+  const attackerToHitState = shotModifiers.length
     ? {
         ...baseAttackerToHitState,
         damageModifiers: combineAttackModifiers(
           baseAttackerToHitState.damageModifiers,
-          [groundToAirAltitudeModifier],
+          shotModifiers,
         ),
       }
     : baseAttackerToHitState;

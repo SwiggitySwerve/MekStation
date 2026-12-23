@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase, type Facing } from '@/types/gameplay';
+import { hasAvailableTurret } from '@/utils/gameplay/vehicleFiringArc';
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
@@ -117,11 +118,13 @@ export function useBattleShots(view: IGameplayLayoutViewProps): IBattleShots {
           previewWeapon,
           chooseWeapon: (id: string) => pick({ key, weaponId: id }),
           selectTarget: view.controls.handleTokenClick,
-          torso: attackerSupportsTorsoTwist(
-            attackerArcContextFromUnitState(shooter.id, unit),
-          )
-            ? (intent.composedTwist ?? unit.facing)
-            : undefined,
+          // A turreted vehicle's sight follows its turret, as a torso's does.
+          torso:
+            attackerSupportsTorsoTwist(
+              attackerArcContextFromUnitState(shooter.id, unit),
+            ) || hasAvailableTurret(unit)
+              ? (intent.composedTwist ?? unit.secondaryFacing ?? unit.facing)
+              : undefined,
         }
       : undefined;
   const shots = useMemo(

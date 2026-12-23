@@ -25,7 +25,6 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'dodge_maneuver',
-    missingSystem: 'dodge_order',
     displayName: 'Dodge',
     description:
       'Forfeit attack to impose +2 to-hit on physical attacks against this unit.',

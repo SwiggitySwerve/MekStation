@@ -1,5 +1,7 @@
 import type { IToHitModifierDetail } from '@/types/gameplay';
 
+import { rangedTargetNumber } from './aggregation';
+
 export interface ISemiGuidedTagToHitContext {
   readonly isSemiGuided?: boolean;
   readonly targetTagDesignated?: boolean;
@@ -48,4 +50,32 @@ export function calculateSemiGuidedTagIndirectFireModifier(
     source: 'equipment',
     description: `Semi-guided TAG indirect-fire relief: -${relief}`,
   };
+}
+
+/**
+ * The number to roll when the mark came after the declaration: TAG fires first
+ * in the same phase. Relief the declaration already had is not taken twice.
+ */
+export function semiGuidedTagResolutionToHit(
+  declared: number,
+  modifiers: readonly Pick<IToHitModifierDetail, 'name' | 'value'>[],
+  context: ISemiGuidedTagToHitContext,
+): number {
+  const find = (name: string) => modifiers.find((m) => m.name === name);
+  const movement = find('Target Movement (TMM)');
+  const relief = [
+    movement &&
+      calculateSemiGuidedTagTargetMovementModifier(context, {
+        ...movement,
+        source: 'target_movement',
+        description: movement.name,
+      }),
+    calculateSemiGuidedTagIndirectFireModifier({
+      ...context,
+      indirectFirePenalty: find('Indirect fire')?.value ?? 0,
+    }),
+  ].flatMap((modifier) => (modifier && !find(modifier.name) ? [modifier] : []));
+  return relief.length
+    ? rangedTargetNumber([...modifiers, ...relief])
+    : declared;
 }

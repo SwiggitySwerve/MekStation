@@ -254,7 +254,7 @@ describe('spaModifiers', () => {
       expect(result.find((m) => m.name === 'Hopping Jack')!.value).toBe(-1);
     });
 
-    it('includes dodge maneuver from target abilities', () => {
+    it('adds nothing to weapon fire for a dodging target', () => {
       const target: ITargetState = {
         ...baseTarget,
         abilities: ['dodge-maneuver'],
@@ -266,7 +266,7 @@ describe('spaModifiers', () => {
         RangeBracket.Short,
         0,
       );
-      expect(result.some((m) => m.name === 'Dodge Maneuver')).toBe(true);
+      expect(result.some((m) => m.name === 'Dodge Maneuver')).toBe(false);
     });
 
     it('includes source-backed Terrain Master defender to-hit variants from target abilities and terrain', () => {

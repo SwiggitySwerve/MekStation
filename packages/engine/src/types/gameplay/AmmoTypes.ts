@@ -19,7 +19,8 @@
 export type GuidedMunition =
   | 'artemis-capable'
   | 'artemis-v-capable'
-  | 'narc-capable';
+  | 'narc-capable'
+  | 'semi-guided';
 
 /**
  * Construction data for initializing a single ammo bin at session start.

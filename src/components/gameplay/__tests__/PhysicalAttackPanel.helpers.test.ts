@@ -99,6 +99,9 @@ const ALL_REASON_CODES = [
   'UnsupportedAttackType',
   'PhysicalAttackLimitReached',
   'RetractableBladeNotExtended',
+  'WeaponNotCarried',
+  'WeaponDamaged',
+  'TargetNotInArc',
   'RequiredSpaMissing',
   'DestinationBlocked',
 ] as const satisfies readonly PhysicalAttackInvalidReason[];

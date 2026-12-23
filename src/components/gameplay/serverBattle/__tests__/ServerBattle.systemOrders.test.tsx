@@ -12,7 +12,9 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { playerId } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import {
+  boosterBattle,
   enemyStealthBattle,
+  jammedGunBattle,
   jammedTankBattle,
   stealthBattle,
   tankBattle,
@@ -29,6 +31,13 @@ const JAM = { name: 'Clear Turret Jam' };
 const STEALTH = { name: /^Stealth Armor/ };
 const clear = { kind: 'ClearTurretJam', unitId: playerId };
 const off = { kind: 'SwitchStealthArmor', unitId: playerId, on: false };
+
+const BOOST = { name: 'Activate Supercharger' };
+const boost = {
+  kind: 'ActivateMovementEnhancement',
+  unitId: playerId,
+  enhancement: 'Supercharger',
+} as const;
 
 const onAction = jest.fn();
 const Campaign = ({
@@ -72,6 +81,26 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', JAM)).toBeNull();
   });
 
+  it('proposes clearing a jammed gun, and then takes the button away', async () => {
+    const [battle, weaponId] = await jammedGunBattle();
+    const gun = battle.session.units
+      .flatMap(({ vehicleInit }) =>
+        Object.values(
+          vehicleInit?.criticalAvailability?.weaponsByLocation ?? {},
+        ).flatMap((guns) => guns ?? []),
+      )
+      .find(({ id }) => id === weaponId);
+    const label = `Clear ${gun?.name} Jam`;
+    const clearGun = { kind: 'ClearWeaponJam', unitId: playerId, weaponId };
+    const view = render(<Campaign battle={battle} />);
+    await give(label, 'This unit fires no weapons this turn.');
+    expect(onAction.mock.calls).toEqual([[clearGun]]);
+    view.rerender(
+      <Campaign battle={resolveCampaignAction(battle, clearGun)} />,
+    );
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+  });
+
   it('keeps the question open while the pointer crosses the map', async () => {
     render(<Campaign battle={stealthBattle()} />);
     await userEvent.click(
@@ -97,6 +126,15 @@ describe('a campaign battle', () => {
     expect(corner().getByRole('button', STEALTH)).toBeDisabled();
   });
 
+  it('proposes a supercharger, and then takes the button away', async () => {
+    const battle = boosterBattle();
+    const view = render(<Campaign battle={battle} />);
+    await userEvent.click(corner().getByRole('button', BOOST));
+    expect(onAction.mock.calls).toEqual([[boost]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, boost)} />);
+    expect(screen.queryByRole('button', BOOST)).toBeNull();
+  });
+
   it.each([
     ['a tank whose turret turns freely', tankBattle],
     ["the opponent's stealth unit", enemyStealthBattle],
@@ -106,6 +144,35 @@ describe('a campaign battle', () => {
     expect(screen.queryByRole('button', JAM)).toBeNull();
     expect(screen.queryByRole('button', STEALTH)).toBeNull();
   });
+});
+
+it('sends the supercharger order from the board of an online battle', async () => {
+  const { session, deployment } = boosterBattle();
+  const onSendGameIntent = jest.fn(() => true);
+  render(
+    <NetworkedGameSurface
+      fitViewport
+      mirrorSession={session}
+      mirrorEvents={session.events}
+      verifiedLocalSide={GameSide.Player}
+      playerId="seat"
+      seats={[]}
+      status="ready"
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={onSendGameIntent}
+      playerAdapted={deployment.playerAdapted}
+    />,
+  );
+  await userEvent.click(corner().getByRole('button', BOOST));
+  expect(onSendGameIntent).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'activateMovementEnhancement',
+      payload: { unitId: playerId, enhancement: 'Supercharger' },
+    }),
+  );
 });
 
 it('sends the same order from the board of an online battle', async () => {

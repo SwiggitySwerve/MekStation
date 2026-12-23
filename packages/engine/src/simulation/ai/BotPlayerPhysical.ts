@@ -1,30 +1,67 @@
-import type {
-  PhysicalAttackLimb,
-  PhysicalAttackType,
+import {
+  calculatePhysicalDamage,
+  type PhysicalAttackLimb,
+  type PhysicalAttackType,
+  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
 
 import type { IPhysicalAttackChoice, IPhysicalAttackOrder } from './IAIPlayer';
 import type { IAIUnitState } from './types';
 
-/** The limbs a kick or a punch can use, in the order they are tried. */
+/** The limbs each attack can use, in the order they are tried. */
 const LIMBS: Partial<
   Record<PhysicalAttackType, readonly PhysicalAttackLimb[]>
 > = {
   kick: ['rightLeg', 'leftLeg'],
   punch: ['rightArm', 'leftArm'],
+  ...Object.fromEntries(
+    SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES.map((attackType) => [
+      attackType,
+      ['rightArm', 'leftArm'],
+    ]),
+  ),
 };
 
 /** Nothing above 12 can be rolled, and a missed kick can make the unit fall. */
 const HIGHEST_ROLL = 12;
 
-/** `best`, then whichever of a kick and a punch it is not. */
-export function kickAndPunch(
+/**
+ * The attacks to try, in order. An order that is open to only some attacks
+ * keeps them; otherwise `best`, then whichever of a kick and a punch it is
+ * not, with the held weapons ahead of any that hits no harder.
+ */
+export function openAttacks(
   best: PhysicalAttackType,
+  { attackTypes, weapons = [] }: IPhysicalAttackChoice,
+  attackerTonnage: number,
+  pilotingSkill: number,
 ): readonly PhysicalAttackType[] {
-  return [
+  if (attackTypes) return attackTypes;
+
+  const bare = [
     best,
     ...(['kick', 'punch'] as const).filter((attackType) => attackType !== best),
   ];
+  if (weapons.length === 0) return bare;
+
+  const damage = (attackType: PhysicalAttackType) =>
+    calculatePhysicalDamage({
+      attackType,
+      attackerTonnage,
+      pilotingSkill,
+      componentDamage: {
+        engineHits: 0,
+        gyroHits: 0,
+        sensorHits: 0,
+        lifeSupport: 0,
+        cockpitHit: false,
+        actuators: {},
+        weaponsDestroyed: [],
+        heatSinksDestroyed: 0,
+        jumpJetsDestroyed: 0,
+      },
+    }).targetDamage;
+  return [...weapons, ...bare].sort((a, b) => damage(b) - damage(a));
 }
 
 /**

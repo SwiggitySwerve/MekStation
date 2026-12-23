@@ -109,7 +109,12 @@ export function weaponOptions(
     if (legal && !legal.legal)
       return {
         ...base,
-        note: legal.reason === 'WeaponJammed' ? 'Jammed' : 'Destroyed',
+        note:
+          legal.cause === 'capacitor_charging'
+            ? 'Charging Capacitor'
+            : legal.reason === 'WeaponJammed'
+              ? 'Jammed'
+              : 'Destroyed',
       };
     if (!target) return { ...base, note: 'Choose a target' };
     const option = projection?.weaponRangeOptions.find(

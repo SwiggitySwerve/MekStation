@@ -100,7 +100,10 @@ it.each([
       hit: true,
       damage,
     });
-    expect(damageEventsFor(events, 'opponent-1')).toHaveLength(1);
+    // With these dice the lance also pierces, for one more point.
+    expect(damageEventsFor(events, 'opponent-1')).toHaveLength(
+      attackType === 'lance' ? 2 : 1,
+    );
   },
 );
 

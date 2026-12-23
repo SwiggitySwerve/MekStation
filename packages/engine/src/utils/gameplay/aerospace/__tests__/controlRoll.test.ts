@@ -3,7 +3,7 @@
  * TWGameManager.java:18622 resolveControl, Aero.java:1490 addEntityBonuses).
  */
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { IAerospaceCombatState } from '../state';
@@ -12,10 +12,10 @@ import { createAttackDeclaredEvent } from '../../gameEvents';
 import { createGameSession } from '../../gameSession';
 import { resolveAttack } from '../../gameSessionAttackResolution';
 import {
+  aerospaceControlChecks,
   aerospaceControlModifier,
-  rollAerospaceControlCheck,
+  type IAerospaceControlCheck,
 } from '../controlRoll';
-import { AerospaceEventType, type IControlRollEvent } from '../events';
 
 const steady = {
   armorByArc: { nose: 10, leftWing: 10, rightWing: 10, aft: 10 },
@@ -37,11 +37,12 @@ function modifier(
   });
 }
 
-/** One PPC hit on the nose of a fighter; returns its recorded control roll. */
+/** One PPC hit on the nose of a fighter; returns its End phase control roll. */
 function controlRollInBattle(
   piloting: number,
   controlDice: readonly [number, number],
-): IControlRollEvent {
+  airborneState: 'airborne' | 'grounded' = 'airborne',
+): IAerospaceControlCheck | undefined {
   const crew = { unitRef: 'x', pilotRef: 'p', gunnery: 4 };
   const session = createGameSession(
     {
@@ -66,8 +67,8 @@ function controlRollInBattle(
           fuelPoints: 40,
           safeThrust: 5,
           maxThrust: 8,
-          altitude: 2,
-          airborneState: 'airborne',
+          altitude: airborneState === 'grounded' ? 0 : 2,
+          airborneState,
         },
       },
     ],
@@ -91,7 +92,7 @@ function controlRollInBattle(
       },
     ],
   );
-  const dice = [3, 4, ...controlDice];
+  const dice = [3, 4];
   let index = 0;
   const resolved = resolveAttack(
     session,
@@ -99,14 +100,12 @@ function controlRollInBattle(
     () => ({ dice: [5, 5], total: 10, isSnakeEyes: false, isBoxcars: false }),
     () => dice[index++] ?? 4,
   );
-  const damage = resolved.events.find(
-    (event) => event.type === GameEventType.DamageApplied,
-  )?.payload as { aerospaceEvents: readonly IControlRollEvent[] };
-  const roll = damage.aerospaceEvents.find(
-    (event) => event.type === AerospaceEventType.CONTROL_ROLL,
-  );
-  if (!roll) throw new Error('Expected a control roll');
-  return roll;
+  let controlDie = 0;
+  return aerospaceControlChecks(
+    resolved.currentState.units.fighter,
+    resolved.events,
+    () => controlDice[controlDie++] ?? 4,
+  )[0];
 }
 
 describe('control roll in a battle', () => {
@@ -118,14 +117,18 @@ describe('control roll in a battle', () => {
   ])('piloting %i needs %i or more', (piloting, targetNumber) => {
     expect(controlRollInBattle(piloting, [1, 1])).toMatchObject({
       targetNumber,
-      rollTotal: 2,
+      roll: 2,
       passed: false,
     });
   });
 
   it('the better pilot holds on where the worse pilot fails', () => {
-    expect(controlRollInBattle(3, [2, 3]).passed).toBe(true);
-    expect(controlRollInBattle(7, [2, 3]).passed).toBe(false);
+    expect(controlRollInBattle(3, [2, 3])?.passed).toBe(true);
+    expect(controlRollInBattle(7, [2, 3])?.passed).toBe(false);
+  });
+
+  it('asks none of an aircraft on the ground', () => {
+    expect(controlRollInBattle(5, [1, 1], 'grounded')).toBeUndefined();
   });
 });
 
@@ -149,26 +152,5 @@ describe('aerospaceControlModifier', () => {
     expect(modifier({ currentVelocity: 10 })).toBe(1);
     expect(modifier({ currentVelocity: 12 })).toBe(3);
     expect(modifier({ currentVelocity: 10, thrustPenalty: 1 })).toBe(3);
-  });
-});
-
-describe('rollAerospaceControlCheck', () => {
-  it('passes on the target number and fails one below it', () => {
-    const roll = (die: number) =>
-      rollAerospaceControlCheck({
-        unitId: 'asf-1',
-        pilotSkill: 5,
-        modifier: 1,
-        diceRoller: () => die,
-      });
-    expect(roll(3)).toMatchObject({
-      targetNumber: 6,
-      rollTotal: 6,
-      dice: [3, 3],
-      modifier: 1,
-      pilotSkill: 5,
-      passed: true,
-    });
-    expect(roll(2).passed).toBe(false);
   });
 });

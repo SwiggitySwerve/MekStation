@@ -17,6 +17,7 @@ import {
   phaseDamageField,
   phaseDamageOf,
   resolveDamage,
+  resolveInternalDamage,
 } from '@/utils/gameplay/damage';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
@@ -45,6 +46,9 @@ export interface IApplyPhysicalDamageOptions {
   optionalRules?: readonly string[];
   sourceUnitId?: string;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  /** Straight to the structure, past the armor. */
+  internal?: boolean;
+  criticalHitModifier?: number;
   /** An Edge reroll that moved the damage to `hitLocation`. */
   edge?: IHitLocationEdgeSpend;
 }
@@ -72,7 +76,8 @@ function resolvePhysicalDamageResult(
   },
 ): PhysicalDamageResult {
   const damageState = buildDamageState(options.unitBefore);
-  return resolveDamage(
+  const resolve = options.internal ? resolveInternalDamage : resolveDamage;
+  return resolve(
     options.manifest === undefined
       ? damageState
       : {
@@ -85,6 +90,7 @@ function resolvePhysicalDamageResult(
               options.unitBefore.componentDamage ??
               buildDefaultComponentDamageState(),
             optionalRules: options.optionalRules,
+            criticalHitModifier: options.criticalHitModifier,
           },
         },
     options.hitLocation,

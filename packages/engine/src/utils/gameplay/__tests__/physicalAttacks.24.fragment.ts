@@ -80,7 +80,8 @@ describe('physicalAttacks', () => {
           ),
         ).toMatchObject({
           attackerPSR: true,
-          attackerPSRModifier: 0,
+          // A missed mace rolls at +2 whatever the grip.
+          attackerPSRModifier: attackType === 'mace' ? 2 : 0,
           attackerDamage: 0,
         });
 
@@ -92,7 +93,7 @@ describe('physicalAttacks', () => {
               pilotAbilities: ['zweihander'],
             }),
           ).attackerPSR,
-        ).toBe(false);
+        ).toBe(attackType === 'mace');
       }
     });
   });

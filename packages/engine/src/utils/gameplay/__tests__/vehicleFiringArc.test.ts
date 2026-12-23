@@ -40,19 +40,14 @@ describe('vehicleFiringArc', () => {
   });
 
   describe('getTurretArcs', () => {
-    it('SINGLE turret unlocked → 360° (all four arcs)', () => {
+    it('SINGLE turret → the forward arc of its facing', () => {
       const arcs = getTurretArcs(TurretType.SINGLE, false);
-      expect(arcs).toEqual([
-        FiringArc.Front,
-        FiringArc.Left,
-        FiringArc.Right,
-        FiringArc.Rear,
-      ]);
+      expect(arcs).toEqual([FiringArc.Front]);
     });
 
-    it('DUAL / CHIN same as SINGLE (all four)', () => {
-      expect(getTurretArcs(TurretType.DUAL, false)).toHaveLength(4);
-      expect(getTurretArcs(TurretType.CHIN, false)).toHaveLength(4);
+    it('DUAL / CHIN same as SINGLE', () => {
+      expect(getTurretArcs(TurretType.DUAL, false)).toEqual([FiringArc.Front]);
+      expect(getTurretArcs(TurretType.CHIN, false)).toEqual([FiringArc.Front]);
     });
 
     it('locked turret → Front only', () => {
@@ -128,7 +123,7 @@ describe('vehicleFiringArc', () => {
   });
 
   describe('getVehicleWeaponArcs — turret-mounted', () => {
-    it('primary SINGLE turret unlocked → 360', () => {
+    it('primary SINGLE turret unlocked → forward of the turret', () => {
       const r = getVehicleWeaponArcs({
         mountLocation: VehicleLocation.TURRET,
         isTurretMounted: true,
@@ -136,7 +131,7 @@ describe('vehicleFiringArc', () => {
         turretType: TurretType.SINGLE,
         turretLocked: false,
       });
-      expect(r).toHaveLength(4);
+      expect(r).toEqual([FiringArc.Front]);
     });
 
     it('primary SINGLE turret locked → Front only', () => {

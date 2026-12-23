@@ -46,6 +46,7 @@ export function attackerArcContextFromAIUnit(
     position: attacker.position,
     facing: attacker.facing,
     secondaryFacing: attacker.secondaryFacing,
+    frontTurretFacing: attacker.frontTurretFacing,
     torsoTwist: attacker.torsoTwist,
     prone: attacker.prone === true,
     unitType: attacker.unitType,

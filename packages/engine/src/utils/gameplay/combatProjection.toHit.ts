@@ -24,6 +24,11 @@ import {
   buildC3TargetingOptions,
   buildEnvironmentalAttackModifiers,
 } from './combatProjection.conditions';
+import {
+  boardINarcHomingModifiers,
+  isTagDesignatorWeapon,
+} from './designatorMarkers';
+import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export {
   deriveIndirectFireProjection,
@@ -37,7 +42,6 @@ import {
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
-import { isSemiGuidedLRM } from './specialWeaponMechanics';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
 import {
@@ -50,7 +54,6 @@ import {
   buildWeaponAttackTargetToHitState,
   combineAttackModifiers,
 } from './toHit/stateHydration';
-import { weaponTypeText } from './weaponTypeText';
 
 interface IToHitProjectionInput {
   readonly firingFacts?: IRecordedFiringFacts;
@@ -237,9 +240,7 @@ function buildProjectionSemiGuidedTagContext(
   if (!primaryWeapon) return undefined;
 
   return {
-    isSemiGuided: isSemiGuidedLRM(
-      weaponTypeText(primaryWeapon.id, primaryWeapon.name),
-    ),
+    isSemiGuided: loadedSemiGuided(input.attackerUnit.ammoState, primaryWeapon),
     targetTagDesignated: targetUnit.tagDesignated,
     targetEcmProtected: targetEcmProtectedForProjection(input),
     isIndirectFire: indirectFire?.available === true,
@@ -264,12 +265,24 @@ function calculateProjectionToHit(
   const primaryWeapon = weapons[0];
   const attackerState = buildProjectionAttackerState({
     ...input,
-    secondaryTarget: buildSecondaryTargetState(
-      combatState,
-      attacker.unitId,
-      targetUnitId,
-      input.primaryTargetId,
-    ),
+    contextModifiers: [
+      ...input.contextModifiers,
+      ...boardINarcHomingModifiers(
+        combatState.units,
+        attacker.unitId,
+        targetUnitId,
+        primaryWeapon,
+      ),
+    ],
+    // TAG fires in a phase of its own, so it is no secondary target.
+    secondaryTarget: isTagDesignatorWeapon(primaryWeapon)
+      ? undefined
+      : buildSecondaryTargetState(
+          combatState,
+          attacker.unitId,
+          targetUnitId,
+          input.primaryTargetId,
+        ),
   });
   const resolvedTargetTerrainFeatures =
     input.targetTerrainFeatures ??

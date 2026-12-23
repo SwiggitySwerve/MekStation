@@ -10,10 +10,10 @@ import {
   getEligiblePhysicalAttacks,
   SUPPORTED_PHYSICAL_ATTACK_TYPES,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
 import officialPhysicalWeaponCatalog from '../../../../../../public/data/equipment/official/weapons/physical.json';
+import { handWeapons } from '../../../utils/gameplay/__tests__/handWeapons.test-helpers';
 import { MODIFIER_ONLY_PHYSICAL_WEAPON_IDS } from './physicalWeaponCatalogBoundary.test-helpers';
 const EXPECTED_MODIFIER_ONLY_PHYSICAL_WEAPONS = [
   { id: 'claws', name: 'Claws', type: 'Claws' },
@@ -105,7 +105,20 @@ describe('physical weapon catalog runtime boundary', () => {
     expect(modifierOnlyPhysicalWeapons).toEqual(['claws', 'talons']);
 
     const options = getEligiblePhysicalAttacks(
-      makeUnit('attacker', GameSide.Player),
+      {
+        ...makeUnit('attacker', GameSide.Player),
+        criticalSlotManifest: handWeapons(
+          'Hatchet',
+          'Sword',
+          'Mace',
+          'IS Lance',
+          'Retractable Blade',
+          'IS Flail',
+          'IS Wrecking Ball',
+          'IS Claw',
+          'Talons',
+        ),
+      },
       makeUnit('target', GameSide.Opponent, { q: 1, r: 0 }),
       {
         attackerTonnage: 80,
@@ -114,10 +127,6 @@ describe('physical weapon catalog runtime boundary', () => {
         attackerRanThisTurn: true,
         attackerJumpedThisTurn: true,
         pushDestinationValid: true,
-        meleeWeaponsEquipped: [
-          ...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-          ...modifierOnlyPhysicalWeapons,
-        ] as unknown as readonly PhysicalAttackType[],
       },
     );
     const projectedAttackTypes = options.map((option) => option.attackType);

@@ -75,15 +75,25 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   ClearTurretJam: (session, intent) => {
     session.clearTurretJam(intent.unitId);
   },
+  ClearWeaponJam: (session, intent) => {
+    session.clearWeaponJam(intent.unitId, intent.weaponId);
+  },
   SwitchStealthArmor: (session, intent) => {
     session.switchStealthArmor(intent.unitId, intent.on);
+  },
+  SwitchEquipment: (session, intent) => {
+    session.switchEquipment(intent.unitId, intent.on, intent.weaponId);
+  },
+  UnitOrder: (session, intent) => {
+    session.giveUnitOrder(intent.unitId, intent.order);
   },
   Attack: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
     if (
       intent.secondaryTargets ||
       intent.modesByWeaponId ||
-      intent.secondaryFacing !== undefined
+      intent.secondaryFacing !== undefined ||
+      intent.frontTurretFacing !== undefined
     ) {
       dispatchComposedAttack(session, intent);
       return;

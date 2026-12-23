@@ -38,6 +38,8 @@ export interface ICriticalSlotEntry {
   /** The second bin of a superheavy slot; one critical hit destroys both. */
   readonly pairedAmmoBinId?: string;
   readonly hotLoaded?: boolean;
+  /** On a charged PPC and its capacitor, the PPC's id: a hit sets it off. */
+  readonly chargedCapacitor?: string;
   readonly linkedCriticalWeaponId?: string;
   readonly linkedCriticalWeaponName?: string;
   readonly explosionDamage?: number;

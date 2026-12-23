@@ -13,6 +13,7 @@ import { mapMechLocation } from '@/services/units/unitLoaderService/componentMap
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { FiringArc } from '@/types/gameplay';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
+import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 import { weaponTypeFromMountId } from '@/utils/gameplay/weaponTypeText';
 
 import type { IMountTrial } from '../miniatureAssets/pack';
@@ -67,15 +68,17 @@ export function stockWeaponMatches(
 /** Today's row format and hash. Any row without a valid id, name, location
  * or facing leaves the roster without a signature. The name goes in
  * without its "(Clan)" label: released mounts were approved before a mixed
- * design's weapons carried one, and the row id already names the design. */
+ * design's weapons carried one, and the row id already names the design.
+ * TAG and C3 masters stay out: mounts were approved before they were weapons. */
 function rosterHash(
   weapons: IBodyRequest['weapons'],
   arcOf: (row: Row, location: MechLocation) => FiringArc | null | undefined,
 ): string | undefined {
-  if (!weapons?.length) return;
+  const guns = weapons?.filter((row) => !isTagDesignatorWeapon(row));
+  if (!guns?.length) return;
   const ids = new Set<string>();
   const rows: string[] = [];
-  for (const row of weapons) {
+  for (const row of guns) {
     const { id, name, location } = row;
     const where = typeof location === 'string' && mapMechLocation(location);
     if (!id || !name || !where || ids.has(id)) return;

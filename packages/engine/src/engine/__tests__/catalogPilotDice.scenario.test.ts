@@ -45,6 +45,9 @@ import { recordEvent } from './recordEvent';
 import { hasFallen, hasShutDown } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const CATAPULT = 'battlemechs/1-age-of-war/standard/Catapult CPLT-C1';
+/** Carries an anti-missile system. */
+const EXTERMINATOR = 'battlemechs/2-star-league/standard/Exterminator EXT-4C';
 const gunner = { abilities: ['aptitude_gunnery'] };
 const piloting = { abilities: ['aptitude_piloting'] };
 
@@ -122,6 +125,55 @@ describe('Natural Aptitude: Gunnery', () => {
     expect(
       payload<IAttackResolvedPayload>(events, GameEventType.AttackResolved),
     ).toMatchObject({ roll: 8, hit: true });
+  });
+
+  // The attack is rolled early, while the system still picks its target.
+  it('keeps them for missiles an anti-missile system may stop', () => {
+    const missiles = (pilot: object) => {
+      const battle = catalogBattle(CATAPULT, 7, EXTERMINATOR, [], {
+        attackerPilot: pilot,
+      });
+      const rack = battle.attacker.weapons.find((w) => /LRM 15/.test(w.name));
+      if (!rack) throw new Error('No LRM 15');
+      const live = battle.session.getSession();
+      const { units } = live.currentState;
+      const simulated: IGameEvent[] = [];
+      const shooter = new BotPlayer(new SeededRandom(1));
+      shooter.playAttackPhase = () => ({
+        type: GameEventType.AttackDeclared,
+        payload: {
+          attackerId: 'attacker',
+          targetId: 'target',
+          weapons: [rack.id],
+        },
+      });
+      runWeaponAttackForUnit({
+        unitId: 'attacker',
+        events: simulated,
+        gameId: live.id,
+        grid: createRecoveredGridFromSession(live),
+        currentState: live.currentState,
+        botPlayer: shooter,
+        allAIUnits: [
+          toAIUnitState(units.attacker, battle.attacker.weapons, 4),
+          toAIUnitState(units.target, battle.target.weapons, 4),
+        ],
+        d6Roller: dice([1, 2, 6]),
+        weaponsByUnit: new Map([
+          ['attacker', battle.attacker.weapons],
+          ['target', battle.target.weapons],
+        ]),
+        getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
+      });
+      const played = battle.fire([rack.id], [1, 2, 6]).events;
+      return [played, simulated].map(
+        (events) =>
+          payload<IAttackResolvedPayload>(events, GameEventType.AttackResolved)
+            .roll,
+      );
+    };
+    expect(missiles({})).toEqual([3, 3]);
+    expect(missiles(gunner)).toEqual([8, 8]);
   });
 
   it('shows the player and the computer the better odds', () => {

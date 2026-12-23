@@ -336,6 +336,7 @@ function translateDeclarePhysical(
   }
   const declaredLimb = physicalAttackLimbForDeclaration(payload.attackType, {
     limb: payload.limb,
+    manifest: attacker?.criticalSlotManifest,
   });
   if (
     declaredLimb &&

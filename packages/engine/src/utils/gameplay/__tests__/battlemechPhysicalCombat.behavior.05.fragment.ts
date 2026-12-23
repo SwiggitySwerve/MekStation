@@ -14,6 +14,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
+import { handWeapons } from './handWeapons.test-helpers';
 
 describe('BattleMech physical combat behavior validation lane', () => {
   it('surfaces DFA target-class to-hit modifiers in eligibility projection', () => {
@@ -220,8 +221,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
 
     expect(
       chooseBestPhysicalAttack(80, 5, componentDamage, {
-        attackerProne: true,
-        hasMeleeWeapon: 'lance',
+        attackerCriticalSlots: handWeapons('IS Lance'),
       }),
     ).toBe('lance');
   });

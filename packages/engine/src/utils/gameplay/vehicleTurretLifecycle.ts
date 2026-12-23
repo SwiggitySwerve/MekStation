@@ -2,7 +2,7 @@
  * Vehicle Turret Lifecycle Helpers
  *
  * Clearing a jammed turret, and pure-state helpers for the optional `turretPivotedThisTurn` flag on
- * `IVehicleCombatState`. Live play does not use the latter. A pivot is a
+ * `IVehicleCombatState`. Only the shot preview marks a drafted pivot. A pivot is a
  * WeaponAttack-phase `FacingChanged` event with only `secondaryFacing`,
  * appended by `pivotVehicleTurret` (`gameSessionVehiclePivot.ts`).
  * `recordedFiringFacts` derives the current turn's pivot from that log, so
@@ -12,8 +12,11 @@
  */
 
 import {
+  GameEventType,
   GamePhase,
   GameStatus,
+  type Facing,
+  type IFacingChangedPayload,
   type IGameEvent,
   type IGameSession,
   type IUnitGameState,
@@ -27,6 +30,13 @@ import {
   isActivationComplete,
 } from './gameSessionActivation';
 import { getUnitOperability } from './unitOperability';
+import {
+  frontTurretFacingOf,
+  hasAvailableTurret,
+  hasTwoTurrets,
+  isPrimaryTurretLocked,
+  isSecondaryTurretLocked,
+} from './vehicleFiringArc';
 
 /**
  * Set `turretPivotedThisTurn = true` on a vehicle combat state. Idempotent:
@@ -121,15 +131,74 @@ export function mayOrderTurretJamCleared(
   session: IGameSession,
   unitId: string | null | undefined,
 ): boolean {
+  return mayGiveUpFire(session, unitId, canClearTurretJam);
+}
+
+/** Whether the unit whose activation it is may spend its fire on `can`. */
+export function mayGiveUpFire(
+  session: IGameSession,
+  unitId: string | null | undefined,
+  can: (unit: IUnitGameState) => boolean,
+): boolean {
   const { phase, status, units } = session.currentState;
   const unit = unitId ? units[unitId] : undefined;
   return (
     unit !== undefined &&
     phase === GamePhase.WeaponAttack &&
     status === GameStatus.Active &&
-    canClearTurretJam(unit) &&
+    can(unit) &&
     !isActivationComplete(unit) &&
     getActivePhaseUnitId(session) === unit.id &&
     primaryTargetThisTurn(session, unit.id) === undefined
   );
+}
+
+/** `front` is the second turret of a dual-turret vehicle. */
+export type VehicleTurret = 'main' | 'front';
+
+/**
+ * Whether the turret can still be turned this turn: it is there, not locked or
+ * jammed, and has not turned yet (Tank.java:504-512,550-553). The front turret
+ * stays where it was left, so only the log says whether it has turned.
+ */
+export function turretMayTurn(
+  unit: IUnitGameState,
+  turret: VehicleTurret,
+  events: readonly IGameEvent[] = [],
+  turn?: number,
+): boolean {
+  if (
+    unit.combatState?.kind !== 'vehicle' ||
+    !hasAvailableTurret(unit) ||
+    !getUnitOperability(unit).canAct
+  )
+    return false;
+  const { state } = unit.combatState;
+  if (turret === 'main')
+    return (
+      !isPrimaryTurretLocked(state) &&
+      (unit.secondaryFacing ?? unit.facing) === unit.facing
+    );
+  return (
+    hasTwoTurrets(unit) &&
+    !isSecondaryTurretLocked(state) &&
+    !events.some(
+      (event) =>
+        event.turn === turn &&
+        event.type === GameEventType.FacingChanged &&
+        (event.payload as IFacingChangedPayload).unitId === unit.id &&
+        (event.payload as IFacingChangedPayload).frontTurretFacing !==
+          undefined,
+    )
+  );
+}
+
+/** The facing the turret points now. */
+export function turretFacingOf(
+  unit: IUnitGameState,
+  turret: VehicleTurret,
+): Facing {
+  return turret === 'front'
+    ? (frontTurretFacingOf(unit) ?? unit.facing)
+    : (unit.secondaryFacing ?? unit.facing);
 }

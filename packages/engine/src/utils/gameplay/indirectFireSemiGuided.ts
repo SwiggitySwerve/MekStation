@@ -1,13 +1,36 @@
+import type { IAmmoSlotState } from '@/types/gameplay';
+
 import type {
   ITargetStatusFlags,
   IWeaponEquipmentFlags,
 } from './specialWeaponMechanics';
 
+import { findAvailableAmmoBin } from './ammoTracking/state';
 import {
   isSemiGuidedLRM,
   isTargetTAGDesignated,
 } from './specialWeaponMechanics';
 import { weaponTypeText } from './weaponTypeText';
+
+/**
+ * Whether this launcher fires semi-guided rounds: the bin it draws from says so,
+ * or its own name does.
+ */
+export function loadedSemiGuided(
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+  weapon: { readonly id: string; readonly name?: string },
+  ammoWeaponType?: string,
+): boolean {
+  const name = weaponTypeText(weapon.id, weapon.name);
+  const bin =
+    ammoState &&
+    findAvailableAmmoBin(ammoState, ammoWeaponType ?? name, weapon.id);
+  return (
+    bin?.munition === 'semi-guided' ||
+    isSemiGuidedLRM(bin?.weaponType ?? '') ||
+    isSemiGuidedLRM(name)
+  );
+}
 
 /** Semi-guided LRM resolution context */
 export interface ISemiGuidedContext {

@@ -139,8 +139,6 @@ export function resolveGroundedDropshipCoverHit(input: {
           arc: hit.arc,
           isTAC: hit.isTAC,
           damage,
-          groundedDropShip: true,
-          pilotSkill: ship.piloting,
           diceRoller: d6Roller,
         },
         output,

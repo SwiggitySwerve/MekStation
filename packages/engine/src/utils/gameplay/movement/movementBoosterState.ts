@@ -1,4 +1,11 @@
-import type { IUnitGameState } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameStatus,
+  LockState,
+  type IGameSession,
+  type IUnitGameState,
+  type MovementEnhancementActivationKind,
+} from '@/types/gameplay';
 
 import { isMASCName, isSuperchargerName } from './movementEnhancementFailure';
 
@@ -40,4 +47,29 @@ function isLost(
             unit.destroyedLocations?.some((lost) => lost === location)),
       ),
   );
+}
+
+/** Whether the unit may arm this booster now. */
+export function mayOrderMovementEnhancement(
+  session: IGameSession,
+  unitId: string | null | undefined,
+  enhancement: MovementEnhancementActivationKind,
+): boolean {
+  const { phase, status, units } = session.currentState;
+  const unit = unitId ? units[unitId] : undefined;
+  if (
+    status !== GameStatus.Active ||
+    phase !== GamePhase.Movement ||
+    !unit ||
+    unit.destroyed ||
+    unit.hasRetreated ||
+    unit.hasEjected ||
+    unit.lockState === LockState.Locked
+  ) {
+    return false;
+  }
+
+  return enhancement === 'MASC'
+    ? hasWorkingMASC(unit) && !unit.activeMASC
+    : hasWorkingSupercharger(unit) && !unit.activeSupercharger;
 }

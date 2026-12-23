@@ -33,10 +33,11 @@ export function weaponImpactForStatus(
   target?: IUnitGameState,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
-  const damage = damageAtRange(
+  const damage = ppcHitDamage(
+    damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
     weapon.name,
-    weaponDamageValue(weapon),
-    distance,
+    weapon.capacitor === 'charged',
+    target,
   );
   return {
     weaponId: weapon.id,
@@ -56,6 +57,8 @@ function weaponDamageValue(weapon: IWeaponStatus): number {
 }
 
 import type { SensorRangeCheck } from './weaponAttackRange';
+
+import { ppcHitDamage } from './gameState/switchedEquipmentState';
 
 interface IWeaponRangeOptions {
   readonly target?: IUnitGameState;
@@ -186,6 +189,8 @@ function weaponReadinessBlockedReason(
 ): string | undefined {
   if (weapon.destroyed) return `${weapon.name} is destroyed`;
   if (weapon.jammed) return `${weapon.name} is jammed`;
+  if (weapon.capacitor === 'charging')
+    return `${weapon.name} is charging its capacitor`;
   if (weapon.ammoRemaining !== undefined && weapon.ammoRemaining <= 0) {
     return `No matching non-empty ammo bin for "${weapon.name}"`;
   }

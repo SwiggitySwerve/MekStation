@@ -8,7 +8,10 @@ import { physicalElevationRestriction } from './elevation';
 import { selectedLegFired } from './jumpJetAttackEligibility';
 import {
   anyKickLegDestroyed,
+  meleeWeaponArcRestriction,
   meleeWeaponArmRestriction,
+  meleeWeaponCarriedRestriction,
+  meleeWeaponElevationRestriction,
   meleeWeaponExtendedRestriction,
   meleeWeaponFrameRestriction,
   meleeWeaponIsArmMounted,
@@ -248,16 +251,28 @@ export function canMeleeWeapon(
     };
   }
 
-  const armMounted = meleeWeaponIsArmMounted(input.attackType);
+  // ClubAttackAction.java:516
+  if (input.attackerProne) {
+    return {
+      allowed: false,
+      reason: 'Attacker is prone',
+      reasonCode: 'AttackerProne',
+    };
+  }
+
+  const armMounted = meleeWeaponIsArmMounted(input);
   const needsHand = meleeWeaponNeedsHand(input.attackType);
   const zweihanderRestriction = zweihanderDeclarationRestriction(input);
   if (!zweihanderRestriction.allowed) return zweihanderRestriction;
 
   const restriction =
+    meleeWeaponCarriedRestriction(input) ??
     meleeWeaponExtendedRestriction(input) ??
     meleeWeaponFrameRestriction(input, armMounted) ??
     meleeWeaponPriorActionRestriction(input, armMounted) ??
-    meleeWeaponArmRestriction(input, armMounted, needsHand);
+    meleeWeaponArmRestriction(input, armMounted, needsHand) ??
+    meleeWeaponElevationRestriction(input) ??
+    meleeWeaponArcRestriction(input);
 
   if (restriction) return restriction;
 

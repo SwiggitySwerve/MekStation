@@ -51,6 +51,7 @@ import {
   type IUnitStoodPayload,
   type IUnitStuckPayload,
   type IStealthArmorSwitchedPayload,
+  type IUnitOrderGivenPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
@@ -118,8 +119,14 @@ import {
   applyTurnStarted,
 } from './phaseManagement';
 import { applyStealthArmorSwitched } from './stealthArmorState';
+import {
+  applyBlueShieldChecked,
+  applyEquipmentSwitched,
+  spendPpcCharge,
+} from './switchedEquipmentState';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
+import { applyUnitOrderGiven } from './unitOrderState';
 import {
   applyVehicleMotiveDamaged,
   applyVTOLCrashCheck,
@@ -161,7 +168,11 @@ function applyAttackResolved(
   payload: IAttackResolvedPayload,
 ): IGameState {
   return withTargetHeat(
-    applyAttackResolvedEdgeSpend(state, payload),
+    spendPpcCharge(
+      applyAttackResolvedEdgeSpend(state, payload),
+      payload.attackerId,
+      payload.weaponId,
+    ),
     payload.targetId,
     payload.targetHeat,
   );
@@ -226,8 +237,12 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IMovementEnhancementActivatedPayload>(
       applyMovementEnhancementActivated,
     ),
+  [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
+  [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
   [GameEventType.StealthArmorSwitched]:
     withPayload<IStealthArmorSwitchedPayload>(applyStealthArmorSwitched),
+  [GameEventType.UnitOrderGiven]:
+    withPayload<IUnitOrderGivenPayload>(applyUnitOrderGiven),
   [GameEventType.FacingChanged]:
     withPayload<IFacingChangedPayload>(applyFacingChanged),
   [GameEventType.AttackDeclared]:

@@ -310,6 +310,7 @@ export interface IGameUnit {
   readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
+  readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
   /** The mode a convertible unit starts the battle in. */
@@ -527,6 +528,8 @@ export interface IGameUnit {
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
+    /** Mounts CASE, which a vehicle has once, in its body. */
+    readonly hasCase?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;
   };
 }

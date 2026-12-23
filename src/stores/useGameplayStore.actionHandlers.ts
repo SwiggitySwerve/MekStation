@@ -13,7 +13,9 @@ import {
   MovementType,
   type IAttackIntentState,
   type MovementEnhancementActivationKind,
+  type UnitOrder,
 } from '@/types/gameplay';
+import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -39,7 +41,9 @@ import {
   orderStealthArmor,
 } from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { giveUnitOrder, mayGiveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
+import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
 import { logger } from '@/utils/logger';
 
 // Benign module cycle (same shape as useGameplayStore.helpers): the
@@ -60,6 +64,9 @@ export interface IGameplayActionPayload {
   readonly targetUnitId?: string;
   readonly attackType?: PhysicalAttackType;
   readonly limb?: PhysicalAttackLimb;
+  readonly weaponId?: string;
+  readonly on?: boolean;
+  readonly order?: UnitOrder;
 }
 
 interface GameplayActionContext {
@@ -102,7 +109,10 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'facing-left': handleFacingAction,
   'torso-twist': handleTorsoTwistAction,
   'clear-turret-jam': handleClearTurretJamAction,
+  'clear-weapon-jam': handleClearWeaponJamAction,
   'switch-stealth-armor': handleSwitchStealthArmorAction,
+  'switch-equipment': handleSwitchEquipmentAction,
+  'unit-order': handleUnitOrderAction,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -320,6 +330,55 @@ function handleSwitchStealthArmorAction(context: GameplayActionContext): void {
     return;
   }
   context.set({ session: orderStealthArmor(session, unitId, on) });
+}
+
+function handleUnitOrderAction(context: GameplayActionContext): void {
+  const { session, interactiveSession: host, payload } = context;
+  const unitId = getActivePhaseUnitId(session);
+  const order = payload?.order;
+  if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order)) return;
+  if (!host) {
+    context.set({ session: giveUnitOrder(session, unitId, order) });
+    return;
+  }
+  host.giveUnitOrder(unitId, order);
+  setSessionFromInteractive(context);
+  if (getActivePhaseUnitId(host.getSession()) === unitId) return;
+  // The order ended the unit's activation.
+  clearSelectedUnit(context, host.getSession());
+  context.set({ interactivePhase: InteractivePhase.SelectUnit });
+}
+
+function handleSwitchEquipmentAction(context: GameplayActionContext): void {
+  const { session, interactiveSession, payload } = context;
+  const unitId = getActivePhaseUnitId(session);
+  const { on, weaponId } = payload ?? {};
+  if (!unitId || typeof on !== 'boolean') return;
+  const gun = typeof weaponId === 'string' ? weaponId : undefined;
+  if (interactiveSession) {
+    interactiveSession.switchEquipment(unitId, on, gun);
+    setSessionFromInteractive(context);
+    return;
+  }
+  context.set({ session: orderEquipmentSwitch(session, unitId, on, gun) });
+}
+
+function handleClearWeaponJamAction(context: GameplayActionContext): void {
+  const { session, interactiveSession, payload } = context;
+  const unitId = getActivePhaseUnitId(session);
+  const weaponId = payload?.weaponId;
+  if (
+    !unitId ||
+    typeof weaponId !== 'string' ||
+    !mayOrderWeaponJamCleared(session, unitId, weaponId)
+  )
+    return;
+  if (interactiveSession) {
+    interactiveSession.clearWeaponJam(unitId, weaponId);
+    setSessionFromInteractive(context);
+    return;
+  }
+  context.set({ session: lockAttack(session, unitId, false, weaponId) });
 }
 
 function handleRequestSpotAction(context: GameplayActionContext): void {

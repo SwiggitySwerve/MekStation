@@ -165,8 +165,9 @@ export async function holdAllForShooting(page: Page): Promise<void> {
 export async function preparePhysicalLayout(
   page: Page,
   contact: 'walk' | 'run' = 'walk',
+  beforeLaunch?: (page: Page) => Promise<void>,
 ): Promise<{ player: string; enemy: string }> {
-  await startInteractiveQuickSkirmish(page, [/Atlas AS7-D/i], 42);
+  await startInteractiveQuickSkirmish(page, [/Atlas AS7-D/i], 42, beforeLaunch);
   await beginPlayerMovement(page);
   const advance = await page.evaluateHandle(makeAdvanceFixturePhase);
   try {

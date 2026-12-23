@@ -88,7 +88,6 @@ export const SPA_MISSING_SYSTEM_LABELS = {
   sensors: 'sensor detection',
   minefields: 'minefields',
   lifting: 'lifting or carrying of objects',
-  dodge_order: 'dodge order',
   target_choice: "way to choose the pilot's target in battle",
   force_commander: 'force commander',
   vehicle_terrain: 'terrain that keeps vehicles out',

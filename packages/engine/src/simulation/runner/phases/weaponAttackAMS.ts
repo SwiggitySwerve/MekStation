@@ -1,6 +1,7 @@
 import type {
   FiringArc,
   IAmmoSlotState,
+  IGameState,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -11,13 +12,21 @@ import {
   usableAMSAmmoState,
 } from '@/utils/gameplay/amsEligibility';
 import {
+  assignAMSToMissileHits,
+  isAMSInterceptable,
+  isSingleMissileWeapon,
+} from '@/utils/gameplay/amsEligibilityAssignment';
+import {
   countClusterHits,
   rollClusterParts,
 } from '@/utils/gameplay/clusterWeapons';
-import { isNarc } from '@/utils/gameplay/specialWeaponMechanics';
-import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
+import {
+  hasGunneryAptitude,
+  rollSkillDice,
+} from '@/utils/gameplay/naturalAptitude';
 
 import type { IWeapon } from '../../ai/types';
+import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
 
@@ -46,9 +55,78 @@ export interface IResolvedAMSInterception {
   readonly modifiedClusterRoll?: number;
 }
 
-function isSingleMissileAMSWeaponMount(weapon: IWeapon): boolean {
-  const text = weaponTypeText(weapon.id, weapon.name);
-  return isNarc(text) || /thunderbolt/i.test(text);
+/**
+ * Before the volley resolves: rolls the attack of every missile shot at a unit
+ * with a ready anti-missile system, then lets those systems choose among the
+ * hits, by the rule every battle shares (amsEligibilityAssignment.ts). A shot
+ * whose declaration already names a system keeps it.
+ */
+export function assignRunnerAMS(
+  state: IGameState,
+  shots: readonly IDeclaredWeaponShot[],
+): readonly IDeclaredWeaponShot[] {
+  const defender = (targetId: string) => {
+    const shot = shots.find((candidate) => candidate.targetId === targetId);
+    const unit = state.units[targetId];
+    const manifest = shot?.manifestsByUnit?.get(targetId);
+    return {
+      state: manifest ? { ...unit, criticalSlotManifest: manifest } : unit,
+      mounts: shot?.weaponsByUnit?.get(targetId),
+      unavailableAMSWeaponIds: shots.flatMap((other) =>
+        other.targetId === targetId && other.selectedAMSWeaponId
+          ? [other.selectedAMSWeaponId]
+          : [],
+      ),
+    };
+  };
+  const rolled = shots.map((shot) => {
+    if (
+      shot.selectedAMSWeaponId !== undefined ||
+      !isAMSInterceptable(shot.baseWeapon.id, shot.baseWeapon.name)
+    )
+      return shot;
+    const { state: unit, mounts } = defender(shot.targetId);
+    const ready = getEligibleReactiveAMSMounts({
+      mounts,
+      targetState: unit,
+    });
+    return ready.length === 0
+      ? shot
+      : {
+          ...shot,
+          attackRoll: rollSkillDice(
+            shot.d6Roller,
+            hasGunneryAptitude(state.units[shot.attackerId]?.abilities),
+          ).total,
+        };
+  });
+  const assigned = assignAMSToMissileHits({
+    hits: rolled.flatMap((shot, index) =>
+      shot.attackRoll !== undefined &&
+      shot.attackRoll >= shot.declaredAttack.toHitNumber
+        ? [
+            {
+              key: String(index),
+              targetId: shot.targetId,
+              weaponId: shot.weaponId,
+              weaponName: shot.baseWeapon.name,
+              damage: shot.baseWeapon.damage,
+              range: shot.distance,
+              arc: shot.firingArc,
+              from: state.units[shot.attackerId]?.position,
+            },
+          ]
+        : [],
+    ),
+    defender,
+    optionalRules: shots[0]?.optionalRules,
+    events: shots[0]?.events ?? [],
+    turn: state.turn,
+  });
+  return rolled.map((shot, index) => {
+    const mount = assigned.get(String(index));
+    return mount ? { ...shot, selectedAMSWeaponId: mount.id } : shot;
+  });
 }
 
 /**
@@ -188,7 +266,7 @@ export function resolveSingleMissileAMSWeaponHit(
   readonly amsInterception?: IResolvedAMSInterception;
 } {
   const { baseWeapon, shotWeapon } = options;
-  if (!isSingleMissileAMSWeaponMount(baseWeapon)) {
+  if (!isSingleMissileWeapon(baseWeapon.id, baseWeapon.name)) {
     return { weapon: shotWeapon };
   }
 

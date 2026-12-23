@@ -23,6 +23,7 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorSwitchedOn } from './electronicWarfare';
+import { ppcCapacitorHeat } from './gameState/switchedEquipmentState';
 import { isLegLocation } from './hitLocation';
 import { parseWaterDepth } from './waterDepth';
 
@@ -37,12 +38,12 @@ export function workingHeatSinkCapacity(
 
 /**
  * Heat stealth armor makes this turn while switched on. Only 'Mechs and
- * fighters heat up for it (HeatResolver.java:365-367,1033-1035, MegaMek
- * 48fcb2f64a1b).
+ * aerospace fighters heat up for it, not conventional fighters
+ * (HeatResolver.java:278-284,365-367,1033-1035, MegaMek 48fcb2f64a1b).
  */
 export function stealthArmorHeat(unit: IUnitGameState): number {
   const heatsUp = unit.combatState
-    ? unit.combatState.kind === 'aero'
+    ? unit.combatState.kind === 'aero' && tracksHeat(unit)
     : isBattleMechLikeUnitType(unit.unitType);
   return heatsUp && isStealthArmorSwitchedOn(unit) ? STEALTH_ARMOR_HEAT : 0;
 }
@@ -62,11 +63,11 @@ export function engineHitHeat(unit: IUnitGameState): number {
 }
 
 /**
- * Heat the coming heat phase adds whatever the unit does: engine damage and
- * stealth armor. Forecasts add it to the heat of moving and firing.
+ * Heat the coming heat phase adds whatever the unit does: engine damage,
+ * stealth armor and PPC capacitors. Forecasts add it to the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
-  return engineHitHeat(unit) + stealthArmorHeat(unit);
+  return engineHitHeat(unit) + stealthArmorHeat(unit) + ppcCapacitorHeat(unit);
 }
 
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */

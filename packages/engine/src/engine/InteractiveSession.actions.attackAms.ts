@@ -1,10 +1,14 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
-import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
+import type {
+  IAttackDeclaredPayload,
+  ISelectedAMSWeaponMountData,
+} from '@/types/gameplay/GameSessionAttackEvents';
 import type {
   IGameEvent,
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { calculateFiringArc } from '@/utils/gameplay/firingArc';
 
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
@@ -19,6 +23,7 @@ import {
 } from '@/utils/gameplay/amsEligibility';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
+import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 function isMissileAttackWeapon(weapon: IWeaponAttack): boolean {
@@ -31,6 +36,7 @@ export function buildSelectedAMSWeaponMounts(input: {
   readonly targetWeapons: readonly IWeapon[];
   readonly targetState: IGameSession['currentState']['units'][string];
   readonly incomingAttackArc: ReturnType<typeof calculateFiringArc>;
+  readonly attackerPosition?: IHexCoordinate;
   readonly optionalRules: readonly string[] | undefined;
   readonly events?: readonly IGameEvent[];
   readonly turn?: number;
@@ -140,11 +146,17 @@ export function buildSelectedAMSWeaponMounts(input: {
         },
       };
     }
-    if (!weaponMountCoversTargetArc(selectedWeapon, input.incomingAttackArc)) {
+    const incomingArc = incomingArcOnMount(
+      input.targetState,
+      selectedWeapon,
+      input.attackerPosition,
+      input.incomingAttackArc,
+    );
+    if (!weaponMountCoversTargetArc(selectedWeapon, incomingArc)) {
       return {
         invalid: {
           incomingWeaponId,
-          details: `Selected AMS '${selectedAMSWeaponId}' does not cover the incoming ${input.incomingAttackArc} arc`,
+          details: `Selected AMS '${selectedAMSWeaponId}' does not cover the incoming ${incomingArc} arc`,
         },
       };
     }
@@ -180,6 +192,12 @@ export function buildSelectedAMSWeaponMounts(input: {
         : {}),
       ...(selectedWeapon.mountingArcs !== undefined
         ? { mountingArcs: selectedWeapon.mountingArcs }
+        : {}),
+      ...(selectedWeapon.vehicleMountLocation
+        ? {
+            vehicleMountLocation:
+              selectedWeapon.vehicleMountLocation as ISelectedAMSWeaponMountData['vehicleMountLocation'],
+          }
         : {}),
       ...(selectedWeapon.amsMultiUse !== undefined
         ? { amsMultiUse: selectedWeapon.amsMultiUse }

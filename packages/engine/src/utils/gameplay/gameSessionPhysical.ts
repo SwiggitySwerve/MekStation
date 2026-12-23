@@ -54,6 +54,7 @@ import {
   selectPhysicalHitTable,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
 import {
   physicalTypeAllowed,
   physicalAttackLimit,
@@ -81,14 +82,6 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   'break-grapple': canBreakGrapplePhysical,
 };
 
-const DECLARED_MELEE_WEAPON_RESTRICTION_TYPES = new Set<PhysicalAttackType>([
-  'hatchet',
-  'sword',
-  'mace',
-  'lance',
-  'retractable-blade',
-]);
-
 function restrictionForPhysicalAttack(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
@@ -96,7 +89,7 @@ function restrictionForPhysicalAttack(
   if (resolver) {
     return resolver(input);
   }
-  if (DECLARED_MELEE_WEAPON_RESTRICTION_TYPES.has(input.attackType)) {
+  if (isPhysicalWeaponAttack(input.attackType)) {
     return canMeleeWeapon(input);
   }
   return { allowed: true };
@@ -137,6 +130,7 @@ export function declarePhysicalAttack(
   const declaredLimb = physicalAttackLimbForDeclaration(attackType, {
     limb: context.limb,
     arm: context.arm,
+    manifest: attackerState.criticalSlotManifest,
   });
   const priorPhysicalDeclarations = physicalAttackDeclarationsForTurn(
     session.events,
