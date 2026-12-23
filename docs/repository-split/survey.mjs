@@ -25,7 +25,7 @@ import {
   isProductionFile,
   packageOf as lookupPackage,
   resolveImport,
-} from '../../../scripts/qc/boundaries/check-boundaries.mjs';
+} from '../../scripts/qc/boundaries/check-boundaries.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const options = { list: [], cut: [], 'cut-to': [] };
@@ -39,7 +39,7 @@ for (const word of process.argv.slice(2)) {
   else if (Array.isArray(options[flag])) options[flag].push(word);
   else options[flag] = word;
 }
-const root = path.resolve(options.root ?? path.join(here, '../../..'));
+const root = path.resolve(options.root ?? path.join(here, '../..'));
 const ts = createRequire(import.meta.url)(
   path.resolve(
     options.typescript ?? path.join(root, 'node_modules/typescript'),
@@ -47,7 +47,7 @@ const ts = createRequire(import.meta.url)(
 );
 const config = JSON.parse(
   fs.readFileSync(
-    path.join(here, '../../../scripts/qc/boundaries/packages.json'),
+    path.join(here, '../../scripts/qc/boundaries/packages.json'),
     'utf8',
   ),
 );

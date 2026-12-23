@@ -50,7 +50,7 @@ export interface ITargetCoverDefenseModifiers {
  *
  * Deliberate MekStation v1 default (pending published rulebook verification;
  * see `docs/audits/2026-12-12-mekstation-direction.md:312-314`,
- * `openspec/planning/CAMPAIGN-HOUSE-RULES.md:22,26`, and
+ * `docs/CAMPAIGN-HOUSE-RULES.md:22,26`, and
  * `openspec/specs/hull-down-position/spec.md:32-48`):
  * - Real LOS/terrain partial cover is required for hull-down to apply
  *   (`hullDown && !partialCover` yields no modifier).

@@ -7,7 +7,7 @@
  * writes nothing: every SQLite statement passes the link reader's
  * read-only guard, and the browser snapshot is only decoded.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 import {

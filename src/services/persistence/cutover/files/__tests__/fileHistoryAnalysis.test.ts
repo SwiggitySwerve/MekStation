@@ -27,7 +27,7 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
  *
  * @spec openspec/specs/replay-library/spec.md
  * @spec openspec/specs/vault-sync/spec.md
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { hashState } from '@/utils/events/hashUtils';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';

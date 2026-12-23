@@ -20,7 +20,7 @@
  *   `ComputeAttackerToHitMods.java:423-451`, `LosEffects.java:1142-1157`,
  *   `ComputeTerrainMods.java:155,284-308`; local decisions documented in
  *   `docs/audits/2026-12-12-mekstation-direction.md:312-315` and
- *   `openspec/planning/CAMPAIGN-HOUSE-RULES.md:15-26`.
+ *   `docs/CAMPAIGN-HOUSE-RULES.md:15-26`.
  */
 
 import { describe, expect, it } from '@jest/globals';

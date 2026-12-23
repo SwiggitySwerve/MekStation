@@ -1,6 +1,6 @@
 # SQLite history inspection
 
-`inspectSqliteHistories({ campaign?, matches? })` reports, for the Phase 5 staging coordinator, whether each copied history can be reviewed and whether it can be continued ([records to reconcile](../../../../../docs/audits/2026-12-12-mekstation-direction.md#records-to-reconcile-before-cutover)). The [copy owner](../sqlite/README.md) proves bytes and tables, and the [link inventory](../links/README.md) proves links between records. This folder proves the histories themselves.
+`inspectSqliteHistories({ campaign?, matches? })` reports, for the Phase 5 staging coordinator, whether each copied history can be reviewed and whether it can be continued ([records to reconcile](../RULES.md#records-to-reconcile-before-cutover)). The [copy owner](../sqlite/README.md) proves bytes and tables, and the [link inventory](../links/README.md) proves links between records. This folder proves the histories themselves.
 
 ## Use
 

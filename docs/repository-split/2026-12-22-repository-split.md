@@ -2,7 +2,7 @@
 
 Council decision, 2026-12-22. Status: **plan agreed by the owner on 2026-12-22, no split work started.**
 
-The work happens on another machine. This page, [`survey.mjs`](./2026-12-22-repository-split/survey.mjs) and the package map in [`scripts/qc/boundaries/`](../../scripts/qc/boundaries/) are everything it needs. All counts are for main at `90b9321ecf`. The council's own notes stayed on the owner's PC and are not needed.
+The work happens on another machine. This page, [`survey.mjs`](./survey.mjs) and the package map in [`scripts/qc/boundaries/`](../../scripts/qc/boundaries/) are everything it needs. All counts are for main at `90b9321ecf`. The council's own notes stayed on the owner's PC and are not needed.
 
 ## Decision
 
@@ -28,6 +28,8 @@ The work happens on another machine. This page, [`survey.mjs`](./2026-12-22-repo
 | Unit and equipment data                                          | Stays in Git until the packages exist, then decide. This postpones the September choice to move the BattleMech files to a fetched release. 105 of the 118 pull requests that changed game data also changed `src` |
 | Feature work while folders move                                  | Keeps going. Move one or two folders at a time                                                                                                                                                                    |
 | Merging                                                          | The owner approves one numbered step. Its pull requests then merge as they pass checks and review. Any change to a replay, digest or golden file still stops and goes to the owner                                |
+
+Later on 22 December the owner asked for the old planning files to be deleted as well. The files, their checks and the v2.2.0 release step were removed the same day.
 
 Taken from these answers, not asked separately: this page replaces units U63 to U85 of the September roadmap.
 
@@ -112,13 +114,13 @@ Nothing has been compiled yet; step 5 has to prove it. Counting imports also mis
 ### Re-measure at any time
 
 ```sh
-node openspec/council-decisions/2026-12-22-repository-split/survey.mjs --list engine
+node docs/repository-split/survey.mjs --list engine
 ```
 
 It takes a few seconds, changes nothing, and lists every wrong-way import out of the engine. `--cut <file>` ignores that file's imports, and `--cut-to <file>` ignores imports of that file, to show the result of a fix. This gives the 2,030:
 
 ```sh
-node openspec/council-decisions/2026-12-22-repository-split/survey.mjs \
+node docs/repository-split/survey.mjs \
   --cut src/services/equipment/FormulaRegistry.ts \
         src/types/campaign/CampaignSync.ts \
         src/types/interventions/GmTimeCascadeInterventionTypes.ts \
