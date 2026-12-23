@@ -237,15 +237,14 @@ for (const [kind, copy] of [
 ])
   test(`fails on a module path in two roots: ${kind}`, () => {
     fails({ [copy]: 'export const rules = 2;\n' }, [
-      /engine and engine both have "@\/engine\/rules"/,
-      /src\/engine\/rules\.ts/,
+      /"@\/engine\/rules" exists twice: src\/engine\/rules\.ts \(engine\) and packages\/engine\/src\/\S+ \(engine\)/,
     ]);
   });
 
 test('fails on a non-code file in two roots', () => {
   fails(
     { 'packages/engine/src/engine/table.json': '{}\n' },
-    [/both have "@\/engine\/table\.json"/],
+    [/"@\/engine\/table\.json" exists twice/],
     { 'src/engine/table.json': '{}\n' },
   );
 });

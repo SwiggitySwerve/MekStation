@@ -80,6 +80,7 @@ export function resolveImport(from, specifier, isFile, aliasRoots = ['src']) {
   return null;
 }
 
+/** Every file under `dir`, repo-relative with `/`, skipping node_modules. */
 function walk(root, dir, out = []) {
   const absolute = path.join(root, dir);
   if (!fs.existsSync(absolute)) return out;
@@ -134,6 +135,7 @@ function mainExceptions(root) {
   return new Set(JSON.parse(git('show', `${base}:${EXCEPTIONS}`)));
 }
 
+/** The sentence that tells a failing importer what it may import. */
 function mayImportText(map, name) {
   const others = map.mayImport[name] ?? [];
   return others.length === 0
@@ -141,6 +143,7 @@ function mayImportText(map, name) {
     : `${name} may import only itself, ${others.join(' and ')}`;
 }
 
+/** Runs every check on `root`; with `write`, first rewrites the exception list. */
 export async function checkBoundaries(root, { write = false } = {}) {
   // Loaded here so that survey.mjs can import the two helpers above without
   // this repository's TypeScript.
@@ -162,8 +165,8 @@ export async function checkBoundaries(root, { write = false } = {}) {
 
   for (const [first, second, key] of duplicates(files))
     errors.push(
-      `${second}:1: ${packageOf(map.paths, second)} and ${packageOf(map.paths, first)} both have "@/${key}" (also ${first}). ` +
-        'One silently wins over the other. Keep one file and delete the other.',
+      `${second}:1: "@/${key}" exists twice: ${second} (${packageOf(map.paths, second)}) and ${first} (${packageOf(map.paths, first)}). ` +
+        'One silently wins over the other. Keep one and delete the other.',
     );
 
   const violations = [];
@@ -263,6 +266,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
   };
 }
 
+/** The command line: prints the findings and sets exit code 1 on an error. */
 async function main(argv) {
   let root = process.cwd();
   let write = false;
