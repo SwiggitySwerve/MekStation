@@ -2740,6 +2740,7 @@
     "mesh": "2c4e9d9dd25b220d",
     "cuts": {
       "head": [0, 0, 46.4, 0, 0.469472, 0.882948, -4, -4, null, 4.85, null, 47.75],
+      "left-torso": [-4.4, 0, 0, -1, 0, 0, null, null, null, -4.4, null, null],
       "left-upper-arm": [-13.341, 0, 0, -1, 0, 0, null, null, null, -13.341, null, null],
       "left-forearm": [1.223, 0, 37.553, 0, 0, -1, null, null, null, -13.341, null, null],
       "left-hand": [1.223, 0, 30.193, 0, 0, -1, null, null, null, -13.341, null, null],
@@ -4445,6 +4446,7 @@
     "cuts": {
       "head": [0, 0, 40.3, 0, 0.374607, 0.927184, -4.4, -4.3, 39, 4.4, null, null],
       "left-torso": [-4.15, 0, 0, -1, 0, 0, null, null, null, -4.15, null, null],
+      "right-torso": [4.5, 0, 0, 1, 0, 0, 4.5, null, null, null, null, null],
       "left-upper-arm": [-12.332, 0, 0, -1, 0, 0, null, null, null, -12.332, null, null],
       "left-forearm": [-0.624, 0, 39.315, 0, 0, -1, null, null, null, -8.673, null, null],
       "left-hand": [-0.624, 0, 30.816, 0, 0, -1, null, null, null, -8.673, null, null],

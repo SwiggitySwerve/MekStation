@@ -95,4 +95,27 @@ describeWithModels('fitted loss cuts on released prints', () => {
     expect(faults).toEqual([]);
     expect(openToday).toBeGreaterThan(0);
   });
+
+  /** The head's fitted box is lower than the default one, so what the torso
+   * cut leaves beside it would hang in the air once both are gone. */
+  it.each([
+    ['hauptmann-ha1-od', 'left_torso', 'the dish'],
+    ['shootist-st-9c', 'right_torso', 'the rim of the launcher'],
+  ])('%s without head and %s leaves nothing of %s', (id, torso) => {
+    const [print] = releasedModels(id);
+    const asset = assets.find((m) => m.id === id)!;
+    const omitted = omittedSectionsForLocations(['head', torso]);
+    for (const level of LEVELS) {
+      const body = print.mesh(level);
+      const { surfaces } = segmentBodySurfaces(
+        body,
+        omitted,
+        fittedLossCuts(asset, body)!,
+        { repair: true },
+      );
+      const loose = newlyLoose(body, { group: G.Upper, longShellsOnly: true });
+      expect({ level, loose: loose(surfaces) }).toEqual({ level, loose: [] });
+      expect([...gapLengths(body, surfaces, G.Upper).keys()]).toEqual([]);
+    }
+  });
 });
