@@ -211,21 +211,53 @@ export function terrainFeatureMovementCost(input: {
 }): number {
   return input.terrainFeatures.reduce((total, feature) => {
     if (feature.type === TerrainType.Water) return total;
-    let featureCost = getTerrainFeatureMovementCostModifier(
+    const featureCost = getTerrainFeatureMovementCostModifier(
       feature,
       input.movementType,
     );
-    if (
-      featureCost > 0 &&
-      hasMountaineerMovementRelief(input.context) &&
-      isBattleMechGroundMovement(input.movementType) &&
-      (feature.type === TerrainType.Rough ||
-        feature.type === TerrainType.Rubble)
-    ) {
-      featureCost -= 1;
-    }
-    return total + featureCost;
+    const relief = pilotTerrainRelief(
+      feature.type,
+      input.movementType,
+      input.context,
+    );
+    return total + Math.max(0, featureCost - relief);
   }, 0);
+}
+
+/**
+ * MP the pilot's abilities take off a hex's terrain cost. MegaMek
+ * 48fcb2f64a1b Terrain.java:404-578 (`movementCost`); it has jungle too,
+ * which this game's maps do not.
+ */
+function pilotTerrainRelief(
+  terrain: TerrainType,
+  movementType: UnitMovementType,
+  context: IMovementCostContext,
+): number {
+  const abilities = context.pilotAbilities ?? [];
+  switch (terrain) {
+    case TerrainType.Rough:
+    case TerrainType.Rubble:
+      return hasMountaineerMovementRelief(context) ? 1 : 0;
+    case TerrainType.LightWoods:
+    case TerrainType.HeavyWoods: {
+      const mimics =
+        context.animalMimicGait === true &&
+        context.movementTerrainProfile !== 'infantry' &&
+        isBattleMechGroundMovement(movementType);
+      return (hasSPA(abilities, 'tm_forest_ranger') ? 1 : 0) + (mimics ? 1 : 0);
+    }
+    case TerrainType.Mud:
+      return hasSPA(abilities, 'tm_swamp_beast') ? 1 : 0;
+    case TerrainType.Swamp:
+      // Java charges Swamp Beast infantry 1 MP, which infantry pay here anyway.
+      return hasSPA(abilities, 'tm_swamp_beast') &&
+        context.movementTerrainProfile !== 'infantry'
+        ? 1
+        : 0;
+    default:
+      return 0;
+  }
 }
 
 export interface IMovementElevationStepCostInput {
@@ -330,14 +362,10 @@ function movementElevationCost(
     return;
   }
 
-  let elevationCost = baseElevationCost;
-  if (
-    hasMountaineerMovementRelief(context) &&
-    isBattleMechGroundMovement(movementType)
-  ) {
-    elevationCost = Math.max(0, elevationCost - 1);
-  }
-  result.elevationCost = elevationCost;
+  // MoveStep.java:3572-3573: any unit that pays for levels, not only Meks.
+  result.elevationCost = hasMountaineerMovementRelief(context)
+    ? Math.max(0, baseElevationCost - 1)
+    : baseElevationCost;
 }
 
 function elevationCostMultiplier(
