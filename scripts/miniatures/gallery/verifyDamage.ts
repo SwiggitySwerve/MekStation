@@ -95,7 +95,11 @@ export function createDamageCheck(
   const input = {
     assetId: table.chassisId,
     level,
-    table,
+    // A crowding limit would send a probe gun to an extra point.
+    table: {
+      ...table,
+      hardpoints: table.hardpoints.map(({ crowded: _, ...seat }) => seat),
+    },
     bodySurfaces: [],
     loadout,
     tonnage: sizing.tonnage,

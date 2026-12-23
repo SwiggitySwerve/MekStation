@@ -18,6 +18,7 @@ import {
   validateSectionCuts,
 } from './hardpointCutRules';
 import {
+  crowdingErrors,
   isRecord,
   validateFrame,
   validateOrigins,
@@ -65,6 +66,7 @@ export {
   type IBarrelFit,
   type ISeatSaddle,
   type ICoverPlate,
+  type ICrowding,
   type ISeatAnchor,
   type IProceduralAnchor,
   type HardpointAnchor,
@@ -379,6 +381,7 @@ export function hardpointTableErrors(value: unknown): string[] {
         shoulder ? HEEL_INSET : undefined,
       );
     }
+    errors.push(...crowdingErrors(value.hardpoints));
   }
 
   if (value.sectionCuts !== undefined) {

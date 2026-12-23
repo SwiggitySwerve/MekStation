@@ -141,6 +141,71 @@ function validateExtraPoint(
     );
 }
 
+const CROWDING_KEYS = ['with', 'width', 'height'];
+
+function isCrowding(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isPositiveFinite(value.width) &&
+    isPositiveFinite(value.height) &&
+    (value.with === undefined ||
+      (typeof value.with === 'string' && value.with !== '')) &&
+    Object.keys(value).every((key) => CROWDING_KEYS.includes(key))
+  );
+}
+
+/** A crowding limit joins two ordinary seats of one location, or is one gun
+ * alone on such a seat, and says so once in the whole table. */
+export function crowdingErrors(hardpoints: readonly unknown[]): string[] {
+  const seats = new Map(
+    hardpoints.flatMap((hp) =>
+      isRecord(hp) && typeof hp.id === 'string' ? [[hp.id, hp] as const] : [],
+    ),
+  );
+  const ordinary = (hp: Record<string, unknown>) =>
+    hp.extraPoint === undefined &&
+    (hp.role ?? 'primary') === 'primary' &&
+    isRecord(hp.anchor) &&
+    hp.anchor.kind === 'seat';
+  const errors: string[] = [];
+  const stated = new Set<string>();
+  for (const [id, hp] of seats) {
+    const limits = hp.crowded;
+    if (limits === undefined) continue;
+    const where = `Hardpoint ${id}: crowded`;
+    if (
+      !ordinary(hp) ||
+      !Array.isArray(limits) ||
+      !limits.length ||
+      !limits.every(isCrowding)
+    ) {
+      errors.push(
+        `${where} needs limits of a positive width and height on an ordinary seat`,
+      );
+      continue;
+    }
+    for (const limit of limits as { readonly with?: string }[]) {
+      const other =
+        limit.with === undefined ? undefined : seats.get(limit.with);
+      if (
+        limit.with !== undefined &&
+        (!other ||
+          other === hp ||
+          !ordinary(other) ||
+          other.location !== hp.location)
+      )
+        errors.push(
+          `${where} with ${limit.with} needs another ordinary seat of its location`,
+        );
+      const pair = [id, limit.with ?? ''].sort().join('\n');
+      if (stated.has(pair))
+        errors.push(`${where} states the limit with ${limit.with} twice`);
+      stated.add(pair);
+    }
+  }
+  return errors;
+}
+
 /** A seat may stand somewhere else at one detail level. */
 export function validateOrigins(
   origins: unknown,

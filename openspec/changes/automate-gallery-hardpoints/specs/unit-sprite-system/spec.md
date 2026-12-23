@@ -149,7 +149,7 @@ A weapon SHALL have one size per weight class of the mech, taken from one table 
 
 ### Requirement: Artist's length on a printed barrel
 
-A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured or estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes. An estimated length which leaves the muzzle covered gives none (see Covered lengths). Every gun on an extra point or in a shared bracket SHALL have the table's length, and so SHALL every other gun, unless it follows a twin.
+A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured or estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes. An estimated length which leaves the muzzle covered gives none (see Covered lengths). Every gun on an extra point or in a shared bracket SHALL have the table's length, and so SHALL every other gun, unless it follows a twin. A flush lens whose rim sits under the lip of the armor MAY record a `muzzle` further out than the artist's, so long as its face still stands out less than half its smaller side. The search for points SHALL take the smallest step which clears it and SHALL report a step above 0.6 body units.
 
 #### Scenario: A printed barrel
 
@@ -165,6 +165,11 @@ A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured o
 
 - **WHEN** the Panther's right forearm, which has no `barrelFit`, takes one gun
 - **THEN** the gun SHALL reach the muzzle recorded on that seat as data, with no special case in code
+
+#### Scenario: A flush lens under a lip
+
+- **WHEN** a gun on a flush lens is blocked by the armor around it and a `muzzle` a little further out clears it
+- **THEN** the seat SHALL keep its place and take that `muzzle`, with no extra point
 
 #### Scenario: An extra point
 
@@ -225,11 +230,11 @@ A connection point SHALL hold one gun. The one exception is a reviewed pair: a r
 
 ### Requirement: Extra connection points fill only what the ordinary seats cannot
 
-An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, and before it joins a reviewed pair. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun. The tied-bore and spaced-rack choices SHALL NOT see them.
+An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height and length: the largest gun measured clear there, in body units. Ordinary seats SHALL fill first. A gun left over, and a gun which leaves a crowded seat, SHALL take an extra point of its location and facing, nearest first (in the order of their ids), one gun each, and before it joins a reviewed pair. A gun SHALL NOT take a point when its table size passes `extraPoint` in any dimension by more than 2%, which is about how much the two detail models differ. A rear gun whose location has no ordinary rear seat SHALL take a rear extra point first and otherwise fall back to a front seat. When a gun would still be left off, the points of its location SHALL be chosen again by fit, so that as many guns as possible are held whatever the order of the loadout (the first choice stands for a location with more than 12 points). Extra points SHALL NOT change a build whose guns each have an ordinary seat, apart from that rear gun and a gun which leaves a crowded seat. The tied-bore and spaced-rack choices SHALL NOT see them.
 
 #### Scenario: Every gun has an ordinary seat
 
-- **WHEN** a body gains front extra points and a loadout fits its ordinary seats
+- **WHEN** a body without crowding limits gains front extra points and a loadout fits its ordinary seats
 - **THEN** the assembled model SHALL be the same as without the extra points
 
 #### Scenario: Guns left over
@@ -252,9 +257,32 @@ An extra point SHALL be a plain seat of scale 1 with `extraPoint` width, height 
 - **WHEN** a location has front ordinary seats and a rear extra point and takes a rear-mounted gun
 - **THEN** the gun SHALL sit on the rear extra point, or on a front seat when it does not fit there
 
+### Requirement: A crowded seat sends a gun to its own point
+
+An ordinary seat MAY carry `crowded`, a list of limits `{ with?, width, height }` in body units at the studio level. With `with`, another ordinary seat of the same location, the two seats are crowded for two guns whose mean width passes `width` and whose mean height passes `height`; the pair is stated once. Without `with` the seat is crowded for a gun which alone passes both. A table SHALL be rejected for a limit on an extra point or a secondary seat, an empty list, a number which is not positive and finite, another key, a `with` which is not another ordinary seat of the location, a pair stated twice, or two limits for a gun alone.
+
+Seats SHALL be filled as they are without limits. Then, biggest gun first (by volume, then weight, front before rear), a gun on a crowded seat, alone or beside a gun which stays, SHALL move at its true size to the first free extra point of its location which holds it. A gun which no point holds SHALL stay on its seat and SHALL be named in the assembly result (`crowdedOut`). A shared bracket SHALL be neither split nor measured against. Both detail levels SHALL choose alike, and a body without limits SHALL assemble exactly as before.
+
+The search for points SHALL measure the limits with the gallery's clearance check, so that no pair of stock guns which is clear passes one. A limit SHALL NOT take a gun of the print's own variant out of its printed socket. A limit which changes no stock build SHALL be dropped. Before it measures limits, the search SHALL also try to move three or more touching seats of one location apart evenly about their middle. The weapon size check SHALL report as wrong a limit which no stock variant of the body meets.
+
+#### Scenario: Two large guns on neighbouring seats
+
+- **WHEN** two guns on two seats both pass the limit of the pair and the location has a free extra point which holds the smaller one
+- **THEN** the larger gun SHALL keep its seat and the smaller one SHALL sit on the extra point at its true size
+
+#### Scenario: Two small guns on the same seats
+
+- **WHEN** the guns do not pass the limit
+- **THEN** both SHALL stay, as without the limit
+
+#### Scenario: No point holds the gun
+
+- **WHEN** a gun should leave its seat and no free extra point of its location holds it
+- **THEN** it SHALL stay where it was and SHALL be named in the assembly result
+
 ### Requirement: Moved connection points
 
-Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and the length of an estimated stub, a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
+Every seat, today's ordinary seats included, is to be centred on the face that carries its gun. A measured points file (`scripts/miniatures/mounts/points/<body>.json`) MAY correct an ordinary seat: same id, location, facing, group and section, a new anchor, and `moved` with the old position (`from`) and the reason (`why`). The merge SHALL replace that seat's position and axes and keep its scale. It SHALL fail, naming the body and seat, when the file was measured on other surfaces, `from` is not the seat's present origin, the id is unknown, `why` is missing, or anything but the anchor and the fitted parts differs without a `moved` entry, except that `muzzle` and `crowded` MAY be stated on a seat which keeps its place. A moved seat SHALL NOT keep the limits of its old place. What the file states for the new place wins. Without it, a printed bay (face, cover and collar), a reviewed bracket for two or more guns and the artist's length SHALL come along, and the length of an estimated stub, a measured barrel, a saddle and a pose for one gun SHALL NOT. Parts that belong to the seat SHALL move with it or be removed, never stay behind. Moving a seat SHALL NOT change which gun it takes. The hardpoint generator and the weapon size check SHALL list every moved seat with its old and new place, and the list SHALL say which measurements were dropped, kept or new.
 
 #### Scenario: A seat is centred
 
@@ -273,7 +301,7 @@ Every seat, today's ordinary seats included, is to be centred on the face that c
 
 ### Requirement: Left-off guns are named and stock variants miss none
 
-A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the assembly result. Only a custom build may miss a gun this way for good. A stock variant MUST NOT: the weapon size check (`npm run miniatures:weapon-sizes`) SHALL compare the guns drawn with the loadout itself, at both detail levels, and SHALL name the variant and the gun. Until every stock gun has a point, the known gaps (a gun left off, a reviewed pair on one point, a weapon the roster cannot draw) SHALL be named one by one in `scripts/miniatures/mounts/missingStockGuns.json`. The check SHALL fail on a gap that is not in that list and on a listed gap that is gone, for the bodies of the run. A wrong size SHALL fail and can never be listed. Of a launcher in a printed bay the check measures the tubes, not the box. It does not replay hand fits or the artist's cut-out guns. The build of a pack with bare bodies SHALL refuse a body with a `missing`, `withheld`, `collision`, `blocked` or `twist` entry.
+A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the assembly result. Only a custom build may miss a gun this way for good. A stock variant MUST NOT: the weapon size check (`npm run miniatures:weapon-sizes`) SHALL compare the guns drawn with the loadout itself, at both detail levels, and SHALL name the variant and the gun. Until every stock gun has a point, the known gaps (a gun left off, a reviewed pair on one point, a weapon the roster cannot draw) SHALL be named one by one in `scripts/miniatures/mounts/missingStockGuns.json`. The check SHALL fail on a gap that is not in that list and on a listed gap that is gone, for the bodies of the run. A wrong size SHALL fail and can never be listed, and neither can a crowding limit which no stock variant meets. Of a launcher in a printed bay the check measures the tubes, not the box. It does not replay hand fits or the artist's cut-out guns. The build of a pack with bare bodies SHALL refuse a body with a `missing`, `withheld`, `collision`, `blocked` or `twist` entry.
 
 #### Scenario: A stock gun loses its point
 

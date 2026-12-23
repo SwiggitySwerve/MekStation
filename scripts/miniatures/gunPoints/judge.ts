@@ -48,7 +48,8 @@ export interface IPlacedOn {
 /** Where the guns of a loadout stand in the studio build. */
 export interface IArrangement {
   readonly placed: readonly IPlacedOn[];
-  /** Guns without a point of their own: left off, or second on a seat. */
+  /** Guns without a point of their own: left off, second on a seat, or drawn
+   * on a crowded seat which they should leave. */
   readonly open: readonly IGun[];
 }
 
@@ -114,7 +115,7 @@ export function createJudge(mech: IMech): IJudge {
   ) as Record<MountLevel, ReturnType<typeof createGalleryVerifier>>;
 
   function arrange(tables: Tables, group: ILoadoutGroup): IArrangement {
-    const { placements } = assembleCustomMount({
+    const { placements, crowdedOut = [] } = assembleCustomMount({
       assetId: printId,
       level: MountLevel.Studio,
       bodySurfaces: [],
@@ -128,7 +129,9 @@ export function createJudge(mech: IMech): IJudge {
     const on = new Map(placements.map((p) => [p.instanceId, p.hardpointId]));
     for (const gun of group.guns) {
       const seatId = on.get(gun.mount.instanceId);
-      if (seatId === undefined) open.push(gun);
+      // A gun which should leave its seat does not stand in a new one's way.
+      if (seatId === undefined || crowdedOut.includes(gun.mount.instanceId))
+        open.push(gun);
       else {
         if (taken.has(seatId)) open.push(gun);
         taken.add(seatId);

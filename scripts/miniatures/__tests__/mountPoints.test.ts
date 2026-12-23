@@ -324,6 +324,49 @@ describe('a seat which keeps its place', () => {
   });
 });
 
+describe('a measured limit and a measured muzzle in a points file', () => {
+  const limit = [{ with: 'other', width: 2, height: 1 }];
+  const kept = point([4, 2, 30], { crowded: limit, muzzle: 6.5 });
+  const board: ISeatHardpoint = {
+    ...seat,
+    anchor: { ...seat.anchor, rest: { ...rest, origin: [4, 1.9, 30.1] } },
+  };
+
+  it.each([MountLevel.Studio, MountLevel.Board, undefined])(
+    'reach a seat which keeps its place at %s level',
+    (level) => {
+      const from = level === MountLevel.Board ? board : seat;
+      const [got] = mergePoints(
+        { ...table, hardpoints: [from] },
+        file(kept),
+        level,
+      ).hardpoints;
+      expect(got).toEqual({ ...from, crowded: limit, muzzle: 6.5 });
+    },
+  );
+
+  it('are only those of the file on a moved seat', () => {
+    const old = { ...seat, crowded: [{ width: 9, height: 9 }] };
+    const before = { ...table, hardpoints: [old] };
+    const moved = point([8, 2, 30], { moved: why, crowded: limit });
+    const [got] = mergePoints(before, file(moved)).hardpoints;
+    expect(got.crowded).toEqual(limit);
+    const [bare] = mergePoints(
+      before,
+      file(point([8, 2, 30], { moved: why })),
+    ).hardpoints;
+    expect(bare.crowded).toBeUndefined();
+    const plain = mergePoints(table, file(moved)).hardpoints[0];
+    expect(plain.moved?.was.crowded).toBeUndefined();
+  });
+
+  it('are refused on an extra point', () => {
+    expect(() =>
+      mergePoints(table, file({ ...extra, crowded: limit })),
+    ).toThrow(/probe seat arm-extra-1: an extra point must not carry crowded/);
+  });
+});
+
 describe('a moved seat', () => {
   const gallery = { ...seat, customOnly: true, saddle: undefined };
 

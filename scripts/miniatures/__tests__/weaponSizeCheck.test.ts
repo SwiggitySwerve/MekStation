@@ -431,6 +431,34 @@ describe('the exact list of missing stock guns', () => {
     ]);
   });
 
+  it('names a crowding limit which no stock variant of the body meets', () => {
+    const limited = (width: number) => [
+      seat,
+      {
+        ...seat,
+        id: 'arm-2',
+        anchor: {
+          ...seat.anchor,
+          seatId: 'arm-2',
+          rest: { ...rest, origin: [9, 2, 30] as const },
+        },
+        crowded: [{ with: 'arm', width, height: 0.01 }],
+      },
+    ];
+    const two = [gun('a'), gun('b')];
+    expect(weaponSizeReport([row(two, limited(100))], []).wrong).toEqual([
+      'probe: limit of arm-2 with arm is met by no stock variant',
+    ]);
+    expect(weaponSizeReport([row(two, limited(0.01))], []).wrong).toEqual([]);
+    // One variant which meets it is enough.
+    expect(
+      weaponSizeReport(
+        [row([gun('a')], limited(0.01)), row(two, limited(0.01))],
+        [],
+      ).wrong,
+    ).toEqual([]);
+  });
+
   it('never accepts a wrong size', () => {
     shrinkWeapons();
     expect(

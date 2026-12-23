@@ -1,9 +1,9 @@
 /**
  * Choose one set of connection points for a print which serves all its stock
- * variants: first move a seat where two full size guns touch or a muzzle is
- * blocked, then add extra points, one at a time, where guns have no point. A
- * step is kept only when the gallery's check finds something solved and
- * nothing new.
+ * variants: first see to guns which touch or are blocked (relief.ts), then add
+ * extra points, one at a time, where guns have no point or should leave a
+ * crowded seat. A step is kept only when the gallery's check finds something
+ * solved and nothing new.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
@@ -25,7 +25,7 @@ import type { IMech } from './mech';
 import { Refusal } from './face';
 import { gunShape, type IGunShape } from './gunShape';
 import { noWorse, type IGun, type ILoadoutGroup, type Tables } from './judge';
-import { separateTouching } from './moves';
+import { relieveTouching } from './relief';
 import { mirrored, type ISpotCandidate } from './spots';
 import { createState, seatPoint } from './state';
 
@@ -308,7 +308,7 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
     }
   }
 
-  separateTouching(state);
+  const settleRelief = relieveTouching(state, mech);
   const wanted = new Map<string, [MechLocation, HardpointFacing]>();
   for (const group of groups)
     for (const gun of state.outcome(group).open) {
@@ -323,5 +323,6 @@ export function searchPoints(mech: IMech, seconds: number): ISearchResult {
   ))
     fill(location, facing);
   renumber();
+  settleRelief();
   return { points, tables: state.tables(), notes, stuck };
 }
