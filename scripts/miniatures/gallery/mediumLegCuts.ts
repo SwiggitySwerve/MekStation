@@ -1,7 +1,8 @@
 /**
- * A flat cut across either half of these prints leaves most of the thigh
- * plate in place. The center of the Dervish pelvis also hangs below it.
+ * A flat cut across either half of the Dervish print leaves most of the
+ * thigh plate in place, and the center of its pelvis hangs below the cut.
  * Keep the small hip crowns that meet the upper group at the waist.
+ * The Clint fits its own thigh cuts from the same measured hip box.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -9,11 +10,15 @@ import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardp
 
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { bipedLegs, solePelvis } from './bipedLegCuts';
-import { nestedLeg } from './cutsLegSeams';
+import {
+  bipedLegs,
+  hipCrowns,
+  type IBipedLegs,
+  solePelvis,
+} from './bipedLegCuts';
 import { matchesWaistRims } from './moveShells';
 import { stripMesh, type IStripMesh } from './stripMesh';
-import { createSectionGeometryCheck } from './verifySections';
+import { replaceThighRoots } from './thighRoots';
 
 // The broad face under the pelvis can have no vertices near its center.
 // Intersect its actual edges, including those on the simplified mesh.
@@ -32,12 +37,14 @@ function sectionAtX({ positions: p, indices }: IStripMesh, x: number) {
   return { bottom, top };
 }
 
-function jointGap(
+/** Half the width of the hip box, and its underside at the center, for
+ * legs whose root boxes both reach the floor. */
+export function jointGap(
   mesh: IStripMesh,
-  center: number,
-  knee: number,
-  waist: number,
-) {
+  { floor, waist, center, legs }: IBipedLegs,
+): { readonly bottom: number; readonly halfWidth: number } | undefined {
+  if (legs.some((l) => l.bounds.lo[2] !== floor)) return;
+  const knee = Math.max(...legs.map((l) => l.knee.plane.point[2]));
   const { bottom } = sectionAtX(mesh, center);
   if (!(knee < bottom && bottom < waist)) return;
   // Keep the inside edge of the nearest foot or shin outside the whole
@@ -61,67 +68,37 @@ export function mediumLegCuts(
   surfaces: readonly IMiniatureSurface[],
   cuts: readonly ISectionCut[],
 ): readonly ISectionCut[] {
-  const clint = modelId === 'clint-clnt-2-3t';
-  if (!clint && modelId !== 'dervish-dv-6m') return cuts;
+  if (modelId !== 'dervish-dv-6m') return cuts;
   const found = bipedLegs(surfaces, cuts);
   if (!found) return cuts;
-  const { floor, waist, center, legs } = found;
-  if (legs.some((l) => l.bounds.lo[2] !== floor)) return cuts;
+  const { waist, center, legs } = found;
   const mesh = stripMesh(surfaces, G.Lower);
-  const gap = jointGap(
-    mesh,
-    center,
-    Math.max(...legs.map((l) => l.knee.plane.point[2])),
-    waist,
-  );
+  const gap = jointGap(mesh, found);
   if (!gap) return cuts;
-  const changes = new Map<ISectionCut, ISectionCut>();
-  const check = createSectionGeometryCheck(surfaces);
-  for (const [
-    side,
-    {
-      root,
-      bounds: { lo, hi },
-      knee,
-      ankle,
-    },
-  ] of legs.entries()) {
-    const x = center + (side ? gap.halfWidth : -gap.halfWidth);
-    const { bottom, top } = sectionAtX(mesh, x);
+  const fits = [];
+  for (const [side, { root }] of legs.entries()) {
+    const wall = center + (side ? gap.halfWidth : -gap.halfWidth);
+    const { bottom, top } = sectionAtX(mesh, wall);
     if (!(gap.bottom < bottom && bottom < top && top < waist)) return cuts;
-    // The Clint has a rear strut joined below the axle. A 3:4 incline
-    // clears the strut but keeps the forward edge of the crown anchored.
-    // The Dervish uses the flat shoulder of its circular hip connector.
-    const height = bottom + (top - bottom) * (clint ? 0.95 : 0.77);
+    // The flat shoulder of the circular hip connector.
+    const height = bottom + (top - bottom) * 0.77;
     if (height <= root.plane.point[2]) return cuts;
-    const next: ISectionCut = {
-      ...root,
-      plane: {
-        point: [0, 0, height],
-        normal: clint ? [0, -0.6, -0.8] : [0, 0, -1],
-      },
-      bounds: side
-        ? { lo: [x, lo[1], lo[2]], hi }
-        : { lo, hi: [x, hi[1], hi[2]] },
+    const plane: ISectionCut['plane'] = {
+      point: [0, 0, height],
+      normal: [0, 0, -1],
     };
-    if (check(next).length || !nestedLeg(surfaces, next, [knee, ankle]))
-      return cuts;
-    changes.set(root, next);
+    fits.push({ wall, plane });
   }
+  const changes = replaceThighRoots(surfaces, found, fits);
+  if (!changes) return cuts;
   // The two cuts must leave one continuous bridge. A closed seam alone
   // can hide a loose rear bracket or part of a shoe beside the pelvis.
   const selected = [...changes.values()];
   const bridge = solePelvis(surfaces, selected);
   if (!bridge) return cuts;
   const upper = stripMesh(surfaces, G.Upper);
-  for (const side of [-1, 1]) {
-    const crowns = upper.shells.filter(
-      (s) =>
-        s.lo[2] === waist &&
-        (side < 0
-          ? s.hi[0] < center - gap.halfWidth
-          : s.lo[0] > center + gap.halfWidth),
-    );
+  for (const [side, { wall }] of fits.entries()) {
+    const crowns = hipCrowns(upper, side === 1, wall, waist);
     if (
       crowns.length !== 1 ||
       !matchesWaistRims(upper, new Set([crowns[0].id]), bridge, waist)

@@ -666,6 +666,102 @@ describe('hardpoints', () => {
     }
   });
 
+  // The CLNT-6S has no centre-torso weapon: a fitted barrel seat keeps its
+  // envelope for an occupant and closes its trimmed housing when empty.
+  describe('fitted barrel seats with a plain empty cover', () => {
+    const table = {
+      ...validPreparedTable(),
+      source: ChassisSource.GALLERY_CANDIDATE,
+    };
+    const fit = { width: 1.77, height: 1.77, front: 1.61, estimated: true };
+    const cover = {
+      width: 1.89,
+      height: 1.89,
+      depth: 0.45,
+      material: MechPartMaterial.Armor,
+    };
+    const seat = {
+      id: 'ct-front',
+      section: SectionId.CENTER_TORSO,
+      location: MechLocation.CENTER_TORSO,
+      facing: HardpointFacing.FRONT,
+      group: MechPartGroup.Upper,
+      role: SeatRole.PRIMARY,
+      customOnly: true,
+      collarFront: 1,
+      anchor: {
+        kind: HardpointAnchorKind.SEAT,
+        seatId: 'ct-front',
+        rest: { ...IDENTITY_FRAME, scale: 1.0368 },
+      },
+      barrelFit: fit,
+    };
+    const errors = (hp: object, source = ChassisSource.GALLERY_CANDIDATE) =>
+      hardpointTableErrors({ ...table, source, hardpoints: [hp] });
+    const dedicated = expect.arrayContaining([
+      expect.stringMatching(/ct-front: barrelFit .*dedicated seat/),
+    ]);
+
+    it('accepts barrelFit with a plain emptyCover', () => {
+      expect(errors(seat)).toEqual([]);
+      expect(errors({ ...seat, emptyCover: cover })).toEqual([]);
+      const unpainted = { width: 1.89, height: 1.89, depth: 0.45 };
+      expect(errors({ ...seat, emptyCover: unpainted })).toEqual([]);
+    });
+
+    it.each([
+      ['podFace', { podFace: { width: 1.89, height: 1.89, front: 0.3 } }],
+      [
+        'saddle',
+        { saddle: { center: [0.5, 0, 0] as const, size: [1, 1, 1] as const } },
+      ],
+      ['retainDoor', { emptyCover: { ...cover, retainDoor: true as const } }],
+      // A cover takes a measured bore out of the ranking by bore size.
+      ['a measured fit', { barrelFit: { ...fit, estimated: undefined } }],
+    ])('still rejects barrelFit with an emptyCover and %s', (_name, change) => {
+      expect(errors({ ...seat, emptyCover: cover, ...change })).toEqual(
+        dedicated,
+      );
+    });
+
+    it.each([
+      { width: 0 },
+      { height: NaN },
+      { front: -1 },
+      { width: 1e39 },
+      { estimated: false },
+      { housingScale: 0.5 },
+      { sleeveWells: 2 },
+    ])(
+      'keeps rejecting an invalid barrelFit %p with or without a cover',
+      (change) => {
+        const bad = { ...seat, barrelFit: { ...fit, ...change } };
+        expect(errors(bad)).toEqual(dedicated);
+        expect(errors({ ...bad, emptyCover: cover })).toEqual(dedicated);
+      },
+    );
+
+    it('keeps rejecting invalid covers and non-candidate barrel seats', () => {
+      for (const emptyCover of [
+        { ...cover, width: 0 },
+        { ...cover, depth: -1 },
+        { ...cover, material: 'paint' },
+        'cover',
+      ])
+        expect(errors({ ...seat, emptyCover })).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/ct-front: (invalid )?emptyCover/),
+          ]),
+        );
+      for (const hp of [seat, { ...seat, emptyCover: cover }])
+        expect(errors(hp, ChassisSource.PREPARED_BODY)).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/barrelFit requires a gallery candidate/),
+          ]),
+        );
+    });
+  });
+
   describe('measured launcher profiles', () => {
     const table = validPreparedTable();
     function candidate(x = 0, z = 0, width = 8, height = 4) {
