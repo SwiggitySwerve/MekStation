@@ -40,6 +40,7 @@ export interface IUnitSaleOffer {
   readonly newPrice: number;
   readonly quality: string;
   readonly damaged: boolean;
+  readonly quirks: readonly string[];
   readonly unpriced: readonly string[];
 }
 
@@ -156,6 +157,11 @@ export function UnitMarketPanel({
                           {cbills(quote.newPrice)} new | Quality:{' '}
                           {quality(quote.quality)}
                         </p>
+                        {quote.quirks.length > 0 ? (
+                          <p className={line}>
+                            Quirks: {quote.quirks.join(', ')}.
+                          </p>
+                        ) : null}
                         {quote.damaged ? (
                           <p className="mt-1 text-xs text-amber-400">
                             Damaged. Repair it first to get the full used price.

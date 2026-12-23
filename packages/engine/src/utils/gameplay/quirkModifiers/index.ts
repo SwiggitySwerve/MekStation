@@ -10,6 +10,12 @@ export {
   getQuirksByCategory,
 } from './catalog';
 export { QUIRKS_OFF, withBattleQuirks } from './battleQuirks';
+export {
+  maintenanceCycleMultiplier,
+  maintenanceQuirkModifiers,
+  maintenanceQuirksOf,
+  saleQuirkModifiers,
+} from './campaignQuirks';
 export { combatComputerCooling, lifeSupportHeat } from './heatQuirks';
 export type { QuirkCategory, QuirkPipeline, IQuirkCatalogEntry } from './types';
 export {

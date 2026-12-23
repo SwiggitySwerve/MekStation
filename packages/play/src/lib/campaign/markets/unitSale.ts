@@ -19,6 +19,7 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
+import { saleQuirkModifiers } from '@/utils/gameplay/quirkModifiers';
 
 import { isOpenRefitOrder } from '../refit/refitPipeline';
 import { localMarketRefusal } from './offerLifecycle';
@@ -41,6 +42,8 @@ export interface IUnitSaleValue {
   readonly price: number;
   readonly quality: PartQuality;
   readonly damaged: boolean;
+  /** The quirk multipliers in the price, as the player reads them. */
+  readonly quirks: readonly string[];
 }
 
 /** True when structure or a component of the unit still needs repair. */
@@ -65,22 +68,28 @@ export function isUnitDamagedForSale(
 export function unitSaleValue(
   campaign: ICampaign,
   unitId: string,
-  design: IDesignTechnology,
+  design: IDesignTechnology & { readonly quirks?: readonly string[] },
   newPrice: number,
 ): IUnitSaleValue {
   const { options } = campaign;
   const { quality } =
     campaign.unitMaintenance?.[unitId] ?? NEW_UNIT_MAINTENANCE;
   const damaged = isUnitDamagedForSale(campaign, unitId);
+  const quirks = saleQuirkModifiers(
+    design.quirks ?? [],
+    campaign.currentDate.getUTCFullYear(),
+  );
   return {
     quality,
     damaged,
+    quirks: quirks.map(({ label }) => label),
     price: Math.round(
       newPrice *
         equipmentPriceMultiplier(options, '', design) *
         (options.usedEquipmentMultiplier ?? 0.5) *
         QUALITY_PRICE[quality] *
-        (damaged ? (options.damagedEquipmentMultiplier ?? 0.33) : 1),
+        (damaged ? (options.damagedEquipmentMultiplier ?? 0.33) : 1) *
+        quirks.reduce((product, { multiplier }) => product * multiplier, 1),
     ),
   };
 }
