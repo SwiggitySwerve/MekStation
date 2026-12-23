@@ -22,6 +22,7 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
   getFrontCombatLocation,
   isRearCombatLocation,
@@ -238,12 +239,21 @@ function finiteLocations(
   return finite;
 }
 
-/** Engine, gyro and cockpit systems are one part each, wherever they are hit. */
+/**
+ * Systems a unit has one of, wherever they are hit. A vehicle's crew
+ * positions count as well.
+ */
 const WHOLE_UNIT_PARTS: ReadonlySet<string> = new Set([
+  'avionics',
   'cockpit',
+  'commander',
+  'controlSurfaces',
+  'copilot',
+  'driver',
   'engine',
   'gyro',
   'life_support',
+  MOTIVE_SYSTEM,
   'sensor',
 ]);
 
