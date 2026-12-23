@@ -4,16 +4,24 @@
  * committed prepared tables and, with `--candidates`, the records of a
  * gallery run; it needs no model files.
  *
- *   node --import tsx scripts/miniatures/weaponSizeCheck.ts [--candidates <dir>]
+ *   node --import tsx scripts/miniatures/weaponSizeCheck.ts
+ *     [--candidates <dir>] [--list <file>] [--write-missing]
  *
- * A launcher in a printed bay keeps the bay, so its box is not measured.
+ * The guns which have no point yet, and the points which hold a reviewed
+ * pair, are named one by one in `mounts/missingStockGuns.json`. The check
+ * fails on a gap which is not in that list and on a listed one which is gone.
+ * `--write-missing` writes the list anew for the bodies of the run. A wrong
+ * size can never be listed.
+ *
+ * A launcher in a printed bay keeps the bay, so only its tubes are measured.
  * Hand fits and the artist's cut-out guns are not replayed here.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type {
   IChassisHardpointTable,
@@ -29,16 +37,52 @@ import {
   MountLevel,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import {
+  isLauncherStyle,
+  launcherOpenings,
+} from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { CELL_END_RADIUS } from '@/components/gameplay/miniatureAssets/weapons/rackCells';
 import {
   artistReach,
   gunExtents,
+  gunFactors,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
+import { weaponLayout } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
+import {
+  MechPartMaterial as M,
+  type MechPartGroup,
+} from '@/components/gameplay/tabletop/mechKitParts';
+
+import type { IGalleryRoster } from './gallery/rosters';
+
+import { stripMesh } from './gallery/stripMesh';
+import { movedSeats } from './mounts/points';
 
 /** How far a drawn size may be from the table's. */
 const TOLERANCE = 0.01;
+
+export const MISSING_LIST = join(__dirname, 'mounts/missingStockGuns.json');
+
+export enum StockGapKind {
+  /** No connection point holds the gun. */
+  Missing = 'missing',
+  /** A reviewed pair on one point. */
+  Shared = 'shared',
+  /** The roster cannot draw the weapon: no style, or no facing. */
+  Withheld = 'withheld',
+}
+
+/** One entry of the list of stock guns without a point of their own. */
+export interface IStockGap {
+  readonly body: string;
+  readonly variant: string;
+  readonly gun: string;
+  readonly location: string;
+  readonly kind: StockGapKind;
+}
 
 export interface ISizedVariant {
   readonly variant: string;
@@ -47,40 +91,128 @@ export interface ISizedVariant {
   readonly boardTable?: IChassisHardpointTable;
   readonly loadout: readonly IMiniatureMount[];
   readonly tonnage: number;
+  /** Stock weapons the roster cannot put into the loadout or draw. */
+  readonly withheld?: readonly IMiniatureMount[];
 }
 
-/** What is wrong with one gun as drawn, in its seat's axes. */
-function wrongSize(
+export interface IStockRow extends ISizedVariant {
+  readonly stockId: string;
+}
+
+interface IFault {
+  readonly gap: Pick<IStockGap, 'gun' | 'location' | 'kind'>;
+  readonly text: string;
+}
+
+export function withheldMounts(
+  { unresolved, warnings }: Pick<IGalleryRoster, 'unresolved' | 'warnings'>,
+  mounts: readonly IMiniatureMount[],
+): IMiniatureMount[] {
+  const ids = new Set(unresolved);
+  for (const warning of warnings)
+    if (warning.startsWith('missing-style:'))
+      ids.add(warning.slice(warning.indexOf(':') + 1));
+  return mounts.filter((m) => ids.has(m.instanceId));
+}
+
+/** The diameters of a drawn launcher's tubes, from their dark round ends. */
+function tubeEnds(
+  surfaces: readonly IMiniatureSurface[],
+  group: MechPartGroup,
+): number[] {
+  const mesh = stripMesh(
+    surfaces.filter((s) => s.material === M.Frame),
+    group,
+  );
+  return mesh.shells.flatMap(({ triangles, lo, hi }) => {
+    const [x, z] = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
+    const [width, height] = [hi[0] - lo[0], hi[2] - lo[2]];
+    const round =
+      Math.abs(width / height - 1) <= TOLERANCE &&
+      triangles.every((t) =>
+        [0, 1, 2].every((corner) => {
+          const at = mesh.indices[t * 3 + corner] * 3;
+          return (
+            Math.hypot(mesh.positions[at] - x, mesh.positions[at + 2] - z) <=
+            (height / 2) * (1 + TOLERANCE)
+          );
+        }),
+      );
+    return round ? [height / CELL_END_RADIUS] : [];
+  });
+}
+
+/** The seat without the two fittings which only bend the inside of a tube,
+ * so that its end stays a disc to measure. */
+function straight(seat: ISeatHardpoint): ISeatHardpoint {
+  const { podFace } = seat;
+  if (!podFace?.profile) return seat;
+  const { boreSlope: _, centerSeam: __, ...profile } = podFace.profile;
+  return { ...seat, podFace: { ...podFace, profile } };
+}
+
+/** What is wrong with the guns on one seat as drawn, in their own axes. */
+function wrongSizes(
   seat: ISeatHardpoint,
-  style: ModuleStyle,
+  styles: readonly ModuleStyle[],
   level: MountLevel,
   sizing: IGunSizing,
-  hardware: ReturnType<typeof seatHardware>,
-): string[] {
-  // A printed bay is body armour; only its tubes are sized.
-  if (isLauncherStyle(style) && seat.podFace) return [];
-  const frame = hardware.slotFrames?.[0] ?? seat.anchor.rest;
-  const local = transformByFrame(
-    hardware.weapons[0],
-    invertFrame({ ...frame, scale: 1 }),
-  );
-  const { lo, hi } = groupBounds(local, seat.group);
-  const table = gunExtents(style, level, sizing);
-  const reach = artistReach(seat, style);
-  const sizes: [string, number, number][] = [
-    ['width', hi[0] - lo[0], table.width],
-    ['height', hi[2] - lo[2], table.height],
-    reach === undefined
-      ? ['length', hi[1] - lo[1], table.length]
-      : // The muzzle, measured from the seat the frame may have left.
-        ['muzzle', hi[1] + along(seat, frame.origin), reach],
-  ];
-  return sizes
-    .filter(([, drawn, wanted]) => Math.abs(drawn / wanted - 1) > TOLERANCE)
-    .map(
-      ([axis, drawn, wanted]) =>
-        `${axis} ${drawn.toFixed(2)} instead of ${wanted.toFixed(2)}`,
-    );
+): { style: ModuleStyle; text: string }[] {
+  const single = styles.length === 1;
+  const layout = weaponLayout(seat.weaponLayouts, styles);
+  // As the hardware does: a gun alone on a measured wrist or a sloped seat
+  // takes only the layout's pose, not its slot.
+  const bracket =
+    layout &&
+    !(
+      single &&
+      (seat.barrelFit ||
+        (seat.launcherGrade !== undefined && isLauncherStyle(styles[0])))
+    )
+      ? layout
+      : undefined;
+  const hardware = seatHardware(straight(seat), styles, level, sizing);
+  return hardware.weapons.flatMap((weapon, i) => {
+    const style = styles[i];
+    const frame = hardware.slotFrames?.[i] ?? seat.anchor.rest;
+    const local = transformByFrame(weapon, invertFrame({ ...frame, scale: 1 }));
+    // A printed bay is body armour; only its tubes are sized.
+    const bay =
+      isLauncherStyle(style) &&
+      (bracket ? !!bracket.slots[i].plate : !!seat.podFace);
+    if (bay) {
+      const { mouth } = gunFactors(style, sizing);
+      if (mouth === undefined) return [];
+      const ends = tubeEnds(local, seat.group);
+      const right = ends.filter((d) => Math.abs(d / mouth - 1) <= TOLERANCE);
+      const openings = launcherOpenings(style);
+      if (right.length >= openings) return [];
+      const largest = Math.max(0, ...ends).toFixed(2);
+      return [
+        {
+          style,
+          text: `tube openings of ${mouth.toFixed(2)}: ${right.length} instead of ${openings}, the largest drawn is ${largest}`,
+        },
+      ];
+    }
+    const { lo, hi } = groupBounds(local, seat.group);
+    const table = gunExtents(style, level, sizing);
+    const reach = single ? artistReach(seat, style) : undefined;
+    const sizes: [string, number, number][] = [
+      ['width', hi[0] - lo[0], table.width],
+      ['height', hi[2] - lo[2], table.height],
+      reach === undefined
+        ? ['length', hi[1] - lo[1], table.length]
+        : // The muzzle, measured from the seat the frame may have left.
+          ['muzzle', hi[1] + along(seat, frame.origin), reach],
+    ];
+    return sizes
+      .filter(([, drawn, wanted]) => Math.abs(drawn / wanted - 1) > TOLERANCE)
+      .map(([axis, drawn, wanted]) => ({
+        style,
+        text: `${axis} ${drawn.toFixed(2)} instead of ${wanted.toFixed(2)}`,
+      }));
+  });
 }
 
 /** Distance of a point in front of the seat origin. */
@@ -89,23 +221,46 @@ function along(seat: ISeatHardpoint, point: readonly number[]): number {
   return point.reduce((sum, v, i) => sum + (v - origin[i]) * forward[i], 0);
 }
 
-/** Every failure of one stock variant, at both detail levels. */
-export function weaponSizeFailures({
+/** One stock variant at both detail levels: the guns without a point of
+ * their own, each once, and the guns drawn at a wrong size. */
+function inspect({
   variant,
   table: studio,
   boardTable,
   loadout,
   tonnage,
-}: ISizedVariant): string[] {
-  const failures = new Set<string>();
+  withheld = [],
+}: ISizedVariant): { faults: IFault[]; wrong: string[] } {
+  const faults = new Map<string, IFault>();
+  const wrong = new Set<string>();
   const named = new Map(loadout.map((m) => [m.instanceId, m]));
-  const describe = (id: string) =>
-    `${named.get(id)?.name ?? id} (${named.get(id)?.location})`;
+  const name = (id: string) => named.get(id)?.name ?? id;
+  const place = (mount: IMiniatureMount) => mount.location ?? 'no location';
+  const fault = (
+    key: string,
+    kind: StockGapKind,
+    gun: string,
+    location: string,
+    text: string,
+  ) =>
+    faults.set(kind + key, {
+      gap: { gun, location, kind },
+      text: `${variant}: ${text}`,
+    });
+  for (const mount of withheld)
+    fault(
+      mount.instanceId,
+      StockGapKind.Withheld,
+      mount.name,
+      place(mount),
+      `the roster cannot draw ${mount.name} (${place(mount)})`,
+    );
+  const guns = loadout.filter((m) => weaponModuleStyle(m));
   const sizing = { tonnage, chassisId: studio.chassisId };
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
     const drawn = new Map<string, [ISeatHardpoint, ModuleStyle[]]>();
-    const result = assembleCustomMount(
+    const { placements } = assembleCustomMount(
       {
         assetId: table.chassisId,
         level,
@@ -119,37 +274,156 @@ export function weaponSizeFailures({
         return seatHardware(seat, styles, at, size);
       },
     );
-    for (const id of result.leftOff)
-      failures.add(`${variant}: left off ${describe(id)}`);
-    for (const [seatId, [seat, styles]] of drawn) {
-      const guns = result.placements.filter((p) => p.hardpointId === seatId);
-      if (styles.length > 1)
-        failures.add(
-          `${variant}: two guns on one point ${seatId}: ${guns.map((p) => describe(p.instanceId)).join(', ')}`,
+    // Compare with the loadout itself, not with what the assembler admits.
+    const placed = new Set(placements.map((p) => p.instanceId));
+    for (const mount of guns)
+      if (!placed.has(mount.instanceId))
+        fault(
+          mount.instanceId,
+          StockGapKind.Missing,
+          mount.name,
+          place(mount),
+          `left off ${mount.name} (${place(mount)})`,
         );
-      if (styles.length !== 1) continue;
-      const hardware = seatHardware(seat, styles, level, sizing);
-      for (const wrong of wrongSize(seat, styles[0], level, sizing, hardware))
-        failures.add(
-          `${variant}: size of ${styles[0]} on ${seatId} at ${level}: ${wrong}`,
+    for (const [seatId, [seat, styles]] of drawn) {
+      if (styles.length > 1) {
+        const ids = placements
+          .filter((p) => p.hardpointId === seatId)
+          .map((p) => p.instanceId);
+        const each = ids.map(
+          (id) => `${name(id)} (${named.get(id)?.location})`,
+        );
+        fault(
+          ids.join(),
+          StockGapKind.Shared,
+          ids.map(name).sort().join(' + '),
+          seat.location,
+          `two guns on one point ${seatId}: ${each.join(', ')}`,
+        );
+      }
+      if (!styles.length) continue;
+      for (const { style, text } of wrongSizes(seat, styles, level, sizing))
+        wrong.add(
+          `${variant}: size of ${style} on ${seatId} at ${level}: ${text}`,
         );
     }
   }
-  return [...failures];
+  return { faults: Array.from(faults.values()), wrong: Array.from(wrong) };
 }
 
-async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { candidates: { type: 'string' } } });
+/** Every failure of one stock variant, at both detail levels, with no list. */
+export function weaponSizeFailures(row: ISizedVariant): string[] {
+  const { faults, wrong } = inspect(row);
+  return Array.from(new Set([...faults.map((f) => f.text), ...wrong]));
+}
+
+const gapKey = ({ body, variant, location, gun, kind }: IStockGap) =>
+  JSON.stringify([body, variant, location, gun, kind]);
+
+/** The list as it is committed, in one order whatever order it was found. */
+export function formatMissingList(gaps: readonly IStockGap[]): string {
+  const sorted = gaps
+    .map(({ body, variant, gun, location, kind }) => ({
+      body,
+      variant,
+      gun,
+      location,
+      kind,
+    }))
+    .sort((a, b) => (gapKey(a) < gapKey(b) ? -1 : 1));
+  return JSON.stringify(sorted, null, 2) + '\n';
+}
+
+export interface IWeaponSizeReport {
+  readonly failures: string[];
+  /** Wrong sizes, which no list excuses. They are among the failures. */
+  readonly wrong: string[];
+  /** Every gap of the run, once per gun. */
+  readonly found: IStockGap[];
+}
+
+/** The gaps of a run against the list of the known ones, for its bodies. */
+export function weaponSizeReport(
+  rows: readonly IStockRow[],
+  listed: readonly IStockGap[],
+): IWeaponSizeReport {
+  const wrong = new Set<string>();
+  const found = new Map<
+    string,
+    { gap: IStockGap; count: number; text: string }
+  >();
+  for (const row of rows) {
+    const result = inspect(row);
+    for (const line of result.wrong) wrong.add(line);
+    const own = new Map<string, number>();
+    for (const fault of result.faults) {
+      const gap = {
+        body: row.table.chassisId,
+        variant: row.stockId,
+        ...fault.gap,
+      };
+      const key = gapKey(gap);
+      const count = (own.get(key) ?? 0) + 1;
+      own.set(key, count);
+      // A variant given twice, released and as a candidate, counts once.
+      if (count > (found.get(key)?.count ?? 0))
+        found.set(key, { gap, count, text: fault.text });
+    }
+  }
+  const bodies = new Set(rows.map((row) => row.table.chassisId));
+  const wanted = new Map<string, { gap: IStockGap; count: number }>();
+  for (const gap of listed) {
+    if (!bodies.has(gap.body)) continue;
+    const key = gapKey(gap);
+    wanted.set(key, { gap, count: (wanted.get(key)?.count ?? 0) + 1 });
+  }
+  const unlisted = Array.from(found)
+    .filter(([key, { count }]) => count > (wanted.get(key)?.count ?? 0))
+    .map(([, { text }]) => text);
+  const gone = Array.from(wanted)
+    .filter(([key, { count }]) => count > (found.get(key)?.count ?? 0))
+    .map(
+      ([, { gap }]) =>
+        `${gap.body} ${gap.variant}: listed as ${gap.kind} but is not: ${gap.gun} (${gap.location})`,
+    );
+  return {
+    failures: [...wrong, ...unlisted, ...gone],
+    wrong: Array.from(wrong),
+    found: Array.from(found.values()).flatMap(({ gap, count }) =>
+      Array<IStockGap>(count).fill(gap),
+    ),
+  };
+}
+
+/** Each seat which a table of the run holds somewhere else, once. */
+export function movedLines(
+  rows: readonly Pick<ISizedVariant, 'table' | 'boardTable'>[],
+): string[] {
+  const tables = rows.flatMap((r) => [r.table, r.boardTable ?? r.table]);
+  return Array.from(new Set(tables.flatMap(movedSeats)));
+}
+
+export async function main(argv: readonly string[]): Promise<void> {
+  const { values } = parseArgs({
+    args: [...argv],
+    options: {
+      candidates: { type: 'string' },
+      list: { type: 'string', default: MISSING_LIST },
+      'write-missing': { type: 'boolean', default: false },
+    },
+  });
   const [
     { PREPARED_HARDPOINTS },
     { readBodyRecipes },
     { readGalleryRoster },
     { checkedGalleryUnit },
+    { stockMounts },
   ] = await Promise.all([
     import('@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry'),
     import('./mounts/bodies'),
     import('./gallery/rosters'),
     import('./mounts/hardpoints'),
+    import('./mounts/checks'),
   ]);
   const manifest = JSON.parse(
     readFileSync(
@@ -159,7 +433,7 @@ async function main(): Promise<void> {
   ) as {
     bodies: { referenceId: string; variantIds: string[] }[];
   };
-  const rows: (Omit<ISizedVariant, 'loadout'> & { stockId: string })[] = [];
+  const rows: Omit<IStockRow, 'loadout' | 'withheld'>[] = [];
   for (const recipe of readBodyRecipes()) {
     const table = PREPARED_HARDPOINTS.table(recipe.body.id);
     const body = manifest.bodies.find(
@@ -191,24 +465,47 @@ async function main(): Promise<void> {
         });
     }
   }
-  const failures: string[] = [];
-  for (const { stockId, ...row } of rows) {
-    const { loadout } = await readGalleryRoster(
-      stockId,
+  const stock: IStockRow[] = [];
+  for (const row of rows) {
+    const roster = await readGalleryRoster(
+      row.stockId,
       row.table.configuration,
     );
-    failures.push(...weaponSizeFailures({ ...row, loadout }));
+    stock.push({
+      ...row,
+      loadout: roster.loadout,
+      withheld: withheldMounts(roster, await stockMounts(row.stockId)),
+    });
   }
-  for (const failure of failures) process.stdout.write(failure + '\n');
+  const listed: IStockGap[] = existsSync(values.list)
+    ? JSON.parse(readFileSync(values.list, 'utf8'))
+    : [];
+  const report = weaponSizeReport(stock, listed);
+  let { failures } = report;
+  let gaps = report.found.length;
+  if (values['write-missing']) {
+    // Bodies outside this run keep their entries.
+    const bodies = new Set(stock.map((row) => row.table.chassisId));
+    const next = [
+      ...listed.filter((gap) => !bodies.has(gap.body)),
+      ...report.found,
+    ];
+    writeFileSync(values.list, formatMissingList(next));
+    failures = report.wrong;
+    gaps = next.length;
+    process.stdout.write(`wrote ${next.length} gaps to ${values.list}\n`);
+  }
+  for (const line of [...movedLines(stock), ...failures])
+    process.stdout.write(line + '\n');
   const variants = new Set(failures.map((f) => f.split(':')[0]));
   process.stdout.write(
-    `weapon size check: ${rows.length} stock variants, ${variants.size} failing, ${failures.length} failures\n`,
+    `weapon size check: ${stock.length} stock variants, ${variants.size} failing, ${failures.length} failures, ${gaps} listed or found gaps\n`,
   );
-  if (failures.length || !rows.length) process.exitCode = 1;
+  if (failures.length || !stock.length) process.exitCode = 1;
 }
 
 if (require.main === module)
-  main().catch((error) => {
+  main(process.argv.slice(2)).catch((error) => {
     process.stderr.write(String(error?.stack ?? error) + '\n');
     process.exitCode = 1;
   });

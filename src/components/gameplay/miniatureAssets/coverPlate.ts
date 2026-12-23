@@ -1,7 +1,8 @@
 /**
  * A gun clearly thinner than the printed one leaves the flat cut face of the
  * body around it. A plate in the shape of that face closes it. The face is
- * measured once from the body and stored with the seat.
+ * measured once from the body and stored with the seat. Where the face cannot
+ * be told apart from the armour around it, there is no plate.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from '../miniatureHierarchy/frames';
@@ -14,7 +15,7 @@ import type { IMiniatureSurface } from './format';
 import type { ModuleStyle } from './weapons';
 
 import { invertFrame } from '../miniatureHierarchy/frames';
-import { isPrimarySeat } from '../miniatureHierarchy/hardpoints';
+import { HEEL_INSET, isPrimarySeat } from '../miniatureHierarchy/hardpoints';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
 import { transformByFrame } from './weaponGeometry';
 import { isLauncherStyle } from './weapons/layout';
@@ -26,6 +27,20 @@ const LIFT = 0.22;
 const SINK = 0.05;
 /** A printed gun this many times as thick as the drawn one shows its face. */
 const CLEARLY_THINNER = 1.15;
+/** The cut face passes this close to where the barrel met the body. */
+const ON_CUT = 0.1;
+/** Corners this close to the plane of a face belong to it. */
+const FLAT = 0.08;
+/** A cut face spans this much of the printed barrel, across and up. More is
+ * armour nobody cut open, less is a scrap of it. */
+const SMALLEST = 0.75;
+const LARGEST = 1.5;
+/** Its middle lies this close to the barrel's axis, in barrel sizes. */
+const OFF_AXIS = 0.12;
+/** Its area against the barrel's cross section: less is a thin rim, more is a
+ * broad face only part of which was cut. */
+const THINNEST = 0.35;
+const BROADEST = 1.5;
 
 type Vec = readonly [number, number, number];
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -41,14 +56,59 @@ const unit = (a: Vec): Vec => {
 };
 
 interface IFacet {
-  readonly corners: readonly [Vec, Vec, Vec];
+  readonly corners: readonly Vec[];
+  /** The corners as text: triangles which share one are one face. */
+  readonly keys: readonly string[];
   readonly normal: Vec;
-  readonly offset: number;
   readonly area: number;
 }
 
-/** The largest flat patch of the body which faces out under a measured
- * printed barrel, in seat coordinates. */
+const rounded = (v: number) => Math.round(v * 1000) / 1000;
+
+function facets(surfaces: readonly IMiniatureSurface[]): IFacet[] {
+  const found: IFacet[] = [];
+  for (const { positions, indices } of surfaces) {
+    const at = (n: number): Vec => [
+      positions[n * 3],
+      positions[n * 3 + 1],
+      positions[n * 3 + 2],
+    ];
+    for (let i = 0; i < indices.length; i += 3) {
+      const corners = [0, 1, 2].map((k) => at(indices[i + k]));
+      const [a, b, c] = corners;
+      const n = cross(sub(b, a), sub(c, a));
+      const length = Math.hypot(...n);
+      if (!length) continue;
+      const keys = corners.map((corner) => corner.map(rounded).join());
+      found.push({ corners, keys, normal: unit(n), area: length / 2 });
+    }
+  }
+  return found;
+}
+
+/** The triangles of one flat face: in the plane of the seed and joined to it. */
+function faceOf(seed: IFacet, all: readonly IFacet[]): IFacet[] {
+  const offset = dot(seed.normal, seed.corners[0]);
+  const flat = all.filter(
+    ({ normal, corners }) =>
+      dot(normal, seed.normal) > 0.9 &&
+      corners.every((c) => Math.abs(dot(seed.normal, c) - offset) < FLAT),
+  );
+  const byCorner = new Map<string, IFacet[]>();
+  for (const facet of flat)
+    for (const key of facet.keys)
+      byCorner.set(key, [...(byCorner.get(key) ?? []), facet]);
+  const face = new Set([seed]);
+  // A set also yields what is added to it while it is walked.
+  face.forEach(({ keys }) =>
+    keys.forEach((key) => byCorner.get(key)?.forEach((f) => face.add(f))),
+  );
+  return Array.from(face);
+}
+
+/** The flat face a measured printed barrel was cut from, in seat
+ * coordinates: through the barrel's contact point, about its axis and about
+ * its size. */
 export function measureCoverPlate(
   seat: ISeatHardpoint,
   body: readonly IMiniatureSurface[],
@@ -58,72 +118,72 @@ export function measureCoverPlate(
   const { scale } = seat.anchor.rest;
   const width = fit.width * scale;
   const height = fit.height * scale;
-  const local = transformByFrame(
-    body.filter((surface) => surface.group === seat.group),
-    invertFrame({ ...seat.anchor.rest, scale: 1 }),
+  const contact = HEEL_INSET * scale;
+  const all = facets(
+    transformByFrame(
+      body.filter((surface) => surface.group === seat.group),
+      invertFrame({ ...seat.anchor.rest, scale: 1 }),
+    ),
   );
-  const facets: IFacet[] = [];
-  for (const { positions, indices } of local) {
-    const at = (n: number): Vec => [
-      positions[n * 3],
-      positions[n * 3 + 1],
-      positions[n * 3 + 2],
-    ];
-    for (let i = 0; i < indices.length; i += 3) {
-      const corners = [
-        at(indices[i]),
-        at(indices[i + 1]),
-        at(indices[i + 2]),
-      ] as const;
-      const [a, b, c] = corners;
-      const n = cross(sub(b, a), sub(c, a));
-      const length = Math.hypot(...n);
-      if (!length || n[1] / length < 0.8) continue;
-      const middle: Vec = [
-        (a[0] + b[0] + c[0]) / 3,
-        (a[1] + b[1] + c[1]) / 3,
-        (a[2] + b[2] + c[2]) / 3,
-      ];
-      if (
-        Math.abs(middle[0]) > width * 0.8 ||
-        Math.abs(middle[2]) > height * 0.8 ||
-        Math.abs(middle[1]) > 1.6
-      )
-        continue;
-      const normal = unit(n);
-      facets.push({
-        corners,
-        normal,
-        offset: dot(normal, middle),
-        area: length / 2,
-      });
-    }
+  const fits = (face: readonly IFacet[], axis: 0 | 2, size: number) => {
+    const values = face.flatMap(({ corners }) => corners.map((c) => c[axis]));
+    const lo = values.reduce((a, b) => Math.min(a, b));
+    const hi = values.reduce((a, b) => Math.max(a, b));
+    return (
+      hi - lo >= size * SMALLEST &&
+      hi - lo <= size * LARGEST &&
+      Math.abs(hi + lo) / 2 <= size * OFF_AXIS
+    );
+  };
+  // Faces which look forward and pass through the contact, largest first.
+  const seeds = all
+    .filter(({ normal, corners }) => {
+      if (normal[1] < 0.95) return false;
+      const onAxis = dot(normal, corners[0]) / normal[1];
+      return (
+        Math.abs(onAxis - contact) <= ON_CUT &&
+        corners.some((c) => Math.abs(c[0]) <= width && Math.abs(c[2]) <= height)
+      );
+    })
+    .sort((a, b) => b.area - a.area);
+  const seen = new Set<IFacet>();
+  for (const seed of seeds) {
+    if (seen.has(seed)) continue;
+    const face = faceOf(seed, all);
+    face.forEach((facet) => seen.add(facet));
+    const area = face.reduce((sum, facet) => sum + facet.area, 0);
+    if (
+      area >= width * height * THINNEST &&
+      area <= width * height * BROADEST &&
+      fits(face, 0, width) &&
+      fits(face, 2, height)
+    )
+      return flattened(seed, face);
   }
-  const flat = (a: IFacet, b: IFacet) =>
-    dot(a.normal, b.normal) > 0.995 && Math.abs(a.offset - b.offset) < 0.12;
-  let face: IFacet[] = [];
-  let most = 0;
-  for (const seed of [...facets].sort((a, b) => b.area - a.area).slice(0, 12)) {
-    const patch = facets.filter((facet) => flat(seed, facet));
-    const area = patch.reduce((sum, facet) => sum + facet.area, 0);
-    if (area > most) [most, face] = [area, patch];
-  }
-  if (!face.length) return;
+}
+
+/** The face as a plate: pressed into its plane, one point per corner, without
+ * the slivers whose corners are one point. */
+function flattened(seed: IFacet, face: readonly IFacet[]): ICoverPlate {
+  const offset = dot(seed.normal, seed.corners[0]);
   const points: number[] = [];
   const known = new Map<string, number>();
-  const triangles = face.flatMap(({ corners }) =>
-    corners.map((corner) => {
-      const rounded = corner.map((v) => Math.round(v * 1000) / 1000);
-      const key = rounded.join();
+  const triangles: number[] = [];
+  for (const { corners } of face) {
+    const [a, b, c] = corners.map((corner) => {
+      const off = dot(seed.normal, corner) - offset;
+      const point = corner.map((v, k) => rounded(v - seed.normal[k] * off));
+      const key = point.join();
       let index = known.get(key);
       if (index === undefined) {
         index = points.length / 3;
-        points.push(...rounded);
+        points.push(...point);
         known.set(key, index);
       }
       return index;
-    }),
-  );
+    });
+    if (a !== b && b !== c && c !== a) triangles.push(a, b, c);
+  }
   return { points, triangles };
 }
 
@@ -202,7 +262,9 @@ export function coverPlateSurface(
     const low = [along(at(m), -SINK), along(at(n), -SINK)];
     const high = [along(at(m), LIFT), along(at(n), LIFT)];
     const side = unit(cross(sub(at(n), at(m)), out));
-    add(side, low[0], low[1], high[1], low[0], high[1], high[0]);
+    // An edge from a point to itself has no wall.
+    if (Math.hypot(...side))
+      add(side, low[0], low[1], high[1], low[0], high[1], high[0]);
   }
   const mesh: IMiniatureSurface = {
     group: seat.group,

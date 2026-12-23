@@ -111,7 +111,12 @@ export function gunFactors(
     owned !== undefined
       ? owned / boardScaleFactor(tonnage)
       : table.length * grow * (tube === undefined ? rule : 1);
-  if (tube === undefined) return { across: table.gun * grow * rule, along };
+  if (tube === undefined) {
+    const across = table.gun * grow * rule;
+    // A launcher of one round: its module's own opening, at the gun's factor.
+    const mouth = entry.mouth && entry.mouth * across;
+    return { across, along, ...(mouth ? { mouth } : {}) };
+  }
   return {
     across: ((tube * grow) / entry.mouth!) * (entry.box ?? 1),
     along,

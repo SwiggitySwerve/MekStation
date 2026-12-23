@@ -13,11 +13,17 @@ import {
   sculpt,
   surfaces,
   transformByFrame,
+  type MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   sculptModule,
   type ModuleStyle,
 } from '@/components/gameplay/miniatureAssets/weapons';
+import {
+  artistReach,
+  gunExtents,
+  gunFactors,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   invertFrame,
@@ -58,13 +64,57 @@ function fixture(
 const wasp = 'wasp-wsp-1l',
   panther = 'panther-alley-cat-1';
 
+/** A gun alone at a seat, measured along the seat's own axes. */
+function alone(seat: ISeatHardpoint, style: ModuleStyle, level: MountLevel) {
+  const [weapon] = seatHardware(seat, [style], level, SIZING).weapons;
+  const { lo, hi } = groupBounds(
+    transformByFrame(weapon, invertFrame({ ...seat.anchor.rest, scale: 1 })),
+    seat.group,
+  );
+  return {
+    weapon,
+    box: [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]],
+    table: gunExtents(style, level, SIZING),
+  };
+}
+
+function expectTableSize({ box, table }: ReturnType<typeof alone>) {
+  expect(box[0]).toBeCloseTo(table.width, 4);
+  expect(box[1]).toBeCloseTo(table.height, 4);
+  expect(box[2]).toBeCloseTo(table.length, 4);
+}
+
+/** The module at its table size, in body units. A gun alone on a measured
+ * barrel is as long as it takes to reach `front`, the artist's muzzle. */
+function tableModule(
+  seat: ISeatHardpoint,
+  style: ModuleStyle,
+  level: MountLevel,
+  front?: number,
+) {
+  const { across, along } = gunFactors(style, SIZING);
+  const draw = (long: number) =>
+    surfaces(
+      sculpt(level, (f) =>
+        sculptModule(
+          f.map('size', ([x, y, z]) => [x * across, y * long, z * across]),
+          style,
+        ),
+      ),
+      seat.group,
+    );
+  const mesh = draw(along);
+  if (front === undefined) return mesh;
+  return draw((along * front) / groupBounds(mesh, seat.group).hi[1]);
+}
+
 describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
   it.each([
     ['Rocket Launcher 20', 'rocket.s3.r20'],
     ['LRM 20', 'missile.lrm.s3.r20'],
     ['MRM 30', 'missile.mrm.s3.r30'],
   ] as const)(
-    'keeps three %s racks and their bridge clear on the rolled Catapult plugs',
+    'puts one full-size %s rack on each rolled Catapult plug and leaves a third off',
     (name, style) => {
       const base = 'catapult-cplt-c1';
       const table = tables.find((t) => t.chassisId === base)!;
@@ -72,7 +122,6 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         const [upper, lower] = customMountSeats(table).filter((s) =>
           s.id.startsWith(side + '-torso-'),
         );
-        expect(upper.plugWidth).toBeDefined();
         const fitted = assembleCustomMount({
           tonnage: TONNAGE,
           assetId: base,
@@ -89,51 +138,26 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         expect(fitted.placements.map((p) => [p.hardpointId, p.style])).toEqual([
           [upper.id, style],
           [lower.id, style],
-          [upper.id, style],
         ]);
-        const pair = seatHardware(upper, [style, style], level, SIZING);
-        const single = seatHardware(lower, [style], level, SIZING);
-        const adjacent = meshTree(single.weapons[0]);
-        const bridge = meshTree(pair.supports);
-        expect(crosses(bridge, adjacent)).toBe(false);
-        const free = seatHardware(
-          { ...upper, plugWidth: undefined },
-          [style, style],
-          level,
-          SIZING,
-        );
-        for (const [i, gun] of pair.weapons.entries()) {
-          const tree = meshTree(gun);
-          expect(crosses(tree, adjacent)).toBe(false);
-          expect(crosses(tree, bridge)).toBe(true);
-          const before = groupBounds(free.weapons[i], upper.group);
-          const after = groupBounds(gun, upper.group);
-          expect(after.hi[1]).toBeCloseTo(before.hi[1], 4);
-          expect(after.lo[1]).toBeCloseTo(before.lo[1], 4);
-        }
-        expect(
-          crosses(meshTree(pair.weapons[0]), meshTree(pair.weapons[1])),
-        ).toBe(false);
+        expect(fitted.leftOff).toEqual(['2']);
+        const racks = [upper, lower].map((s) => alone(s, style, level));
+        racks.forEach(expectTableSize);
+        expect(() =>
+          seatHardware(upper, [style, style], level, SIZING),
+        ).toThrow('One gun per connection point: ' + upper.id);
+        // Full-size racks on adjacent plugs touch. The spec has that contact
+        // reported, not removed by narrowing a rack or moving a plug.
+        const [a, b] = racks.map((r) => meshTree(r.weapon));
+        expect(crosses(a, b)).toBe(true);
       }
     },
   );
-  it('keeps the shared support within a plug that is narrower than the usual bridge', () => {
+  it('draws one full-size gun on a plug and never a shared pair', () => {
     const snap = fixture('catapult-cplt-c1', 'left-torso-laser');
-    const constrained = { ...snap, plugWidth: 2.25 };
-    const pair = seatHardware(
-      constrained,
-      ['laser.s2', 'laser.s2'],
-      level,
-      SIZING,
-    );
-    const local = transformByFrame(
-      [...pair.supports, ...pair.weapons.flat()],
-      invertFrame(snap.anchor.rest),
-    );
-    const { lo, hi } = groupBounds(local, snap.group);
-    expect(Math.max(-lo[0], hi[0])).toBeLessThanOrEqual(
-      constrained.plugWidth / 2 + 1e-5,
-    );
+    expect(() =>
+      seatHardware(snap, ['laser.s2', 'laser.s2'], level, SIZING),
+    ).toThrow('One gun per connection point: ' + snap.id);
+    expectTableSize(alone(snap, 'laser.s2', level));
   });
   it.each([
     ['Arrow IV', 'Medium Laser', 'artillery.arrow-iv.s3', 'laser.s2'],
@@ -170,22 +194,21 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         const pair = build([top, bottom]);
         expect(pair.placements.map((p) => p.style)).toEqual([first, second]);
         const actual = groupBounds(pair.surfaces, a.group);
+        const guns = [a, b].map((s, i) => alone(s, i ? second : first, level));
+        guns.forEach(expectTableSize);
         const source = [a, b].map((s, i) =>
-          groupBounds(
-            seatHardware(s, [i ? second : first], level, SIZING).weapons[0],
-            s.group,
-          ),
+          groupBounds(guns[i].weapon, s.group),
         );
         expect(actual.hi[1]).toBeCloseTo(
           Math.max(...source.map((s) => s.hi[1])),
           4,
         );
-        const [upper, lower] = [a, b].map((s) => s.anchor.rest.origin[2]);
-        const half = (upper - lower) / 2;
-        expect(actual.hi[2] - upper).toBeLessThan(half);
-        expect(lower - actual.lo[2]).toBeLessThan(half);
-        expect(actual.hi[2] - upper).toBeGreaterThan(half * 0.9);
-        expect(lower - actual.lo[2]).toBeGreaterThan(half * 0.9);
+        expect(actual.hi[2]).toBeCloseTo(source[0].hi[2], 4);
+        expect(actual.lo[2]).toBeCloseTo(source[1].lo[2], 4);
+        // At their table sizes the two touch. The spec has that contact
+        // reported, not removed by narrowing a gun or moving a plug.
+        const [over, under] = guns.map((g) => meshTree(g.weapon));
+        expect(crosses(over, under)).toBe(true);
         const laser = build(['Medium Laser']);
         expect(surfaceDigest(laser.surfaces)).toBe(
           surfaceDigest(
@@ -217,11 +240,9 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
       const actual = seatHardware(seat, styles, level, SIZING);
       expect(actual.weapons).toHaveLength(styles.length);
       const { rest } = seat.anchor;
+      const reach =
+        styles.length === 1 ? artistReach(seat, styles[0]) : undefined;
       for (const [i, p] of layout.entries()) {
-        const ref = surfaces(
-          sculpt(level, (f) => sculptModule(f, styles[i])),
-          seat.group,
-        );
         // A named clearance moves a custom rack off the recipe's pose along
         // the slot's local Z, which the seat carries at its own scale.
         const z =
@@ -232,10 +253,19 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
         const [x, y, depth] = p.frame.origin.map(
           (n, axis) => n + cleared[axis] - rest.origin[axis],
         );
-        const expected = transformByFrame(ref, {
-          ...p.frame,
-          origin: [x, y, depth],
-        });
+        // The artist's muzzle, as seen from the pose along its own axis.
+        const muzzle =
+          reach === undefined
+            ? undefined
+            : applyFrame({ ...rest, scale: 1 }, [0, reach, 0]).reduce(
+                (sum, v, axis) =>
+                  sum + (v - [x, y, depth][axis]) * p.frame.forward[axis],
+                0,
+              );
+        const expected = transformByFrame(
+          tableModule(seat, styles[i], level, muzzle),
+          { ...p.frame, origin: [x, y, depth], scale: 1 },
+        );
         for (const [j, s] of expected.entries()) {
           const observed = actual.weapons[i][j];
           expect(observed.indices).toEqual(s.indices);
@@ -349,12 +379,12 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
             weapons[i],
             invertFrame(seat.anchor.rest),
           );
-          const ref = surfaces(
-            sculpt(level, (f) => sculptModule(f, slot.style)),
-            seat.group,
-          );
           const stock = groupBounds(
-            transformByFrame(ref, slot.frame),
+            // In seat units: a gun's size ignores the seat's scale.
+            transformByFrame(tableModule(seat, slot.style, level), {
+              ...slot.frame,
+              scale: 1 / seat.anchor.rest.scale,
+            }),
             seat.group,
           );
           const actual = groupBounds(gun, seat.group);
@@ -367,11 +397,15 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     expect(tested).toBe(8);
     expect(problems).toEqual([]);
   });
-  it('uses the normal shared mount if there is no exact reviewed equipment match', () => {
+  it('draws no pair if there is no exact reviewed equipment match', () => {
     const seat = fixture(wasp, 'right-elbow');
     const styles = ['laser.er.s2', 'ppc.s2'] as const;
     const lookup = (s: ISeatHardpoint) =>
       seatHardware(s, styles, level, SIZING).weapons.map(surfaceDigest);
-    expect(lookup(seat)).toEqual(lookup({ ...seat, weaponLayouts: undefined }));
+    const refused = 'One gun per connection point: right-elbow';
+    expect(() => lookup(seat)).toThrow(refused);
+    expect(() => lookup({ ...seat, weaponLayouts: undefined })).toThrow(
+      refused,
+    );
   });
 });

@@ -13,19 +13,27 @@ import type {
   IChassisHardpointTable,
   IHardpoint,
   ISeatAnchor,
+  ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
+import { artistReach } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { isCabLaserLayout } from '@/components/gameplay/miniatureHierarchy/cabLaserLayout';
+import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { layoutKey } from '@/components/gameplay/miniatureHierarchy/weaponLayouts';
 
 export const POINTS_DIR = join(__dirname, 'points');
 
-/** Seat fields measured at one place. A moved seat keeps one only if the
- * points file carries it for the new place. */
-const MEASURED = [
+/** Seat fields fitted at one place. A points file may state them anew for a
+ * moved seat; `fittedAfterMove` says which of the old ones come along. */
+const FITTED = [
   'barrelFit',
   'podFace',
+  'collarFront',
+  'emptyCover',
   'saddle',
   'coverPlate',
   'muzzle',
-  'collarFront',
+  'weaponLayouts',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
 const EXTRA_KEYS = [
@@ -84,6 +92,48 @@ export function checkPointsSurface(
       );
 }
 
+/** The fitted fields of a moved seat. What the file states wins; otherwise
+ * only what belongs to the seat wherever it stands comes along. */
+function fittedAfterMove(
+  seat: ISeatHardpoint,
+  point: ISeatPoint,
+): Partial<IHardpoint> {
+  // A printed bay moves as one piece: face, cover and collar.
+  const bay = seat.podFace;
+  const podFace = point.podFace ?? bay;
+  // Only a bracket for two or more guns is relative to the seat. A pose for
+  // one gun would draw it beside or behind the new place.
+  const brackets = seat.weaponLayouts?.filter((l) => l.slots.length > 1);
+  const weaponLayouts =
+    point.weaponLayouts ?? (brackets?.length ? brackets : undefined);
+  let collarFront = point.collarFront;
+  if (collarFront === undefined) {
+    // The lip of a bay follows its face. The quad cab bracket is only
+    // valid with its collar.
+    if (bay && seat.collarFront === bay.front) collarFront = podFace?.front;
+    else if (
+      (bay && !point.podFace) ||
+      isCabLaserLayout(weaponLayouts, HEEL_INSET)
+    )
+      collarFront = seat.collarFront;
+  }
+  // The artist's length follows the gun unless the file measured the new
+  // place. Any gun style gives it: only a launcher has none.
+  const muzzle =
+    point.muzzle ??
+    (point.barrelFit ? undefined : artistReach(seat, 'laser.s2'));
+  return {
+    barrelFit: point.barrelFit,
+    podFace,
+    collarFront,
+    emptyCover: point.emptyCover ?? seat.emptyCover,
+    saddle: point.saddle,
+    coverPlate: point.coverPlate,
+    muzzle,
+    weaponLayouts,
+  };
+}
+
 function moveSeat(
   seat: IHardpoint,
   point: ISeatPoint,
@@ -91,9 +141,16 @@ function moveSeat(
   where: string,
 ): IHardpoint {
   if (seat.anchor.kind !== 'seat') throw Error(where + 'has no seat anchor');
+  if (point.anchor.seatId !== point.id)
+    throw Error(where + 'its anchor names another seat');
+  if (
+    point.moved &&
+    (typeof point.moved.why !== 'string' || !point.moved.why.trim())
+  )
+    throw Error(where + 'is moved without a "why"');
   for (const [key, value] of Object.entries(point)) {
     if (['anchor', 'existing', 'origins', 'moved'].includes(key)) continue;
-    if (point.moved && (MEASURED as readonly string[]).includes(key)) continue;
+    if (point.moved && (FITTED as readonly string[]).includes(key)) continue;
     if (!isDeepStrictEqual(value, seat[key as keyof IHardpoint]))
       throw Error(where + key + ' differs from the seat of the body');
   }
@@ -102,6 +159,9 @@ function moveSeat(
   const origin = (level && point.origins?.[level]) || next.origin;
   const turned = !near(next.forward, rest.forward) || !near(next.up, rest.up);
   if (!point.moved) {
+    // The file's frame is the studio seat's and a board seat lies a little
+    // elsewhere: compare only with a board origin the file gives.
+    if (level === 'board' && !point.origins?.board) return seat;
     if (turned || !near(origin, rest.origin))
       throw Error(where + 'is in another place without "moved"');
     return seat;
@@ -111,20 +171,9 @@ function moveSeat(
     throw Error(
       `${where}moved from ${point.moved.from.join(', ')}, but the seat is at ${rest.origin.join(', ')}`,
     );
-  const kept = Object.fromEntries(
-    MEASURED.filter((key) => point[key] !== undefined).map((key) => [
-      key,
-      point[key],
-    ]),
-  );
-  const stays = Object.fromEntries(
-    Object.entries(seat).filter(
-      ([key]) => !(MEASURED as readonly string[]).includes(key),
-    ),
-  ) as unknown as IHardpoint;
-  return {
-    ...stays,
-    ...kept,
+  const merged: IHardpoint = {
+    ...seat,
+    ...fittedAfterMove({ ...seat, anchor: seat.anchor }, point),
     anchor: {
       ...seat.anchor,
       // Guns ignore the seat scale; covers and layouts keep their size.
@@ -138,6 +187,10 @@ function moveSeat(
     },
     moved: { from: rest.origin, why: point.moved.why, was: seat },
   };
+  // A field the move drops is absent, not present and empty.
+  return Object.fromEntries(
+    Object.entries(merged).filter(([, value]) => value !== undefined),
+  ) as unknown as IHardpoint;
 }
 
 /** The table with the file's extra seats and corrected positions. `level` is
@@ -181,13 +234,41 @@ export function mergePoints<T extends IChassisHardpointTable>(
   return { ...table, hardpoints: [...seats.values()] };
 }
 
+/** The fitted fields of a seat by name, each layout by its guns. */
+function fittings(seat: IHardpoint): Map<string, unknown> {
+  return new Map<string, unknown>([
+    ...FITTED.filter(
+      (key) => key !== 'weaponLayouts' && seat[key] !== undefined,
+    ).map((key) => [key, seat[key]] as const),
+    ...(seat.weaponLayouts ?? []).map(
+      (l) => ['layout ' + layoutKey(l.slots.map((s) => s.style)), l] as const,
+    ),
+  ]);
+}
+
+/** What a move did with each measurement of the old place. */
+function measurements(was: IHardpoint, now: IHardpoint): string {
+  const [old, next] = [fittings(was), fittings(now)];
+  const names = Array.from(next.keys());
+  const same = (name: string) =>
+    isDeepStrictEqual(old.get(name), next.get(name));
+  return Object.entries({
+    dropped: Array.from(old.keys()).filter((name) => !next.has(name)),
+    kept: names.filter(same),
+    new: names.filter((name) => !same(name)),
+  })
+    .map(([word, list]) => (list.length ? `; ${word} ${list.join(', ')}` : ''))
+    .join('');
+}
+
 /** Seats a table holds somewhere else than the body was fitted. */
 export function movedSeats(table: IChassisHardpointTable): string[] {
   const at = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(', ');
   return table.hardpoints.flatMap((seat) =>
     seat.moved && seat.anchor.kind === 'seat'
       ? [
-          `${table.chassisId} ${seat.id}: moved from ${at(seat.moved.from)} to ${at(seat.anchor.rest.origin)}`,
+          `${table.chassisId} ${seat.id}: moved from ${at(seat.moved.from)} to ${at(seat.anchor.rest.origin)}` +
+            measurements(seat.moved.was, seat),
         ]
       : [],
   );

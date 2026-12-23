@@ -86,14 +86,6 @@ describeWithModels('Scorpion SCP-10M own print', () => {
       const { table, stock, empty, body, pieces, stockIssues, sectionIssues } =
         fit.levels[level];
       expect(hardpointTableErrors(table)).toEqual([]);
-      process.stdout.write(
-        'DBG ' +
-          level +
-          JSON.stringify(
-            pieces.map((p) => [p.key, bounds(p.surfaces), bounds(body)]),
-          ) +
-          '\n',
-      );
       expect(stockIssues).toEqual([]);
       expect(sectionIssues).toEqual([]);
       expect(

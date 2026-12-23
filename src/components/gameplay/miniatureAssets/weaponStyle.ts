@@ -5,6 +5,7 @@
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
 
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IStyleParts, ModuleStyle } from './weapons';
@@ -98,8 +99,11 @@ export function weaponModuleStyle(
 
   // The size table draws a few weapons with another module, so that a
   // heavier gun of a kind never looks smaller than a lighter one.
-  const relabelled = WEAPON_SIZES.useStyle[mount.equipmentId];
-  if (relabelled && isModuleStyle(relabelled)) return relabelled;
+  // A battle roster row may hold only the plain name.
+  for (const value of [mount.equipmentId, mount.name]) {
+    const relabelled = WEAPON_SIZES.useStyle[normalizeWeaponKey(value)];
+    if (isModuleStyle(relabelled)) return relabelled;
+  }
 
   const { family, size, variant, rating } = classified;
 

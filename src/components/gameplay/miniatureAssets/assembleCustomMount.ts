@@ -29,6 +29,7 @@ import {
 import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import { partsFromSurfaces } from './decode';
+import { holds, refit, type ISeatRequest } from './extraPointFit';
 import { isKnownTonnage } from './knownTonnage';
 import { customMountSeats, seatHardware } from './seatHardware';
 import { isMeasuredBore, spaceLauncherPair } from './spaceLauncherPair';
@@ -37,7 +38,6 @@ import { LEVELS, MountLevel, transformByFrame } from './weaponGeometry';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { parseStyle } from './weapons/styles';
-import { gunBox } from './weaponSize';
 import { weaponModuleStyle } from './weaponStyle';
 
 export interface ICustomWeaponPlacement {
@@ -75,16 +75,6 @@ const EXACT_OPENINGS = 0;
  * their pairs.
  */
 const CLEARLY_LARGER_BORE = 1.25;
-
-interface ISeatRequest {
-  readonly mount: IMiniatureMount;
-  readonly style: ModuleStyle;
-  readonly ranked: readonly {
-    readonly seat: ISeatHardpoint;
-    readonly priority: number;
-  }[];
-  seat: ISeatHardpoint;
-}
 
 type MeasuredBore = ISeatHardpoint & { readonly barrelFit: IBarrelFit };
 
@@ -220,21 +210,10 @@ function sharesPoint(
   });
 }
 
-function holds(
-  seat: ISeatHardpoint,
-  style: ModuleStyle,
-  sizing: IGunSizing,
-): boolean {
-  const room = seat.extraPoint!;
-  const box = gunBox(style, sizing);
-  return (['width', 'height', 'length'] as const).every(
-    (axis) => box[axis] <= room[axis] + 1e-4,
-  );
-}
-
 /** One gun per connection point. Ordinary seats fill first. Extra points,
  * nearest first, take only the guns left over that they are large enough
- * for, so their presence changes no other build. */
+ * for, so their presence changes no other build. A rear gun without a rear
+ * seat takes a rear extra point before it falls back to the front. */
 function assignSeats(
   present: readonly ISeatHardpoint[],
   loadout: readonly IMiniatureMount[],
@@ -249,7 +228,6 @@ function assignSeats(
     return chosen;
   });
   const leftOff: IMiniatureMount[] = [];
-  const extras = new Map<ISeatRequest, readonly ISeatHardpoint[]>();
   const requests = loadout.flatMap((mount): ISeatRequest[] => {
     if (!mount.location) return [];
     const style = weaponModuleStyle(mount);
@@ -258,29 +236,42 @@ function assignSeats(
       ? HardpointFacing.REAR
       : HardpointFacing.FRONT;
     const local = seats.filter((s) => s.location === mount.location);
-    const matched = local.filter((s) => s.facing === facing);
-    const candidates =
-      matched.length || !mount.isRearMounted
-        ? matched
-        : local.filter((s) => s.facing === HardpointFacing.FRONT);
-    const ranked = candidates
-      .filter((seat) => !seat.extraPoint)
+    const ordinary = local.filter((s) => !s.extraPoint);
+    const extraPoints = (side: HardpointFacing) =>
+      local
+        .filter((s) => s.extraPoint && s.facing === side)
+        .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+    const own = ordinary.filter((s) => s.facing === facing);
+    const fallback = !!mount.isRearMounted && !own.length;
+    const ranked = (
+      fallback
+        ? ordinary.filter((s) => s.facing === HardpointFacing.FRONT)
+        : own
+    )
       .map((seat) => ({ seat, priority: socketPriority(seat, style) }))
       .sort((a, b) => a.priority - b.priority);
-    if (!ranked.length) {
+    const aft = fallback ? extraPoints(HardpointFacing.REAR) : [];
+    const extras = fallback
+      ? [...aft, ...extraPoints(HardpointFacing.FRONT)]
+      : extraPoints(facing);
+    const seat = ranked[0]?.seat ?? extras[0];
+    if (!seat) {
       leftOff.push(mount);
       return [];
     }
-    const request = { mount, style, ranked, seat: ranked[0].seat };
-    extras.set(
-      request,
-      candidates
-        .filter((seat) => seat.extraPoint)
-        .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })),
-    );
-    return [request];
+    return [{ mount, style, ranked, fallback, aft, extras, seat }];
   });
+  /** The point of every gun that has one. */
+  const at = new Map<ISeatRequest, ISeatHardpoint>();
   const used = new Set<ISeatHardpoint>();
+  const free = (points: readonly ISeatHardpoint[], style: ModuleStyle) =>
+    points.find((seat) => !used.has(seat) && holds(seat, style, sizing));
+  for (const request of requests) {
+    const seat = free(request.aft, request.style);
+    if (!seat) continue;
+    at.set(request, seat);
+    used.add(seat);
+  }
   const seated = new Set<ISeatRequest>();
   const take = (request: ISeatRequest, seat: ISeatHardpoint) => {
     request.seat = seat;
@@ -291,6 +282,7 @@ function assignSeats(
   // not claim another rack's matching plate before it gets a turn.
   const pending: typeof requests = [];
   for (const request of requests) {
+    if (at.has(request)) continue;
     const exact = request.ranked.find(
       ({ seat, priority }) => priority === EXACT_OPENINGS && !used.has(seat),
     );
@@ -301,11 +293,11 @@ function assignSeats(
   // Rank replacements against the sockets still free. A spare gun barrel
   // is a last resort for a launcher even if its original match was exact.
   const priority = ({ ranked }: (typeof requests)[number]) =>
-    (ranked.find(({ seat }) => !used.has(seat)) ?? ranked[0]).priority;
+    (ranked.find(({ seat }) => !used.has(seat)) ?? ranked[0])?.priority ?? 0;
   const overflow: typeof requests = [];
   for (const request of pending.sort((a, b) => priority(a) - priority(b))) {
-    const free = request.ranked.find(({ seat }) => !used.has(seat));
-    if (free) take(request, free.seat);
+    const open = request.ranked.find(({ seat }) => !used.has(seat));
+    if (open) take(request, open.seat);
     else overflow.push(request);
   }
 
@@ -314,48 +306,60 @@ function assignSeats(
   // weapon in the larger one, such as an AC/5 listed after a medium laser.
   const ordinary = requests.filter((request) => seated.has(request));
   for (const request of ordinary) takeLargerBore(request, ordinary);
-  const placed: Assigned[] = ordinary.map((request) => ({
-    mount: request.mount,
-    style: request.style,
-    seat: spaceLauncherPair(request, ordinary, sizing),
-  }));
+  for (const request of ordinary)
+    at.set(request, spaceLauncherPair(request, ordinary, sizing));
 
-  const taken = new Set(placed.map(({ seat }) => seat));
+  // Drawing a pair to compare its boxes is slow: once for each set.
+  const checked = new Map<string, boolean>();
+  const pairs = (seat: ISeatHardpoint, styles: readonly ModuleStyle[]) => {
+    const key = seat.id + ':' + styles.join();
+    const known =
+      checked.get(key) ?? sharesPoint(now.get(seat)!, styles, sizing);
+    checked.set(key, known);
+    return known;
+  };
+  const taken = new Set(at.values());
   const shared = new Set<ISeatHardpoint>();
   for (const request of overflow) {
-    const { mount, style } = request;
-    const extra = extras
-      .get(request)!
-      .find((seat) => !taken.has(seat) && holds(seat, style, sizing));
+    const { style } = request;
+    const extra = request.extras.find(
+      (seat) => !taken.has(seat) && holds(seat, style, sizing),
+    );
     const seat =
       extra ??
       request.ranked.find(
         ({ seat }) =>
           !shared.has(seat) &&
-          sharesPoint(
-            now.get(seat)!,
-            [
-              ...placed.filter((p) => p.seat === seat).map((p) => p.style),
-              style,
-            ],
-            sizing,
-          ),
+          pairs(seat, [
+            ...[...at].filter(([, s]) => s === seat).map(([r]) => r.style),
+            style,
+          ]),
       )?.seat;
-    if (!seat) {
-      leftOff.push(mount);
-      continue;
-    }
+    if (!seat) continue;
     if (!extra) shared.add(seat);
     taken.add(seat);
-    placed.push({ mount, style, seat });
+    at.set(request, seat);
   }
 
-  // Emit in the caller's original order.
-  placed.sort((a, b) => loadout.indexOf(a.mount) - loadout.indexOf(b.mount));
-  return {
-    placed: placed.map((p) => ({ ...p, seat: now.get(p.seat)! })),
-    leftOff,
-  };
+  // A gun without a point: choose the points of its location again, by fit.
+  const short = requests.filter((request) => !at.has(request));
+  for (const location of new Set(short.map((r) => r.mount.location)))
+    refit(
+      requests.filter((r) => r.mount.location === location),
+      at,
+      sizing,
+      pairs,
+    );
+
+  // The requests are in the caller's original order.
+  const placed: Assigned[] = [];
+  for (const request of requests) {
+    const { mount, style } = request;
+    const seat = at.get(request);
+    if (seat) placed.push({ mount, style, seat: now.get(seat)! });
+    else leftOff.push(mount);
+  }
+  return { placed, leftOff };
 }
 
 /** One table may serve both levels with an origin of each. */

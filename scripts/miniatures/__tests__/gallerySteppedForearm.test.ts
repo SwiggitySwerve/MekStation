@@ -104,23 +104,6 @@ itWithModels(
       directory,
     } = readGalleryJobs([id]);
     const { record, row } = await prepareBody(job, recipes, directory, false);
-    for (const l of LEVELS) {
-      const r = record.levels[l];
-      process.stderr.write(
-        'DBG ' +
-          l +
-          ' ' +
-          JSON.stringify([
-            row,
-            r.customIssues,
-            r.probeIssues,
-            r.registrationIssues,
-            r.sectionIssues,
-            r.issues,
-          ]) +
-          '\n',
-      );
-    }
     expect(row.clear).toBe(1);
     expect(record.checks).toMatchObject({
       geometry: false,

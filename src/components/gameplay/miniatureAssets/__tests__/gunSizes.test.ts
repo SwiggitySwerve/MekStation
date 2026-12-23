@@ -27,9 +27,15 @@ import {
 import { assembleCustomMount } from '../assembleCustomMount';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
-import { LEVELS, sculpt, surfaces, transformByFrame } from '../weaponGeometry';
+import {
+  LEVELS,
+  MountLevel,
+  sculpt,
+  surfaces,
+  transformByFrame,
+} from '../weaponGeometry';
 import { sculptModule } from '../weapons';
-import { gunBox, gunFactors } from '../weaponSize';
+import { gunBox, gunExtents, gunFactors } from '../weaponSize';
 
 const rest = {
   origin: [12, 2, 28],
@@ -173,6 +179,89 @@ describe('a drawn gun has its table size', () => {
   });
 });
 
+describe('a launcher of one round has the table opening', () => {
+  // Where the face of each module stands at scale 1.
+  const FACE: readonly (readonly [ModuleStyle, number])[] = [
+    ['missile.thunderbolt.s1.r5', 5.9],
+    ['missile.thunderbolt.s2.r10', 6.45],
+    ['missile.thunderbolt.s2.r15', 7],
+    ['missile.thunderbolt.s3.r20', 7.55],
+    ['missile.narc.s1', 4.25],
+    ['rocket.grenade.s1', 3.55],
+  ];
+  const flat = (more: Partial<ISeatHardpoint> = {}) =>
+    seat('s', more, [0, 0, 0], 1);
+  const bay = (size: number, profile: boolean): ISeatHardpoint => {
+    const half = size / 2;
+    const outline = [
+      [-half, -half],
+      [half, -half],
+      [half, half],
+      [-half, half],
+    ] as const;
+    return flat({
+      podFace: {
+        width: size,
+        height: size,
+        front: 1,
+        ...(profile ? { profile: { outline } } : {}),
+      },
+      emptyCover: { width: size, height: size, depth: 1, material: M.Armor },
+    });
+  };
+  const layout = (style: ModuleStyle) =>
+    flat({
+      weaponLayouts: [
+        {
+          slots: [
+            {
+              style,
+              frame: {
+                origin: [0, 0, 0],
+                forward: [0, 1, 0],
+                up: [0, 0, 1],
+                scale: 1,
+              },
+              plate: { columns: 1, width: 4, height: 4, front: 1 },
+            },
+          ],
+        },
+      ],
+    });
+
+  /** Twice the radius of the round lip on a face plane about the bore. */
+  function opening(mesh: ReturnType<typeof surfaces>, face: number) {
+    let radius = Infinity;
+    for (const { positions: p } of mesh)
+      for (let i = 0; i < p.length; i += 3)
+        if (Math.abs(p[i + 1] - face) < 1e-4)
+          radius = Math.min(radius, Math.hypot(p[i], p[i + 2]));
+    return 2 * radius;
+  }
+
+  it.each(FACE)(
+    'draws %s alike on a plug and in bays of any size',
+    (style, face) => {
+      // 65 t: one class, one opening.
+      const { along, mouth } = gunFactors(style, { tonnage: 65 });
+      expect(mouth).toBeGreaterThan(0);
+      for (const level of LEVELS) {
+        const drawn = (at: ISeatHardpoint, front: number) =>
+          opening(
+            seatHardware(at, [style], level, { tonnage: 65 }).weapons[0],
+            front,
+          );
+        expect(drawn(flat(), face * along)).toBeCloseTo(mouth!, 2);
+        // The smallest bay is narrower than the tube: it is overflowed.
+        for (const size of [1, 3, 8])
+          for (const profile of [false, true])
+            expect(drawn(bay(size, profile), 1)).toBeCloseTo(mouth!, 2);
+        expect(drawn(layout(style), 1)).toBeCloseTo(mouth!, 2);
+      }
+    },
+  );
+});
+
 describe('one gun per connection point', () => {
   const assemble = (
     seats: readonly ISeatHardpoint[],
@@ -219,10 +308,14 @@ describe('one gun per connection point', () => {
 
   it('never puts a gun on a point that is too small for it', () => {
     const box = gunBox('autocannon.s3.r20', { tonnage: 55 });
+    // A point may be up to 2% short of the studio model, never 3%.
+    const studio = gunExtents('autocannon.s3.r20', MountLevel.Studio, {
+      tonnage: 55,
+    });
     const small = (axis: 'width' | 'height' | 'length') =>
       seat(
         'first-extra-1',
-        { extraPoint: { ...box, [axis]: box[axis] * 0.98 } },
+        { extraPoint: { ...box, [axis]: studio[axis] * 0.97 } },
         [14, 2, 28],
         1,
       );

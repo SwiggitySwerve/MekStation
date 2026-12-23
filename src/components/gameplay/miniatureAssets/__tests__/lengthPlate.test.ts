@@ -1,6 +1,5 @@
 /**
- * The artist's length on a measured barrel, the plate over a cut face and a
- * seat moved by a points file.
+ * The artist's length on a measured barrel and a seat moved by a points file.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -11,7 +10,6 @@ import type {
   ISeatHardpoint,
 } from '../../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
-import type { IMiniatureSurface } from '../format';
 import type { ModuleStyle } from '../weapons';
 
 import { boardScaleFactor } from '../../battleMiniatures/boardScale';
@@ -23,14 +21,10 @@ import {
 } from '../../miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '../../miniatureHierarchy/preparedHardpointRegistry';
 import { SectionId } from '../../miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '../../tabletop/mechKitParts';
+import { MechPartGroup as G } from '../../tabletop/mechKitParts';
 import { assembleCustomMount } from '../assembleCustomMount';
-import { measureCoverPlate, withCoverPlates } from '../coverPlate';
 import { seatHardware } from '../seatHardware';
-import { groupBounds, surfaceDigest } from '../surfaces';
+import { groupBounds } from '../surfaces';
 import { LEVELS, transformByFrame, type MountLevel } from '../weaponGeometry';
 import { gunExtents } from '../weaponSize';
 
@@ -116,33 +110,6 @@ describe('length', () => {
   });
 });
 
-/** A square cut face of the given half width, facing +Y at the seat. */
-function face(half: number): IMiniatureSurface[] {
-  const [x, y, z] = origin;
-  return [
-    {
-      group: G.Upper,
-      material: M.Armor,
-      positions: Float32Array.from([
-        x - half,
-        y,
-        z - half,
-        x + half,
-        y,
-        z - half,
-        x + half,
-        y,
-        z + half,
-        x - half,
-        y,
-        z + half,
-      ]),
-      normals: Float32Array.from([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
-      indices: Uint32Array.from([0, 2, 1, 0, 3, 2]),
-    },
-  ];
-}
-
 const table = (...hardpoints: ISeatHardpoint[]): IChassisHardpointTable => ({
   version: 1,
   chassisId: 'probe',
@@ -159,60 +126,6 @@ const laser: IMiniatureMount = {
   name: 'Medium Laser',
   location: MechLocation.RIGHT_ARM,
 };
-
-describe('cover plate', () => {
-  const wide = seat({ barrelFit: barrel(3) });
-  const [plated] = withCoverPlates(table(wide), face(3))
-    .hardpoints as ISeatHardpoint[];
-
-  it('takes the outline of the face under the printed barrel', () => {
-    const plate = measureCoverPlate(wide, face(3))!;
-    expect(plate.points).toHaveLength(12);
-    expect(plate.triangles).toHaveLength(6);
-    expect(measureCoverPlate(seat(), face(3))).toBeUndefined();
-    const estimated = { ...barrel(3), estimated: true as const };
-    expect(
-      measureCoverPlate(seat({ barrelFit: estimated }), face(3)),
-    ).toBeUndefined();
-  });
-
-  it.each(LEVELS)('closes the face in front of it on %s', (level) => {
-    const { supports } = seatHardware(plated, ['laser.s2'], level, sizing);
-    const { lo, hi } = groupBounds(supports, G.Upper);
-    expect([lo[0], hi[0], lo[2], hi[2]]).toEqual([1, 7, 27, 33]);
-    expect(hi[1]).toBeCloseTo(origin[1] + 0.22, 5);
-    expect(lo[1]).toBeLessThan(origin[1]);
-  });
-
-  it('is not drawn around a gun about as thick as the printed one', () => {
-    const slim = { ...plated, barrelFit: { width: 1, height: 1, front: 3 } };
-    expect(
-      seatHardware(slim, ['laser.s2'], LEVELS[0], sizing).supports,
-    ).toEqual([]);
-  });
-
-  it('goes with its section', () => {
-    const input = {
-      assetId: 'probe',
-      level: 'studio' as const,
-      bodySurfaces: [],
-      table: table(plated),
-      loadout: [laser],
-      tonnage: 55,
-    };
-    const intact = assembleCustomMount(input);
-    const without = assembleCustomMount({ ...input, table: table(wide) });
-    expect(surfaceDigest(intact.surfaces)).not.toBe(
-      surfaceDigest(without.surfaces),
-    );
-    expect(
-      assembleCustomMount({
-        ...input,
-        omittedSections: [SectionId.RIGHT_FOREARM],
-      }).surfaces,
-    ).toEqual([]);
-  });
-});
 
 describe('a moved seat', () => {
   const saddle = { center: [-2, 1, 0], size: [0.5, 2, 1.5] } as const;

@@ -142,6 +142,9 @@ export function validateSeatGeometry(
   if (hp.collarFront !== undefined && !Number.isFinite(hp.collarFront)) {
     errors.push(`${where}: collarFront must be finite`);
   }
+  if (hp.muzzle !== undefined && !isPositiveFinite(hp.muzzle)) {
+    errors.push(`${where}: muzzle must be a positive finite number`);
+  }
   if (hp.weaponLayouts !== undefined)
     validateLayouts(
       hp.weaponLayouts,

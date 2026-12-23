@@ -49,6 +49,7 @@ import { prepareScorpion10M, SCORPION_10M } from './gallery/scorpion10M';
 import { createGalleryVerifier } from './gallery/verify';
 import { renderGalleryViews } from './gallery/views';
 import { checkedGalleryUnit } from './mounts/hardpoints';
+import { movedLines } from './weaponSizeCheck';
 
 const recipes = new Map<string, typeof prepareCatapultK2>([
   [CATAPULT_H2, prepareCatapultH2],
@@ -206,6 +207,8 @@ export async function reviewStock(args: string[]): Promise<string> {
       'Specify --variant <design ID> --out <empty directory> [--check]',
     );
   const { asset, fit } = await exactStockFit(variant);
+  for (const line of movedLines([fit.levels.studio, fit.levels.board]))
+    logger.info(line);
   const registration = detailComparison(
     fit.levels.studio.table.hardpoints,
     fit.levels.board.table.hardpoints,

@@ -8,18 +8,32 @@ import { join } from 'node:path';
 
 import type {
   IChassisHardpointTable,
+  IEmptyCoverSpec,
   ISeatHardpoint,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';
+import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
+import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  MountLevel,
+  transformByFrame,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { cabLaserLayout } from '@/components/gameplay/miniatureHierarchy/cabLaserLayout';
+import {
+  IDENTITY_FRAME,
+  invertFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
   hardpointTableErrors,
+  HEEL_INSET,
+  SeatRole,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import {
   SectionId,
   sectionTreeForConfiguration,
@@ -113,7 +127,7 @@ describe('points file', () => {
     expect(got.saddle).toBeUndefined();
     expect(got.moved?.was).toEqual(seat);
     expect(movedSeats(merged)).toEqual([
-      'probe arm: moved from 4.00, 2.00, 30.00 to 8.00, 2.00, 30.00',
+      'probe arm: moved from 4.00, 2.00, 30.00 to 8.00, 2.00, 30.00; dropped barrelFit, saddle; new muzzle',
     ]);
     expect(hardpointTableErrors(merged)).toEqual([]);
   });
@@ -234,4 +248,311 @@ describe('weapon size check', () => {
       'probe-1: two guns on one point arm: Medium Laser (Right Arm), Medium Laser (Right Arm)',
     ]);
   });
+});
+
+/** A points file entry which only moves a seat of a body. */
+function movedPoint(
+  from: ISeatHardpoint,
+  origin: readonly [number, number, number],
+  more: Partial<ISeatPoint> = {},
+): ISeatPoint {
+  const { id, section, location, facing, group, anchor } = from;
+  return {
+    id,
+    section,
+    location,
+    facing,
+    group,
+    anchor: { ...anchor, rest: { ...anchor.rest, origin, scale: 1 } },
+    moved: { from: anchor.rest.origin, why: 'centred' },
+    ...more,
+  };
+}
+
+/** The probe table with one seat in place of the arm, moved by the file. */
+function moveOne(
+  from: ISeatHardpoint,
+  more: Partial<ISeatPoint> = {},
+  on: IChassisHardpointTable = table,
+) {
+  const [x, y, z] = from.anchor.rest.origin;
+  const before = { ...on, hardpoints: [from] };
+  const merged = mergePoints(
+    before,
+    file(movedPoint(from, [x + 0.5, y, z], more)),
+  );
+  return { before, merged, now: merged.hardpoints[0] as ISeatHardpoint };
+}
+
+describe('a seat which keeps its place', () => {
+  // The Archer's right torso: the board seat lies a little elsewhere.
+  const studio = [4, 1.462, 47.183] as const;
+  const board: ISeatHardpoint = {
+    ...seat,
+    anchor: {
+      ...seat.anchor,
+      rest: {
+        ...rest,
+        origin: [4, 1.434, 47.267],
+        forward: [0, 0.9995, 0.0316],
+        up: [0, -0.0316, 0.9995],
+      },
+    },
+  };
+  const at = (level: MountLevel, origins?: ISeatPoint['origins']) =>
+    mergePoints(
+      { ...table, hardpoints: [board] },
+      file(point(studio, { origins })),
+      level,
+    ).hardpoints;
+
+  it('stays the board seat when the file gives no board origin', () => {
+    expect(at(MountLevel.Board)).toEqual([board]);
+    expect(at(MountLevel.Board, { studio })).toEqual([board]);
+  });
+
+  it('is compared with the board origin the file gives', () => {
+    expect(() => at(MountLevel.Board, { board: [4, 1.434, 48] })).toThrow(
+      /another place/,
+    );
+  });
+
+  it('is still compared at studio level', () => {
+    expect(() => at(MountLevel.Studio)).toThrow(/another place/);
+  });
+});
+
+describe('a moved seat', () => {
+  const gallery = { ...seat, customOnly: true, saddle: undefined };
+
+  it.each([
+    ['wasp-wsp-1l', 'left-chest', 'machine-gun.s1', 20],
+    ['wasp-wsp-1l', 'left-chest', 'flamer.s1', 20],
+    ['wasp-wsp-1l', 'left-chest', 'missile.mml.s1.r5', 20],
+    ['wasp-wsp-1l', 'left-chest', 'laser.er.s2', 20],
+    ['panther-alley-cat-1', 'right-forearm', 'laser.s3', 35],
+    ['panther-alley-cat-1', 'right-forearm', 'laser.er.s3', 35],
+    ['panther-alley-cat-1', 'right-forearm', 'ppc.plasma.s2', 35],
+  ] as const)(
+    'draws %s %s %s exactly at the frame the file gives',
+    (body, id, style, tonnage) => {
+      const released = PREPARED_HARDPOINTS.table(body)!;
+      const old = released.hardpoints.find(
+        (s) => s.id === id,
+      ) as ISeatHardpoint;
+      const [x, y, z] = old.anchor.rest.origin;
+      const now = mergePoints(released, {
+        body,
+        surfaceHash: {},
+        seats: [movedPoint(old, [x + 0.5, y + 0.5, z + 0.5])],
+      }).hardpoints.find((s) => s.id === id) as ISeatHardpoint;
+      const box = (at: ISeatHardpoint) => {
+        const frame = { ...at.anchor.rest, scale: 1 };
+        const [gun] = seatHardware(at, [style], MountLevel.Studio, {
+          tonnage,
+          chassisId: body,
+        }).weapons;
+        return groupBounds(transformByFrame(gun, invertFrame(frame)), at.group);
+      };
+      const bare = box({ ...now, weaponLayouts: undefined });
+      for (const corner of ['lo', 'hi'] as const)
+        box(now)[corner].forEach((v, i) =>
+          expect(v).toBeCloseTo(bare[corner][i], 4),
+        );
+    },
+  );
+
+  it('drops single-gun layouts and keeps the pair brackets', () => {
+    const slot = (x: number) => ({
+      style: 'laser.s2' as const,
+      frame: { ...IDENTITY_FRAME, origin: [x, 0, 0] as const },
+    });
+    const pair = { slots: [slot(-4), slot(4)] };
+    const from = {
+      ...seat,
+      barrelFit: undefined,
+      weaponLayouts: [{ slots: [slot(1)] }, pair],
+    };
+    expect(moveOne(from).now.weaponLayouts).toEqual([pair]);
+    const stated = [{ slots: [slot(0.25)] }];
+    expect(moveOne(from, { weaponLayouts: stated }).now.weaponLayouts).toEqual(
+      stated,
+    );
+  });
+
+  it('drops a wrist layout together with its barrel', () => {
+    const frame = { ...IDENTITY_FRAME, origin: [0, 0, -1] as const };
+    const from: ISeatHardpoint = {
+      ...gallery,
+      weaponLayouts: [{ slots: [{ style: 'laser.s2', frame }] }],
+    };
+    const { before, merged, now } = moveOne(from);
+    expect(hardpointTableErrors(before)).toEqual([]);
+    expect(hardpointTableErrors(merged)).toEqual([]);
+    expect(now.weaponLayouts).toBeUndefined();
+    expect(now.barrelFit).toBeUndefined();
+  });
+
+  it('keeps the collar which the quad cab bracket needs', () => {
+    const quad: IChassisHardpointTable = {
+      ...table,
+      configuration: MechConfiguration.QUAD,
+      rigid: true,
+      sections: sectionTreeForConfiguration(MechConfiguration.QUAD).map(
+        (node) => node.id,
+      ),
+    };
+    const cab: ISeatHardpoint = {
+      id: 'arm',
+      section: SectionId.RIGHT_TORSO,
+      location: MechLocation.RIGHT_TORSO,
+      facing: HardpointFacing.FRONT,
+      group: G.Lower,
+      role: SeatRole.PRIMARY,
+      customOnly: true,
+      collarFront: 1,
+      weaponLayouts: [cabLaserLayout(0.5, HEEL_INSET)],
+      anchor: {
+        ...seat.anchor,
+        rest: { ...IDENTITY_FRAME, origin: [4, 2, 30] },
+      },
+    };
+    const { before, merged, now } = moveOne(cab, {}, quad);
+    expect(hardpointTableErrors(before)).toEqual([]);
+    expect(hardpointTableErrors(merged)).toEqual([]);
+    expect(now.collarFront).toBe(1);
+  });
+
+  const bay = (cover: Partial<IEmptyCoverSpec> = {}): ISeatHardpoint => ({
+    id: 'arm',
+    section: SectionId.RIGHT_TORSO,
+    location: MechLocation.RIGHT_TORSO,
+    facing: HardpointFacing.FRONT,
+    group: G.Upper,
+    customOnly: true,
+    collarFront: 0.65,
+    anchor: {
+      ...seat.anchor,
+      rest: { ...IDENTITY_FRAME, origin: [4, 2, 30] },
+    },
+    podFace: { width: 2.8, height: 4.9, front: 0.65 },
+    emptyCover: { width: 2.8, height: 4.9, depth: 1.09, ...cover },
+  });
+
+  it('keeps a printed bay with its cover and lip', () => {
+    const from = bay({ retainDoor: true });
+    const { before, merged, now } = moveOne(from);
+    expect(hardpointTableErrors(before)).toEqual([]);
+    expect(hardpointTableErrors(merged)).toEqual([]);
+    expect(now.podFace).toEqual(from.podFace);
+    expect(now.emptyCover).toEqual(from.emptyCover);
+    expect(now.collarFront).toBe(0.65);
+    expect(movedSeats(merged)[0]).toContain(
+      '; kept podFace, collarFront, emptyCover',
+    );
+  });
+
+  it('keeps the collar of a bay which is not its lip', () => {
+    const { now } = moveOne({ ...bay(), collarFront: 0.5 });
+    expect(now.collarFront).toBe(0.5);
+  });
+
+  it('takes another bay when the file states one, lip and all', () => {
+    const podFace = { width: 2.8, height: 4.9, front: 0.8 };
+    const { merged, now } = moveOne(bay({ retainDoor: true }), { podFace });
+    expect(now.podFace).toEqual(podFace);
+    expect(now.collarFront).toBe(0.8);
+    expect(hardpointTableErrors(merged)).toEqual([]);
+  });
+
+  it('keeps both racks of a reviewed pair in a moved bay', () => {
+    // Two rows of five wells in a tall insert.
+    const from: ISeatHardpoint = {
+      ...bay(),
+      podFace: {
+        width: 2.8,
+        height: 4.9,
+        front: 0.65,
+        profile: {
+          outline: [
+            [-1.5, -2.3],
+            [1.3, -2.3],
+            [1.3, 2.6],
+            [-1.5, 2.6],
+          ],
+          wells: Array.from({ length: 10 }, (_, i) => ({
+            x: i % 2 ? 0.5 : -0.7,
+            z: 0.15 + (Math.floor(i / 2) - 2) * 0.9,
+            radius: 0.235,
+          })),
+        },
+      },
+    };
+    const rack = (instanceId: string): IMiniatureMount => ({
+      instanceId,
+      equipmentId: 'lrm-5',
+      name: 'LRM 5',
+      location: MechLocation.RIGHT_TORSO,
+    });
+    const run = (on: IChassisHardpointTable) =>
+      assembleCustomMount({
+        assetId: 'probe',
+        level: 'studio',
+        bodySurfaces: [],
+        table: on,
+        loadout: [rack('a'), rack('b')],
+        tonnage: 40,
+      });
+    const { before, merged } = moveOne(from);
+    expect(run(before).leftOff).toEqual([]);
+    expect(run(merged).leftOff).toEqual([]);
+  });
+
+  it("keeps the artist's length when nothing measures the new place", () => {
+    const { merged, now } = moveOne(seat);
+    // The barrel front, in body units from the seat origin.
+    expect(now.muzzle).toBe(seat.barrelFit!.front * rest.scale);
+    expect(movedSeats(merged)[0]).toContain('; dropped barrelFit, saddle');
+    expect(movedSeats(merged)[0]).toContain('; new muzzle');
+  });
+
+  it('lets a length already on the seat follow', () => {
+    const from = { ...seat, barrelFit: undefined, muzzle: 11 };
+    const { merged, now } = moveOne(from);
+    expect(now.muzzle).toBe(11);
+    expect(movedSeats(merged)[0]).toContain('; kept muzzle');
+  });
+
+  it('takes the length or the barrel the file states', () => {
+    expect(moveOne(seat, { muzzle: 3 }).now.muzzle).toBe(3);
+    const fit = { width: 3, height: 3, front: 5 };
+    const { now } = moveOne(seat, { barrelFit: fit });
+    expect(now.barrelFit).toEqual(fit);
+    expect(now.muzzle).toBeUndefined();
+  });
+
+  it('gives no length from an estimated barrel', () => {
+    const barrelFit = { ...seat.barrelFit!, estimated: true as const };
+    expect(moveOne({ ...seat, barrelFit }).now.muzzle).toBeUndefined();
+  });
+
+  it.each([
+    ['no reason', { moved: { from: [4, 2, 30] } as never }],
+    ['an empty reason', { moved: { from: [4, 2, 30], why: ' ' } }],
+    [
+      'the anchor of another seat',
+      { anchor: { ...point([4.5, 2, 30]).anchor, seatId: 'leg' } },
+    ],
+  ])('is refused with %s', (_name, more) => {
+    expect(() => moveOne(seat, more)).toThrow(/probe seat arm/);
+  });
+
+  it.each([Number.NaN, 0, -2, Number.POSITIVE_INFINITY, '3' as never])(
+    'makes an invalid table with a muzzle of %p',
+    (muzzle) => {
+      expect(hardpointTableErrors(moveOne(seat, { muzzle }).merged)).toEqual([
+        'Hardpoint arm: muzzle must be a positive finite number',
+      ]);
+    },
+  );
 });

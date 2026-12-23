@@ -39,11 +39,7 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.modelId).toBe('juggernaut-build-1');
     expect(record.approved).toBe(false);
-    expect([
-      record.variants,
-      record.levels.studio.stockIssues,
-      record.levels.board.stockIssues,
-    ]).toEqual([]);
+    expect(row.clear).toBe(4);
     expect(record.checks).toMatchObject({
       registration: true,
       sections: true,

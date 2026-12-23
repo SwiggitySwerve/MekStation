@@ -45,19 +45,6 @@ itWithModels(
   async () => {
     const { studio, board } = await print();
     const { record, row } = await measurement();
-    process.stdout.write(
-      'DBG ' +
-        JSON.stringify({
-          row,
-          variants: record.variants.filter((v) => !v.clear),
-          levels: Object.values(record.levels).map((l: any) => [
-            l.registrationIssues,
-            l.customIssues,
-            l.stockIssues,
-          ]),
-        }) +
-        '\n',
-    ); //DBG
     expect(row.clear).toBe(4);
     expect(record.checks).toMatchObject({
       registration: true,

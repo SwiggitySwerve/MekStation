@@ -32,6 +32,8 @@ import {
 } from './torsoLoss.test-support';
 
 const ID = 'catapult-cplt-c1';
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 65;
 
 /** What each released mesh holds: hip tops, the shells of one arm and the
  * shells of one launcher pod. A rebuilt model that changes a number fails
@@ -78,6 +80,7 @@ export function describeTorsoLoss({
   beforeAll(async () => {
     const { loadout } = await readGalleryRoster(ID, table.configuration);
     const fit = assembleCustomMount({
+      tonnage: TONNAGE,
       assetId: ID,
       level: MountLevel.Board,
       bodySurfaces: [],

@@ -90,7 +90,7 @@ function box(group: G, lo: Vec, hi: Vec): IMiniatureSurface {
     material: M.Armor,
     positions: new Float32Array(corners.flat()),
     normals: new Float32Array(24),
-    indices: new Uint16Array(
+    indices: new Uint32Array(
       faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]),
     ),
   } as IMiniatureSurface;
@@ -430,13 +430,13 @@ describe('own-print assembly', () => {
     surfaces = merge([...body, ...sized]),
     placed = placement,
   ) =>
-    jest.mocked(assembleCustomMount).mockImplementation(
-      (input) =>
-        ({
-          surfaces: input.loadout.length ? surfaces : input.bodySurfaces,
-          placements: input.loadout.length ? [placed] : [],
-        }) as ReturnType<typeof assembleCustomMount>,
-    );
+    jest.mocked(assembleCustomMount).mockImplementation((input) => ({
+      parts: [],
+      surfaces: input.loadout.length ? surfaces : input.bodySurfaces,
+      placements: input.loadout.length ? [placed] : [],
+      emptyCovers: [],
+      leftOff: [],
+    }));
   const run = (given: GalleryTable = table) =>
     assembleOwnPrint(
       { name: 'Family', scope: 'here' },
@@ -446,7 +446,7 @@ describe('own-print assembly', () => {
         table: given,
         level: MountLevel.Board,
         selected: [{ key: 'w', style: 'laser.s2', seat, surfaces: piece }],
-        loadout: [{}] as Parameters<typeof assembleOwnPrint>[1]['loadout'],
+        loadout: [{ instanceId: 'w', equipmentId: 'ml', name: 'Medium Laser' }],
         tonnage,
       },
     );
@@ -481,9 +481,12 @@ describe('own-print assembly', () => {
 
   it('rejects a bare assembly that is not the body', () => {
     jest.mocked(assembleCustomMount).mockReturnValue({
+      parts: [],
       surfaces: merge([...body, ...sized]),
       placements: [placement],
-    } as ReturnType<typeof assembleCustomMount>);
+      emptyCovers: [],
+      leftOff: [],
+    });
     expect(run).toThrow('Family stock geometry mismatch here');
   });
 

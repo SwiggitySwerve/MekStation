@@ -137,16 +137,20 @@ it('keeps aperture evidence only at the exact seat, single style and detail leve
     [moved, [style], level],
     [seat, [style], MountLevel.Board],
     [seat, ['laser.s2'], level],
-    [seat, [style, style], level],
     [seat, [], level],
   ] as const) {
     const [at, styles, lod] = args;
-    const fallback = resolve(at, styles, lod);
+    const fallback = resolve(at, styles, lod, SIZING);
     expect(fallback.mouths).toBeUndefined();
     expect(surfaceDigest(fallback.weapons.flat())).toBe(
       surfaceDigest(seatHardware(at, styles, lod, SIZING).weapons.flat()),
     );
   }
+  // One gun per connection point: a pair is refused, never drawn with the
+  // one gun's evidence.
+  expect(() => resolve(seat, [style, style], level, SIZING)).toThrow(
+    'One gun per connection point: ' + seat.id,
+  );
   expect(() =>
     stockPieceHardware(
       library,

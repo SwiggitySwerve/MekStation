@@ -66,9 +66,6 @@ itWithModels(
       sections: true,
       custom: true,
     });
-    process.stderr.write(
-      'DBG ' + JSON.stringify([row.clear, row.issues, row]) + '\n',
-    );
     expect(row.clear).toBe(9);
     const p = await print();
     for (const lv of [MountLevel.Studio, MountLevel.Board]) {

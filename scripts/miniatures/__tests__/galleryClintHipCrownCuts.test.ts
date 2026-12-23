@@ -41,6 +41,9 @@ import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 40;
+
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
@@ -501,6 +504,7 @@ for (const level of LEVELS) {
         omittedSections: readonly S[],
       ) =>
         assembleCustomMount({
+          tonnage: TONNAGE,
           assetId: record.modelId,
           level,
           bodySurfaces: body,

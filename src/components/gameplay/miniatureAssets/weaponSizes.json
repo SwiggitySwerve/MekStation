@@ -10,7 +10,18 @@
   "classes": ["light", "medium", "heavy", "assault", "above"],
   "useStyle": {
     "isrischyperlaser-registry": "laser.s3",
-    "light-blazer-registry": "laser.s3"
+    "light-blazer-registry": "laser.s3",
+    "light-blazer": "laser.s3",
+    "lightblazer": "laser.s3",
+    "islightblazer": "laser.s3",
+    "islightblazerr": "laser.s3",
+    "is-light-blazer": "laser.s3",
+    "light-blazer-is": "laser.s3",
+    "risc-hyper-laser": "laser.s3",
+    "rischyperlaser": "laser.s3",
+    "isrischyperlaser": "laser.s3",
+    "is-risc-hyper-laser": "laser.s3",
+    "risc-hyper-laser-is": "laser.s3"
   },
   "styles": {
     "laser.s1": {
@@ -168,7 +179,8 @@
       "mouth": 0.573
     },
     "missile.thunderbolt.s1.r5": {
-      "kind": "gun"
+      "kind": "gun",
+      "mouth": 1.78
     },
     "machine-gun.ams.s1": {
       "kind": "gun"
@@ -224,13 +236,16 @@
       "mouth": 0.407
     },
     "missile.thunderbolt.s2.r10": {
-      "kind": "gun"
+      "kind": "gun",
+      "mouth": 2.016
     },
     "missile.thunderbolt.s2.r15": {
-      "kind": "gun"
+      "kind": "gun",
+      "mouth": 2.253
     },
     "missile.thunderbolt.s3.r20": {
-      "kind": "gun"
+      "kind": "gun",
+      "mouth": 2.489
     },
     "autocannon.lb-x.s1.r2": {
       "kind": "gun"
@@ -280,7 +295,8 @@
       "kind": "gun"
     },
     "missile.narc.s1": {
-      "kind": "gun"
+      "kind": "gun",
+      "mouth": 1.504
     },
     "missile.atm.s1.r3": {
       "kind": "tube-srm",
@@ -426,7 +442,8 @@
       "kind": "gun"
     },
     "rocket.grenade.s1": {
-      "kind": "gun"
+      "kind": "gun",
+      "mouth": 1.15
     }
   },
   "mechLength": {}

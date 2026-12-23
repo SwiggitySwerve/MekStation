@@ -15,19 +15,17 @@ import { recoverStockPieces } from '../gallery/stockPieces';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 40;
-const SIZING = { tonnage: TONNAGE };
-
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-for (const [id, model, styles] of [
-  ['initiate-ini-02', 'initiate-ini-04', ['ppc.light.s1', 'ppc.light.s1']],
+// The tonnage of each mech sets every gun's size.
+for (const [id, model, tonnage, styles] of [
+  ['initiate-ini-02', 'initiate-ini-04', 40, ['ppc.light.s1', 'ppc.light.s1']],
   [
     'notos-prime',
     'notos-a',
+    60,
     ['gauss.hyper.s2.r20', 'laser.er.s1', 'laser.er.s1'],
   ],
 ] as const) {
@@ -75,11 +73,12 @@ for (const [id, model, styles] of [
           body,
           paired,
           placements,
+          tonnage,
         };
         const stock = recoverStockPieces(input)!;
         expect(stock.pieces).toEqual(r.stockPieces);
         const request = {
-          tonnage: TONNAGE,
+          tonnage,
           assetId: model,
           table,
           level,
@@ -105,7 +104,7 @@ for (const [id, model, styles] of [
         const empty = stripMesh(body, G.Upper);
         for (const p of stock.pieces) {
           const seat = table.hardpoints.find((s) => s.id === p.hardpointId)!;
-          const part = stock.hardware(seat, [p.style], level, SIZING)
+          const part = stock.hardware(seat, [p.style], level, { tonnage })
             .weapons[0];
           expect(surfaceDigest(part)).toBe(p.surfaceHash);
           const print = stripMesh(part, G.Upper);

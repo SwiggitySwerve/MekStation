@@ -1,15 +1,20 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { fittedBarrelSize } from '@/components/gameplay/miniatureAssets/fitBarrel';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
   MountLevel,
+  transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { MODULE_STYLES } from '@/components/gameplay/miniatureAssets/weapons/styles';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { invertFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
@@ -93,12 +98,16 @@ itWithModels(
         const gun = meshTree(weapon);
         expect(crosses(carrier, gun)).toBe(true);
         expect(crosses(hand, gun)).toBe(false);
-        const size = fittedBarrelSize(fit, style);
-        expect(size.front).toEqual(fit.front);
-        if (!style.startsWith('flamer.')) {
-          expect(size.width).toEqual(fit.width);
-          expect(size.height).toEqual(fit.height);
-        }
+        // The table gives the thickness, the artist's print the muzzle.
+        const { rest } = seat.anchor;
+        const { lo, hi } = groupBounds(
+          transformByFrame(weapon, invertFrame({ ...rest, scale: 1 })),
+          seat.group,
+        );
+        const table = gunExtents(style, level, SIZING);
+        expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+        expect(hi[2] - lo[2]).toBeCloseTo(table.height, 4);
+        expect(hi[1]).toBeCloseTo(fit.front * rest.scale, 4);
       }
     }
   },

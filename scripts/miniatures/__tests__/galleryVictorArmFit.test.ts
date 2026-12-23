@@ -260,23 +260,6 @@ itWithModels(
     const { record, row } = await prepareBody(job, recipes, directory, false);
     expect(record.approved).toBe(false);
     expect(record.modelId).toBe(id);
-    process.stdout.write(
-      'DBG ' +
-        JSON.stringify({
-          row,
-          checks: record.checks,
-          variants: record.variants,
-          levels: Object.fromEntries(
-            Object.entries(record.levels).map(([k, v]) => [
-              k,
-              Object.fromEntries(
-                Object.entries(v).filter(([n]) => /issue|warning/i.test(n)),
-              ),
-            ]),
-          ),
-        }) +
-        '\n',
-    );
     expect(record.checks).toMatchObject({
       registration: true,
       paired: 4,

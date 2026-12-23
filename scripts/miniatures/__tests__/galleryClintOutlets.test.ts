@@ -230,6 +230,7 @@ itWithModels(
         geometry: print.geometry,
         cuts,
         level: lv,
+        sizing: SIZING,
       });
       expect(blocked.anchor).toEqual(initial.anchor);
       expect(record.levels[lv].removals.map((r) => r.location).sort()).toEqual([

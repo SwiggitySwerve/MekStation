@@ -11,6 +11,7 @@ import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/ha
 import { transformByFrame } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import {
+  artistReach,
   gunExtents,
   gunFactors,
   type IGunSizing,
@@ -28,9 +29,11 @@ interface ISized {
   readonly mouths?: readonly IMeasuredMouth[];
 }
 
-/** Scale a piece so its outer box along the seat axes is the table box. A
- * launcher with measured mouths is scaled until its tubes are the table size,
- * because its casing is the bay. */
+/** Scale a piece so its outer box along the seat axes is the table box. On a
+ * seat whose printed barrel was measured it keeps the artist's muzzle plane
+ * instead of the table length, like our module there. A launcher with measured
+ * mouths is scaled until its tubes are the table size, because its casing is
+ * the bay. */
 export function tableSized(
   piece: ISized,
   seat: ISeatHardpoint,
@@ -50,9 +53,11 @@ export function tableSized(
     });
   const center = [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2];
   const box = gunExtents(style, level, sizing);
+  const reach = artistReach(seat, style);
   let k = [
     box.width / (hi[0] - lo[0]),
-    box.length / (hi[1] - lo[1]),
+    // The seat is the fixed point along the bore, so this keeps the muzzle.
+    reach && hi[1] > 0 ? reach / hi[1] : box.length / (hi[1] - lo[1]),
     box.height / (hi[2] - lo[2]),
   ];
   if (isLauncherStyle(style) && piece.mouths?.length) {

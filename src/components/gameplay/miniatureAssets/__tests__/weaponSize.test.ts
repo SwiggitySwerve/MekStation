@@ -4,6 +4,7 @@
  */
 import { boardScaleFactor } from '../../battleMiniatures/boardScale';
 import { MODULE_STYLES } from '../weapons';
+import { isLauncherStyle } from '../weapons/layout';
 import { gunFactors, weightStep, WEAPON_SIZES } from '../weaponSize';
 import { weaponModuleStyle } from '../weaponStyle';
 
@@ -22,9 +23,8 @@ describe('weapon size table', () => {
       const size = gunFactors(style, { tonnage: 55 });
       expect(size.across).toBeGreaterThan(0);
       expect(size.along).toBeGreaterThan(0);
-      expect(size.mouth !== undefined).toBe(
-        WEAPON_SIZES.styles[style].kind.startsWith('tube-'),
-      );
+      // Every launcher, of one round too, has a table opening.
+      expect(size.mouth !== undefined).toBe(isLauncherStyle(style));
     }
   });
 
@@ -105,12 +105,44 @@ describe('weapon size table', () => {
 });
 
 describe('relabelled weapons', () => {
-  it.each(['isrischyperlaser-registry', 'light-blazer-registry'])(
-    'draws %s with the module the table names',
-    (equipmentId) => {
-      expect(weaponModuleStyle({ equipmentId, name: equipmentId })).toBe(
+  // Every id form the data holds, alone and as a roster row knows it.
+  it.each([
+    'light-blazer-registry',
+    'light-blazer',
+    'Light Blazer',
+    'Light Blazer (R)',
+    'LightBlazer',
+    'ISLightBlazer',
+    'ISLightBlazerr',
+    'IS Light Blazer',
+    'Light Blazer [IS]',
+    'isrischyperlaser-registry',
+    'risc-hyper-laser',
+    'RISC Hyper Laser',
+    'ISRISCHyperLaser',
+    'IS RISC Hyper Laser',
+    'RISC Hyper Laser [IS]',
+    'RISCHyperLaser',
+    'rischyperlaser',
+  ])('draws %s with the module the table names', (equipmentId) => {
+    expect(weaponModuleStyle({ equipmentId, name: equipmentId })).toBe(
+      'laser.s3',
+    );
+  });
+
+  it.each(['Light Blazer', 'RISC Hyper Laser'])(
+    'knows %s by its name under a roster row id',
+    (name) => {
+      expect(weaponModuleStyle({ equipmentId: 'row-7', name })).toBe(
         'laser.s3',
       );
     },
   );
+
+  it.each([
+    ['binary-laser-blazer-cannon', 'Blazer Cannon', 'laser.blazer.s3'],
+    ['medium-laser', 'Medium Laser', 'laser.s2'],
+  ])('leaves %s alone', (equipmentId, name, style) => {
+    expect(weaponModuleStyle({ equipmentId, name })).toBe(style);
+  });
 });
