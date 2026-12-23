@@ -114,7 +114,7 @@ Rules that save time:
 | `blk_protomech_converter.py`                                                                                    | `families/protomech.ts`                                                         |
 | `blk_battlearmor_converter.py`, `blk_battlearmor_fields.py`                                                     | `families/battlearmor.ts`                                                       |
 | `blk_capital_converter.py`, `blk_capital_tables.py`                                                             | `families/capital.ts`                                                           |
-| `blk_vehicle_*.py`, `combat_vehicle_engine.py`                                                                  | `families/vehicle.ts` or a folder                                               |
+| `blk_vehicle_*.py`, `combat_vehicle_engine.py`                                                                  | `families/vehicle*.ts`                                                          |
 | `blk_aerospace_*.py`, `blk_small_craft_armor_weight.py`                                                         | `families/aerospace.ts` or a folder                                             |
 | `blk_infantry_*.py`                                                                                             | `families/infantry/`                                                            |
 | `mtf_converter.py`, `mtf_parser*.py`, `mtf_source_equipment.py`, `mtf_serialized_models.py`, `enum_mapping*.py` | `families/battlemech/`                                                          |
@@ -140,9 +140,11 @@ Not decided here, because they are not conversion: `mtf_text_regeneration.py`,
 - **Infantry** (1,820): divisors are floats; numbers follow an `isdigit` rule;
   custom beast mounts; strict UTF-8; its own MUL id rule; each parity target
   names its field.
-- **Vehicles** (1,444): engine rating and suspension; armor layouts and patchwork
-  armor; several floats; its own file-name rule; the strict export also takes
-  fixed-wing support units (`convertOther`); parity looks at the last design, as it does for aerospace and capital ships.
+- **Vehicles** (1,444): ported. A support rating of a fractional tonnage is a
+  float unless the cap of 500 replaces it. The app spells armor locations
+  `Front Right`; the catalog spells them `FRONT_RIGHT`. The strict export takes
+  fixed-wing support units through `convertOther` (the aerospace converter);
+  parity looks at the last design.
 - **Aerospace** (620): Python runs TypeScript for the Small Craft armor weight, so
   call that code directly; four catalog folders (three in the strict export) and `unsupportedUnitTypes`; BAR
   armor; rounding to two digits.
@@ -197,6 +199,8 @@ differences today.
 | the other `test_mtf_*.py`                                                                                       | `battlemech.test.ts`                                                                                                                                   |
 | every other `test_blk_*.py` and `test_mtf_*.py`, `test_vehicle_suspension.py`, `test_support_vehicle_engine.py` | with their family                                                                                                                                      |
 | `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | `battlemech-names.test.ts`, `src/types/formats/__tests__/armorIdentity.test.ts`                                                                        |
+| `test_vehicle_suspension.py`, `test_support_vehicle_engine.py`, `test_blk_vehicle_*.py`                         | `vehicle*.test.ts`, also the vehicle cases of shared tests; fixed-wing support goes with aerospace                                                     |
+| `test_armor_identity_owner.py`, `test_armor_accepted_names.py`                                                  | with BattleMechs; they check the shared armor table against MTF spellings                                                                              |
 
 ## When Python goes
 
