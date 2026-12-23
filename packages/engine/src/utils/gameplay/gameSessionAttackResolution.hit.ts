@@ -139,7 +139,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     input.weaponData,
     input.weaponId,
   );
-  const rackSize = clusterRackSize(input.weaponId, input.weaponName);
+  const rackSize = clusterRackSize(input.weaponId, input.weaponName, distance);
   const shot = rackSize
     ? missileShotContext(
         currentSession.currentState,
@@ -177,6 +177,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       )
     : 0;
   const selectedAMSResult = resolveSelectedAMSCluster({
+    range: distance,
     clusterModifier,
     streakLockBroken: shot?.streakLockBroken,
     session: currentSession,
@@ -199,6 +200,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     };
   } else {
     const clusterDamage = resolveMissileClusterDamage({
+      range: distance,
       clusterModifier,
       streakLockBroken: shot?.streakLockBroken,
       weaponId: input.weaponId,

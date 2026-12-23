@@ -107,7 +107,11 @@ function resolveMissileClusterHit(options: {
   clusterContext?: IMissileClusterModifierContext;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, d6Roller, shotWeapon } = options;
-  const rackSize = clusterRackSize(baseWeapon.id, baseWeapon.name);
+  const rackSize = clusterRackSize(
+    baseWeapon.id,
+    baseWeapon.name,
+    clusterContext?.attackRange,
+  );
   if (rackSize === undefined) return { weapon: shotWeapon };
 
   const clusterDice: number[] = [];

@@ -43,12 +43,30 @@ export function isMissileClusterWeapon(
   return MISSILE_FAMILY.test(weaponTypeText(weaponId, weaponName));
 }
 
-/** Rack size of a missile launcher; else undefined. */
+/** Every Extended LRM launcher's minimum range (ISExtendedLRM5.java). */
+export const EXTENDED_LRM_MINIMUM = 10;
+
+export function isExtendedLrm(text: string): boolean {
+  return /extended[ -]?lrm|(?<![a-z])elrm/i.test(text);
+}
+
+/**
+ * Rack size of a missile launcher; else undefined. An Extended LRM launcher
+ * fired at `range` hexes, at or inside its minimum, has half of it, rounded up
+ * (LRMHandler.java:362-371, TWRulesWeapons.java:88-94, 48fcb2f64a1b).
+ */
 export function missileRackSize(
   weaponId: string,
   weaponName: string,
+  range?: number,
 ): number | undefined {
-  return rackIn(MISSILE_RACK, weaponId, weaponName);
+  const rack = rackIn(MISSILE_RACK, weaponId, weaponName);
+  return rack !== undefined &&
+    range !== undefined &&
+    range <= EXTENDED_LRM_MINIMUM &&
+    isExtendedLrm(weaponTypeText(weaponId, weaponName))
+    ? Math.ceil(rack / 2)
+    : rack;
 }
 
 function hyperAssaultGaussRack(
@@ -91,13 +109,14 @@ export function roundsPerShot(weaponId: string, weaponName: string): number {
 export function clusterRackSize(
   weaponId: string,
   weaponName: string,
+  range?: number,
 ): number | undefined {
   const guns = machineGunArraySize(weaponId, weaponName);
   // An array down to one gun hits with it (MGAWeaponHandler.java:140).
   if (guns !== undefined) return guns > 1 ? guns : undefined;
   if (isSilverBulletGauss(weaponId, weaponName)) return SILVER_BULLET_PELLETS;
   return (
-    missileRackSize(weaponId, weaponName) ??
+    missileRackSize(weaponId, weaponName, range) ??
     hyperAssaultGaussRack(weaponId, weaponName)
   );
 }
