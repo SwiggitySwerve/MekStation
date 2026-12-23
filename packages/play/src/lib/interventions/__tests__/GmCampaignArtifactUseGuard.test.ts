@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { appendCampaignCommandBatch } from '@/lib/campaign/sync/JournalCampaignEventStore';

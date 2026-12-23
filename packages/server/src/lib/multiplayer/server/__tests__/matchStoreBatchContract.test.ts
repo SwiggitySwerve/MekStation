@@ -63,15 +63,15 @@ jest.mock(
   },
 );
 
+import type {
+  IMatchCommandBatch,
+  MatchBatchAppendResult,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
 import {
   MatchNotFoundError,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
-
-import type {
-  IMatchCommandBatch,
-  MatchBatchAppendResult,
-} from '../matchCommandBatch';
 
 import { createCampaignSessionMembershipPort } from '../campaignSessionMembershipPort';
 import { DurableMatchStore } from '../DurableMatchStore';

@@ -27,7 +27,6 @@ export {
   type CampaignSaveSnapshot,
   type CampaignSaveState,
   type ICampaignFlushSkip,
-  type ICampaignLaunchConflict,
   type ICampaignSaveConflict,
   type ICampaignSaveRefusal,
 } from './campaignSaveState.types';

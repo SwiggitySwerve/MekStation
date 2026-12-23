@@ -10,6 +10,7 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 
 import {
@@ -18,7 +19,6 @@ import {
 } from '@/lib/campaign/authority/campaignAuthorityMode';
 
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
-import type { ICampaignCutoverMarker } from './campaignAuthorityMigration';
 
 import { JournalCampaignEventStore } from '../sync/JournalCampaignEventStore';
 

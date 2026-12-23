@@ -21,6 +21,7 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/event-store/spec.md
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type {
   ICampaignAuthoritativeState,
@@ -36,7 +37,6 @@ import {
 import {
   advanceAfterShadowParity,
   evaluateShadowParity,
-  type ICampaignCutoverMarker,
 } from './campaignAuthorityMigration';
 
 export type CampaignShadowParityOutcome =

@@ -1,3 +1,4 @@
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type {
   IJournalAuthorityPathResult,
   JournalAuthorityRecovery,
@@ -15,7 +16,6 @@ import {
 } from '@/lib/multiplayer/server/intentRefusal';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
 
-import type { IMatchCommandReceipt } from './matchCommandBatch';
 import type { ICommandDecision } from './ServerMatchHostDecision';
 import type {
   IJournalAuthorityHostHandle,

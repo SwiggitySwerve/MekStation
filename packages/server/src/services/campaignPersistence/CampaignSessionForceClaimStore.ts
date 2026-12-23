@@ -15,6 +15,8 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.1)
  */
 
+import type { ICampaignSessionForceClaim } from '@/lib/campaign/coop/campaignForceRecords';
+
 import { getSQLiteService } from '../persistence/SQLiteService';
 
 /** What the store did, or who stopped it. */
@@ -26,13 +28,6 @@ export type ClaimForceResult =
 
 interface IClaimRow {
   readonly participant_id: string;
-}
-
-/** One durable claim row, as migration reads them back. */
-export interface ICampaignSessionForceClaim {
-  readonly missionId: string;
-  readonly forceId: string;
-  readonly participantId: string;
 }
 
 interface IFullClaimRow {

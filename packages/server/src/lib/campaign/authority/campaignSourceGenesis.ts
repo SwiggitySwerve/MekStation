@@ -21,6 +21,7 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type {
   IEventJournal,
   IResolvedJournalPrincipal,
@@ -43,10 +44,7 @@ import {
   computeCampaignStateDigest,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import {
-  createJournalNativeMarker,
-  type ICampaignCutoverMarker,
-} from './campaignAuthorityMigration';
+import { createJournalNativeMarker } from './campaignAuthorityMigration';
 
 const READINESS_STATUS = {
   Ready: 'operational',

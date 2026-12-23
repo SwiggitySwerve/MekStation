@@ -400,6 +400,8 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     gates['pr-desktop'] = gates.desktop;
     // Profiles count a ready PR's run: drafts hold jobs, never add them.
     gates.ready = true;
+    // A pull request runs no test suites during the repository split.
+    gates.tests = false;
     const census = expanded.map((entry) => {
       const gate = jobGate(jobs[entry.id]);
       for (const name of gate ?? [])

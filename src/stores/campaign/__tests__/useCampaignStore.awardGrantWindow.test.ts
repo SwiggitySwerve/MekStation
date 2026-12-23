@@ -25,7 +25,7 @@ import {
   getDayPipeline,
   type IDayProcessor,
 } from '@/lib/campaign/dayPipeline';
-import { autoAwardsProcessor } from '@/lib/campaign/processors';
+import { createAutoAwardsProcessor } from '@/lib/campaign/processors';
 import { getPilotRepository } from '@/services/pilots';
 import {
   answer,
@@ -41,6 +41,7 @@ import {
   vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -53,6 +54,8 @@ import {
   resetDayWorld,
   type DayWorldMode,
 } from './campaignDayWorld.test-helpers';
+
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 

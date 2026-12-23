@@ -48,10 +48,6 @@ describe('P2P_CONFIG', () => {
     expect(P2P_CONFIG.maxConnections).toBeLessThanOrEqual(100);
   });
 
-  it('should have 6-char room codes', () => {
-    expect(P2P_CONFIG.roomCodeLength).toBe(6);
-  });
-
   it('should have reasonable reconnect settings', () => {
     expect(P2P_CONFIG.maxReconnectAttempts).toBeGreaterThan(0);
     expect(P2P_CONFIG.reconnectBaseDelay).toBeGreaterThan(0);

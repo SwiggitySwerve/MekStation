@@ -9,8 +9,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 export const PILOT_VAULT_NOT_LOADED =
   'The pilot vault could not be loaded, so this battle was not applied. It stays queued; try again once the pilots load.';
@@ -32,12 +31,13 @@ export function writesPilotVault(campaign: ICampaign): boolean {
 export function outcomesAwaitPilotVault(
   campaign: ICampaign,
   outcomes: readonly ICombatOutcome[],
+  stores: ICampaignDayStores,
 ): boolean {
   if (!writesPilotVault(campaign)) return false;
-  const { vaultLoaded, pilots } = usePilotStore.getState();
+  const { vaultLoaded, pilots } = stores.vault.getState();
   if (vaultLoaded || pilots.length > 0) return false;
   const rostered = new Set(
-    useCampaignRosterStore.getState().pilots.map((entry) => entry.pilotId),
+    stores.roster.getState().pilots.map((entry) => entry.pilotId),
   );
   return outcomes.some((outcome) =>
     outcome.unitDeltas.some((delta) =>
@@ -54,8 +54,9 @@ export function outcomesAwaitPilotVault(
 export function loadPilotVaultFor(
   campaign: ICampaign,
   outcomes: readonly ICombatOutcome[],
+  stores: ICampaignDayStores,
 ): Promise<void> | null {
-  return outcomesAwaitPilotVault(campaign, outcomes)
-    ? usePilotStore.getState().loadPilots()
+  return outcomesAwaitPilotVault(campaign, outcomes, stores)
+    ? stores.vault.getState().loadPilots()
     : null;
 }

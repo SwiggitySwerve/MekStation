@@ -1,6 +1,6 @@
 # Copied shared-campaign access
 
-`verifyCopiedAccess({ campaign, matches?, asOf? })` checks, for the Phase 5 cutover coordinator, that shared-campaign access on isolated copies still means what it meant before the copy ([Phase 5](../../../../../docs/CAMPAIGN-HOUSE-RULES.md#phase-5--compatibility-and-cutover), [records to reconcile](../RULES.md#records-to-reconcile-before-cutover): grants, host IDs, seat and device links, delivery cursors). The [copy owner](../sqlite/README.md) proves bytes and tables, and the [link inventory](../links/README.md) proves record links. This folder proves the access records.
+`verifyCopiedAccess({ campaign, matches?, asOf? })` checks, for the Phase 5 cutover coordinator, that shared-campaign access on isolated copies still means what it meant before the copy ([Phase 5](../../../../../../../docs/CAMPAIGN-HOUSE-RULES.md#phase-5--compatibility-and-cutover), [records to reconcile](../RULES.md#records-to-reconcile-before-cutover): grants, host IDs, seat and device links, delivery cursors). The [copy owner](../sqlite/README.md) proves bytes and tables, and the [link inventory](../links/README.md) proves record links. This folder proves the access records.
 
 ## Use
 

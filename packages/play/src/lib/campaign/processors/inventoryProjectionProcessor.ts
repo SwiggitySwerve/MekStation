@@ -24,7 +24,8 @@ import type { ICampaignInventory } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { projectCampaignInventory } from '@/lib/campaign/inventory/projectCampaignInventory';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
   DayPhase,
@@ -92,29 +93,35 @@ export function attachCampaignInventory(
  *
  * Runs in `DayPhase.CLEANUP` — strictly after the battle-effects block
  * — and attaches the projected `ICampaignInventory` to the campaign
- * snapshot. Reads roster pilot injury state from `useCampaignRosterStore`
+ * snapshot. Reads roster pilot injury state from `stores.roster`
  * (the canonical personnel source, mirroring `postBattleProcessor`).
  */
-export const inventoryProjectionProcessor: IDayProcessor = {
-  id: 'inventory-projection',
-  phase: DayPhase.CLEANUP,
-  displayName: 'Post-Battle Inventory Projection',
+export function createInventoryProjectionProcessor(
+  stores: ICampaignDayStores,
+): IDayProcessor {
+  return {
+    id: 'inventory-projection',
+    phase: DayPhase.CLEANUP,
+    displayName: 'Post-Battle Inventory Projection',
 
-  process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    const rosterPilots = useCampaignRosterStore.getState().pilots;
-    const updated = attachCampaignInventory(
-      campaign,
-      rosterPilots,
-      date.toISOString(),
-    );
-    return { events: [], campaign: updated };
-  },
-};
+    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+      const rosterPilots = stores.roster.getState().pilots;
+      const updated = attachCampaignInventory(
+        campaign,
+        rosterPilots,
+        date.toISOString(),
+      );
+      return { events: [], campaign: updated };
+    },
+  };
+}
 
 /**
  * Register the inventory projection processor with the day pipeline.
  * Used by `processorRegistration.ts`.
  */
-export function registerInventoryProjectionProcessor(): void {
-  getDayPipeline().register(inventoryProjectionProcessor);
+export function registerInventoryProjectionProcessor(
+  stores: ICampaignDayStores,
+): void {
+  getDayPipeline().register(createInventoryProjectionProcessor(stores));
 }

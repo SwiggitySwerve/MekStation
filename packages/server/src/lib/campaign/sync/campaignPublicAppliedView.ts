@@ -6,9 +6,9 @@
 import type Database from 'better-sqlite3';
 
 import type { IStoredEvent } from '@/lib/events/journal/EventJournalContract';
+import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
 import type { CampaignProgressionRefusal } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
-import type { ICampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import type {
   CampaignEventScope,
   ICampaignAuthoritativeState,

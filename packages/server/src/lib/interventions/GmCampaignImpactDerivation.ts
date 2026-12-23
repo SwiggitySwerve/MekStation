@@ -15,10 +15,8 @@
 import type Database from 'better-sqlite3';
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import type {
-  IAffectedArtifact,
-  IArtifactManifestHeader,
-} from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IArtifactManifestHeader } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 

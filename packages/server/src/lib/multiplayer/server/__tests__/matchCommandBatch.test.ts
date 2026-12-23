@@ -28,17 +28,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import type {
-  IMatchCommandBatch,
-  IMatchCommandReceipt,
-} from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 

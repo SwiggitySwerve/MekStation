@@ -46,9 +46,10 @@
 
 import type Database from 'better-sqlite3';
 
+import type { ICampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
-import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
+import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -60,21 +61,6 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 /** The stream a campaign's authoritative history lives on. */
 export function campaignStreamRef(campaignId: string): IEventHistoryStreamRef {
   return { streamType: CAMPAIGN_STREAM_TYPE, streamId: campaignId };
-}
-
-/**
- * What a launch may name as its expected head.
- *
- * `revision` is the journal `streamRevision`, never a campaign event
- * sequence and never `SerializedCampaign.version`. The field is called
- * `revision` because that is what `IExpectedBranchHead` calls it, and
- * renaming it here would only move the confusion.
- */
-export interface ICampaignLaunchHead {
-  readonly kind: 'head';
-  readonly branchId: string;
-  readonly revision: number;
-  readonly effectiveGeneration: number;
 }
 
 export type CampaignLaunchHeadResult =

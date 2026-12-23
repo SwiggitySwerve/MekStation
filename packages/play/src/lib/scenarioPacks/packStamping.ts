@@ -114,7 +114,7 @@ function cloneJsonPayload<T>(payload: T): T {
  * cannot collide inside one millisecond the way the legacy
  * `${workerIndex}-${Date.now()}` e2e convention can); falls back to a
  * timestamp + random-base36 pair when unavailable (mirrors
- * `src/lib/campaign/persistence/deviceId.ts`'s `mintUuid` — jsdom does
+ * `packages/play/src/lib/campaign/persistence/deviceId.ts`'s `mintUuid` — jsdom does
  * not reliably expose `crypto.randomUUID`).
  */
 function mintUniqueIdSegment(): string {

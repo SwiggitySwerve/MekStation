@@ -2,8 +2,6 @@
  * Room Code Tests
  */
 
-import { P2P_CONFIG } from '@/lib/p2p/types';
-
 import {
   generateRoomCode,
   formatRoomCode,
@@ -12,6 +10,7 @@ import {
   parseRoomCode,
   getRoomCodeHint,
   getRoomCodePlaceholder,
+  ROOM_CODE_LENGTH,
 } from '../roomCodes';
 
 // =============================================================================
@@ -19,9 +18,13 @@ import {
 // =============================================================================
 
 describe('generateRoomCode', () => {
+  it('uses 6-char room codes', () => {
+    expect(ROOM_CODE_LENGTH).toBe(6);
+  });
+
   it('should generate a code of correct length', () => {
     const code = generateRoomCode();
-    expect(code.length).toBe(P2P_CONFIG.roomCodeLength);
+    expect(code.length).toBe(ROOM_CODE_LENGTH);
   });
 
   it('should generate uppercase codes', () => {

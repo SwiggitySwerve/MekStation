@@ -18,6 +18,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
@@ -38,9 +39,11 @@ import {
   serializeCampaign,
 } from '../persistence/serializeCampaign';
 import {
-  postBattleProcessor,
+  createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../processors/postBattleProcessor';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),

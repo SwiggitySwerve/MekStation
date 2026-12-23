@@ -82,8 +82,8 @@ first save and on reopen. It preserves distributed myomer placements and
 links to individual installations. It also keeps read-only source positions,
 turret markers and explicit vehicle movement and armor values.
 
-Version 7 preserves [mixed-tech cell names](../services/units/unitLoaderService/criticalSlotEquipment.RULES.md#mixed-tech-identity)
-when two variants share a display name. The [vehicle writer](../utils/construction/vehicle/vehicleContractProjection.ts)
+Version 7 preserves [mixed-tech cell names](../../packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment.RULES.md#mixed-tech-identity)
+when two variants share a display name. The [vehicle writer](../../packages/engine/src/utils/construction/vehicle/vehicleContractProjection.ts)
 keeps the native equipment ID in the portable list and the resolved ID for
 the editor. It preserves the installed engine and armor technology and
 records `hasNoControlSystems` where the native loader reads it. Derived
@@ -91,8 +91,8 @@ crew and weight class do not establish an edit. See MegaMek `48fcb2f64`,
 `Engine.java:1016–1101`, `BLKTankFile.java:143–151,268–274` and
 `BLKVTOLFile.java:140–200`.
 
-The same version writes native [manipulator IDs](../utils/construction/battlearmor/RULES.md#manipulators)
-such as `BABattleClaw`. A [foot platoon](../utils/construction/infantry/RULES.md#legacy-infantry-and-native-kit-identity)
+The same version writes native [manipulator IDs](../../packages/engine/src/utils/construction/battlearmor/RULES.md#manipulators)
+such as `BABattleClaw`. A [foot platoon](../../packages/engine/src/utils/construction/infantry/RULES.md#legacy-infantry-and-native-kit-identity)
 uses `Leg` and omits the armor kit ID when unequipped. See MegaMek
 `48fcb2f64`, `MiscType.java:11551–11557`, `EntityMovementMode.java:279–280`
 and `BLKInfantryFile.java:183–190`.

@@ -14,6 +14,7 @@
  * to the identical contract by `matchPublicationOutbox.test.ts`.
  */
 
+import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -22,8 +23,6 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import {

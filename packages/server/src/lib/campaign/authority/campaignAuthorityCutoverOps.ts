@@ -25,6 +25,10 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
+import type {
+  CampaignAuthorityMigrationState,
+  ICampaignCutoverMarker,
+} from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
@@ -33,11 +37,7 @@ import { readCampaign } from '@/services/campaignPersistence/CampaignPersistence
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
-import type {
-  CampaignAuthorityMigrationState,
-  ICampaignCutoverMarker,
-  RollbackDecision,
-} from './campaignAuthorityMigration';
+import type { RollbackDecision } from './campaignAuthorityMigration';
 import type { ICampaignMarkerIo } from './campaignLegacyAdoption';
 
 import { JournalCampaignEventStore } from '../sync/JournalCampaignEventStore';
