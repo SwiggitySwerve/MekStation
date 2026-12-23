@@ -6,7 +6,7 @@
 //   committed list of files server.js imports outside src/ and public/).
 // - compilers: the root package.json, package-lock.json or any tsconfig*.json.
 //   It follows these paths even when a global change turns every other gate on.
-// - equipment, combat, corpus, roadmap, miniatures, storybook: a changed file
+// - equipment, combat, corpus, miniatures, storybook: a changed file
 //   triggers the gate when it is in the import closure of that check's entry
 //   files, or matches one of the check's data rules (files the check reads at
 //   runtime, not by import).
@@ -57,7 +57,6 @@ export const GATES = [
   'equipment',
   'miniatures',
   'packaging',
-  'roadmap',
   'storybook',
 ];
 
@@ -193,28 +192,6 @@ export const CLOSURE_GATES = {
       /^scripts\/unit-conversion\//,
       /^scripts\/equipment-catalog\//,
       /^scripts\/validate-bv-[^/]*\.ts$/,
-      /^config\/jest\//,
-    ],
-  },
-  // The `roadmap` Jest project: tooling tests that spawn roadmap scripts under
-  // scripts/qc against temp copies of openspec/planning/. Listing the spawned
-  // scripts as entries lets importClosure pull in their transitive helpers
-  // (e.g. preserve-run-logs.mjs, review-identity/*, gm-two-player-campaign-core.cjs)
-  // automatically, while unrelated openspec specs/changes and src/ files stay gated off.
-  roadmap: {
-    entries(root) {
-      return [
-        ...jestSuites(root).roadmapSuites,
-        ...listFiles(root, 'scripts/qc', /^roadmap-.*\.mjs$/),
-        'scripts/qc/machine-idle.mjs',
-        'scripts/qc/validate-exact-main-regression-ladder.mjs',
-        'scripts/qc/run-gm-two-player-campaign.mjs',
-        'scripts/qc/validate-qc-registry.mjs',
-      ];
-    },
-    data: [
-      /^scripts\/qc\/(?:roadmap-|review-identity\/)/,
-      /^openspec\/planning\//,
       /^config\/jest\//,
     ],
   },

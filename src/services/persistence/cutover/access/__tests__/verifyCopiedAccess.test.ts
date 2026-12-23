@@ -6,7 +6,7 @@
  * against a restored copy. Each negative verifier case changes one copied
  * row or schema object.
  *
- * @spec openspec/planning/CAMPAIGN-HOUSE-RULES.md (Phase 5)
+ * @spec docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  * @spec openspec/specs/campaign-authority/spec.md
  */
 import Database from 'better-sqlite3';

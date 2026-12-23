@@ -12,10 +12,10 @@
  *   `ComputeTerrainMods.java:155,277-279`
  * - Hull-down defense modifier (MekStation v1 default replaces +1 partial cover
  *   with +2 total, 0 without partial cover; upstream stacks +1 + +2 = +3):
- *   `ComputeTerrainMods.java:283-291`, `openspec/planning/CAMPAIGN-HOUSE-RULES.md:22,26`
+ *   `ComputeTerrainMods.java:283-291`, `docs/CAMPAIGN-HOUSE-RULES.md:22,26`
  * - Pilot wounds on ranged to-hit (MekStation v1 default +1/wound on BattleMechs;
  *   upstream applies only to Aero/Tank/Building/Vessel crews):
- *   `ComputeAttackerToHitMods.java:423-451`, `openspec/planning/CAMPAIGN-HOUSE-RULES.md:21,26`
+ *   `ComputeAttackerToHitMods.java:423-451`, `docs/CAMPAIGN-HOUSE-RULES.md:21,26`
  */
 
 import { describe, expect, it } from '@jest/globals';

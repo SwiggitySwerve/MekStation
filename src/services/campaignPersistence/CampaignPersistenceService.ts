@@ -18,8 +18,6 @@
  * closed. `campaignRecordRow.plan` is the write chokepoint every PUT uses.
  *
  * @spec openspec/specs/campaign-persistence/spec.md
- * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D8)
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type Database from 'better-sqlite3';

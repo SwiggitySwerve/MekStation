@@ -340,8 +340,6 @@ export function HitChancePanel({
  * Props for `WithdrawalTrailingActions` — the action-bar trailing slot
  * holding the per-unit withdraw control plus the always-visible
  * concede button.
- *
- * @see openspec/changes/archive/2026-05-19-add-combat-morale-and-withdrawal/tasks.md § 4.1
  */
 export interface WithdrawalTrailingActionsProps {
   /** Live engine session — provides `declareWithdrawal` + `concede`. */

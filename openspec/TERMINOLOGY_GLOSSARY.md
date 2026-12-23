@@ -1198,7 +1198,7 @@ This glossary establishes **canonical terminology** for all MekStation OpenSpec 
 
 ## Command-Screen UI Doctrine Terms (v1.1, 2026-07-01)
 
-Source: `openspec/council-decisions/2026-06-30-command-screen-focus-doctrine.md`.
+Source: `git show 718d1917c:openspec/council-decisions/2026-06-30-command-screen-focus-doctrine.md`.
 
 #### Command Screen
 
@@ -1220,7 +1220,7 @@ On one-shot irreversible commits (e.g. Approve Travel), the consequence metrics 
 
 ## Tactical Movement Intent Terms (v1.1, 2026-07-01)
 
-Source: intent-first movement decision, `openspec/changes/archive/2026-07-02-tactical-movement-intent-composer/`.
+Source: intent-first movement decision, `git show 718d1917c:openspec/changes/archive/2026-07-02-tactical-movement-intent-composer/`.
 
 #### Movement Intent Composer
 
@@ -1260,7 +1260,7 @@ The final step of the composed flow: the affordable Movement Budgets are present
 
 ## Tactical Attack Intent Terms (v1.0, 2026-07-02)
 
-Per the intent-first attack declaration decision (`openspec/changes/archive/2026-07-03-attack-phase-intent-composer/`, accepted 2026-07-02) and the `tactical-attack-intent` capability. These extend the intent-first movement vocabulary into the weapon-attack phase.
+Per the intent-first attack declaration decision (`git show 718d1917c:openspec/changes/archive/2026-07-03-attack-phase-intent-composer/`, accepted 2026-07-02) and the `tactical-attack-intent` capability. These extend the intent-first movement vocabulary into the weapon-attack phase.
 
 #### Attack Intent Item
 

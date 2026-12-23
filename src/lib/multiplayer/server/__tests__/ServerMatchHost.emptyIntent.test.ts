@@ -1,7 +1,7 @@
 /**
  * A fresh combat order the engine accepts but that changes nothing.
  *
- * TLA-ts audit (docs/audits/2026-12-18-tla-ts.md): a second `Withdraw`
+ * A second `Withdraw`
  * for a unit that is already withdrawing is a sticky no-op in the engine
  * (`declarePlayerWithdrawal` returns the session unchanged), so the host
  * decides an empty batch. Before the fix neither the journal-authority

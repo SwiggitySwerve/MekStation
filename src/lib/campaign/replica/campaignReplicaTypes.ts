@@ -7,7 +7,6 @@
  * store, and never mutate a grant store. UI wiring is task 3.6;
  * transport is 3.3.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D6)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 

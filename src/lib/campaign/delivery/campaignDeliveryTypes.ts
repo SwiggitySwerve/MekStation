@@ -8,7 +8,6 @@
  * commitPosition, and eventDigest stay off this surface so withheld
  * activity cannot be counted or timed.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 

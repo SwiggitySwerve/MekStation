@@ -13,8 +13,6 @@
  *      checked dimensions.
  *   2. The FIX — `createDefaultInvariantRunner()` flags every one of
  *      those corruptions by invariant name.
- *
- * @see docs/audits/2026-06-09-full-codebase-review.md (E-7)
  */
 
 import {
