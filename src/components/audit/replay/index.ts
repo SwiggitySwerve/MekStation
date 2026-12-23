@@ -17,13 +17,6 @@ export {
   type ReplaySpeedSelectorProps,
 } from './ReplaySpeedSelector';
 
-// Current event overlay card
-export {
-  ReplayEventOverlay,
-  type ReplayEventOverlayProps,
-  type OverlayPosition,
-} from './ReplayEventOverlay';
-
 // Keyboard shortcuts handler
 export {
   ReplayKeyboardHandler,

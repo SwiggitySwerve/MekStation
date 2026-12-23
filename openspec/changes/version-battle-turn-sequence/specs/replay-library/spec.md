@@ -44,6 +44,22 @@ New alternating matches SHALL record producer 4 and the literal `alternating` se
 - **AND** rewinding SHALL exclude later declarations and terrain changes from the description
 - **AND** an incomplete event with no recorded result SHALL retain its event details without asserting a hit or miss
 
+#### Scenario: Read the battle log
+
+- **WHEN** a player opens the Battle Log for any recording
+- **THEN** the log SHALL list the battle by turn, with one row for each action and its result
+- **AND** repeated bookkeeping, heat, damage and component events SHALL fold into the row of the action they belong to
+- **AND** every recorded event SHALL belong to exactly one row, so the row for the current event is always marked
+- **AND** choosing a row SHALL move the playhead to that action
+
+#### Scenario: Name units and results in the log
+
+- **WHEN** a log row or the current event is described
+- **THEN** units SHALL carry the name and side colour they have on the map
+- **AND** a unit the opening does not name SHALL read as an unidentified unit
+- **AND** raw identifiers, placeholders and empty values SHALL NOT be shown
+- **AND** an event that lacks the details for a full sentence SHALL show its plain event name
+
 #### Scenario: Switch recordings
 
 - **WHEN** the player opens a game replay, the demo recording or a local event file

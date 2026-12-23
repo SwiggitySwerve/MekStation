@@ -1,19 +1,20 @@
 // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 import { useId } from 'react';
 
-import type { IBaseEvent } from '@/types/events';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { JsonlFileLoader, ReplayEventOverlay } from '@/components/audit/replay';
-import { EventTimeline } from '@/components/audit/timeline';
+import { JsonlFileLoader } from '@/components/audit/replay';
 import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { ReplayViewTab, ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
+import type { IReplayEventLine } from './replayEventLines';
 
 import { ReplayBattleRules } from './GameReplayPage.header';
 import styles from './GameReplayPage.module.css';
+import { ReplayCurrentEvent } from './ReplayCurrentEvent';
+import { ReplayEventList } from './ReplayEventList';
 
 interface IReplayDetailsProps {
   readonly compact: boolean;
@@ -24,8 +25,8 @@ interface IReplayDetailsProps {
 
 interface ReplaySidebarProps {
   readonly activeTab: ReplayViewTab;
-  readonly activeEvents: readonly IBaseEvent[];
-  readonly currentDescription?: string;
+  readonly events: readonly IGameEvent[];
+  readonly currentLine: IReplayEventLine | null;
   readonly source: 'upload' | 'demo' | 'match' | null;
   readonly replay: ReplayProjection;
   readonly uploadSummary: {
@@ -39,7 +40,6 @@ interface ReplaySidebarProps {
     events: readonly IGameEvent[],
     filename: string,
   ) => void;
-  readonly onEventClick: (event: IBaseEvent) => void;
   readonly onTabChange: (tab: ReplayViewTab) => void;
 }
 
@@ -81,15 +81,14 @@ export function ReplaySidebar({
 function ReplayDetails({
   battleRules,
   activeTab,
-  activeEvents,
-  currentDescription,
+  events,
+  currentLine,
   source,
   replay,
   uploadSummary,
   uploadedFilename,
   onClearUpload,
   onEventsLoaded,
-  onEventClick,
   onTabChange,
 }: ReplaySidebarProps &
   Pick<IReplayDetailsProps, 'battleRules'>): React.ReactElement {
@@ -102,8 +101,8 @@ function ReplayDetails({
           onEventsLoaded={onEventsLoaded}
           onClearUpload={onClearUpload}
           uploadedFilename={uploadedFilename}
-          loadedLabel={source === 'match' ? 'loaded from match log' : 'loaded'}
-          clearLabel={source === 'upload' ? 'clear upload' : 'clear replay'}
+          loadedLabel={source === 'match' ? 'Loaded from match log' : 'Loaded'}
+          clearLabel={source === 'upload' ? 'Clear Upload' : 'Clear Replay'}
           clearAriaLabel={
             source === 'upload'
               ? 'Clear uploaded file'
@@ -120,17 +119,25 @@ function ReplayDetails({
       <div className="shrink-0 p-2 lg:p-3">
         {activeTab === 'timeline' ? (
           <section aria-label="Current event">
-            <CurrentReplayEvent
-              replay={replay}
-              description={currentDescription}
-            />
+            {currentLine ? (
+              <ReplayCurrentEvent
+                event={events[replay.currentIndex]}
+                line={currentLine}
+                index={replay.currentIndex}
+                total={replay.totalEvents}
+              />
+            ) : (
+              <div className="text-text-theme-muted py-8 text-center">
+                <p>No event at current position</p>
+                <p className="mt-1 text-sm">Use controls to navigate</p>
+              </div>
+            )}
           </section>
         ) : (
-          <EventTimeline
-            events={activeEvents}
-            onEventClick={onEventClick}
-            selectedEventId={replay.currentEvent?.id}
-            maxHeight="none"
+          <ReplayEventList
+            events={events}
+            currentIndex={replay.currentIndex}
+            onSelect={replay.jumpToIndex}
           />
         )}
       </div>
@@ -158,7 +165,7 @@ function ReplayTabs({
         isActive={activeTab === 'events'}
         onClick={() => onTabChange('events')}
       >
-        All Events
+        Battle Log
       </ReplayTabButton>
     </div>
   );
@@ -186,32 +193,5 @@ function ReplayTabButton({
     >
       {children}
     </button>
-  );
-}
-
-function CurrentReplayEvent({
-  replay,
-  description,
-}: {
-  readonly replay: ReplayProjection;
-  readonly description?: string;
-}): React.ReactElement {
-  if (replay.currentEvent) {
-    return (
-      <ReplayEventOverlay
-        event={replay.currentEvent}
-        description={description}
-        eventIndex={replay.currentIndex}
-        totalEvents={replay.totalEvents}
-        position="inline"
-      />
-    );
-  }
-
-  return (
-    <div className="text-text-theme-muted py-8 text-center">
-      <p>No event at current position</p>
-      <p className="mt-1 text-sm">Use controls to navigate</p>
-    </div>
   );
 }

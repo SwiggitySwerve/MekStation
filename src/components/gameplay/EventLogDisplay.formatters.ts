@@ -5,17 +5,20 @@ import {
   formatUnitDestroyedEntry,
   humanLocation,
 } from '@/components/gameplay/damageFeedback';
+import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
 import {
   GameEventType,
   GameSide,
   MORALE_LEVELS,
+  MovementType,
   type IGameEndedPayload,
   type IMoraleShiftedPayload,
   type ICriticalHitResolvedPayload,
   type IComponentDestroyedPayload,
   type IDamageAppliedPayload,
   type IFormattedEvent,
+  type IHeatPayload,
   type IGameEvent,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
@@ -137,6 +140,16 @@ function formatInitiativeRolled(event: IGameEvent): IEventFormatParts {
   };
 }
 
+/** What each kind of move reads as. */
+export const MOVED: Partial<Record<string, string>> = {
+  [MovementType.Stationary]: 'Stood still',
+  [MovementType.Walk]: 'Walked',
+  [MovementType.Run]: 'Ran',
+  [MovementType.Sprint]: 'Sprinted',
+  [MovementType.Evade]: 'Evaded',
+  [MovementType.Jump]: 'Jumped',
+};
+
 function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as {
     unitId: string;
@@ -145,7 +158,7 @@ function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
   };
   return {
     unitId: payload.unitId,
-    text: `Unit moved (${payload.movementType}, ${payload.mpUsed} MP)`,
+    text: `${MOVED[payload.movementType] ?? 'Moved'} (${payload.mpUsed} MP)`,
   };
 }
 
@@ -168,16 +181,24 @@ function formatRuntimeMovementStateChanged(
   return { text: formatted.text, unitId: formatted.unitId };
 }
 
-function formatAttackDeclared(event: IGameEvent): IEventFormatParts {
+function formatAttackDeclared(
+  event: IGameEvent,
+  { unitName }: IEventFormatContext,
+): IEventFormatParts {
   const payload = event.payload as {
     attackerId: string;
-    targetId: string;
+    targetId?: string;
     weapons: readonly string[];
     toHitNumber: number;
   };
+  // A target this viewer cannot name is left out, not shown as an id.
+  const target =
+    payload.targetId && unitName(payload.targetId) !== payload.targetId
+      ? ` at ${unitName(payload.targetId)}`
+      : '';
   return {
     unitId: payload.attackerId,
-    text: `Attack declared: ${plural(payload.weapons.length, 'weapon')}, TN ${payload.toHitNumber}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+`,
   };
 }
 
@@ -218,7 +239,7 @@ function formatPhysicalAttackDeclared(
   const limbSuffix = payload.limb ? ` (${payload.limb})` : '';
   return {
     unitId: payload.attackerId,
-    text: `Physical attack declared: ${payload.attackType}${limbSuffix} vs ${unitName(payload.targetId)}, TN ${payload.toHitNumber}+`,
+    text: `Physical attack declared: ${payload.attackType}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
   };
 }
 
@@ -273,15 +294,25 @@ function formatDamageApplied(
   };
 }
 
+const HEAT_FROM: Partial<Record<IHeatPayload['source'], string>> = {
+  movement: ' from moving',
+  firing: ' from firing',
+  weapons: ' from firing',
+  engine_hit: ' from engine damage',
+  environment: ' from surroundings',
+  external: ' from an attack',
+};
+
 function formatHeatGenerated(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as {
     unitId: string;
     amount: number;
+    source?: IHeatPayload['source'];
     newTotal: number;
   };
   return {
     unitId: payload.unitId,
-    text: `Heat +${payload.amount} (total: ${payload.newTotal})`,
+    text: `Heat +${payload.amount}${(payload.source && HEAT_FROM[payload.source]) ?? ''} (total: ${payload.newTotal})`,
   };
 }
 
@@ -293,7 +324,7 @@ function formatHeatDissipated(event: IGameEvent): IEventFormatParts {
   };
   return {
     unitId: payload.unitId,
-    text: `Heat dissipated: ${Math.abs(payload.amount)} (total: ${payload.newTotal})`,
+    text: `Cooled ${Math.abs(payload.amount)} heat (total: ${payload.newTotal})`,
   };
 }
 
@@ -502,13 +533,16 @@ export function formatEvent(
 ): IFormattedEvent {
   const unitName = (unitId: string): string => actorLookup[unitId] ?? unitId;
   const formatter = EVENT_FORMATTERS[event.type];
-  const formatted = formatter
+  const formatted: IEventFormatParts = formatter
     ? formatter(event, { weaponLookup, unitName })
-    : {
+    : (formatCondition(
+        event,
+        (unitId) => actorLookup[unitId] ?? 'an unidentified unit',
+      ) ?? {
         text:
           event.type.charAt(0).toUpperCase() +
           event.type.slice(1).replace(/_/g, ' '),
-      };
+      });
 
   return {
     id: event.id,

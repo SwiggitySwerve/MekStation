@@ -13,11 +13,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { useSharedReplayPlayer } from '@/hooks/replay';
 import {
   makeStandardGameCreatedEvent,
   makeEvent,
 } from '@/hooks/replay/__tests__/useHexMapStateFromEvents.test-helpers';
-import { useGameReplayProjection } from '@/pages-modules/gameplay/games/useGameReplayProjection';
 import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
 import { useReplayKeyboardShortcuts } from '../ReplayKeyboardHandler';
@@ -100,7 +100,11 @@ function TimelineHarness({
   readonly spies: IShortcutSpies;
   readonly recording: readonly IGameEvent[];
 }): React.ReactElement {
-  const { replay } = useGameReplayProjection('test-game', recording);
+  const replay = useSharedReplayPlayer({
+    gameId: 'test-game',
+    events: recording,
+    baseInterval: 1000,
+  });
 
   useReplayKeyboardShortcuts({
     onPlay: replay.play,

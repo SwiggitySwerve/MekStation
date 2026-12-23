@@ -1629,13 +1629,6 @@ async function readyToFire(page: Page) {
     await expect(panel(page)).toBeHidden();
   }
   await advance(page).tap();
-  const confirm = page.getByRole('button', {
-    name: 'Confirm Lock movement',
-    exact: true,
-  });
-  await expect(confirm).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await confirm.tap();
   await expect(page.getByTestId('attack-intent-composer')).toBeVisible();
   await expect(orders(page)).toBeHidden();
   await expect(panel(page)).toBeHidden();
@@ -1901,18 +1894,9 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
     await expect(panel(page)).toBeHidden();
   }
   await expect(advance(page)).toContainText('Lock shooting');
+  await capture('lock-shooting');
   await advance(page).tap();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const confirm = page.getByRole('button', {
-    name: 'Confirm Lock shooting',
-    exact: true,
-  });
-  await capture('confirm');
-  await expectTouchSquare(confirm);
-  await expectTouchSquare(
-    page.getByRole('button', { name: 'Cancel', exact: true }),
-  );
-  await confirm.tap();
   const review = page.getByRole('button', { name: /Review \d+ shots?/i });
   await review.tap();
   const outcome = page.getByTestId('shot-outcome');

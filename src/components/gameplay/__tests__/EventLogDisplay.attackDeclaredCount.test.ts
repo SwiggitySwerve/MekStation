@@ -27,10 +27,20 @@ function attackDeclared(weapons: readonly string[]): IGameEvent {
 }
 
 it.each([
-  [['w1'], 'Attack declared: 1 weapon, TN 8'],
-  [['w1', 'w2', 'w3'], 'Attack declared: 3 weapons, TN 8'],
+  [['w1'], 'Aimed 1 weapon at Raven, needs 8+'],
+  [['w1', 'w2', 'w3'], 'Aimed 3 weapons at Raven, needs 8+'],
 ])('declares %j as %s', (weapons, text) => {
-  const formatted = formatEvent(attackDeclared(weapons));
+  const formatted = formatEvent(
+    attackDeclared(weapons),
+    {},
+    { target: 'Raven' },
+  );
   expect(formatted.text).toBe(text);
   expect(formatted.unitId).toBe('attacker');
+});
+
+it('leaves out a target it cannot name instead of printing the id', () => {
+  expect(formatEvent(attackDeclared(['w1'])).text).toBe(
+    'Aimed 1 weapon, needs 8+',
+  );
 });
