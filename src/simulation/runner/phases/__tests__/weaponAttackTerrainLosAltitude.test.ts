@@ -361,7 +361,6 @@ function runShotContext(options: {
       gameId: 'sim-terrain-los-alt',
       unitId: options.attackerId,
       weaponId: weapon.id,
-      d6Roller: () => 3,
       grid: options.grid,
       optionalRules: options.optionalRules ?? [],
       attackEvent: {

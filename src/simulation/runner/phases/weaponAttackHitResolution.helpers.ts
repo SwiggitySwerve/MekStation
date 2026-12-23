@@ -8,7 +8,7 @@ import {
 } from '@/types/gameplay';
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
-import { resolveDamage } from '@/utils/gameplay/damage';
+import { phaseDamageField, resolveDamage } from '@/utils/gameplay/damage';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
@@ -161,6 +161,18 @@ export function consumeWeaponAmmo(options: {
   return currentState;
 }
 
+/** Spend several rounds of the firing weapon, one `AmmoConsumed` per round. */
+export function consumeWeaponRounds(
+  rounds: number,
+  options: Parameters<typeof consumeWeaponAmmo>[0],
+): IGameState {
+  let { currentState } = options;
+  for (let round = 0; round < rounds; round++) {
+    currentState = consumeWeaponAmmo({ ...options, currentState });
+  }
+  return currentState;
+}
+
 /**
  * Per `combat-resolution` delta + `damage-system` delta: walk the ordered
  * `locationDamages` chain and emit `DamageApplied` → `LocationDestroyed`
@@ -214,6 +226,7 @@ export function emitDamageChainEvents(options: {
           unitId: targetId,
           location: locDmg.location,
           damage: locDmg.damage,
+          ...phaseDamageField(locDmg),
           armorRemaining: locDmg.armorRemaining,
           structureRemaining: locDmg.structureRemaining,
           locationDestroyed: locDmg.destroyed,

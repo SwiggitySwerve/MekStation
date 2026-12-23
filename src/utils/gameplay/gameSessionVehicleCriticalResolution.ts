@@ -16,6 +16,10 @@ import {
 
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
+import {
+  armorNegatedHit,
+  hardenedCriticalModifier,
+} from './damage/specialArmor';
 import { type D6Roller } from './diceTypes';
 import {
   createAmmoExplosionEvent,
@@ -51,8 +55,10 @@ interface IVehicleCriticalDispatchResult {
 export function resolveVehicleCriticalIfTriggered(
   input: IVehicleCriticalDispatchInput,
 ): IVehicleCriticalDispatchResult {
+  const [hit] = input.damageResult.locationDamages;
   const trigger =
-    input.hitLocation.isTAC ||
+    (input.hitLocation.isTAC &&
+      !armorNegatedHit({ ...hit, transferredDamage: 0 })) ||
     input.damageResult.locationDamages.some(
       (damage) => damage.structureExposed,
     );
@@ -63,6 +69,10 @@ export function resolveVehicleCriticalIfTriggered(
   }
 
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
+    rollModifier: hardenedCriticalModifier(
+      hit,
+      input.targetState.armorTypeByLocation,
+    ),
     location: input.location,
     motionType: input.damageResult.state.motionType,
     engineType: input.damageResult.state.engineType ?? EngineType.STANDARD,

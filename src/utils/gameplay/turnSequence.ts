@@ -20,6 +20,9 @@ import {
   hasSideTacticalGeniusInitiativeReroll,
 } from './initiativeModifiers';
 
+/** Ends the rerolls when a roller can only tie (TurnOrdered.java:411). */
+const MAX_TIE_REROLLS = 100;
+
 export function roll2d6(diceRoller: D6Roller = defaultD6Roller): number {
   return diceRoller() + diceRoller();
 }
@@ -109,6 +112,18 @@ export function rollInitiative(
     session.currentState,
     GameSide.Opponent,
   );
+  // Tied sides both roll again, keeping their bonuses, until one is ahead
+  // (MegaMek 48fcb2f64a1b TurnOrdered.java:512-547). The event records the
+  // deciding roll.
+  for (
+    let tie = 0;
+    tie < MAX_TIE_REROLLS &&
+    playerRoll + playerModifier === opponentRoll + opponentModifier;
+    tie++
+  ) {
+    playerRoll = roll2d6(diceRoller);
+    opponentRoll = roll2d6(diceRoller);
+  }
   const playerTotal = playerRoll + playerModifier;
   const opponentTotal = opponentRoll + opponentModifier;
 

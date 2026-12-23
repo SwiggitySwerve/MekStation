@@ -258,8 +258,8 @@ describe('BattleMech attack invalidation support catalog', () => {
       ].sourceRefs?.map(({ url }) => url),
     ).toEqual(
       expect.arrayContaining([
-        'src/simulation/runner/phases/weaponAttackShotContext.ts#L101-L261',
-        'src/simulation/runner/phases/weaponAttackShotContext.ts#L238-L261',
+        'src/simulation/runner/phases/weaponAttackShotContext.ts#L96-L256',
+        'src/simulation/runner/phases/weaponAttackShotContext.ts#L233-L256',
       ]),
     );
 
@@ -269,7 +269,7 @@ describe('BattleMech attack invalidation support catalog', () => {
       ].sourceRefs?.map(({ url }) => url),
     ).toEqual(
       expect.arrayContaining([
-        'src/simulation/runner/phases/weaponAttackShotContext.ts#L238-L261',
+        'src/simulation/runner/phases/weaponAttackShotContext.ts#L233-L256',
       ]),
     );
 
@@ -279,8 +279,8 @@ describe('BattleMech attack invalidation support catalog', () => {
       ),
     ).toEqual(
       expect.arrayContaining([
-        'src/simulation/runner/phases/weaponAttackShots.ts#L123-L192',
-        'src/simulation/runner/phases/weaponAttackFiringModes.ts#L117-L143',
+        'src/simulation/runner/phases/weaponAttackShots.ts#L126-L162',
+        'src/simulation/runner/phases/weaponAttackFiringModes.ts#L128-L146',
       ]),
     );
 
@@ -300,7 +300,7 @@ describe('BattleMech attack invalidation support catalog', () => {
       ].sourceRefs?.map(({ url }) => url),
     ).toEqual(
       expect.arrayContaining([
-        'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L177-L298',
+        'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L194-L316',
       ]),
     );
 

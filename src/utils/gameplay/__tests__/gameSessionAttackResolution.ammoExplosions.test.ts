@@ -398,9 +398,20 @@ describe('interactive attack critical ammo explosions', () => {
     expect(
       next.events.some((event) => event.type === GameEventType.TransferDamage),
     ).toBe(false);
+    // MegaMek 48fcb2f64 TWGameManager.java:24662-24694: CASE contains the
+    // damage, not the two pilot hits.
     expect(
-      next.events.some((event) => event.type === GameEventType.PilotHit),
-    ).toBe(false);
+      next.events
+        .filter((event) => event.type === GameEventType.PilotHit)
+        .map((event) => event.payload),
+    ).toEqual([
+      expect.objectContaining({
+        unitId: 'target',
+        wounds: 2,
+        totalWounds: 2,
+        source: 'ammo_explosion',
+      }),
+    ]);
     expect(
       next.currentState.units.target.ammoState?.[explodedBin.binId]
         .remainingRounds,

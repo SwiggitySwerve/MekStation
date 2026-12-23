@@ -14,6 +14,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
+import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 
@@ -164,6 +165,7 @@ export function createInitialUnitState(
     ...(unit.caseProtection !== undefined
       ? { caseProtection: unit.caseProtection }
       : {}),
+    ...startingArmorForCaseII(unit.caseProtection, unit.armorByLocation),
     pendingPSRs: [],
     weaponsFiredThisTurn: [],
     jammedWeapons: [],

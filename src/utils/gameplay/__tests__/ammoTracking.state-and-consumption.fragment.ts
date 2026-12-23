@@ -8,9 +8,7 @@ import {
   hasAmmoForWeapon,
   getFireableWeapons,
   resolveAmmoExplosion,
-  calculateCASEEffects,
   getCASEProtection,
-  resolveGaussExplosion,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
   selectRandomAmmoBin,
@@ -20,9 +18,7 @@ import {
   isEnergyWeapon,
   normalizeAmmoWeaponType,
   IAmmoConstructionData,
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 

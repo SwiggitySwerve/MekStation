@@ -125,7 +125,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/simulation/runner/phases/weaponAttack.ts#L1-L1346':
     'src/simulation/runner/phases/weaponAttackToHit.ts#L69-L103',
   'src/simulation/runner/phases/weaponAttack.ts#L1006-L1208':
-    'src/simulation/runner/phases/weaponAttackShotContext.ts#L238-L261',
+    'src/simulation/runner/phases/weaponAttackShotContext.ts#L233-L256',
   'src/simulation/runner/phases/weaponAttack.ts#L1044-L1062':
     'src/utils/gameplay/combatProjection.conditions.ts#L37-L62',
   'src/simulation/runner/phases/weaponAttack.ts#L1072-L1081':
@@ -133,27 +133,27 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/simulation/runner/phases/weaponAttack.ts#L1072-L1082':
     'src/utils/gameplay/combatProjection.conditions.ts#L37-L62',
   'src/simulation/runner/phases/weaponAttack.ts#L1178-L1229':
-    'src/simulation/runner/phases/weaponAttackShots.ts#L123-L192',
+    'src/simulation/runner/phases/weaponAttackShots.ts#L126-L162',
   'src/simulation/runner/phases/weaponAttack.ts#L1212-L1221':
-    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L96-L152',
+    'src/simulation/runner/phases/weaponAttackHitResolution.helpers.ts#L107-L162',
   'src/simulation/runner/phases/weaponAttack.ts#L1225-L1317':
     'src/simulation/runner/phases/weaponAttackHitResolution.ts#L145-L356',
   'src/simulation/runner/phases/weaponAttack.ts#L1273-L1302':
-    'src/simulation/runner/phases/weaponAttackShots.ts#L193-L226',
+    'src/simulation/runner/phases/weaponAttackShots.ts#L193-L238',
   'src/simulation/runner/phases/weaponAttack.ts#L141-L166':
     'src/utils/gameplay/missileGuidance.ts#L12-L33',
   'src/simulation/runner/phases/weaponAttack.ts#L395-L1320':
-    'src/simulation/runner/phases/weaponAttackShots.ts#L118-L260',
+    'src/simulation/runner/phases/weaponAttackShots.ts#L113-L303',
   'src/simulation/runner/phases/weaponAttack.ts#L395-L475':
     'src/simulation/runner/phases/weaponAttackAMSResolution.ts#L42-L119',
   'src/simulation/runner/phases/weaponAttack.ts#L581-L590':
     'src/simulation/runner/phases/weaponAttackUnit.ts#L24-L85',
   'src/simulation/runner/phases/weaponAttack.ts#L643-L803':
-    'src/simulation/runner/phases/weaponAttackShotContext.ts#L101-L261',
+    'src/simulation/runner/phases/weaponAttackShotContext.ts#L96-L256',
   'src/simulation/runner/phases/weaponAttack.ts#L754-L769':
     'src/simulation/runner/phases/weaponAttackContext.ts#L108-L118',
   'src/simulation/runner/phases/weaponAttack.ts#L818-L939':
-    'src/simulation/runner/phases/weaponAttackShotContext.ts#L123-L238',
+    'src/simulation/runner/phases/weaponAttackShotContext.ts#L118-L233',
   'src/simulation/runner/phases/weaponAttack.ts#L880-L940':
     'src/simulation/runner/phases/weaponAttackToHit.ts#L25-L103',
   'src/simulation/runner/phases/weaponAttack.ts#L969-L1004':
@@ -265,7 +265,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/utils/gameplay/__tests__/spaModifiers.test.ts#L852-L899':
     'src/utils/gameplay/__tests__/spaModifiers.04.fragment.ts#L115-L169',
   'src/utils/gameplay/__tests__/specialWeaponMechanics.test.ts#L908-L986':
-    'src/utils/gameplay/__tests__/specialWeaponMechanics.04.fragment.ts#L173-L348',
+    'src/utils/gameplay/__tests__/specialWeaponMechanics.04.fragment.ts#L164-L341',
   'src/utils/gameplay/__tests__/unitStateExtension.test.ts#L548-L596':
     'src/utils/gameplay/__tests__/unitStateExtension.04.fragment.ts#L216-L249',
   'src/utils/gameplay/__tests__/unitStateExtension.test.ts#L892-L956':
@@ -299,7 +299,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/utils/gameplay/gameSessionHeat.ts#L345-L1013':
     'src/utils/gameplay/gameSessionHeat.ts#L23-L70',
   'src/utils/gameplay/gameSessionHeat.ts#L657-L1156':
-    'src/utils/gameplay/gameSessionHeat.ammoExplosion.ts#L267-L353',
+    'src/utils/gameplay/gameSessionAttackResolution.ammoExplosions.ts#L89-L359',
   'src/utils/gameplay/gameSessionHeat.ts#L657-L940':
     'src/utils/gameplay/gameSessionHeat.sources.ts#L136-L266',
   'src/utils/gameplay/gameSessionHeat.ts#L858-L886':

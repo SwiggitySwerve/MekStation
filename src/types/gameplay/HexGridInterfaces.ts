@@ -330,8 +330,10 @@ export interface IMovementValidation {
 export interface IMovementCapability {
   /** Walking MP */
   readonly walkMP: number;
-  /** Running MP (calculated: ceil(walkMP * 1.5)) */
+  /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
+  /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */
+  readonly hardenedLegArmor?: boolean;
   /** Optional TacOps Sprint MP (calculated from walk MP and boosters) */
   readonly sprintMP?: number;
   /** Jump MP (0 if no jump jets) */

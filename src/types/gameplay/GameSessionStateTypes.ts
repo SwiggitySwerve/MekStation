@@ -356,9 +356,9 @@ export interface IUnitGameState {
    */
   readonly secondaryFacing?: Facing;
   /**
-   * Legacy relative torso-twist helper consumed by the AI firing-arc filter.
-   * New authoritative state should prefer `secondaryFacing`; this remains so
-   * older explicit fixtures can keep describing a one-hexside twist directly.
+   * Label folded from a saved `FacingChanged.torsoTwist`, where "left" is
+   * clockwise (`recordedTorsoTwistFacing`). `secondaryFacing` wins over it,
+   * and new battles never set it.
    */
   readonly torsoTwist?: 'left' | 'right';
   /** Current heat */
@@ -586,6 +586,8 @@ export interface IUnitGameState {
    * keys mean the location has no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  /** Undamaged armor by location, kept for CASE II units only. */
+  readonly startingArmor?: Readonly<Record<string, number>>;
   /** Pending piloting skill rolls to resolve */
   readonly pendingPSRs?: readonly IPendingPSR[];
   readonly weaponsFiredThisTurn?: readonly string[];

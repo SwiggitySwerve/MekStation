@@ -43,7 +43,7 @@ export const ARTIFICIAL_PAIN_SHUNT_AMMO_EXPLOSION_SOURCE_REFS = [
   canonicalSpaSourceRef(
     'mekstation-deviation',
     'MekStation resolveBattleMechAmmoExplosionPilotDamage returns zero for artificial_pain_shunt before applying Pain Resistance, Iron Man, or CASE relief.',
-    'src/utils/gameplay/ammoTracking/pilotDamage.ts#L29-L35',
+    'src/utils/gameplay/ammoTracking/pilotDamage.ts#L32-L57',
     'MekStation working-tree',
   ),
   canonicalSpaSourceRef(

@@ -208,6 +208,12 @@ function appendAdaptedArmorSeeds(
     patch.armorByLocation = { ...adapted.armor };
   }
   if (
+    unit.armorTypeByLocation === undefined &&
+    adapted.armorTypeByLocation !== undefined
+  ) {
+    patch.armorTypeByLocation = { ...adapted.armorTypeByLocation };
+  }
+  if (
     unit.structureByLocation === undefined &&
     Object.keys(adapted.structure ?? {}).length > 0
   ) {

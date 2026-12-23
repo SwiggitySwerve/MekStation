@@ -21,7 +21,7 @@ export interface ICreateDamageAppliedEventInput
     ICombatEventContext,
     Pick<
       IDamageAppliedPayload,
-      'aerospaceState' | 'aerospaceEvents' | 'sourceUnitId'
+      'aerospaceState' | 'aerospaceEvents' | 'sourceUnitId' | 'phaseDamage'
     > {
   readonly unitId: string;
   readonly location: string;
@@ -93,6 +93,7 @@ export function createDamageAppliedEvent(
     location,
     locationDestroyed,
     phase = GamePhase.WeaponAttack,
+    phaseDamage,
     sequence,
     structureRemaining,
     sourceUnitId,
@@ -105,6 +106,7 @@ export function createDamageAppliedEvent(
     unitId,
     location,
     damage,
+    ...(phaseDamage !== undefined ? { phaseDamage } : {}),
     armorRemaining,
     structureRemaining,
     locationDestroyed,

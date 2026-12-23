@@ -243,13 +243,13 @@ describe('expectedDamage / damageVariance on hydrated missile launchers', () => 
   });
 });
 
-// UAC, RAC and LB-X are not missiles and keep the legacy preview (a known
-// open item: no firing-mode input). These figures pin that path unchanged.
-describe('non-missile cluster rows keep the legacy preview', () => {
+// A player fires an Ultra or Rotary autocannon one shot at a time, so it previews
+// like any single shot. LB-X keeps the legacy preview (a known open item).
+describe('autocannon previews', () => {
   it.each([
-    ['uac-5', 7.9167, 8.4881],
-    ['rac-5', 7.9167, 8.4881],
-    ['uac-20', 126.9444, 135.8578],
+    ['uac-5', 2.5, 2.5],
+    ['rac-5', 2.5, 2.5],
+    ['uac-20', 10, 10],
     ['lb-10-x-ac', 5.0, 5.0],
   ])('%s at p = 0.5', (id, mean, sd) => {
     const stats = lookup(id);

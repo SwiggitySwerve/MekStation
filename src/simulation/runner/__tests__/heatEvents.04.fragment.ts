@@ -137,13 +137,15 @@ describe('runHeatPhase (Phase 4 — Heat Lifecycle Events)', () => {
       caseProtection: 'case',
       source: 'HeatInduced',
     });
+    // CASE contains the damage, not the two pilot hits
+    // (MegaMek 48fcb2f64 TWGameManager.java:24662-24694).
     expect(
-      events.some(
-        (e) =>
-          e.type === GameEventType.PilotHit &&
-          (e.payload as IPilotHitPayload).source === 'ammo_explosion',
-      ),
-    ).toBe(false);
+      events
+        .filter((e) => e.type === GameEventType.PilotHit)
+        .map((e) => e.payload as IPilotHitPayload),
+    ).toContainEqual(
+      expect.objectContaining({ wounds: 2, source: 'ammo_explosion' }),
+    );
     expect(events.some((e) => e.type === GameEventType.TransferDamage)).toBe(
       false,
     );

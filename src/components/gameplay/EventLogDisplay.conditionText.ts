@@ -132,7 +132,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
-    (p) => (p.torsoTwist ? `Torso twisted ${p.torsoTwist}` : 'Turned'),
+    (p) => {
+      const twist = p.twist ?? p.torsoTwist;
+      return twist ? `Torso twisted ${twist}` : 'Turned';
+    },
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
     'Spotting',

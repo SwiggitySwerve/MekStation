@@ -11,6 +11,10 @@ import {
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 
+import {
+  attackerArcContextFromUnitState,
+  resolveAttackerTorsoFacing,
+} from '../../weaponMountFiringArc';
 import { applyEvent, createInitialGameState } from '../index';
 
 function createEvent(
@@ -65,6 +69,28 @@ describe('event-sourced torso twist state', () => {
       facing: Facing.North,
       secondaryFacing: Facing.Northeast,
     });
+  });
+
+  it('folds the twist label of a saved battle as it was written', () => {
+    const next = applyEvent(
+      createState(),
+      createEvent(GameEventType.FacingChanged, {
+        unitId: 'player-1',
+        secondaryFacing: Facing.Northeast,
+        torsoTwist: 'left',
+      } satisfies IFacingChangedPayload),
+    );
+
+    expect(next.units['player-1']).toMatchObject({
+      secondaryFacing: Facing.Northeast,
+      torsoTwist: 'left',
+    });
+    // Its weapons still point northeast.
+    expect(
+      resolveAttackerTorsoFacing(
+        attackerArcContextFromUnitState('player-1', next.units['player-1']),
+      ),
+    ).toBe(Facing.Northeast);
   });
 
   it('realigns secondary facing when a movement declaration changes chassis facing', () => {

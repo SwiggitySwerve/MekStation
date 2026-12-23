@@ -313,6 +313,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       unitId: z.string(),
       facing: facingSchema.optional(),
       secondaryFacing: facingSchema.optional(),
+      twist: z.enum(['left', 'right']).optional(),
       torsoTwist: z.enum(['left', 'right']).optional(),
     })
     .strict(),

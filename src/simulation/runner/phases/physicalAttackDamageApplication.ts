@@ -11,7 +11,11 @@ import {
   type CriticalHitEvent,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
-import { resolveDamage } from '@/utils/gameplay/damage';
+import {
+  phaseDamageField,
+  phaseDamageOf,
+  resolveDamage,
+} from '@/utils/gameplay/damage';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   applyPhysicalEquipmentCriticalEvents,
@@ -142,6 +146,7 @@ function emitPhysicalDamageAppliedEvents(options: {
           unitId: options.unitId,
           location: locationDamage.location,
           damage: locationDamage.damage,
+          ...phaseDamageField(locationDamage),
           armorRemaining: locationDamage.armorRemaining,
           structureRemaining: locationDamage.structureRemaining,
           locationDestroyed: locationDamage.destroyed,
@@ -249,7 +254,7 @@ export function applyPhysicalDamage(
         ...nextState.units[options.unitId],
         damageThisPhase:
           (nextState.units[options.unitId].damageThisPhase ?? 0) +
-          options.damage,
+          phaseDamageOf(damageResult.result.locationDamages, options.damage),
       },
     },
   };

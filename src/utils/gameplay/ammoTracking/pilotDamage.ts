@@ -22,6 +22,13 @@ function hasSourceBackedPainResistance(abilities: readonly string[]): boolean {
   );
 }
 
+/**
+ * Pilot hits from an explosion inside a BattleMech: two whether or not CASE or
+ * CASE II contains the damage, less one for Iron Man or Pain Resistance, none
+ * with an artificial pain shunt. MegaMek 48fcb2f64 TWRulesPilot.java:56-58 and
+ * TWGameManager.java:24662-24694. CASE only matters under the optional
+ * `case_pilot_damage` rule, off by default (GameOptions.java:253).
+ */
 export function resolveBattleMechAmmoExplosionPilotDamage(
   options: IResolveBattleMechAmmoExplosionPilotDamageOptions,
 ): number {
@@ -34,14 +41,11 @@ export function resolveBattleMechAmmoExplosionPilotDamage(
     return 0;
   }
 
-  if (
+  const reducedByCase =
+    options.advancedCasePilotDamage === true &&
     options.caseProtection !== undefined &&
-    options.caseProtection !== 'none'
-  ) {
-    return 0;
-  }
-
-  let damage = BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE;
+    options.caseProtection !== 'none';
+  let damage = reducedByCase ? 1 : BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE;
   if (
     hasSourceBackedPainResistance(pilotAbilities) ||
     hasSourceBackedIronMan(pilotAbilities)

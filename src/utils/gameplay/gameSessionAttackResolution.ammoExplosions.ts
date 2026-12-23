@@ -10,15 +10,14 @@ import {
 import type { CriticalHitEvent } from './criticalHitResolution';
 
 import {
-  applyAmmoExplosionRearArmorBlowout,
+  caseProtectionForLocation,
   resolveAmmoExplosion,
   resolveBattleMechAmmoExplosionPilotDamage,
-  resolveCaseAdjustedAmmoExplosionDamage,
+  resolveExplosionDamage,
   type CASEProtectionLevel,
 } from './ammoTracking';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
-  resolveInternalDamage as resolveInternalDamagePipeline,
   resolvePilotConsciousnessCheck,
 } from './damage';
 import { type D6Roller } from './diceTypes';
@@ -33,6 +32,7 @@ import {
 import {
   appendUnitDestroyedEvent,
   buildDamageStateFromUnit,
+  emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 
@@ -88,36 +88,23 @@ function cascadedArmFor(
   return undefined;
 }
 
-function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
+function appendExplosionDamageCascade<Log extends ICombatLog>(
   session: Log,
   unitId: string,
   location: string,
-  damage: number,
-  caseProtection: CASEProtectionLevel,
+  totalDamage: number,
+  phase: GamePhase,
   d6Roller: D6Roller,
 ): { readonly session: Log; readonly unitDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
-  if (!unit || damage <= 0) {
-    return { session, unitDestroyed: false };
-  }
-
-  const blowout = applyAmmoExplosionRearArmorBlowout(
-    buildDamageStateFromUnit(unit),
-    location as CombatLocation,
-    caseProtection,
-    damage,
-  );
-  const damageResult = resolveInternalDamagePipeline(
-    blowout.state,
-    location as CombatLocation,
-    damage,
+  const damageResult = resolveExplosionDamage({
+    unit,
+    damageState: buildDamageStateFromUnit(unit),
+    location,
+    totalDamage,
     d6Roller,
-    { applyHeadPilotDamage: false },
-  );
-  const locationDamages = [
-    ...blowout.locationDamages,
-    ...damageResult.result.locationDamages,
-  ];
+    optionalRules: session.config.optionalRules,
+  });
   const preDestroyedSet = new Set<CombatLocation>(
     unit.destroyedLocations as readonly CombatLocation[],
   );
@@ -127,14 +114,14 @@ function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
 
   let currentSession = session;
   const turn = currentSession.currentState.turn;
-  for (const locationDamage of locationDamages) {
+  for (const locationDamage of damageResult.result.locationDamages) {
     currentSession = appendEvent(
       currentSession,
       createDamageAppliedEvent({
         gameId: currentSession.id,
         sequence: currentSession.events.length,
         turn,
-        phase: GamePhase.WeaponAttack,
+        phase,
         unitId,
         location: locationDamage.location,
         damage: locationDamage.damage,
@@ -155,7 +142,7 @@ function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
           gameId: currentSession.id,
           sequence: currentSession.events.length,
           turn,
-          phase: GamePhase.WeaponAttack,
+          phase,
           unitId,
           location: locationDamage.location,
           cascadedTo: cascadedArm,
@@ -168,7 +155,7 @@ function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
             gameId: currentSession.id,
             sequence: currentSession.events.length,
             turn,
-            phase: GamePhase.WeaponAttack,
+            phase,
             unitId,
             location: cascadedArm,
           }),
@@ -186,7 +173,7 @@ function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
           gameId: currentSession.id,
           sequence: currentSession.events.length,
           turn,
-          phase: GamePhase.WeaponAttack,
+          phase,
           unitId,
           fromLocation: locationDamage.location,
           toLocation: locationDamage.transferLocation,
@@ -196,17 +183,35 @@ function appendWeaponAttackAmmoExplosionDamageCascade<Log extends ICombatLog>(
     }
   }
 
+  // The surviving structure's criticals, and any further ammunition they hit.
+  const criticalEvents = damageResult.criticalEvents ?? [];
+  currentSession = emitCriticalEvents(
+    currentSession,
+    criticalEvents,
+    turn,
+    unitId,
+    { phase },
+  );
+  currentSession = appendCritInducedAmmoExplosionEvents({
+    session: currentSession,
+    criticalEvents,
+    targetId: unitId,
+    d6Roller,
+    phase,
+  });
+
   return {
     session: currentSession,
     unitDestroyed: damageResult.result.unitDestroyed && !unit.destroyed,
   };
 }
 
-function appendWeaponAttackAmmoExplosionPilotDamage<Log extends ICombatLog>(
+function appendExplosionPilotDamage<Log extends ICombatLog>(
   session: Log,
   unitId: string,
   totalExplosionDamage: number,
   caseProtection: CASEProtectionLevel,
+  phase: GamePhase,
   d6Roller: D6Roller,
 ): { readonly session: Log; readonly pilotDestroyed: boolean } {
   const unit = session.currentState.units[unitId];
@@ -246,7 +251,7 @@ function appendWeaponAttackAmmoExplosionPilotDamage<Log extends ICombatLog>(
       session.id,
       session.events.length,
       session.currentState.turn,
-      GamePhase.WeaponAttack,
+      phase,
       unitId,
       wounds,
       totalWounds,
@@ -268,6 +273,93 @@ function appendWeaponAttackAmmoExplosionPilotDamage<Log extends ICombatLog>(
   };
 }
 
+/**
+ * One ammunition bin explodes, whether a critical hit or heat set it off:
+ * the explosion, its damage and criticals, then the pilot's hits.
+ */
+export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
+  readonly session: Log;
+  readonly unitId: string;
+  readonly bin: IAmmoSlotState;
+  readonly source: 'CritInduced' | 'HeatInduced';
+  readonly phase: GamePhase;
+  readonly d6Roller: D6Roller;
+}): Log {
+  const { bin, d6Roller, phase, unitId } = input;
+  const unit = input.session.currentState.units[unitId];
+  if (!unit || unit.destroyed || typeof bin.damagePerRound !== 'number') {
+    return input.session;
+  }
+
+  const explosion = resolveAmmoExplosion(
+    unit.ammoState ?? {},
+    bin.binId,
+    bin.damagePerRound,
+    caseProtectionForLocation(unit, bin.location),
+  );
+  if (!explosion || explosion.totalDamage <= 0) return input.session;
+
+  const turn = input.session.currentState.turn;
+  let session = appendEvent(
+    input.session,
+    createAmmoExplosionEvent(
+      input.session.id,
+      input.session.events.length,
+      turn,
+      phase,
+      unitId,
+      explosion.location,
+      explosion.totalDamage,
+      input.source,
+      {
+        binId: explosion.binId,
+        weaponType: explosion.weaponType,
+        roundsDestroyed: bin.remainingRounds,
+        caseProtection: explosion.caseProtection,
+      },
+    ),
+  );
+  session = appendEvent(
+    session,
+    createAmmoConsumedEvent(
+      session.id,
+      session.events.length,
+      turn,
+      phase,
+      unitId,
+      explosion.binId,
+      explosion.weaponType,
+      bin.remainingRounds,
+      0,
+    ),
+  );
+
+  const cascade = appendExplosionDamageCascade(
+    session,
+    unitId,
+    explosion.location,
+    explosion.totalDamage,
+    phase,
+    d6Roller,
+  );
+  const pilot = appendExplosionPilotDamage(
+    cascade.session,
+    unitId,
+    explosion.totalDamage,
+    explosion.caseProtection,
+    phase,
+    d6Roller,
+  );
+  if (!cascade.unitDestroyed && !pilot.pilotDestroyed) return pilot.session;
+
+  return appendUnitDestroyedEvent(pilot.session, {
+    turn,
+    phase,
+    unitId,
+    cause: pilot.pilotDestroyed ? 'pilot_death' : 'ammo_explosion',
+  });
+}
+
 export function appendCritInducedAmmoExplosionEvents<
   Log extends ICombatLog,
 >(input: {
@@ -275,98 +367,25 @@ export function appendCritInducedAmmoExplosionEvents<
   readonly criticalEvents: readonly CriticalHitEvent[];
   readonly targetId: string;
   readonly d6Roller: D6Roller;
+  readonly phase?: GamePhase;
 }): Log {
-  let currentSession = input.session;
+  let session = input.session;
 
   for (const criticalEvent of input.criticalEvents) {
-    const unit = currentSession.currentState.units[input.targetId];
+    const unit = session.currentState.units[input.targetId];
     if (!unit || unit.destroyed) break;
 
     const bin = criticalExplosionBin(criticalEvent, unit);
-    if (!bin || typeof bin.damagePerRound !== 'number') {
-      continue;
-    }
-
-    const explosion = resolveAmmoExplosion(
-      unit.ammoState ?? {},
-      bin.binId,
-      bin.damagePerRound,
-      bin.caseProtection ?? 'none',
-    );
-    if (!explosion || explosion.totalDamage <= 0) {
-      continue;
-    }
-
-    const caseAdjustedDamage = resolveCaseAdjustedAmmoExplosionDamage(
-      unit,
-      explosion.location,
-      explosion.totalDamage,
-    );
-    currentSession = appendEvent(
-      currentSession,
-      createAmmoExplosionEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
-        GamePhase.WeaponAttack,
-        input.targetId,
-        explosion.location,
-        explosion.totalDamage,
-        'CritInduced',
-        {
-          binId: explosion.binId,
-          weaponType: explosion.weaponType,
-          roundsDestroyed: bin.remainingRounds,
-          caseProtection: caseAdjustedDamage.caseProtection,
-        },
-      ),
-    );
-    currentSession = appendEvent(
-      currentSession,
-      createAmmoConsumedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
-        GamePhase.WeaponAttack,
-        input.targetId,
-        explosion.binId,
-        explosion.weaponType,
-        bin.remainingRounds,
-        0,
-      ),
-    );
-
-    const cascadeResult = appendWeaponAttackAmmoExplosionDamageCascade(
-      currentSession,
-      input.targetId,
-      explosion.location,
-      caseAdjustedDamage.damageToApply,
-      caseAdjustedDamage.caseProtection,
-      input.d6Roller,
-    );
-    currentSession = cascadeResult.session;
-
-    const pilotResult = appendWeaponAttackAmmoExplosionPilotDamage(
-      currentSession,
-      input.targetId,
-      explosion.totalDamage,
-      caseAdjustedDamage.caseProtection,
-      input.d6Roller,
-    );
-    currentSession = pilotResult.session;
-
-    if (
-      (cascadeResult.unitDestroyed || pilotResult.pilotDestroyed) &&
-      !unit.destroyed
-    ) {
-      currentSession = appendUnitDestroyedEvent(currentSession, {
-        turn: currentSession.currentState.turn,
-        phase: GamePhase.WeaponAttack,
-        unitId: input.targetId,
-        cause: pilotResult.pilotDestroyed ? 'pilot_death' : 'ammo_explosion',
-      });
-    }
+    if (!bin) continue;
+    session = appendAmmoBinExplosionEvents({
+      session,
+      unitId: input.targetId,
+      bin,
+      source: 'CritInduced',
+      phase: input.phase ?? GamePhase.WeaponAttack,
+      d6Roller: input.d6Roller,
+    });
   }
 
-  return currentSession;
+  return session;
 }

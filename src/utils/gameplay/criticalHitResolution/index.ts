@@ -1,4 +1,3 @@
-export { isHardenedArmor, isFerroLamellorArmor, halveCritCount } from './armor';
 export { rollCriticalHits, selectCriticalSlot } from './selection';
 export {
   buildDefaultCriticalSlotManifest,

@@ -3,6 +3,7 @@ import {
   getHeatMovementPenalty,
   isTSMActive,
 } from '@/types/validation/HeatManagement';
+import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 export { calculateRunMP };
@@ -15,10 +16,21 @@ export function calculateSprintMP(walkMP: number): number {
   return walkMP * 2;
 }
 
+/** MP hardened leg armor takes off running and sprinting (Mek.java:1761,1816). */
+function hardenedLegPenalty(capability: IMovementCapability): number {
+  return capability.hardenedLegArmor === true ? 1 : 0;
+}
+
 export function getSprintMPForCapability(
   capability: IMovementCapability,
 ): number {
-  return capability.sprintMP ?? calculateSprintMP(capability.walkMP);
+  return (
+    capability.sprintMP ??
+    Math.max(
+      0,
+      calculateSprintMP(capability.walkMP) - hardenedLegPenalty(capability),
+    )
+  );
 }
 
 /**
@@ -94,7 +106,8 @@ export function applyJumpJetCriticalDamage(
  * Apply explicit active MASC/Supercharger run and sprint MP. MegaMek derives
  * boosted MP from the already-effective walk MP: one active booster doubles
  * run MP and raises sprint MP to ceil(walk MP * 2.5); both active boosters
- * produce ceil(walk MP * 2.5) run MP and walk MP * 3 sprint MP.
+ * produce ceil(walk MP * 2.5) run MP and walk MP * 3 sprint MP. Hardened leg
+ * armor then takes 1 off both.
  */
 export function applyActiveMPBoosters(
   capability: IMovementCapability,
@@ -107,14 +120,19 @@ export function applyActiveMPBoosters(
     return capability;
   }
 
-  const runMP =
-    hasMASC && hasSupercharger
-      ? Math.ceil(capability.walkMP * 2.5)
-      : capability.walkMP * 2;
-  const sprintMP =
+  const runMP = calculateMechRunMP(capability.walkMP, {
+    masc: hasMASC,
+    supercharger: hasSupercharger,
+    hardenedArmor: capability.hardenedLegArmor,
+  });
+  const boostedSprintMP =
     hasMASC && hasSupercharger
       ? capability.walkMP * 3
       : Math.ceil(capability.walkMP * 2.5);
+  const sprintMP = Math.max(
+    0,
+    boostedSprintMP - hardenedLegPenalty(capability),
+  );
 
   return {
     ...capability,
@@ -131,6 +149,18 @@ function deriveRunMPFromAdjustedWalk(
   capability: IMovementCapability,
   adjustedWalkMP: number,
 ): number {
+  const penalty = hardenedLegPenalty(capability);
+  if (penalty > 0) {
+    const unarmored = {
+      ...capability,
+      runMP: capability.runMP + penalty,
+      hardenedLegArmor: false,
+    };
+    return Math.max(
+      0,
+      deriveRunMPFromAdjustedWalk(unarmored, adjustedWalkMP) - penalty,
+    );
+  }
   const { walkMP, runMP } = capability;
   if (runMP === calculateRunMP(walkMP)) return calculateRunMP(adjustedWalkMP);
   if (runMP === walkMP * 2) return adjustedWalkMP * 2;
@@ -152,6 +182,18 @@ function deriveSprintMPFromAdjustedWalk(
   capability: IMovementCapability,
   adjustedWalkMP: number,
 ): number {
+  const penalty = hardenedLegPenalty(capability);
+  if (penalty > 0) {
+    const unarmored = {
+      ...capability,
+      sprintMP: getSprintMPForCapability(capability) + penalty,
+      hardenedLegArmor: false,
+    };
+    return Math.max(
+      0,
+      deriveSprintMPFromAdjustedWalk(unarmored, adjustedWalkMP) - penalty,
+    );
+  }
   const { walkMP } = capability;
   const sprintMP = getSprintMPForCapability(capability);
   if (sprintMP === calculateSprintMP(walkMP)) {
