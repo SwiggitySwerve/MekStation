@@ -13,7 +13,10 @@ import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 import type { IAIUnitState } from './types';
 
 import { estimateAIAttackToHit } from './AITargetToHitEstimate';
-import { maximumWeaponRange } from './AttackAIWeaponSelection';
+import {
+  isAIWeaponReachableWithAmmo,
+  maximumWeaponRange,
+} from './AttackAIWeaponSelection';
 
 /** What the computer player assumes for its kicks when none is recorded. */
 const DEFAULT_TONNAGE = 65;
@@ -39,7 +42,7 @@ function expectedKickDamage(unit: IAIUnitState): number {
   );
 }
 
-/** Expected damage of the weapons that reach, from where the unit stands. */
+/** Expected damage of the weapons that can fire, from where the unit stands. */
 function expectedWeaponDamage(
   unit: IAIUnitState,
   enemy: IAIUnitState,
@@ -47,7 +50,7 @@ function expectedWeaponDamage(
 ): number {
   let damage = 0;
   for (const weapon of unit.weapons) {
-    if (distance > maximumWeaponRange(weapon)) continue;
+    if (!isAIWeaponReachableWithAmmo(unit, weapon, distance)) continue;
     damage +=
       weapon.damage *
       estimateAIAttackToHit(unit, enemy, { weapon }).probability2d6;
@@ -82,7 +85,7 @@ export class RangeEstimates {
             { ...this.unit, position: { q, r: r + distance } },
             enemy,
             distance,
-          ) + (distance <= 1 ? this.kick : 0),
+          ) + (distance === 1 ? this.kick : 0),
       );
       this.byEnemy.set(enemy.unitId, damage);
     }
@@ -93,7 +96,8 @@ export class RangeEstimates {
    * Up to 300 for a hex from which the unit does the most it can to one of
    * the enemies. Each hex to the nearest enemy costs a little, so a unit that
    * is out of range, or equally well off, keeps closing. A unit that can do no
-   * damage at all closes as before.
+   * damage at all closes as before. The enemy's own hex is no nearer than the
+   * one beside it for a unit that cannot fire there.
    */
   score(destination: IHexCoordinate, enemies: readonly IAIUnitState[]): number {
     let nearest = Infinity;
@@ -102,7 +106,10 @@ export class RangeEstimates {
     for (const enemy of enemies) {
       const distance = hexDistance(destination, enemy.position);
       const damage = this.damageByDistance(enemy);
-      nearest = Math.min(nearest, distance);
+      nearest = Math.min(
+        nearest,
+        distance === 0 && damage[0] === 0 ? 1 : distance,
+      );
       here = Math.max(here, damage[distance] ?? 0);
       most = Math.max(most, ...damage);
     }

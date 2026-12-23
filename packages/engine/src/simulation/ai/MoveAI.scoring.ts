@@ -10,6 +10,7 @@ import { determineArc } from '@/utils/gameplay/firingArcs';
 import { normalizeFacing } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainTagOffersCover } from '@/utils/gameplay/terrainCover';
 import { weaponUsesSecondaryFacing } from '@/utils/gameplay/weaponMountFiringArc';
@@ -82,6 +83,8 @@ export interface IBearingShares {
   readonly fixed: ArcShares;
   /** Mounts that turn with the torso. */
   readonly torso: ArcShares;
+  /** Share that can fire at an enemy in the unit's own hex. */
+  readonly sameHex: number;
 }
 
 /**
@@ -113,7 +116,14 @@ export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
     [FiringArc.Right]: share(FiringArc.Right, turns),
     [FiringArc.Rear]: share(FiringArc.Rear, turns),
   });
-  return { fixed: shares(false), torso: shares(true) };
+  const sameHex = armed
+    .filter((weapon) => canFireInSameHex(unit, weapon))
+    .reduce((sum, weapon) => sum + weapon.damage, 0);
+  return {
+    fixed: shares(false),
+    torso: shares(true),
+    sameHex: total === 0 ? 0 : sameHex / total,
+  };
 }
 
 export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
@@ -134,7 +144,10 @@ export function scoreFacing(move: IMove, ctx: IScoreMoveContext): number {
         ? MAP_CENTER
         : undefined;
   if (!aim) return 0;
-  const { fixed, torso } = ctx.bearingShares ?? weaponBearingShares(attacker);
+  const { fixed, torso, sameHex } =
+    ctx.bearingShares ?? weaponBearingShares(attacker);
+  if (aim !== MAP_CENTER && hexDistance(move.destination, aim) === 0)
+    return 500 * sameHex;
   const arcAt = (turn: number): FiringArc =>
     determineArc(
       {
