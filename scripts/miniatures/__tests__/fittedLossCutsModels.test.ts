@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -100,23 +101,60 @@ describeWithModels('fitted loss cuts on released prints', () => {
    * cut leaves beside it would hang in the air once both are gone. */
   it.each([
     ['hauptmann-ha1-od', 'left_torso', 'the dish'],
-    ['shootist-st-9c', 'right_torso', 'the rim of the launcher'],
+    ['shootist-st-9c', 'right_torso', 'the rim of the dish'],
     ['dark-crow-3', 'right_torso', 'the shoulder pod'],
   ])('%s without head and %s leaves nothing of %s', (id, torso) => {
-    const [print] = releasedModels(id);
-    const asset = assets.find((m) => m.id === id)!;
-    const omitted = omittedSectionsForLocations(['head', torso]);
     for (const level of LEVELS) {
-      const body = print.mesh(level);
-      const { surfaces } = segmentBodySurfaces(
-        body,
-        omitted,
-        fittedLossCuts(asset, body)!,
-        { repair: true },
-      );
+      const { body, surfaces } = lose(id, level, ['head', torso]);
       const loose = newlyLoose(body, { group: G.Upper, longShellsOnly: true });
       expect({ level, loose: loose(surfaces) }).toEqual({ level, loose: [] });
       expect([...gapLengths(body, surfaces, G.Upper).keys()]).toEqual([]);
     }
   });
+
+  it('takes the wing of the Dark Crow 3 with its left torso', () => {
+    const wing = ([x, , z]: readonly number[]) => x < -4.85 && z > 32;
+    for (const level of LEVELS) {
+      const { body, surfaces } = lose('dark-crow-3', level, ['left_torso']);
+      expect(upperCorners(body).filter(wing).length).toBeGreaterThan(0);
+      expect(upperCorners(surfaces).filter(wing)).toEqual([]);
+    }
+  });
+
+  it('keeps the chest gun of the Shootist ST-9C without its right torso', () => {
+    const barrel = ([x, y, z]: readonly number[]) =>
+      x > 2.8 && x < 4.9 && y > 5 && z > 35.5 && z < 38.2;
+    for (const level of LEVELS) {
+      const { body, surfaces } = lose('shootist-st-9c', level, ['right_torso']);
+      const before = upperCorners(body).filter(barrel).map(String);
+      const after = new Set(upperCorners(surfaces).filter(barrel).map(String));
+      expect(before.length).toBeGreaterThan(0);
+      expect(before.filter((corner) => !after.has(corner))).toEqual([]);
+    }
+  });
+
+  function lose(
+    id: string,
+    level: (typeof LEVELS)[number],
+    locations: readonly string[],
+  ) {
+    const body = releasedModels(id)[0].mesh(level);
+    const { surfaces } = segmentBodySurfaces(
+      body,
+      omittedSectionsForLocations(locations),
+      fittedLossCuts(assets.find((m) => m.id === id)!, body)!,
+      { repair: true },
+    );
+    return { body, surfaces };
+  }
 });
+
+function upperCorners(surfaces: readonly IMiniatureSurface[]): number[][] {
+  return surfaces
+    .filter((s) => s.group === G.Upper)
+    .flatMap(({ indices, positions }) =>
+      [...new Set(indices)].map((i) => [
+        ...positions.subarray(3 * i, 3 * i + 3),
+      ]),
+    );
+}

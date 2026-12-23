@@ -4448,7 +4448,7 @@
     "cuts": {
       "head": [0, 0, 40.3, 0, 0.374607, 0.927184, -4.4, -4.3, 39, 4.4, null, null],
       "left-torso": [-4.15, 0, 0, -1, 0, 0, null, null, null, -4.15, null, null],
-      "right-torso": [4.5, 0, 0, 1, 0, 0, 4.5, null, null, null, null, null],
+      "right-torso": [4.95, 0, 38, 0.998989, 0, 0.044955, null, null, null, null, null, null],
       "left-upper-arm": [-12.332, 0, 0, -1, 0, 0, null, null, null, -12.332, null, null],
       "left-forearm": [-0.624, 0, 39.315, 0, 0, -1, null, null, null, -8.673, null, null],
       "left-hand": [-0.624, 0, 30.816, 0, 0, -1, null, null, null, -8.673, null, null],
