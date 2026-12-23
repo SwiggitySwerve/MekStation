@@ -23,9 +23,7 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { assertWorkspaceOwner } from '@/lib/campaign/authority/soloWorkspace';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
-import { readCampaignBattleRecord } from '@/lib/campaign/battle/campaignBattleRecord';
 import { soloEncounterLinkIssue } from '@/lib/campaign/battle/soloEncounterLink';
-import { createSoloVerifiedHistoryCache } from '@/lib/campaign/battle/soloHistoryCache';
 import { assertReviewedLaunch } from '@/lib/campaign/battle/soloReviewedLaunch';
 import {
   readSoloBattle,
@@ -76,17 +74,8 @@ export {
   type ISoloEncounterPreview,
 } from './soloEncounterPlan';
 
-// Remember a bounded per-database LRU of verified (matchId, digest) pairs,
-// with at most one accepted digest per match. Never cache access, credentials,
-// linkage, session objects, or a checksum supplied by a caller. Both paths
-// verify the stored bytes and reconstruct the dice cursor from the event log.
-const verifiedHistory = createSoloVerifiedHistoryCache<Database.Database>();
-
-function recover(db: Database.Database, record: ISoloBattleRecord) {
-  const known = verifiedHistory.has(db, record.matchId, record.save.digest);
-  const battle = known
-    ? readCampaignBattleRecord(record.save)
-    : recoverCampaignBattle(record.save);
+function recover(record: ISoloBattleRecord) {
+  const battle = recoverCampaignBattle(record.save);
   const { session } = battle;
   const encounter = getEncounterRepository().getEncounterById(
     record.encounterId,
@@ -102,7 +91,6 @@ function recover(db: Database.Database, record: ISoloBattleRecord) {
     ) !== null
   )
     throw new Error('Stored solo encounter and match disagree');
-  if (!known) verifiedHistory.remember(db, record.matchId, record.save.digest);
   return battle;
 }
 
@@ -133,7 +121,7 @@ export function readSoloEncounterSnapshot(
   const rules = selection.success ? reviewHouseRules(selection.data) : null;
   if (!key) return { source, rules };
   const saved = readSoloBattle(db, access.campaignId, source.ownerId, key);
-  if (saved) return { source, rules, history: recover(db, saved) };
+  if (saved) return { source, rules, history: recover(saved) };
   if (!selection.success) return { source, rules };
   try {
     const { preview } = planSoloEncounter(
@@ -165,7 +153,7 @@ function admitLaunch(
   if (original) {
     if (original.fingerprint !== fingerprint)
       throw new Error('Launch ID reused with different inputs');
-    return { kind: 'retry', battle: recover(db, original) } as const;
+    return { kind: 'retry', battle: recover(original) } as const;
   }
   // A receipt survives review closure. A new launch must match the open
   // review on both sides of the unlocked preparation, even for direct calls.
@@ -244,13 +232,9 @@ async function launch(
       );
       if (!link.success)
         throw new Error('Encounter link failed: ' + link.error);
-      return { kind: 'created', battle, digest: save.digest } as const;
+      return { kind: 'created', battle } as const;
     })
     .immediate();
-  // This transaction created the opening with the engine itself. Only
-  // remember it after both the battle and its encounter link have committed.
-  if (opened.kind === 'created')
-    verifiedHistory.remember(db, opened.battle.session.id, opened.digest);
   return opened.battle;
 }
 
@@ -280,7 +264,7 @@ export function readSoloBattleSnapshot(
   if (!db.inTransaction)
     throw new Error('A campaign read transaction is required');
   const { source, record } = loadRecord(db, access, matchId);
-  return { source, battle: recover(db, record), digest: record.save.digest };
+  return { source, battle: recover(record), digest: record.save.digest };
 }
 
 export { readSoloBattleSnapshot as readSoloBattleForSettlement };
@@ -291,7 +275,7 @@ export function loadSoloBattle(
 ): ICampaignBattle {
   const db = soloDatabase();
   return db
-    .transaction(() => recover(db, loadRecord(db, access, matchId).record))
+    .transaction(() => recover(loadRecord(db, access, matchId).record))
     .deferred();
 }
 
@@ -309,7 +293,7 @@ function play(
       const { record } = loadRecord(db, access, matchId);
       if (record.save.events.length !== expectedEvents)
         throw new Error('Stale battle action');
-      return { record, battle: recover(db, record) };
+      return { record, battle: recover(record) };
     })
     .deferred();
   if (battle.session.currentState.status !== GameStatus.Active)
@@ -331,7 +315,6 @@ function play(
         throw new Error('Encounter completion failed: ' + result.error);
     }
   }).immediate();
-  verifiedHistory.remember(db, record.matchId, save.digest);
   return next;
 }
 

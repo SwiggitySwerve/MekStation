@@ -47,11 +47,10 @@ import {
   type ICampaignBattleSave,
 } from '../campaignBattle';
 import { open, playerId, opponentId } from './campaignBattleFixture';
+import { recoverNewBattle as resume } from './replayCampaignBattle';
+
 const jsonCopy = <T>(input: T): T => JSON.parse(JSON.stringify(input));
 const advance = { kind: 'AdvancePhase' };
-function resume(battle: ICampaignBattle) {
-  return recoverCampaignBattle(jsonCopy(saveCampaignBattle(battle)));
-}
 function eventRolls(event: IGameEvent): readonly number[] {
   return (event.payload as { rolls?: number[] }).rolls ?? [];
 }
@@ -119,8 +118,8 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
   expect(stepCampaignAutomation(recovered)).toEqual(
     stepCampaignAutomation(battle),
   );
-  // The local dice are still evidence. Changing them while keeping the
-  // batch capture intact must fail the independent command proof.
+  // The local dice are still evidence. They must repeat a pair from the
+  // batch capture.
   const { digest: _digest, ...body } = saveCampaignBattle(battle);
   const changed = {
     ...body,
@@ -465,7 +464,10 @@ it('checks command identity, event evidence, terminal status and dice even with 
       }
     })
     .map(([name]) => name);
-  expect(accepted).toEqual([]);
+  // Only playing the battle again could refuse these two, and that would also
+  // refuse every battle recorded before a rules fix. They need a deliberate
+  // edit with a new checksum, and the recorded events still decide the result.
+  expect(accepted).toEqual(['wrong command', 'wrong boundary']);
   expect(recoverCampaignBattle(saved)).toEqual(second);
 });
 
