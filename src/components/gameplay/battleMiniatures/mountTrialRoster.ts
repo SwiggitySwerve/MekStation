@@ -13,7 +13,7 @@ import { mapMechLocation } from '@/services/units/unitLoaderService/componentMap
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { FiringArc } from '@/types/gameplay';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
-import { weaponTypeFromMountId } from '@/utils/gameplay/ammoTracking/weapons';
+import { weaponTypeFromMountId } from '@/utils/gameplay/weaponTypeText';
 
 import type { IMountTrial } from '../miniatureAssets/pack';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';

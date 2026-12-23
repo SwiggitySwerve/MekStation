@@ -137,7 +137,7 @@ export interface IMissileShotContext {
 }
 
 export function missileHitModifier(
-  weaponId: string,
+  weaponType: string,
   weapon: IWeaponEquipmentFlags,
   context?: IMissileShotContext,
   sandblaster = 0,
@@ -160,7 +160,7 @@ export function missileHitModifier(
       targetINarcedBy.includes(attackerTeamId));
 
   return calculateClusterModifiers(
-    weaponId,
+    weaponType,
     {
       hasArtemisIV: artemisIV && (context?.hasArtemisIV ?? weapon.hasArtemisIV),
       hasPrototypeArtemisIV:

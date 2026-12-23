@@ -5,6 +5,7 @@ import type {
   IHexGrid,
   IndirectFireBasis,
   IUnitToken,
+  IWeaponStatus,
 } from '@/types/gameplay';
 import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight';
 import type { IWeaponEquipmentFlags } from '@/utils/gameplay/specialWeaponMechanics';
@@ -73,7 +74,7 @@ export function deriveIndirectFireProjection({
   combatState,
   targetHex,
   targetUnitId,
-  weaponIdsAvailable,
+  indirectWeapons,
   directLosBlocked,
   grid,
   optionalRules,
@@ -87,7 +88,7 @@ export function deriveIndirectFireProjection({
   readonly combatState?: IGameState | null;
   readonly targetHex: IHexCoordinate;
   readonly targetUnitId?: string;
-  readonly weaponIdsAvailable: readonly string[];
+  readonly indirectWeapons: readonly Pick<IWeaponStatus, 'id' | 'name'>[];
   readonly directLosBlocked: boolean;
   readonly grid: IHexGrid;
   readonly optionalRules?: readonly string[];
@@ -98,13 +99,16 @@ export function deriveIndirectFireProjection({
 }): IIndirectFireProjection | undefined {
   if (!directLosBlocked || !combatState) return undefined;
 
-  const indirectWeaponId = weaponIdsAvailable.find(isIndirectFireCapable);
-  if (!indirectWeaponId) return undefined;
+  const indirectWeapon = indirectWeapons.find((weapon) =>
+    isIndirectFireCapable(weapon.id, weapon.name),
+  );
+  if (!indirectWeapon) return undefined;
 
   const { result, spotterLosResult } = resolveRepresentedIndirectFire({
     attackerId: attacker.unitId,
     attackingUnitIds,
-    weaponId: indirectWeaponId,
+    weaponId: indirectWeapon.id,
+    weaponName: indirectWeapon.name,
     targetHex,
     gameState: combatState,
     grid,
@@ -147,19 +151,21 @@ export function deriveIndirectFireProjection({
 export function deriveIndirectFireUnavailableReason({
   combatState,
   targetUnitId,
-  weaponIdsAvailable,
+  indirectWeapons,
   attackerUnitId,
   semiGuidedEquipment,
 }: {
   readonly combatState?: IGameState | null;
   readonly targetUnitId?: string;
-  readonly weaponIdsAvailable: readonly string[];
+  readonly indirectWeapons: readonly Pick<IWeaponStatus, 'id' | 'name'>[];
   readonly attackerUnitId?: string;
   readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
 }): string | undefined {
   if (!combatState) return undefined;
-  const indirectWeaponId = weaponIdsAvailable.find(isIndirectFireCapable);
-  if (!indirectWeaponId) return undefined;
+  const indirectWeapon = indirectWeapons.find((weapon) =>
+    isIndirectFireCapable(weapon.id, weapon.name),
+  );
+  if (!indirectWeapon) return undefined;
 
   const attackerUnit = attackerUnitId
     ? combatState.units[attackerUnitId]
@@ -170,7 +176,8 @@ export function deriveIndirectFireUnavailableReason({
     attackerUnit,
   );
   return semiGuidedTagIndirectFireBlockedReason({
-    weaponId: indirectWeaponId,
+    weaponId: indirectWeapon.id,
+    weaponName: indirectWeapon.name,
     equipment: semiGuidedEquipment ?? { isSemiGuided: false },
     targetStatus: {
       tagDesignated: targetStatus.tagDesignated,

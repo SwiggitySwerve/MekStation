@@ -46,9 +46,10 @@ export function requestedWeaponFireMode(
 export function resolveWeaponFireMode(
   weaponId: string,
   requestedMode?: WeaponFireMode,
+  weaponName?: string,
 ): WeaponFireMode {
   if (requestedMode !== 'Indirect') return 'Direct';
-  return isIndirectFireCapable(weaponId) ? 'Indirect' : 'Direct';
+  return isIndirectFireCapable(weaponId, weaponName) ? 'Indirect' : 'Direct';
 }
 
 export interface IWeaponAttackIntentOptions {
@@ -113,7 +114,11 @@ export function buildWeaponAttack(
     weaponId: wData.id,
     ...(guidance ? { guidance } : {}),
     weaponName: wData.name,
-    mode: resolveWeaponFireMode(wData.id, weaponModesByWeaponId?.[wData.id]),
+    mode: resolveWeaponFireMode(
+      wData.id,
+      weaponModesByWeaponId?.[wData.id],
+      wData.name,
+    ),
     mountingArc: wData.mountingArc,
     mountingArcs: wData.mountingArcs,
     location: effectiveWeaponLocation(options?.attackerUnit, wData),

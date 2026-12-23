@@ -82,6 +82,9 @@ export function computeInteractiveSessionIndirectFireContext(
   return computeIndirectFireContextImpl({
     attackerId,
     weaponId,
+    weaponName: context.weaponsByUnit
+      .get(attackerId)
+      ?.find((weapon) => weapon.id === weaponId)?.name,
     targetHex,
     gameState: session.currentState,
     attackingUnitIds: attackingUnitIdsForState(

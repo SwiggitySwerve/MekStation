@@ -10,6 +10,7 @@ import {
   missileRackSize,
   weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -26,7 +27,6 @@ import {
   type IMissileClusterModifierContext,
 } from './weaponAttackClusterModifiers';
 import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
-import { weaponTypeFromMountId } from './weaponAttackHelpers';
 
 export interface IResolvedShotWeapon {
   readonly weapon: IWeapon;
@@ -60,8 +60,7 @@ function landedShot(
 }
 
 function clusterSizeForLBX(weapon: IWeapon): number {
-  const baseId = weaponTypeFromMountId(weapon.id);
-  const match = baseId.match(/lb-(\d+)-x(?:-ac)?/i);
+  const match = weaponTypeText(weapon.id, weapon.name).match(/lb[\s-](\d+)-x/i);
   if (match) {
     return parseInt(match[1], 10);
   }

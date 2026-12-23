@@ -1,5 +1,6 @@
 import { IGameState, IToHitModifier } from '@/types/gameplay';
 import { isNarcCompatibleMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -23,10 +24,7 @@ export function iNarcHomingToHitModifier(options: {
   if (attackerTeamId === undefined) return null;
   if (targetEcmProtected === true) return null;
   if (!targetINarcedBy.includes(attackerTeamId)) return null;
-  if (
-    !isNarcCompatibleMissileWeapon(weapon.id) &&
-    !isNarcCompatibleMissileWeapon(weapon.name)
-  ) {
+  if (!isNarcCompatibleMissileWeapon(weaponTypeText(weapon.id, weapon.name))) {
     return null;
   }
 

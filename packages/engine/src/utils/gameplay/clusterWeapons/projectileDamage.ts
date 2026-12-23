@@ -1,3 +1,5 @@
+import { weaponTypeText } from '../weaponTypeText';
+
 /**
  * Hydrated missile weapons carry the whole launcher's damage in
  * `IWeapon.damage` (LRM 16 = 16, SRM 6 = 12). This converts that total to the
@@ -33,7 +35,7 @@ export function projectileDamageGroups(input: {
 }): readonly number[] {
   const { landedDamage, perProjectile } = input;
   let groupDamage = perProjectile * PROJECTILES_PER_GROUP;
-  if (/atm/i.test(`${input.weaponId} ${input.weaponName}`)) {
+  if (/atm/i.test(weaponTypeText(input.weaponId, input.weaponName))) {
     groupDamage = ATM_GROUP_DAMAGE;
   } else if (perProjectile > 1) {
     groupDamage = perProjectile;

@@ -9,7 +9,6 @@ import type { ILiveWeaponCandidate } from './attackLegality';
 
 import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
 import {
-  amsMountBaseId,
   checkReactiveAMSDefenderEligibility,
   checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
@@ -37,6 +36,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { missileHitModifier } from './missileGuidance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
+import { weaponTypeFromMountId, weaponTypeText } from './weaponTypeText';
 
 function canSelectedAMSIntercept(input: {
   readonly session: IGameSession;
@@ -190,7 +190,8 @@ export function resolveSelectedAMSCluster(input: {
   const clusterRoll = parts[0].roll;
   const guidance = streakClusterRoll
     ? 0
-    : (input.clusterModifier ?? missileHitModifier(input.weaponId, {}));
+    : (input.clusterModifier ??
+      missileHitModifier(weaponTypeText(input.weaponId, input.weaponName), {}));
   const incomingProjectiles = streakClusterRoll
     ? rackSize
     : countClusterHits(parts, guidance);
@@ -208,7 +209,8 @@ export function resolveSelectedAMSCluster(input: {
   let ammoBinId: string | undefined;
   let ammoRemaining: number | undefined;
   const ammoWeaponType =
-    selectedMount.ammoWeaponType ?? amsMountBaseId(selectedMount.weaponId);
+    selectedMount.ammoWeaponType ??
+    weaponTypeFromMountId(selectedMount.weaponId);
 
   if (ammoConsumed > 0) {
     const ammoResult = eligibility.usableAmmo
@@ -292,7 +294,11 @@ export function resolveMissileClusterDamage(input: {
     rackSize,
     countClusterHits(
       rollClusterParts(rackSize, () => input.diceRoller().total),
-      input.clusterModifier ?? missileHitModifier(input.weaponId, {}),
+      input.clusterModifier ??
+        missileHitModifier(
+          weaponTypeText(input.weaponId, input.weaponName),
+          {},
+        ),
     ),
   );
 }

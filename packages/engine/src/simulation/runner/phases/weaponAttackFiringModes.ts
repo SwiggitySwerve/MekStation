@@ -13,11 +13,11 @@ import {
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
-import { weaponTypeFromMountId } from './weaponAttackHelpers';
 export {
   rateOfFireHits,
   resolveClusterModeHit,
@@ -203,8 +203,7 @@ export function autocannonJamThreshold(
 }
 
 function isRotaryAutocannon(weapon: IWeapon): boolean {
-  return (
-    /(?:^|-)rac-\d+/i.test(weaponTypeFromMountId(weapon.id)) ||
-    /rotary\s*AC/i.test(weapon.name)
+  return /(?:^|-)rac-\d+|rotary\s*AC/i.test(
+    weaponTypeText(weapon.id, weapon.name),
   );
 }

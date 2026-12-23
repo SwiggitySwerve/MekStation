@@ -8,6 +8,7 @@
 import { FiringArc } from '@/types/gameplay';
 import { IClusterResult, IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 
+import { weaponTypeText } from '../weaponTypeText';
 import { determineClusterHitLocations } from './resolution';
 
 /**
@@ -18,12 +19,12 @@ export function isStreakWeapon(weaponId: string): boolean {
   return weaponId.toLowerCase().includes('streak');
 }
 
-/** True for a Streak mount, by its id or display name. */
+/** True for a Streak mount. */
 export function isStreakLauncher(
   weaponId: string,
   weaponName: string,
 ): boolean {
-  return isStreakWeapon(weaponId) || isStreakWeapon(weaponName);
+  return isStreakWeapon(weaponTypeText(weaponId, weaponName));
 }
 
 /**

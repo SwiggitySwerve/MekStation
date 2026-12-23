@@ -213,8 +213,7 @@ function buildWeaponPaletteRow(
       (rowContext.projection.indirect.has(weapon.id)
         ? 'Indirect'
         : (weapon.mode ?? 'Direct')),
-    supportsIndirectMode:
-      isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name),
+    supportsIndirectMode: isIndirectFireCapable(weapon.id, weapon.name),
     listedStats: listedWeaponStats(weapon),
   };
 }

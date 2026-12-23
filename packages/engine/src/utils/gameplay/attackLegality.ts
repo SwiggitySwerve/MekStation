@@ -549,6 +549,8 @@ export function indirectTrajectoryBlockedReason(
   weapon: {
     readonly weaponId?: string;
     readonly id?: string;
+    readonly weaponName?: string;
+    readonly name?: string;
     readonly location?: string;
     readonly mode?: WeaponFireMode;
   },
@@ -565,18 +567,23 @@ export function indirectTrajectoryBlockedReason(
     weapon.mode,
     attacker,
     weapon.location,
+    weapon.weaponName ?? weapon.name,
   );
 }
 
 export function canWeaponFireIndirectly(
   weaponId: string,
   requestedMode?: WeaponFireMode,
+  weaponName?: string,
 ): boolean {
-  return isIndirectFireCapable(weaponId) && requestedMode !== 'Direct';
+  return (
+    isIndirectFireCapable(weaponId, weaponName) && requestedMode !== 'Direct'
+  );
 }
 
 export function firstBlockedDirectOnlyWeaponForIndirectShot<
-  T extends Pick<IWeaponAttack, 'weaponId'>,
+  T extends Pick<IWeaponAttack, 'weaponId'> &
+    Partial<Pick<IWeaponAttack, 'weaponName'>>,
 >(
   weapons: readonly T[],
   weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
@@ -586,13 +593,17 @@ export function firstBlockedDirectOnlyWeaponForIndirectShot<
       !canWeaponFireIndirectly(
         weapon.weaponId,
         weaponModesByWeaponId?.[weapon.weaponId],
+        weapon.weaponName,
       ),
   );
 }
 
 export function evaluateIndirectLosWeaponGate(input: {
   readonly indirectAllowed: boolean;
-  readonly usableWeaponAttacks: readonly Pick<IWeaponAttack, 'weaponId'>[];
+  readonly usableWeaponAttacks: readonly Pick<
+    IWeaponAttack,
+    'weaponId' | 'weaponName'
+  >[];
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
   readonly losDetails: string;
 }):
