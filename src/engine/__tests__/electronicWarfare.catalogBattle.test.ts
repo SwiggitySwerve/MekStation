@@ -32,8 +32,29 @@ const C3_SPOTTER = 'battlemechs/4-clan-invasion/advanced/BattleMaster BLR-CM';
 /** Guardian ECM suite and Beagle active probe. */
 const ECM_RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
 const NO_ECM = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+/** ATM 9, no probe. */
+const ATM_SHOOTER = 'battlemechs/4-clan-invasion/advanced/Battle Cobra C';
 /** ATM 6 and a Clan active probe. */
 const PROBE_SHOOTER = 'battlemechs/4-clan-invasion/advanced/Koshi E';
+
+/**
+ * Catalog units set up as `InteractiveSession` does. The first is the player's,
+ * the last is the enemy it fires at ten hexes away, and any between are named
+ * by their side.
+ */
+function threeUnits(thirdFile: string, thirdSide: GameSide, target: string) {
+  const units = (
+    [
+      [ATM_SHOOTER, GameSide.Player, 'shooter'],
+      [thirdFile, thirdSide, 'third'],
+      [target, GameSide.Opponent, 'target'],
+    ] as const
+  ).map(([file, side, id]) => ({
+    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
+    id,
+  }));
+  return battle(units);
+}
 
 function battle(units: readonly IAdaptedUnit[]) {
   const queue: number[] = [];
@@ -68,6 +89,29 @@ function battle(units: readonly IAdaptedUnit[]) {
     session.applyMovement(id, { q, r: r + step }, facing, MovementType.Walk);
   };
   return { session, queue, state, reach, walk };
+}
+
+/**
+ * Damage of one ATM 9 volley at ten hexes after an enemy third unit has walked
+ * eight hexes up, to within six of the shooter and beyond six of the target.
+ * The dice are a hit and a 7 on the cluster table.
+ */
+function atmDamageWithEnemyNearShooter(thirdFile: string): number {
+  const { session, queue, reach, walk } = threeUnits(
+    thirdFile,
+    GameSide.Opponent,
+    NO_ECM,
+  );
+  reach(GamePhase.Movement);
+  walk('third', 6, Facing.South);
+  session.advancePhase();
+  reach(GamePhase.Movement);
+  walk('third', 2, Facing.South);
+  reach(GamePhase.WeaponAttack);
+  session.applyAttack('shooter', 'target', ['battle-cobra-c-atm-9-1']);
+  queue.push(6, 6, 3, 4);
+  session.advancePhase();
+  return resolvedDamage(session.getSession().events);
 }
 
 function resolvedDamage(events: readonly IGameEvent[]): number {
@@ -171,6 +215,12 @@ describe('ECM in a player battle', () => {
         },
       }),
     ).toEqual([]);
+  });
+
+  it('spoils ATM guidance when the enemy ECM covers the shooter alone', () => {
+    // Without ECM the +2 reads 9 on the ATM 9 column: seven missiles.
+    expect(atmDamageWithEnemyNearShooter(C3_SHOOTER)).toBe(14);
+    expect(atmDamageWithEnemyNearShooter(ECM_RAVEN)).toBe(10);
   });
 
   it('does not let the shooter’s active probe cancel the target’s ECM', () => {
