@@ -142,6 +142,8 @@ scripts/**
 !scripts/ci/**
 !scripts/perf/
 !scripts/perf/**
+!scripts/desktop-update/
+!scripts/desktop-update/**
 !scripts/__tests__/
 !scripts/__tests__/**
 !scripts/mm-data/
