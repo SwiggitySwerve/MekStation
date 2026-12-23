@@ -18,18 +18,6 @@ export {
 export type { IGamePlugin } from './types/GamePlugin';
 export { pluginAllowsContentType } from './types/GamePlugin';
 export type {
-  KernelPackagingRung,
-  KernelScorecardScores,
-} from './extractionLadder';
-export {
-  KERNEL_PACKAGING_RUNG,
-  KERNEL_PACKAGING_RUNGS,
-  KERNEL_SCORECARD_AT_INTRODUCTION,
-  KERNEL_SCORECARD_DIMENSIONS,
-  recommendedKernelPackagingRung,
-  sumKernelScorecard,
-} from './extractionLadder';
-export type {
   ILibraryItem,
   ILibraryRepository,
   ILibrarySyncConflict,

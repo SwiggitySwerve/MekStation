@@ -482,14 +482,19 @@ describe('campaign unit max-state population', () => {
 
     const maxState = store.getState().campaign?.unitMaxStates?.['unit-1'];
     if (!maxState) throw new Error('maxima were not populated');
-    const zeroed = (points: Readonly<Record<string, number>>) =>
-      Object.fromEntries(Object.keys(points).map((key) => [key, 0]));
+    // All armor gone and every location whole: damaged, but not destroyed.
+    const total = (points: Readonly<Record<string, number>>) =>
+      Object.values(points).reduce((sum, value) => sum + value, 0);
+    const armor = total(maxState.maxArmorPerLocation);
+    const structure = total(maxState.maxStructurePerLocation);
 
     await store.getState().updateCampaign({
       unitCombatStates: {
         'unit-1': combatState('unit-1', {
-          currentArmorPerLocation: zeroed(maxState.maxArmorPerLocation),
-          currentStructurePerLocation: zeroed(maxState.maxStructurePerLocation),
+          currentArmorPerLocation: Object.fromEntries(
+            Object.keys(maxState.maxArmorPerLocation).map((key) => [key, 0]),
+          ),
+          currentStructurePerLocation: maxState.maxStructurePerLocation,
         }),
       },
     });
@@ -497,7 +502,7 @@ describe('campaign unit max-state population', () => {
     render(<RosterUnitCard unit={projection()} />);
 
     expect(screen.getByTestId('roster-unit-damage-percent')).toHaveTextContent(
-      '100%',
+      `${Math.round((100 * armor) / (armor + structure))}%`,
     );
     expect(screen.queryByTestId('roster-unit-damage-unavailable')).toBeNull();
   });

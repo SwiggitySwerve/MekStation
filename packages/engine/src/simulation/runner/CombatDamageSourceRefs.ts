@@ -49,7 +49,7 @@ export const MEKSTATION_DAMAGE_RESOLUTION_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation applyDamageResultToState persists armor, rear armor, structure, destroyed locations, pilot state, component damage, and destruction cause onto runner unit state.',
-    'packages/engine/src/simulation/runner/SimulationRunnerState.ts#L350-L462',
+    'packages/engine/src/simulation/runner/SimulationRunnerState.ts#L231-L343',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -90,7 +90,7 @@ export const MEKSTATION_DESTRUCTION_CAUSE_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation applyDamageResultToState preserves canonical destructionCause on IUnitGameState snapshots.',
-    'packages/engine/src/simulation/runner/SimulationRunnerState.ts#L425-L441',
+    'packages/engine/src/simulation/runner/SimulationRunnerState.ts#L306-L323',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -116,7 +116,7 @@ export const MEKSTATION_COCKPIT_CRIT_PILOT_DEATH_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation weaponAttackCriticalEvents converts cockpit critical pilot_hit and unit_destroyed events into runner PilotHit and deferred UnitDestroyed payloads.',
-    'packages/engine/src/simulation/runner/phases/weaponAttackCriticalEvents.ts#L189-L264',
+    'packages/engine/src/simulation/runner/phases/weaponAttackCriticalEvents.ts#L186-L248',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

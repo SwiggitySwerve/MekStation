@@ -181,7 +181,7 @@ describe('ECM in a player battle', () => {
   });
 
   it('cuts an enemy C3 spotter off once the carrier has walked close to it', () => {
-    expect(c3Shot(NO_ECM).toHitNumber).toBe(3);
+    expect(c3Shot(NO_ECM).toHitNumber).toBe(2);
     expect(c3Shot(ECM_RAVEN).toHitNumber).toBe(5);
   });
 

@@ -104,10 +104,8 @@ export async function buildHistoryStores(
     soloDone = done.battle.session.id;
     simulateSoloBattle(access, soloDone, done.battle.session.events.length);
     applySoloBattle(access, soloDone);
-    const live = await archiveDeployment(access, 'suspended', [
-      'alpha',
-      'bravo',
-    ]);
+    // Bravo alone: alpha's pilot may come out of the first battle wounded.
+    const live = await archiveDeployment(access, 'suspended', ['bravo']);
     soloLive = live.battle.session.id;
     const rolled = commitSoloAction(
       access,
