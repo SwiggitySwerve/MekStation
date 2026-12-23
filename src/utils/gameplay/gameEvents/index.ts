@@ -12,6 +12,7 @@ export * from './status';
 export * from './statusChecks';
 export * from './statusPhysical';
 export * from './morale';
+export * from './unitControl';
 export * from './vehicle';
 export * from './battleArmor';
 export * from './serialization';

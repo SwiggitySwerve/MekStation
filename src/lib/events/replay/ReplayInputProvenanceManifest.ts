@@ -2,7 +2,7 @@
  * Deterministic replay input provenance manifest (replay-safety PR 12).
  *
  * Exhaustive declaration, for EVERY canonical replay discriminant (9
- * campaign + 81 combat, keyed by runtime values with compile-time
+ * campaign + 82 combat, keyed by runtime values with compile-time
  * exhaustiveness over both live unions), of which resolved
  * nondeterministic inputs its replay depends on and HOW each is
  * satisfied. Categories:
@@ -218,6 +218,9 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.MoraleShifted]: provenance({ time: ['turn'] }),
   [GameEventType.WithdrawalDeclared]: provenance({ time: ['turn'] }),
   [GameEventType.ForcedWithdrawalTriggered]: provenance({ time: ['turn'] }),
+
+  // Combat co-op unit control.
+  [GameEventType.UnitControlChanged]: NONE,
 
   // Combat battle armor.
   [GameEventType.TrooperKilled]: provenance({ randomness: ['trooperIndex'] }),
