@@ -5,6 +5,10 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  damageCreditsByEvent,
+  projectKillCredits,
+} from '@/utils/gameplay/combatStatistics';
 
 import { processUnitDestroyed } from './tier1Moments';
 import {
@@ -54,7 +58,7 @@ export class KeyMomentDetector {
     events: readonly IGameEvent[],
     battleState: BattleState,
   ): IKeyMoment[] {
-    const state = this.initializeTrackingState(battleState);
+    const state = this.initializeTrackingState(events, battleState);
     const moments: IKeyMoment[] = [];
 
     for (const event of events) {
@@ -68,6 +72,7 @@ export class KeyMomentDetector {
   }
 
   private initializeTrackingState(
+    events: readonly IGameEvent[],
     battleState: BattleState,
   ): DetectorTrackingState {
     const armorPerUnit = new Map<string, Record<string, number>>();
@@ -84,6 +89,13 @@ export class KeyMomentDetector {
       firstBloodDetected: false,
       destroyedUnits: new Set(),
       killsPerUnit: new Map(),
+      killerBySequence: new Map(
+        projectKillCredits(events).map((kill) => [
+          kill.sequence,
+          kill.killerId,
+        ]),
+      ),
+      damageCredits: damageCreditsByEvent(events),
       previousBvAdvantage: initialAdvantage,
       minPlayerBvRatio: calculateBvRatio(
         battleState.units,

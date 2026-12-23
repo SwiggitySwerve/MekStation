@@ -100,6 +100,61 @@ function requireUnitId(assignment: IAssignment): string {
   return assignment.unitId;
 }
 
+export interface ISwarmBattleInput {
+  readonly runSeed: number;
+  readonly mapRadius: number;
+  readonly participantsA: readonly IParticipant[];
+  readonly participantsB: readonly IParticipant[];
+  readonly aiVariantA: string;
+  readonly aiVariantB: string;
+  readonly catalogService: ReturnType<typeof getNodeCanonicalUnitService>;
+}
+
+/** Hydrate the two sides' units and play one battle. Writes nothing. */
+export async function runSwarmBattle({
+  runSeed,
+  mapRadius,
+  participantsA,
+  participantsB,
+  aiVariantA,
+  aiVariantB,
+  catalogService,
+}: ISwarmBattleInput): Promise<ISimulationRunResult> {
+  const hydration = await buildSwarmHydration(
+    participantsA,
+    participantsB,
+    catalogService,
+  );
+
+  const behaviorA = getBehaviorVariant(aiVariantA as AIVariantName);
+  const behaviorB = getBehaviorVariant(aiVariantB as AIVariantName);
+  const aiFactory = (random: SeededRandom) =>
+    new SideKeyedAIPlayer(
+      new BotPlayer(random, behaviorA),
+      new BotPlayer(random, behaviorB),
+    );
+
+  const simConfig: ISimulationConfig = {
+    seed: runSeed,
+    turnLimit: defaultTurnLimit(mapRadius),
+    unitCount: {
+      player: participantsA.length,
+      opponent: participantsB.length,
+    },
+    mapRadius,
+  };
+
+  const runner = new SimulationRunner(
+    runSeed,
+    createDefaultInvariantRunner(),
+    undefined,
+    aiFactory,
+    undefined,
+    hydration,
+  );
+  return runner.run(simConfig);
+}
+
 export async function runSwarmMode(
   config: SwarmConfig,
   configPath: string,
@@ -241,40 +296,15 @@ export async function runSwarmMode(
       ...participantsA,
       ...participantsB,
     ];
-    const hydration = await buildSwarmHydration(
+    const rawResult = await runSwarmBattle({
+      runSeed,
+      mapRadius: config.mapRadius,
       participantsA,
       participantsB,
+      aiVariantA: config.sideA.aiVariant,
+      aiVariantB: config.sideB.aiVariant,
       catalogService,
-    );
-
-    const behaviorA = getBehaviorVariant(
-      config.sideA.aiVariant as AIVariantName,
-    );
-    const behaviorB = getBehaviorVariant(
-      config.sideB.aiVariant as AIVariantName,
-    );
-    const aiFactory = (random: SeededRandom) =>
-      new SideKeyedAIPlayer(
-        new BotPlayer(random, behaviorA),
-        new BotPlayer(random, behaviorB),
-      );
-
-    const simConfig: ISimulationConfig = {
-      seed: runSeed,
-      turnLimit: defaultTurnLimit(config.mapRadius),
-      unitCount: actualUnitCounts,
-      mapRadius: config.mapRadius,
-    };
-
-    const runner = new SimulationRunner(
-      runSeed,
-      createDefaultInvariantRunner(),
-      undefined,
-      aiFactory,
-      undefined,
-      hydration,
-    );
-    const rawResult = runner.run(simConfig);
+    });
     const stamped: ISimulationRunResult = {
       ...rawResult,
       schemaVersion: 2,

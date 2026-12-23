@@ -1,4 +1,5 @@
 import type { ISoloRecoveryWork } from '@/lib/campaign/recovery/soloRecoveryWork';
+import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 /**
  * Quote and apply the same projected day. The browser receives only the
  * quote. The service re-derives the order from the current source at commit.
@@ -265,7 +266,7 @@ export function planSoloRecovery(
   source: ISoloAuthority,
   roster: SerializedCampaignRosterState,
   vault: ReadonlyMap<string, IPilot>,
-  verifiedDesigns: ReadonlySet<string>,
+  verifiedDesigns: ReadonlyMap<string, IDesignTechnology>,
 ): ISoloRecoveryPlan[] {
   const { body } = source.record;
   const campaign = deserializeCampaignBody(body);

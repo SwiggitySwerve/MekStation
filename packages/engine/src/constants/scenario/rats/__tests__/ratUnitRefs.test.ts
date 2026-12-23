@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+
 import {
   CW_CLAN_INVASION_RAT,
   FS_CLAN_INVASION_RAT,
@@ -13,20 +15,21 @@ import {
   LC_SUCCESSION_WARS_RAT,
 } from '../successionWarsRats';
 
+const CATALOG = path.resolve(process.cwd(), 'public/data/units/battlemechs');
+
 interface UnitIndex {
-  readonly units: readonly {
-    readonly id: string;
-  }[];
+  readonly units: readonly { readonly id: string; readonly path: string }[];
 }
 
-describe('scenario RAT unit references', () => {
-  it('points every generated unit at a canonical catalog entry', () => {
-    const indexPath = path.resolve(
-      process.cwd(),
-      'public/data/units/battlemechs/index.json',
+describe('scenario RAT units', () => {
+  // The generator shows and balances with these values. The saved force shows
+  // the calculated one, so a stale value here makes one force read two ways.
+  it('match the unit catalog, with its calculated Battle Value', () => {
+    const readJson = (file: string): unknown =>
+      JSON.parse(fs.readFileSync(path.join(CATALOG, file), 'utf8'));
+    const files = new Map(
+      (readJson('index.json') as UnitIndex).units.map((u) => [u.id, u.path]),
     );
-    const index = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as UnitIndex;
-    const catalogIds = new Set(index.units.map((unit) => unit.id));
     const entries = [
       ...CW_CLAN_INVASION_RAT.entries,
       ...FS_CLAN_INVASION_RAT.entries,
@@ -36,17 +39,22 @@ describe('scenario RAT unit references', () => {
     ];
 
     expect(entries).not.toHaveLength(0);
-    for (const entry of entries) {
-      expect({
-        designation: entry.designation,
-        sourceUnitId: entry.sourceUnitId,
-        resolves: catalogIds.has(entry.sourceUnitId),
-      }).toEqual({
-        designation: entry.designation,
-        sourceUnitId: entry.sourceUnitId,
-        resolves: true,
-      });
-    }
+    const listed = entries.map(({ sourceUnitId, bv, tonnage }) => ({
+      sourceUnitId,
+      bv,
+      tonnage,
+    }));
+    const catalog = entries.map(({ sourceUnitId }) => {
+      const design = readJson(files.get(sourceUnitId) ?? sourceUnitId) as {
+        readonly tonnage: number;
+      };
+      return {
+        sourceUnitId,
+        bv: calculateUnitBV(design),
+        tonnage: design.tonnage,
+      };
+    });
+    expect(listed).toEqual(catalog);
   });
 });
 

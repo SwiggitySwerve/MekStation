@@ -177,7 +177,7 @@ export async function seatReserve(
     .getByRole('combobox', { name: 'Unit', exact: true })
     .selectOption(unitId);
   await panel
-    .getByRole('combobox', { name: 'Reserve Pilot', exact: true })
+    .getByRole('combobox', { name: 'Available Pilot', exact: true })
     .selectOption(pilotId);
   const { desk } = await command(page, 'AssignPilot', 'Assign Pilot');
   expect(seatOf(desk, unitId).unit.pilotId).toBe(pilotId);

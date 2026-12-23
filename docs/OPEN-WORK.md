@@ -8,17 +8,6 @@ Take an item off when it is built. Add one when you leave something undone.
 
 **See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Repository split plan](repository-split/2026-12-22-repository-split.md) · [Reusable miniature weapon connections](../openspec/planning/miniature-weapon-mounts.md)
 
-## Agreed next
-
-The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`; the number is its item.
-
-- **Step through automatic phases to the next choice.** A setting that can be switched off. It stops for a decision, a new injury or a reveal, and every skipped event can still be read. Campaign and skirmish share the order summary and side panel. The log matches stepping by hand. _Source:_ playthrough, 4.
-- **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
-- **Damage taken, armor lost and excess damage shown separately,** with one rule for who gets a kill in the summary and the saved report. Say plainly when the killer is unknown. Older battles stay readable. _Source:_ playthrough, 6.
-- **A clearer crowded map.** Lighter overlays, a short key for them and a strong front marker. Changes to unit shapes belong to the miniature work. _Source:_ playthrough, 7.
-- **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
-- **Re-run a simulated battle from its saved result** (`--reproduce`), for developers. _Source:_ `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`.
-
 ## Playing together
 
 - **End a co-op campaign session.** Nothing in the app ends one. The server keeps the session live until it restarts, and until then refuses to delete the campaign with "end the live co-op session before deleting this campaign". The host needs an End Session control, and closing the match must also close the campaign's host. _Where:_ `dispose` in `packages/server/src/lib/multiplayer/server/CampaignHostRegistry.ts` has no caller; the DELETE branch of `src/pages/api/campaigns/[id].ts`; `src/pages/api/multiplayer/matches/[id].ts` closes only the battle host. _Source:_ roadmap ledger, `FN-u96-campaign-host-entries-never-disposed`.
@@ -53,8 +42,7 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **Regular maintenance.** `performMaintenanceCheck` is written and tested but no day step calls it, so neglected units never get worse.
 - **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
 - **Turnover settings.** `TurnoverSettingsPanel` is built but no page shows it.
-- **Price multipliers do nothing.** Clan prices should be doubled, mixed technology 1.5 times, used items 0.5 and damaged items 0.33, multiplied together. The four campaign settings exist, but no purchase or sale reads them. _Where:_ `clanPriceMultiplier` and the three after it in `createDefaultCampaignOptions.ts`.
-- **The campaign's rank system changes nothing.** Salaries always use the default ranks, whatever `rankSystemCode` says. _Where:_ `calculatePersonSalary` in `packages/engine/src/lib/finances/salaryService.ts`.
+- **Prices for used and damaged equipment.** Used items should cost 0.5 and damaged items 0.33, multiplied with the Clan and mixed technology prices. The two settings exist, but the game never buys or sells a used or damaged item, so there is nothing to charge yet. _Where:_ `usedEquipmentMultiplier` and `damagedEquipmentMultiplier` in `createDefaultCampaignOptions.ts`; the price rule is `packages/engine/src/lib/finances/equipmentPrice.ts`.
 - **A fuller star map.** Travel works, but the map has 40 systems; the full Inner Sphere data set has 3,359. _Where:_ the starmap seed used by `starmap.tsx`. _Source:_ `openspec/changes/archive/2026-05-20-wire-starmap-into-campaign/proposal.md`.
 - **Solo campaign days.** The Solo desk can repair, rest, heal and train between missions. It does not run the general daily steps such as pay, markets and events. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.
 - **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`.
@@ -70,6 +58,7 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **Check the rules against the published books.** The app follows a pinned MegaMek revision. No one has compared the results with the printed editions and errata. The gyro step and patchwork armor on fixed-wing units are not measured against MegaMek either.
 - **Remaining piloting-roll and phase-damage differences from MegaMek.** _Where:_ the open changes `close-combat-psr-parity-gaps` and `align-runner-phase-damage-and-heat-psr`.
 - **Six GM battle corrections.** Position, damage, heat, initiative, rescue and objective edits stay disabled until each writes an event, because the next event would erase them.
+- **Show where a vehicle's turret points.** The vehicle token can draw a turned turret, but nothing in the running app sets `turretFacing`; only a story and tests do. It also counts eight directions, while the board has six. _Where:_ `src/components/gameplay/UnitToken/VehicleToken.tsx`, `cardinal8ToRotationDeg` in `packages/engine/src/lib/gameplay/facingRules.ts`.
 - **Two tactical settings do nothing.** `autoCycleActiveUnit` is saved but never read and has no control. `autoCenterOnActivation` exists only in a comment. Build or remove them. _Where:_ `src/stores/useTacticalSettingsStore.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.

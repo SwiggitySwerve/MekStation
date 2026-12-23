@@ -13,6 +13,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { TacticalTurnRailProps } from '../TacticalTurnRail';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
 import { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -171,6 +172,13 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       >
         <div className={styles.field}>
           {board}
+          <div className={styles.automaticSteps}>
+            <AutomaticStepsStrip
+              {...view.automaticSteps}
+              names={view.eventActorLookup}
+              weaponNames={view.eventWeaponLookup}
+            />
+          </div>
           {(view.serverBattle?.notice || view.serverBattle?.missingProfile) && (
             <div className={styles.serviceNotice}>
               {view.serverBattle.notice}

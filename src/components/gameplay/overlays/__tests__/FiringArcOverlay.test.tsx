@@ -134,7 +134,7 @@ describe('FiringArcOverlay', () => {
 
     const frontFill = screen.getByTestId('firing-arc-fill-0,-1');
     expect(frontFill).toHaveAttribute('fill', '#22c55e');
-    expect(frontFill).toHaveAttribute('fill-opacity', '0.25');
+    expect(frontFill).toHaveAttribute('fill-opacity', '0.1');
     expect(
       screen.getByTestId('firing-arc-shape-front-0,-1'),
     ).toBeInTheDocument();
@@ -299,7 +299,7 @@ describe('FiringArcOverlay', () => {
     expect(rightSideHex).toHaveAttribute('data-arc', 'right-side');
     expect(screen.getByTestId('firing-arc-fill-1,0')).toHaveAttribute(
       'fill-opacity',
-      '0.2',
+      '0.08',
     );
     expect(
       screen.getByTestId('firing-arc-shape-right-side-1,0'),

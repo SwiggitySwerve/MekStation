@@ -1,5 +1,6 @@
 // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import { HEX_COLORS } from '@/constants/hexMap';
+import { MAP_FILL_STRENGTHS } from '@/constants/mapOverlays';
 import { MovementType, type IMovementRangeHex } from '@/types/gameplay';
 
 import { deriveHexOverlayState } from '../HexCell.overlayModel';
@@ -39,7 +40,7 @@ describe('movement band fills', () => {
     expect(state).toMatchObject({
       fill: HEX_COLORS.movementRangeWalk,
       kind: 'movement-legal',
-      opacity: 0.5,
+      opacity: MAP_FILL_STRENGTHS.standard.movement,
     });
     expect(state.movementNonColorEncoding).toBeUndefined();
   });

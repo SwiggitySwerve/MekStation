@@ -7,6 +7,7 @@ import { tabletopHeadingDegrees } from '@/components/gameplay/HexMapDisplay/tabl
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
 
+import { FrontMarker } from './FrontMarker';
 import { renderIsometricVisibilityRuleBadge } from './UnitTokenForType.effects';
 
 /** Radius of the spotter-ring overlay drawn around units currently elected
@@ -127,13 +128,7 @@ export function TabletopMovingHeading({
         pointerEvents="none"
         aria-hidden="true"
       >
-        <path
-          d="M 0 -46 L 8 -32 L 0 -35 L -8 -32 Z"
-          fill="#f8fafc"
-          stroke="#0f172a"
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-        />
+        <FrontMarker points="0,-48 11,-31 0,-35 -11,-31" />
       </g>
     </g>
   );

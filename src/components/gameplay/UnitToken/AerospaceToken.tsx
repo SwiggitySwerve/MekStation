@@ -25,6 +25,7 @@ import {
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_OUTLINE_COLOR,
@@ -88,6 +89,9 @@ export const AerospaceToken = React.memo(function AerospaceToken({
         />
         {/* Canopy dot */}
         <circle cx={0} cy={-10} r={3} fill="white" opacity={0.8} />
+        {!isDestroyed && (
+          <FrontMarker points={tokenFrontPoints(HEX_SIZE * 0.85, 20)} />
+        )}
       </g>
 
       {/* Velocity vector arrow — omitted when landed */}

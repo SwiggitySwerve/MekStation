@@ -140,6 +140,16 @@ describe('QuickGamePlay live tactical session guard', () => {
     mockQuickGameState.game.activeTacticalSession = null;
   });
 
+  it('resolves the same battle again after a battle error', () => {
+    mockQuickGameState.error = 'Failed to start battle';
+    render(<QuickGamePlay />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(mockStartBattle).toHaveBeenCalledTimes(1);
+    expect(mockPlayAgain).not.toHaveBeenCalled();
+  });
+
   it('offers a new setup with the same units after a battle error', () => {
     mockQuickGameState.error = 'Failed to start battle';
     render(<QuickGamePlay />);

@@ -26,6 +26,7 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
+import type { IAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { SelectedUnitModel } from './GameplayLayout.selection';
@@ -127,6 +128,7 @@ export interface IGameplayLayoutViewProps {
   readonly composerDockContext: IMovementComposerContext | undefined;
   readonly attackComposerContext: IAttackComposerContext | undefined;
   readonly phaseAdvanceControl: PhaseAdvanceControlProps | undefined;
+  readonly automaticSteps: IAutomaticSteps;
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 

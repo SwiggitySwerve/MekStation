@@ -1,6 +1,6 @@
 /**
- * Compact control to seat a deployable reserve pilot in a roster unit. The
- * replaced pilot stays on the roster. The caller sends the proposal and
+ * Compact control to seat a reserve pilot, or the survivor of a
+ * destroyed unit, in a roster unit. The replaced pilot stays on the roster. The caller sends the proposal and
  * reloads the desk on any refusal.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  */
@@ -38,7 +38,7 @@ export function SoloAssignmentPanel({
   const unitId = view.units.some((u) => u.value === unitChoice)
     ? unitChoice
     : '';
-  const pilotId = view.reserves.some((p) => p.value === pilotChoice)
+  const pilotId = view.pilots.some((p) => p.value === pilotChoice)
     ? pilotChoice
     : '';
   const locked = busy || view.blocked !== null;
@@ -70,12 +70,12 @@ export function SoloAssignmentPanel({
           placeholder="Choose a unit"
         />
         <Select
-          label="Reserve Pilot"
+          label="Available Pilot"
           value={pilotId}
           disabled={locked}
           onChange={(event) => setPilotChoice(event.target.value)}
-          options={[...view.reserves]}
-          placeholder="Choose a reserve pilot"
+          options={[...view.pilots]}
+          placeholder="Choose an available pilot"
         />
         <Button
           type="submit"

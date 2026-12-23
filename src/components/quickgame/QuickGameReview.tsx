@@ -12,6 +12,8 @@ import { FACTION_NAMES } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 
+import { QuickGameForceBalance } from './QuickGameForceBalance';
+
 // =============================================================================
 // Force Display Component
 // =============================================================================
@@ -319,40 +321,7 @@ export function QuickGameReview(): React.ReactElement {
         />
       </div>
 
-      {/* BV comparison */}
-      <Card className="bg-surface-base/50 mb-6">
-        <div className="p-4">
-          <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
-            Force Balance
-          </h3>
-          <div className="bg-surface-raised relative h-4 overflow-hidden rounded-full">
-            <div
-              className="absolute inset-y-0 left-0 bg-cyan-500"
-              style={{
-                width: `${(game.playerForce.totalBV / (game.playerForce.totalBV + game.opponentForce.totalBV)) * 100}%`,
-              }}
-            />
-          </div>
-          <div className="mt-2 flex justify-between text-xs">
-            <span className="text-cyan-400">
-              Player: {game.playerForce.totalBV.toLocaleString()} BV
-            </span>
-            <span className="text-red-400">
-              Opposition: {game.opponentForce.totalBV.toLocaleString()} BV
-            </span>
-          </div>
-          <p className="text-text-theme-muted mt-2 text-center text-xs">
-            Difficulty:{' '}
-            {game.playerForce.totalBV > 0
-              ? (
-                  (game.opponentForce.totalBV / game.playerForce.totalBV) *
-                  100
-                ).toFixed(0)
-              : 0}
-            %
-          </p>
-        </div>
-      </Card>
+      <QuickGameForceBalance />
 
       {/* Modifiers */}
       <div className="mb-6">

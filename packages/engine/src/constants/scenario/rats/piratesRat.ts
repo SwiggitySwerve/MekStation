@@ -22,7 +22,7 @@ export const PIRATES_GENERIC_RAT: IRandomAssignmentTable = {
       chassis: 'Marauder',
       variant: 'MAD-3R',
       designation: 'Marauder MAD-3R',
-      bv: 1220,
+      bv: 1363,
       tonnage: 75,
       unitType: UnitTypeCategory.BattleMech,
       weight: 15,

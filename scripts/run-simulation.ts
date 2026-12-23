@@ -8,17 +8,23 @@
  * Swarm mode:
  *   npx tsx scripts/run-simulation.ts --config=<path.json> [overrides...]
  *
+ * Reproduce mode:
+ *   npx tsx scripts/run-simulation.ts --reproduce=<swarm output> [--run=N]
+ *
  * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  */
 
 import { loadSwarmConfig, parseSwarmArgs } from './run-simulation-cli';
 import { runPresetMode } from './run-simulation-preset';
+import { reproduce } from './run-simulation-reproduce';
 import { runSwarmMode } from './run-simulation-swarm';
 
 async function main(): Promise<void> {
-  const { configPath, overrides } = parseSwarmArgs();
+  const { configPath, overrides, reproduce: saved } = parseSwarmArgs();
 
-  if (configPath !== undefined) {
+  if (saved !== undefined) {
+    process.exitCode = await reproduce(saved.path, saved.run);
+  } else if (configPath !== undefined) {
     const config = loadSwarmConfig(configPath, overrides);
     await runSwarmMode(config, configPath);
   } else {

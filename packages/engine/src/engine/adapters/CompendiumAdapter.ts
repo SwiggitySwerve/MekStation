@@ -288,7 +288,9 @@ function gyroTypeFromUnitData(
 
 /**
  * Asynchronously load a unit by ID from the compendium and adapt it.
- * Canonical misses return null. Unsupported custom-* refs throw.
+ * Null means the catalog has no such unit. A catalog that cannot be read
+ * throws, so no caller mistakes it for a missing unit. Unsupported custom-*
+ * refs throw.
  */
 export async function adaptUnit(
   unitId: string,
@@ -307,9 +309,10 @@ export async function adaptUnit(
     );
   }
   const service = getCanonicalUnitService();
-  const fullUnit = options.family
-    ? await service.getById(unitId, { family: options.family })
-    : await service.getById(unitId);
+  const fullUnit = await service.getById(unitId, {
+    ...(options.family ? { family: options.family } : {}),
+    strict: true,
+  });
   if (!fullUnit) return null;
   return adaptUnitFromData(fullUnit, options);
 }

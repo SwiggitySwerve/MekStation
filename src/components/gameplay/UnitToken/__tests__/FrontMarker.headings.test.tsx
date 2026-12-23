@@ -1,0 +1,119 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
+import { render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { IUnitToken } from '@/types/gameplay';
+
+import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  createTabletopProjection,
+  projectTabletopVertex,
+} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+
+import { UnitTokenForType } from '../UnitTokenForType';
+
+const FACINGS = [0, 1, 2, 3, 4, 5] as const;
+
+const FAMILIES = [
+  TokenUnitType.Mech,
+  TokenUnitType.Vehicle,
+  TokenUnitType.Aerospace,
+  TokenUnitType.ProtoMech,
+] as const;
+
+function token(unitType: TokenUnitType, facing: number, extra = {}) {
+  return {
+    unitId: 'u',
+    unitType,
+    name: 'Unit',
+    designation: 'U-1',
+    side: GameSide.Player,
+    position: { q: 0, r: 0 },
+    facing: facing as Facing,
+    isSelected: false,
+    isValidTarget: false,
+    isDestroyed: false,
+    vehicleMotionType: 'tracked',
+    altitude: 3,
+    velocity: 2,
+    protoCount: 5,
+    ...extra,
+  } as unknown as IUnitToken;
+}
+
+/** Screen bearing of a marker's tip: its first point plus every rotate above it. */
+function bearing(marker: Element): number {
+  const [x, y] = marker.getAttribute('points')!.split(' ')[0].split(',');
+  let degrees = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI;
+  for (let node: Element | null = marker; node; node = node.parentElement) {
+    const turn = /rotate\((-?[\d.]+)/.exec(
+      node.getAttribute('transform') ?? '',
+    );
+    if (turn) degrees += Number(turn[1]);
+  }
+  return Math.round((degrees + 360) % 360);
+}
+
+const show = (unit: IUnitToken) =>
+  render(
+    <svg>
+      <UnitTokenForType token={unit} onClick={() => {}} />
+    </svg>,
+  );
+
+describe('front marker', () => {
+  describe.each(FAMILIES)('%s token', (unitType) => {
+    it.each(FACINGS)('points along heading %i', (facing) => {
+      show(token(unitType, facing));
+      const marker = screen.getByTestId('front-marker');
+      expect(bearing(marker)).toBe(facing * 60);
+      // Shape plus two contrasting outlines, so it reads without colour.
+      expect(marker.getAttribute('stroke')).toBeTruthy();
+      expect(
+        marker.previousElementSibling?.getAttribute('stroke'),
+      ).toBeTruthy();
+      expect(marker.getAttribute('stroke')).not.toBe(
+        marker.previousElementSibling?.getAttribute('stroke'),
+      );
+      expect(screen.getByTestId('unit-token-u')).toHaveAccessibleName(
+        new RegExp(`facing ${facing}`),
+      );
+    });
+
+    it('draws no live heading on a wreck', () => {
+      show(token(unitType, 2, { isDestroyed: true }));
+      expect(screen.queryByTestId('front-marker')).toBeNull();
+    });
+  });
+
+  it.each([TokenUnitType.Infantry, TokenUnitType.BattleArmor])(
+    '%s has no facing and so no marker',
+    (unitType) => {
+      show(token(unitType, 2, { trooperCount: 4 }));
+      expect(screen.queryByTestId('front-marker')).toBeNull();
+    },
+  );
+
+  it.each(FACINGS)('points the tabletop mech along heading %i', (facing) => {
+    const projection = createTabletopProjection([{ q: 0, r: 0 }], new Map(), 0);
+    render(
+      <svg>
+        <TabletopProjectionContext.Provider value={projection}>
+          <UnitTokenForType
+            token={token(TokenUnitType.Mech, facing)}
+            onClick={() => {}}
+          />
+        </TabletopProjectionContext.Provider>
+      </svg>,
+    );
+    const marker = screen.getByTestId('tabletop-mech-wedge');
+    const [x, y] = marker.getAttribute('points')!.split(' ')[0].split(',');
+    const along = projectTabletopVertex(0, -1, 0, facing);
+    expect(Math.atan2(Number(x), Number(y))).toBeCloseTo(
+      Math.atan2(along.x, along.y),
+      3,
+    );
+    expect(marker.previousElementSibling?.getAttribute('stroke')).toBeTruthy();
+  });
+});

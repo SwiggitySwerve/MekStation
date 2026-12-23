@@ -12,6 +12,11 @@ import { useBattleSurface, BattleOutlet } from '../compactBattle/BattleSurface';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
+import {
+  BOARD_FOCUS_RING_CLASS,
+  boardSvgStyle,
+  usePausedSvgAnimations,
+} from './HexMapDisplay.boardSvg';
 import { MapControls } from './HexMapDisplay.controls';
 import { IsometricSceneLayer } from './HexMapDisplay.isometricSceneLayer';
 import { TerrainOverlayLayers, UnitTokensLayer } from './HexMapDisplay.layers';
@@ -20,6 +25,7 @@ import {
   OptionalLayers,
   useLayerAvailability,
 } from './HexMapDisplay.optionalLayers';
+import { MapPaintKey } from './HexMapDisplay.paintKey';
 import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
 import {
   TabletopMovementPrices,
@@ -38,49 +44,6 @@ import { BoardProjectionProvider } from './TabletopContext';
 import { useTabletopCursor } from './useTabletopCursor';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
-
-// The board svg sits over the in-flow sizer svg; with overscan it is
-// `margin` px larger than the measured viewport on every side, so its
-// focus outline would sit in the clipped overscan. BOARD_FOCUS_RING_CLASS:
-// keyboard focus (:focus-visible) draws the ring just inside the visible
-// edge (via `--map-overscan`); mouse focus draws none, as before overscan
-// (Chrome paints it on any :focus, and parked in the overscan it would
-// slide into view with the layer mid-drag).
-function boardSvgStyle(
-  margin: number,
-  size: { readonly width: number; readonly height: number } | null,
-): React.CSSProperties {
-  if (margin <= 0 || !size) {
-    return { position: 'absolute', left: 0, top: 0 };
-  }
-  return {
-    position: 'absolute',
-    left: -margin,
-    top: -margin,
-    width: size.width + 2 * margin,
-    height: size.height + 2 * margin,
-    '--map-overscan': `${margin}px`,
-  } as React.CSSProperties;
-}
-
-const BOARD_FOCUS_RING_CLASS =
-  'not-focus-visible:outline-none focus-visible:outline-offset-[calc(-2px_-_var(--map-overscan,0px))]';
-
-/**
- * Pause the board's SMIL animations (target pulse, effects) while another
- * board replaces it on screen. jsdom has no SMIL, hence the feature check.
- */
-function usePausedSvgAnimations(
-  svgRef: React.RefObject<SVGSVGElement | null>,
-  paused: boolean,
-): void {
-  React.useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg || typeof svg.pauseAnimations !== 'function') return;
-    if (paused) svg.pauseAnimations();
-    else svg.unpauseAnimations();
-  }, [svgRef, paused]);
-}
 
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
@@ -164,6 +127,15 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   );
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
   const layerAvailability = useLayerAvailability(objectives, orderedTokens);
+
+  const paintKey = !boardOverridden && (
+    <MapPaintKey
+      svgRef={interaction.svgRef}
+      viewportWidth={interaction.viewportSize?.width}
+      inMovementLegend={Boolean(mpLegend)}
+      startsFolded={mpLegend !== undefined && !mpLegend.keyOnly}
+    />
+  );
 
   return (
     <BoardProjectionProvider
@@ -404,6 +376,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
               <MapMovementPointLegend
                 {...mpLegend}
                 onMovementModeSelect={onMovementModeSelect}
+                paintKey={paintKey}
               />
             </BattleOutlet>
           )
@@ -420,8 +393,10 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
             mpLegend={mpLegend}
             onMovementModeSelect={onMovementModeSelect}
+            paintKey={paintKey}
           />
         )}
+        {!mpLegend && paintKey}
         <MapControls
           edgeControls={props.edgeControls}
           interaction={interaction}

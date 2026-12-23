@@ -19,6 +19,8 @@ import {
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexPath } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { useTabletopScale } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import { useMapFillStrengths } from '@/components/gameplay/HexMapDisplay/useMapFillStrengths';
+import { MAP_ARC_PAINT, MAP_FRONT_EDGE } from '@/constants/mapOverlays';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { classifyFiringArcHexes } from '@/utils/overlays/arcClassifier';
 
@@ -51,42 +53,16 @@ export interface FiringArcOverlayProps {
 }
 
 interface ArcStyle {
-  readonly fill: string;
-  readonly fillOpacity: number;
-  readonly stroke: string;
+  readonly paint: keyof typeof MAP_ARC_PAINT;
   readonly label: string;
   readonly shortLabel: string;
 }
 
 const ARC_STYLES: Record<Exclude<UiFiringArc, 'out-of-arc'>, ArcStyle> = {
-  front: {
-    fill: '#22c55e',
-    fillOpacity: 0.25,
-    stroke: '#15803d',
-    label: 'Front arc',
-    shortLabel: 'FRONT',
-  },
-  'left-side': {
-    fill: '#eab308',
-    fillOpacity: 0.2,
-    stroke: '#a16207',
-    label: 'Left side arc',
-    shortLabel: 'L ARC',
-  },
-  'right-side': {
-    fill: '#eab308',
-    fillOpacity: 0.2,
-    stroke: '#a16207',
-    label: 'Right side arc',
-    shortLabel: 'R ARC',
-  },
-  rear: {
-    fill: '#f43f5e',
-    fillOpacity: 0.25,
-    stroke: '#be123c',
-    label: 'Rear arc',
-    shortLabel: 'REAR',
-  },
+  front: { paint: 'front', label: 'Front arc', shortLabel: 'FRONT' },
+  'left-side': { paint: 'side', label: 'Left side arc', shortLabel: 'L ARC' },
+  'right-side': { paint: 'side', label: 'Right side arc', shortLabel: 'R ARC' },
+  rear: { paint: 'rear', label: 'Rear arc', shortLabel: 'REAR' },
 };
 
 const DEFAULT_LABEL_ZOOM_THRESHOLD = 0.75;
@@ -196,7 +172,7 @@ function ArcShape({
       <path
         d={`M ${x - 8} ${y + 4} L ${x} ${y - 6} L ${x + 8} ${y + 4}`}
         fill="none"
-        stroke="#14532d"
+        stroke={MAP_ARC_PAINT.front.mark}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -212,7 +188,7 @@ function ArcShape({
         y1={y}
         x2={x + 8}
         y2={y}
-        stroke="#881337"
+        stroke={MAP_ARC_PAINT.rear.mark}
         strokeWidth={2.5}
         strokeLinecap="round"
         data-testid={testId}
@@ -225,7 +201,7 @@ function ArcShape({
       cx={x}
       cy={y}
       r={3.5}
-      fill="#713f12"
+      fill={MAP_ARC_PAINT.side.mark}
       fillOpacity={0.9}
       data-testid={testId}
     />
@@ -264,7 +240,7 @@ function ArcTextBadge({
               rx={3}
               fill="#0f172a"
               fillOpacity={0.86}
-              stroke={style.stroke}
+              stroke={MAP_ARC_PAINT[style.paint].edge}
               strokeWidth={1}
             />
             <text
@@ -299,6 +275,7 @@ function FiringArcOverlayComponent({
   outlineFront = false,
 }: FiringArcOverlayProps): React.ReactElement {
   const projection = useOverlayTabletopProjection();
+  const strengths = useMapFillStrengths();
   const arcHexes = useMemo(() => {
     if (!enabled || !unit) return [];
 
@@ -359,16 +336,21 @@ function FiringArcOverlayComponent({
       data-arc-presentation={subdued ? 'subdued' : undefined}
     >
       {frontEdge && (
-        <g fill="none" strokeLinecap="round" data-testid="front-arc-edge">
+        <g
+          fill="none"
+          strokeLinecap="round"
+          data-testid="front-arc-edge"
+          data-map-key="arc-front-edge"
+        >
           <path
             d={frontEdge}
-            stroke="var(--color-slate-900)"
+            stroke={MAP_FRONT_EDGE.under}
             strokeWidth={3.5}
             vectorEffect="non-scaling-stroke"
           />
           <path
             d={frontEdge}
-            stroke="var(--color-cyan-200)"
+            stroke={MAP_FRONT_EDGE.over}
             strokeWidth={2}
             vectorEffect="non-scaling-stroke"
           />
@@ -402,27 +384,31 @@ function FiringArcOverlayComponent({
             {!subdued && (
               <path
                 d={hexPath(center.x, center.y)}
-                fill={style.fill}
-                fillOpacity={style.fillOpacity}
-                stroke={style.stroke}
-                strokeOpacity={0.35}
-                strokeWidth={1}
+                fill={MAP_ARC_PAINT[style.paint].fill}
+                fillOpacity={
+                  style.paint === 'side' ? strengths.arcSide : strengths.arcEnd
+                }
+                stroke={MAP_ARC_PAINT[style.paint].edge}
+                strokeWidth={1.5}
+                data-map-key={`arc-${style.paint}`}
                 data-testid={`firing-arc-fill-${key}`}
                 {...projectionAttributes}
               />
             )}
-            <ArcShape
-              arc={typedArc}
-              center={
-                markerOffset
-                  ? {
-                      x: center.x + markerOffset.x,
-                      y: center.y + markerOffset.y,
-                    }
-                  : center
-              }
-              testId={`firing-arc-shape-${typedArc}-${key}`}
-            />
+            <g data-map-key={subdued ? `arc-${style.paint}-mark` : undefined}>
+              <ArcShape
+                arc={typedArc}
+                center={
+                  markerOffset
+                    ? {
+                        x: center.x + markerOffset.x,
+                        y: center.y + markerOffset.y,
+                      }
+                    : center
+                }
+                testId={`firing-arc-shape-${typedArc}-${key}`}
+              />
+            </g>
             {showBadges && representativeKeys.has(key) && (
               <ArcTextBadge
                 hex={hex}

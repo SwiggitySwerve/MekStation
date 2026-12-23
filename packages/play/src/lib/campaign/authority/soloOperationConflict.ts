@@ -10,7 +10,9 @@ const messages = {
   deployment:
     'The deployment changed outside this campaign. Cancel and review it again.',
   launched: 'Only an unlaunched review can be cancelled',
-  reserve: 'Only a reserve pilot can take this unit',
+  reserve:
+    'Only a reserve pilot, or one whose own unit is destroyed, can take this unit',
+  destroyed: 'This unit is destroyed. Choose another one.',
 } as const;
 
 export class SoloOperationConflict extends Error {
