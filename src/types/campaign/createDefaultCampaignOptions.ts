@@ -10,6 +10,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     retirementAge: 65,
     healingWaitingPeriod: 1,
     medicalSystem: MedicalSystem.STANDARD,
+    tougherHealing: true,
     maxPatientsPerDoctor: 25,
     doctorsUseAdministration: false,
     xpPerMission: 1,
@@ -90,9 +91,6 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     turnoverCheckFrequency: 'monthly',
     turnoverCommanderImmune: true,
     turnoverPayoutMultiplier: 12,
-    turnoverUseSkillModifiers: true,
-    turnoverUseAgeModifiers: true,
-    turnoverUseMissionStatusModifiers: true,
 
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,

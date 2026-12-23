@@ -35,7 +35,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'useAcquisitionSystem',
     group: OptionGroupId.General,
     label: 'Use Acquisition System',
-    description: 'Whether to use the acquisition/procurement system',
+    description:
+      'Roll for availability before an ordered part ships. When off, orders ship on the next day without a roll',
     type: 'boolean',
     defaultValue: defaults.useAcquisitionSystem,
   },

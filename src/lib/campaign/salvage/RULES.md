@@ -20,7 +20,15 @@ a declined candidate status. Decline refuses without mutation after enrollment
 and while an acceptance is in flight. Acceptance retains the existing atomic
 roster, force, recovered-damage and acknowledged-save boundary, including its
 rollback, idempotency and host-only safeguards. Accepted panel decisions are
-disabled. Parts retain their existing candidate-status and inventory behavior.
+disabled.
+
+An awarded part also displays pending until the player accepts it. Accepting
+puts one lot in stores under its `partIdFor` name and records the candidate as
+`accepted`; that record, not the lot, keeps the part from being taken twice once
+a repair has used it. The decision is then final. Older saves showed every
+awarded part as accepted without storing it, so those parts become pending; one
+whose lot is in stores stays accepted. `salvageBayEntries` gives each candidate
+the id its row and decision share.
 
 MekHQ at e7adc2c6f3b17ec8ad243d30843e22207fe935e4 separates these stages:
 

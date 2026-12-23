@@ -6,13 +6,14 @@
  * from `useCampaignRosterStore` (canonical source) and commits per-pilot
  * patches via `applyPilotPatches`. The personnel Map is gone.
  *
- * For each entry with Wounded status:
+ * For each Wounded or Critical entry:
  * - Find best available doctor via getBestAvailableDoctor
  * - Run performMedicalCheck for each non-permanent injury
  * - Decrement daysToHeal by healingDaysReduced
  * - Remove injuries where daysToHeal reaches 0
  * - Reduce recoveryTime by 1
- * - Return to Active if all healable injuries cleared + recoveryTime == 0
+ * - Return to Active, wounds cleared, once all healable injuries cleared +
+ *   recoveryTime == 0
  *
  * NPC behavior: NPCs heal too (medical domain = PROCESS per Council #2 NPC
  * domain matrix). pilot === null is allowed for NPC patients and doctors.
@@ -29,7 +30,6 @@ import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 
 import {
   IDayProcessor,
@@ -40,7 +40,12 @@ import {
 import { getBestAvailableDoctor } from '../medical/doctorCapacity';
 import { MedicalSystem } from '../medical/medicalTypes';
 import { performMedicalCheck } from '../medical/performMedicalCheck';
-import { canReturnToDuty } from '../personnel/statusRules';
+import {
+  canReturnToDuty,
+  hasLeftoverWounds,
+  isRosterPilotRecovering,
+  RETURNED_TO_DUTY,
+} from '../personnel/statusRules';
 import { asEventDataRecord } from '../utils/processorHelpers';
 
 // =============================================================================
@@ -69,7 +74,7 @@ interface IEntryHealingContext {
 // =============================================================================
 
 /**
- * Process a single wounded entry against its injuries.
+ * Process a single recovering entry against its injuries.
  *
  * Returns the updated injury list, new recoveryTime, whether the entry
  * returned to active, and the list of healed injury IDs. Does NOT mutate
@@ -168,7 +173,11 @@ export const healingProcessor: IDayProcessor = {
     const patches = new Map<string, Partial<ICampaignRosterEntry>>();
 
     for (const entry of rosterEntries) {
-      if (entry.status !== CampaignPilotStatus.Wounded) continue;
+      if (hasLeftoverWounds(entry)) {
+        patches.set(entry.pilotId, RETURNED_TO_DUTY);
+        continue;
+      }
+      if (!isRosterPilotRecovering(entry)) continue;
 
       const {
         updatedInjuries,
@@ -195,7 +204,7 @@ export const healingProcessor: IDayProcessor = {
       patches.set(entry.pilotId, {
         injuries: updatedInjuries,
         recoveryTime: newRecoveryTime,
-        status: returnedToActive ? CampaignPilotStatus.Active : entry.status,
+        ...(returnedToActive ? RETURNED_TO_DUTY : {}),
       });
 
       // Only emit a user-facing event when injuries cleared or status

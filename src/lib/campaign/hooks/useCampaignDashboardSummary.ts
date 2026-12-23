@@ -20,8 +20,10 @@ import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import {
   selectActiveContract,
@@ -30,7 +32,6 @@ import {
 } from '@/stores/campaign/campaignCommandSelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { getAllUnits } from '@/types/campaign/Force';
 
 // =============================================================================
@@ -61,8 +62,8 @@ export interface IActiveContractSummary {
     readonly name: string;
     readonly employer: string;
     readonly daysRemaining: number;
-    readonly objectivesCompleted: number;
-    readonly objectivesTotal: number;
+    readonly battlesFought: number;
+    readonly battlesTotal: number;
   } | null;
 }
 
@@ -137,6 +138,26 @@ export interface IDashboardSummary {
 // =============================================================================
 
 /**
+ * Battles applied to the campaign for this contract, each counted once. The
+ * audit keeps every battle a day advance applied; the recent outcomes also
+ * hold those applied by hand, for a month.
+ */
+function countBattlesFought(
+  campaign: ICampaign & IDailyBattleAuditExtensions,
+  contractId: string,
+): number {
+  const battles = [
+    ...(campaign.recentlyAppliedOutcomes ?? []),
+    ...(campaign.dailyBattleAudit ?? []).flatMap((day) => day.matches),
+  ];
+  return new Set(
+    battles
+      .filter((battle) => battle.contractId === contractId)
+      .map((battle) => battle.matchId),
+  ).size;
+}
+
+/**
  * Extract the active contract's days-remaining count. The Wave-4
  * campaign-command extensions store the contract list on the campaign
  * object — the dashboard reads it through a defensive cast so this hook
@@ -169,14 +190,15 @@ function extractActiveContractSummary(
           ),
         )
       : 0;
+  const battlesFought = countBattlesFought(campaign, contract.id);
   return {
     contract: {
       id: contract.id,
       name: contract.name,
       employer: contract.employerId,
       daysRemaining,
-      objectivesCompleted: 0,
-      objectivesTotal: contract.scenarioIds.length,
+      battlesFought,
+      battlesTotal: Math.max(contract.scenarioIds.length, battlesFought),
     },
   };
 }
@@ -270,9 +292,7 @@ export function extractForceSnapshot(
   return {
     mechCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
     pilotCount: rosterPilots.length,
-    injuredPilotCount: rosterPilots.filter(
-      (pilot) => pilot.status !== CampaignPilotStatus.Active,
-    ).length,
+    injuredPilotCount: rosterPilots.filter(isRosterPilotRecovering).length,
     repairQueueDepth:
       campaign.repairQueue?.filter(isActiveRepairTicket).length ??
       extended.repairBay?.tickets?.length ??

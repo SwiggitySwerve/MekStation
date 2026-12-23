@@ -1,10 +1,13 @@
 import type Database from 'better-sqlite3';
 
+import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { isOpenRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import {
+  deleteCampaignUnitConstruction,
   matchesAssignment,
   readCampaignUnitConstruction,
   writeCampaignUnitConstruction,
@@ -65,6 +68,78 @@ function priorAssignments(db: Database.Database, campaignId: string) {
   }
 }
 
+/** Where a refit order's design waits until the unit takes it. */
+const heldRefitId = (order: IRefitOrder): string => `refit:${order.id}`;
+
+/**
+ * Copy the design of every open refit, so that editing or deleting it in the
+ * library cannot stop the refit from finishing.
+ */
+function holdRefitDesigns(
+  db: Database.Database,
+  campaignId: string,
+  orders: readonly IRefitOrder[],
+): void {
+  for (const order of orders) {
+    if (!order.targetDesign || !isOpenRefitOrder(order)) continue;
+    const { unitRef, sourceVersion } = order.targetDesign;
+    const unitId = heldRefitId(order);
+    if (readCampaignUnitConstruction(db, campaignId, unitId)) continue;
+    const held = {
+      unitRef,
+      unitSource: 'custom',
+      sourceVersion,
+    } as const;
+    const data = resolveAssignedConstruction(db, held);
+    if (!data)
+      throw new CampaignAssignmentError(
+        `Refit design ${unitRef} version ${sourceVersion} is unavailable for ${order.unitId}.`,
+      );
+    writeCampaignUnitConstruction(db, { campaignId, unitId, ...held, data });
+  }
+}
+
+/**
+ * Give each refitted unit the copy held for its finished order, and drop the
+ * copies no open order needs. An order that opened and finished between two
+ * saves was never held; its design is read from the library.
+ */
+function deliverRefitDesigns(
+  db: Database.Database,
+  { campaignId, body }: SerializedCampaign,
+): void {
+  const units = body.rosterProjection?.units ?? [];
+  for (const order of body.refitOrders ?? []) {
+    if (!order.targetDesign || isOpenRefitOrder(order)) continue;
+    const unit = units.find((entry) => entry.unitId === order.unitId);
+    const identity = {
+      unitId: order.unitId,
+      unitRef: order.targetDesign.unitRef,
+      unitSource: 'custom',
+      sourceVersion: order.targetDesign.sourceVersion,
+    } as const;
+    const heldId = heldRefitId(order);
+    const existing = readCampaignUnitConstruction(db, campaignId, order.unitId);
+    if (
+      order.status === 'completed' &&
+      unit &&
+      matchesAssignment({ campaignId, data: '', ...identity }, unit) &&
+      !(existing && matchesAssignment(existing, unit))
+    ) {
+      const data =
+        readCampaignUnitConstruction(db, campaignId, heldId)?.data ??
+        resolveAssignedConstruction(db, identity);
+      if (!data)
+        throw new CampaignAssignmentError(
+          `Refit design ${identity.unitRef} version ${identity.sourceVersion} is unavailable for ${order.unitId}.`,
+        );
+      deleteCampaignUnitConstruction(db, campaignId, order.unitId);
+      writeCampaignUnitConstruction(db, { campaignId, ...identity, data });
+    }
+    deleteCampaignUnitConstruction(db, campaignId, heldId);
+  }
+}
+
 /** Called inside the source campaign's transaction, before replacing its previous row. */
 export function captureAssignedConstructions(
   db: Database.Database,
@@ -73,6 +148,8 @@ export function captureAssignedConstructions(
   const units = record.body.rosterProjection?.units;
   if (!units?.length) return;
   const { campaignId } = record;
+  holdRefitDesigns(db, campaignId, record.body.refitOrders ?? []);
+  deliverRefitDesigns(db, record);
   // Bound designs are checked against their own stored evidence. Only a
   // missing copy needs the previous roster to distinguish a new assignment.
   let prior: ReturnType<typeof priorAssignments> | undefined;

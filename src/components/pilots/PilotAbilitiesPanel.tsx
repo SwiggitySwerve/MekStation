@@ -45,8 +45,9 @@ import { usePilotSelector } from '@/stores/usePilotStore';
 export interface IPilotAbilitiesPanelProps {
   /** The pilot whose abilities are being edited. */
   pilot: IPilot;
-  /** True when rendered inside the pilot creation flow. Enables flaw
-   *  purchase, origin-only SPAs, and per-row removal. */
+  /** True when rendered inside the pilot creation flow. Offers flaws,
+   *  origin-only SPAs and per-row removal; the server decides whether the
+   *  pilot may still use them (PilotRepository.isInCreation). */
   isCreationFlow?: boolean;
   /** Optional callback fired after a successful add or remove. The
    *  store refreshes pilots automatically; this hook lets parent
@@ -225,10 +226,7 @@ export function PilotAbilitiesPanel({
       }
 
       setPendingId(spa.id);
-      const success = await purchaseSPA(pilot.id, spa.id, {
-        designation,
-        isCreationFlow,
-      });
+      const success = await purchaseSPA(pilot.id, spa.id, { designation });
       setPendingId(null);
 
       if (success) {
@@ -251,15 +249,7 @@ export function PilotAbilitiesPanel({
         });
       }
     },
-    [
-      availableXp,
-      error,
-      isCreationFlow,
-      onPilotChange,
-      pilot.id,
-      purchaseSPA,
-      showToast,
-    ],
+    [availableXp, error, onPilotChange, pilot.id, purchaseSPA, showToast],
   );
 
   const handleRemove = useCallback(
@@ -268,9 +258,7 @@ export function PilotAbilitiesPanel({
       const label = spa?.displayName ?? abilityRef.abilityId;
 
       setPendingId(abilityRef.abilityId);
-      const success = await removeSPA(pilot.id, abilityRef.abilityId, {
-        isCreationFlow,
-      });
+      const success = await removeSPA(pilot.id, abilityRef.abilityId);
       setPendingId(null);
 
       if (success) {
@@ -283,7 +271,7 @@ export function PilotAbilitiesPanel({
         });
       }
     },
-    [error, isCreationFlow, onPilotChange, pilot.id, removeSPA, showToast],
+    [error, onPilotChange, pilot.id, removeSPA, showToast],
   );
 
   return (

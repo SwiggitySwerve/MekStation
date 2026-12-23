@@ -16,9 +16,10 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IRefitOrder } from '@/types/campaign/Refit';
+import type { IRefitOrder, ISavedRefitDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { resolveUnitMaxState } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {
   advanceRefitOrder,
   cancelRefitOrder,
@@ -66,6 +67,17 @@ export interface ICommitRefitParams {
   readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
+  /**
+   * Save the complete target design to the library. Called once the order is
+   * admitted and its target is valid; a rejection leaves no order behind.
+   */
+  readonly saveDesign: () => Promise<ISavedRefitDesign>;
+}
+
+function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
+  return getOpenRefitOrders(campaign.refitOrders ?? []).some(
+    (order) => order.unitId === unitId,
+  );
 }
 
 /**
@@ -75,7 +87,8 @@ export interface ICommitRefitParams {
  * then attempts to advance it to `in-progress` — which is gated on the
  * target configuration passing construction validation (design D4). On a
  * validation failure the order is still persisted, in `proposed` status,
- * carrying the validation errors so the player can correct the target.
+ * carrying the validation errors so the player can correct the target. A
+ * valid order records the saved design the unit will become.
  *
  * @param params - the refit parameters
  * @returns the commit result
@@ -110,11 +123,7 @@ export async function commitRefitOrder(
       reason: 'This unit does not belong to the campaign.',
     };
   }
-  if (
-    getOpenRefitOrders(campaign.refitOrders ?? []).some(
-      (order) => order.unitId === params.unitId,
-    )
-  ) {
+  if (hasOpenRefit(campaign, params.unitId)) {
     return {
       applied: false,
       reason: 'This unit already has an open refit order.',
@@ -132,10 +141,33 @@ export async function commitRefitOrder(
 
   // Gate the proposed → in-progress advance on construction validation.
   const advance = advanceRefitOrder(proposed);
-  const finalOrder = advance.order;
+  let finalOrder = advance.order;
+  let live: ICampaign = campaign;
+  if (advance.advanced) {
+    const design = await params.saveDesign();
+    const limits = await resolveUnitMaxState({
+      unitId: params.unitId,
+      unitRef: design.unitRef,
+      unitSource: 'custom',
+      sourceVersion: design.sourceVersion,
+    });
+    if (!limits) {
+      return {
+        applied: false,
+        reason: `${design.chassis} ${design.variant} cannot be used in battle, so no refit was ordered.`,
+      };
+    }
+    finalOrder = { ...finalOrder, targetDesign: { ...design, limits } };
+    // Saving the design took time; the campaign may have moved on.
+    const latest = store.getState().campaign;
+    if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
+      return { applied: false, reason: 'Refit order was not saved.' };
+    }
+    live = latest;
+  }
 
   const nextOrders: readonly IRefitOrder[] = [
-    ...(campaign.refitOrders ?? []),
+    ...(live.refitOrders ?? []),
     finalOrder,
   ];
   await store.getState().updateCampaign({ refitOrders: nextOrders });

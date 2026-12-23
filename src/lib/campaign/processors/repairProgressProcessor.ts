@@ -16,6 +16,7 @@ import {
 } from '../dayPipeline';
 import {
   completeRepairTicket,
+  inWorkOrder,
   isActiveRepairTicket,
   pruneTerminalRepairTickets,
 } from '../repair/repairTicketLifecycle';
@@ -61,7 +62,7 @@ export const repairProgressProcessor: IDayProcessor = {
     const events: IDayEvent[] = [];
     let changed = queue.length !== originalQueue.length;
 
-    const nextQueue = sortQueue(queue).map((ticket) => {
+    const nextQueue = inWorkOrder(queue).map((ticket) => {
       if (!isActiveRepairTicket(ticket)) {
         return ticket;
       }
@@ -141,15 +142,6 @@ export const repairProgressProcessor: IDayProcessor = {
     };
   },
 };
-
-function sortQueue(queue: readonly IRepairTicket[]): readonly IRepairTicket[] {
-  return [...queue].sort((a, b) => {
-    const priorityA = a.priority ?? Number.MAX_SAFE_INTEGER;
-    const priorityB = b.priority ?? Number.MAX_SAFE_INTEGER;
-    if (priorityA !== priorityB) return priorityA - priorityB;
-    return a.createdAt.localeCompare(b.createdAt);
-  });
-}
 
 function restoreOriginalOrder(
   original: readonly IRepairTicket[],

@@ -82,15 +82,16 @@ export function logTravelInvalidAction(
     metadata: {
       requestedSystemId: systemId,
       previewStatus: preview?.status,
-      hasAfterCampaign: Boolean(preview?.afterCampaign),
     },
   });
 }
 
-export function logTravelCommitSucceeded(preview: IStarmapTravelPreview): void {
-  const campaign = preview.afterCampaign;
+export function logTravelCommitSucceeded(
+  campaign: ICampaign,
+  preview: IStarmapTravelPreview,
+): void {
   const destination = preview.destinationSystem;
-  if (!campaign || !destination) return;
+  if (!destination) return;
 
   logCommandDiagnostic({
     event: 'command_commit_succeeded',

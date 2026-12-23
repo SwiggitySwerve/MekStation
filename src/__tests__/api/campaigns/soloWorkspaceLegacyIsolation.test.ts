@@ -487,8 +487,8 @@ describe('pilots', () => {
       [pilotHandler, 'PUT', { name: 'Renamed' }],
       [gunneryHandler, 'POST', undefined],
       [pilotingHandler, 'POST', undefined],
-      [abilityHandler, 'POST', { spaId: 'iron_man', isCreationFlow: true }],
-      [abilityHandler, 'DELETE', { spaId: 'iron_man', isCreationFlow: true }],
+      [abilityHandler, 'POST', { spaId: 'iron_man' }],
+      [abilityHandler, 'DELETE', { spaId: 'iron_man' }],
       [pilotHandler, 'DELETE', undefined],
     ] as const;
 

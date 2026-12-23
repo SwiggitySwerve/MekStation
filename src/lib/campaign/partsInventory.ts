@@ -4,6 +4,8 @@ import type {
 } from '@/types/campaign/PartsInventory';
 import type { IRepairPartRequirement } from '@/types/campaign/RepairTicket';
 
+import { partIdFor } from './partIdentity';
+
 export function addInventoryItem(
   inventory: IPartsInventory | undefined,
   item: IPartsInventoryItem,
@@ -35,7 +37,9 @@ export function hasRequiredParts(
   const counts = countParts(inventory);
   return requirements.every((requirement) => {
     if (requirement.matched) return true;
-    return (counts.get(requirement.partId) ?? 0) >= requirement.quantity;
+    return (
+      (counts.get(partIdFor(requirement.partId)) ?? 0) >= requirement.quantity
+    );
   });
 }
 
@@ -46,17 +50,23 @@ export function consumeRequiredParts(
   let next: IPartsInventory = [...(inventory ?? [])];
   for (const requirement of requirements) {
     if (requirement.matched || requirement.quantity <= 0) continue;
-    next = consumePart(next, requirement.partId, requirement.quantity);
+    next = consumePart(
+      next,
+      partIdFor(requirement.partId),
+      requirement.quantity,
+    );
   }
   return next;
 }
 
+/** Stock on hand by `partIdFor` name. */
 export function countParts(
   inventory: IPartsInventory | undefined,
 ): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const item of inventory ?? []) {
-    counts.set(item.partId, (counts.get(item.partId) ?? 0) + item.quantity);
+    const partId = partIdFor(item.partId);
+    counts.set(partId, (counts.get(partId) ?? 0) + item.quantity);
   }
   return counts;
 }
@@ -69,7 +79,7 @@ function consumePart(
   let remaining = quantity;
   const next: IPartsInventoryItem[] = [];
   for (const item of inventory) {
-    if (item.partId !== partId || remaining <= 0) {
+    if (partIdFor(item.partId) !== partId || remaining <= 0) {
       next.push(item);
       continue;
     }
