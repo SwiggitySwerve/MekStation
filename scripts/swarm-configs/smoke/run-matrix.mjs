@@ -11,7 +11,7 @@
  *   - anomalies (detector hits) by detector type
  *   - configs with any critical-halt
  *
- * Stays deliberately read-only against the OpenSpec-system code; the only
+ * Stays deliberately read-only against the code; the only
  * side effect is writing the per-config swarm-output.json files under
  * playtest/swarm-runs/smoke/ (gitignored).
  *

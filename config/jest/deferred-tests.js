@@ -64,10 +64,7 @@ const GROUPS = {
     tests: [
       new RegExp(`^scripts/__tests__/(?!(?:${KEPT_TOOLING.join('|')})\\.)`),
     ],
-    keepWhen: [
-      /^(scripts|config|desktop|docs|openspec|tools|\.github|\.husky)\//,
-      /^[^/]+$/,
-    ],
+    keepWhen: [/^(scripts|config|desktop|docs|\.github|\.husky)\//, /^[^/]+$/],
   },
 };
 

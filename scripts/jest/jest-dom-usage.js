@@ -64,7 +64,7 @@ function listTestFiles(index) {
       (file) =>
         TEST_FILE.test(file) &&
         !/\.a11y\.test\./.test(file) &&
-        /^(?:src|scripts|openspec)\//.test(srcPath(file)),
+        /^(?:src|scripts)\//.test(srcPath(file)),
     )
     .sort();
 }

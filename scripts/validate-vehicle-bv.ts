@@ -9,8 +9,7 @@
  * `IVehicleBVBreakdown` alongside any MUL BV present on the fixture.
  *
  * MegaMekLab parity is deferred until a vehicle MUL extract is seeded — the
- * decision is captured in `openspec/changes/add-vehicle-battle-value/notepad/decisions.md`
- * ("Parity harness emits `mulBV: null` when no reference exists"). When a
+ * harness emits `mulBV: null` when no reference exists. When a
  * fixture carries a `mulBV` field, the harness computes `delta = computedBV -
  * mulBV` and `deltaPct`; otherwise both are emitted as `null` so the report
  * shape stays stable for downstream tooling.
@@ -106,7 +105,6 @@ interface VehicleBVReport {
   };
   readonly deferral: {
     readonly reason: string;
-    readonly trackedBy: string;
   };
   /** Failures (file load / dispatch errors) — preserved for triage. */
   readonly errors: ReadonlyArray<{
@@ -299,9 +297,6 @@ const NO_MUL_DATA_REASON =
   'reference cache lands under public/data/units/vehicles/, fixtures should ' +
   'gain mulBV values and parity metrics will populate automatically.';
 
-const TRACKED_BY =
-  'openspec/changes/add-vehicle-battle-value/tasks.md task 10.4 (deferred)';
-
 /**
  * Build the parity report object from every fixture on disk.
  */
@@ -349,7 +344,6 @@ export function buildReport(
     },
     deferral: {
       reason: NO_MUL_DATA_REASON,
-      trackedBy: TRACKED_BY,
     },
     errors,
     outliers,

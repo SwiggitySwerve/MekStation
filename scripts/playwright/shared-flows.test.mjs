@@ -570,7 +570,7 @@ test('turn rail changes select only the turn rail regression', () => {
 test('unmapped, test-only and docs-only changes select nothing', () => {
   for (const changed of [
     ['docs/audits/README.md'],
-    ['openspec/specs/README.md', 'scripts/qc/machine-idle.mjs'],
+    ['scripts/qc/machine-idle.mjs'],
     ['src/components/customizer/__tests__/SaveUnitDialog.test.tsx'],
     ['src/utils/construction/engineCalculations.test.ts'],
     ['src/lib/multiplayer/MODE_AVAILABILITY.md'],

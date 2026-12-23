@@ -1,5 +1,4 @@
 [
-  "openspec/scripts/spec-purpose-lint.test.ts",
   "packages/engine/src/constants/__tests__/heat.test.ts",
   "packages/engine/src/constants/scenario/rats/__tests__/ratUnitRefs.test.ts",
   "packages/engine/src/engine/__tests__/CompendiumAdapter.test.ts",
@@ -2445,7 +2444,6 @@
   "scripts/__tests__/mm-data-browser-config.test.ts",
   "scripts/__tests__/mm-data-check-assets.test.ts",
   "scripts/__tests__/native-bindings.test.ts",
-  "scripts/__tests__/openspec-active-change-ledger.test.ts",
   "scripts/__tests__/packagedSocketValidatorCredentialMirror.test.ts",
   "scripts/__tests__/precommit-no-build.test.ts",
   "scripts/__tests__/precommit-partial-stage.test.ts",

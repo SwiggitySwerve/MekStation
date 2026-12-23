@@ -15,8 +15,7 @@ import { z } from 'zod';
 import { logger } from '@/utils/logger';
 
 /**
- * Per `replace-biome-none-placeholder` (closes playtest gap #5): the four
- * canonical biome variants. The placeholder `'none'` value is no longer
+ * The four canonical biome variants. The placeholder `'none'` value is no longer
  * a member of the union — legacy callers that pass `'none'` receive a
  * deterministic fallback to `'temperate'` with a console.warn (see
  * `normalizeTerrainBiome` below).
@@ -37,8 +36,7 @@ export const CANONICAL_BIOMES = [
 export type CanonicalBiome = (typeof CANONICAL_BIOMES)[number];
 
 /**
- * Per `replace-biome-none-placeholder` (closes playtest gap #5): the
- * boundary normalizer for swarm-config `terrainBiome` values. The
+ * The boundary normalizer for swarm-config `terrainBiome` values. The
  * placeholder `'none'` was a "no biome assigned" sentinel that the
  * BiomeGenerator could not produce well-formed terrain for. Phase-1
  * smoke sweeps excluded `'none'` from their matrices for exactly this
@@ -65,8 +63,7 @@ export function normalizeTerrainBiome(value: string): CanonicalBiome {
   }
   throw new Error(
     `biome '${value}' is no longer supported — use one of ` +
-      `${CANONICAL_BIOMES.join(', ')}. See openspec change ` +
-      `replace-biome-none-placeholder for the migration path.`,
+      `${CANONICAL_BIOMES.join(', ')}, or omit terrainBiome for the default.`,
   );
 }
 

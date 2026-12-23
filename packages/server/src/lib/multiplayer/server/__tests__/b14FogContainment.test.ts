@@ -507,7 +507,7 @@ describe('B14-0 fog containment', () => {
       }
     };
     // Every Jest root (jest.config.js roots), not only src (review F8/R4).
-    for (const root of [...locateAll(repo, 'src'), 'scripts', 'openspec']) {
+    for (const root of [...locateAll(repo, 'src'), 'scripts']) {
       walk(path.join(repo, root), false);
     }
     for (const file of B14_SEAM_ALLOWLIST) {
