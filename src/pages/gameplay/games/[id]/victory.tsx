@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { IGameSession } from '@/types/gameplay';
 
+import { SaveReplayButton } from '@/components/audit/replay/SaveReplayButton';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import {
@@ -222,6 +223,7 @@ export function VictoryScreen({
               Back to Encounter Hub
             </Link>
           )}
+          <SaveReplayButton gameId={session.id} events={session.events} />
           <PostBattleResultLinks
             matchId={session.id}
             showQuickGameResults={showQuickGameResults}
