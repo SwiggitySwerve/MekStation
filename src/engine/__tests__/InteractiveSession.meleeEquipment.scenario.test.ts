@@ -92,6 +92,24 @@ describe('Triple Strength Myomer punch (PunchAttackAction.java:395-425)', () => 
   });
 });
 
+describe('claws and talons', () => {
+  it('punch with claws for a seventh of the weight (65 tons: 10)', () => {
+    const battle = closeQuarters(
+      'battlemechs/4-clan-invasion/standard/Morpheus MRP-3W',
+    );
+    expect(strike(battle, 'punch', 'rightArm')).toMatchObject({
+      payload: { hit: true, damage: 10 },
+    });
+  });
+
+  it('kick half again as hard with talons (30 tons: 9)', () => {
+    const battle = closeQuarters('battlemechs/6-dark-age/experimental/Vixen 6');
+    expect(strike(battle, 'kick', 'rightLeg')).toMatchObject({
+      payload: { hit: true, damage: 9 },
+    });
+  });
+});
+
 describe('jump jet attack', () => {
   it('cannot be declared with every jump jet destroyed', () => {
     const battle = closeQuarters(WING_MEK, ['tacops_jump_jet_attack']);
