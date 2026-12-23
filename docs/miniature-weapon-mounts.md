@@ -387,6 +387,8 @@ An extra point MAY name the `side` of the gun (`left`, `right` or `bottom`) whic
 
 The Orion (`orion-on1-k`) has two such points on each forearm: `la-side` and `ra-side` on the outer face, at the height of the bore, and `la-top` and `ra-top` on the ridge. Every muzzle ends with the forearm. They hold every weapon of the size table, and every pair of launchers which has room in the slots of one arm.
 
+A body SHOULD have a place for every open slot of a section, so that a build with a medium laser in each of them leaves none off: head 1, center torso 2, leg 2, arm 8 and side torso 12 on a standard mech. The places which fill first SHALL be far enough apart for the largest guns, which take three or four slots each; the later ones fill the gaps for guns of one slot and are measured for no more. The points of one location, ordinary seats included, SHOULD be no more than 12, or a gun which finds no place is not fitted again. The Orion holds all 47: two columns on the right torso's front panel and a pair behind them on its roof; on the left torso, whose front is the printed bay, three on the roof, three down the outer edge and four around the lower bay; one below the center gun, one on each thigh plate, and seven around each forearm.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
