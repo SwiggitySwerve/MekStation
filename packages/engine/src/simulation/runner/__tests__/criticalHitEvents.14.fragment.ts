@@ -58,7 +58,10 @@ import {
   buildDefaultCriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
-import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
+import {
+  electronicWarfareFromUnits,
+  isStealthArmorActive,
+} from '@/utils/gameplay/electronicWarfare';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IWeapon } from '../../ai/types';
@@ -195,21 +198,9 @@ it('replay removes own operational ECM state required by BattleMech stealth armo
       },
     },
   ];
-  const ownOperationalEcmSuiteIds = (gameState: IGameState) =>
-    electronicWarfareFromUnits(gameState.units)
-      .ecmSuites.filter(
-        (suite) =>
-          suite.teamId === GameSide.Opponent &&
-          suite.mode === 'ecm' &&
-          suite.operational &&
-          suite.entityId.startsWith('opponent-1:'),
-      )
-      .map((suite) => suite.entityId);
   const events: IGameEvent[] = [];
 
-  expect(ownOperationalEcmSuiteIds(state)).toEqual([
-    'opponent-1:ISGuardianECMSuite:0',
-  ]);
+  expect(isStealthArmorActive(state.units['opponent-1'])).toBe(true);
 
   emitCritEvents({
     events,
@@ -224,7 +215,7 @@ it('replay removes own operational ECM state required by BattleMech stealth armo
   const replayed = events.reduce(applyEvent, state);
 
   expect(replayed.units['opponent-1'].hasStealthArmor).toBe(true);
-  expect(ownOperationalEcmSuiteIds(replayed)).toEqual([]);
+  expect(isStealthArmorActive(replayed.units['opponent-1'])).toBe(false);
   expect(
     electronicWarfareFromUnits(replayed.units).ecmSuites.map(
       (suite) => suite.entityId,

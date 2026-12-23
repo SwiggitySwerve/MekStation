@@ -1,10 +1,12 @@
 /**
  * One real wound, workshop order and course through the next settlement.
- * Only the campaign start date and market seed are fixed. No injected
+ * Only the campaign start date is fixed, and the seed is the first whose
+ * battle wounds the pilot twice. No injected
  * wounds, repair tickets, pilot XP, supplies or purchases.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/personnel-progression/spec.md
  */
+import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
 
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
@@ -25,36 +27,63 @@ import {
   restartWithLibrary,
   expectSameCustomPlay,
 } from './soloCustomFixture';
+import { findSoloBattle } from './soloFixture';
 import {
   freshAccess,
   operationSettings,
   enrollSeededCompany,
 } from './soloOperationsFixture';
 
+function deploy(
+  access: ISoloCampaignAccess,
+  commandId: string,
+  opponentRef: string,
+) {
+  const current = soloOperationDesk(access);
+  return launchSoloOperation(
+    access,
+    prepareSoloOperation(access, {
+      ...operationSettings,
+      opponentRef,
+      turnLimit: 4,
+      commandId,
+      expected: current.head,
+      offerId: current.offers[0].id,
+      forceId: current.forces[0].id,
+    }),
+  );
+}
+
 it('treats real battle wounds and trains the same pilot before the next paid mission in both stores', async () => {
   await expectSameCustomPlay(async (mode) => {
-    const designId = saveBulwark();
-    const access = freshAccess();
-    enrollSeededCompany(access, mode, customCompany(designId), {
-      currentDate: '2026-01-01T00:00:00.000Z',
-      rngSeed: 6,
+    const { designId, access, first, final } = await findSoloBattle({
+      needs: "two wounds for alpha's pilot in a 'Mech with no location lost",
+      firstSeed: 37,
+      seeds: 250,
+      play: async (rngSeed) => {
+        restartWithLibrary();
+        const designId = saveBulwark();
+        const access = freshAccess();
+        enrollSeededCompany(access, mode, customCompany(designId), {
+          currentDate: '2026-01-01T00:00:00.000Z',
+          rngSeed,
+        });
+        const first = await deploy(access, 'field-care', 'atlas-as7-d');
+        const { id, events } = first.session;
+        const final = simulateSoloBattle(access, id, events.length);
+        return { designId, access, first, final };
+      },
+      fits: ({ final }) => {
+        const [alpha] = campaignOutcome(final).roster;
+        return (
+          alpha.pilotState.wounds === 2 &&
+          !alpha.destroyed &&
+          alpha.destroyedLocations.length === 0 &&
+          alpha.destroyedComponents.length === 0
+        );
+      },
     });
     const read = () => soloOperationDesk(access);
-    const deploy = (commandId: string, opponentRef: string) => {
-      const current = read();
-      return launchSoloOperation(
-        access,
-        prepareSoloOperation(access, {
-          ...operationSettings,
-          opponentRef,
-          turnLimit: 4,
-          commandId,
-          expected: current.head,
-          offerId: current.offers[0].id,
-          forceId: current.forces[0].id,
-        }),
-      );
-    };
     const machine = () => read().units.find((u) => u.unit.unitId === 'alpha')!;
     const pilotId = machine().unit.pilotId!;
     const pilot = () => read().pilots.find((p) => p.pilotId === pilotId)!;
@@ -85,13 +114,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
       expect(after.transactions).toHaveLength(before.transactions.length + 1);
       return quote!;
     };
-    const first = await deploy('field-care', 'atlas-as7-d');
     const matchId = first.session.id;
-    const final = simulateSoloBattle(
-      access,
-      matchId,
-      first.session.events.length,
-    );
     expect(campaignOutcome(final).roster[0]).toMatchObject({
       pilotRef: pilotId,
       pilotState: { wounds: 2, killed: false },
@@ -125,7 +148,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
     expect(pilot().xp).toBe(8);
     order('train', (q) => q.training?.skill === 'Piloting');
     expect(pilot()).toMatchObject({ xp: 0, campaignXpEarned: 8 });
-    const second = await deploy('after-field-care', 'locust-lct-1v');
+    const second = await deploy(access, 'after-field-care', 'locust-lct-1v');
     const unit = second.session.units.find((u) => u.pilotRef === pilotId)!;
     expect(unit.unitRef).toBe(designId);
     expect(unit.piloting).toBe(initial.piloting - 1);
@@ -146,4 +169,4 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
     expect(read()).toEqual(settled);
     return { battle: final, designId };
   });
-}, 60000);
+}, 120000);

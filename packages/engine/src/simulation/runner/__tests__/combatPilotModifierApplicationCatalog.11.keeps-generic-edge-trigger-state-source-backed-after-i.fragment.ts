@@ -58,7 +58,7 @@ it('keeps generic Edge trigger state source-backed after integration', () => {
     'MegaMek TWGameManager consumes EDGE_WHEN_MASC_FAILS to reroll failed Supercharger checks, spends Edge, and suppresses failure processing when the reroll passes.',
     'MekStation EDGE_TRIGGERS mirrors the known Edge trigger ids, partitions represented BattleMech triggers from out-of-scope aerospace triggers, deriveEdgePointCountFromPilotAbilities models the generic Edge point producer, and createEdgeState/canUseEdge/useEdge model trigger point consumption.',
     'MekStation UnitHydration copies source-backed fullUnit abilities into IUnitGameState and derives edgePointsRemaining from explicit Edge point state or the generic edge ability without treating trigger-only Edge ids as point producers.',
-    'MekStation createHydratedUnitState seeds hydrated abilities and Edge point state into BattleMech combat state.',
+    'MekStation runnerConstruction seeds hydrated abilities and Edge point state into BattleMech combat state.',
     'MekStation GameCreated synthesis copies hydrated abilities and Edge point state into seed payloads so replay initialization preserves represented Edge state.',
     'MekStation hydration tests prove explicit Edge points, generic edge point production, trigger-only non-production, combat-state hydration, and GameCreated seed payload preservation.',
     'MekStation GameCreated tests prove hydrated pilot abilities and generic Edge points seed both initial runner state and replay GameCreated units.',

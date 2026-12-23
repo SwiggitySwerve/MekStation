@@ -150,7 +150,10 @@ function parseLocalSourceAnchor(url: string): {
   readonly startLine: number;
   readonly endLine: number;
 } | null {
-  const match = /^((?:src|scripts)\/[^#]+)#L(\d+)(?:-L(\d+))?$/.exec(url);
+  const match =
+    /^((?:src|scripts|packages\/[^/]+\/src)\/[^#]+)#L(\d+)(?:-L(\d+))?$/.exec(
+      url,
+    );
   if (!match) return null;
 
   const startLine = Number(match[2]);

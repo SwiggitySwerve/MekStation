@@ -636,6 +636,27 @@ jobs:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
           JEST_SPLIT_CORPUS: 'true'
 
+      # Runners are on UTC, where a date read in local time still looks right;
+      # west of UTC it lands a day early. One shard, because the web tests run
+      # for a change in any package. TZ has to be set before Node starts.
+      - name: Run campaign calendar tests west of UTC
+        if: ${{ !cancelled() && env.TEST_PACKAGE == 'web' && matrix.shard == 1 }}
+        run: >-
+          npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath
+          packages/engine/src/lib/finances/__tests__/loanService.test.ts
+          packages/play/src/lib/campaign/__tests__/campaignDayCalendar.test.ts
+          packages/play/src/lib/campaign/processors/__tests__/contractMoraleProcessor.test.ts
+          packages/play/src/lib/campaign/progression/__tests__/aging.test.ts
+          packages/play/src/lib/campaign/scenario/__tests__/contractMorale.test.ts
+          src/__tests__/integration/contractMoraleMonthly.test.ts
+          src/components/campaign/__tests__/DayReportPanel.test.tsx
+        env:
+          TZ: America/Denver
+          # Most of these files belong to other packages.
+          TEST_PACKAGE: ''
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          JEST_SPLIT_CORPUS: 'true'
+
       # Saved straight after the tests, even if the run is then cancelled:
       # a PR's later pushes reuse its own passes, and PRs read main's.
       # Cache scoping keeps a PR's entries out of main's runs. Only passes

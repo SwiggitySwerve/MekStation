@@ -115,7 +115,7 @@ describe('the targeting computer of a catalog unit in battle', () => {
     }
 
     expect(left().destroyedLocations).toContain('left_torso');
-    expect(computerAid(battle, 'target', 'ER Medium Laser')).toEqual({
+    expect(computerAid(battle, 'target', 'ER Medium Laser (Clan)')).toEqual({
       preview: 0,
       declared: 0,
     });
@@ -138,7 +138,7 @@ describe('the targeting computer of a catalog unit in battle', () => {
     expect(hits.map((hit) => hit.componentName)).toContain(
       'CLTargeting Computer',
     );
-    expect(computerAid(battle, 'target', 'ER Medium Laser')).toEqual({
+    expect(computerAid(battle, 'target', 'ER Medium Laser (Clan)')).toEqual({
       preview: 0,
       declared: 0,
     });

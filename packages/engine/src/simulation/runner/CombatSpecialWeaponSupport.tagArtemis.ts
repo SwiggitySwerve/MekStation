@@ -134,7 +134,7 @@ export const SPECIAL_WEAPON_TAG_ARTEMIS_COMBAT_SUPPORT = {
   ),
   'artemis-stealth-suppression': integrated(
     'artemis-stealth-suppression',
-    'Source-backed createHydratedUnitState preserves BattleMech stealth armor, runAttackPhase detects active attacker stealth from the unit own operational ECM suite, and calculateClusterModifiers suppresses Artemis IV/prototype IV/V cluster bonuses while active',
+    'Source-backed runnerConstruction preserves BattleMech stealth armor, runAttackPhase detects active attacker stealth from the unit own operational ECM suite, and calculateClusterModifiers suppresses Artemis IV/prototype IV/V cluster bonuses while active',
     [
       ...MEGAMEK_ARTEMIS_CLUSTER_SOURCE_REFS,
       ...MEGAMEK_STEALTH_ACTIVE_SOURCE_REFS,

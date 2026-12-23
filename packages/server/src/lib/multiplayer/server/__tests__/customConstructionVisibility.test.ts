@@ -29,6 +29,7 @@ const OWNER_ONLY_FIELDS = [
   'criticalSlotManifest',
   'weaponLocationById',
   'ammoConstruction',
+  'caseProtection',
   'targetingComputerEquipment',
   'hasStealthArmor',
   'c3Equipment',
@@ -139,6 +140,7 @@ interface IUnitSecrets {
 }
 
 const EQUIPMENT_SECRETS = {
+  caseProtection: { right_torso: 'case' },
   targetingComputerEquipment: true,
   hasStealthArmor: true,
   c3Equipment: [{ role: 'c3i', sourceEquipmentId: 'ISC3iUnit' }],

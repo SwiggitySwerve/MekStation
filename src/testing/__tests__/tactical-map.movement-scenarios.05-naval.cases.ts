@@ -10,14 +10,16 @@ it('projects impossible stand-up reasons for the browser harness', () => {
     reachable: false,
     movementMode: 'walk',
     movementType: 'walk',
-    mpCost: 2,
+    // One MP to stand: with a leg gone it runs no further than it walks, 1 hex
+    // (GetUpStep.java:62, TWRulesMovement.getMekRunMP).
+    mpCost: 1,
     heatGenerated: 0,
     blockedReason: reason,
     movementInvalidReason: 'InvalidDestination',
     movementInvalidDetails: reason,
     standUpRequired: true,
     standUpMode: 'normal',
-    standUpCost: 2,
+    standUpCost: 1,
     standUpPsrRequired: true,
     standUpPsrReason: 'Standing up',
     standUpPsrImpossibleReason: reason,

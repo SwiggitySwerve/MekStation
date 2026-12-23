@@ -10,7 +10,7 @@
  * Determinism contract (CRITICAL):
  *   For a fixed `(config, runs, baseSeed)`, calling `runBatch` twice
  *   MUST produce a deeply equal `IBatchResult`. Each run gets its own
- *   `new GameEngine({ seed: baseSeed + i })` — never share an engine
+ *   `createLiveBattleEngine({ seed: baseSeed + i })` — never share an engine
  *   across runs, and never short-circuit per-run PRNG consumption.
  *
  * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/simulation-system/spec.md
@@ -19,7 +19,7 @@
 import type { IGameEngineConfig, IAdaptedUnit } from '@/engine/types';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
-import { GameEngine } from '@/engine/GameEngine';
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import type { IBatchOutcome, IBatchResult } from './batchOutcome';
@@ -196,7 +196,8 @@ export async function runBatch(
     try {
       // CRITICAL determinism contract: fresh engine per run, fresh
       // SeededRandom per engine. Never reuse PRNG state across runs.
-      const engine = new GameEngine({ ...baseEngineConfig, seed });
+      // The forecast plays by the rules of the battle it predicts.
+      const engine = createLiveBattleEngine({ ...baseEngineConfig, seed });
       const session = engine.runToCompletion(
         cloneForEngine(battle.playerUnits),
         cloneForEngine(battle.opponentUnits),

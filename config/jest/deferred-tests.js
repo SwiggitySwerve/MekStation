@@ -12,7 +12,7 @@
  * on main instead of on the pull request.
  *
  * A group stays on a pull request that changes one of its tests or a file
- * matching `keepWhen`. Everything about battle rules stays on every pull
+ * matching `keepWhen`, and all of them stay when Jest setup or packages change. Everything about battle rules stays on every pull
  * request, however slow, and so do the guards in KEPT_TOOLING: they read `src/`,
  * and nothing else in the pull request checks the same thing.
  *
@@ -50,7 +50,7 @@ const GROUPS = {
   },
   camp01: {
     tests: [/^scripts\/__tests__\/(run-)?camp01-/],
-    keepWhen: [/camp01/i, /^playtest\//],
+    keepWhen: [/camp01/i],
   },
   'save-conversion': {
     tests: [/^src\/services\/persistence\/cutover\//],
@@ -80,8 +80,16 @@ const GROUPS = {
 /** Patterns name product folders as `src/...`, in whichever package they are. */
 const matches = (patterns, file) => patterns.some((p) => p.test(srcPath(file)));
 
+/** Changes that can break any test, so nothing is left to main. */
+const KEEP_ALL_WHEN = [
+  /^jest\.(config|setup)\.js$/,
+  /^config\/jest\/[^/]+\.js$/,
+  /^package(-lock)?\.json$/,
+];
+
 /** The groups a pull request with these changed files leaves to main. */
 function deferredGroups(changed) {
+  if (changed.some((f) => matches(KEEP_ALL_WHEN, f))) return [];
   return Object.keys(GROUPS).filter((name) => {
     const { tests, keepWhen } = GROUPS[name];
     return !changed.some((f) => matches(tests, f) || matches(keepWhen, f));
