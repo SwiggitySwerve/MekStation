@@ -48,6 +48,7 @@ import {
   isCampaignClientMessage,
   nowIso,
 } from '@/types/multiplayer/Protocol';
+import { logger as serverLogger } from '@/utils/logger';
 
 import type { ICampaignApplicationReceiptPort } from './campaignApplicationConnection';
 import type {
@@ -79,6 +80,7 @@ import {
   type ICampaignGrantChannelDeps,
 } from './handleCampaignGrantJoin';
 import { handleRoomCodeGuestJoin } from './handleRoomCodeGuestJoin';
+import { getMatchHostRegistry } from './MatchHostRegistry';
 
 export interface IWireCampaignSocket extends ICallbackMatchSocket {
   on(event: 'message', listener: (data: unknown) => void): this;
@@ -1193,13 +1195,31 @@ function applyCommittedParticipantRemovals(
 ): void {
   for (const event of events) {
     if (event.type !== 'ParticipantRemoved') continue;
-    membership?.revoke({
+    const revokedNow = membership?.revoke({
       campaignId: entry.campaignId,
       sessionId: entry.matchId,
       participantId: event.payload.participantId,
       revokedAt: event.ts,
     });
     entry.syncSession.applyCommittedParticipantRemoval(event);
+    // Once per removal: a later healing pass revokes nothing.
+    if (revokedNow) {
+      void revalidateSessionBattles(entry.matchId).catch((error: unknown) => {
+        serverLogger.error('[campaign-sync] battle removal failed', error);
+      });
+    }
+  }
+}
+
+/**
+ * Close a removed participant out of the session's battles as well: their
+ * socket is dropped there, so a teammate can take over their units.
+ */
+async function revalidateSessionBattles(sessionId: string): Promise<void> {
+  const active = await getDefaultMatchStore().listMatches({ status: 'active' });
+  for (const meta of active) {
+    if (meta.coopMission?.sessionId !== sessionId) continue;
+    await getMatchHostRegistry().get(meta.matchId)?.revalidateAttachedViewers();
   }
 }
 

@@ -850,6 +850,11 @@ export class CampaignSyncSession {
    * A removed member's connection goes quiet and is refused by name on
    * its next authenticated frame.
    */
+  /** Whether this participant has a live view of the session right now. */
+  isParticipantAttached = (participantId: string): boolean =>
+    this.liveByParticipant.has(participantId) ||
+    this.applicationViews.has(participantId);
+
   applyCommittedParticipantRemoval = (
     event: ICampaignEvent<'ParticipantRemoved'>,
   ): void => {

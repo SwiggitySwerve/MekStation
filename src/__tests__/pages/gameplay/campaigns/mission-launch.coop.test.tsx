@@ -452,72 +452,79 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  it('launches co-op through launchCoopMission once the other player choice is synchronized', async () => {
-    const baseCampaign = createCampaign('Co-op Launch Ready', 'mercenary');
-    const rootForce = makeForce(baseCampaign.rootForceId, ['u-host-1']);
-    const campaign = {
-      ...baseCampaign,
-      missions: new Map([
-        [
-          'mission-alpha',
-          createMission({ id: 'mission-alpha', name: 'Selected mission' }),
-        ],
-      ]),
-      id: 'campaign-coop-1',
-      forces: new Map([[rootForce.id, rootForce]]),
-      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
-    };
-    mockGetCampaign.mockReturnValue(campaign);
-    publishCoopParticipation({
-      matchId: 'match-launch-1',
-      missionId: 'mission-alpha',
-      playerId: 'guest',
-      role: 'guest',
-      choice: 'deploy',
-      force: makeForce('force-guest', ['u-guest-1']),
-    });
+  // A host in Command HQ is the game master: the battle page lets them watch.
+  it.each(['deploy', 'command-hq'] as const)(
+    'launches co-op through launchCoopMission once the other player choice is synchronized (host %s)',
+    async (hostChoice) => {
+      const baseCampaign = createCampaign('Co-op Launch Ready', 'mercenary');
+      const rootForce = makeForce(baseCampaign.rootForceId, ['u-host-1']);
+      const campaign = {
+        ...baseCampaign,
+        missions: new Map([
+          [
+            'mission-alpha',
+            createMission({ id: 'mission-alpha', name: 'Selected mission' }),
+          ],
+        ]),
+        id: 'campaign-coop-1',
+        forces: new Map([[rootForce.id, rootForce]]),
+        coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+      };
+      mockGetCampaign.mockReturnValue(campaign);
+      publishCoopParticipation({
+        matchId: 'match-launch-1',
+        missionId: 'mission-alpha',
+        playerId: 'guest',
+        role: 'guest',
+        choice: 'deploy',
+        force: makeForce('force-guest', ['u-guest-1']),
+      });
 
-    await act(async () => {
-      render(<CoopMissionLaunchPage />);
-    });
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
 
-    const launchButton = await screen.findByTestId('coop-launch-mission');
-    await waitFor(() => {
-      expect(launchButton).not.toBeDisabled();
-    });
+      await act(async () => {
+        screen.getByTestId(`participation-${hostChoice}`).click();
+      });
+      const launchButton = await screen.findByTestId('coop-launch-mission');
+      await waitFor(() => {
+        expect(launchButton).not.toBeDisabled();
+      });
 
-    await act(async () => {
-      launchButton.click();
-    });
+      await act(async () => {
+        launchButton.click();
+      });
 
-    expect(mockLaunchCoopMission).toHaveBeenCalledTimes(1);
-    const [baseEncounter, contributions] = mockLaunchCoopMission.mock
-      .calls[0] as unknown[];
-    expect(baseEncounter).toMatchObject({
-      campaignMeta: {
-        campaignId: 'campaign-coop-1',
-        contractId: 'mission-alpha',
-        scenarioId: 'mission-alpha',
-      },
-    });
-    expect(contributions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          playerId: 'host',
-          role: 'host',
-          participation: 'deploy',
-        }),
-        expect.objectContaining({
-          playerId: 'guest',
-          role: 'guest',
-          participation: 'deploy',
-        }),
-      ]),
-    );
-    expect(mockRouterPush).toHaveBeenCalledWith(
-      '/gameplay/encounters/encounter-coop-1?campaignId=campaign-coop-1&missionId=mission-alpha',
-    );
-  });
+      expect(mockLaunchCoopMission).toHaveBeenCalledTimes(1);
+      const [baseEncounter, contributions] = mockLaunchCoopMission.mock
+        .calls[0] as unknown[];
+      expect(baseEncounter).toMatchObject({
+        campaignMeta: {
+          campaignId: 'campaign-coop-1',
+          contractId: 'mission-alpha',
+          scenarioId: 'mission-alpha',
+        },
+      });
+      expect(contributions).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            playerId: 'host',
+            role: 'host',
+            participation: hostChoice,
+          }),
+          expect.objectContaining({
+            playerId: 'guest',
+            role: 'guest',
+            participation: 'deploy',
+          }),
+        ]),
+      );
+      expect(mockRouterPush).toHaveBeenCalledWith(
+        '/gameplay/encounters/encounter-coop-1?campaignId=campaign-coop-1&missionId=mission-alpha',
+      );
+    },
+  );
 
   it('materializes non-co-op mission launch before routing to the encounter', async () => {
     const campaign = makeSoloLaunchCampaign('Solo Launch Probe');

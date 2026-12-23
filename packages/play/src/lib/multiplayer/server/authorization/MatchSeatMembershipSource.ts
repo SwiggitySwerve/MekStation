@@ -12,12 +12,15 @@
  * Role is `gm` only when the durable campaign_session_participant
  * row for this principal is seat `gm` (the same row box 9.3 reads).
  * Spectator occupancy is membership, not GM identity; a watcher and a
- * tactical player both stay `player` unless that row exists.
+ * tactical player both stay `player` unless that row exists. A co-op
+ * mission is fought on its own match, so its rows are the ones of the
+ * campaign session it was launched from (`campaignSessionOf`). A
+ * participant removed from that session is no member of its matches.
  *
  * MEMBERSHIP EPOCH (the IMembershipSource invariant): the session
  * epoch is derived deterministically from the durable membership-
  * relevant state itself (canonical hash of the seat occupancy or the
- * roster), so ANY seat change - join, leave, swap, revocation -
+ * roster, and of a co-op session's active participants), so ANY seat change - join, leave, swap, revocation -
  * changes the epoch without needing a separate counter column, and an
  * unchanged lobby keeps a stable epoch across restarts.
  */
@@ -67,15 +70,56 @@ export function usesRosterMembership(
   return !seats?.some((seat) => seat.kind !== 'spectator');
 }
 
-function membershipEpoch(meta: IMatchMeta): number {
+interface ICampaignSessionRef {
+  readonly campaignId: string;
+  readonly sessionId: string;
+}
+
+/**
+ * The co-op campaign session whose participant rows govern this match:
+ * a mission names the session it was launched from, the session's own
+ * match is that session. Undefined for a match without a campaign.
+ */
+function campaignSessionOf(meta: IMatchMeta): ICampaignSessionRef | undefined {
+  if (meta.coopMission) {
+    const { campaignId, sessionId } = meta.coopMission;
+    return { campaignId, sessionId };
+  }
+  const campaignId = meta.coopCampaign?.campaignId;
+  return campaignId === undefined
+    ? undefined
+    : { campaignId, sessionId: meta.matchId };
+}
+
+function membershipEpoch(store: IMatchStore, meta: IMatchMeta): number {
   const seats = meta.seats ?? null;
+  const session = campaignSessionOf(meta);
+  // Binding or removing a participant changes what a viewer may see.
+  const participants =
+    session !== undefined &&
+    hasParticipantStore(store) &&
+    isParticipantStoreReady(store)
+      ? {
+          participants: store
+            .listActiveCampaignSessionParticipants(
+              session.campaignId,
+              session.sessionId,
+            )
+            .map((row) => [row.participantId, row.seat]),
+        }
+      : {};
   // Status participates: lobby-phase invitee membership ends when the
   // match starts, so the epoch must change on that transition too.
   const material =
     seats === null
-      ? { status: meta.status, roster: [...meta.playerIds].sort() }
+      ? {
+          status: meta.status,
+          roster: [...meta.playerIds].sort(),
+          ...participants,
+        }
       : {
           status: meta.status,
+          ...participants,
           ...(usesRosterMembership(seats)
             ? { roster: [...meta.playerIds].sort() }
             : {}),
@@ -107,7 +151,7 @@ function ownedSeats(
  * Viewer role for a seated or rostered member.
  * WHAT: `gm` only when the durable campaign participant row is seat `gm`.
  * WHY: that row is GM identity (creation checkpoint / 9.3 probe). Missing
- * port, unreadied store, no coop campaign, or no gm row stay `player`
+ * port, unreadied store, no co-op campaign, or no gm row stay `player`
  * so tactical matches stay unchanged.
  */
 function deriveMembershipRole(
@@ -115,20 +159,39 @@ function deriveMembershipRole(
   meta: IMatchMeta,
   principalId: string,
 ): ViewerRole {
-  const campaignId = meta.coopCampaign?.campaignId;
-  if (campaignId === undefined) return 'player';
+  const session = campaignSessionOf(meta);
+  if (session === undefined) return 'player';
   if (!hasParticipantStore(store) || !isParticipantStoreReady(store)) {
     return 'player';
   }
   const membership = store.activeCampaignSessionMembership(
-    campaignId,
-    meta.matchId,
+    session.campaignId,
+    session.sessionId,
     principalId,
   );
   if (membership !== null && membership.seat === 'gm') {
     return 'gm';
   }
   return 'player';
+}
+
+/** Whether this principal was removed from the match's co-op session. */
+function isRemovedParticipant(
+  store: IMatchStore,
+  meta: IMatchMeta,
+  principalId: string,
+): boolean {
+  const session = campaignSessionOf(meta);
+  return (
+    session !== undefined &&
+    hasParticipantStore(store) &&
+    isParticipantStoreReady(store) &&
+    store.isRevokedCampaignSessionParticipant(
+      session.campaignId,
+      session.sessionId,
+      principalId,
+    )
+  );
 }
 
 export class MatchSeatMembershipSource implements IMembershipSource {
@@ -154,7 +217,9 @@ export class MatchSeatMembershipSource implements IMembershipSource {
   ): Promise<IMembershipRecord | null> {
     const meta = await this.metaFor(campaignSessionId);
     if (meta === null) return null;
-    const epoch = membershipEpoch(meta);
+    if (isRemovedParticipant(this.store, meta, principalId)) return null;
+    const epoch = membershipEpoch(this.store, meta);
+    const campaignId = campaignSessionOf(meta)?.campaignId ?? meta.matchId;
     const seats = meta.seats ?? [];
     const owned = ownedSeats(seats, principalId);
 
@@ -165,7 +230,7 @@ export class MatchSeatMembershipSource implements IMembershipSource {
       return {
         principalId,
         principalKind: 'human',
-        campaignId: meta.coopCampaign?.campaignId ?? meta.matchId,
+        campaignId,
         campaignSessionId: meta.matchId,
         matchId: meta.matchId,
         participantId: principalId,
@@ -194,7 +259,7 @@ export class MatchSeatMembershipSource implements IMembershipSource {
         return {
           principalId,
           principalKind: 'human',
-          campaignId: meta.coopCampaign?.campaignId ?? meta.matchId,
+          campaignId,
           campaignSessionId: meta.matchId,
           matchId: meta.matchId,
           participantId: principalId,
@@ -215,7 +280,7 @@ export class MatchSeatMembershipSource implements IMembershipSource {
     return {
       principalId,
       principalKind: 'human',
-      campaignId: meta.coopCampaign?.campaignId ?? meta.matchId,
+      campaignId,
       campaignSessionId: meta.matchId,
       matchId: meta.matchId,
       participantId: primary.slotId,
@@ -231,6 +296,6 @@ export class MatchSeatMembershipSource implements IMembershipSource {
   ): Promise<number> {
     const meta = await this.metaFor(campaignSessionId);
     if (meta === null) return -1;
-    return membershipEpoch(meta);
+    return membershipEpoch(this.store, meta);
   }
 }

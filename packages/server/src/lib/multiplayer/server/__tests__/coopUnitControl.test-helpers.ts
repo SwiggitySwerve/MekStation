@@ -85,6 +85,8 @@ export interface ICrewOptions {
   readonly unitRefs?: Readonly<Record<string, string>>;
   /** Deployers who never open the battle. */
   readonly neverJoined?: readonly string[];
+  /** Older turn order: a declaration stays sealed until its phase closes. */
+  readonly sealedUntilPhaseClose?: boolean;
 }
 
 export class CrewBattle {
@@ -214,6 +216,7 @@ export class CrewBattle {
     });
     this.host = ServerMatchHost.create(CREW_MATCH, this.store, {
       ...bootstrap,
+      ...(options.sealedUntilPhaseClose ? { sequencedTurns: false } : {}),
       random: new SeededRandom(9),
       randomSeed: 9,
     });

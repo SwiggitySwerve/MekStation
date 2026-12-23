@@ -269,6 +269,35 @@ describe('CoopMissionTacticalPanel', () => {
     expect(sessionCalls).toHaveLength(0);
   });
 
+  it('shows the game master in command HQ the live battle with no orders', async () => {
+    const meta = matchMeta() as { coopMission: Record<string, unknown> };
+    const p = ports({
+      readCredential: jest.fn(() => ({
+        ...storedToken(),
+        playerId: HOST,
+        wireToken: wire(FUTURE, HOST),
+      })),
+      fetchImpl: jest.fn(async () =>
+        response(200, {
+          meta: {
+            ...meta,
+            coopMission: { ...meta.coopMission, deployingPlayerIds: [GUEST] },
+          },
+        }),
+      ),
+    });
+    renderPanel({ ports: p });
+    await screen.findByTestId('networked-game-surface');
+
+    expect(
+      screen.getByText('You are watching this battle as game master.'),
+    ).toBeVisible();
+    expect(screen.queryByTestId('coop-mission-command-hq')).toBeNull();
+    const props = surfaceProps[surfaceProps.length - 1];
+    expect(props.spectator).toBe(true);
+    expect(props.verifiedLocalSide).toBeUndefined();
+  });
+
   it('hands the planner capabilities derived with the recorded assigned copies', async () => {
     const assignedCatalogUnits = [
       {

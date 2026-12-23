@@ -2,7 +2,6 @@ import type {
   CoopMissionLaunchReceipt,
   CoopMissionLaunchOperation,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
-import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import {
@@ -26,10 +25,10 @@ import {
 export function coopDestination(
   campaignId: string,
   missionId: string,
-  choice: CoopParticipationChoice,
+  showsBattle: boolean,
   receipt: Pick<CoopMissionLaunchReceipt, 'encounterId'>,
 ): string {
-  if (choice === 'command-hq') return `/gameplay/campaigns/${campaignId}`;
+  if (!showsBattle) return `/gameplay/campaigns/${campaignId}`;
   if (!receipt.encounterId)
     throw new Error('The host has not recorded this mission yet.');
   return campaignEncounterHref({
@@ -81,7 +80,7 @@ export async function joinRecordedCoopMission(
           )
         : null;
     const navigated = await router.push(
-      coopDestination(campaign.id, missionKey, localChoice, {
+      coopDestination(campaign.id, missionKey, localChoice === 'deploy', {
         encounterId: encounterId ?? undefined,
       }),
     );

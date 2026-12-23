@@ -272,7 +272,8 @@ async function launchCoopMissionFromPage(
     },
     navigate: (receipt) =>
       router.push(
-        coopDestination(campaign.id, missionKey, localChoice, receipt),
+        // The host is the game master: from command HQ they watch the battle.
+        coopDestination(campaign.id, missionKey, true, receipt),
       ),
   });
   if (outcome.kind === 'failed') {
