@@ -55,6 +55,8 @@ const WEAPON_MODIFIERS: readonly (readonly [name: RegExp, value: number])[] = [
   [/^mrm \d+(?: \((?:i )?os\))?$/, 1],
   // RLWeapon.java:70, PrototypeRLWeapon.java:70, PrimRLWeapon.java:60.
   [/^(?:prototype )?(?:rocket launcher|rl) ?\d+$/, 1],
+  // BombISRL10.java:85, BombISRLP10.java:85: a fighter's bomb pods.
+  [/^rocket launcher (?:\(prototype\) )?pod$/, 1],
   // ISMekTaser.java:82, ISBATaser.java:79.
   [/^(?:battlemech|battle armor) taser$/, 1],
   // ISSilverBulletGauss.java:88.
@@ -99,7 +101,10 @@ export function weaponToHitModifier(
 
 /** The modifiers of the shooter's weapon and of the round it fires. */
 export function calculateWeaponAccuracyModifiers(
-  attacker: Pick<IAttackerState, 'weaponType' | 'firesClusterRound'>,
+  attacker: Pick<
+    IAttackerState,
+    'weaponType' | 'firesClusterRound' | 'apolloGuided'
+  >,
   rangeBracket: RangeBracket,
 ): readonly IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
@@ -119,6 +124,15 @@ export function calculateWeaponAccuracyModifiers(
       value: -1,
       source: 'equipment',
       description: 'LB-X cluster round: -1',
+    });
+  }
+  // ComputeToHit.java:895-899 with TWRulesWeapons.java:126.
+  if (attacker.apolloGuided) {
+    modifiers.push({
+      name: 'Apollo',
+      value: -1,
+      source: 'equipment',
+      description: 'Apollo fire control system: -1',
     });
   }
   return modifiers;

@@ -15,11 +15,9 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
-import {
-  calculateAttackerMovementModifier,
-  calculateTMM,
-} from '@/utils/gameplay/toHit/movementModifiers';
+import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
@@ -56,13 +54,6 @@ export function buildPhysicalAttackInput(options: {
 }): BuiltPhysicalAttackInput {
   const { grid, optionalRules, selection, unit } = options;
   const { attackType, target } = selection;
-  const targetMovementModifier = calculateTMM(
-    target.movementThisTurn,
-    target.hexesMovedThisTurn ?? 0,
-  ).value;
-  const attackerMovementModifier = calculateAttackerMovementModifier(
-    unit.movementThisTurn,
-  ).value;
   const elevationDifference = elevationDifferenceBetween(grid, unit, target);
   const targetHasINarcPods = targetHasBrushOffINarcPods(target);
   const targetIsAirborneVTOLorWIGE = isPhysicalAirborneVtolOrWigeTarget(
@@ -77,7 +68,7 @@ export function buildPhysicalAttackInput(options: {
     attackInput: {
       attackerId: unit.id,
       targetId: target.id,
-      attackerTonnage: DEFAULT_TONNAGE,
+      attackerTonnage: unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: unit.piloting ?? DEFAULT_PILOTING,
       componentDamage: selection.componentDamage,
       attackType,
@@ -169,12 +160,11 @@ export function buildPhysicalAttackInput(options: {
       isUnderwater: isPhysicalAttackUnderwater(grid, unit, target),
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
-      targetTonnage: DEFAULT_TONNAGE,
-      targetProne: target.prone ?? false,
+      targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,
-      targetImmobile: target.shutdown ?? false,
+      ...physicalAttackCircumstances(unit, target),
       targetExists: true,
       targetObjectType: physicalTargetObjectTypeForUnitType(target.unitType),
       targetDestroyed: target.destroyed,
@@ -202,8 +192,6 @@ export function buildPhysicalAttackInput(options: {
       targetIsSelf: unit.id === target.id,
       targetIsFriendly: unit.side === target.side,
       targetDistance: hexDistance(unit.position, target.position),
-      targetMovementModifier,
-      attackerMovementModifier,
       attackerRanThisTurn: selection.movement.attackerRanThisTurn,
       attackerMovedBackwardThisTurn: unit.movedBackwardThisTurn,
       attackerUsedMechanicalJumpBooster: unit.usedMechanicalJumpBoosterThisTurn,
@@ -222,6 +210,7 @@ export function buildPhysicalAttackInput(options: {
       pilotAbilities: unit.abilities,
       unitQuirks: unit.unitQuirks,
       elevationDifference,
+      terrainContext: grid && buildPhysicalTerrainContext(unit, target, grid),
     },
     effectiveLimb,
     targetHasINarcPods,

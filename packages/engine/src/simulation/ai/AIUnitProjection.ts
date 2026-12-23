@@ -52,6 +52,10 @@ function stripDestroyedArtemisGuidance(
     const { hasArtemisV: _removed, ...rest } = next;
     next = rest;
   }
+  if (destroyedKinds.has('apollo') && next.hasApollo !== undefined) {
+    const { hasApollo: _removed, ...rest } = next;
+    next = rest;
+  }
 
   return next;
 }

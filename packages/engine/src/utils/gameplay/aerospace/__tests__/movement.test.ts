@@ -7,7 +7,6 @@
 import { AerospaceEventType } from '../events';
 import {
   DEFAULT_OFFMAP_RETURN_DELAY,
-  effectiveSafeThrust,
   headingDelta,
   hexDistance,
   hexLine,
@@ -15,7 +14,7 @@ import {
   resolveAerospaceMovement,
   resolveAerospaceReEntry,
 } from '../movement';
-import { createAerospaceCombatState } from '../state';
+import { createAerospaceCombatState, effectiveSafeThrust } from '../state';
 
 function mkState(
   overrides: Partial<{ safeThrust: number; fuel: number }> = {},

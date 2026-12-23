@@ -13,8 +13,10 @@ import {
   contractVehicleToBVUnit,
   vehicleContractTurretType,
 } from '@/utils/construction/contractBVUnitAdapter';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { computeVehicleLocationStructurePoints } from '@/utils/construction/vehicle/structure';
+import { ARMORED_MOTIVE_SYSTEM_IDS } from '@/utils/construction/vehicle/variableEquipmentMass';
 
 import type { IAdaptedUnit } from '../types';
 import type { AdaptableEquipmentItem } from './CompendiumAdapter.weapons';
@@ -113,6 +115,13 @@ export function adaptVehicleConstruction(
     originalCruiseMP: vehicle.movement.cruiseMP,
     armor,
     structure,
+    ...(vehicle.equipment.some(({ equipmentId }) =>
+      ARMORED_MOTIVE_SYSTEM_IDS.has(
+        getEquipmentEntry(equipmentId)?.id ?? equipmentId,
+      ),
+    )
+      ? { armoredMotiveSystem: true as const }
+      : {}),
   };
   const bv = calculateBattleValueForUnit(vehicle);
   if (bv?.kind !== 'vehicle' || !Number.isFinite(bv.breakdown.final))

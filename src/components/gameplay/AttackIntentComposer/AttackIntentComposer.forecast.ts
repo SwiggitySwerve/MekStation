@@ -384,7 +384,8 @@ function projectVolleyGroups(
           weapon.id,
           forecastRow(
             shot.toHitNumber,
-            weaponImpactForStatus(weapon, distance).damage,
+            weaponImpactForStatus(weapon, distance, combatState.units[targetId])
+              .damage,
           ),
         );
     }

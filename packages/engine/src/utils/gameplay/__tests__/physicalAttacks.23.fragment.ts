@@ -135,7 +135,7 @@ describe('physicalAttacks', () => {
         }),
       );
 
-      expect(result.finalToHit).toBe(3);
+      expect(result.finalToHit).toBe(1);
       expect(result.modifiers).not.toContainEqual(
         expect.objectContaining({
           name: 'Target Evasion',

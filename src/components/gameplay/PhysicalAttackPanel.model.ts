@@ -19,6 +19,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -292,7 +293,7 @@ export function buildPhysicalAttackForecastInput({
     optionalRules: session?.config.optionalRules,
     attackerDestroyedLocations: selected.state.destroyedLocations,
     targetUnitType: targetUnit?.unitType,
-    targetProne: targetState?.prone,
+    ...physicalAttackCircumstances(selected.state, targetState),
     hexesMoved: selected.state.hexesMovedThisTurn,
     ...attackerWeaponUsage.forAttack({
       attackType: physicalAttackPlan.attackType,

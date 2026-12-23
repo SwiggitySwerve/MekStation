@@ -38,11 +38,11 @@ import {
 } from '@/stores/useGameplayStore.attackIntent.derive';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
-import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import {
   isMultiMissileLauncher,
   loadedStatus,
 } from '@/utils/gameplay/mmlRounds';
+import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type {
   IAttackComposerContext,
@@ -218,7 +218,7 @@ function buildWeaponPaletteRow(
       (rowContext.projection.indirect.has(weapon.id)
         ? 'Indirect'
         : (weapon.mode ?? 'Direct')),
-    supportsIndirectMode: isIndirectFireCapable(weapon.id, weapon.name),
+    fireModes: weaponFireModes(weapon.id, weapon.name),
     listedStats: listedWeaponStats(weapon),
   };
 }

@@ -109,6 +109,8 @@ export interface IWeaponEquipmentFlags {
   readonly hasPrototypeArtemisIV?: boolean;
   /** Weapon has Artemis V FCS linked */
   readonly hasArtemisV?: boolean;
+  /** An Apollo system aims this MRM launcher. */
+  readonly hasApollo?: boolean;
   /** Weapon is using semi-guided LRM ammo */
   readonly isSemiGuided?: boolean;
 }

@@ -6,6 +6,7 @@
 import type { IAerospaceCombatState } from './state';
 
 import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
+import { effectiveSafeThrust } from './state';
 
 export interface IAerospaceControlRollParams {
   readonly unitId: string;
@@ -38,13 +39,18 @@ const ATMOSPHERIC_FIGHTER_MODIFIER = 1;
 export function aerospaceControlModifier(input: {
   readonly state: Pick<
     IAerospaceCombatState,
-    'avionicsDamaged' | 'baseSafeThrust' | 'thrustPenalty' | 'currentVelocity'
+    | 'armorByArc'
+    | 'avionicsDamaged'
+    | 'baseSafeThrust'
+    | 'currentVelocity'
+    | 'engineHits'
+    | 'thrustPenalty'
   >;
   readonly damageThisPhase: number;
   readonly pilotWounds: number;
 }): number {
   const { state, damageThisPhase, pilotWounds } = input;
-  const safeThrust = Math.max(0, state.baseSafeThrust - state.thrustPenalty);
+  const safeThrust = effectiveSafeThrust(state);
   return (
     Math.floor(damageThisPhase / 20) +
     (state.avionicsDamaged ? 1 : 0) +

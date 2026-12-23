@@ -15,10 +15,12 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   applyTurretLocked,
   applyVehicleCritEffect,
-  engineHasFuelTank,
   vehicleCritFromRoll,
 } from '../vehicleCriticalHitResolution';
-import { vehicleCritFromRollForLocation } from '../vehicleCriticalTables';
+import {
+  engineHasFuelTank,
+  vehicleCritFromRollForLocation,
+} from '../vehicleCriticalTables';
 import { createVehicleCombatState } from '../vehicleDamage';
 
 function mkState() {

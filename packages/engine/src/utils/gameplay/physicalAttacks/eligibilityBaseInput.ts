@@ -2,6 +2,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
+import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
 import { physicalAttackUnitHeight } from './elevation';
 import {
@@ -205,9 +206,8 @@ export function buildEligibilityBaseInput(options: {
       attacker.targetedByDisplacementAttackerId,
     attackerProne: attacker.prone,
     attackerStuck: attacker.isStuck,
-    targetProne: target.prone,
     targetMovementComplete: context.targetMovementComplete,
-    targetImmobile: target.shutdown,
+    ...physicalAttackCircumstances(attacker, target),
     targetExists: true,
     targetObjectType: physicalTargetObjectTypeForUnitType(target.unitType),
     targetDestroyed: target.destroyed,
@@ -235,10 +235,8 @@ export function buildEligibilityBaseInput(options: {
     targetDistance,
     hexesMoved: attacker.hexesMovedThisTurn,
     targetTonnage: context.targetTonnage,
-    targetMovementModifier: context.targetMovementModifier,
     targetEvading: target.isEvading,
     targetEvasionBonus: target.evasionBonus,
-    attackerMovementModifier: context.attackerMovementModifier,
     hasTSM: context.hasTSM,
     hasIndustrialTSM: context.hasIndustrialTSM,
     attackerRanThisTurn: context.attackerRanThisTurn,

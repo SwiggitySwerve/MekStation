@@ -122,7 +122,8 @@ export function isArtemisFcsCriticalSlot(
     normalized.includes('artemisiv') ||
     normalized.includes('prototypeartemisiv') ||
     normalized.includes('protoartemisiv') ||
-    normalized.includes('artemisv')
+    normalized.includes('artemisv') ||
+    normalized.includes('apollo')
   );
 }
 

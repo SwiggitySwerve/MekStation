@@ -48,7 +48,6 @@ import { firstLegalAttack, kickAndPunch } from './BotPlayerPhysical';
 import {
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
-  standStill,
   VITAL_COMPONENT_TYPES,
 } from './BotPlayerRetreatSignals';
 import {
@@ -225,7 +224,7 @@ export class BotPlayer implements IAIPlayer {
     // `screen`-role unit, a `Destroy` scenario, or a non-objective-aware tier
     // never hits this branch and moves exactly as the A3a bot does.
     if (shouldHoldObjectiveHex(unit, lanceContext)) {
-      return standStill(unit);
+      return null;
     }
 
     const position: IUnitPosition = {
@@ -287,7 +286,7 @@ export class BotPlayer implements IAIPlayer {
       ) {
         return createVoluntaryGoProneEvent(unit);
       }
-      return standStill(unit);
+      return null;
     }
 
     // Task 7.2: build the movement scoring context when we have the
@@ -340,7 +339,7 @@ export class BotPlayer implements IAIPlayer {
       ctx,
     );
     if (!selectedMove) {
-      return standStill(unit);
+      return null;
     }
 
     return {

@@ -9,9 +9,9 @@
  * - Default profile is Core Rules: `rules_system` defaults to RULES_CORE
  *   (BasicGameOptions.java:44-45); Total Warfare is the alternative
  *   (Game.java:349-361).
- * - MRM cluster modifier, Core: -1, or 0 with Apollo
- *   (CoreRulesWeapons.java:122-127, "Core p.186"/"Core p.197"). TW: 0, or -1
- *   with Apollo (TWRulesWeapons.java:113-118). Applied in
+ * - MRM cluster modifier: the app follows TW, 0, or -1 with Apollo
+ *   (TWRulesWeapons.java:113-118); Core is -1, or 0 with Apollo
+ *   (CoreRulesWeapons.java:122-127). Applied in
  *   MissileWeaponHandler.java:196-200.
  * - Low Profile is a design quirk, active only under the optional quirks rule
  *   (Entity.java:15653-15656), and only on a low-profile glancing blow, i.e.
@@ -127,12 +127,15 @@ describe('Phase 2.1 missile guidance eligibility (MegaMek 48fcb2f64 LRMHandler.j
   });
 });
 
-describe('Phase 2.1 MRM cluster modifier, default Core Rules profile (CoreRulesWeapons.java:122-127)', () => {
-  it('an MRM with no Apollo gets -1 under the default Core profile', () => {
-    const result = calculateClusterModifiers('mrm-20', {}, {});
+describe('Phase 2.1 MRM cluster modifier, Total Warfare (TWRulesWeapons.java:113-118)', () => {
+  it.each([
+    [false, 0],
+    [true, -1],
+  ])('an MRM with Apollo %s gets %i', (hasApollo, modifier) => {
+    const result = calculateClusterModifiers('mrm-20', { hasApollo }, {});
 
-    expect(result.mrmPenalty).toBe(-1);
-    expect(result.total).toBe(-1);
+    expect(result.mrmPenalty).toBe(modifier);
+    expect(result.total + 0).toBe(modifier);
   });
 });
 

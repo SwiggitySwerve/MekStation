@@ -129,6 +129,15 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
     'owner-returned': 'Its own player is back in command',
   };
 
+function flightText(p: IVTOLCrashCheckPayload): string {
+  const roll =
+    p.roll === undefined ? '' : ` (rolled ${p.roll} against ${p.targetNumber})`;
+  if (p.result === 'landed') return `Made a forced landing${roll}`;
+  if (p.result === 'dropped')
+    return `Dropped to altitude ${p.altitudeAfter}${roll}`;
+  return `Crashed from altitude ${p.altitude}: ${p.fallDamage} damage${roll}`;
+}
+
 const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.TurnEnded]: {
     label: 'Turn ended',
@@ -282,7 +291,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? 'Motive system hit, no effect'
         : p.severity === 'immobilized'
           ? 'Motive system hit: immobilized'
-          : `Motive system hit: ${p.severity} damage, -${p.mpPenalty} MP`,
+          : `Motive system hit: ${p.severity} damage${p.mpPenalty > 0 ? `, -${p.mpPenalty} MP` : ''}`,
   ),
   [GameEventType.MotivePenaltyApplied]: condition<IMotivePenaltyAppliedPayload>(
     'Slowed',
@@ -302,7 +311,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.VTOLCrashCheck]: condition<IVTOLCrashCheckPayload>(
     'Crashed',
-    (p) => `Crashed from altitude ${p.altitude}: ${p.fallDamage} damage`,
+    flightText,
   ),
   [GameEventType.TrooperKilled]: condition<ITrooperKilledPayload>(
     'Trooper killed',

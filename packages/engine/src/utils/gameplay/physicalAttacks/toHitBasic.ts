@@ -26,15 +26,13 @@ import {
   canTripPhysical,
 } from './restrictions';
 import {
-  appendAttackerSpotting,
+  appendCommonModifiers,
   appendBattleFistModifier,
   appendDfaPilotingDifferentialModifier,
   appendDfaTargetClassModifier,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
   appendMeleeSpecialist,
-  appendTMM,
-  appendTargetEvasion,
   appendZweihanderOffArmActuatorModifiers,
   gunEmplacementAutomaticSuccess,
   hasPlaytest3Rule,
@@ -99,10 +97,7 @@ export function calculatePunchToHit(
   }
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
 
-  // Per task 4.3: target movement modifier (TMM) applies to punch to-hit.
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendBattleFistModifier(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
@@ -168,10 +163,7 @@ export function calculateKickToHit(
     });
   }
 
-  // Per task 5.3: target movement modifier (TMM) applies to kick to-hit.
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -205,22 +197,7 @@ export function calculateChargeToHit(
 
   const modifiers: IPhysicalModifier[] = [];
 
-  // Per task 6.1: charge to-hit = piloting + attacker-movement modifier.
-  if (
-    input.attackerMovementModifier !== undefined &&
-    input.attackerMovementModifier !== 0
-  ) {
-    modifiers.push({
-      name: 'Attacker movement modifier',
-      value: input.attackerMovementModifier,
-      source: 'movement',
-    });
-  }
-
-  // Per task 4.3 / 5.3 analog: charge also respects target TMM.
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -257,10 +234,7 @@ export function calculateDFAToHit(
   const modifiers: IPhysicalModifier[] = [];
 
   appendDfaTargetClassModifier(modifiers, input.targetUnitType);
-  // DFA inherits TMM like punch/kick.
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendDfaPilotingDifferentialModifier(
     modifiers,
     input.pilotingSkill,
@@ -298,9 +272,7 @@ export function calculatePushToHit(
   const baseToHit = input.pilotingSkill - PUSH_TO_HIT_BONUS;
   const modifiers: IPhysicalModifier[] = [];
 
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -365,9 +337,7 @@ export function calculateTripToHit(
     });
   }
 
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);

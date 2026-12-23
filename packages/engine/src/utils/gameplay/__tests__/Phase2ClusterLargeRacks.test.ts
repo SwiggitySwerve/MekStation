@@ -102,9 +102,10 @@ describe('Phase 2.1 live callers do not split large racks before the lookup', ()
   it.each([
     [30, 7, 18],
     [40, 7, 24],
-    // CoreRulesWeapons.java:122-127 at the pin applies -1 before lookup.
-    [30, 11, 24],
-    [40, 4, 12],
+    // Total Warfare reads the roll as it falls: TWRulesWeapons.java:103-126
+    // changes it only for an Apollo system.
+    [30, 11, 30],
+    [40, 4, 18],
   ])(
     'session resolveMissileClusterDamage: MRM-%s roll %s lands %s',
     (rack, roll, hits) => {
@@ -122,8 +123,8 @@ describe('Phase 2.1 live callers do not split large racks before the lookup', ()
   it.each([
     [30, 7, 18],
     [40, 7, 24],
-    [30, 11, 24],
-    [40, 4, 12],
+    [30, 11, 30],
+    [40, 4, 18],
   ])(
     'runner resolveSpecialProjectileHit: MRM-%s roll %s lands %s',
     (rack, roll, hits) => {

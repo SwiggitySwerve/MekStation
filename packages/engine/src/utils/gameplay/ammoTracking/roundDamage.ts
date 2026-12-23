@@ -1,7 +1,7 @@
 import type { IAmmoSlotState } from '@/types/gameplay';
 
 import { roundsPerShot } from '../clusterWeapons/missileRack';
-import { drawsFromBin } from './state';
+import { drawsFromBin, isInfernoBin } from './state';
 
 interface IAmmunitionWeapon {
   readonly id: string;
@@ -26,6 +26,8 @@ export function explosionDamagePerRound(
     const perMissile = { er: 1, he: 3, lrm: 1, srm: 2 }[missiles[3]] ?? 1;
     return Number(missiles[2]) * perMissile;
   }
+  // A missile explodes for its usual 2 points (AmmoMounted.java:89-131).
+  if (isInfernoBin(bin)) return 2;
   const weapon = weapons.find((candidate) => drawsFromBin(candidate, bin));
   if (!weapon || !(weapon.damage > 0)) return undefined;
   return weapon.damage / roundsPerShot(weapon.id, weapon.name);

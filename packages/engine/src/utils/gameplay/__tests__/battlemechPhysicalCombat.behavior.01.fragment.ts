@@ -16,9 +16,15 @@ describe('BattleMech physical combat behavior validation lane', () => {
       { q: 0, r: 0 },
       {
         facing: Facing.Southeast,
+        movementThisTurn: MovementType.Run,
       },
     );
-    const target = unitState('target', GameSide.Opponent, { q: 1, r: 0 });
+    const target = unitState(
+      'target',
+      GameSide.Opponent,
+      { q: 1, r: 0 },
+      { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
+    );
     const meleeWeapons: readonly PhysicalAttackType[] = [
       'hatchet',
       'sword',
@@ -33,8 +39,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       attackerTonnage: 80,
       attackerPilotingSkill: 5,
       targetTonnage: 75,
-      targetMovementModifier: 2,
-      attackerMovementModifier: 1,
       attackerRanThisTurn: true,
       attackerJumpedThisTurn: true,
       meleeWeaponsEquipped: meleeWeapons,
@@ -75,16 +79,16 @@ describe('BattleMech physical combat behavior validation lane', () => {
     const byType = new Map(
       options.map((option) => [option.attackType, option]),
     );
-    expect(byType.get('kick')?.toHit.finalToHit).toBe(5);
-    expect(byType.get('charge')?.toHit.finalToHit).toBe(8);
-    expect(byType.get('dfa')?.toHit.finalToHit).toBe(7);
-    expect(byType.get('grapple')?.toHit.finalToHit).toBe(7);
-    expect(byType.get('sword')?.toHit.finalToHit).toBe(5);
-    expect(byType.get('mace')?.toHit.finalToHit).toBe(8);
-    expect(byType.get('lance')?.toHit.finalToHit).toBe(8);
-    expect(byType.get('retractable-blade')?.toHit.finalToHit).toBe(5);
-    expect(byType.get('flail')?.toHit.finalToHit).toBe(7);
-    expect(byType.get('wrecking-ball')?.toHit.finalToHit).toBe(8);
+    expect(byType.get('kick')?.toHit.finalToHit).toBe(7);
+    expect(byType.get('charge')?.toHit.finalToHit).toBe(9);
+    expect(byType.get('dfa')?.toHit.finalToHit).toBe(9);
+    expect(byType.get('grapple')?.toHit.finalToHit).toBe(9);
+    expect(byType.get('sword')?.toHit.finalToHit).toBe(7);
+    expect(byType.get('mace')?.toHit.finalToHit).toBe(10);
+    expect(byType.get('lance')?.toHit.finalToHit).toBe(10);
+    expect(byType.get('retractable-blade')?.toHit.finalToHit).toBe(7);
+    expect(byType.get('flail')?.toHit.finalToHit).toBe(9);
+    expect(byType.get('wrecking-ball')?.toHit.finalToHit).toBe(10);
     expect(byType.get('sword')?.damage.targetDamage).toBe(9);
     expect(byType.get('mace')?.damage.targetDamage).toBe(20);
     expect(byType.get('lance')?.damage.targetDamage).toBe(16);
@@ -111,7 +115,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       attackerTonnage: 80,
       attackerPilotingSkill: 5,
       targetTonnage: 75,
-      attackerMovementModifier: 1,
       attackerRanThisTurn: true,
       attackerJumpedThisTurn: true,
       meleeWeaponsEquipped: ['sword'],
@@ -139,8 +142,8 @@ describe('BattleMech physical combat behavior validation lane', () => {
         ]),
       );
     }
-    expect(byType.get('punch')?.toHit.finalToHit).toBe(6);
-    expect(byType.get('charge')?.toHit.finalToHit).toBe(7);
+    expect(byType.get('punch')?.toHit.finalToHit).toBe(8);
+    expect(byType.get('charge')?.toHit.finalToHit).toBe(8);
   });
 
   it('projects break-grapple only for the current grappled target', () => {
@@ -252,14 +255,18 @@ describe('BattleMech physical combat behavior validation lane', () => {
       { q: 0, r: 0 },
       { facing: Facing.Southeast },
     );
-    const target = unitState('target', GameSide.Opponent, { q: 1, r: 0 });
+    const target = unitState(
+      'target',
+      GameSide.Opponent,
+      { q: 1, r: 0 },
+      { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
+    );
 
     const options = getEligiblePhysicalAttacks(attacker, target, {
       attackerTonnage: 80,
       attackerPilotingSkill: 5,
       targetTonnage: 75,
       optionalRules: ['tacops_grappling'],
-      targetMovementModifier: 2,
     });
     const grapple = options.find((option) => option.attackType === 'grapple');
 

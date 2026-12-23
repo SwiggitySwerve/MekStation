@@ -3,6 +3,7 @@ import type {
   ICombatWeaponRangeOption,
   IHexCoordinate,
   IHexGrid,
+  IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -15,6 +16,7 @@ import {
   weaponCanCoverTargetArc,
 } from './combatProjection.targeting';
 import { damageAtRange } from './damage/rangeDamage';
+import { averageHitDamage } from './damage/targetHeat';
 import { determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
 import { zeroRangeAttackDetails } from './weaponAttackDistance';
@@ -23,17 +25,24 @@ import {
   evaluateWeaponMountArc,
 } from './weaponMountFiringArc';
 
-/** What one shot costs and does, over `distance` hexes when that is known. */
+/** What one shot costs and does, over `distance` hexes and to `target` when
+ * they are known. */
 export function weaponImpactForStatus(
   weapon: IWeaponStatus,
   distance?: number,
+  target?: IUnitGameState,
 ): ICombatWeaponImpact {
   const ammoRemaining = weapon.ammoRemaining;
+  const damage = damageAtRange(
+    weapon.name,
+    weaponDamageValue(weapon),
+    distance,
+  );
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
     heat: weapon.heat,
-    damage: damageAtRange(weapon.name, weaponDamageValue(weapon), distance),
+    damage: target ? averageHitDamage({ ...weapon, damage }, target) : damage,
     ammoConsumed:
       ammoRemaining === undefined ? 0 : roundsPerShot(weapon.id, weapon.name),
     ammoRemaining,
@@ -49,6 +58,7 @@ function weaponDamageValue(weapon: IWeaponStatus): number {
 import type { SensorRangeCheck } from './weaponAttackRange';
 
 interface IWeaponRangeOptions {
+  readonly target?: IUnitGameState;
   readonly targetFootprint?: readonly IHexCoordinate[];
   readonly sensorCheck?: SensorRangeCheck;
   readonly weapons: readonly IWeaponStatus[];
@@ -88,6 +98,7 @@ export function deriveCombatWeaponRangeOptions(
 }
 
 function weaponRangeOptionForStatus({
+  target,
   weapon,
   distance,
   targetArc,
@@ -99,6 +110,7 @@ function weaponRangeOptionForStatus({
   weaponRuleBlockedReason,
   sensorCheck,
 }: {
+  readonly target?: IUnitGameState;
   readonly sensorCheck?: SensorRangeCheck;
   readonly weapon: IWeaponStatus;
   readonly distance: number;
@@ -141,7 +153,7 @@ function weaponRangeOptionForStatus({
   );
 
   return {
-    ...weaponImpactForStatus(weapon, distance),
+    ...weaponImpactForStatus(weapon, distance, target),
     rangeBracket,
     inRange,
     inArc,

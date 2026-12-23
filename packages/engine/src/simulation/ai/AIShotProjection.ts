@@ -113,6 +113,7 @@ export function buildAttackerToHitState(
     prone: attacker.prone ?? false,
     abilities: attacker.abilities ?? base?.abilities,
     weaponType: weapon ? weapon.name || weapon.id : base?.weaponType,
+    ...(weapon?.hasApollo && { apolloGuided: true }),
     infantrySecondary:
       attacker.firingFacts?.infantrySecondary ?? base?.infantrySecondary,
     weaponCategory: weapon ? inferWeaponCategory(weapon) : base?.weaponCategory,
