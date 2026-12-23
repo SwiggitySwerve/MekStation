@@ -1,13 +1,17 @@
 /** Every ported unit family. A new family needs its own file and one line here. */
 import type { Family } from '../catalog';
 
+import { battlearmorFamily } from './battlearmor';
 import { battlemechFamily } from './battlemech';
+import { capitalFamily } from './capital';
 import { infantryFamily } from './infantry';
 import { protomechFamily } from './protomech';
 import { vehicleFamily } from './vehicle';
 
 export const FAMILIES: readonly Family[] = [
+  battlearmorFamily,
   battlemechFamily,
+  capitalFamily,
   infantryFamily,
   protomechFamily,
   vehicleFamily,
