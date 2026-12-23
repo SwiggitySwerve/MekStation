@@ -1720,7 +1720,10 @@ it('family-scoped aerospace lookup reaches canonical aerospace adaptation', asyn
   mockModule.__setUnit('aero', aerospaceFixture(0));
   const adapted = await adaptUnit('aero', { family: 'aerospace' });
   expect(adapted?.structure).toEqual({ si: 7 });
-  expect(mockModule.__lookupOptions()).toEqual({ family: 'aerospace' });
+  expect(mockModule.__lookupOptions()).toEqual({
+    family: 'aerospace',
+    strict: true,
+  });
 });
 it('family-scoped aerospace rejects a Mech source', () => {
   expect(() =>
