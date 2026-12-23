@@ -94,8 +94,15 @@ export function applyCockpitHit(
   _location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
+  secondSeatAlive = false,
 ): { effect: ICriticalEffect; updatedDamage: IComponentDamageState } {
   const updatedDamage = { ...componentDamage, cockpitHit: true };
+  if (secondSeatAlive) {
+    return {
+      effect: { type: CriticalEffectType.CockpitHit, crewSurvives: true },
+      updatedDamage,
+    };
+  }
 
   events.push({
     type: 'pilot_hit',

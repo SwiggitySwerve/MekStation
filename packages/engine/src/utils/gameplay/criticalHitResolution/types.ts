@@ -67,6 +67,8 @@ export interface ICriticalHitApplicationResult {
 export interface ICriticalEffectOptions {
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /** The hit cockpit has a second seat whose occupant is still alive. */
+  readonly secondSeatAlive?: boolean;
 }
 
 export interface ICriticalEdgeOptions {

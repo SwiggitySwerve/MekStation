@@ -39,6 +39,7 @@ type CriticalComponentEffectHandler = (
   location: string,
   componentDamage: IComponentDamageState,
   events: CriticalHitEvent[],
+  effectOptions: ICriticalEffectOptions,
 ) => { effect: ICriticalEffect; updatedDamage: IComponentDamageState };
 
 export interface CriticalSlotEffectResolution {
@@ -60,8 +61,14 @@ const STANDARD_COMPONENT_HANDLERS: Partial<
     applyEngineHit(unitId, location, componentDamage, events),
   gyro: (_slot, unitId, location, componentDamage, events) =>
     applyGyroHit(unitId, location, componentDamage, events),
-  cockpit: (_slot, unitId, location, componentDamage, events) =>
-    applyCockpitHit(unitId, location, componentDamage, events),
+  cockpit: (_slot, unitId, location, componentDamage, events, options) =>
+    applyCockpitHit(
+      unitId,
+      location,
+      componentDamage,
+      events,
+      options.secondSeatAlive,
+    ),
   sensor: (_slot, unitId, location, componentDamage, events) =>
     applySensorHit(unitId, location, componentDamage, events),
   life_support: (_slot, unitId, location, componentDamage, events) =>
@@ -89,7 +96,14 @@ export function resolveCriticalSlotEffect(options: {
   const standardHandler = STANDARD_COMPONENT_HANDLERS[slot.componentType];
   if (standardHandler) {
     return toResolution(
-      standardHandler(slot, unitId, location, componentDamage, events),
+      standardHandler(
+        slot,
+        unitId,
+        location,
+        componentDamage,
+        events,
+        effectOptions,
+      ),
     );
   }
 

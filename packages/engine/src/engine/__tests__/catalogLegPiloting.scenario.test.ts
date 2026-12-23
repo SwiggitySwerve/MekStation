@@ -124,9 +124,10 @@ describe("leg damage makes a 'Mech harder to pilot", () => {
     [SCORPION, FRONT, 11],
     [SCORPION, [...FRONT, 'left_leg'], 'fails'],
 
-    [TRIPOD, [], 4],
-    [TRIPOD, [['center_leg', FOOT]], 5],
-    [TRIPOD, ['center_leg'], 10],
+    // A tripod's dedicated pilot gives -1; three whole legs give -1 more.
+    [TRIPOD, [], 3],
+    [TRIPOD, [['center_leg', FOOT]], 4],
+    [TRIPOD, ['center_leg'], 9],
   ])('%s with %j lost: %s', (name, damage, expected) => {
     expect(check(name, damage)).toBe(expected);
   });
