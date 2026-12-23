@@ -245,8 +245,12 @@ describe('campaign battle damage is recorded against the roster unit id (T1)', (
     expect(state?.currentArmorPerLocation).toEqual(
       damaged.delta.armorRemaining,
     );
+    // The record has one structure value for a torso, not one for each side.
     expect(state?.currentStructurePerLocation).toEqual(
-      damaged.delta.internalsRemaining,
+      structureForConstruction(
+        damaged.delta.internalsRemaining,
+        finalCampaign.unitMaxStates?.[damaged.rosterId].maxStructurePerLocation,
+      ),
     );
   });
 
