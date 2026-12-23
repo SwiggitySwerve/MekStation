@@ -3,7 +3,7 @@
  * adapter, then `InteractiveSession`.
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IGameEvent, IGameSession, IGameUnit } from '@/types/gameplay';
+import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core';
 import {
@@ -17,13 +17,13 @@ import {
   createCriticalHitResolvedEvent,
   createDamageAppliedEvent,
 } from '@/utils/gameplay/gameEvents';
-import { appendEvent } from '@/utils/gameplay/gameSession';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { readCatalogUnit } from './catalogBattle';
+import { recordEvent } from './recordEvent';
 
 const TARGET = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 75 tons, walk 4, Triple Strength Myomer in its critical slots. */
@@ -72,15 +72,8 @@ function movementBattle(file: string, facts: Partial<IAdaptedUnit> = {}) {
   while (session.getSession().currentState.phase !== GamePhase.Movement) {
     session.advancePhase();
   }
-  const record = (
-    event: (game: IGameSession, sequence: number) => IGameEvent,
-  ): void => {
-    const context = Reflect.get(session, 'runtimeContext') as {
-      setSession: (game: IGameSession) => void;
-    };
-    const game = session.getSession();
-    context.setSession(appendEvent(game, event(game, game.events.length)));
-  };
+  const record = (event: Parameters<typeof recordEvent>[1]): void =>
+    recordEvent(session, event);
   const state = () => session.getSession().currentState.units.attacker;
   return {
     session,

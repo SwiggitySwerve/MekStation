@@ -80,6 +80,7 @@ export function catalogBattle(
   attackerSource: string | CatalogUnitFile,
   distance: number,
   targetSource: string | CatalogUnitFile = TARGET,
+  optionalRules: readonly string[] = [],
 ): ICatalogBattle {
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
@@ -99,7 +100,7 @@ export function catalogBattle(
     [pilot(attacker.id, GameSide.Player), pilot(target.id, GameSide.Opponent)],
     {},
     d6,
-    [],
+    [...optionalRules],
     ['elimination'],
     7,
   );

@@ -309,6 +309,11 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attackerId,
     targetId,
   );
+  // A jump jet attack counts working jets, not the wing's MP.
+  const movement = resolveRuntimeMovementCapability(
+    session.currentState.units[attackerId],
+    context.movementByUnit.get(attackerId),
+  );
   const attackContext: IPhysicalAttackContext = {
     ...baseContext,
     ...buildJumpJetAttackSessionContext({
@@ -316,7 +321,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
       limb,
       baseContext,
       elevationDifference,
-      jumpMP: context.movementByUnit.get(attackerId)?.jumpMP ?? 0,
+      jumpMP: movement?.workingJumpJetMP ?? movement?.jumpMP ?? 0,
     }),
     elevationDifference,
     ...options,
