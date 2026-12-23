@@ -25,6 +25,7 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { usePilotById } from '@/stores/usePilotStore';
 
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
+import { ImplantShop } from './ImplantShop';
 import { ServicePanel } from './ServicePanel';
 
 // =============================================================================
@@ -97,7 +98,12 @@ export function PersonnelSidePanel({
         </p>
       );
     }
-    return <PilotAbilitiesPanel pilot={pilot} isCreationFlow={false} />;
+    return (
+      <>
+        <PilotAbilitiesPanel pilot={pilot} isCreationFlow={false} />
+        <ImplantShop pilotId={pilotId} />
+      </>
+    );
   };
 
   return (

@@ -3,11 +3,16 @@
  * buttons spend from. The day commit, stores, routes, pilot service and
  * SQLite are the real ones (campaignDayWorld, heldPilotRequests).
  */
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks } from 'node-mocks-http';
+
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
+import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import { buildGameUnitsFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
@@ -223,4 +228,24 @@ it('gives a recruit a record with the skills of the offer, once', async () => {
     name: 'Ace',
     skills: { gunnery: 2, piloting: 3 },
   });
+});
+
+it('gives no ability but a priced implant through the roster', async () => {
+  const { pilotId, send } = await buildWorld();
+  setEntry(pilotId, { implants: ['iron_man', 'pl_masc', 'vdni'] });
+  expect(await send(syncCampaignPilotRecords)).toBe(true);
+  expect(serverPilot(pilotId)?.abilities.map((a) => a.abilityId)).toEqual([
+    'vdni',
+  ]);
+
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'POST',
+    body: {
+      campaignId: 'campaign-1',
+      pilots: [{ pilotId, earned: 0, unspent: 0, implants: ['iron_man'] }],
+    },
+  });
+  campaignRosterHandler(req, res);
+  expect(res._getStatusCode()).toBe(400);
+  expect(serverPilot(pilotId)?.abilities).toHaveLength(1);
 });

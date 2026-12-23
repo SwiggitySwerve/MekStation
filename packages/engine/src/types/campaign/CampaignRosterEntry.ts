@@ -180,12 +180,8 @@ export interface ICampaignRosterEntry {
 
   /**
    * Numeric rank index (0-based position in the rank table).
-   * Required — every entry must declare a rank index so the promotion gate
-   * in `rankService` can compare `newRankIndex <= currentRankIndex` correctly.
-   *
-   * Live bug: bridge previously hardcoded 0, blocking all promotions because
-   * `rankService.ts:208` compares `newRankIndex <= currentRankIndex` and 0
-   * is always the floor.
+   * Required — every entry must declare a rank index; `rankService.rankChange`
+   * compares it with the new one to tell a promotion from a demotion.
    *
    * Backward compat: `useCampaignRosterStore` persist migration defaults
    * existing entries without this field to `0`.
@@ -257,4 +253,7 @@ export interface ICampaignRosterEntry {
 
   /** Loyalty score, 3 to 18; higher is more loyal. */
   readonly loyalty?: number;
+
+  /** Ability ids of the implants this campaign bought for this person. */
+  readonly implants?: readonly string[];
 }
