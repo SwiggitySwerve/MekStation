@@ -17,6 +17,7 @@ import {
   type CASEProtectionLevel,
 } from './ammoTracking';
 import {
+  explosionPhaseDamageField,
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
@@ -130,6 +131,7 @@ function appendExplosionDamageCascade<Log extends ICombatLog>(
         unitId,
         location: locationDamage.location,
         damage: locationDamage.damage,
+        ...explosionPhaseDamageField(locationDamage),
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,

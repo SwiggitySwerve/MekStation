@@ -19,6 +19,7 @@ import {
   buildDefaultCriticalSlotManifest,
   type CriticalHitEvent,
 } from './criticalHitResolution';
+import { normalizeLocation } from './criticalHitResolution/manifest';
 import { type IUnitDamageState } from './damage';
 import {
   createComponentDestroyedEvent,
@@ -63,7 +64,13 @@ export function emitCriticalEvents<Log extends ICombatLog>(
 
   for (const event of events) {
     if (event.type === 'critical_hit_resolved') {
-      const payload = event.payload;
+      // A rear torso hit names the rear arc, but its criticals are in the
+      // torso's slots: MegaMek marks rear on the hit, not on the location
+      // (48fcb2f64 HitData.java:64). The log names the slot that was hit.
+      const payload = {
+        ...event.payload,
+        location: normalizeLocation(event.payload.location as CombatLocation),
+      };
       if (options?.emitCriticalHitPrelude === true) {
         currentSession = appendEvent(
           currentSession,

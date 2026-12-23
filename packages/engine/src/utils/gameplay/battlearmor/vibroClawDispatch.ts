@@ -24,7 +24,7 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { CombatLocation, FiringArc } from '@/types/gameplay';
 
-import { resolveDamage } from '../damage';
+import { phaseDamageField, resolveDamage } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';
 import { createVibroClawAttackResolvedEvent } from '../gameEvents/battleArmorVibroClaw';
 import {
@@ -162,7 +162,7 @@ export function dispatchVibroClawAttack(
           unitId: input.targetUnitId,
           location: locationDamage.location,
           damage: locationDamage.damage,
-          phaseDamage: locationDamage.phaseDamage,
+          ...phaseDamageField(locationDamage),
           armorRemaining: locationDamage.armorRemaining,
           structureRemaining: locationDamage.structureRemaining,
           locationDestroyed: locationDamage.destroyed,

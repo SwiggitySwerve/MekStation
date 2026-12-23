@@ -16,6 +16,7 @@ import {
   caseProtectionForLocation,
   resolveExplosionDamage,
 } from '@/utils/gameplay/ammoTracking';
+import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
 import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 
 import type { IWeapon } from '../../ai/types';
@@ -226,12 +227,11 @@ export function applyExplosion(
   };
 
   locationDamages.forEach((hit, index) => {
-    const kept = hit.armorDamage + hit.structureDamage;
     emit(GameEventType.DamageApplied, {
       unitId: targetId,
       location: hit.location,
       damage: hit.damage,
-      ...(kept === hit.damage ? {} : { phaseDamage: kept }),
+      ...explosionPhaseDamageField(hit),
       armorRemaining: hit.armorRemaining,
       structureRemaining: hit.structureRemaining,
       locationDestroyed: hit.destroyed,
