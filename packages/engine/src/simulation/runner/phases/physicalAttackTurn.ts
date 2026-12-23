@@ -11,6 +11,8 @@ import {
 } from '@/types/gameplay';
 import {
   calculatePhysicalToHit,
+  physicalAttackLimbsUsedThisTurn,
+  type PhysicalAttackType,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
 import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
@@ -67,6 +69,8 @@ export function runPhysicalAttackForUnit(options: {
   readonly environmentalConditions?: IEnvironmentalConditions;
   /** The window before shooting, open to Street Fighters only. */
   readonly early?: boolean;
+  /** The only types this blow may be; any when absent. */
+  readonly attackTypes?: readonly PhysicalAttackType[];
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
   const stored = options.currentState.units[options.unitId];
   // The slots as this run has damaged them, which say what the arms still hold.
@@ -92,7 +96,8 @@ export function runPhysicalAttackForUnit(options: {
   // A Street Fighter's attack types are those of the window it is in
   // (a charge or Death From Above only before shooting). Other pilots fight in
   // the one window after shooting, whatever the type.
-  const refused = (attackType: Parameters<typeof allowedInPhysicalWindow>[3]) =>
+  const refused = (attackType: PhysicalAttackType) =>
+    options.attackTypes?.includes(attackType) === false ||
     isPronePhysicalAttackBlocked(unit, attackType) ||
     (canFightEarly(unit) &&
       !allowedInPhysicalWindow(
@@ -101,6 +106,11 @@ export function runPhysicalAttackForUnit(options: {
         true,
         attackType,
       ));
+  const limbsUsedThisTurn = physicalAttackLimbsUsedThisTurn(
+    options.events,
+    options.currentState.turn,
+    options.unitId,
+  );
   const selection = selectPhysicalAttack({
     unit,
     enemies,
@@ -111,6 +121,7 @@ export function runPhysicalAttackForUnit(options: {
     optionalRules: options.optionalRules,
     events: options.events,
     turn: options.currentState.turn,
+    attackTypes: options.attackTypes,
     toHitFor: (candidate) => {
       if (refused(candidate.attackType)) return null;
       const { allowed, finalToHit } = calculatePhysicalToHit(
@@ -120,6 +131,7 @@ export function runPhysicalAttackForUnit(options: {
           unit,
           selection: candidate,
           optionalRules: options.optionalRules,
+          limbsUsedThisTurn,
         }).attackInput,
       );
       return allowed ? finalToHit : null;
@@ -138,6 +150,7 @@ export function runPhysicalAttackForUnit(options: {
     unit,
     selection,
     optionalRules: options.optionalRules,
+    limbsUsedThisTurn,
   });
   const result = withHeadHitEdge(
     resolvePhysicalAttack(builtAttack.attackInput, options.d6Roller),

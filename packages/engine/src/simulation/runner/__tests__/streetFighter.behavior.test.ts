@@ -10,13 +10,17 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import hatchetman from '../../../../../../public/data/units/battlemechs/4-clan-invasion/advanced/Hatchetman HCT-5D.json';
 import { SimulationRunner } from '../SimulationRunner';
 import { type IHydratedUnitData } from '../UnitHydration';
 
-const fullUnit = atlas as unknown as IFullUnit;
-
-/** One Atlas a side; only the player's pilot can be a Street Fighter. */
-function duel(seed: number, abilities: readonly string[]) {
+/** Two of one 'Mech, an Atlas unless named; only the player's pilot can be a Street Fighter. */
+function duel(
+  seed: number,
+  abilities: readonly string[],
+  mech: unknown = atlas,
+) {
+  const fullUnit = mech as IFullUnit;
   const hydration = new Map<string, IHydratedUnitData>(
     [GameSide.Player, GameSide.Opponent].map((side) => {
       const id = `${side}-1`;
@@ -59,6 +63,33 @@ const declaredBy = (events: readonly IGameEvent[], attackerId: string) =>
   );
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+describe('Melee Master in the simulator', () => {
+  test('strikes twice in a turn with different limbs, and no other pilot does', () => {
+    let twice = 0;
+    for (const seed of SEEDS) {
+      // No arm guns, so shooting never costs it a punch; the hatchet is in the
+      // right arm, which a punch would try first.
+      const events = duel(seed, ['melee_master'], hatchetman);
+      for (const turn of new Set(events.map((event) => event.turn))) {
+        const turnEvents = events.filter((event) => event.turn === turn);
+        const blows = declaredBy(turnEvents, 'player-1').map(
+          (event) => event.payload as IPhysicalAttackDeclaredPayload,
+        );
+        expect(blows.length).toBeLessThanOrEqual(2);
+        expect(declaredBy(turnEvents, 'opponent-1').length).toBeLessThanOrEqual(
+          1,
+        );
+        if (blows.length < 2) continue;
+        twice++;
+        expect(['kick', 'punch']).toContain(blows[1].attackType);
+        expect(blows[1].attackType).not.toBe(blows[0].attackType);
+        expect(blows[1].limb).not.toBe(blows[0].limb);
+      }
+    }
+    expect(twice).toBeGreaterThan(0);
+  });
+});
 
 describe('Street Fighter in the simulator', () => {
   test('fights hand to hand before the weapon phase, once, from the next hex', () => {

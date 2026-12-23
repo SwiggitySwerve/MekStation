@@ -120,6 +120,8 @@ export function selectPhysicalAttack(options: {
   /** This battle so far, for the weapons fired this turn. */
   readonly events?: readonly IGameEvent[];
   readonly turn?: number;
+  /** The only types the computer may choose; any when absent. */
+  readonly attackTypes?: readonly PhysicalAttackType[];
   /** The number a selected attack needs to hit, null when it is refused. */
   readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
@@ -202,6 +204,7 @@ function botPhysicalAttackSelection(options: {
   readonly componentDamage: PhysicalAttackComponentDamage;
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
+  readonly attackTypes?: readonly PhysicalAttackType[];
   readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
   const { componentDamage, movement, toHitFor, weaponUsage } = options;
@@ -209,6 +212,7 @@ function botPhysicalAttackSelection(options: {
     toAIUnitState(options.unit),
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
+      attackTypes: options.attackTypes,
       attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
       weapons: carriedPhysicalWeapons(options.unit.criticalSlotManifest).map(

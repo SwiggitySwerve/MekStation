@@ -8,6 +8,13 @@ import {
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
+import {
+  BASE_ALLOWED_PHYSICAL_ATTACKS,
+  getAllowedPhysicalAttackCount,
+  physicalAttackDeclarationsForTurn,
+  type PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks';
+import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -60,23 +67,44 @@ export function runPhysicalAttackPhase(options: {
   const d6Roller = createD6Roller(random);
 
   for (const unitId of Object.keys(currentState.units)) {
-    const turnResult = runPhysicalAttackForUnit({
-      currentState,
+    const strike = (attackTypes?: readonly PhysicalAttackType[]) => {
+      const turnResult = runPhysicalAttackForUnit({
+        currentState,
+        unitId,
+        botPlayer,
+        events,
+        gameId,
+        random,
+        d6Roller,
+        grid: physicalGrid,
+        movementCapabilitiesByUnit,
+        optionalRules,
+        manifestsByUnit,
+        environmentalConditions: options.environmentalConditions,
+        early: options.early,
+        attackTypes,
+      });
+      currentState = turnResult.state;
+      physicalGrid = turnResult.grid;
+    };
+    const from = events.length;
+    strike();
+    const [first] = physicalAttackDeclarationsForTurn(
+      events.slice(from),
+      currentState.turn,
       unitId,
-      botPlayer,
-      events,
-      gameId,
-      random,
-      d6Roller,
-      grid: physicalGrid,
-      movementCapabilitiesByUnit,
-      optionalRules,
-      manifestsByUnit,
-      environmentalConditions: options.environmentalConditions,
-      early: options.early,
-    });
-    currentState = turnResult.state;
-    physicalGrid = turnResult.grid;
+    );
+    // A Melee Master's second blow is the other of a kick and a punch, as in
+    // `runInteractiveSessionPhysicalAI`.
+    if (
+      first &&
+      !options.early &&
+      getAllowedPhysicalAttackCount(
+        unitAbilityIds(currentState.units[unitId]),
+      ) > BASE_ALLOWED_PHYSICAL_ATTACKS
+    ) {
+      strike([first.attackType === 'punch' ? 'kick' : 'punch']);
+    }
   }
 
   currentState = queuePhaseDamagePSRs(currentState);
