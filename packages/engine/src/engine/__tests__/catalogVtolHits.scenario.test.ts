@@ -141,6 +141,9 @@ describe('a VTOL in the air', () => {
       expect.objectContaining({ result: 'crashed', fallDamage: 0 }),
     ]);
     expect(unit.destroyed).toBe(true);
+    expect(
+      events.find(({ type }) => type === GameEventType.UnitDestroyed)?.payload,
+    ).toMatchObject({ unitId: 'target', killerUnitId: 'attacker' });
   });
 
   it.each([
