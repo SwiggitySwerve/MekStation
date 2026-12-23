@@ -1,7 +1,7 @@
 /**
  * Task 6.8 — Snapshot test: 100 fake v2 results.
  *
- * Spec contract: combat-analytics/spec.md
+ * Covers:
  *   - chassisMatrix row sums equal total runs
  *   - gunneryBracket totals reconcile with participants count
  *   - aiVariantHeadToHead sum equals total runs (excluding mixed-variant runs)

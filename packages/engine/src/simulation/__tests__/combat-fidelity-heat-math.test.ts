@@ -21,8 +21,7 @@
  *   5. Water-cooling bonus: standing in shallow water (depth 1) adds +2
  *      heat sinks; depth 2+ adds working capacity capped at 6 (Mek.java:2408-2429, 48fcb2f64).
  *
- * Spec anchor: `heat-management-system/spec.md`,
- * `shutdown-startup-system/spec.md`, `terrain-system/spec.md`.
+ * Covers heat, shutdown and restart, and terrain cooling.
  *
  * **Why we test the constants and helpers, not `runHeatPhase` directly**:
  * the runner's heat phase (P4) is exhaustively exercised by the existing

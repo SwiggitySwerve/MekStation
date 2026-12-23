@@ -21,7 +21,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
-describe('ICampaignInventory — frozen schema (design.md D4)', () => {
+describe('ICampaignInventory — frozen schema', () => {
   it('every ICampaignInventory field is read-only', () => {
     const inventory: ICampaignInventory = {
       campaignId: 'campaign-1',

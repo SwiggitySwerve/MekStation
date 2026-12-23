@@ -193,7 +193,7 @@ describe('declared Gunnery Specialist modifiers belong to each weapon', () => {
   );
 
   // MegaMek 48fcb2f64 TargetRoll.java:328-338 sums ordinary terms.
-  // openspec/specs/to-hit-resolution/spec.md:427-440 caps the final total at 13.
+  // MekStation caps the final total at 13.
   it('keeps both specialist adjustments and terrain in the sum before the impossible-shot cap', () => {
     const { payload } = declaration(
       setup('energy', 13),

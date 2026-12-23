@@ -134,7 +134,7 @@ export interface IIndirectFireRequest {
   readonly targetOffMap?: boolean;
   /** Whether the attacker is represented as airborne for indirect-fire gates. */
   readonly attackerAirborne?: boolean;
-  /** Whether the target is represented as airborne aerospace (OpenSpec aerospace-deployment). */
+  /** Whether the target is represented as airborne aerospace. */
   readonly targetAirborne?: boolean;
   /**
    * Canonical SPA IDs owned by the firing pilot. Optional for backward

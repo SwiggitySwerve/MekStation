@@ -360,7 +360,7 @@ export interface SerializedCampaign {
 
 /**
  * The durable watermark a source materialization leaves on the `campaigns`
- * row (design D12; `campaign-authority/spec.md`: "Borrowed-handle campaign
+ * row ("Borrowed-handle campaign
  * writes SHALL use CAS and a `sourceReplayFence` that rejects later generic
  * whole-envelope overwrites").
  *

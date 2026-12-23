@@ -97,7 +97,7 @@ describe('runAttackPhase to-hit modifier integration', () => {
       }),
     );
 
-    // OpenSpec aerospace-deployment: low altitude (1) adds +1 Ground-to-air altitude
+    // Local rule (aerospace/groundToAir.ts): low altitude (1) adds +1 Ground-to-air altitude
     // alongside +1 Shaky Stick (4 base + 1 Shaky Stick + 1 Ground-to-air altitude = 6).
     expect(groundToAirPayload.toHitNumber).toBe(6);
     expectModifier(groundToAirPayload, {

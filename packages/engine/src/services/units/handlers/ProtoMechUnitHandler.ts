@@ -4,8 +4,6 @@ import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
  * ProtoMech Unit Handler
  *
  * Handler for parsing, validating, and serializing ProtoMech units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.6
  */
 import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';

@@ -272,7 +272,7 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves pre-cutover legacy reopen preserves events, receipts, and served frames', async () => {
-    // event-store/spec.md, Combat Rollback Preserves Journal Authority:
+    // Combat Rollback Preserves Journal Authority:
     // Rollback occurs before the first journal command.
     const matchId = 'legacy-reopen';
     const controlFile = databaseFile('legacy-control');
@@ -305,7 +305,7 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves baseline-only rollback compares every persisted baseline tuple field to the durable head', async () => {
-    // event-store/spec.md, Combat Rollback Preserves Journal Authority:
+    // Combat Rollback Preserves Journal Authority:
     // Rollback occurs before the first journal command.
     const matchId = 'baseline-only';
     const target = databaseFile('baseline-only');
@@ -356,7 +356,7 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves a crash after the first batch transaction recovers journal authority and appends contiguously', async () => {
-    // event-store/spec.md, Combat Rollback Preserves Journal Authority:
+    // Combat Rollback Preserves Journal Authority:
     // Process stops after the first journal batch commits.
     const matchId = 'crash-first-batch';
     const target = databaseFile('crash-first-batch');
@@ -391,7 +391,7 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves post-command compatible rollback refolds the recorded head and subsequent commands round-trip', async () => {
-    // event-store/spec.md, Combat Rollback Preserves Journal Authority:
+    // Combat Rollback Preserves Journal Authority:
     // Rollback occurs after a journal command.
     const matchId = 'post-command-compatible';
     const target = databaseFile('post-command-compatible');
@@ -464,7 +464,7 @@ describe('journal-authority rollback proof', () => {
   ])(
     'proves post-command incompatible rollback blocks %s without substitution or admission',
     async ({ corrupt, reason }) => {
-      // event-store/spec.md, Combat Rollback Preserves Journal Authority:
+      // Combat Rollback Preserves Journal Authority:
       // Rollback occurs after a journal command.
       const matchId = `post-command-blocked-${reason}`;
       const target = databaseFile(`post-command-blocked-${reason}`);

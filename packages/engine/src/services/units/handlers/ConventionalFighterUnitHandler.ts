@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing conventional fighters.
  * Conventional fighters are atmospheric-only aircraft that cannot operate in space.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import {

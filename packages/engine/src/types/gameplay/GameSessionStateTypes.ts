@@ -51,7 +51,7 @@ import { PSRTrigger } from './PSRTriggerCodes';
  * Tracks component damage for a unit.
  * Each field directly maps to combat mechanics (to-hit modifiers, PSR triggers, heat effects).
  *
- * @see design.md D4: Component Damage as Typed State, Not Strings
+ * Component damage as Typed State, Not Strings
  */
 export interface IComponentDamageState {
   /** Engine critical hits: 0-3 (3 = destroyed). Each hit adds +5 heat/turn. */
@@ -882,7 +882,7 @@ export interface IGameState {
     readonly reason: string;
   };
   /**
-   * Per `add-scenario-objective-engine` (design.md D1): scenario
+   * Scenario
    * objective markers keyed by canonical `"q,r"` hex coordinate.
    * Carried on the derived state so victory evaluation, control
    * detection, and rendering all read one channel — `IHex` is never

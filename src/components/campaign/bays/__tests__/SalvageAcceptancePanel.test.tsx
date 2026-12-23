@@ -1,7 +1,7 @@
 /**
  * Salvage Acceptance Panel — render tests
  *
- * Covers tasks.md 5.6 and the spec scenarios "Accepting a salvage item
+ * Covers the scenarios "Accepting a salvage item
  * persists its status", "Declining a salvage item excludes it from the
  * total", "Value total is a pure projection", "Salvage Acceptance empty
  * state".

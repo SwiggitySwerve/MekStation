@@ -123,11 +123,10 @@ function resolveListener({ packaged }) {
  * first socket on a match would decide its dice, and the opponent would
  * have no way to notice.
  *
- * That is precisely what the crypto-backed default exists to prevent -
- * `openspec/specs/multiplayer-server/spec.md` requires the server to be
- * the sole source of randomness, to never trust a value claimed by a
- * client, and permits the seed only in a debug mode that is "never
- * permitted in production".
+ * That is precisely what the crypto-backed default exists to prevent:
+ * the server must be the sole source of randomness, never trust a value claimed by a
+ * client, and accept a seed only in a debug mode that is never permitted in
+ * production.
  *
  * IGNORE, DO NOT EXIT. The sibling `assertNoFaultControlsConfigured`
  * kills the process, and that is right for an operator-set env var

@@ -11,8 +11,6 @@
  * container, not a visual one. The hosting layout (`GameplayLayout` for
  * combat / replay / gm; `SpectatorView` for spectator) owns the visible
  * flex tree; the shell provides the registry + state for slot owners.
- *
- * @see openspec/changes/add-tactical-command-shell/tasks.md §2.3, §3.1, §3.2
  */
 
 import {

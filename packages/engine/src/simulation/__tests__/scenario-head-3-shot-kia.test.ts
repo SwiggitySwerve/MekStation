@@ -1,15 +1,6 @@
 /**
  * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.8.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/pilot-system/spec.md
- *     - "Pilot Damage from Head Hits" (1 wound per head hit; cap at 3
- *       damage / hit applies to head structure, NOT to pilot wounds)
- *   openspec/changes/add-combat-fidelity-suite/specs/damage-system/spec.md
- *     - "Cause Priority Order" — `head_destroyed` outranks `damage`
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Critical Hit Events Emitted by Runner" — PilotHit emission
- *
  * Strategy:
  *   The runner's shared `SeededRandom` makes scripting THREE consecutive
  *   head hits via `runAttackPhase` impractical — to-hit + hit-location
@@ -22,8 +13,7 @@
  *     3. Decrements head structure by 1.
  *   After 3 calls: pilotWounds=3, head_structure=0 → head destroyed →
  *   `destructionCause: 'head_destroyed'` (the engine's destruction
- *   priority places `head_destroyed` above `damage` per the cause-
- *   priority rule in `damage-system/spec.md`).
+ *   priority places `head_destroyed` above `damage`).
  *
  *   Note: the task brief mentions "spec says `pilot_kia` but P0.5's
  *   snake_case enum uses `pilot_death`; emit the canonical value".

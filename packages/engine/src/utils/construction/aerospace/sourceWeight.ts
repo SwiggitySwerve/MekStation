@@ -224,7 +224,7 @@ export interface IAerospaceSourceWeight {
   readonly exact: number;
   /** Native MegaMek verifier weight (`TestEntity.java:339-341,355-357,993-1003,2069-2078`, 48fcb2f64a1b). */
   readonly rounded: number;
-  /** MekStation local allocation (`0.01 t`, ties away from zero; `design.md:31-35`). */
+  /** MekStation local allocation (`0.01 t`, ties away from zero). */
   readonly charged: number;
 }
 

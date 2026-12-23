@@ -300,7 +300,7 @@ describe('Phase 3 capstone — encounter → outcome → campaign round trip', (
     // Per canonicalize-unit-combat-state PR-A: unitCombatStates is a
     // first-class ICampaign field and is read directly. The remaining
     // cast covers fields (salvageReports, repairQueue) that are still
-    // pending promotion via separate openspec changes.
+    // not on ICampaign itself.
     const extended = updatedCampaign as typeof updatedCampaign & {
       readonly salvageReports?: Record<string, unknown>;
       readonly repairQueue?: readonly { matchId: string; ticketId: string }[];

@@ -14,8 +14,6 @@
  * from labels, tooltips, DOM text, ARIA text, or test ids", the
  * `IRedactedInspectorView` shape carries ONLY opaque, non-numeric
  * descriptors — no raw heat, armor, or pilot values.
- *
- * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md §1.1
  */
 
 import type { Facing, IHexCoordinate } from './HexGridInterfaces';

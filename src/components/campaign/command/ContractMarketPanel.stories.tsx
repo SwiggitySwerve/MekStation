@@ -1,7 +1,7 @@
 /**
  * Contract Market Panel — Storybook stories
  *
- * Covers tasks.md 4.5: populated, empty, and error variants of the
+ * Covers: populated, empty, and error variants of the
  * Contract Market surface (CP2b — `add-campaign-command-ui`, design D8).
  */
 

@@ -13,8 +13,6 @@
  * direct-dispatch refactor (Wave 7.4+) replaces this thin adapter with
  * an `engineMutation` payload; today's PR-D stays compatible with the
  * existing `getPhaseActions` action ids.
- *
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 
 import type {

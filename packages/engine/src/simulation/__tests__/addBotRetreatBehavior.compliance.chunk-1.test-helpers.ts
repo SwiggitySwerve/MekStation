@@ -1,7 +1,6 @@
 /**
  * Compliance test for `add-bot-retreat-behavior` — covers per-task scenarios
- * called out in design.md "Apply-Wave Note" plus the unchecked tasks in
- * tasks.md. Distinct from `addBotRetreatBehavior.smoke.test.ts` which
+ * for bot retreat. Distinct from `addBotRetreatBehavior.smoke.test.ts` which
  * pins the pure helpers; this file pins the WIRING through `BotPlayer` +
  * the session reducer + the GameEngine phase functions.
  *

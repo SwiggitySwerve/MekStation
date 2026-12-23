@@ -6,8 +6,7 @@
  * is RETAINED, but only as the **client-side event-application layer**,
  * pointed at the **authoritative server `Event` stream** rather than at
  * y-webrtc. The y-webrtc / peer-to-peer path is a non-authoritative
- * fallback that receives no further hardening (contract:
- * `openspec/specs/multiplayer-sync/spec.md`). The
+ * fallback that receives no further hardening. The
  * one-way "client never appends its own events" guarantee enforced by
  * `applyMirrorEvent` / `assertMirrorAppendForbidden` is exactly what
  * makes the server the sole authority over the canonical event log.

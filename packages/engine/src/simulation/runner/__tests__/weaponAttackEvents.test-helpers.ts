@@ -2,11 +2,6 @@
  * Phase 2 of `add-combat-fidelity-suite` — per-event-type unit tests for
  * `runAttackPhase`'s lifecycle event chain.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events"
- *     - "Location Destruction and Damage Transfer Events"
- *
  * Each test constructs a synthetic minimal scenario (1v1 mech mirror or
  * skewed armor budget) and asserts the discriminated-union payload
  * shape of the events produced by `runAttackPhase`. Determinism is
@@ -58,7 +53,7 @@ export const weaponLookup = buildWeaponLookupFromCatalogFiles(
  * AC/20 stand-in tuned for low-armor scenarios. 20 damage in the short
  * range means a single hit on the low-armor LA fixture below zeroes
  * armor + structure and triggers transfer to LT — which is the
- * canonical scenario from `combat-resolution/spec.md` "LA destroyed
+ * canonical scenario "LA destroyed
  * transfers remaining damage to LT".
  */
 export function createAC20(id = 'ac-20-test'): IWeapon {

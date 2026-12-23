@@ -37,8 +37,7 @@ export interface IRandomForceOptions {
    * Fractional tolerance around bvBudget.
    * A force with total BV in [bvBudget * (1 - tolerance), bvBudget * (1 + tolerance)]
    * is considered acceptable.
-   * Default: 0.05 (±5%) per spec
-   * (openspec/changes/add-encounter-swarm-harness/specs/random-force-generator/spec.md).
+   * Default: 0.05 (±5%).
    */
   readonly bvTolerance?: number;
   /** Minimum unit tonnage (inclusive). Omit to skip filter. */

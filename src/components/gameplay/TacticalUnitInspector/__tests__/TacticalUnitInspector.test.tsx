@@ -19,8 +19,6 @@
  * The redaction tests are DOM-level assertions, not CSS-visibility
  * checks, per the spec requirement "exact hidden fields SHALL not be
  * recoverable from labels, tooltips, DOM text, ARIA text, or test ids".
- *
- * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md §4.1
  */
 
 import { describe, it, expect } from '@jest/globals';

@@ -1,7 +1,7 @@
 /**
  * Prestige & Morale Panel — render tests
  *
- * Covers tasks.md 8.5 and the spec scenarios "The surface shows morale and
+ * Covers the scenarios "The surface shows morale and
  * prestige" and "The surface exposes no mutation controls".
  */
 

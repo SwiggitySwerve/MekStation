@@ -9,8 +9,6 @@
  *
  * The projection itself is derived by `useUnitInspectorProjection`; this
  * component only selects the appropriate view.
- *
- * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md
  */
 
 import React from 'react';

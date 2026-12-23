@@ -1,7 +1,7 @@
 /**
  * Medical Bay — render tests
  *
- * Covers tasks.md 4.5 and the spec scenarios "Medical Bay lists injured
+ * Covers the scenarios "Medical Bay lists injured
  * pilots", "Medical Bay exposes no healing controls", "Medical Bay empty
  * state".
  */

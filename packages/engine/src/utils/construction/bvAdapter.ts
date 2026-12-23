@@ -11,7 +11,7 @@ import { UnitContract } from '@/types/contracts';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-/** Runtime BV entry point. Rules: openspec/specs/battle-value-system/spec.md. */
+/** Runtime BV entry point. Rules: the `battleValue*.RULES.md` files here. */
 import type { UnitData as MechBVInput } from './validate-bv-types';
 
 import { calculateBattleValueForUnit } from './battleValueCalculations';

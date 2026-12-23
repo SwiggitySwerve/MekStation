@@ -24,14 +24,14 @@ export type HexKey = string;
 /**
  * Side that can control an objective hex. `'neutral'` is the
  * uncontrolled state — every generated marker starts neutral
- * (design.md Open Question: generated scenarios start all markers
+ * (generated scenarios start all markers
  * neutral; campaign scenarios may pre-assign in a later change).
  */
 export type ObjectiveSide = 'player' | 'opponent' | 'neutral';
 
 /**
  * Control rule used to decide which side holds an objective hex.
- * Only `'sole-occupancy'` is supported today (design.md D3): a side
+ * Only `'sole-occupancy'` is supported today: a side
  * controls a hex when it has >=1 unit on it and the opposing side has 0.
  */
 export type ObjectiveControlRule = 'sole-occupancy';
@@ -47,7 +47,7 @@ export type ObjectiveMarkerType = 'capture' | 'defend' | 'breakthrough';
 /**
  * A single scenario objective bound to one hex. Markers live on the
  * game session in an `objectives: Record<HexKey, IObjectiveMarker>`
- * map (design.md D1) — `IHex` is never modified.
+ * map — `IHex` is never modified.
  */
 export interface IObjectiveMarker {
   /** Stable unique id (e.g. `objective-1`). */

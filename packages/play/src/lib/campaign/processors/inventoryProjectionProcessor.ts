@@ -43,7 +43,7 @@ import {
  */
 export interface IInventoryCampaignExtensions {
   /**
-   * The frozen post-battle inventory aggregate (design.md D4). Derived
+   * The frozen post-battle inventory aggregate. Derived
    * and recomputed each day; CP2a (`add-campaign-bay-ui`) renders it.
    */
   readonly campaignInventory?: ICampaignInventory;

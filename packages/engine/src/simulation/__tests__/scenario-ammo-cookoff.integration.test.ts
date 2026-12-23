@@ -2,14 +2,6 @@
  * Phase 4 of `add-combat-fidelity-suite` — ammo cook-off scenario test
  * (task 4.7).
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/ammo-explosion-system/spec.md
- *     - Requirement "Ammo Explosion Triggered by Critical Hit on Loaded Bin"
- *     - Requirement "Ammo Explosion Without CASE Cascades Per Damage Transfer Chain"
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - Requirement "Ammo Consumption and Explosion Events" — Scenario
- *       "AC/20 ammo cookoff from internal critical"
- *
  * Strategy:
  *   The runner's shared `SeededRandom` makes it impractical to force a
  *   specific slot to be selected for a crit. Instead, we drive

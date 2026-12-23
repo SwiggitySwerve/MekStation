@@ -1,7 +1,7 @@
 /**
  * Per-change smoke test for `add-interactive-combat-core-ui`.
  *
- * Covers the four integration scenarios in tasks.md § 12:
+ * Covers the four integration scenarios:
  *   12.1 Clicking two different tokens in sequence swaps the action
  *        panel content.
  *   12.2 Emitting a phase change advances the phase tracker.

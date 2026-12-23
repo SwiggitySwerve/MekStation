@@ -596,8 +596,7 @@ describe('deriveCombatOutcome — kill attribution (task 7.4)', () => {
 // Asserts that a session driven through the documented `endGame` path with a
 // non-trivial roster (4 units, two per side) produces an `ICombatOutcome`
 // whose shape satisfies every required field declared in
-// `after-combat-report/spec.md` (Scenario: Outcome contains required
-// top-level fields). This complements `phase3RoundTrip.test.ts` (which uses
+// the outcome contract. This complements `phase3RoundTrip.test.ts` (which uses
 // synthetic outcomes to exercise the campaign-side bus wiring) by proving
 // the engine-side derivation produces a valid outcome from an end-to-end
 // session lifecycle.

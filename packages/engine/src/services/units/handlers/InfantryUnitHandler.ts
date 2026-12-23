@@ -2,8 +2,6 @@
  * Infantry Unit Handler
  *
  * Handler for parsing, validating, and serializing conventional Infantry units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.5
  */
 
 import {

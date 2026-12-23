@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing combat vehicles.
  * Supports standard vehicles (tanks), VTOLs, and naval units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.2
  */
 import {
   blkEngineName,

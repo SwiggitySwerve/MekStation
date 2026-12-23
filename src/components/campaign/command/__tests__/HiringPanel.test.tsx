@@ -1,7 +1,7 @@
 /**
  * Hiring Panel — render tests
  *
- * Covers tasks.md 2.5 and the spec scenarios "Hiring page lists market
+ * Covers the scenarios "Hiring page lists market
  * candidates" and "Hiring page empty state".
  */
 

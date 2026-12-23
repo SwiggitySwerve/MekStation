@@ -2,8 +2,7 @@
  * Tactical Command Shell type contract.
  *
  * Authored in Wave 7.1 PR-A as the typed substrate for the border-layout
- * tactical UI shell defined in
- * `openspec/changes/add-tactical-command-shell/`. The shell wraps the
+ * tactical UI shell. The shell wraps the
  * existing combat surface (`GameplayLayout`) and exposes a stable slot
  * contract that downstream Wave 7 changes (action menu, turn rail,
  * inspectors, lenses, intel UI, accessibility) plug into.
@@ -12,8 +11,6 @@
  * slot-registry hook lives at
  * `src/components/gameplay/TacticalCommandShell/useShellSlotRegistry.ts`
  * and PR-B wraps `GameplayLayout` with the shell itself.
- *
- * @see openspec/changes/add-tactical-command-shell/tasks.md §1.1
  */
 
 /**

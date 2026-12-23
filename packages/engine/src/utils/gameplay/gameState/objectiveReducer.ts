@@ -1,7 +1,7 @@
 /**
  * Objective lifecycle event reducers.
  *
- * Per `add-scenario-objective-engine` (design.md D7): `ObjectiveCaptured`
+ * `ObjectiveCaptured`
  * / `ObjectiveLost` / `ObjectiveProgress` events fully describe the
  * mutable objective state, so replaying the event log reconstructs
  * `state.objectives` exactly.
@@ -53,7 +53,7 @@ export function applyObjectiveCaptured(
 
 /**
  * Applies an `ObjectiveLost` event — resets the marker's accrued hold.
- * `controlSide` is sticky (design.md D3): a contested / vacated hex
+ * `controlSide` is sticky: a contested / vacated hex
  * keeps its last controller, so only `holdProgress` clears here.
  */
 export function applyObjectiveLost(

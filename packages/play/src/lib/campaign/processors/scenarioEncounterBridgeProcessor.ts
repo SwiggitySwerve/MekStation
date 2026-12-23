@@ -63,7 +63,7 @@ export interface IBridgeCampaignExtensions {
   readonly bridgedEncounters?: Readonly<Record<string, IEncounter>>;
   /**
    * Set of `scenarioId`s already bridged to an encounter — the
-   * idempotency key (design.md D3). A re-run skips known ids.
+   * idempotency key. A re-run skips known ids.
    */
   readonly bridgedScenarioIds?: readonly string[];
 }

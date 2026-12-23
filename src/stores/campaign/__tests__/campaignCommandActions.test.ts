@@ -1,10 +1,10 @@
 /**
  * Campaign Command Actions — integration tests
  *
- * Covers tasks.md 2.5 (hire invokes existing logic + marks dirty),
- * 3.7 (take-loan credits the balance + records the loan), 4.6 (accept
+ * Covers: (hire invokes existing logic + marks dirty),
+ * (take-loan credits the balance + records the loan), (accept
  * invokes existing acceptance logic + marks dirty, decline hides the
- * offer), and 5.1 (every command action marks the campaign dirty so the
+ * offer), and (every command action marks the campaign dirty so the
  * persistence store auto-saves).
  */
 

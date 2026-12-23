@@ -26,8 +26,8 @@ export type PilotMatchTerminalState =
 
 /**
  * Per-match per-pilot summary record. One entry per pilot active in
- * the match, regardless of side. Conservation invariant from
- * `after-combat-report/spec.md`: the count of summaries grouped by
+ * the match, regardless of side. Conservation invariant:
+ * the count of summaries grouped by
  * `matchTerminalState` MUST sum to the total pilot roster size, and
  * `count('kia')` MUST equal the count of `UnitDestroyed` events with
  * `cause: 'pilot_death'` OR `cause: 'head_destroyed'` (per side).

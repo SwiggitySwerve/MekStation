@@ -10,8 +10,6 @@
  *   - IGroundUnit (mechs, vehicles)
  *   - IAerospaceUnit (fighters, capital ships)
  *   - ISquadUnit (battle armor, infantry)
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IUnitTechnologyIdentity } from '../../utils/construction/unitTechnology';

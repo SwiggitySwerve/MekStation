@@ -2,8 +2,6 @@
  * Vehicle Unit Interfaces
  *
  * Defines interfaces for combat vehicles, VTOLs, and support vehicles.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';

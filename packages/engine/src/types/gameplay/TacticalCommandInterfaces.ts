@@ -35,8 +35,6 @@
  * The MegaMek PR #5540 / #5573 firing-arc regression happened because
  * the upstream merged these three into one reference. Commands here
  * bind to `activeUnit` only.
- *
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.1, §1.2
  */
 
 import type {

@@ -4,8 +4,6 @@
  * Handler for parsing, validating, and serializing small craft.
  * Small craft are spacecraft between aerospace fighters and DropShips (100-200 tons).
  * Includes shuttles, assault boats, and armed cutters.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';

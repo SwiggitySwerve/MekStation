@@ -10,8 +10,6 @@
  * renderer's primary code paths (armor diagrams, equipment tables,
  * crew/pilot blocks). Storing them inline keeps the snapshot diff
  * focused; richer corpus-level coverage lives in the contract tests.
- *
- * Closes OpenSpec tasks 3.7, 4.8, 5.8, 6.8, 7.7.
  */
 
 import type {

@@ -403,7 +403,7 @@ describe('wire-ammo-consumption — smoke test', () => {
     ).toBe(true);
   });
 
-  // Per tasks.md § 3.6: cluster weapons (LRM-20) decrement their bin
+  // Cluster weapons (LRM-20) decrement their bin
   // by exactly 1 salvo per firing, not by the missile count (20).
   // `consumeAmmo` is called once per weapon firing with a default
   // `rounds = 1`; the resolver invokes it identically for single-shot
@@ -473,7 +473,7 @@ describe('wire-ammo-consumption — smoke test', () => {
     ).toBe(5);
   });
 
-  // Per tasks.md § 7.1/7.2/7.3 + § 8.7: replaying the event stream
+  // Replaying the event stream
   // from session creation SHALL yield identical bin state at every
   // prefix. `applyAmmoConsumed` stores `payload.roundsRemaining`
   // (absolute post-state), so the reducer is inherently idempotent:

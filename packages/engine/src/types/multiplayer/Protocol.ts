@@ -1249,7 +1249,7 @@ export const RECONNECT_MULTIPLIER = 2;
  * the host gets the SeatTimedOut prompt. Configurable per-match in a
  * follow-up; for now this is the constant the server uses.
  *
- * 60s = the reconnect-persistence OpenSpec default; long enough for a
+ * 60s is long enough for a
  * browser refresh or wifi roam, short enough that a hung match doesn't
  * waste the other players' evening.
  */

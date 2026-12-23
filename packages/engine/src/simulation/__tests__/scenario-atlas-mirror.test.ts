@@ -1,14 +1,6 @@
 /**
  * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.6.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events"
- *     - "Critical Hit Events Emitted by Runner"
- *     - "Heat Lifecycle Events"
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-analytics/spec.md
- *     - "Event Log Replay Determinism Audit" (10-turn variant)
- *
  * Goal: a 10-turn 1v1 Atlas-vs-Atlas mirror, deterministically seeded,
  * exercises the full event chain emitted across P2–P5 and asserts:
  *   - Full event chain emitted (AttackDeclared / AttackResolved /
@@ -203,7 +195,7 @@ describe('Scenario: Atlas-vs-Atlas mirror (P6b — task 6.6)', () => {
   });
 
   it('deterministic event log — two replays of the same seed are byte-identical (10-turn)', async () => {
-    // Per `combat-analytics/spec.md` "Event Log Replay Determinism
+    // "Event Log Replay Determinism
     // Audit" — 10-turn variant. The 100-turn byte-identical contract
     // lives in `replay-determinism.integration.test.ts` (active after
     // the seeded-roller determinism fix).

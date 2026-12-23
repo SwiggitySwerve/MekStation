@@ -336,8 +336,7 @@ export function selectPlannableWeapons(
 /**
  * Per task 5: apply the heat budget to a sorted weapon list.
  *
- * Heat projection per `specs/combat-resolution/spec.md` Requirement
- * "Bot Heat Declaration Matches Resolver Heat Accounting":
+ * Heat projection, which must match how the resolver counts heat:
  *
  *   projected = currentHeat + movementHeat + sum(firedWeaponHeat)
  *

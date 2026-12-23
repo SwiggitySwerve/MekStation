@@ -1,9 +1,7 @@
 /**
  * Tests for usePhaseQueueProjection
  *
- * Covers the 2 spec scenarios from
- * openspec/changes/add-tactical-turn-order-and-phase-rail/specs/
- *   game-session-management/spec.md "Tactical Phase Queue Projection":
+ * Covers:
  *   1. "Movement phase projection lists unresolved units"
  *   2. "Phase blocker names unresolved work"
  *

@@ -2,8 +2,6 @@
  * Personnel Unit Interfaces
  *
  * Defines interfaces for Battle Armor and Infantry units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';

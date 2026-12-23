@@ -11,8 +11,6 @@
  * Per the shell spec's "Combat facts have one primary home" rule, slots
  * should have exactly one `primary: true` owner. ShellSlot defaults to
  * `primary={true}`; pass `primary={false}` for secondary peek surfaces.
- *
- * @see openspec/changes/add-tactical-command-shell/tasks.md §2.2
  */
 
 import { useEffect, type ReactElement, type ReactNode } from 'react';

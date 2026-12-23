@@ -4,8 +4,6 @@
  * Physical attacks resolve as single irreversible actions (unlike a
  * multi-weapon volley). All variants set `requiresConfirmation: true`
  * because a charge or DFA can self-damage and a player must opt in.
- *
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
  */
 
 import type { ITacticalCommandContext } from '@/types/gameplay';

@@ -68,7 +68,7 @@ function occupantsByHex(
 
 /**
  * Resolves the controller of a single objective hex under the
- * sole-occupancy rule (design.md D3):
+ * sole-occupancy rule:
  *
  *   - One side alone on the hex → that side takes control.
  *   - Both sides on the hex → contested → `controlSide` is unchanged
@@ -325,7 +325,7 @@ function evaluateBreakthrough(
  * Evaluates the scenario objective outcome for a game state. Returns an
  * `IObjectiveOutcome` when the scenario is decided, or `null` while it
  * is still undecided. The game-over check consults this BEFORE the
- * destruction / turn-limit fallback (design.md D4) so an objective win
+ * destruction / turn-limit fallback so an objective win
  * takes precedence over a turn-limit draw.
  *
  * Without objective markers a side wins by destruction, or by the Cripple

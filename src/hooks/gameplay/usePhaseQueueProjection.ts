@@ -5,7 +5,7 @@
  * typed surface that the TacticalTurnRail (and any other consumer)
  * can render without reaching into raw session state.
  *
- * Design decisions (per add-tactical-turn-order-and-phase-rail design.md):
+ * Design decisions:
  * - The rail is a PROJECTION of session state, NOT an initiative engine.
  *   All ordering logic stays in the game engine; this hook only reads it.
  * - `initiativeOrder` is derived from `session.units` ordered by their

@@ -23,7 +23,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 /**
  * Default consecutive hold turns for a generated Capture scenario.
- * Per design.md Open Question: control at the end of a turn counts as
+ * Control at the end of a turn counts as
  * captured. Revisit if Capture matches end too quickly.
  */
 export const DEFAULT_CAPTURE_HOLD_TURNS = 1;

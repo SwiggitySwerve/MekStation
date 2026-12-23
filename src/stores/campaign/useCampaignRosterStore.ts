@@ -23,7 +23,6 @@ import { create } from 'zustand';
  * `UnitReadiness`, `ICampaignMissionRecord`, `CampaignRosterStore`)
  * are re-exported here so importers are unaffected.
  *
- * @see openspec/specs/campaign-unit-combat-state/spec.md
  * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
  * @see ./campaignRosterStore.types.ts
  * @see ./campaignRosterStore.helpers.ts

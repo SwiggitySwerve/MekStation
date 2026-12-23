@@ -2,8 +2,6 @@
  * Battle Armor Unit Handler
  *
  * Handler for parsing, validating, and serializing Battle Armor units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.4
  */
 
 import {

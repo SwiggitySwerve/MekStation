@@ -1,8 +1,7 @@
 /**
  * Always-On Event Log Persistence
  *
- * Per `add-always-on-event-log` Phase 2 (`quick-session/spec.md` →
- * "Per-Game Event Log Persistence"): every CLI swarm encounter persists
+ * Every CLI swarm encounter persists
  * its full chronological event log to disk in NDJSON format, one
  * `IGameEvent` per line, no wrapper object, no schema-version field.
  *
@@ -27,11 +26,6 @@
  * `result.events` (which the runner populates in monotonically-increasing
  * `IGameEvent.sequence` order). This module MUST NOT re-sort, filter,
  * or transform — it's a pure persistence layer over the runtime contract.
- *
- * @see openspec/changes/add-always-on-event-log/specs/quick-session/spec.md
- * @see openspec/changes/add-always-on-event-log/specs/simulation-system/spec.md
- * @see openspec/changes/add-replay-library/specs/replay-library/spec.md
- * @see openspec/changes/add-replay-library/specs/quick-session/spec.md
  */
 
 import * as fsPromises from 'fs/promises';

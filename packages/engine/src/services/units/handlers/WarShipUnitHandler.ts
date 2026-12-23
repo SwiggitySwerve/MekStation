@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing WarShip units.
  * WarShips are large military spacecraft with K-F jump drives.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.7
  */
 
 import { IBlkDocument } from '@/types/formats/BlkFormat';

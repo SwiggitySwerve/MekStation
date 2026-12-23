@@ -5,7 +5,7 @@
  * Until this seam `recoverActiveMatches` had exactly two paths: a
  * rewound stream (`tryFoldActivatedRewindBranch`) and everything else,
  * rebuilt from `mp_match_events` with no journal read at all. That
- * second path is the one design.md's S4 says must stop being "the
+ * second path is the one that must stop being "the
  * legacy event table alone".
  *
  * WHAT THIS SLICE READS FROM THE JOURNAL, AND WHAT IT DOES NOT. The

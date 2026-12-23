@@ -69,8 +69,8 @@ function isEligibleForMekCoverHitLocation(
  * Under MekStation v1 (`hullDownCover = 'replace'`,
  * `packages/engine/src/utils/gameplay/toHit/targetCoverDefense.ts:79-106`), a covered
  * hull-down BattleMech records `Hull-Down` (+2) in place of `Partial Cover`
- * (+1) while retaining partial cover for hit-location leg absorption
- * (`openspec/specs/hull-down-position/spec.md:43`). Stacked house rules carry
+ * (+1) while retaining partial cover for hit-location leg absorption.
+ * Stacked house rules carry
  * both modifiers; uncovered hull-down carries neither.
  */
 function hasRecordedTargetPartialCover(
@@ -103,7 +103,7 @@ function hasRecordedTargetPartialCover(
  *    `determineHitLocationFromRoll` (before tripod leg selection and cover).
  * 2. Remaining leg rolls against an eligible target with recorded partial
  *    cover are absorbed by cover and resolve as misses (`WeaponHandler.java:1682-1692`,
- *    `Mek.java:4781-4821`, `openspec/specs/to-hit-resolution/spec.md:197-213`).
+ *    `Mek.java:4781-4821`).
  */
 export function resolveBattleMechHitLocation(
   input: IResolveBattleMechHitLocationInput,

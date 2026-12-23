@@ -199,8 +199,7 @@ export interface IObjectiveControlPassResult {
  * events to append. Events are sequenced starting at `startSequence`.
  *
  * Designed to be a pure function of `state` (unit positions) so
- * replaying the event log reconstructs objective state exactly
- * (design.md D7).
+ * replaying the event log reconstructs objective state exactly.
  */
 export function runObjectiveControlPass(
   gameId: string,

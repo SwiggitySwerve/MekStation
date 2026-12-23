@@ -1,7 +1,7 @@
 /**
  * Per-change smoke test for `add-skirmish-setup-ui`.
  *
- * Covers the acceptance scenarios in tasks.md § 10:
+ * Covers the acceptance scenarios:
  *   10.1 Launching with a missing pilot blocks submission.
  *   10.2 Radius change recalculates hex count in preview.
  *   10.3 Same pilot assigned to two units moves rather than duplicates.

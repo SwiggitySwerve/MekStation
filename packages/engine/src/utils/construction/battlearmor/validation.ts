@@ -113,8 +113,7 @@ function validateSlots(unit: IBattleArmorUnit): string[] {
         };
 
   // Reserve Body slots consumed by armor-type fixtures (e.g., Stealth armor's
-  // camouflage generator, §Requirement 2 "Armor Points per Trooper" /
-  // tasks.md §5.3). These are not user-mounted equipment — they are a
+  // camouflage generator). These are not user-mounted equipment — they are a
   // fixed cost of the chosen armor type — so we deduct them from Body
   // capacity BEFORE the overflow check runs. A Stealth unit that mounts
   // 2 body weapons now correctly trips VAL-BA-CLASS because only 1 Body

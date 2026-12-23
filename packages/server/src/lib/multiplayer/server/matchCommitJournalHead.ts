@@ -11,7 +11,7 @@
  * commit-time check reads `MAX(sequence)` over `mp_match_events`; S5
  * named that step (`nextMatchSequenceAfter`) and named the translation
  * to a journal revision (`journalHeadRevisionForNextMatchSequence`),
- * but the VALUE still originated in the legacy log. design.md's S5 says
+ * but the VALUE still originated in the legacy log. The rule is that
  * the expected revision comes from the journal head, and this module is
  * where it starts doing so.
  *

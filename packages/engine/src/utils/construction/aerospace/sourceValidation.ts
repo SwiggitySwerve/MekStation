@@ -117,7 +117,7 @@ export function assessAerospaceSource(
   } else {
     // The read-only capital catalog view predates full BLK retention and has
     // only selected source tags. Keep its narrower diagnostics isolated here.
-    // Compare raw allocation at the local 0.01 t boundary (design.md:31-35)
+    // Compare raw allocation at the local 0.01 t boundary
     // rather than the native final half-ton ceiling so +0.25 t allowance works.
     const resolved = resolveAerospaceSourceWeight(s);
     if (resolved.kind === 'invalid') {

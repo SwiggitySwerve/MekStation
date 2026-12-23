@@ -1,7 +1,7 @@
 /**
  * Finances Panel — Storybook stories
  *
- * Covers tasks.md 3.6: populated, empty, and error variants of the
+ * Covers: populated, empty, and error variants of the
  * Finances & Loans surface (CP2b — `add-campaign-command-ui`, design D8).
  */
 

@@ -2,7 +2,7 @@
  * Task 6.2a-3 (design D13): the SOURCE RECORD follows the accepted contract
  * in the same committed transaction as the journal append.
  *
- * `spec.md:184-185` requires that "the source's own campaign record -- its
+ * The rule: "the source's own campaign record -- its
  * missions and its reduced remaining contract market -- and the compact
  * accepted-contract ledger SHALL both follow from that single committed
  * acceptance", and declares the halfway state ("the compact ledger records

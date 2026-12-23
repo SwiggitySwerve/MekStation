@@ -8,9 +8,7 @@
  * coordinates directly (per PR #639's directive that engine state, not
  * screen coordinates, owns the contract).
  *
- * Per the shell spec's "one primary home" rule
- * (openspec/changes/add-tactical-command-shell/specs/tactical-map-interface/spec.md
- * `Combat facts have one primary home`), each slot SHALL have at most one
+ * Combat facts have one primary home: each slot has at most one
  * owner with `primary: true`. The registry enforces this by allowing a
  * primary registration to replace any prior owner; non-primary
  * registrations are dropped if a primary already holds the slot

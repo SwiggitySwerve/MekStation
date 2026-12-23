@@ -2,12 +2,6 @@
  * Phase 3 of `add-combat-fidelity-suite` — scenario-level crit-chain
  * integration tests.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Critical Hit Events Emitted by Runner"
- *       (Scenarios: gyro destruction event chain, engine-3-hit triggers
- *       UnitDestroyed)
- *
  * Determinism strategy:
  *   These scenarios sequence multiple `resolveDamage` calls against
  *   the same target, threading the post-resolution `manifest` and

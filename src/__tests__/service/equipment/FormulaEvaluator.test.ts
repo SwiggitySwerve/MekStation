@@ -268,7 +268,7 @@ describe('FormulaEvaluator', () => {
         expect(evaluator.evaluate(directKg, { mass: 0.005001 })).toBe(0.006);
         expect(evaluator.evaluate(directKg, { mass: 0.004999 })).toBe(0.005);
 
-        // Exact 2,007 kg must not overshoot via fractional-ton round-trip (design.md:22).
+        // Exact 2,007 kg must not overshoot via fractional-ton round-trip.
         expect(evaluator.evaluate(nativeKg, { engineWeight: 20.07 })).toBe(
           2.007,
         );

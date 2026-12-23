@@ -3,14 +3,6 @@
  * for `runAttackPhase`'s critical-hit event chain plus direct
  * `resolveDamage` dispatch tests.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Critical Hit Trigger Return Value Captured"
- *       (Scenarios: roll 8 → 1 crit, roll 7 → 0 crits, roll 12 → 3 crits)
- *     - "Critical Hit Events Emitted by Runner"
- *       (Scenarios: gyro destruction event chain, engine-3-hit
- *       triggers UnitDestroyed)
- *
  * Determinism strategy:
  *   - Layer 1 (resolveDamage): a custom `D6Roller` closure returns a
  *     scripted sequence so the 2d6 trigger + slot-selection roll are

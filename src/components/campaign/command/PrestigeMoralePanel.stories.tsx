@@ -1,7 +1,7 @@
 /**
  * Prestige & Morale Panel — Storybook stories
  *
- * Covers tasks.md 8.4: populated, empty, and error variants of the
+ * Covers: populated, empty, and error variants of the
  * Prestige & Morale surface (CP3 — `add-campaign-refit-and-prestige`).
  */
 

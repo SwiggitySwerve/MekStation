@@ -139,7 +139,7 @@ export const TotalWeightRule: IValidationRuleDefinition = {
 /**
  * Total weight must be a valid non-negative finite mass measurable at
  * MekStation's local precision (1 kg for kilogram-standard families, 0.01 t
- * otherwise; design.md:31-35; construction-rules-core/spec.md:31). Half-ton
+ * otherwise). Half-ton
  * verifier ceilings are reference-only and never warn on legal allocations
  * such as 49.75 t.
  */

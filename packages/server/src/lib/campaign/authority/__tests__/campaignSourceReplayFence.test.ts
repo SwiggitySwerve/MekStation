@@ -2,9 +2,9 @@
  * Task 6.1 / P0b, the clause the private-envelope slices left open: the
  * SOURCE MATERIALIZATION of the `campaigns` row is fenced.
  *
- * `spec.md:111` requires that "Borrowed-handle campaign writes SHALL use CAS
+ * The rule: "Borrowed-handle campaign writes SHALL use CAS
  * and a `sourceReplayFence` that rejects later generic whole-envelope
- * overwrites", and `design.md:104` places that fence beside the existing
+ * overwrites". That fence sits beside the existing
  * `baseVersion` CAS in `CampaignPersistenceService.ts`. Before this slice the
  * borrowed-handle write landed by 6.2a-3 was an unconditional
  * `UPDATE campaigns SET payload = ?, version = ? WHERE id = ?`: it carried no

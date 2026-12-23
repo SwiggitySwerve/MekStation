@@ -8,7 +8,7 @@
  * design D9 ("GM view is a grant property, not a hosting property —
  * same mechanism, no special path") makes the host just another
  * all-scopes viewer of the stream it publishes, and the
- * `design-campaign-authority-and-sync` tasks.md preamble rejects
+ * authority design rejects
  * "duplicating the guest mirror machinery" as the way to close the
  * host-view-staleness residual.
  *

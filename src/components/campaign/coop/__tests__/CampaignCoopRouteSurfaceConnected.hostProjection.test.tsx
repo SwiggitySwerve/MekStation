@@ -5,8 +5,8 @@
  * The GM/host browser subscribes to the same campaign-sync frame stream
  * a guest does — with the all-scopes grant, so it sees strictly more —
  * yet it never folded those frames back into the campaign object the
- * rest of its own dashboard reads. `design-campaign-authority-and-sync`
- * tasks.md recorded the consequence verbatim on 2026-08-22: "the GM/host
+ * rest of its own dashboard reads. The
+ * consequence, as recorded on 2026-08-22: "the GM/host
  * browser does not see an approved co-op proposal in its OWN campaign
  * surfaces until a reload". These rows reproduce that, and design D9 —
  * "GM view is a grant property, not a hosting property ... same

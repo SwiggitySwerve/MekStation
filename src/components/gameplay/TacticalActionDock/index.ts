@@ -6,8 +6,6 @@
  * invariant — context menus mirror command registry). Downstream
  * consumers reach for the dock from `GameplayLayout` and the context
  * menus from the map interaction layer.
- *
- * @see openspec/changes/add-tactical-action-menu-system/
  */
 
 export {

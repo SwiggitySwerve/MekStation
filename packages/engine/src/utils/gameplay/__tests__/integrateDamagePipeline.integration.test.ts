@@ -1,6 +1,5 @@
 /**
- * Integration smoke tests covering the damage → critical-hit pipeline
- * as wired by OpenSpec change `integrate-damage-pipeline`.
+ * Integration smoke tests covering the damage → critical-hit pipeline.
  *
  * Tasks exercised:
  *   - 14.3 event ordering via the resolver contract: `DamageApplied` →

@@ -9,7 +9,7 @@
  * negative assertion is absence-safe.
  *
  * PROVEN HERE (letters quoted from
- * openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md):
+ * e2e/gm-two-player-acceptance-scenarios.md):
  *
  * E2E-20: "WHEN Player 1 submits a sealed choice THEN Player 1 and the
  *   GM MAY see it while Player 2 artifacts SHALL contain neither the

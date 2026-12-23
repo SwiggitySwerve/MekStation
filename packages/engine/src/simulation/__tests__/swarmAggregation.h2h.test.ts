@@ -1,7 +1,7 @@
 /**
  * Task 6.9 — AI variant head-to-head: 200-run non-degenerate win-rate.
  *
- * Spec contract: combat-analytics/spec.md
+ * Covers:
  *   Requirement: "AI Variant Head-to-Head Matrix"
  *   Scenario: "Mixed-variant per-side runs are excluded or grouped explicitly"
  *

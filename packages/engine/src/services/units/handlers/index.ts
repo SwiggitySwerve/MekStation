@@ -2,8 +2,6 @@
  * Unit Type Handlers
  *
  * Exports all unit type handlers and the abstract base class.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.3
  */
 
 // Base handler

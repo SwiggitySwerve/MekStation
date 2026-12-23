@@ -1,7 +1,7 @@
 /**
  * Loan Repayment via the Daily-Cost Pipeline — integration test
  *
- * Covers tasks.md 3.4 / 5.2 and the spec scenario "Loan repayment flows
+ * Covers the scenarios "Loan repayment flows
  * through the daily-cost pipeline": an active loan's `dailyRepayment` is
  * summed into the daily cost debited by `processDailyCosts`, the loan's
  * `remainingBalance` decreases accordingly, and the loan settles to

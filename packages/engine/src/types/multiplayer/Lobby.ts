@@ -28,7 +28,7 @@ import { PlayerRefSchema, type IPlayerRef } from './Player';
 
 /**
  * The complete enumeration of supported team layouts. Wave 3b ships every
- * variant in `tasks.md`; future expansion (e.g., `5v5`) would add a
+ * planned variant; future expansion (e.g., `5v5`) would add a
  * literal here AND a matching entry in `LAYOUT_SPECS` below.
  */
 export type TeamLayout =

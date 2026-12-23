@@ -2,8 +2,8 @@
  * Controlled loopback performance pack (umbrella 23.1, 23.2, 23.4).
  *
  * PROVEN HERE (letters quoted from
- * openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md,
- * requirement "Strict Performance UX Evidence and Hygiene Catalog"):
+ * e2e/gm-two-player-acceptance-scenarios.md,
+ * section "Strict Performance UX Evidence and Hygiene Catalog"):
  *
  * E2E-71: "WHEN the controlled measured command set completes THEN
  *   nearest-rank p95 accepted-command-to-eligible-render latency SHALL

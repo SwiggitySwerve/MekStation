@@ -1,11 +1,6 @@
 /**
  * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.13.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/firing-arc-calculation/spec.md
- *     - "Partial Cover (Total Warfare p. 53)" — +1 to-hit modifier;
- *       leg-location hits convert to misses.
- *
  * Strategy:
  *   The to-hit modifier portion of partial cover IS implemented at the
  *   utility layer — `calculatePartialCoverModifier(true)` returns

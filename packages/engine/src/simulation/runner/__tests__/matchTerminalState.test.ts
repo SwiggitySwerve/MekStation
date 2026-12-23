@@ -335,7 +335,7 @@ describe('Pilot match summary — conservation invariants', () => {
       counts.kia +
       counts.ejected;
 
-    // Conservation invariant per `after-combat-report/spec.md`.
+    // Conservation invariant.
     expect(total).toBe(summaries.length);
 
     // No bucket overlap — each pilot contributes to exactly one bucket.

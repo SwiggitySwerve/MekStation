@@ -211,7 +211,7 @@ function computeDamageBarData(
  * re-rendering when only unrelated campaign-store fields change (day
  * advance, pending outcomes queue, finance transactions, etc.).
  *
- * Per design.md decision "Selector memoization for damage bar".
+ * Memoized selector for the damage bar.
  */
 function useDamageBarData(unitId: string): IDamageBarData {
   const storeApi = useCampaignStore();

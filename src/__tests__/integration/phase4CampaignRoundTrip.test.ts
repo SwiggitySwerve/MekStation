@@ -366,7 +366,7 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulf
       // first-class ICampaign field and is read directly. The remaining
       // cast covers fields (salvageReports, repairQueue, dailyBattleAudit,
       // pendingFulfilledContractIds, processedFulfilledContractIds) that
-      // are still pending promotion via separate openspec changes.
+      // are still not on ICampaign itself.
       const extended = updatedCampaign as typeof updatedCampaign & {
         readonly salvageReports?: Record<string, unknown>;
         readonly repairQueue?: readonly { matchId: string; ticketId: string }[];

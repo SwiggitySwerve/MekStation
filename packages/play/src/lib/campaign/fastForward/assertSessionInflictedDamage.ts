@@ -15,8 +15,7 @@
  * one-line wire-in in `fastForwardCombatRunner.ts`) applies it to EVERY
  * completed battle unconditionally.
  *
- * Design D6 (`openspec/changes/add-campaign-fast-forward-api/design.md`)
- * — three failure modes, checked in this order:
+ * Three failure modes, checked in this order:
  *
  *  (a) **Zero-armor start**: any deployed unit whose starting armor +
  *      structure totals are zero. `IGameUnit.armorByLocation` /
@@ -52,10 +51,8 @@
  *      class (#1019 family).
  *  (c) **Unjustified terminal outcome**: a completed session recorded a
  *      terminal outcome with no combat, withdrawal, or concession event
- *      justifying it — the same mechanical predicate
- *      `campaign-combat-loop`'s "Terminal outcomes require justifying
- *      events" scenario states (`openspec/specs/campaign-combat-loop/
- *      spec.md:161-164`). Concession is self-justifying (the `GameEnded`
+ *      justifying it — a battle may only end
+ *      through an event that justifies it. Concession is self-justifying (the `GameEnded`
  *      event's own `reason: 'concede'` IS the concession fact — there is
  *      no separate "concede declared" event type in this codebase).
  *

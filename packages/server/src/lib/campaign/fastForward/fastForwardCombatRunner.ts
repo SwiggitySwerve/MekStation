@@ -5,8 +5,7 @@
  * resolve the battle through the real `GameEngine`, and publish the
  * derived outcome through the production combat-outcome bus.
  *
- * Design D2 (`openspec/changes/add-campaign-fast-forward-api/design.md`,
- * "council-sketch drift resolved"): `campaign.bridgedEncounters`' only
+ * `campaign.bridgedEncounters`' only
  * production consumer is `launchCampaignEncounter`, a direct-call path
  * that never reaches `GameEngine`. The encounter auto-resolve hook runs
  * the complete campaign launch and publication sequence

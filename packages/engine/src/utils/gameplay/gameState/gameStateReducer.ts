@@ -196,8 +196,7 @@ export function checkVictoryConditions(
   state: IGameState,
   config: IGameConfig,
 ): GameSide | 'draw' | null {
-  // Per `add-scenario-objective-engine` (design.md D4 / task 5): the
-  // objective evaluator is consulted FIRST. When it decides a scenario
+  // The objective evaluator is consulted FIRST. When it decides a scenario
   // (Capture / Defend / Breakthrough — and a markerless map routed
   // through `destroy`) its outcome takes precedence over the
   // turn-limit draw below. `null` means undecided → fall through to

@@ -1,9 +1,7 @@
 /**
  * Tests for useActivationFocusRequest
  *
- * Covers the 2 spec scenarios from
- * openspec/changes/add-tactical-turn-order-and-phase-rail/specs/
- *   game-session-management/spec.md "Activation Focus Requests":
+ * Covers:
  *   1. "Active unit emits focus request"
  *   2. "Replay focus follows cursor"
  *

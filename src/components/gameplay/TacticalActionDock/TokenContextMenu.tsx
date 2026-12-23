@@ -13,8 +13,6 @@
  * The menu pulls from `useCommandRegistry` with the same context the
  * dock uses, then filters by friendly / enemy ownership. Both surfaces
  * dispatch through `onAction` — no shadow dispatch path.
- *
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.2
  */
 
 import React, { useCallback, useMemo } from 'react';

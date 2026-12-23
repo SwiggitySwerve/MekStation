@@ -1,12 +1,6 @@
 /**
  * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.7.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/firing-arc-calculation/spec.md
- *     - Target Movement Modifier (TMM) per attacker speed bracket
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events" — modifiers carry source labels
- *
  * Goal: Atlas (assault, 80t, walk 3, run 5) vs Locust (light, 20t,
  * walk 8, run 12) over 10 turns asserts:
  *   - Speed-mod GATOR penalties show up in `AttackDeclared.modifiers`

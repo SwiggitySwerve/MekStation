@@ -1,9 +1,6 @@
 /**
  * Phase 1 of `add-always-on-event-log` — integration test for task 1.4.
  *
- * Spec contract: openspec/changes/add-always-on-event-log/specs/
- *   quick-session/spec.md → "CLI Swarm Runner Catalog Hydration"
- *
  * The CLI swarm runner MUST pass a `UnitHydrationMap` to
  * `SimulationRunner` so the synthetic single-medium-laser fallback at
  * `createMinimalUnitState` no longer applies. The runtime contract is

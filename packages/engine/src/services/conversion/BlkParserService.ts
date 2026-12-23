@@ -9,8 +9,6 @@
  * - Tags use XML-like syntax: <TagName>\nvalue\n</TagName>
  * - Multi-line values are supported (equipment lists, fluff text)
  * - Tags are case-sensitive
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.2
  */
 
 import {

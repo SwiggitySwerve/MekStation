@@ -10,13 +10,11 @@
  * - `megamek/src/megamek/common/units/QuadVee.java:435-440`
  * - `megamek/src/megamek/common/units/LandAirMek.java:1136-1141`
  *
- * Deliberate MekStation v1 defaults preserved (`CAMPAIGN-HOUSE-RULES.md:22`,
- * `openspec/specs/hull-down-position/spec.md:32-48`,
- * `openspec/specs/to-hit-resolution/spec.md:179-186`):
+ * Deliberate MekStation v1 defaults preserved (`CAMPAIGN-HOUSE-RULES.md:22`):
  * - Standing eligible BattleMechs with `hullDown && partialCover` take `+2`
  *   in place of `+1` while retaining raw `partialCover: true`.
  * - Standing eligible BattleMechs in a `TerrainType.Building` hex keep
- *   target-hex partial cover per current OpenSpec; non-Mechs and prone/height-0
+ *   target-hex partial cover; non-Mechs and prone/height-0
  *   Mechs do not.
  */
 import type {

@@ -3,8 +3,6 @@
  *
  * PR-A (this commit): types + slot registry hook only. The shell
  * component itself (which wraps GameplayLayout) ships in PR-B.
- *
- * @see openspec/changes/add-tactical-command-shell/
  */
 
 export {

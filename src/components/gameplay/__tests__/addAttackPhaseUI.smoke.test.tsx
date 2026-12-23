@@ -1,8 +1,7 @@
 /**
  * Per-change smoke tests for `add-attack-phase-ui`.
  *
- * Satisfies the Phase G (Tests) checkboxes in
- * `openspec/changes/add-attack-phase-ui/tasks.md`:
+ * Covers:
  *
  *  - 11.1 Unit test: selecting a weapon adds it to `attackPlan`
  *  - 11.2 Unit test: out-of-range weapons cannot be fired
