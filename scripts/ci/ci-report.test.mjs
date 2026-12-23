@@ -53,7 +53,7 @@ function apiFixture() {
   };
 }
 
-test('budget report renders hourly reconciliation from the actual otherEvents census', async () => {
+test('budget report renders a scheduled workflow from the actual otherEvents census', async () => {
   const args = {
     api: apiFixture(),
     repository: 'owner/repo',
@@ -72,7 +72,7 @@ test('budget report renders hourly reconciliation from the actual otherEvents ce
     for (const event of ['schedule', 'workflow_dispatch']) {
       assert.ok(
         markdown.includes(
-          `| ${profile.id} | CI Budget Reconciliation | ci-budget-reconcile.yml | ${event} | all |`,
+          `| ${profile.id} | CI Garden | ci-garden.yml | ${event} | all |`,
         ),
       );
     }
