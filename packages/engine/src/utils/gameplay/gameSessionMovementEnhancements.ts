@@ -13,32 +13,40 @@ import {
   hasWorkingSupercharger,
 } from './movement/movementBoosterState';
 
-export function activateMovementEnhancement(
+/** Whether the unit may arm this booster now. */
+export function mayOrderMovementEnhancement(
   session: IGameSession,
-  unitId: string,
+  unitId: string | null | undefined,
   enhancement: MovementEnhancementActivationKind,
-): IGameSession {
-  const { phase, status, turn } = session.currentState;
-  if (status !== GameStatus.Active || phase !== GamePhase.Movement) {
-    return session;
-  }
-
-  const unit = session.currentState.units[unitId];
+): boolean {
+  const { phase, status, units } = session.currentState;
+  const unit = unitId ? units[unitId] : undefined;
   if (
+    status !== GameStatus.Active ||
+    phase !== GamePhase.Movement ||
     !unit ||
     unit.destroyed ||
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.lockState === LockState.Locked
   ) {
-    return session;
+    return false;
   }
 
-  if (enhancement === 'MASC') {
-    if (!hasWorkingMASC(unit) || unit.activeMASC) return session;
-  } else if (!hasWorkingSupercharger(unit) || unit.activeSupercharger) {
+  return enhancement === 'MASC'
+    ? hasWorkingMASC(unit) && !unit.activeMASC
+    : hasWorkingSupercharger(unit) && !unit.activeSupercharger;
+}
+
+export function activateMovementEnhancement(
+  session: IGameSession,
+  unitId: string,
+  enhancement: MovementEnhancementActivationKind,
+): IGameSession {
+  if (!mayOrderMovementEnhancement(session, unitId, enhancement)) {
     return session;
   }
+  const { turn } = session.currentState;
 
   return appendEvent(
     session,

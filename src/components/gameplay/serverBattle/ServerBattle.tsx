@@ -263,6 +263,18 @@ function ProjectedBattle({
           send({ kind: 'AdvancePhase', firstMover: payload.firstMover });
         if (id === 'clear-turret-jam' && actor)
           send({ kind: 'ClearTurretJam', unitId: actor });
+        if (id === 'activate-masc' && actor)
+          send({
+            kind: 'ActivateMovementEnhancement',
+            unitId: actor,
+            enhancement: 'MASC',
+          });
+        if (id === 'activate-supercharger' && actor)
+          send({
+            kind: 'ActivateMovementEnhancement',
+            unitId: actor,
+            enhancement: 'Supercharger',
+          });
         if (id === 'switch-stealth-armor' && actor)
           send({
             kind: 'SwitchStealthArmor',

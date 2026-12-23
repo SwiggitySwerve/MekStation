@@ -3,6 +3,7 @@ import {
   type MovementEnhancementActivationKind,
   MovementType,
 } from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMASCOrSuperchargerFailureTargetNumber } from '@/utils/gameplay/pilotingSkillRolls';
 
 import {
@@ -64,7 +65,7 @@ export interface IMovementEnhancementCheck {
   readonly enhancement: MovementEnhancementActivationKind;
   readonly targetNumber: number;
   readonly level: number;
-  /** Added to the 2d6 total: -1 for the Supercharger of an Industrial Mek. */
+  /** Added to the 2d6 total: -1 for some units' Supercharger. */
   readonly rollModifier: number;
 }
 
@@ -83,7 +84,8 @@ export interface IMovementEnhancementCheck {
  * - a booster already used this turn is never checked again, so a replotted
  *   path after a failed check may spend boosted MP with no second roll
  *   (L2329-L2335).
- * Only BattleMech-like units are planned; Tanks and VTOLs belong to C-4.
+ * Also combat and support vehicles (L2456-L2470), a support vehicle's
+ * Supercharger rolling at -1 (`Entity.java` L16535-L16542).
  */
 export function planMovementEnhancementChecks(options: {
   readonly movementType: MovementType;
@@ -96,7 +98,13 @@ export function planMovementEnhancementChecks(options: {
   readonly optionalRules?: readonly string[];
 }): readonly IMovementEnhancementCheck[] {
   const { masc, mpUsed, supercharger } = options;
-  if (!isBattleMechLikeUnitType(options.unitType)) return [];
+  const supportVehicle = options.unitType === UnitType.SUPPORT_VEHICLE;
+  if (
+    !isBattleMechLikeUnitType(options.unitType) &&
+    options.unitType !== UnitType.VEHICLE &&
+    !supportVehicle
+  )
+    return [];
   const figures = figuresFor(options.movementType, options.mp);
   if (!figures || mpUsed <= figures.noBoost) return [];
 
@@ -111,7 +119,8 @@ export function planMovementEnhancementChecks(options: {
     ),
     level: sanitizedLevel(state.level),
     rollModifier:
-      enhancement === 'Supercharger' && options.industrialMech === true
+      enhancement === 'Supercharger' &&
+      (options.industrialMech === true || supportVehicle)
         ? -1
         : 0,
   });

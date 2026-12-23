@@ -18,6 +18,8 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+
 import type { D6Roller } from './diceTypes';
 
 import {
@@ -27,13 +29,19 @@ import {
   selectCriticalSlot,
 } from './criticalHitResolution';
 import { defaultD6Roller } from './diceTypes';
-import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
+import {
+  createCriticalHitResolvedEvent,
+  createMotiveDamagedEvent,
+  createPSRResolvedEvent,
+  createPSRTriggeredEvent,
+} from './gameEvents';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import {
   buildDefaultComponentDamageState,
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { computeEffectiveMP, motiveMPPenalty } from './motiveDamage';
 import {
   hasWorkingMASC,
   hasWorkingSupercharger,
@@ -200,6 +208,79 @@ function appendCheckEvents<Log extends ICombatLog>(
 }
 
 /**
+ * A vehicle's failed Supercharger is destroyed, and each hit on the table
+ * takes one step of motive damage, past heavy damage the engine
+ * (Entity.java:16588-16637, TWGameManager.java:6636-6678).
+ */
+function appendVehicleFailureDamage<Log extends ICombatLog>(
+  session: Log,
+  unitId: string,
+  hits: number,
+): Log {
+  const { phase, turn } = session.currentState;
+  const critical = (
+    log: Log,
+    componentType: string,
+    componentName: string,
+    effect: string,
+  ): Log =>
+    appendEvent(
+      log,
+      createCriticalHitResolvedEvent({
+        gameId: log.id,
+        sequence: log.events.length,
+        turn,
+        phase,
+        unitId,
+        location: VehicleLocation.BODY,
+        slotIndex: 0,
+        componentType,
+        componentName,
+        effect,
+        destroyed: true,
+      }),
+    );
+
+  let current = critical(
+    session,
+    'equipment',
+    'Supercharger',
+    'equipment_destroyed',
+  );
+  for (let hit = 0; hit < hits; hit++) {
+    const { combatState } = current.currentState.units[unitId];
+    if (combatState?.kind !== 'vehicle') return current;
+    const { motive } = combatState.state;
+    const done = motive.steeringDamage ?? [];
+    if (done.includes('heavy')) {
+      current = critical(current, 'engine', 'Engine', 'engine_hit');
+      continue;
+    }
+    const severity = done.includes('moderate')
+      ? 'heavy'
+      : done.includes('minor')
+        ? 'moderate'
+        : 'minor';
+    current = appendEvent(
+      current,
+      createMotiveDamagedEvent({
+        gameId: current.id,
+        sequence: current.events.length,
+        turn,
+        phase,
+        unitId,
+        severity,
+        mpPenalty: motiveMPPenalty(
+          severity,
+          computeEffectiveMP(motive).cruiseMP,
+        ),
+      }),
+    );
+  }
+  return current;
+}
+
+/**
  * The damage of a failure. MASC: one random slot in every leg the unit has
  * left, MASC itself unharmed (TWRulesEquipment.java:299-312). Supercharger:
  * its own slot, then as many engine slots as the hits roll gave
@@ -212,6 +293,9 @@ function appendFailureDamage<Log extends ICombatLog>(
   d6Roller: D6Roller,
 ): Log {
   let current = session;
+  if (session.currentState.units[unitId].combatState?.kind === 'vehicle') {
+    return appendVehicleFailureDamage(session, unitId, failure.engineHits);
+  }
   if (failure.destroyEnhancement) {
     current = hitSlot(current, unitId, d6Roller, superchargerSlot);
   }

@@ -52,7 +52,11 @@ import {
   recordedArmorTypes,
 } from './CompendiumAdapter.armor';
 import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
-import { mekEquipment, unitEquipment } from './CompendiumAdapter.equipment';
+import {
+  mekEquipment,
+  unitEquipment,
+  vehicleOrFighterEquipment,
+} from './CompendiumAdapter.equipment';
 import { recordField, stringField } from './CompendiumAdapter.fields';
 import { mountMekWeapons } from './CompendiumAdapter.mekMounts';
 import {
@@ -70,6 +74,7 @@ import {
 import {
   ammoConstructionFromState,
   ammoFromWeapons,
+  battleWeapons,
   type AdaptableEquipmentItem,
   extractWeapons,
 } from './CompendiumAdapter.weapons';
@@ -141,6 +146,7 @@ export function adaptUnitFromData(
       ...aerospace,
       ...nativeHardware,
       ...unitEquipment(fullUnit),
+      ...vehicleOrFighterEquipment(fullUnit),
     };
   const side = options.side ?? GameSide.Player;
   const position = options.position ?? { q: 0, r: 0 };
@@ -230,6 +236,7 @@ export function adaptUnitFromData(
     ...(cockpitType ? { cockpitType } : {}),
     ...unitEquipment(fullUnit),
     ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
+    ...(vehicle ? vehicleOrFighterEquipment(fullUnit) : {}),
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),
@@ -258,7 +265,7 @@ export function adaptUnitFromData(
     hasEjected: false,
     lockState: LockState.Pending,
     tonnage,
-    weapons,
+    weapons: battleWeapons(weapons),
     walkMP: movement.walkMP,
     runMP: movement.runMP,
     jumpMP: movement.jumpMP,

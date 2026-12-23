@@ -8,6 +8,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { GamePhase, GameStatus, type IGameSession } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
+  ActivateMovementEnhancementIntentSchema,
   AdvancePhaseIntentSchema,
   AttackIntentSchema,
   ClearTurretJamIntentSchema,
@@ -21,6 +22,7 @@ import {
   getActivePhaseUnitId,
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
+import { mayOrderMovementEnhancement } from '@/utils/gameplay/gameSessionMovementEnhancements';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
@@ -40,6 +42,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   PassIntentSchema.strict(),
   ClearTurretJamIntentSchema.strict(),
   SwitchStealthArmorIntentSchema.strict(),
+  ActivateMovementEnhancementIntentSchema.strict(),
 ]);
 
 export type CampaignAction = z.infer<typeof campaignActionSchema>;
@@ -104,6 +107,13 @@ export function parseCampaignAction(
       orderedStealthArmorOn(units[unitId]) === action.on)
   )
     throw new CampaignActionRefused('Stealth armor cannot be switched now');
+  if (
+    action.kind === 'ActivateMovementEnhancement' &&
+    !mayOrderMovementEnhancement(session, unitId, action.enhancement)
+  )
+    throw new CampaignActionRefused(
+      `${action.enhancement} cannot be activated now`,
+    );
   if (
     'targetId' in action &&
     (!Object.hasOwn(units, action.targetId) ||

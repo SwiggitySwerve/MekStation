@@ -352,11 +352,6 @@ it('warns of the check before the move is locked', () => {
   ]);
 });
 
-it('leaves the boosters of a vehicle alone', () => {
-  const unit = catalogTurnUnit('vehicles/Buffalo BFFL Drone Bomb.json');
-  expect(unit.hasSupercharger).toBeUndefined();
-});
-
 it('ends a bot turn even when every booster check fails', () => {
   const session = battle(EXTERMINATOR, Array(400).fill(1));
   session.activateMovementEnhancement('p', 'MASC');

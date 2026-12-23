@@ -56,6 +56,19 @@ function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
   return typeof type === 'string' && /^industrial/i.test(type);
 }
 
+/** What a combat vehicle or a fighter mounts of the gear a 'Mech also can. */
+export function vehicleOrFighterEquipment(
+  fullUnit: IFullUnit,
+): ConstructionFacts {
+  return stated({
+    hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
+    // A VTOL cannot use a supercharger (VTOL.java:700-707).
+    hasSupercharger:
+      (fullUnit as Record<string, unknown>).motionType !== 'VTOL' &&
+      hydrateHasSuperchargerFromFullUnit(fullUnit),
+  });
+}
+
 /** Equipment only a 'Mech mounts. */
 export function mekEquipment(
   fullUnit: IFullUnit,

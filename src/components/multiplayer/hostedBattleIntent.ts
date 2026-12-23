@@ -2,6 +2,7 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameIntent } from '@/types/gameplay';
 
 import {
+  activateMovementEnhancementIntent,
   clearTurretJamIntent,
   concedeIntent,
   declareAttackIntent,
@@ -31,6 +32,10 @@ export function hostedBattleIntent(
     case 'SwitchStealthArmor': {
       const { unitId, on } = order;
       return switchStealthArmorIntent(peer, { unitId, on });
+    }
+    case 'ActivateMovementEnhancement': {
+      const { unitId, enhancement } = order;
+      return activateMovementEnhancementIntent(peer, { unitId, enhancement });
     }
     case 'Move': {
       const { kind: _, ...payload } = order;

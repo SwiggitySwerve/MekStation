@@ -17,6 +17,7 @@ import { open, opponentId, playerId } from './campaignBattleFixture';
 
 const ARCHER = 'battlemechs/4-clan-invasion/advanced/Archer ARC-7L';
 const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
+const HANSE = 'vehicles/Hanse MBT';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 function battleOf(player: string, opponent: string, seed = 1): ICampaignBattle {
@@ -88,6 +89,10 @@ export const enemyStealthBattle = (): ICampaignBattle =>
 
 export const tankBattle = (): ICampaignBattle =>
   holdUntil(battleOf(DEMOLISHER, ATLAS), GamePhase.WeaponAttack, playerId);
+
+/** A tank with a supercharger, about to move. */
+export const boosterBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(HANSE, ATLAS), GamePhase.Movement, playerId);
 
 const jammed = ({ session }: ICampaignBattle): boolean =>
   mayOrderTurretJamCleared(session, playerId);

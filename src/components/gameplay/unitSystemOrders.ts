@@ -1,5 +1,9 @@
-import type { IGameSession } from '@/types/gameplay';
+import type {
+  IGameSession,
+  MovementEnhancementActivationKind,
+} from '@/types/gameplay';
 
+import { mayOrderMovementEnhancement } from '@/utils/gameplay/gameSessionMovementEnhancements';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
@@ -26,4 +30,14 @@ export function stealthArmorOrderFor(
   return orderedStealthArmorOn(session.currentState.units[unitId])
     ? 'off'
     : 'on';
+}
+
+/** The boosters the unit may be told to arm now. */
+export function boosterOrdersFor(
+  session: IGameSession,
+  unitId: string | null,
+): readonly MovementEnhancementActivationKind[] {
+  return (['MASC', 'Supercharger'] as const).filter((enhancement) =>
+    mayOrderMovementEnhancement(session, unitId, enhancement),
+  );
 }

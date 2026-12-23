@@ -37,12 +37,12 @@ export function workingHeatSinkCapacity(
 
 /**
  * Heat stealth armor makes this turn while switched on. Only 'Mechs and
- * fighters heat up for it (HeatResolver.java:365-367,1033-1035, MegaMek
- * 48fcb2f64a1b).
+ * aerospace fighters heat up for it, not conventional fighters
+ * (HeatResolver.java:278-284,365-367,1033-1035, MegaMek 48fcb2f64a1b).
  */
 export function stealthArmorHeat(unit: IUnitGameState): number {
   const heatsUp = unit.combatState
-    ? unit.combatState.kind === 'aero'
+    ? unit.combatState.kind === 'aero' && tracksHeat(unit)
     : isBattleMechLikeUnitType(unit.unitType);
   return heatsUp && isStealthArmorSwitchedOn(unit) ? STEALTH_ARMOR_HEAT : 0;
 }

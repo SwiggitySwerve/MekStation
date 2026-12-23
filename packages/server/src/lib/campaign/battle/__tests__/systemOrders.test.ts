@@ -1,6 +1,6 @@
 /**
- * Clear Turret Jam and Stealth Armor in a solo campaign battle: decided by the
- * server, recorded as commands and recovered from them.
+ * Clear Turret Jam, Stealth Armor, MASC and Supercharger in a solo campaign
+ * battle: decided by the server, recorded as commands and recovered from them.
  */
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
@@ -15,6 +15,7 @@ import {
 import recorded from './battlesBeforeSystemOrders.json';
 import { open, opponentId, playerId } from './campaignBattleFixture';
 import {
+  boosterBattle,
   enemyStealthBattle,
   holdUntil,
   jammedTankBattle,
@@ -25,6 +26,8 @@ import {
 const clear = { kind: 'ClearTurretJam', unitId: playerId } as const;
 const stealth = (on: boolean, unitId = playerId) =>
   ({ kind: 'SwitchStealthArmor', unitId, on }) as const;
+const boost = (enhancement: 'MASC' | 'Supercharger', unitId = playerId) =>
+  ({ kind: 'ActivateMovementEnhancement', unitId, enhancement }) as const;
 const order = (battle: ICampaignBattle, action: unknown) =>
   resolveCampaignAction(battle, action, GameSide.Player);
 const unit = ({ session }: ICampaignBattle) =>
@@ -76,6 +79,31 @@ it('switches stealth armor from the next turn, and recovers it', () => {
   const next = holdUntil(after, GamePhase.Movement, playerId);
   expect(unit(next).stealthArmorOn).toBe(false);
   expectRecovered(after);
+});
+
+it('arms a supercharger, moves further with it, and recovers it', () => {
+  const battle = boosterBattle();
+  const after = order(battle, boost('Supercharger'));
+  expect(after.commands.at(-1)?.action).toEqual(boost('Supercharger'));
+  expect(campaignActivation(after.session)).toBe(playerId);
+  expect(unit(after).activeSupercharger).toBe(true);
+  expect(() => order(after, boost('Supercharger'))).toThrow(
+    'Supercharger cannot be activated now',
+  );
+  expectRecovered(after);
+});
+
+it('refuses a booster the unit does not carry, or one that is not its own', () => {
+  const battle = boosterBattle();
+  expect(() => order(battle, boost('MASC'))).toThrow(
+    'MASC cannot be activated now',
+  );
+  expect(() => order(stealthBattle(), boost('Supercharger'))).toThrow(
+    'Supercharger cannot be activated now',
+  );
+  expect(() => order(battle, boost('Supercharger', opponentId))).toThrow(
+    'Expected the active campaign unit',
+  );
 });
 
 it('refuses an order the unit may not be given, and records nothing', () => {

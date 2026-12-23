@@ -50,14 +50,18 @@ export function motiveDamageFromRoll(
     dice: [dice[0], dice[1]],
     roll,
     severity,
-    mpPenalty:
-      severity === 'moderate'
-        ? 1
-        : severity === 'heavy'
-          ? Math.floor(cruiseMP / 2)
-          : 0,
+    mpPenalty: motiveMPPenalty(severity, cruiseMP),
     immobilized: severity === 'immobilized',
   };
+}
+
+/** The cruise MP a degree of motive damage costs (Tank.java:1990-2020). */
+export function motiveMPPenalty(
+  severity: MotiveDamageSeverity,
+  cruiseMP: number,
+): number {
+  if (severity === 'moderate') return 1;
+  return severity === 'heavy' ? Math.floor(cruiseMP / 2) : 0;
 }
 
 function motiveSeverity(roll: number): MotiveDamageSeverity {

@@ -18,6 +18,7 @@
 import type {
   ITacticalCommand,
   ITacticalCommandContext,
+  MovementEnhancementActivationKind,
 } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
@@ -53,12 +54,25 @@ export function buildMovementCommands(
   return [
     ...(composerOwnsComposition ? [] : MovementTraversalCommands),
     ...(composerOwnsComposition ? [] : MovementPostureCommands),
-    ...(showMASC ? [MovementActivateMASCCommand] : []),
-    ...(showSupercharger ? [MovementActivateSuperchargerCommand] : []),
+    ...buildBoosterCommands([
+      ...(showMASC ? (['MASC'] as const) : []),
+      ...(showSupercharger ? (['Supercharger'] as const) : []),
+    ]),
     ...buildRuntimeMovementStateCommands(ctx),
     MovementStabilizeCommand,
     MovementCancelCommand,
   ];
+}
+
+/** The buttons that arm these boosters. */
+export function buildBoosterCommands(
+  boosters: readonly MovementEnhancementActivationKind[],
+): readonly ITacticalCommand[] {
+  return boosters.map((booster) =>
+    booster === 'MASC'
+      ? MovementActivateMASCCommand
+      : MovementActivateSuperchargerCommand,
+  );
 }
 
 // Audit 2026-06-09 A-3 restoration: MASC/Supercharger activation routes

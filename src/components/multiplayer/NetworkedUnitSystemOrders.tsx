@@ -1,10 +1,13 @@
 import React from 'react';
 
 import {
+  boosterOrdersFor,
   CLEAR_TURRET_JAM_ORDER,
   stealthArmorOrder,
 } from '@/components/gameplay/unitSystemOrders';
+import { Button } from '@/components/ui/Button';
 import {
+  activateMovementEnhancementIntent,
   clearTurretJamIntent,
   switchStealthArmorIntent,
 } from '@/lib/multiplayer/gameIntentMap';
@@ -18,7 +21,7 @@ import type { IActionControlContext } from './NetworkedGameSurface.actionContext
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 
-/** Clear Turret Jam and Stealth Armor, each only while the unit may do it. */
+/** A unit's system orders, each only while the unit may do it. */
 export function UnitSystemOrders({
   context,
   id,
@@ -37,6 +40,25 @@ export function UnitSystemOrders({
   const armor = stealthArmorOrder(armorOn ? 'off' : 'on');
   return (
     <>
+      {boosterOrdersFor(session, id).map((enhancement) => (
+        <Button
+          key={enhancement}
+          type="button"
+          size="sm"
+          aria-describedby={describedBy}
+          disabled={!enabled}
+          onClick={() =>
+            onSendIntent(
+              activateMovementEnhancementIntent(authorPeerId, {
+                unitId: id,
+                enhancement,
+              }),
+            )
+          }
+        >
+          Activate {enhancement}
+        </Button>
+      ))}
       {mayOrderTurretJamCleared(session, id) && (
         <ConfirmedOrder
           {...shared}
