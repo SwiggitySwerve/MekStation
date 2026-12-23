@@ -89,7 +89,7 @@
       "criticalSlots": 0,
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "requiresLowerArm": true,
-      "requiresHand": true,
+      "requiresHand": false,
       "validLocations": ["Left Arm", "Right Arm"],
       "introductionYear": 3064,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
@@ -144,7 +144,7 @@
       "criticalSlots": 4,
       "vehicleSlots": { "tank": 1, "supportVehicle": 4 },
       "requiresLowerArm": true,
-      "requiresHand": true,
+      "requiresHand": false,
       "validLocations": ["Left Arm", "Right Arm"],
       "introductionYear": 3057,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
@@ -165,9 +165,9 @@
         "incompatibleCombat": ["VTOL"],
         "incompatibleSupport": ["VTOL"]
       },
-      "requiresLowerArm": false,
+      "requiresLowerArm": true,
       "requiresHand": false,
-      "validLocations": ["Left Torso", "Right Torso"],
+      "validLocations": ["Left Arm", "Right Arm"],
       "introductionYear": 1950,
       "allowedUnitTypes": ["BattleMech", "IndustrialMech"]
     }
