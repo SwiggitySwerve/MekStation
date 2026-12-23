@@ -1,27 +1,6 @@
 [
   {
     "body": "catapult-cplt-c1",
-    "variant": "catapult-cplt-c1-jenny-butterbee",
-    "gun": "SRM 6",
-    "location": "Left Arm",
-    "kind": "missing"
-  },
-  {
-    "body": "catapult-cplt-c1",
-    "variant": "catapult-cplt-c1-jenny-butterbee",
-    "gun": "SRM 6",
-    "location": "Right Arm",
-    "kind": "missing"
-  },
-  {
-    "body": "catapult-cplt-c1",
-    "variant": "catapult-cplt-c6",
-    "gun": "Plasma Rifle",
-    "location": "Right Arm",
-    "kind": "missing"
-  },
-  {
-    "body": "catapult-cplt-c1",
     "variant": "catapult-cplt-h2",
     "gun": "PPC",
     "location": "Left Arm",

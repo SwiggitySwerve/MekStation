@@ -96,9 +96,9 @@ export interface IBodyCutConfig {
    * The Panther's 21.452 comes from the printed PPC in the released model
    * panther-alley-cat-1: one connected shell, 21.4485 long at studio level
    * and 21.4483 at board level (16.83 map units over the 35 t map scale).
-   * It is the length of that shell. The shell starts 5.07 ahead of the seat
-   * origin, so a gun drawn from the seat ends that far short of the print's
-   * muzzle. `__tests__/pantherMuzzle.test.ts` measures the shell. */
+   * It is the length of that shell. The shell starts 5.07 ahead of the
+   * measured seat origin (6.37 ahead of the moved one), so a gun drawn from the
+   * seat ends that far short of the print's muzzle. `__tests__/pantherMuzzle.test.ts` measures the shell. */
   readonly muzzles?: Readonly<Record<string, number>>;
   /** Usable height measured on the bare housing for one replacement rack. */
   readonly podHeights?: readonly {

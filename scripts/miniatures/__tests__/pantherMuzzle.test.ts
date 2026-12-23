@@ -126,8 +126,10 @@ itWithModels.each(['studio', 'board'] as const)(
       ),
     );
     expect(Math.abs(hi[1] - lo[1] - PRINTED_PPC)).toBeLessThan(0.01);
-    // Where the shell starts, as said beside `muzzles`.
+    // Where the shell starts, as said beside `muzzles`: from the seat as it was
+    // measured on the print, and from where it stands now.
     const seat = forearmSeat('right-forearm');
-    expect(lo[1] - seat.anchor.rest.origin[1]).toBeCloseTo(5.07, 2);
+    expect(lo[1] - seat.moved!.from[1]).toBeCloseTo(5.07, 2);
+    expect(lo[1] - seat.anchor.rest.origin[1]).toBeCloseTo(6.37, 2);
   },
 );

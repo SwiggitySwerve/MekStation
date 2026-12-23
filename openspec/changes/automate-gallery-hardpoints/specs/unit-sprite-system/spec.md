@@ -244,13 +244,9 @@ A gun without a point that takes it SHALL NOT be drawn and SHALL be named in the
 
 #### Scenario: Stock guns still missing on the released bodies
 
-- **WHEN** the check runs on the committed prepared tables, with no points file (2026-12-22)
-- **THEN** these 19 guns have no connection point, and no others:
-  - `panther-pnt-10k2` SRM 4 (center torso); `panther-pnt-12a` Medium Pulse Laser (center torso); `panther-pnt-14s` Rocket Launcher 15 (left torso); `panther-pnt-16k` Streak SRM 4 (center torso)
-  - `wasp-wsp-1d` Small Laser (left torso); `wasp-wsp-1s` Small Laser (right torso); `wasp-wsp-1w` Small Laser (right arm, left torso and right torso); `wasp-wsp-3w` Small Laser (left leg), Small Pulse Laser (right arm) and Small Laser (left torso); `wasp-wsp-4w` Small Pulse Laser (left leg)
-  - `catapult-cplt-c1-jenny-butterbee` SRM 6 (left arm and right arm); `catapult-cplt-c6` Plasma Rifle (right arm); `catapult-cplt-h2` PPC (left arm) and two Rocket Launcher 20 (right arm)
-- **AND** the hatchet of `panther-pnt-9rh` (left arm) has no module to draw it
-- **AND** two points hold a reviewed pair: `wasp-wsp-3s` `right-elbow` (two ER Medium Lasers) and `wasp-wsp-3x` `left-shin` (two Thunderbolt 5)
+- **WHEN** the check runs on the committed prepared tables and points files
+- **THEN** the gaps it finds are exactly those in `scripts/miniatures/mounts/missingStockGuns.json`, by body, variant, gun, location and kind: `missing` (no connection point), `shared` (a point that holds a reviewed pair) or `withheld` (no module to draw it)
+- **AND** a new gap fails, and so does a listed gap that is no longer there
 
 ### Requirement: Table tubes in printed launcher bays
 

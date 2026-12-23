@@ -30,6 +30,6 @@
 - [x] 4.6 Close a cut face with its own outline where the drawn gun is clearly thinner than the print. Done: `src/components/gameplay/miniatureAssets/__tests__/coverPlate.test.ts` "takes the outline of the face under the printed barrel", `src/components/gameplay/miniatureAssets/__tests__/coverPlate.test.ts` "goes with its section".
 - [x] 4.7 Name every stock gun without a point, fail on an unlisted or closed gap and on any wrong size. Done: `scripts/miniatures/__tests__/weaponSizeCheck.test.ts` "fails on a gun which is missing and not listed", `scripts/miniatures/__tests__/weaponSizeCheck.test.ts` "never accepts a wrong size".
 - [ ] 4.8 Measure connection points for the 19 stock guns of the released bodies that have none, and take each out of `scripts/miniatures/mounts/missingStockGuns.json`. The hatchet of `panther-pnt-9rh` needs a module.
-- [ ] 4.9 Commit the measured points files under `scripts/miniatures/mounts/points/`; none is committed yet.
+- [ ] 4.9 Commit the measured points files under `scripts/miniatures/mounts/points/`. Done for the three released bodies (Panther, Wasp, Catapult C1); each gallery body gets its file with its own unit.
 - [ ] 4.10 Run the weapon size check in CI.
 - [ ] 4.11 Before a mount pack with bare bodies is installed, decide what a stock unit shows after a section loss and re-make its mounts at table sizes.
