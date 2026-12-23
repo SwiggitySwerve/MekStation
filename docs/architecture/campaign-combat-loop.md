@@ -138,17 +138,17 @@ Each processor's output campaign feeds the next.
 ### 6. Contract Fulfillment
 
 When a battle first moves a contract to SUCCESS, PARTIAL or FAILED,
-[`planBattleOutcome`](../../src/lib/campaign/processors/planBattleOutcome.ts)
+[`planBattleOutcome`](../../packages/play/src/lib/campaign/processors/planBattleOutcome.ts)
 posts the final payment and records the ID in `processedFulfilledContractIds`.
 The plan includes `contract_fulfilled` and `contract_payment` day events.
 The post-battle processor publishes the fulfillment to in-process observers.
 
-[`contractProcessor`](../../src/lib/campaign/processors/contractProcessor.ts)
+[`contractProcessor`](../../packages/play/src/lib/campaign/processors/contractProcessor.ts)
 also accepts a legacy in-memory queue of pending contract IDs. It pays each
 readable, unpaid contract once, emits one `contract_closed` event and drains
 every occurrence of that ID. It carries unreadable contracts forward.
 Both paths use `applyContractClosure` for payment terms and ledger entries.
-The [payout model check](../../src/lib/campaign/processors/__tests__/contractPayout.modelCheck.test.ts)
+The [payout model check](../../packages/play/src/lib/campaign/processors/__tests__/contractPayout.modelCheck.test.ts)
 exercises both paths, including redelivery before and after day advance.
 
 ### 7. Daily Battle Audit Card

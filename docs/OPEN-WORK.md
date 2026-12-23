@@ -84,7 +84,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
 - **Import an exported file.** Export Data writes one zip with everything of the player's, but nothing can read it back in yet. _Where:_ `desktop/services/local/dataExport.ts`.
 - **Refuse a match database from a newer version.** The main database already does this with a clear message (`SQLiteService.ts`). The match database has no such check (`DurableMatchStore.ts`). _Source:_ roadmap ledger, `DESKTOP-GUARDS-1`.
-- **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../src/services/persistence/cutover/RULES.md).
+- **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 - **Finish or remove the "applied view" receipts.** `installApplicationReceipts` in `CampaignHostRegistry.ts` has no production caller. The old roadmap marks this work done, but no player reaches it.
 
 ## Miniatures

@@ -981,7 +981,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"unit-test-shards":["tests"],"simulation-checks":["code","ready","tests"],"e2e":["ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
+          GATES_JSON: '{"simulation-checks":["code","ready","tests"],"unit-test-shards":["tests"],"e2e":["ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
           # Retry job id -> the job it retries. The pair passes when the job
           # succeeds and its retry skips, or when the job was cancelled and
           # the retry succeeds; nothing else.
