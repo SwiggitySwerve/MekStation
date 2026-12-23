@@ -2,6 +2,7 @@
 import { explicitQuadVeeConversionModeFromUnitData } from '@/engine/adapters/CompendiumAdapter.conversionModes';
 import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { IUnitGameState, LockState, MovementType } from '@/types/gameplay';
+import { startingArmorForCaseII } from '@/utils/gameplay/ammoTracking';
 
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
@@ -109,6 +110,7 @@ export function createHydratedUnitState(
     ammo: {},
     ...(ammoState !== undefined ? { ammoState } : {}),
     ...(caseProtection !== undefined ? { caseProtection } : {}),
+    ...startingArmorForCaseII(caseProtection, armor),
     pilotWounds: 0,
     pilotConscious: true,
     destroyed: false,

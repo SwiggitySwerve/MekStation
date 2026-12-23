@@ -18,9 +18,7 @@ import {
   isEnergyWeapon,
   normalizeAmmoWeaponType,
   IAmmoConstructionData,
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 

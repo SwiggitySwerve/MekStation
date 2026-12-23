@@ -193,14 +193,22 @@ export function emitDamageCriticalEvents(input: {
         input.turn,
         input.targetId,
       );
+      manifest = criticalResult.updatedManifest;
+      targetComponentDamage = criticalResult.updatedComponentDamage;
+      const beforeExplosions = currentSession;
       currentSession = appendCritInducedAmmoExplosionEvents({
         session: currentSession,
         criticalEvents: criticalResult.events,
         targetId: input.targetId,
         d6Roller: input.d6Roller,
       });
-      manifest = criticalResult.updatedManifest;
-      targetComponentDamage = criticalResult.updatedComponentDamage;
+      if (currentSession !== beforeExplosions) {
+        // Explosions can score criticals of their own; carry those forward.
+        const exploded = currentSession.currentState.units[input.targetId];
+        manifest = exploded.criticalSlotManifest ?? manifest;
+        targetComponentDamage =
+          exploded.componentDamage ?? targetComponentDamage;
+      }
     }
   }
 

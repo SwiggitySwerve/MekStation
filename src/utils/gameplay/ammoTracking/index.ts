@@ -15,9 +15,9 @@ export {
   checkHeatAmmoExplosion,
 } from './explosions';
 export {
-  applyAmmoExplosionRearArmorBlowout,
   caseProtectionForLocation,
-  resolveCaseAdjustedAmmoExplosionDamage,
+  resolveExplosionDamage,
+  startingArmorForCaseII,
 } from './caseProtection';
 export {
   BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE,

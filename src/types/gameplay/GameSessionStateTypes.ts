@@ -574,6 +574,8 @@ export interface IUnitGameState {
    * keys mean the location has no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  /** Undamaged armor by location, kept for CASE II units only. */
+  readonly startingArmor?: Readonly<Record<string, number>>;
   /** Pending piloting skill rolls to resolve */
   readonly pendingPSRs?: readonly IPendingPSR[];
   readonly weaponsFiredThisTurn?: readonly string[];

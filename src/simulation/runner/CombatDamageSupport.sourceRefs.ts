@@ -53,9 +53,9 @@ export const MEGAMEK_CASE_AMMO_EXPLOSION_SOURCE_REFS = [
   ),
   combatFeatureSourceRef(
     'megamek-source',
-    'MegaMek caps ammo-explosion damage at 10 with CASE and 1 with CASE II before local internal damage resolution and blows out rear armor on surviving torso locations.',
-    `https://github.com/MegaMek/megamek/blob/${MEGAMEK_DAMAGE_SOURCE_VERSION}/megamek/src/megamek/server/totalWarfare/TWDamageManagerModular.java#L2435-L2489`,
-    MEGAMEK_DAMAGE_SOURCE_VERSION,
+    'MegaMek Total Warfare CASE II blows off armor for the damage less one (torso rear armor; at most half the original armor of a head, arm or leg), puts 1 point on the structure and prevents criticals on 8+. Ordinary CASE costs no armor.',
+    'https://github.com/MegaMek/megamek/blob/48fcb2f64a1b/megamek/src/megamek/common/rules/totalwarfare/TWRulesExplosions.java#L75-L135',
+    '48fcb2f64a1b',
   ),
   combatFeatureSourceRef(
     'megamek-source',

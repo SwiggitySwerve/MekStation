@@ -392,6 +392,8 @@ export function resolveWeaponHit(options: {
     damageResult: damageResultForCriticals,
     d6Roller,
     weaponsByUnit,
+    manifestsByUnit,
+    optionalRules,
     critUnitDestroyed,
     critDestructionCause,
   });

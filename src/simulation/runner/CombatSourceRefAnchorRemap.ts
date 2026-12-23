@@ -299,7 +299,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/utils/gameplay/gameSessionHeat.ts#L345-L1013':
     'src/utils/gameplay/gameSessionHeat.ts#L23-L70',
   'src/utils/gameplay/gameSessionHeat.ts#L657-L1156':
-    'src/utils/gameplay/gameSessionHeat.ammoExplosion.ts#L267-L353',
+    'src/utils/gameplay/gameSessionAttackResolution.ammoExplosions.ts#L89-L359',
   'src/utils/gameplay/gameSessionHeat.ts#L657-L940':
     'src/utils/gameplay/gameSessionHeat.sources.ts#L136-L266',
   'src/utils/gameplay/gameSessionHeat.ts#L858-L886':
