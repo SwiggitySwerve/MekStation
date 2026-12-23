@@ -65,6 +65,9 @@ export interface IWeapon {
   readonly hasPrototypeArtemisIV?: boolean;
   readonly hasArtemisV?: boolean;
 
+  /** The guns a machine gun array fires together. */
+  readonly linkedGunIds?: readonly string[];
+
   /** Is this weapon destroyed? */
   readonly destroyed: boolean;
 

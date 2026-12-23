@@ -24,6 +24,7 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
+import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -252,6 +253,17 @@ export function GameplayLayout({
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
     [physicalAttackOptionsByTargetId],
   );
+  // What each unit can fire now: a machine gun array stands for its guns.
+  const firingWeapons = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(unitWeapons).map(([unitId, weapons]) => [
+          unitId,
+          weaponsWithArrays(weapons, currentState.units[unitId]),
+        ]),
+      ),
+    [unitWeapons, currentState.units],
+  );
   // Attack Intent Composer map bindings (attack-phase-intent-composer,
   // phase 3): while the composer owns the weapon-attack phase, the primary
   // ring binds to the composed volley's FIRST-assigned target and every
@@ -279,7 +291,7 @@ export function GameplayLayout({
             attackerId: actingUnitId,
             currentState,
             roster: units,
-            weapons: unitWeapons[actingUnitId] ?? [],
+            weapons: firingWeapons[actingUnitId] ?? [],
             grid: combatGrid,
             playerSide,
             composedTwist: attackIntent.composedTwist,
@@ -292,7 +304,7 @@ export function GameplayLayout({
       actingUnitId,
       currentState,
       units,
-      unitWeapons,
+      firingWeapons,
       playerSide,
       attackIntent.composedTwist,
       isHiddenFromViewer,
@@ -320,7 +332,7 @@ export function GameplayLayout({
         visibilityState,
         fogContactMemory,
         combatGrid,
-        unitWeapons,
+        unitWeapons: firingWeapons,
         selectedWeaponIds,
         hasInteractiveSession: Boolean(source),
         activeUnitId: phaseQueueProjection.activeUnitId,
@@ -346,7 +358,7 @@ export function GameplayLayout({
       session,
       unitInfoLookup,
       unitTonnageFallback,
-      unitWeapons,
+      firingWeapons,
       validPhysicalTargetIds,
       validTargetIds,
       visibilityState,
@@ -370,7 +382,7 @@ export function GameplayLayout({
       movementRange,
       hoverMovementInfo,
       grid: combatGrid,
-      unitWeapons,
+      unitWeapons: firingWeapons,
       selectedWeaponIds,
       optionalRules: config.optionalRules,
       environmentalConditions: config.environmentalConditions,
@@ -387,7 +399,7 @@ export function GameplayLayout({
         unitBindings: units,
         mapRadius: config.mapRadius,
         grid: combatGrid,
-        unitWeapons,
+        unitWeapons: firingWeapons,
         selectedWeaponIds,
         hitChance,
         physicalAttackTargetId: physicalTargetId,
@@ -424,7 +436,7 @@ export function GameplayLayout({
       selectedWeaponIds,
       tacticalProjectionFrame,
       tokens,
-      unitWeapons,
+      firingWeapons,
       units,
     ],
   );
@@ -613,7 +625,7 @@ export function GameplayLayout({
       ),
       attackerId,
       unit: unit ?? null,
-      weapons: attackerId ? (unitWeapons[attackerId] ?? []) : [],
+      weapons: attackerId ? (firingWeapons[attackerId] ?? []) : [],
       session,
       grid: combatGrid,
       gunnery:
@@ -633,7 +645,7 @@ export function GameplayLayout({
     selectedUnitId,
     selectedUnitModel.selectedUnit,
     selectedUnitModel.selectedUnitFromSession,
-    unitWeapons,
+    firingWeapons,
     session,
     combatGrid,
     units,

@@ -9,6 +9,7 @@
 export {
   initializeAmmoState,
   consumeAmmo,
+  consumeShotAmmo,
   hasAmmoForWeapon,
   getTotalAmmo,
   getAmmoBinsAtLocation,

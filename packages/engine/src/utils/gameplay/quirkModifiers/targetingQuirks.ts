@@ -90,46 +90,12 @@ export function calculateTargetingQuirkModifier(
 }
 
 /**
- * Distracting: +1 to-hit for enemies attacking this unit.
- */
-export function calculateDistractingModifier(
-  targetQuirks: readonly string[],
-): IToHitModifierDetail | null {
-  if (!hasQuirk(targetQuirks, UNIT_QUIRK_IDS.DISTRACTING)) return null;
-
-  return {
-    name: 'Distracting',
-    value: 1,
-    source: 'quirk',
-    description: 'Target has Distracting quirk: +1',
-  };
-}
-
-/**
- * Low Profile: partial cover effect.
- * Returns true if the unit has Low Profile quirk — caller handles as partial cover.
+ * True for a Low Profile unit. The quirk gives no to-hit modifier: MegaMek
+ * 48fcb2f64 reads it only to turn a narrow hit into a glancing blow
+ * (WeaponHandler.java:2445).
  */
 export function hasLowProfile(unitQuirks: readonly string[]): boolean {
   return hasQuirk(unitQuirks, UNIT_QUIRK_IDS.LOW_PROFILE);
-}
-
-/**
- * Low Profile to-hit modifier: +1 (same as partial cover).
- * Only applies if target doesn't already have partial cover.
- */
-export function calculateLowProfileModifier(
-  targetQuirks: readonly string[],
-  alreadyHasPartialCover: boolean,
-): IToHitModifierDetail | null {
-  if (!hasQuirk(targetQuirks, UNIT_QUIRK_IDS.LOW_PROFILE)) return null;
-  if (alreadyHasPartialCover) return null; // Already counted via partial cover
-
-  return {
-    name: 'Low Profile',
-    value: 1,
-    source: 'quirk',
-    description: 'Target has Low Profile quirk (partial cover effect): +1',
-  };
 }
 
 /**

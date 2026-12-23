@@ -173,13 +173,12 @@ describe('runAttackPhase to-hit modifier integration', () => {
         target: {
           abilities: ['dodge-maneuver'],
           isDodging: true,
-          unitQuirks: ['distracting'],
         },
       }),
     });
     const payload = attackDeclaredPayload(events);
 
-    expect(payload.toHitNumber).toBe(3);
+    expect(payload.toHitNumber).toBe(2);
     expectModifier(payload, {
       name: 'Weapon Specialist',
       value: -2,
@@ -198,11 +197,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
     expectModifier(payload, {
       name: 'Accurate Weapon',
       value: -1,
-      source: 'quirk',
-    });
-    expectModifier(payload, {
-      name: 'Distracting',
-      value: 1,
       source: 'quirk',
     });
     expect(

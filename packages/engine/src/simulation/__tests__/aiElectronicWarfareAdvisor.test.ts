@@ -176,7 +176,7 @@ describe('AIElectronicWarfareAdvisor.adviseDestination', () => {
       const ewState: IElectronicWarfareState = {
         ecmSuites: [
           ecmSuite({
-            entityId: 'carrier',
+            entityId: 'carrier:ISGuardianECMSuite:0',
             teamId: 'friendly',
             mode: 'ecm',
             position: { q: 0, r: 0 },
@@ -218,7 +218,12 @@ describe('AIElectronicWarfareAdvisor.adviseDestination', () => {
     it('awards no coverage bonus to a non-carrier unit', () => {
       const plainUnit = makeUnit({ unitId: 'plain' });
       const ewState: IElectronicWarfareState = {
-        ecmSuites: [ecmSuite({ entityId: 'someone-else', teamId: 'friendly' })],
+        ecmSuites: [
+          ecmSuite({
+            entityId: 'plain-2:ISGuardianECMSuite:0',
+            teamId: 'friendly',
+          }),
+        ],
         activeProbes: [],
       };
       const lancemates = [
@@ -244,7 +249,7 @@ describe('AIElectronicWarfareAdvisor.adviseDestination', () => {
       const ewState: IElectronicWarfareState = {
         ecmSuites: [
           ecmSuite({
-            entityId: 'carrier',
+            entityId: 'carrier:ISGuardianECMSuite:0',
             teamId: 'friendly',
             position: { q: 0, r: 0 },
           }),

@@ -49,6 +49,7 @@ import {
 export interface IResolveRepresentedIndirectFireInput {
   readonly attackerId: string;
   readonly weaponId: string;
+  readonly weaponName?: string;
   readonly targetHex: IHexCoordinate;
   readonly gameState: IGameState;
   readonly attackingUnitIds?: ReadonlySet<string>;
@@ -125,6 +126,7 @@ export function resolveRepresentedIndirectFire(
   const {
     attackerId,
     weaponId,
+    weaponName,
     targetHex,
     gameState,
     grid,
@@ -179,7 +181,7 @@ export function resolveRepresentedIndirectFire(
     });
   }
 
-  if (!isIndirectFireCapable(weaponId)) {
+  if (!isIndirectFireCapable(weaponId, weaponName)) {
     return rejectedEvaluation({
       reason: `Weapon '${weaponId}' is not capable of indirect fire`,
       losContext: resolvedLosContext,
@@ -242,6 +244,7 @@ export function resolveRepresentedIndirectFire(
       attackerPosition: attackerUnit.position,
       targetPosition: targetHex,
       weaponId,
+      weaponName,
       attackerHasLOS: false,
       attackerOffMap,
       targetOffMap,
@@ -266,6 +269,7 @@ export function resolveRepresentedIndirectFire(
     },
     {
       weaponId,
+      weaponName,
       equipment: semiGuidedEquipment ?? { isSemiGuided: false },
       targetStatus: {
         tagDesignated: beaconStatus.tagDesignated,

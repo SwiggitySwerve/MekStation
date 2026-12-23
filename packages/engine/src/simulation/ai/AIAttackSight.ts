@@ -121,8 +121,11 @@ export function withAttackSight(
     const indirect = new Map<string, IAIIndirectSight>();
     if (!directLosResult.hasLOS) {
       for (const weapon of attacker.weapons) {
-        if (weapon.destroyed || !isIndirectFireCapable(weapon.id)) continue;
-        const { resolution, spotterLosResult } = indirectForWeapon(weapon.id);
+        if (weapon.destroyed || !isWeaponIndirectCapable(weapon)) continue;
+        const { resolution, spotterLosResult } = indirectForWeapon(
+          weapon.id,
+          weapon.name,
+        );
         if (resolution.permitted && resolution.isIndirect) {
           indirect.set(weapon.id, {
             penalty: resolution.toHitPenalty,
@@ -141,7 +144,7 @@ export function withAttackSight(
 }
 
 function isWeaponIndirectCapable(weapon: IWeapon): boolean {
-  return isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name);
+  return isIndirectFireCapable(weapon.id, weapon.name);
 }
 
 function isUnitAirborneForIndirect(

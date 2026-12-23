@@ -1,5 +1,6 @@
 import { IGameState, IToHitModifier } from '@/types/gameplay';
 import { isNarcCompatibleMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -7,10 +8,7 @@ import { hasINarcPodType } from './weaponAttackDesignatorMarkers';
 
 export { hasPlaytest3C3SpotterLineOfSightRule } from '@/utils/gameplay/c3Network/spotterRule';
 
-export {
-  isAttackerStealthArmorActive,
-  isFlightPathAffectedByINarcECM,
-} from '@/utils/gameplay/missileGuidance';
+export { isFlightPathAffectedByINarcECM } from '@/utils/gameplay/missileGuidance';
 
 export function iNarcHomingToHitModifier(options: {
   attackerTeamId?: string;
@@ -23,10 +21,7 @@ export function iNarcHomingToHitModifier(options: {
   if (attackerTeamId === undefined) return null;
   if (targetEcmProtected === true) return null;
   if (!targetINarcedBy.includes(attackerTeamId)) return null;
-  if (
-    !isNarcCompatibleMissileWeapon(weapon.id) &&
-    !isNarcCompatibleMissileWeapon(weapon.name)
-  ) {
+  if (!isNarcCompatibleMissileWeapon(weaponTypeText(weapon.id, weapon.name))) {
     return null;
   }
 

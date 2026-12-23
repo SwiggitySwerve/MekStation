@@ -137,7 +137,7 @@ function trackDestructionEvents(
   state: ICriticalResolutionState,
   events: readonly CriticalHitEvent[],
 ): void {
-  if (events.some(isDamageDestructionEvent)) {
+  if (events.some(isEngineDestructionEvent)) {
     state.unitDestroyed = true;
     state.destructionCause = 'engine_destroyed';
   }
@@ -147,8 +147,11 @@ function trackDestructionEvents(
   }
 }
 
-function isDamageDestructionEvent(event: CriticalHitEvent): boolean {
-  return event.type === 'unit_destroyed' && event.payload.cause === 'damage';
+function isEngineDestructionEvent(event: CriticalHitEvent): boolean {
+  return (
+    event.type === 'unit_destroyed' &&
+    event.payload.cause === 'engine_destroyed'
+  );
 }
 
 function isPilotDeathDestructionEvent(event: CriticalHitEvent): boolean {

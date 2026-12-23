@@ -18,6 +18,7 @@ import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVU
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 export { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { explosionDamagePerRound } from '@/utils/gameplay/ammoTracking/roundDamage';
+import { linkMachineGunArrays } from '@/utils/gameplay/machineGunArrays';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
 import { logger } from '@/utils/logger';
 
@@ -114,10 +115,16 @@ export function extractWeapons(
     });
   }
 
-  // A 'Mech's fire control systems are in its critical slots (mountMekWeapons).
+  // A 'Mech's fire control systems and machine gun arrays are read from its
+  // critical slots (mountMekWeapons).
   return isAerospaceUnitType({ unitType: stringField(unitData, 'unitType') }) ||
     isVehicleLikeUnitData(unitData)
-    ? withArtemisGuidance(weapons, artemisLinksInEquipment(equipment, weapons))
+    ? linkMachineGunArrays(
+        withArtemisGuidance(
+          weapons,
+          artemisLinksInEquipment(equipment, weapons),
+        ),
+      )
     : weapons;
 }
 

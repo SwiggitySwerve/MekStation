@@ -29,6 +29,19 @@ const OWNER_ONLY_FIELDS = [
   'criticalSlotManifest',
   'weaponLocationById',
   'ammoConstruction',
+  'targetingComputerEquipment',
+  'hasStealthArmor',
+  'c3Equipment',
+  'armorTypeByLocation',
+  'unitQuirks',
+  'hasTSM',
+  'hasIndustrialTSM',
+  'leftArmHasClaw',
+  'rightArmHasClaw',
+  'leftLegHasTalons',
+  'rightLegHasTalons',
+  'leftArmHasTalons',
+  'rightArmHasTalons',
 ] as const;
 
 type OwnerOnlyField = (typeof OWNER_ONLY_FIELDS)[number];
@@ -113,7 +126,25 @@ interface IUnitSecrets {
   readonly criticalSlotManifest?: unknown;
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   readonly ammoConstruction?: readonly unknown[];
+  /** The equipment and quirks a battle's rules read from the unit. */
+  readonly [field: string]: unknown;
 }
+
+const EQUIPMENT_SECRETS = {
+  targetingComputerEquipment: true,
+  hasStealthArmor: true,
+  c3Equipment: [{ role: 'c3i', sourceEquipmentId: 'ISC3iUnit' }],
+  armorTypeByLocation: { center_torso: 'Stealth' },
+  unitQuirks: ['low_profile'],
+  hasTSM: true,
+  hasIndustrialTSM: true,
+  leftArmHasClaw: true,
+  rightArmHasClaw: true,
+  leftLegHasTalons: true,
+  rightLegHasTalons: true,
+  leftArmHasTalons: true,
+  rightArmHasTalons: true,
+};
 
 const FULL_OWNER_SECRETS: IUnitSecrets = {
   customUnitDefinition: {
@@ -123,6 +154,7 @@ const FULL_OWNER_SECRETS: IUnitSecrets = {
   criticalSlotManifest: manifest('owner'),
   weaponLocationById: OWNER_WEAPON_LOCATIONS,
   ammoConstruction: OWNER_AMMO,
+  ...EQUIPMENT_SECRETS,
 };
 
 const FULL_OPPONENT_SECRETS: IUnitSecrets = {
@@ -133,6 +165,7 @@ const FULL_OPPONENT_SECRETS: IUnitSecrets = {
   criticalSlotManifest: manifest('opponent'),
   weaponLocationById: OPPONENT_WEAPON_LOCATIONS,
   ammoConstruction: OPPONENT_AMMO,
+  ...EQUIPMENT_SECRETS,
 };
 
 function fixture(
@@ -265,6 +298,37 @@ describe('custom construction visibility', () => {
       units.forEach((unit, index) => expectRedacted(unit, sourceUnits[index]));
     }
     expect(JSON.stringify(event)).toBe(original);
+  });
+
+  it('sends each side only its own C3 network', () => {
+    const { event, state } = fixture();
+    const network = (side: GameSide, entityId: string) => ({
+      networkId: `${side}-c3i-1`,
+      type: 'improved',
+      teamId: side,
+      members: [{ entityId, teamId: side }],
+    });
+    const networked = {
+      ...event,
+      payload: {
+        ...(event.payload as IGameCreatedPayload),
+        c3Network: {
+          networks: [
+            network(GameSide.Player, 'owner-unit'),
+            network(GameSide.Opponent, 'opponent-unit'),
+          ],
+        },
+      },
+    } as unknown as IGameEvent;
+    const networksFor = (viewer: string) =>
+      (
+        filterEventForPlayer(networked, viewer, state, { fogOfWar: true })
+          ?.payload as IGameCreatedPayload
+      ).c3Network?.networks.map(({ networkId }) => networkId);
+
+    expect(networksFor('owner')).toEqual(['player-c3i-1']);
+    expect(networksFor('opponent')).toEqual(['opponent-c3i-1']);
+    expect(networksFor('unknown')).toEqual([]);
   });
 
   it.each<OwnerOnlyField>(['weaponLocationById', 'ammoConstruction'])(

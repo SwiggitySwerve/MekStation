@@ -67,6 +67,8 @@ export function groundToAirIndirectWeaponBlockedReason(
   weapon: {
     readonly id?: string;
     readonly weaponId?: string;
+    readonly name?: string;
+    readonly weaponName?: string;
     readonly mode?: WeaponFireMode;
   },
 ): string | undefined {
@@ -74,7 +76,7 @@ export function groundToAirIndirectWeaponBlockedReason(
   if (
     !weaponId ||
     weapon.mode !== 'Indirect' ||
-    !isIndirectFireCapable(weaponId) ||
+    !isIndirectFireCapable(weaponId, weapon.weaponName ?? weapon.name) ||
     !isGroundToAirAerospaceAttack(attacker, target)
   ) {
     return undefined;
