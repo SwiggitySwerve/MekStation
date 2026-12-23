@@ -302,13 +302,28 @@ export async function handleLobbyIntent(
 
 async function handleForfeitMatch(
   ctx: IServerMatchHostLobbyContext,
-  meta: Pick<IMatchMeta, 'hostPlayerId' | 'sideAssignments'>,
+  meta: Pick<IMatchMeta, 'hostPlayerId' | 'sideAssignments' | 'coopMission'>,
   intentId?: string,
 ): Promise<readonly IServerMessage[]> {
   const out: IServerMessage[] = [];
   const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
-  const concededSide: GameSide =
-    hostSide === 'opponent' ? GameSide.Player : GameSide.Opponent;
+  // Between players the host ends the game for a missing rival. In a mission
+  // the other side is the server, so the host can only give up their own.
+  if (meta.coopMission && hostSide === undefined) {
+    const err = intentRefusalMessage(
+      ctx.matchId,
+      'INVALID_INTENT',
+      'side-not-played',
+      intentId,
+    );
+    ctx.sendRefusal(err);
+    return [err];
+  }
+  const [own, other] =
+    hostSide === 'opponent'
+      ? [GameSide.Opponent, GameSide.Player]
+      : [GameSide.Player, GameSide.Opponent];
+  const concededSide = meta.coopMission ? own : other;
 
   ctx.pendingPeers.clearAll();
   ctx.installFreshCapture();

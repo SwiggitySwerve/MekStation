@@ -587,7 +587,7 @@ async function refuseUnauthorizedCommand(
 
 /**
  * Refuses a unit-scoped command whose actor unit sits on a side the
- * caller does not hold.
+ * caller does not hold, and a concession for a side they do not play on.
  *
  * Force-scope authorization cannot catch this and never could: a Move
  * names `unitId`, not `forceId`, so `commandRequestFromIntent` builds an
@@ -621,6 +621,24 @@ async function refuseForeignUnitCommand(
   viewer: IAuthorizedViewer,
 ): Promise<readonly IServerMessage[] | null> {
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
+
+  if (envelope.intent.kind === 'Concede') {
+    // Conceding for the other side would win the battle. In a co-op campaign
+    // match everyone plays the `player` side, whatever seat they hold.
+    const meta = await ctx.store.getMatchMeta(ctx.matchId);
+    const played = meta.coopCampaign
+      ? 'player'
+      : sideOfPlayer(meta.sideAssignments, verifiedPrincipalId);
+    return played === envelope.intent.side
+      ? null
+      : rejectCommand(
+          ctx,
+          envelope,
+          viewer,
+          'INVALID_INTENT',
+          'side-not-played',
+        );
+  }
 
   const actorUnitId = readActorUnitId(envelope.intent);
   if (

@@ -850,7 +850,7 @@ When a player's reconnect grace expires in a co-op mission, the server SHALL han
 
 Each handover SHALL be one `UnitControlChanged` event naming the unit, its owner, its new commander and the reason, committed before it takes effect. The unit's owner SHALL NOT change, so campaign results stay with the original units and pilots. Locked declarations SHALL stand, and the stand-in SHALL continue from what the server had recorded.
 
-A returned owner SHALL command their units again from the start of the next phase, or at once when the stand-in is not connected.
+A returned owner SHALL command their units again from the start of the next phase, or at once when the stand-in is not connected, including when the stand-in drops after the owner has rejoined.
 
 In a co-op mission the server SHALL refuse a unit-scoped intent unless its verified sender commands that unit when the intent is processed. Intent ids starting with `coop-control:` SHALL be refused from clients.
 
@@ -1349,6 +1349,8 @@ The server SHALL accept OccupySeat, LeaveSeat, ReassignSeat, SetAiSlot,
 SetHumanSlot, SetReady and LaunchMatch only in lobby status. MarkSeatAi SHALL
 require active status and exactly a pending, occupied human seat. ForfeitMatch
 SHALL retain lobby/active availability and SHALL reject completed status.
+A client `Concede` SHALL be refused unless its verified sender plays on the
+conceded side; in a co-op campaign match every player plays the `player` side.
 Rejections SHALL preserve seats, status and engine events and correlate the
 originating intentId. SetAiSlot SHALL reject spectator seats. Lobby routing and
 engine exclusion SHALL derive from one exhaustive typed intent classification.
@@ -1425,7 +1427,7 @@ The authoritative server SHALL tell every attached socket why a match is paused.
 
 ### Requirement: Opponent Fault Exit
 
-A faulted server opponent SHALL keep the match paused until an explicit exit. A `SessionJoin` from a seated participant SHALL clear the fault and retry the opponent once; success SHALL resume the match when no other cause remains, and a repeated failure SHALL pause it again with `opponent-fault`. A spectator join SHALL NOT retry. A successful `ForfeitMatch` SHALL end the pause and broadcast `MatchResumed`. A refused `ForfeitMatch` SHALL leave every pause cause in place. The server SHALL NOT end a faulted match through the legacy abort path.
+A faulted server opponent SHALL keep the match paused until an explicit exit. A `SessionJoin` from a seated participant SHALL clear the fault and retry the opponent once; success SHALL resume the match when no other cause remains, and a repeated failure SHALL pause it again with `opponent-fault`. A spectator join SHALL NOT retry. A successful `ForfeitMatch` SHALL end the pause and broadcast `MatchResumed`. In a co-op mission it SHALL concede the host's own side, and SHALL be refused from a host who plays on no side. A refused `ForfeitMatch` SHALL leave every pause cause in place. The server SHALL NOT end a faulted match through the legacy abort path.
 
 #### Scenario: Seated rejoin retries the opponent
 

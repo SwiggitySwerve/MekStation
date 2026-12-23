@@ -282,6 +282,51 @@ describe('who stands in', () => {
     expect(accepted(await battle.pass('ally', 'unit-host'))).toBe(true);
   });
 
+  it('the host stands in before a teammate who connected earlier', async () => {
+    await open({ neverJoined: ['host'] });
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_000);
+    await battle.join('host');
+    await battle.lose('guest');
+    expect(await changes()).toEqual(GUEST_TO_HOST);
+  });
+
+  it('a stand-in who drops hands units back to a present owner at once', async () => {
+    await open();
+    await battle.untilActive('unit-guest');
+    await battle.lose('guest');
+    await battle.join('guest');
+    expect(await changes()).toEqual(GUEST_TO_HOST);
+
+    await battle.drop('host');
+
+    expect((await changes()).slice(2)).toEqual(GUEST_BACK);
+    // The host's own unit still has its reconnect time.
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+    await battle.join('host');
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    expect(accepted(await battle.pass('guest', 'unit-guest'))).toBe(true);
+  });
+
+  it('a stand-in without units left does not pause the battle by dropping', async () => {
+    await open();
+    await battle.untilActive('unit-host');
+    expect(
+      accepted(
+        await battle.order('host', { kind: 'Eject', unitId: 'unit-host' }),
+      ),
+    ).toBe(true);
+    await battle.untilActive('unit-guest', 'ally');
+    await battle.lose('guest');
+    expect(await changes()).toEqual(GUEST_TO_HOST);
+    await battle.join('guest');
+
+    await battle.drop('host');
+
+    expect((await changes()).slice(2)).toEqual(GUEST_BACK);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    expect(accepted(await battle.pass('guest', 'unit-guest'))).toBe(true);
+  });
+
   it('two players dropping both go to the host after their own time', async () => {
     await open();
     await battle.untilActive('unit-guest');
@@ -432,6 +477,60 @@ describe('orders that may not pass', () => {
       )[0],
     ).toContain('AUTH_REJECTED');
     expect(await battle.store.getEvents(CREW_MATCH)).toEqual(before);
+  });
+
+  it('refuses an order for the enemy unit, which has no owner', async () => {
+    await open();
+    await battle.untilActive('unit-host');
+    const before = await battle.store.getEvents(CREW_MATCH);
+    const warn = jest.spyOn(logger, 'warn');
+    for (const kind of ['Eject', 'Pass'] as const) {
+      expect(
+        refusals(await battle.order('host', { kind, unitId: 'opponent' })),
+      ).toHaveLength(1);
+      expect(warn).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ diagnostic: 'unit-not-owned' }),
+      );
+    }
+    expect(await battle.store.getEvents(CREW_MATCH)).toEqual(before);
+  });
+
+  it.each([
+    ['a player', 'the enemy side', 'guest', 'opponent'],
+    ['the host', 'the enemy side', 'host', 'opponent'],
+    ['a GM without units', 'the enemy side', 'gm', 'opponent'],
+    ['a GM without units', "the players' side", 'gm', 'player'],
+  ] as const)(
+    'refuses %s who concedes for %s',
+    async (_who, _for, by, side) => {
+      await open({ separateGm: by === 'gm' });
+      const warn = jest.spyOn(logger, 'warn');
+      expect(
+        refusals(await battle.order(by, { kind: 'Concede', side })),
+      ).toHaveLength(1);
+      expect(warn).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ diagnostic: 'side-not-played' }),
+      );
+      expect(await battle.ended()).toBe(false);
+    },
+  );
+
+  it('a mission forfeit is a loss, never a win over the server', async () => {
+    await open();
+    expect(accepted(await battle.order('host', { kind: 'ForfeitMatch' }))).toBe(
+      true,
+    );
+    expect(battle.state.result).toMatchObject({ winner: 'opponent' });
+  });
+
+  it('refuses a forfeit from a GM without units', async () => {
+    await open({ separateGm: true });
+    expect(
+      refusals(await battle.order('gm', { kind: 'ForfeitMatch' })),
+    ).toHaveLength(1);
+    expect(await battle.ended()).toBe(false);
   });
 
   it('refuses a client that uses the server control identity', async () => {
@@ -595,6 +694,32 @@ describe('a GM rewind', () => {
 });
 
 describe('versus matches', () => {
+  it.each([
+    ['host', 'opponent', 'player'],
+    ['guest', 'player', 'opponent'],
+  ] as const)(
+    '%s may concede only for their own side',
+    async (by, other, own) => {
+      await open({ versus: true });
+      expect(
+        refusals(await battle.order(by, { kind: 'Concede', side: other })),
+      ).toHaveLength(1);
+      expect(await battle.ended()).toBe(false);
+      expect(
+        accepted(await battle.order(by, { kind: 'Concede', side: own })),
+      ).toBe(true);
+      expect(battle.state.result).toMatchObject({ winner: other });
+    },
+  );
+
+  it('keep the host forfeit that ends the game for a missing rival', async () => {
+    await open({ versus: true });
+    expect(accepted(await battle.order('host', { kind: 'ForfeitMatch' }))).toBe(
+      true,
+    );
+    expect(battle.state.result).toMatchObject({ winner: 'player' });
+  });
+
   it('still concede for the missing side', async () => {
     await open({ versus: true });
     await battle.lose('guest');

@@ -1144,11 +1144,16 @@ export class ServerMatchHost {
       return;
     }
     await this.migrateHostIfNeeded(playerId);
-    await this.unitControl.load();
-    if (this.unitControl.battleNeeds(playerId))
-      await this.maybeMarkPlayerPending(playerId);
-    // The drop stopped the opponent's turn; nobody is awaited, so go on.
-    else await this.driveOpponent();
+    if (meta.coopMission) {
+      // A stand-in who leaves hands units back to an owner who is here now.
+      await this.settleUnitControl();
+      if (!this.unitControl.battleNeeds(playerId)) {
+        // The drop stopped the opponent's turn; nobody is awaited, so go on.
+        await this.driveOpponent();
+        return;
+      }
+    }
+    await this.maybeMarkPlayerPending(playerId);
   }
 
   /**
