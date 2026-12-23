@@ -10,6 +10,9 @@ import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
+import { IEquipmentItem } from '@/types/equipment';
+import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import {
   AerospaceState,
   AerospaceActions,
@@ -24,26 +27,23 @@ import {
   createAerospaceMountedEquipment,
   engineTypeForAerospaceEngine,
   unitTypeForAerospaceSubType,
-} from '@/stores/aerospaceState';
+} from '@/unit-editor/aerospaceState';
 import {
   addGeneratedMountedEquipment,
   clearMountedEquipment,
   linkMountedAmmo,
   removeMountedEquipment,
   updateMountedEquipment,
-} from '@/stores/equipmentStoreActions';
+} from '@/unit-editor/equipmentStoreActions';
 import {
   pickPersistedAerospaceState,
   withUnitLibraryReceipt,
-} from '@/stores/unitDraftPersistence';
+} from '@/unit-editor/unitDraftPersistence';
 import {
   createUnitIdentityActions,
   modificationPatch,
   modifiedPatch,
-} from '@/stores/unitStoreIdentityActions';
-import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
-import { IEquipmentItem } from '@/types/equipment';
-import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+} from '@/unit-editor/unitStoreIdentityActions';
 import {
   normalizeAerospaceEngineRating,
   resolveAerospaceEngineRatingFamily,
@@ -60,7 +60,7 @@ import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightCl
 import { createAerospaceArmorActions } from './aerospaceArmorActions';
 
 // Re-export types for convenience
-export type { AerospaceStore } from '@/stores/aerospaceState';
+export type { AerospaceStore } from '@/unit-editor/aerospaceState';
 
 // =============================================================================
 // Helper Functions

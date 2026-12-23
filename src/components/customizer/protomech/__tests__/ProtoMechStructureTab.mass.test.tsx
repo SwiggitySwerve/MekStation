@@ -12,12 +12,12 @@ import path from 'node:path';
 import React from 'react';
 
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import {
   createProtoMechStore,
   ProtoMechStoreContext,
 } from '@/stores/useProtoMechStore';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechStatusBar } from '../ProtoMechStatusBar';
 import { ProtoMechStructureTab } from '../ProtoMechStructureTab';

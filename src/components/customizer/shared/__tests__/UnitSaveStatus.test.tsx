@@ -1,9 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
 
-import { createLibrarySaveReceipt } from '@/stores/unit/unitEditSnapshot';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
 
 import {
   UnitSaveStatus,

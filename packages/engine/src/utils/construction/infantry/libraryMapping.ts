@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import type { InfantryState } from '@/stores/infantryState';
 import type { IUnitContract } from '@/types/contracts';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import {
   mapRulesLevel,

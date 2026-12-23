@@ -25,7 +25,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
@@ -37,6 +36,7 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import type {
   AerospaceEditorMassState,

@@ -1,10 +1,10 @@
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 import { toVehicleBVInput } from '@/utils/construction/vehicle/vehicleBVAdapter';
 

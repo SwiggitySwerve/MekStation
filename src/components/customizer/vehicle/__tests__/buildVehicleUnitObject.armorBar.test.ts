@@ -25,17 +25,17 @@ import {
   mapToVehicleState,
   UnsupportedVehicleConfigurationError,
 } from '@/services/units/unitLoaderService/vehicleMapping';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-  createEmptyVTOLArmorAllocation,
-  type VehicleState,
-} from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+  createEmptyVTOLArmorAllocation,
+  type VehicleState,
+} from '@/unit-editor/vehicleState';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 import {

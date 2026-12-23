@@ -1,7 +1,7 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
+import { resolveQuickGameDefinitionBV } from '@/lib/battle/quickGameBV';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { resolveQuickGameDefinitionBV } from '@/stores/quickGameBV';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 
 import locustLct1V from '../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';

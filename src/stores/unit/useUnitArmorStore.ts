@@ -5,8 +5,8 @@
  * Manages armor tonnage, per-location allocation, auto-allocation, and maximize/clear.
  */
 
-import type { UnitState } from '@/stores/unitState';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
 import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';

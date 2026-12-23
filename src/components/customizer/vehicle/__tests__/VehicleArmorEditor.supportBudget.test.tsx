@@ -23,16 +23,16 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-  type VehicleState,
-} from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+  type VehicleState,
+} from '@/unit-editor/vehicleState';
 
 import { VehicleArmorDiagram } from '../VehicleArmorDiagram';
 import { VehicleArmorTab } from '../VehicleArmorTab';

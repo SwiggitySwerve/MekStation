@@ -1,6 +1,3 @@
-import type { AerospaceState } from '@/stores/aerospaceState';
-import type { UnitState } from '@/stores/unitState';
-import type { VehicleState } from '@/stores/vehicleState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type {
@@ -8,6 +5,9 @@ import type {
   ISerializedEquipment,
   ISerializedUnit,
 } from '@/types/unit/UnitSerialization';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
+import type { UnitState } from '@/unit-editor/unitState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
   buildEditableMechBVInput,
@@ -36,7 +36,6 @@ import {
   getSerializablePaidArmorTonnage,
   isPatchworkMechArmorType,
 } from '@/services/units/unitLoaderService/paidArmorTonnage';
-import { savedSourceDefinition } from '@/stores/unitSaveLineage';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
 import {
   LOCATION_SLOT_COUNTS,
@@ -68,6 +67,7 @@ import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
+import { savedSourceDefinition } from '@/unit-editor/unitSaveLineage';
 import {
   INVALID_FWS_FUEL_POINTS,
   isFwsFuelPointCount,

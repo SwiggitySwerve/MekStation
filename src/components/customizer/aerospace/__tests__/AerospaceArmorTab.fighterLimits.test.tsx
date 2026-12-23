@@ -24,7 +24,6 @@ import {
 import React from 'react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
@@ -37,6 +36,7 @@ import {
   AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import {
   maxArcArmorPoints,
   maxArcArmorPointsForLocation,

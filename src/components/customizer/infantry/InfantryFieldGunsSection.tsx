@@ -1,7 +1,7 @@
 import React from 'react';
 
-import type { InfantryFieldGunAssignment } from '@/stores/infantryState';
 import type { IFieldGunCatalogEntry } from '@/types/unit/InfantryInterfaces';
+import type { InfantryFieldGunAssignment } from '@/unit-editor/infantryState';
 
 import { customizerStyles as cs } from '../styles';
 import { getFieldGunAssignmentRowKey } from './infantryFieldGuns.helpers';

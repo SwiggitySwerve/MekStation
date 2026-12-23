@@ -17,18 +17,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import {
-  createDefaultProtoMechState,
-  type ProtoMechState,
-} from '@/stores/protoMechState';
-import {
-  createEditorLibrarySaveReceipt,
-  getEditorLibrarySavePatch,
-} from '@/stores/unitSaveStateAdapters';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  createDefaultProtoMechState,
+  type ProtoMechState,
+} from '@/unit-editor/protoMechState';
+import {
+  createEditorLibrarySaveReceipt,
+  getEditorLibrarySavePatch,
+} from '@/unit-editor/unitSaveStateAdapters';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { computeProtoWeightBreakdown } from '@/utils/construction/protomech';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';

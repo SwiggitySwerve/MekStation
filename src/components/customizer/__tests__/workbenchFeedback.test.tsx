@@ -4,9 +4,9 @@ import React from 'react';
 
 import { ToastProvider } from '@/components/shared/Toast';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import { UnitEditorWithRouting } from '../UnitEditorWithRouting';
 

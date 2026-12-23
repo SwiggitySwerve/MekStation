@@ -18,13 +18,13 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  type CreateVehicleOptions,
-} from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  createDefaultVehicleState,
+  type CreateVehicleOptions,
+} from '@/unit-editor/vehicleState';
 import * as weightComposition from '@/utils/construction/vehicle/weightComposition';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';

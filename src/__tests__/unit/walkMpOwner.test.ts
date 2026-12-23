@@ -8,7 +8,6 @@
 import { renderHook } from '@testing-library/react';
 
 import { useMovementCalculations } from '@/hooks/useMovementCalculations';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -17,6 +16,7 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { calculateEngine } from '@/utils/construction/constructionRules/components';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';

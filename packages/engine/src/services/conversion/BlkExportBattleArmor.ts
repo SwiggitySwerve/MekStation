@@ -10,11 +10,11 @@
  * - `EntityMovementMode.java:256-305` (`Leg` for foot, `Jump`, `VTOL`, `UMU`)
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
 import type {
   IBattleArmor,
   IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';

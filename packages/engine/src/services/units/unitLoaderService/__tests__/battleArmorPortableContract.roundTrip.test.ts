@@ -14,7 +14,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
@@ -27,6 +26,7 @@ import {
   BattleArmorChassisType,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/sourceMassAdapter';
 import { projectBattleArmorStateToBlkSource } from '@/utils/construction/battlearmor/suitMassProjection';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';

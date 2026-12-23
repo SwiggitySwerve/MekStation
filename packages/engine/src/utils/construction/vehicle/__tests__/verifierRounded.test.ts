@@ -27,7 +27,6 @@ import {
 } from '@/services/units/handlers/vehicleHandlerWeight';
 import { VehicleUnitHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { VTOLUnitHandler } from '@/services/units/handlers/VTOLUnitHandler';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   EngineType,
@@ -39,6 +38,7 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { roundStandardConstructionMass } from '@/utils/construction/roundedMass';
 
 import { validateVehicleConstruction } from '../vehicleValidation';

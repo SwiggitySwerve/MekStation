@@ -9,11 +9,11 @@
  */
 
 import type { IAerospaceRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
+import type { IAerospaceMountedEquipment } from '@/types/unit/AerospaceInterfaces';
 import type {
   AerospaceState,
   IAerospaceArmorAllocation,
-} from '@/stores/aerospaceState';
-import type { IAerospaceMountedEquipment } from '@/types/unit/AerospaceInterfaces';
+} from '@/unit-editor/aerospaceState';
 
 import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
 import { getAerospaceEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';

@@ -1,4 +1,4 @@
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import type { IUnitSessionIdentity } from './createUnitSession';
 import type { NormalizedVehicleConfiguration } from './vehicleMapping';

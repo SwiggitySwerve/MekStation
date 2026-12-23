@@ -7,7 +7,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { createEmptyProtoMechArmorAllocation } from '@/stores/protoMechState';
+import { createEmptyProtoMechArmorAllocation } from '@/unit-editor/protoMechState';
 
 import type { ProtoMechArmorControls } from '../ProtoMechStructureTab.logic';
 

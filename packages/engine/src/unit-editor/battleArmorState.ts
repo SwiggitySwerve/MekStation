@@ -1,4 +1,3 @@
-import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 /**
  * Battle Armor State Interface
@@ -7,6 +6,7 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  * Battle Armor are squad-based units with individual troopers.
  */
 import type { IUnitContract } from '@/types/contracts';
+import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IBABreakdown } from '@/utils/construction/battlearmor/battleArmorBV';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';

@@ -23,10 +23,6 @@ import {
   unitLoaderService,
 } from '@/services/units/unitLoaderService/unitLoader';
 import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import {
   clearAllStores,
   createUnitFromFullState,
 } from '@/stores/unitStoreRegistry';
@@ -34,6 +30,10 @@ import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { UnitStoreContext } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { Era } from '@/types/temporal/Era';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+} from '@/unit-editor/unitEditSnapshot';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

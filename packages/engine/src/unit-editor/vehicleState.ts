@@ -1,13 +1,13 @@
-import type { StoreEquipmentActions } from '@/stores/equipmentStoreActions';
+import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
+import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
  * Vehicle State Interface
  *
  * Defines the complete state for a single vehicle (combat vehicle, VTOL, or support vehicle).
  * Parallels the UnitState interface for BattleMechs but with vehicle-specific properties.
  */
-import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
-import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
+import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {

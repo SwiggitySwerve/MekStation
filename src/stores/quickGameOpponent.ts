@@ -10,11 +10,11 @@ import type {
 
 import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
 import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates';
-import { OPFOR_BV_TOLERANCE } from '@/services/generators';
 import {
   computeQuickGameForceTotals,
   createQuickGameUnitRecord,
-} from '@/stores/quickGameBV';
+} from '@/lib/battle/quickGameBV';
+import { OPFOR_BV_TOLERANCE } from '@/services/generators';
 import {
   type BiomeType,
   type IGeneratedScenario,

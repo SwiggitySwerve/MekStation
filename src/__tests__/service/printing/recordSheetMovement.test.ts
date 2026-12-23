@@ -5,8 +5,6 @@ import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantr
 import { renderInfantrySVG } from '@/services/printing/svgRecordSheetRenderer/infantryRenderer';
 import { bindProtoMech } from '@/services/printing/svgRecordSheetRenderer/protomech/bindings';
 import { renderProtoMechSVG } from '@/services/printing/svgRecordSheetRenderer/protoMechRenderer';
-import { createDefaultInfantryState } from '@/stores/infantryState';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import {
   InfantryRecordSheetDataSchema,
@@ -15,6 +13,8 @@ import {
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 
 import {
   infantrySourceState,

@@ -1,4 +1,3 @@
-import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
 import {
   assertMechCrewSeat,
   getMechCrewType,
@@ -6,6 +5,7 @@ import {
   type IMechCrewSeat,
 } from '@/types/pilot/MechCrewSeats';
 import { getMechCrewRoles } from '@/types/pilot/MechCrewType';
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 

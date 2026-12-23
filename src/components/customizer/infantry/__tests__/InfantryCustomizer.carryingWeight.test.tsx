@@ -17,11 +17,11 @@ import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 
 import { InfantryCustomizer } from '../InfantryCustomizer';
 import { InfantryStatusBar } from '../InfantryStatusBar';

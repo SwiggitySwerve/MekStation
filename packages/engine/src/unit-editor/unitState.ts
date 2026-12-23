@@ -51,7 +51,7 @@ import { generateUUID } from '@/utils/uuid';
 import type {
   AddEquipmentAtLocationResult,
   UnitEquipmentActions,
-} from './unit/unitEquipmentTypes';
+} from './unitEquipmentTypes';
 import type { ILibrarySaveReceipt } from './unitSaveState';
 
 import { MECH_DESIGN_YEAR } from './unitTemplates';

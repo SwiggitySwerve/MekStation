@@ -13,16 +13,16 @@ import type { ILibrarySaveReceipt, SaveState } from './unitSaveState';
 import type { UnitState } from './unitState';
 
 import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-} from './unit/unitEditSnapshot';
-import {
   pickPersistedAerospaceState,
   pickPersistedBattleArmorState,
   pickPersistedInfantryState,
   pickPersistedProtoMechState,
   pickPersistedVehicleState,
 } from './unitDraftPersistence';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+} from './unitEditSnapshot';
 import {
   normalizeUnitSaveEquipmentIds,
   stringifyUnitSaveFingerprint,

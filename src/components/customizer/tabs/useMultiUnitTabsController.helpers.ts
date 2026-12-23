@@ -1,12 +1,12 @@
 import type { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';
 import type { ToastConfig } from '@/components/shared/Toast';
 import type { ILoadUnitResult } from '@/services/units/unitLoaderService/types';
-import type { UnitState } from '@/stores/unitState';
 import type {
   IExportableUnit,
   IImportHandlers,
   IImportSource,
 } from '@/types/vault';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { rememberRecentUnit } from '@/components/desktop/recentUnits';
 import { IUnitIndexEntry } from '@/services/common/types';

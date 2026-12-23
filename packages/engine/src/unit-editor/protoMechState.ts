@@ -1,13 +1,13 @@
-import type { StoreEquipmentActions } from '@/stores/equipmentStoreActions';
+import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type { IUnitContract } from '@/types/contracts';
+import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
  * ProtoMech State Interface
  *
  * Defines the complete state for ProtoMech units.
  * ProtoMechs are small, Clan-tech combat walkers operating in points.
  */
-import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
-import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import type { IUnitContract } from '@/types/contracts';
+import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';

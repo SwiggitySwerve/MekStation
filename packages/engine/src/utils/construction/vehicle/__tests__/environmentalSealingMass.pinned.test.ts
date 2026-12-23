@@ -3,9 +3,9 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { computeVehicleMountedWeightBreakdown } from '../mountedWeight';
 import { resolveVehicleAccessoryMass } from '../variableEquipmentMass';

@@ -22,15 +22,15 @@ import { createUMUBADocument } from '@/services/units/handlers/__tests__/BattleA
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import {
-  createDefaultBattleArmorState,
-  type BattleArmorState,
-} from '@/stores/battleArmorState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultBattleArmorState,
+  type BattleArmorState,
+} from '@/unit-editor/battleArmorState';
 import {
   isBattleArmorMotiveMount,
   isMechanicalJumpBoosterMount,

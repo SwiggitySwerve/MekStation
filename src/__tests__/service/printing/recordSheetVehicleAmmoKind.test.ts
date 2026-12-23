@@ -7,12 +7,12 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { resolveEquipmentId } from '@/services/units/unitLoaderService/equipmentResolution';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createVehicleMountedEquipment } from '@/stores/vehicleState';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
+import { createVehicleMountedEquipment } from '@/unit-editor/vehicleState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 import {

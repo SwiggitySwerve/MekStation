@@ -17,13 +17,13 @@ import {
   hydrateOrCreateInfantry,
   unregisterInfantryStore,
 } from '@/stores/infantryStoreRegistry';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import {
   hydrateOrCreateVehicle,
   unregisterVehicleStore,
 } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 
 import {
   getLibrarySaveEditor,

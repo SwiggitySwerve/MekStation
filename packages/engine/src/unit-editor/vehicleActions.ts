@@ -34,7 +34,7 @@ import {
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
-import { calculateFlankMP } from './useVehicleStore.helpers';
+import { calculateFlankMP } from './vehicleSelectors';
 import {
   VehicleStore,
   VehicleState,

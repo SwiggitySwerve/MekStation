@@ -8,11 +8,11 @@ import {
   getVehicleMaxTonnage,
   getVehicleMinTonnage,
 } from '@/services/construction/constructionConstants';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { formatTons } from '@/utils/formatting';
 

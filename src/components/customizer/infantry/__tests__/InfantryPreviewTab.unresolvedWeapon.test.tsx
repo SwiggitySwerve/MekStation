@@ -23,12 +23,12 @@ import type { IInfantryRecordSheetData } from '@/types/printing';
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
+import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { createInfantryStore } from '@/stores/useInfantryStore';
+} from '@/unit-editor/infantryState';
 
 import { InfantryCustomizer } from '../InfantryCustomizer';
 

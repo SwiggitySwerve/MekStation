@@ -1,6 +1,5 @@
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   EngineType,
@@ -11,6 +10,7 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory as C } from '@/types/equipment';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { getVehicleHeatNeutralWeaponHeat } from '../mountedWeight';
 import { computeVehicleWeightBreakdown } from '../weightComposition';

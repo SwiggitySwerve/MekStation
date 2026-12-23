@@ -457,7 +457,7 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'packages/engine/src/services/conversion/BlkExportVehicle.ts',
     'packages/engine/src/services/conversion/BlkExportServiceCore.writers.ts',
     'packages/engine/src/types/unit/SavedDesignEligibility.ts',
-    'packages/engine/src/stores/unitSaveLineage.ts',
+    'packages/engine/src/unit-editor/unitSaveLineage.ts',
     'packages/server/src/lib/campaign/authority/soloEnrollment.ts',
     'src/components/customizer/aerospace/AerospaceArmorTab.tsx',
     'src/components/customizer/aerospace/AerospaceArmorTabSections.tsx',

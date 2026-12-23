@@ -2259,7 +2259,7 @@
   "src/stores/__tests__/nonMechSaveState.test.ts": 890,
   "src/stores/__tests__/protoMechSaveState.test.ts": 660,
   "src/stores/__tests__/protoMechUltraheavyMigration.test.ts": 540,
-  "packages/engine/src/stores/__tests__/quickGameBV.test.ts": 2020,
+  "packages/engine/src/lib/battle/__tests__/quickGameBV.test.ts": 2020,
   "src/stores/__tests__/unitEditHistoryLibrarySave.modelCheck.test.ts": 7600,
   "src/stores/__tests__/unitStoreRegistry.duplicate.test.ts": 1500,
   "src/stores/__tests__/useAerospaceStore.heatSinkPool.test.ts": 860,

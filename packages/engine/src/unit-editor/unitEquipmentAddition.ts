@@ -1,5 +1,5 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import {
   getEquipmentCalculatorService,

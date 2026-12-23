@@ -1,5 +1,5 @@
-import type { ProtoMechState } from '@/stores/protoMechState';
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { getProtoMainGunTopologyError } from '@/utils/construction/protomech';

@@ -1,4 +1,5 @@
-import type { StoreEquipmentCollectionActions } from '@/stores/equipmentStoreActions';
+import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
+import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentStoreActions';
 /**
  * Aerospace State Interface
  *
@@ -8,8 +9,7 @@ import type { StoreEquipmentCollectionActions } from '@/stores/equipmentStoreAct
  * Extended by add-aerospace-construction with fuel tonnage, fuel points,
  * heat sink pool, sub-type discriminant, and crew fields.
  */
-import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
-import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
+import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

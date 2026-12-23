@@ -7,13 +7,13 @@
 
 import { StoreApi } from 'zustand';
 
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   InfantryStore,
   InfantryState,
   createDefaultInfantryState,
   CreateInfantryOptions,
-} from '@/stores/infantryState';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+} from '@/unit-editor/infantryState';
 import { logger } from '@/utils/logger';
 
 import {

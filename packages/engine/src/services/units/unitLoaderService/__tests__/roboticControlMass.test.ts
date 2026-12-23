@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { createCalculatedEquipment } from '@/stores/unit/unitEquipmentAddition';
 import { applyTonnageChange } from '@/stores/unit/useUnitStructureStore.helpers';
 import { Era } from '@/types/temporal/Era';
+import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 import {
   getEquipmentSlotIssues,
   getSlotPlacementSummary,

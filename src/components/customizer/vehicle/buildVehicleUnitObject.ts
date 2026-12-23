@@ -11,15 +11,15 @@
  */
 
 import type { IVehicleRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
-import type {
-  IVehicleArmorAllocation,
-  IVTOLArmorAllocation,
-} from '@/stores/vehicleState';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type {
   IVehicleMountedEquipment,
   ITurretConfiguration,
 } from '@/types/unit/VehicleInterfaces';
+import type {
+  IVehicleArmorAllocation,
+  IVTOLArmorAllocation,
+} from '@/unit-editor/vehicleState';
 
 import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
 import { getVehicleEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';

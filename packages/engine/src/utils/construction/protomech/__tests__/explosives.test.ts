@@ -3,15 +3,15 @@ import { createHash } from 'node:crypto';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import {
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import {
+  computeProtoMechBVFromState,
+  createDefaultProtoMechState,
+} from '@/unit-editor/protoMechState';
 
 import { calculateProtoMechBV } from '../protoMechBV';
 import fixtures from './fixtures/explosive-sources.json';

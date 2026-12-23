@@ -1,5 +1,5 @@
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 
 import { projectInfantryDefinition } from '../infantryDefinitionProjection';
 

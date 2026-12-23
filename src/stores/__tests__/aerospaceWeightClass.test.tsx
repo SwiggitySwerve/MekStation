@@ -17,7 +17,6 @@ import {
   mapAerospaceDefinitionToState,
   type AerospaceDefinition,
 } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
@@ -27,6 +26,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 
 function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {

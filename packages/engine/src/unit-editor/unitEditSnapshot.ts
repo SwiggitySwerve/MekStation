@@ -3,17 +3,17 @@ import type { StoreApi } from 'zustand';
 import {
   normalizeUnitSaveEquipmentIds,
   stringifyUnitSaveFingerprint,
-} from '@/stores/unitSaveFingerprints';
+} from '@/unit-editor/unitSaveFingerprints';
 import {
   createUnitLibrarySaveReceipt,
   getUnitLibrarySavePatch,
-} from '@/stores/unitSaveState';
+} from '@/unit-editor/unitSaveState';
 import {
   getSaveEra,
   serializeCustomUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-import type { UnitState, UnitStore } from '../unitState';
+import type { UnitState, UnitStore } from './unitState';
 
 export type UnitEditSnapshot = Omit<
   UnitState,

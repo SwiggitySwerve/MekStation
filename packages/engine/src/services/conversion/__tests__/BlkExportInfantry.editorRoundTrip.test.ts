@@ -22,11 +22,6 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
@@ -36,6 +31,11 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  computeInfantryStateBV,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   computeInfantryCarryingWeightFromContract,

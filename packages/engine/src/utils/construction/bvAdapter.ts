@@ -6,10 +6,10 @@ import {
   mapBattleArmorDefinitionToState,
   mapProtoMechDefinitionToState,
 } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 
 /** Runtime BV entry point. Rules: the `battleValue*.RULES.md` files here. */
 import type { UnitData as MechBVInput } from './validate-bv-types';

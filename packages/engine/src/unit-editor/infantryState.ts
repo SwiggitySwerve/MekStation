@@ -1,4 +1,3 @@
-import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 /**
  * Infantry State Interface
@@ -7,6 +6,7 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  * Infantry are conventional troops with various weapon and armor configurations.
  */
 import type { IUnitContract } from '@/types/contracts';
+import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IInfantryBVBreakdown } from '@/utils/construction/infantry/infantryBV';
 import type { IInfantryMountedInstallation } from '@/utils/construction/infantry/infantrySourceMounts';
 

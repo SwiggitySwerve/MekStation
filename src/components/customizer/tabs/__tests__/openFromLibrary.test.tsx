@@ -41,10 +41,6 @@ import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMap
 import { UnitRepository } from '@/services/units/UnitRepository';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import {
-  computeInfantryStateBV,
-  calculatePlatoonStrength,
-} from '@/stores/infantryState';
-import {
   getInfantryStore,
   clearAllInfantryStores,
 } from '@/stores/infantryStoreRegistry';
@@ -55,6 +51,10 @@ import { UnitContract } from '@/types/contracts';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  computeInfantryStateBV,
+  calculatePlatoonStrength,
+} from '@/unit-editor/infantryState';
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
 import {
   getEditorSaveEra,
