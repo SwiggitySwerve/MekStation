@@ -41,7 +41,6 @@ import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync'
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IVaultIdentity } from '@/types/vault';
 
-import CampaignDashboardPage from '@/components/gameplay/pages/campaigns/dashboard/CampaignDashboardPage';
 import { ToastProvider } from '@/components/shared/Toast';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
@@ -54,6 +53,7 @@ import {
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import CampaignDashboardPage from '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';

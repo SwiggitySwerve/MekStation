@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 
-import type { IBattle } from '@/components/simulation-viewer/pages/EncounterHistory';
+import type { IBattle } from '@/pages-modules/simulation-viewer/EncounterHistory';
 
 import {
   mockBattle1,

@@ -28,4 +28,10 @@ MekStation is one app in four parts. Each part may import only the parts listed 
 
 Put it in the lowest part that can hold it. A rule or a type that a battle needs goes in the engine, even if only one screen shows it today. When a lower part needs something from a higher one, the caller passes it in.
 
+Inside the web app, screens go in one of three folders:
+
+- `src/pages`: the routes. A page reads its address and puts the parts together.
+- `src/pages-modules/<route>`: what belongs to one page or one group of pages, such as its sections, loading and launch steps.
+- `src/components/<subject>`: pieces named for what they show, which any page can use. They never import from `src/pages` or `src/pages-modules`. When a component needs something from there, that thing moves here, or to `src/lib` if it draws nothing.
+
 Rules that the code alone cannot explain are in `RULES.md` files beside that code.

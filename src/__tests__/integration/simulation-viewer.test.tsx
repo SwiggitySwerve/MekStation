@@ -19,70 +19,75 @@ import type {
   IPageAnomaly,
   IViolation,
   IThresholds,
-} from '@/components/simulation-viewer/pages/AnalysisBugs';
-import type { IBattle } from '@/components/simulation-viewer/pages/EncounterHistory';
+} from '@/pages-modules/simulation-viewer/AnalysisBugs';
+import type { IBattle } from '@/pages-modules/simulation-viewer/EncounterHistory';
 import type { ICampaignDashboardMetrics } from '@/types/simulation-viewer';
 
-import { AnalysisBugs } from '@/components/simulation-viewer/pages/AnalysisBugs';
-import { CampaignDashboard } from '@/components/simulation-viewer/pages/CampaignDashboard';
-import { EncounterHistory } from '@/components/simulation-viewer/pages/EncounterHistory';
+import { AnalysisBugs } from '@/pages-modules/simulation-viewer/AnalysisBugs';
+import { CampaignDashboard } from '@/pages-modules/simulation-viewer/CampaignDashboard';
+import { EncounterHistory } from '@/pages-modules/simulation-viewer/EncounterHistory';
 
 /* ========================================================================== */
 /*  Mocks for virtualised components (react-window doesn't work in jsdom)     */
 /* ========================================================================== */
 
-jest.mock('@/components/simulation-viewer/VirtualizedTimeline', () => ({
-  VirtualizedTimeline: ({
-    events,
-    onEventClick,
-    resolveUnitName,
-  }: {
-    events: ReadonlyArray<{
-      id: string;
-      turn: number;
-      phase: string;
-      timestamp: number;
-      type: string;
-      description: string;
-      involvedUnits: string[];
-    }>;
-    onEventClick?: (event: {
-      id: string;
-      turn: number;
-      phase: string;
-      timestamp: number;
-      type: string;
-      description: string;
-      involvedUnits: string[];
-    }) => void;
-    resolveUnitName?: (unitId: string) => string;
-  }) => (
-    <div data-testid="virtualized-timeline">
-      {events.map((event) => (
-        <div
-          key={event.id}
-          data-testid={`timeline-event-${event.id}`}
-          onClick={() => onEventClick?.(event)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') onEventClick?.(event);
-          }}
-        >
-          <span data-testid={`event-turn-${event.id}`}>Turn {event.turn}</span>
-          <span data-testid={`event-desc-${event.id}`}>
-            {event.description}
-          </span>
-          <span data-testid={`event-units-${event.id}`}>
-            {event.involvedUnits
-              .map((u) => resolveUnitName?.(u) ?? u)
-              .join(', ')}
-          </span>
-        </div>
-      ))}
-    </div>
-  ),
-}));
+jest.mock(
+  '@/pages-modules/simulation-viewer/encounter-history/VirtualizedTimeline',
+  () => ({
+    VirtualizedTimeline: ({
+      events,
+      onEventClick,
+      resolveUnitName,
+    }: {
+      events: ReadonlyArray<{
+        id: string;
+        turn: number;
+        phase: string;
+        timestamp: number;
+        type: string;
+        description: string;
+        involvedUnits: string[];
+      }>;
+      onEventClick?: (event: {
+        id: string;
+        turn: number;
+        phase: string;
+        timestamp: number;
+        type: string;
+        description: string;
+        involvedUnits: string[];
+      }) => void;
+      resolveUnitName?: (unitId: string) => string;
+    }) => (
+      <div data-testid="virtualized-timeline">
+        {events.map((event) => (
+          <div
+            key={event.id}
+            data-testid={`timeline-event-${event.id}`}
+            onClick={() => onEventClick?.(event)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') onEventClick?.(event);
+            }}
+          >
+            <span data-testid={`event-turn-${event.id}`}>
+              Turn {event.turn}
+            </span>
+            <span data-testid={`event-desc-${event.id}`}>
+              {event.description}
+            </span>
+            <span data-testid={`event-units-${event.id}`}>
+              {event.involvedUnits
+                .map((u) => resolveUnitName?.(u) ?? u)
+                .join(', ')}
+            </span>
+          </div>
+        ))}
+      </div>
+    ),
+  }),
+);
 
 jest.mock('@/components/simulation-viewer/VirtualizedViolationLog', () => ({
   VirtualizedViolationLog: ({

@@ -1,4 +1,4 @@
-import type { IBattle } from '@/components/simulation-viewer/pages/EncounterHistory';
+import type { IBattle } from '@/pages-modules/simulation-viewer/EncounterHistory';
 
 export const MOCK_BATTLES: IBattle[] = [
   {

@@ -3,7 +3,7 @@ import { axe } from 'jest-axe';
 
 import type { MultiplayerMode } from '@/lib/multiplayer/modeAvailability';
 
-import { ModeSelection } from '@/components/gameplay/pages/ModeSelection';
+import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
 
 import { ModeAvailabilityNotice } from '../ModeAvailabilityNotice';
 

@@ -36,7 +36,7 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
-import { LocalSeatCredentialPanel } from './LocalSeatCredentialPanel';
+import { LocalSeatCredentialPanel } from '../../../components/campaign/coop/LocalSeatCredentialPanel';
 import { LocalSeatOperatorPanel } from './LocalSeatOperatorPanel';
 
 function defaultCoopCampaignName(roomCode: string): string {

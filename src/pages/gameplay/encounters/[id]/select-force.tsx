@@ -19,7 +19,7 @@ import {
   buildEncounterDetailHref,
   encounterForceSelectionSideFromRouter,
   encounterRouteIdentityFromRouter,
-} from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+} from '@/lib/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { getForceTypeName } from '@/types/force';

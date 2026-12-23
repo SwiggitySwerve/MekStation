@@ -21,8 +21,8 @@ import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
+import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
-import { UnitReadinessReasons } from '@/pages-modules/gameplay/campaigns/missionLaunchReadinessPanel';
 
 import { BayEmpty } from './BayStates';
 

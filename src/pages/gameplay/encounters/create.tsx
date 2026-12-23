@@ -7,7 +7,7 @@ import { useState, useCallback } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout, Card, Input, Textarea, Button } from '@/components/ui';
-import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { SCENARIO_TEMPLATES, ScenarioTemplateType } from '@/types/encounter';
 

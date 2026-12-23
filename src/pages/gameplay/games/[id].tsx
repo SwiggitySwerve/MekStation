@@ -6,13 +6,8 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import React, { useEffect, useMemo } from 'react';
 
+import { useGameMovementPlanning } from '@/components/gameplay/battleMovement/useGameMovementPlanning';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { useGameSessionLifecycle } from '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle';
-import { useGameMovementPlanning } from '@/components/gameplay/pages/gameSession/GameSessionPage.movement';
-import { GameSessionPlanningPanel } from '@/components/gameplay/pages/gameSession/GameSessionPage.planningPanel';
-import { gameSessionRouteContext } from '@/components/gameplay/pages/gameSession/GameSessionPage.route';
-import { useRecoverSpectatorMode } from '@/components/gameplay/pages/gameSession/GameSessionPage.spectator';
-import { GameLoading } from '@/components/gameplay/pages/GameSessionPage.states';
 import { buildQuickGameTonnageFallback } from '@/components/gameplay/quickGameTokenTonnage';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
@@ -24,6 +19,11 @@ import {
   usePhysicalAttackIntentState,
   useSelectedPlanningWeapons,
 } from '@/pages-modules/gameplay/games/gameSessionPage.helpers';
+import { useGameSessionLifecycle } from '@/pages-modules/gameplay/games/GameSessionPage.lifecycle';
+import { GameSessionPlanningPanel } from '@/pages-modules/gameplay/games/GameSessionPage.planningPanel';
+import { gameSessionRouteContext } from '@/pages-modules/gameplay/games/GameSessionPage.route';
+import { useRecoverSpectatorMode } from '@/pages-modules/gameplay/games/GameSessionPage.spectator';
+import { GameLoading } from '@/pages-modules/gameplay/games/GameSessionPage.states';
 import {
   resolveGameSessionShellMode,
   useGmTacticalInterventionSurface,

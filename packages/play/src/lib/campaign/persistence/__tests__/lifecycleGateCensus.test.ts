@@ -49,7 +49,7 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'pages-modules/gameplay/campaigns/CampaignCoopEntryPanel.tsx': [
     "method: 'DELETE'",
   ],
-  'components/gameplay/pages/campaigns/dashboard/CampaignDashboardPage.tsx': [
+  'pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.tsx': [
     "method: 'DELETE'",
   ],
   // Share records, journal summaries and authority metadata only.

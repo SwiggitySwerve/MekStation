@@ -5,7 +5,8 @@ import type { IMapPreset } from '@/types/scenario';
 import { TerrainPreset } from '@/types/encounter';
 import { BiomeType } from '@/types/scenario';
 
-import { MAP_RADIUS_OPTIONS } from './pages/PreBattlePage.sections';
+/** The map radii a player can pick, in hexes. */
+export const MAP_RADIUS_OPTIONS = [5, 8, 12, 17] as const;
 
 /** An encounter map has no sand, ice, water or lava; those are open ground. */
 const TERRAIN_BY_BIOME: Readonly<Record<BiomeType, TerrainPreset>> = {

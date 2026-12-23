@@ -9,12 +9,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IGeneratedScenario } from '@/types/scenario';
 
-import {
-  EncounterDetailLoadingState,
-  EncounterDetailNotFoundState,
-} from '@/components/gameplay/pages/EncounterDetailPage.sections';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
+import {
+  buildEncounterForceSelectionHref,
+  buildEncounterPreBattleHref,
+  encounterRouteIdentityFromRouter,
+} from '@/lib/encounters/encounterRouteIdentity';
 import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
 import { isCoopMissionMatchId } from '@/pages-modules/gameplay/encounters/coopMissionEntry';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
@@ -29,10 +30,9 @@ import {
   useQuickResolveEncounterPrep,
 } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
-  buildEncounterForceSelectionHref,
-  buildEncounterPreBattleHref,
-  encounterRouteIdentityFromRouter,
-} from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+  EncounterDetailLoadingState,
+  EncounterDetailNotFoundState,
+} from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';

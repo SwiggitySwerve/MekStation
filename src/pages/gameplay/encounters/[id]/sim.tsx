@@ -11,11 +11,11 @@ import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
-import { findForceById } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
   buildEncounterDetailHref,
   encounterRouteIdentityFromRouter,
-} from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+} from '@/lib/encounters/encounterRouteIdentity';
+import { findForceById } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
   buildQuickSimBreadcrumbs,
   DEFAULT_RUN_COUNT,

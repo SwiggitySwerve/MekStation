@@ -6,8 +6,8 @@ import type { UnitFamily } from '@/types/unit/UnitIndex';
 import { Button } from '@/components/ui';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 
+import { findLibraryEntry } from '../../components/units/findLibraryEntry';
 import { EditIcon } from './detail.icons';
-import { findLibraryEntry } from './findLibraryEntry';
 
 type DesignToOpen =
   | {

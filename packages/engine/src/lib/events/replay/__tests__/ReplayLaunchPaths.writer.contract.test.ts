@@ -11,7 +11,6 @@ import { deserialize, serialize } from 'node:v8';
 
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { buildEncounterPersistBody } from '@/components/encounter/persistEncounterFromSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -32,6 +31,7 @@ import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { buildPreBattleLaunchLinkage } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
 import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import { buildEncounterPersistBody } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import { persistEncounterGame } from '@/replay-library/persistEncounterGame';
 import { persistQuickGame } from '@/replay-library/persistQuickGame';
 import {

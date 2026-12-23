@@ -5,7 +5,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IEncounter } from '@/types/encounter';
 
-import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 

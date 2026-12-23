@@ -19,7 +19,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { useIntentComposerMap } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook';
+import { useIntentComposerMap } from '@/components/gameplay/battleMovement/useIntentComposerMap';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,

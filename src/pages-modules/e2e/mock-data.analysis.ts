@@ -3,7 +3,7 @@ import type {
   IPageAnomaly,
   IThresholds,
   IViolation,
-} from '@/components/simulation-viewer/pages/AnalysisBugs';
+} from '@/pages-modules/simulation-viewer/AnalysisBugs';
 
 export const MOCK_INVARIANTS: IInvariant[] = [
   {

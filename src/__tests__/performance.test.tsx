@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { IViolation } from '@/components/simulation-viewer/pages/AnalysisBugs';
-import type { IBattleEvent } from '@/components/simulation-viewer/pages/EncounterHistory';
+import type { IViolation } from '@/pages-modules/simulation-viewer/AnalysisBugs';
+import type { IBattleEvent } from '@/pages-modules/simulation-viewer/EncounterHistory';
 
-import { VirtualizedTimeline } from '@/components/simulation-viewer/VirtualizedTimeline';
 import { VirtualizedViolationLog } from '@/components/simulation-viewer/VirtualizedViolationLog';
+import { VirtualizedTimeline } from '@/pages-modules/simulation-viewer/encounter-history/VirtualizedTimeline';
 
 function generateEvents(count: number): IBattleEvent[] {
   return Array.from({ length: count }, (_, i) => ({

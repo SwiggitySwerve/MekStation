@@ -1,14 +1,14 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 
-import type { ICampaignDashboardProps } from '@/components/simulation-viewer/pages/CampaignDashboard';
+import type { ICampaignDashboardProps } from '@/pages-modules/simulation-viewer/CampaignDashboard';
 import type { ICampaignDashboardMetrics } from '@/types/simulation-viewer';
 
 import {
   CampaignDashboard,
   formatCompactNumber,
   formatPercent,
-} from '@/components/simulation-viewer/pages/CampaignDashboard';
+} from '@/pages-modules/simulation-viewer/CampaignDashboard';
 
 const mockMetrics: ICampaignDashboardMetrics = {
   roster: { active: 12, wounded: 3, kia: 1, total: 16 },

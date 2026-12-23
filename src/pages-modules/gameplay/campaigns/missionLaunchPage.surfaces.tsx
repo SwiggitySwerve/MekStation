@@ -15,11 +15,11 @@ import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignC
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { generateUUID } from '@/utils/uuid';
 
+import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import {
   coopLaunchReadiness,
   type CoopCampaign,
 } from './missionLaunchPage.launch';
-import { MissionReadinessPanel } from './missionLaunchReadinessPanel';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {

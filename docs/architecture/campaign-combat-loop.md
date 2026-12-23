@@ -14,7 +14,7 @@ Engineers touching any of the following modules should read this doc first:
 - `packages/play/src/lib/campaign/processors/repairQueueBuilderProcessor.ts`
 - `packages/play/src/lib/campaign/processors/contractProcessor.ts`
 - `packages/play/src/lib/campaign/dailyBattleAuditBuilder.ts`
-- `src/components/gameplay/pages/campaigns/dashboard/`
+- `src/pages-modules/gameplay/campaigns/dashboard/`
 - `src/pages/gameplay/games/[id]/review.tsx`
 
 ## High-Level Round Trip

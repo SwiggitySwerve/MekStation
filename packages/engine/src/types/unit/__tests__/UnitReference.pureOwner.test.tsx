@@ -17,7 +17,7 @@ import React from 'react';
 import type { IForce } from '@/types/force';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { MapConfigEditor } from '@/components/gameplay/pages/PreBattlePage.sections';
+import { MapConfigEditor } from '@/pages-modules/gameplay/encounters/PreBattlePage.sections';
 import { TerrainPreset } from '@/types/encounter';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 
@@ -59,8 +59,8 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
           typeof import('@/components/force/ForceBuilder')
         >('@/components/force/ForceBuilder');
         const forceDetailHelpers = jest.requireActual<
-          typeof import('@/components/gameplay/pages/forces/detail/ForceDetailPage.helpers')
-        >('@/components/gameplay/pages/forces/detail/ForceDetailPage.helpers');
+          typeof import('@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers')
+        >('@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers');
         const catalogBVReport = jest.requireActual<
           typeof import('@/services/units/catalogBVReport')
         >('@/services/units/catalogBVReport');
@@ -126,12 +126,15 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
         // PreBattlePage.sections itself uses only UnitReference statically
         // (its barrel re-export of SkirmishLauncher is stubbed here to isolate
         // PreBattlePage.sections' own dependency graph).
-        jest.doMock('@/components/gameplay/pages/SkirmishLauncher', () => ({
-          SkirmishLauncher: () => null,
-        }));
+        jest.doMock(
+          '@/pages-modules/gameplay/encounters/SkirmishLauncher',
+          () => ({
+            SkirmishLauncher: () => null,
+          }),
+        );
         const preBattleSections = jest.requireActual<
-          typeof import('@/components/gameplay/pages/PreBattlePage.sections')
-        >('@/components/gameplay/pages/PreBattlePage.sections');
+          typeof import('@/pages-modules/gameplay/encounters/PreBattlePage.sections')
+        >('@/pages-modules/gameplay/encounters/PreBattlePage.sections');
         expect(typeof preBattleSections.ForceCard).toBe('function');
         expect(typeof preBattleSections.MapConfigEditor).toBe('function');
       });
@@ -148,7 +151,7 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
       jest.dontMock('@/stores/campaign/useCampaignStore');
       jest.dontMock('@/stores/campaign/useCampaignRosterStore');
       jest.dontMock('@/stores/campaign/useCampaignPersistenceStore');
-      jest.dontMock('@/components/gameplay/pages/SkirmishLauncher');
+      jest.dontMock('@/pages-modules/gameplay/encounters/SkirmishLauncher');
     }
   });
 

@@ -43,7 +43,7 @@ jest.mock('@/hooks/useP2PPeerPresence', () => ({
   useP2PPeerPresence: () => {},
 }));
 
-import { useGameSessionLifecycle } from '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle';
+import { useGameSessionLifecycle } from '@/pages-modules/gameplay/games/GameSessionPage.lifecycle';
 
 const router = {
   replace: jest.fn(),

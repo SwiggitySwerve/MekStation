@@ -17,6 +17,10 @@ import {
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import {
+  UNIT_IMPORTED_EVENT,
+  UnitImportDialog,
+} from '@/components/units/UnitImportDialog';
+import {
   ITEMS_PER_PAGE,
   UNIT_TYPE_CONFIG,
   WEIGHT_CLASS_CONFIG,
@@ -27,10 +31,6 @@ import {
   UnitGridView,
   UnitTableView,
 } from '@/pages-modules/units/list.views';
-import {
-  UNIT_IMPORTED_EVENT,
-  UnitImportDialog,
-} from '@/pages-modules/units/UnitImportDialog';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { ALL_RULES_LEVELS, RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';

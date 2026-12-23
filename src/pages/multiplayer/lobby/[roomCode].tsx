@@ -4,13 +4,14 @@
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
+import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button } from '@/components/ui/Button';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import {
   BackToMultiplayerLink,
   LobbyMatchFrame,
@@ -23,10 +24,6 @@ import {
   readMultiplayerToken,
   storeMultiplayerToken,
 } from '@/pages-modules/multiplayer/multiplayerAuthTokenStore';
-import {
-  buildWsUrl,
-  mintToken,
-} from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 import { useGmCorrectionProducers } from '@/pages-modules/multiplayer/useGmCorrectionProducers';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';

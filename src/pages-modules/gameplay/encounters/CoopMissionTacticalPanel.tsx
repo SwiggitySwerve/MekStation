@@ -18,8 +18,8 @@ import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurf
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button } from '@/components/ui/Button';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
-import { buildWsUrl } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 

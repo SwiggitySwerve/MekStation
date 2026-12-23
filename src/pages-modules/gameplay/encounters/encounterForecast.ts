@@ -12,8 +12,8 @@ import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
-import { useEncounterBattleRules } from '@/components/gameplay/pages/preBattle/EncounterBattleRules';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { useEncounterBattleRules } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
 import {
   reviewedEncounterRules,
   type EncounterRulePreview,
