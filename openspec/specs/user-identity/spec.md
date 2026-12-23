@@ -871,12 +871,12 @@ const matches = friendCodeMatchesPublicKey('ABCD-EFGH-JKLM-NPQR', publicKeyBytes
 
 ### Implementation Files
 
-- `src/services/vault/IdentityService.ts` - Core identity operations
+- `packages/play/src/services/vault/IdentityService.ts` - Core identity operations
 - `src/services/vault/IdentityRepository.ts` - Database persistence
 - `src/pages/api/vault/identity/index.ts` - API endpoints
 - `src/types/vault/VaultCoreTypes.ts` - TypeScript identity interfaces (barrel: `src/types/vault/VaultInterfaces.ts`)
 - `src/__tests__/api/vault/identity.test.ts` - API tests
-- `src/services/vault/__tests__/IdentityService.test.ts` - Service tests
+- `packages/play/src/services/vault/__tests__/IdentityService.test.ts` - Service tests
 
 ---
 

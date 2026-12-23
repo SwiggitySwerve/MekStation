@@ -14,6 +14,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
@@ -49,10 +50,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  fastForwardCampaign,
-  type FastForwardBattleRunner,
-} from '../fastForwardCampaign';
+import { fastForwardCampaign } from '../fastForwardCampaign';
 import { buildFastForwardFixture } from '../fastForwardFixture';
 
 interface BridgeCampaignView {

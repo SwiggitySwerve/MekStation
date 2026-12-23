@@ -26,6 +26,7 @@ import type { IAdaptedUnit } from '@/engine/types';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
+import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededRandom } from '@/simulation/core';
 import {
   Facing,
@@ -67,7 +68,6 @@ import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateH
 import {
   applyReplayStreamEvents,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
 import {

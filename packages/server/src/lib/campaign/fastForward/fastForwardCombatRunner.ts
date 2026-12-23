@@ -41,8 +41,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardCampaign';
-import type { FastForwardBridgedScenarioHandoff } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
+import type { FastForwardBridgedScenarioHandoff } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';

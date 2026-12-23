@@ -1,6 +1,6 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/coopHostRegistry';
+import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/reconcileCoopOutcome';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 

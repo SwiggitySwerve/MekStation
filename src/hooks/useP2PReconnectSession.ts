@@ -5,7 +5,6 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
-  answerReconnectRequest,
   matchLogStorage,
   MatchLogStorageUnavailableError,
   reconcileMatchLogMirror,
@@ -14,6 +13,7 @@ import {
   type MatchLogPrefixVerdict,
 } from '@/lib/p2p';
 import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
+import { answerReconnectRequest } from '@/lib/p2p/reconnectResponse';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType } from '@/types/gameplay';
 import { assertGameEventBatchAdmissible } from '@/utils/gameplay/gameSession';

@@ -11,6 +11,7 @@
 
 import { create, type StateCreator } from 'zustand';
 
+import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
@@ -56,7 +57,6 @@ import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState'
 import type {
   CampaignSaveEvent,
   CampaignSaveSnapshot,
-  ICampaignLaunchConflict,
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';
@@ -84,7 +84,6 @@ export type {
   CampaignFlushSkipReason,
   CampaignSaveState,
   ICampaignFlushSkip,
-  ICampaignLaunchConflict,
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';

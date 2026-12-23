@@ -49,47 +49,22 @@
  */
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
+import type {
+  FastForwardBattleRunner,
+  FastForwardBridgedScenarioHandoff,
+} from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
+/** Fail-loud expectations (spec: "Fixture Expectations Fail Loud"). */
+import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { usePilotStore } from '@/stores/usePilotStore';
-
+import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 // =============================================================================
 // Types
 // =============================================================================
-
-/** Minimal identity of a newly bridged scenario, handed to the combat runner. */
-export interface FastForwardBridgedScenarioHandoff {
-  readonly scenarioId: string;
-  readonly contractId: string;
-  readonly encounterId: string;
-  /** The run-wide head, when the gate is on (umbrella 10.3). */
-  readonly expectedHead?: IExpectedBranchHead;
-}
-
-/** What a battle runner reports back once a bridged scenario has been fought. */
-export interface FastForwardBattleRunResult {
-  readonly matchId: string;
-  /** Whatever seed value the runner derived — recorded, never re-derived here. */
-  readonly seed: string | number;
-}
-
-/**
- * Injected combat-runner hand-off (group 3 stub point, task 2.1c). Returns
- * `null` to skip a bridged scenario without recording a battle (e.g. a
- * `Draft`-status encounter with no resolvable force — left to the runner's
- * judgment per design Open Questions).
- */
-export type FastForwardBattleRunner = (
-  handoff: FastForwardBridgedScenarioHandoff,
-) => MaybePromise<FastForwardBattleRunResult | null>;
-
-/** Fail-loud expectations (spec: "Fixture Expectations Fail Loud"). */
-import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
-
-import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 
 export interface FastForwardExpectations {
   readonly minScenariosBridged?: number;

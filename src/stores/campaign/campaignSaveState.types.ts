@@ -2,6 +2,7 @@
  * Types, discriminated posture union, and canonical transition table for
  * `campaignSaveState.ts`. Re-exported verbatim from `campaignSaveState.ts`.
  */
+import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignSaveMetadata,
@@ -17,18 +18,6 @@ export interface ICampaignFlushSkip {
   readonly campaignId: string;
   readonly byteLength: number;
   readonly capBytes: number;
-}
-
-/** Launch heads and save row versions are distinct evidence, never interchangeable. */
-export interface ICampaignLaunchConflict {
-  readonly code: string;
-  readonly reason: string;
-  readonly activeHead: {
-    readonly branchId: string;
-    readonly revision: number;
-    readonly effectiveGeneration: number;
-  };
-  readonly resyncAction: string;
 }
 
 /** Typed evidence accompanying a stale whole-envelope write's 409. */
