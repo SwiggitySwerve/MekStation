@@ -404,6 +404,11 @@ export function isFirstOfMonth(date: Date): boolean {
   return date.getUTCDate() === 1;
 }
 
+/** Whether a date is the first day of January, April, July or October. */
+export function isFirstOfQuarter(date: Date): boolean {
+  return isFirstOfMonth(date) && date.getUTCMonth() % 3 === 0;
+}
+
 /**
  * Check if a date is a Monday.
  */

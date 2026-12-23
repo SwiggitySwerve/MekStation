@@ -2,6 +2,11 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IInjury } from '@/types/campaign/Person';
 import type { IGmTimeCascadeExternalEffectProjection } from '@/types/interventions';
 
+import {
+  canReturnToDuty,
+  isRosterPilotRecovering,
+  RETURNED_TO_DUTY,
+} from '@/lib/campaign/personnel/statusRules';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 interface IRosterRecoverySnapshot {
@@ -30,6 +35,8 @@ interface IRosterRecoveryPatch {
   readonly status: CampaignPilotStatus;
   readonly recoveryTime: number;
   readonly injuries: readonly IInjury[];
+  /** Set when the pilot returns to duty; absent in older approved effects. */
+  readonly wounds?: number;
 }
 
 interface IRosterRecoveryAfterSnapshot extends IRosterRecoverySnapshot {
@@ -82,7 +89,7 @@ function projectRosterEntryRecovery(
   const injuries = entry.injuries ?? [];
   const recoveryTime = Math.max(0, entry.recoveryTime ?? 0);
   const isRecovering =
-    entry.status === CampaignPilotStatus.Wounded ||
+    isRosterPilotRecovering(entry) ||
     recoveryTime > 0 ||
     injuries.some((injury) => !injury.permanent && injury.daysToHeal > 0);
 
@@ -99,18 +106,15 @@ function projectRosterEntryRecovery(
     )
     .filter((injury) => injury.permanent || injury.daysToHeal > 0);
   const projectedRecoveryTime = Math.max(0, recoveryTime - days);
-  const hasHealableInjuries = projectedInjuries.some(
-    (injury) => !injury.permanent,
-  );
-  const projectedStatus =
-    entry.status === CampaignPilotStatus.Wounded &&
-    projectedRecoveryTime === 0 &&
-    !hasHealableInjuries
-      ? CampaignPilotStatus.Active
-      : entry.status;
+  const returnsToDuty =
+    isRosterPilotRecovering(entry) &&
+    canReturnToDuty(projectedInjuries, projectedRecoveryTime);
+  const projectedStatus = returnsToDuty
+    ? RETURNED_TO_DUTY.status
+    : entry.status;
 
   if (
-    projectedStatus === entry.status &&
+    !returnsToDuty &&
     projectedRecoveryTime === recoveryTime &&
     injurySnapshotsEqual(injuries, projectedInjuries)
   ) {
@@ -134,6 +138,7 @@ function projectRosterEntryRecovery(
       status: projectedStatus,
       recoveryTime: projectedRecoveryTime,
       injuries: projectedInjuries,
+      ...(returnsToDuty ? { wounds: RETURNED_TO_DUTY.wounds } : {}),
     },
   };
   const summary = buildRecoverySummary({
@@ -247,11 +252,14 @@ function readRosterRecoveryPatch(
 
   const injuries = value.injuries.map(readInjury).filter(isDefined);
   if (injuries.length !== value.injuries.length) return null;
+  const { wounds } = value;
+  if (wounds !== undefined && !isNonNegativeInteger(wounds)) return null;
 
   return {
     status: value.status,
     recoveryTime: value.recoveryTime,
     injuries,
+    ...(wounds === undefined ? {} : { wounds }),
   };
 }
 

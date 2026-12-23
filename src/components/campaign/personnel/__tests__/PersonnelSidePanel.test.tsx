@@ -40,7 +40,7 @@ jest.mock('@/components/pilots/PilotAbilitiesPanel', () => ({
   ),
 }));
 
-// CrewAssignmentPanel pulls in useForceStore + useRouter; stub it because
+// CrewAssignmentPanel pulls in the campaign stores; stub it because
 // its own behavior is tested separately.
 jest.mock('../CrewAssignmentPanel', () => ({
   CrewAssignmentPanel: ({ pilotId }: { pilotId: string }) => (

@@ -1,5 +1,7 @@
 /** @spec openspec/specs/encounter-system/spec.md */
-import type { IEncounterValidationResult } from '@/types/encounter';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IEncounter, IEncounterValidationResult } from '@/types/encounter';
+import type { IForce } from '@/types/force';
 
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 
@@ -83,4 +85,37 @@ export async function validateExistingEncounter(
     throw new Error('Failed to validate existing encounter');
   }
   return validation;
+}
+
+/**
+ * Whether the encounter's player force still names each roster unit's design.
+ * A refit after the encounter was made leaves the old design in its force,
+ * and a battle refuses a unit whose force and roster disagree.
+ */
+export async function encounterFieldsCurrentDesigns(
+  encounterId: string,
+  rosterUnits: readonly IRosterUnitProjection[],
+  fetchImpl: FetchImpl,
+): Promise<boolean> {
+  const { encounter } = await readApiJson<{
+    readonly encounter?: Pick<IEncounter, 'playerForce'>;
+  }>(
+    await fetchImpl(encounterPath(encounterId)),
+    'Failed to read existing encounter',
+  );
+  const forceId = encounter?.playerForce?.forceId;
+  if (!forceId) return true;
+  const { force } = await readApiJson<{
+    readonly force?: Pick<IForce, 'assignments'>;
+  }>(
+    await fetchImpl(`/api/forces/${encodeURIComponent(forceId)}`),
+    'Failed to read existing encounter force',
+  );
+  const refs = new Map(rosterUnits.map((unit) => [unit.unitId, unit.unitRef]));
+  return (force?.assignments ?? []).every(
+    ({ rosterUnitId, unitId }) =>
+      !rosterUnitId ||
+      !refs.has(rosterUnitId) ||
+      refs.get(rosterUnitId) === unitId,
+  );
 }

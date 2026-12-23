@@ -212,39 +212,50 @@ describe('acquisitionProcessor', () => {
   });
 
   // ==========================================================================
-  // Skip Conditions
+  // Acquisition system off
   // ==========================================================================
 
-  describe('skip conditions', () => {
-    it('should skip when useAcquisitionSystem is false', () => {
+  describe('with the acquisition system off', () => {
+    it.each([false, undefined])(
+      'ships a pending order without a roll or retry wait when the option is %s',
+      (useAcquisitionSystem) => {
+        const campaign = createTestCampaign({
+          options: {
+            ...createDefaultCampaignOptions(),
+            useAcquisitionSystem,
+          },
+          shoppingList: {
+            items: [
+              createPendingRequest({
+                attempts: 3,
+                lastAttemptDate: new Date('3025-01-15').toISOString(),
+              }),
+            ],
+          },
+        });
+        // The lowest die would fail any availability roll.
+        const random = jest.fn(() => 0);
+
+        const result = acquisitionProcessor.process(
+          campaign,
+          campaign.currentDate,
+          random,
+        );
+
+        expect(result.campaign.shoppingList?.items[0].status).toBe(
+          'in_transit',
+        );
+        expect(result.events.map((event) => event.data?.eventType)).toEqual([
+          'acquisition_success',
+        ]);
+        // The one draw is the transit time.
+        expect(random).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('returns the same campaign when there are no orders', () => {
       const campaign = createTestCampaign({
-        options: {
-          ...createDefaultCampaignOptions(),
-          useAcquisitionSystem: false,
-        },
-        shoppingList: {
-          items: [createPendingRequest()],
-        },
-      });
-
-      const result = acquisitionProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-
-      expect(result.campaign).toBe(campaign);
-      expect(result.events).toHaveLength(0);
-    });
-
-    it('should skip when useAcquisitionSystem is undefined', () => {
-      const campaign = createTestCampaign({
-        options: {
-          ...createTestCampaign().options,
-          useAcquisitionSystem: undefined,
-        },
-        shoppingList: {
-          items: [createPendingRequest()],
-        },
+        options: createDefaultCampaignOptions(),
       });
 
       const result = acquisitionProcessor.process(

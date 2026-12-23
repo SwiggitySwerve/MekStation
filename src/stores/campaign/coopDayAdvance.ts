@@ -21,13 +21,14 @@ import type { CampaignCommitResult } from './useCampaignStore.types';
 import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import {
   commitDay,
-  computeDay,
+  computeDays,
   errorMessage,
-  installDay,
+  installDays,
   toastNotSaved,
   type CampaignGet,
   type CampaignSet,
   type DayNotSavedReporter,
+  type ICampaignAdvance,
   type IComputedDay,
 } from './campaignDayCommit';
 import {
@@ -70,8 +71,9 @@ export function coopHostTransport(
  * 1. A dirty campaign is saved first (the 6.2a contract: the command is sent
  *    from an acknowledged save). A save that fails refuses the day; nothing
  *    is computed or sent.
- * 2. The day is computed (computeDay). A throw is rolled back and reported,
- *    and AdvanceDay is never sent.
+ * 2. The day is computed (computeDays). A throw is rolled back and reported,
+ *    and AdvanceDay is never sent. A journey is computed whole and sent as
+ *    one AdvanceDay of that many days, so the host never holds part of one.
  * 3. AdvanceDay goes to the live host. A refusal (an Error frame carrying the
  *    intent's id), a timeout, a transport error or a campaign switch rolls
  *    the computed day back (the processors' roster and vault writes
@@ -110,6 +112,7 @@ export async function advanceCoopDayThroughHost(
   get: CampaignGet,
   transport: ICampaignSyncTransport,
   campaign: ICampaign,
+  advance: ICampaignAdvance,
 ): Promise<DayReport | null> {
   // Awaited only when there is something to save, so a clean campaign's
   // intent goes out in the same tick as the call.
@@ -129,12 +132,12 @@ export async function advanceCoopDayThroughHost(
   // commit starts from.
   const savedVersion = useCampaignPersistenceStore.getState().baseVersion;
   const snapshot = captureDayAdvanceSnapshot(get, base);
-  let day: IComputedDay;
+  let days: readonly IComputedDay[];
   try {
-    day = computeDay(get, base, snapshot);
+    days = computeDays(get, base, snapshot, advance);
   } catch (error) {
     toastNotSaved(
-      'day advance',
+      advance.name,
       errorMessage(error),
       rollbackDayAdvance(set, get, snapshot),
     );
@@ -142,7 +145,7 @@ export async function advanceCoopDayThroughHost(
   }
   const discard = (): void =>
     toastIfRestoreFailed(rollbackDayAdvance(set, get, snapshot));
-  const answer = await sendAdvanceDay(transport, base);
+  const answer = await sendAdvanceDay(transport, base, advance.days);
   if (answer.kind === 'timeout' || answer.kind === 'unconfirmed') {
     if (answer.kind === 'unconfirmed') {
       logger.warn('[coopDayAdvance] AdvanceDay answer unconfirmed', {
@@ -264,8 +267,18 @@ export async function advanceCoopDayThroughHost(
           snapshot.rosterCampaignId,
           snapshot.appliedRosterPilots,
         );
-      recordPipelineWrites(installSnapshot, day.report.campaign.missions);
-      return installDay(set, get, day, installSnapshot, queuedBeforeRefresh);
+      recordPipelineWrites(
+        installSnapshot,
+        days[days.length - 1].report.campaign.missions,
+      );
+      return installDays(
+        set,
+        get,
+        days,
+        installSnapshot,
+        advance,
+        queuedBeforeRefresh,
+      );
     },
     toastHostAdvancedNotSaved,
   );
@@ -368,7 +381,11 @@ function toastIfRestoreFailed(restoreFailure: string | null): void {
   });
 }
 
-/** The AdvanceDay intent id for the day `campaign` is on. */
+/**
+ * The AdvanceDay intent id for the day `campaign` is on. It does not name the
+ * day count, so a day and a journey sent from the same date are one command
+ * and the host never commits both.
+ */
 function advanceDayIntentId(campaign: ICampaign): string {
   return `host-advance-day-${campaign.id}-${campaign.currentDate.toISOString()}`;
 }
@@ -381,7 +398,7 @@ type AdvanceDayAnswer =
   | { readonly kind: 'timeout' };
 
 /**
- * Send the AdvanceDay host intent for the day `campaign` is on and resolve
+ * Send the AdvanceDay host intent for `days` from `campaign`'s date and resolve
  * with the host's answer on `transport`: committed when a CampaignDayAdvanced
  * event of the campaign arrives, refused with the code of the Error frame
  * carrying the intent's id, unconfirmed with the
@@ -393,6 +410,7 @@ type AdvanceDayAnswer =
 function sendAdvanceDay(
   transport: ICampaignSyncTransport,
   campaign: ICampaign,
+  days: number,
 ): Promise<AdvanceDayAnswer> {
   const intentId = advanceDayIntentId(campaign);
   return new Promise((resolve) => {
@@ -440,7 +458,7 @@ function sendAdvanceDay(
         kind: 'AdvanceDay',
         campaignId: campaign.id,
         intentId,
-        payload: { days: 1 },
+        payload: { days },
       });
     } catch (error) {
       unconfirmed(error instanceof Error ? error.message : 'co-op push failed');

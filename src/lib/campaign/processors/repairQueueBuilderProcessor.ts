@@ -38,7 +38,10 @@ import {
   matchPartsAgainstSalvage,
   type ISalvagePool,
 } from '../repair/repairQueueBuilder';
-import { subtractOutstandingRepairWork } from '../repair/repairQueueBuilder.reconcile';
+import {
+  cancelSurplusRepairTickets,
+  subtractOutstandingRepairWork,
+} from '../repair/repairQueueBuilder.reconcile';
 
 // =============================================================================
 // Campaign Extension (Wave 2 / 3a / 3b shared)
@@ -90,8 +93,8 @@ function existingTicketIds(
 /**
  * Process one outcome × unit combination. Returns 0 or more new tickets.
  * Skips tickets whose IDs already exist in the queue (idempotent).
- * With `committedWork`, active tickets in it are treated as already
- * restoring their share of the deficit, so only uncommitted work is built.
+ * Active tickets in `committedWork` are treated as already restoring their
+ * share of the deficit, so only uncommitted work is built.
  */
 function processOutcomeUnit(
   campaign: ICampaignWithBattleState,
@@ -99,7 +102,7 @@ function processOutcomeUnit(
   unitId: string,
   alreadyQueued: ReadonlySet<string>,
   createdAt: string,
-  committedWork: readonly IRepairTicket[] | null,
+  committedWork: readonly IRepairTicket[],
 ): readonly IRepairTicket[] {
   const state = campaign.unitCombatStates?.[unitId];
   const maxState = campaign.unitMaxStates?.[unitId];
@@ -108,9 +111,7 @@ function processOutcomeUnit(
   if (!state || !maxState) return [];
 
   const tickets = buildTicketsFromUnitState({
-    state: committedWork
-      ? subtractOutstandingRepairWork(state, maxState, committedWork)
-      : state,
+    state: subtractOutstandingRepairWork(state, maxState, committedWork),
     maxState,
     matchId: outcome.matchId,
     createdAt,
@@ -147,29 +148,45 @@ export const repairQueueBuilderProcessor: IDayProcessor = {
   displayName: 'Repair Queue Builder',
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    return buildRepairQueue(campaign, date, false);
+    const repairQueue = cancelSurplusRepairTickets(campaign);
+    if (repairQueue === campaign.repairQueue)
+      return buildRepairQueue(campaign, date);
+    const cancelled = repairQueue!.filter(
+      (ticket, index) => ticket !== campaign.repairQueue![index],
+    ).length;
+    const built = buildRepairQueue({ ...campaign, repairQueue }, date);
+    return {
+      campaign: built.campaign,
+      events: [
+        {
+          type: 'repair-tickets-cancelled',
+          description: `Cancelled ${cancelled} repair ticket(s) with no damage left to repair`,
+          severity: 'info',
+          data: { ticketCount: cancelled },
+        },
+        ...built.events,
+      ],
+    };
   },
 };
 
-/**
- * Settlement owner: same outcome walk as the day processor, except tickets
- * cover only work that no active ticket for the unit (from an earlier
- * match, a manual or maintenance order, or an earlier outcome in this
- * call) already commits. With no active tickets for a unit it produces
- * exactly the day processor's result. Completed and cancelled tickets
- * commit nothing, so damage left open by them is queued again.
- */
+/** Solo settlement: the day processor's queue for the battle just applied. */
 export function processSettlementRepairQueue(
   campaign: ICampaign,
   date: Date,
 ): IDayProcessorResult {
-  return buildRepairQueue(campaign, date, true);
+  return buildRepairQueue(campaign, date);
 }
 
+/**
+ * New tickets cover only work that no active ticket for the unit (from an
+ * earlier match, a manual or maintenance order, or an earlier outcome in this
+ * call) already commits. Completed and cancelled tickets commit nothing, so
+ * damage left open by them is queued again.
+ */
 function buildRepairQueue(
   campaign: ICampaign,
   date: Date,
-  reconcileCommittedWork: boolean,
 ): IDayProcessorResult {
   // Narrow to extended campaign (all extension fields are optional).
   const extended = campaign as ICampaignWithBattleState & {
@@ -224,9 +241,7 @@ function buildRepairQueue(
         unitId,
         alreadyQueued,
         createdAt,
-        reconcileCommittedWork
-          ? [...(extended.repairQueue ?? []), ...newTickets]
-          : null,
+        [...(extended.repairQueue ?? []), ...newTickets],
       );
       perOutcomeCount += ticketsForUnit.length;
       for (const ticket of ticketsForUnit) {

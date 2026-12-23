@@ -192,17 +192,91 @@ describe('processSettlementRepairQueue', () => {
     expect(second.queue.filter((t) => t.matchId === 'd2')).toEqual([]);
   });
 
-  it('the day processor still re-derives the full deficit (unchanged path)', () => {
+  it('the day processor queues nothing twice when a second battle adds no damage', () => {
     const first = duel1();
     const second = repairQueueBuilderProcessor.process(
       settlementInput(first.campaign, 'd2'),
       DAY_2,
     );
+    expect((second.campaign as ICampaignWithBattleState).repairQueue).toBe(
+      first.queue,
+    );
+  });
+
+  it('the day processor cancels the overlap an older save stacked up', () => {
+    const first = duel1();
+    // What the old day path queued: every shortage again under the new match.
+    const stacked = [
+      ...first.queue,
+      ...first.queue.map((t) => ({
+        ...t,
+        matchId: 'd2',
+        ticketId: t.ticketId.replace('ticket-d1-', 'ticket-d2-'),
+      })),
+    ];
+    const manual: IRepairTicket = {
+      ...first.queue[0],
+      ticketId: 'manual-1',
+      matchId: null,
+      source: 'manual',
+    };
+    const campaign = {
+      ...first.campaign,
+      repairQueue: [...stacked, manual],
+    };
+    const day = repairQueueBuilderProcessor.process(
+      settlementInput(campaign, 'd2'),
+      DAY_2,
+    ).campaign as ICampaignWithBattleState;
+    expect(summary(day.repairQueue ?? [])).toEqual([
+      'd1|armor|RL||26|cancelled',
+      'd1|ammo|lrm-a||8|cancelled',
+      'd1|ammo|lrm-b||8|cancelled',
+      'd1|ammo|srm-c||15|cancelled',
+      'd2|armor|RL||26|queued',
+      'd2|ammo|lrm-a||8|queued',
+      'd2|ammo|lrm-b||8|queued',
+      'd2|ammo|srm-c||15|queued',
+      'null|armor|RL||26|queued',
+    ]);
     expect(
-      ((second.campaign as ICampaignWithBattleState).repairQueue ?? []).filter(
-        (t) => t.matchId === 'd2',
-      ),
-    ).toHaveLength(4);
+      (
+        repairQueueBuilderProcessor.process(day, DAY_2)
+          .campaign as ICampaignWithBattleState
+      ).repairQueue,
+    ).toBe(day.repairQueue);
+  });
+
+  it('the day processor leaves a lone ticket whose damage no longer shows', () => {
+    const first = duel1();
+    const repaired = {
+      ...first.campaign,
+      unitCombatStates: {
+        [UNIT]: {
+          ...afterDuel1(),
+          currentArmorPerLocation: MAX.maxArmorPerLocation,
+        },
+      },
+    };
+    const day = repairQueueBuilderProcessor.process(repaired, DAY_2)
+      .campaign as ICampaignWithBattleState;
+    expect(day.repairQueue).toBe(first.queue);
+  });
+
+  it('the day processor keeps the tickets of two battles that split one shortage', () => {
+    const first = duel1();
+    const worse: IUnitCombatState = {
+      ...afterDuel1(),
+      currentArmorPerLocation: { RL: 0, LT: 10, CT: 25 },
+    };
+    const second = repairQueueBuilderProcessor.process(
+      settlementInput(first.campaign, 'd2', worse),
+      DAY_2,
+    ).campaign as ICampaignWithBattleState;
+    expect(summary(second.repairQueue ?? [])).toEqual([
+      ...summary(first.queue),
+      'd2|armor|LT||8|queued',
+    ]);
   });
 
   it('queues exactly the additional work when the deficit grows', () => {

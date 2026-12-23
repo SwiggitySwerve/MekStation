@@ -6,7 +6,10 @@ import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { buildStarmapSystemLenses } from '../starmapTravelLenses';
-import { buildStarmapTravelPreview } from '../starmapTravelPreview';
+import {
+  buildStarmapTravelPreview,
+  departForSystem,
+} from '../starmapTravelPreview';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from '../starmapTravelRules';
 
 function makeCampaign() {
@@ -45,22 +48,21 @@ describe('starmap travel preview', () => {
     expect(campaign.finances.balance.amount).toBe(1_000_000);
   });
 
-  it('projects the after-campaign destination, date, fee transaction, and funds', () => {
+  it('departs with the fee paid and the destination set, on the same date', () => {
     const campaign = makeCampaign();
     const preview = buildStarmapTravelPreview(campaign, 'luthien', {
       generatedAt: '3025-01-01T12:00:00.000Z',
     });
 
-    expect(preview.afterCampaign?.currentSystemId).toBe('luthien');
-    expect(preview.afterCampaign?.currentDate.toISOString()).toBe(
-      preview.arrivalDate,
-    );
-    expect(preview.afterCampaign?.finances.transactions.at(-1)).toMatchObject({
+    const departed = departForSystem(campaign, preview);
+    expect(departed.currentSystemId).toBe('luthien');
+    expect(departed.currentDate).toBe(campaign.currentDate);
+    expect(departed.finances.transactions.at(-1)).toMatchObject({
       type: 'overhead',
       description: expect.stringContaining('Travel fee from Terra to Luthien'),
     });
-    expect(preview.afterCampaign?.finances.balance.amount).toBe(
-      preview.projectedFunds.amount,
+    expect(departed.finances.balance.amount).toBe(
+      campaign.finances.balance.amount - preview.travelFees.amount,
     );
     expect(preview.projectedFunds.amount).toBeLessThan(
       campaign.finances.balance.amount,
@@ -110,7 +112,7 @@ describe('starmap travel preview', () => {
     expect(preview.progressSummary.repairProgressEvents).toBeGreaterThan(0);
     expect(preview.progressSummary.repairCompletedEvents).toBe(1);
     expect(preview.progressSummary.medicalSummary).toBe(
-      'Pilot recovery is handled in the Medical Bay; this preview shows travel time and upkeep only.',
+      'Pilots recover during the journey; this estimate does not show it.',
     );
     expect(preview.progressSummary.medicalSummary).not.toContain(
       'roster-owned',
@@ -129,11 +131,6 @@ describe('starmap travel preview', () => {
         data: { ticketId: 'repair-rt', unitId: 'atlas-1' },
       }),
     ]);
-    expect(preview.afterCampaign?.repairQueue).toEqual([]);
-    expect(preview.afterCampaign?.unitCombatStates['atlas-1']).toMatchObject({
-      currentArmorPerLocation: { RT: 10 },
-      lastUpdated: '3025-01-02T00:00:00.000Z',
-    });
     expect(campaign.repairQueue[0]).toMatchObject({
       status: 'queued',
       remainingHours: 16,
@@ -182,7 +179,6 @@ describe('starmap travel preview', () => {
     });
 
     expect(preview.status).toBe('blocked');
-    expect(preview.afterCampaign).toBeUndefined();
     expect(preview.reasons.join(' ')).toContain('above the 1-jump');
   });
 
@@ -193,7 +189,6 @@ describe('starmap travel preview', () => {
     });
 
     expect(preview.status).toBe('blocked');
-    expect(preview.afterCampaign).toBeUndefined();
     expect(preview.jumpCount).toBe(0);
     expect(preview.elapsedDays).toBe(0);
     expect(preview.departureDate).toBe('3025-01-01T00:00:00.000Z');

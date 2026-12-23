@@ -365,6 +365,32 @@ describe('campaignCommandActions', () => {
       ).toBe(false);
     });
 
+    it('keeps the skills shown in the offer', () => {
+      seedCampaign();
+      const offer = SAMPLE_CANDIDATES[0];
+      hireCandidate(offer.id);
+      const recruit = useCampaignRosterStore
+        .getState()
+        .pilots.find((p) => p.pilotName === offer.name);
+      expect(recruit?.statblockData).toEqual({
+        name: offer.name,
+        gunnery: offer.skills.gunnery,
+        piloting: offer.skills.piloting,
+      });
+    });
+
+    it('gives a recruit without combat skills no made-up ones', () => {
+      seedCampaign();
+      const offer = SAMPLE_CANDIDATES[1];
+      expect(offer.skills.gunnery).toBeUndefined();
+      expect(hireCandidate(offer.id).applied).toBe(true);
+      const recruit = useCampaignRosterStore
+        .getState()
+        .pilots.find((p) => p.pilotName === offer.name);
+      expect(recruit).toBeDefined();
+      expect(recruit?.statblockData).toBeUndefined();
+    });
+
     it('debits the hire cost from the balance', () => {
       seedCampaign();
       const before = selectBalance(currentCampaign()).amount;

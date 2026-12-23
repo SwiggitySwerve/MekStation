@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -87,6 +88,11 @@ export default function AcquisitionsPage(): React.ReactElement {
         <AcquisitionsPanel
           shoppingList={shoppingList}
           partsInventory={partsInventory}
+          repairNeeds={partsNeeded(
+            campaign.repairQueue,
+            partsInventory,
+            shoppingList,
+          )}
           currentDate={campaign.currentDate}
           onAddRequest={handleAddRequest}
           onRemoveRequest={handleRemoveRequest}

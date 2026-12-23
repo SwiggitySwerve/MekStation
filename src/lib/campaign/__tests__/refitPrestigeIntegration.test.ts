@@ -99,7 +99,25 @@ describe('refit integration — launch, advance, swap (task 9.1)', () => {
     expect(advanced.advanced).toBe(true);
     expect(advanced.order.status).toBe('in-progress');
 
-    let campaign = makeCampaign({ refitOrders: [advanced.order] });
+    let campaign = makeCampaign({
+      refitOrders: [
+        {
+          ...advanced.order,
+          targetDesign: {
+            unitRef: 'custom-refit',
+            sourceVersion: 1,
+            chassis: 'Test',
+            variant: 'Refit',
+            limits: {
+              unitId: 'unit-1',
+              maxArmorPerLocation: {},
+              maxStructurePerLocation: {},
+              maxAmmoPerBin: {},
+            },
+          },
+        },
+      ],
+    });
     const estimatedHours = advanced.order.estimatedHours;
 
     // Advance days until the refit completes. The processor consumes a

@@ -116,7 +116,8 @@ export interface PilotStoreActions {
   ) => Promise<boolean>;
   /**
    * Purchase a Phase 5 SPA. Hits the unified endpoint with `spaId`,
-   * forwarding designation + creation-flow flags. Returns true on
+   * forwarding the designation; the server decides whether the pilot is
+   * still being created. Returns true on
    * success and refreshes the pilot list so the panel sees the new XP
    * pool / ability roster.
    */
@@ -125,15 +126,10 @@ export interface PilotStoreActions {
     spaId: string,
     options?: {
       designation?: import('@/types/pilot').IPilotAbilityDesignation;
-      isCreationFlow?: boolean;
     },
   ) => Promise<boolean>;
   /** Remove an SPA from a pilot (creation flow only). Refunds XP. */
-  removeSPA: (
-    pilotId: string,
-    spaId: string,
-    options?: { isCreationFlow?: boolean },
-  ) => Promise<boolean>;
+  removeSPA: (pilotId: string, spaId: string) => Promise<boolean>;
   /** Set filter */
   setShowActiveOnly: (value: boolean) => void;
   /** Set search query */
