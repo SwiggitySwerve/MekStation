@@ -16,7 +16,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { EncounterStatus } from '@/types/encounter';
+import { EncounterStatus, VictoryConditionType } from '@/types/encounter';
 
 import {
   getEncounterRepository,
@@ -107,6 +107,27 @@ describe('linkHostedEncounter', () => {
       }),
     ).toMatchObject({ kind: 'existing' });
     expect(row(id).updatedAt).toBe(linkedAt);
+  });
+
+  it('sends the Cripple condition to the match and refuses a match without it', () => {
+    const id = newEncounter();
+    getEncounterRepository().updateEncounter(id, {
+      victoryConditions: [
+        { type: VictoryConditionType.Cripple, threshold: 40 },
+        { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
+      ],
+    });
+    const { crippleThreshold, ...without } = match(id).config;
+    expect(crippleThreshold).toBe(40);
+    expect(
+      linkHostedEncounter(db(), identity(id), {
+        active: true,
+        config: without,
+      }),
+    ).toMatchObject({ kind: 'refused' });
+    expect(linkHostedEncounter(db(), identity(id), match(id))).toMatchObject({
+      kind: 'created',
+    });
   });
 
   it('refuses a second encounter for the match and a second match for the encounter', () => {

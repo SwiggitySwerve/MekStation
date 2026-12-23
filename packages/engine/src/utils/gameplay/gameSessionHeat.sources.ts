@@ -16,7 +16,10 @@ import type {
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { externalHeatTaken } from './damage/targetHeat';
-import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
+import {
+  calculateEnvironmentalHeatModifier,
+  getTemperatureHeatModifier,
+} from './environmentalModifiers';
 import {
   createHeatDissipatedEvent,
   createHeatGeneratedEvent,
@@ -284,12 +287,14 @@ function calculateHeatDissipation(
       context.options?.criticalManifestsByUnit?.get(context.unitId),
     ),
   );
+  // A caller's explicit conditions apply in full; a battle's own recorded
+  // conditions contribute temperature only.
   const environmentalModifier =
     context.options?.environmentalConditions !== undefined
       ? calculateEnvironmentalHeatModifier(
           context.options.environmentalConditions,
         )
-      : 0;
+      : getTemperatureHeatModifier(battleConditions?.temperature ?? 'normal');
   const heatGenerationReduction = 0;
   const totalDissipation = Math.max(
     0,

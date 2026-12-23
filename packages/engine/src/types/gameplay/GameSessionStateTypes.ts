@@ -835,6 +835,14 @@ export interface IGameState {
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
+  /**
+   * The Cripple victory condition, from the opening. Absent: the battle has no
+   * such condition. Owner: `objectives/crippleVictory.ts`.
+   */
+  readonly crippleVictory?: {
+    readonly threshold: number;
+    readonly crippledAtStart: readonly string[];
+  };
   /** Game ID */
   readonly gameId: string;
   /** Current status */

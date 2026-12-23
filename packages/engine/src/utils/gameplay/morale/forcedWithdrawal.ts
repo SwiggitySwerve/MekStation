@@ -18,6 +18,7 @@ import {
   type IUnitGameState,
   type MoraleLevel,
 } from '@/types/gameplay';
+import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 /**
@@ -26,42 +27,6 @@ import { getUnitOperability } from '@/utils/gameplay/unitOperability';
  */
 export function isSideMoraleBroken(level: MoraleLevel): boolean {
   return MORALE_LEVELS.indexOf(level) <= MORALE_LEVELS.indexOf('BROKEN');
-}
-
-/**
- * Whether a unit is crippled per the Forced Withdrawal definition
- * (design D5): a vital-component critical (engine / gyro / cockpit
- * hit), OR more than 50% of internal structure lost.
- *
- * The vital-crit branch reads `componentDamage` — `engineHits`,
- * `gyroHits`, and `cockpitHit` are the canonical tabletop vital
- * systems. The structure branch compares current internal structure
- * against `startingInternalStructure`; when the latter is unseeded the
- * structure branch is skipped (the vital-crit branch still applies).
- */
-export function isUnitCrippled(unit: IUnitGameState): boolean {
-  const cd = unit.componentDamage;
-  if (cd) {
-    if (cd.engineHits > 0 || cd.gyroHits > 0 || cd.cockpitHit) {
-      return true;
-    }
-  }
-
-  const starting = unit.startingInternalStructure ?? {};
-  let startingTotal = 0;
-  let currentTotal = 0;
-  for (const [location, startValue] of Object.entries(starting)) {
-    startingTotal += startValue;
-    currentTotal += unit.structure[location] ?? 0;
-  }
-  if (startingTotal > 0) {
-    const lost = startingTotal - currentTotal;
-    if (lost > startingTotal * 0.5) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 /**

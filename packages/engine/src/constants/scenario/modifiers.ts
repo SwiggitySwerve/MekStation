@@ -31,4 +31,7 @@ export {
   getModifiersByTag,
   getModifiersForScenarioType,
   getModifiersForBiome,
+  isModifierApplied,
+  getAppliedModifiers,
+  getModifierConditions,
 } from './modifiers/modifierRegistry';

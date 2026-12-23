@@ -6,7 +6,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
-import { canonicalizeSPAIds, getAllSPAs } from '@/lib/spa';
+import { canonicalizeSPAIds, getAllSPAs, spaCreationRefusal } from '@/lib/spa';
 
 import { CategoryTabs, type CategoryTabId } from './CategoryTabs';
 import { SearchInput } from './SearchInput';
@@ -74,7 +74,9 @@ function isVisibleForPurchaseMode(
   mode: SPAPickerProps['mode'],
   availableXP: number | undefined,
 ): boolean {
-  if (mode !== 'purchase' || availableXP === undefined) return true;
+  if (mode !== 'purchase') return true;
+  if (spaCreationRefusal(spa, false)) return false;
+  if (availableXP === undefined) return true;
   return spa.xpCost !== null && spa.xpCost <= availableXP;
 }
 

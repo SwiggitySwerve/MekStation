@@ -11,7 +11,7 @@
  * - (R4) a funds approval on a co-op host sends ApplyGmIntervention with the
  *   correction's signed C-bill delta and public summary instead of writing
  *   the local store, and re-reads the saved record once the host commits.
- * - (R3) two approvals of one canned correction carry two distinct
+ * - (R3) two approvals of one correction carry two distinct
  *   intervention ids (and intent ids).
  * - (solo) a solo campaign keeps its local path and sends nothing.
  * - (refusal) a refusal from the host is shown and nothing is written.
@@ -30,6 +30,10 @@ import React from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import {
+  previewCorrection,
+  withCharge,
+} from '@/components/campaign/gm/__tests__/gmLedger.test-support';
 import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import {
   _resetCampaignSyncTransportsForTest,
@@ -45,7 +49,7 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const CAMPAIGN_ID = 'campaign-u92-ledger';
 const MATCH_ID = 'match-u92-ledger';
-const SUMMARY = 'Merchant charge corrected by +2,500.00 C-bills.';
+const SUMMARY = 'Funds corrected by +2,500.00 C-bills.';
 
 const mockUpdateCampaign = jest.fn((_updates: unknown) => true);
 const mockToast = jest.fn();
@@ -73,9 +77,11 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
 /** A campaign of 380,000 C-bills, co-op host of MATCH_ID unless `solo`. */
 function campaignOf(mode: 'host' | 'guest' | 'solo'): ICampaign {
   const base = {
-    ...createCampaign('U92 Ledger Co.', 'mercenary', {
-      startingFunds: 380_000,
-    }),
+    ...withCharge(
+      createCampaign('U92 Ledger Co.', 'mercenary', {
+        startingFunds: 380_000,
+      }),
+    ),
     id: CAMPAIGN_ID,
     currentDate: new Date('3025-01-01T00:00:00.000Z'),
   };
@@ -139,9 +145,9 @@ function fundsChangedAnswer(intent: Record<string, unknown>): IServerMessage {
   } as unknown as IServerMessage;
 }
 
-/** Generates the default (merchant reversal) preview and approves it. */
-async function approveMerchantReversal(): Promise<void> {
-  fireEvent.click(screen.getByTestId('gm-ledger-preview-btn'));
+/** Generates the charge reversal preview and approves it. */
+async function approveReversal(): Promise<void> {
+  previewCorrection();
   await act(async () => {
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
@@ -203,7 +209,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
       const { transport, sent } = fakeHostTransport(fundsChangedAnswer);
       registerCampaignSyncTransport(transport);
       const { rerender } = render(<GmLedgerPage />);
-      fireEvent.click(screen.getByTestId('gm-ledger-preview-btn'));
+      previewCorrection();
       mockCampaign = { ...mockCampaign, updatedAt: '2026-11-08T12:00:00.000Z' };
       rerender(<GmLedgerPage />);
       await act(async () => {
@@ -225,7 +231,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
-    await approveMerchantReversal();
+    await approveReversal();
 
     measurements.R4 = {
       sent,
@@ -253,14 +259,14 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     expect(mockToast).not.toHaveBeenCalled();
   });
 
-  it('(R3) two approvals of one canned correction carry two distinct intervention ids', async () => {
+  it('(R3) two approvals of one correction carry two distinct intervention ids', async () => {
     mockCampaign = campaignOf('host');
     const { transport, sent } = fakeHostTransport(fundsChangedAnswer);
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
-    await approveMerchantReversal();
-    await approveMerchantReversal();
+    await approveReversal();
+    await approveReversal();
 
     const payloads = sent.map(
       (intent) => intent.payload as { interventionId: string },
@@ -281,7 +287,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
-    await approveMerchantReversal();
+    await approveReversal();
 
     measurements.solo = { sent, localWrites: localWrites() };
     expect(sent).toEqual([]);
@@ -289,7 +295,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
       {
         // Each approval has its own intervention id: the canned id plus a suffix (U97).
         newestInterventionId: expect.stringMatching(
-          /^gm-ledger-merchant-reversal-/,
+          /^gm-ledger-funds-reversal-/,
         ),
         balance: 382_500,
       },
@@ -313,7 +319,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
-    await approveMerchantReversal();
+    await approveReversal();
 
     measurements.refusal = {
       sent: sent.length,

@@ -237,16 +237,69 @@ describe('authored scenario rules editor smoke test', () => {
     );
 
     fireEvent.change(screen.getByTestId('victory-condition-select'), {
-      target: { value: VictoryConditionType.Retreat },
+      target: { value: VictoryConditionType.DestroyAll },
     });
 
     expect(onChange).toHaveBeenCalledWith({
       victoryConditions: [
-        { type: VictoryConditionType.Retreat },
+        { type: VictoryConditionType.DestroyAll },
         { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
       ],
     });
   });
+
+  it('offers only the conditions a battle judges', () => {
+    render(
+      <ScenarioRulesEditor
+        victoryConditions={victoryConditions}
+        optionalRules={[]}
+        onChange={jest.fn()}
+      />,
+    );
+    const offered = within(
+      screen.getByTestId('victory-condition-select'),
+    ).getAllByRole('option');
+    expect(offered.map((option) => option.textContent)).toEqual([
+      'Destroy All Enemies',
+      'Cripple Enemy Force',
+    ]);
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ type: VictoryConditionType.Retreat }, 'Force Enemy Retreat'],
+    [
+      { type: VictoryConditionType.Custom, description: 'Hold the bridge' },
+      'Custom Objective',
+    ],
+  ])(
+    'opens an encounter saved with %j and says what decides it',
+    (saved, label) => {
+      const onChange = jest.fn();
+      render(
+        <ScenarioRulesEditor
+          victoryConditions={[saved]}
+          optionalRules={[]}
+          onChange={onChange}
+        />,
+      );
+      expect(screen.getByTestId('victory-condition-select')).toHaveDisplayValue(
+        label,
+      );
+      expect(screen.getByRole('note')).toHaveTextContent(
+        'The last side standing wins',
+      );
+      fireEvent.change(screen.getByTestId('turn-limit-input'), {
+        target: { value: '12' },
+      });
+      expect(onChange).toHaveBeenCalledWith({
+        victoryConditions: [
+          saved,
+          { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
+        ],
+      });
+    },
+  );
 
   it('emits clamped turn-limit and cripple-threshold updates', () => {
     const onChange = jest.fn();

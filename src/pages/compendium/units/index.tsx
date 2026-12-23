@@ -24,6 +24,7 @@ import { UnitsTable } from '@/components/compendium/units/UnitsTable';
 import { PageError, PaginationButtons } from '@/components/ui';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
+import { battleValueInRange } from '@/utils/battleValueList';
 
 const EMPTY_FILTERS: FilterState = {
   search: '',
@@ -85,11 +86,7 @@ function unitMatchesNumericFilters(
   }
   if (values.minTon !== null && unit.tonnage < values.minTon) return false;
   if (values.maxTon !== null && unit.tonnage > values.maxTon) return false;
-  if (values.minBV !== null && (unit.bv ?? 0) < values.minBV) return false;
-  if (values.maxBV !== null && (unit.bv ?? 99999) > values.maxBV) {
-    return false;
-  }
-  return true;
+  return battleValueInRange(unit.bv, values.minBV, values.maxBV);
 }
 
 function filterUnits(
@@ -129,6 +126,8 @@ function nextSortState(
   };
 }
 
+type BattleValueStatus = 'pending' | 'ready' | 'failed';
+
 const EMPTY_UNITS: readonly IUnitEntry[] = [];
 
 /** Results-region placeholder shown while the catalog request is in flight. */
@@ -150,11 +149,28 @@ function UnitsLoadingStatus(): React.ReactElement {
   );
 }
 
+/** One catalog request; rejects with the message the page shows. */
+async function fetchCatalog(
+  url: string,
+  signal: AbortSignal,
+): Promise<IUnitEntry[]> {
+  let data: { success: boolean; data?: IUnitEntry[]; error?: string };
+  try {
+    const response = await fetch(url, { signal });
+    data = (await response.json()) as typeof data;
+  } catch {
+    throw new Error('Failed to connect to server');
+  }
+  if (!data.success) throw new Error(data.error || 'Failed to load units');
+  return data.data || [];
+}
+
 export default function CanonicalUnitsListPage(): React.ReactElement {
   const router = useRouter();
   const family = router.query.family ?? 'battlemechs';
   const [loadedUnits, setLoadedUnits] = useState<IUnitEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bvStatus, setBvStatus] = useState<BattleValueStatus>('pending');
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
@@ -171,33 +187,41 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
       return;
     }
     const controller = new AbortController();
+    const { signal } = controller;
     setLoadedUnits(null);
     setError(null);
+    setBvStatus('pending');
     setCurrentPage(1);
-    async function fetchUnits() {
-      try {
-        const response = await fetch(
-          `/api/catalog${family === 'battlemechs' ? '' : `?family=${family}`}`,
-          { signal: controller.signal },
-        );
-        const data = (await response.json()) as {
-          success: boolean;
-          data?: IUnitEntry[];
-          error?: string;
-        };
 
-        if (controller.signal.aborted) return;
-        if (data.success) {
-          setLoadedUnits(data.data || []);
-        } else {
-          setError(data.error || 'Failed to load units');
-        }
-      } catch {
-        if (!controller.signal.aborted) setError('Failed to connect to server');
-      }
-    }
-
-    fetchUnits();
+    // The index answers first, so matches show while the server is still
+    // calculating Battle Value for the full catalog.
+    const familyQuery = family === 'battlemechs' ? '' : `family=${family}`;
+    const index = fetchCatalog(
+      `/api/catalog?${familyQuery ? `${familyQuery}&` : ''}includeBV=false`,
+      signal,
+    ).catch(() => null);
+    const full = fetchCatalog(
+      `/api/catalog${familyQuery ? `?${familyQuery}` : ''}`,
+      signal,
+    );
+    let settled = false;
+    void index.then((rows) => {
+      if (rows && !settled && !signal.aborted) setLoadedUnits(rows);
+    });
+    full.then(
+      (rows) => {
+        if (signal.aborted) return;
+        settled = true;
+        setLoadedUnits(rows);
+        setBvStatus('ready');
+      },
+      async (reason: Error) => {
+        const rows = await index;
+        if (signal.aborted) return;
+        if (!rows) return setError(reason.message);
+        setBvStatus('failed');
+      },
+    );
     return () => controller.abort();
   }, [family, router.isReady]);
 
@@ -301,6 +325,14 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
         }
       />
 
+      {!loading && bvStatus !== 'ready' && (
+        <p aria-live="polite" className="mb-3 text-sm text-amber-400">
+          {bvStatus === 'pending'
+            ? 'Battle Value is still loading. A Battle Value filter leaves out units until their value arrives.'
+            : 'Battle Value could not be loaded. A Battle Value filter leaves these units out. Reload the page to try again.'}
+        </p>
+      )}
+
       {loading ? (
         <UnitsLoadingStatus />
       ) : units.length === 0 ? (
@@ -308,7 +340,12 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
           No units are available in this family yet.
         </p>
       ) : (
-        <UnitsTable units={displayedUnits} sort={sort} onSort={handleSort} />
+        <UnitsTable
+          units={displayedUnits}
+          sort={sort}
+          onSort={handleSort}
+          bvPending={bvStatus === 'pending'}
+        />
       )}
 
       {!loading && totalPages > 1 && (

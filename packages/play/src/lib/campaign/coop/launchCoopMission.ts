@@ -206,6 +206,7 @@ export async function launchCoopMission(
         turnLimit: matchConfig.turnLimit,
         fogOfWar: false,
         optionalRules: [...matchConfig.optionalRules],
+        crippleThreshold: matchConfig.crippleThreshold,
         contractId: baseEncounter.campaignMeta?.contractId,
         scenarioId: baseEncounter.campaignMeta?.scenarioId,
         encounterId: baseEncounter.id,

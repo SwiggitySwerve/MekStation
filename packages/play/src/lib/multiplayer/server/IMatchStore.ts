@@ -73,6 +73,8 @@ export interface ISideAssignment {
 export interface IMatchConfig {
   readonly mapRadius: number;
   readonly turnLimit: number;
+  /** The Cripple victory condition, in percent of a force. Absent: none. */
+  readonly crippleThreshold?: number;
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;

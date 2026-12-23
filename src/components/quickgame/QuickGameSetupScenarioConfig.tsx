@@ -24,10 +24,10 @@ const BIOME_OPTIONS = Object.values(BiomeType).map((b) => ({
 // selectors. Both default to the pre-6.2 implicit value so users that
 // skip the controls get unchanged behavior.
 const SCENARIO_TYPE_OPTIONS = [
-  { value: 'Annihilation', label: 'Annihilation — destroy all enemies' },
-  { value: 'CTF', label: 'Capture the Flag — seize objectives' },
-  { value: 'Defend', label: 'Defend — survive until the timer' },
-  { value: 'Breakthrough', label: 'Breakthrough — exit the far edge' },
+  { value: 'Annihilation', label: 'Annihilation' },
+  { value: 'CTF', label: 'Capture the Flag' },
+  { value: 'Defend', label: 'Defend' },
+  { value: 'Breakthrough', label: 'Breakthrough' },
 ];
 
 const AI_TIER_OPTIONS = [
@@ -162,6 +162,10 @@ function ScenarioTypeControl({
         }
         options={SCENARIO_TYPE_OPTIONS}
       />
+      <p className="text-text-theme-muted mt-1 text-xs">
+        Sets the terrain, turn limit and enemy strength. Every type is won by
+        destroying the enemy force.
+      </p>
     </div>
   );
 }

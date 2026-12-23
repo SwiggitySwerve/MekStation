@@ -45,9 +45,8 @@ export const MORALE_DELTAS = {
 } as const;
 
 /**
- * Component types that count as a "vital-component critical" for the
- * morale-shift downshift. Mirrors the crippled-unit definition used by
- * the Forced Withdrawal rule.
+ * Component types whose critical hit lowers the side's morale. This is not the
+ * crippled-unit rule, which `crippledUnit.ts` owns.
  */
 const VITAL_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   'engine',

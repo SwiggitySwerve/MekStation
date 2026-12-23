@@ -199,6 +199,11 @@ export interface IVehicleCombatState {
   readonly structure: Readonly<
     Partial<Record<VehicleLocation | VTOLLocation, number>>
   >;
+  /**
+   * Locations built without armor. Absent when there are none. Armor a
+   * campaign unit has already lost does not put a location here.
+   */
+  readonly unarmoredLocations?: readonly (VehicleLocation | VTOLLocation)[];
   readonly destroyedLocations: readonly (VehicleLocation | VTOLLocation)[];
   readonly motive: IMotiveDamageState;
   readonly turretLock: ITurretLockState;
