@@ -6,7 +6,10 @@ import { resolveDamage as resolveDamagePipeline } from './damage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
-import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
+import {
+  buildDamageStateFromUnit,
+  emitCriticalEvents,
+} from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import {
@@ -102,6 +105,19 @@ export function appendPhysicalLocationDamage(
   }
 
   if (!sequenced) return currentSession;
+
+  // Engine slots that went with a side torso.
+  currentSession = emitCriticalEvents(
+    currentSession,
+    options.damageResult.criticalEvents ?? [],
+    options.turn,
+    options.unitId,
+    {
+      phase: GamePhase.PhysicalAttack,
+      sourceUnitId: options.sourceUnitId,
+      emitCriticalHitPrelude: true,
+    },
+  );
 
   // Events follow dice order: head-hit and VDNI consciousness rolls happen
   // inside resolveDamage, then each internal-structure breach gets one normal

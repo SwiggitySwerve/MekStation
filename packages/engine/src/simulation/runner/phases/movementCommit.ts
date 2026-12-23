@@ -1,3 +1,5 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
 import {
   Facing,
   GameEventType,
@@ -254,6 +256,7 @@ export interface ICommitValidatedMovementOptions {
   environmentalConditions?: IEnvironmentalConditions;
   optionalRules?: readonly string[];
   d6Roller: () => number;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }
 
 export function commitValidatedMovement(
@@ -386,6 +389,7 @@ export function commitValidatedMovement(
     unitId,
     steps: decomposition.steps,
     d6Roller,
+    manifestsByUnit: options.manifestsByUnit,
   });
   nextState = queueMovementTerrainPSRs({
     currentState: nextState,

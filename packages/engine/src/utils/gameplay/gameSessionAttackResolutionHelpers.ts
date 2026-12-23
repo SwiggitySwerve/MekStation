@@ -14,7 +14,11 @@ import {
 
 import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
-import { type CriticalHitEvent } from './criticalHitResolution';
+import { buildDefaultComponentDamageState } from './componentDamage';
+import {
+  buildDefaultCriticalSlotManifest,
+  type CriticalHitEvent,
+} from './criticalHitResolution';
 import { type IUnitDamageState } from './damage';
 import {
   createComponentDestroyedEvent,
@@ -255,6 +259,11 @@ const DEFAULT_REAR_ARMOR: Record<
   right_torso: 7,
 };
 
+/**
+ * A unit's damage state. It carries the unit's critical slots, so callers that
+ * roll their own criticals pass `rollCriticalHits: false` to `resolveDamage`
+ * and record its `criticalEvents`, the engine slots a lost side torso took.
+ */
 export function buildDamageStateFromUnit(
   unit: IUnitGameState,
 ): IUnitDamageState {
@@ -280,6 +289,12 @@ export function buildDamageStateFromUnit(
     edgePointsRemaining: unit.edgePointsRemaining,
     unitId: unit.id,
     destroyed: unit.destroyed,
+    criticalContext: {
+      unitId: unit.id,
+      manifest: unit.criticalSlotManifest ?? buildDefaultCriticalSlotManifest(),
+      componentDamage:
+        unit.componentDamage ?? buildDefaultComponentDamageState(),
+    },
   };
 }
 

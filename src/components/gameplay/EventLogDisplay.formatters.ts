@@ -1,4 +1,5 @@
 import {
+  criticalOutcome,
   formatCriticalEntry,
   formatDamageEntry,
   formatPilotHitEntry,
@@ -355,7 +356,10 @@ function formatComponentDestroyed(event: IGameEvent): IEventFormatParts {
   const location = payload.location
     ? ' in ' + humanLocation(payload.location)
     : '';
-  return { unitId: payload.unitId, text: component + ' destroyed' + location };
+  return {
+    unitId: payload.unitId,
+    text: `${component} ${criticalOutcome({ ...payload, destroyed: true })}${location}`,
+  };
 }
 
 function formatUnitDestroyed(

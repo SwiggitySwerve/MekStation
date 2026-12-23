@@ -13,6 +13,7 @@ import type {
   IPSRResolvedPayload,
 } from '@/types/gameplay';
 
+import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
@@ -220,7 +221,7 @@ function rowParts(
       return {
         icon: 'critical',
         actor: unit(critical.unitId),
-        text: `${critical.componentName} ${critical.destroyed ? 'destroyed' : 'hit'}`,
+        text: `${critical.componentName} ${criticalOutcome(critical)}`,
         result: place(critical.location),
       };
     }

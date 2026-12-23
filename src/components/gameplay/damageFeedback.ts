@@ -43,6 +43,19 @@ export function formatDamageEntry(
 }
 
 /**
+ * An engine runs on until its third slot is gone, so a lost slot is a hit; the
+ * unit's own row says when the engine is destroyed.
+ */
+export function criticalOutcome(payload: {
+  readonly componentType?: string;
+  readonly destroyed: boolean;
+}): 'destroyed' | 'hit' {
+  return payload.destroyed && payload.componentType !== 'engine'
+    ? 'destroyed'
+    : 'hit';
+}
+
+/**
  * Format a `CriticalHitResolved` payload — leading ⚠ glyph per task
  * 9.5; calls out the destroyed component when relevant.
  */
@@ -52,10 +65,7 @@ export function formatCriticalEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
-  if (payload.destroyed) {
-    return `⚠ Critical: ${payload.componentName} destroyed in ${target}'s ${location}`;
-  }
-  return `⚠ Critical: ${payload.componentName} hit in ${target}'s ${location}`;
+  return `⚠ Critical: ${payload.componentName} ${criticalOutcome(payload)} in ${target}'s ${location}`;
 }
 
 /**
@@ -115,8 +125,10 @@ function humanCause(cause: string): string {
       return 'pilot death';
     case 'shutdown':
       return 'shutdown';
+    case 'ct_destroyed':
+      return 'center torso destroyed';
     default:
-      return cause;
+      return cause.replace(/_/g, ' ');
   }
 }
 
