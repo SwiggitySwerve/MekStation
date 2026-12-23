@@ -18,8 +18,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-
-import { UnitContractParseError } from '../unitLoaderService/unitContractAdapter';
+import { UnitContractParseError } from '@/services/units/unitLoaderService/unitContractAdapter';
 
 // Start with canonical data so the happy-path fixture keeps the full unit contract.
 const VALID_UNIT = {

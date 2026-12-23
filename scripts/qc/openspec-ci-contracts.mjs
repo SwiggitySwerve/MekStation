@@ -30,13 +30,17 @@ const budgets = loadBudgets(
 export const requiredProtectedContexts = ['Lint and Test'];
 
 // CI-SPEED round 2 folded Schema Bridge into static-checks, the corpus
-// suites and Validate Combat Suite into unit-test-shards, and Build and
+// suites and Validate Combat Suite into catalog-and-model-tests, and Build and
 // Linux Pack into simulation-checks; the token contracts below still pin
 // each of those gates.
 export const requiredAggregatorNeeds = [
   'detect-changes',
   'static-checks',
-  'unit-test-shards',
+  'engine-tests',
+  'play-tests',
+  'server-tests',
+  'web-tests',
+  'catalog-and-model-tests',
   'simulation-checks',
   'web-build',
   'build-test',

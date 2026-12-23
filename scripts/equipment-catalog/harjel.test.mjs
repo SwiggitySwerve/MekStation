@@ -53,7 +53,7 @@ test('misc JSON Schema admits HarJel negative BV only, down to -2', () => {
 
 test('the generated misc contract preserves the same numeric constraints', () => {
   const { MiscEquipmentContract } = tsxRequire(
-    '../../src/types/contracts/generated/misc-equipment.zod.ts',
+    '../../packages/engine/src/types/contracts/generated/misc-equipment.zod.ts',
     import.meta.url,
   );
   assert.deepEqual(

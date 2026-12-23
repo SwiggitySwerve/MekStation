@@ -8,6 +8,8 @@
 
 import type Database from 'better-sqlite3';
 
+import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -17,8 +19,6 @@ import {
 } from '@/lib/events/journal/SQLiteEventJournalRecovery';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '../campaignReplicaTypes';
-import { campaignReplicaStreamId } from '../campaignReplicaTypes';
 import {
   CAMPAIGN_ID,
   EPOCH_A,

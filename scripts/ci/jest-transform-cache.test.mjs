@@ -3,11 +3,12 @@ import { test } from 'node:test';
 
 import { readWorkflow } from './budget-workflow.mjs';
 
-// The unit shards' Jest transform cache (.jest-cache). Jest keys every
+// The package jobs' Jest transform cache (.jest-cache). Jest keys every
 // transform by file content and transformer config, so a restored entry can
 // never stand in for changed source; the Actions key only decides which
 // snapshot is restored and how often a new one is saved.
-const job = readWorkflow(process.cwd()).jobs['unit-test-shards'];
+// All four package jobs share these steps (package-tests.test.mjs).
+const job = readWorkflow(process.cwd()).jobs['engine-tests'];
 const step = (name) => {
   const found = job.steps.find((s) => s.name === name);
   assert.ok(found, name);
@@ -15,7 +16,8 @@ const step = (name) => {
 };
 const NAMESPACE =
   "${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}";
-const KEY = `${NAMESPACE}-unit-\${{ matrix.shard }}-\${{ steps.jest-transform-day.outputs.day }}`;
+const SHARD = '${{ env.TEST_PACKAGE }}-${{ matrix.shard }}';
+const KEY = `${NAMESPACE}-${SHARD}-\${{ steps.jest-transform-day.outputs.day }}`;
 
 test('the transform cache key names only transform inputs and a UTC day', () => {
   const day = step('Pick the Jest transform cache day');
@@ -25,20 +27,23 @@ test('the transform cache key names only transform inputs and a UTC day', () => 
   assert.equal(restore.id, 'jest-transform');
   assert.equal(restore.with.path, '.jest-cache');
   assert.equal(restore.with.key, KEY);
-  // Newest snapshot of this shard, then of any shard (shared src transforms).
+  // Newest snapshot of this shard, then of any job (shared source transforms).
   assert.deepEqual(restore.with['restore-keys'].trim().split('\n'), [
-    `${NAMESPACE}-unit-\${{ matrix.shard }}-`,
-    `${NAMESPACE}-unit-`,
+    `${NAMESPACE}-${SHARD}-`,
+    `${NAMESPACE}-`,
   ]);
   for (const s of [day, restore])
     assert.ok(
-      job.steps.indexOf(s) < job.steps.indexOf(step('Run unit test shard')),
+      job.steps.indexOf(s) < job.steps.indexOf(step('Run package tests')),
     );
 });
 
 test('main and nightly save one snapshot per shard per day; PRs never save', () => {
   const save = step('Save Jest transform cache');
-  assert.equal(save.with.key, KEY);
+  assert.equal(
+    save.with.key,
+    '${{ steps.jest-transform.outputs.cache-primary-key }}',
+  );
   assert.equal(save.with.path, '.jest-cache');
   assert.equal(
     save.if,
@@ -60,11 +65,8 @@ test('the Jest result caches keep their keys (a separate system)', () => {
     .filter((s) => /^\.jest-result-cache/.test(s.with?.path ?? ''))
     .map((s) => s.with.key);
   assert.deepEqual(keys, [
-    '${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-main-${{ github.run_id }}',
-    '${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-pr-${{ github.run_id }}',
-    "${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}",
-    '${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-main-${{ github.run_id }}',
-    '${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-pr-${{ github.run_id }}',
-    "${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}",
+    `\${{ runner.os }}-jest-results-${SHARD}-main-\${{ github.run_id }}`,
+    `\${{ runner.os }}-jest-results-${SHARD}-pr-\${{ github.run_id }}`,
+    `\${{ runner.os }}-jest-results-${SHARD}-\${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-\${{ github.run_id }}`,
   ]);
 });

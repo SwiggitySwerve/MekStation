@@ -9,13 +9,12 @@ import path from 'node:path';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 
+import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '../campaignReplicaTypes';
 
 export const REPLICA_NOW = '2026-08-22T18:00:00.000Z';
 export const REPLICA_EVENT_TS = '2026-08-22T16:30:00.000Z';

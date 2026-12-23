@@ -12,30 +12,29 @@ import {
   getParityValidationService,
   resetParityValidationService,
 } from '@/services/conversion/ParityValidationService';
-
-import { DiscrepancyCategory } from '../types/ParityValidation';
+import { DiscrepancyCategory } from '@/services/conversion/types/ParityValidation';
 
 // Mock fs and path modules
 jest.mock('fs');
 jest.mock('path');
 
 // Mock the parser and exporter services
-jest.mock('../MTFParserService', () => ({
+jest.mock('@/services/conversion/MTFParserService', () => ({
   getMTFParserService: jest.fn(() => ({
     parse: jest.fn(),
   })),
   MTFParserService: jest.fn(),
 }));
 
-jest.mock('../MTFExportService', () => ({
+jest.mock('@/services/conversion/MTFExportService', () => ({
   getMTFExportService: jest.fn(() => ({
     export: jest.fn(),
   })),
   MTFExportService: jest.fn(),
 }));
 
-import { getMTFExportService } from '../MTFExportService';
-import { getMTFParserService } from '../MTFParserService';
+import { getMTFExportService } from '@/services/conversion/MTFExportService';
+import { getMTFParserService } from '@/services/conversion/MTFParserService';
 
 const mockedFs = fs as jest.Mocked<typeof fs>;
 const mockedPath = path as jest.Mocked<typeof path>;

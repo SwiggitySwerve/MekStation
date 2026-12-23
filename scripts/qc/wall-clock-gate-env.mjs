@@ -22,20 +22,23 @@ const { corpusSuites } = require('../../config/jest/corpus-suites.js');
  * MODELED_ENV_VARS.
  */
 export const JOB_ENVS = {
-  // PR Checks › Unit Tests › "Run unit test shard": the `unit` project.
-  unitShard: { JEST_EXCLUDE_PERF_SENSITIVE: 'true', JEST_SPLIT_CORPUS: 'true' },
+  // PR Checks › the four package jobs › "Run package tests": the `unit` project.
+  packageTests: {
+    JEST_EXCLUDE_PERF_SENSITIVE: 'true',
+    JEST_SPLIT_CORPUS: 'true',
+  },
   // Nightly › Coverage Thresholds (every `unit` file, corpus suites
   // included) and PR Simulation Checks' coverage summary step.
   coverage: { JEST_EXCLUDE_PERF_SENSITIVE: 'true' },
-  // PR Checks › Unit Tests › "Run corpus test shard".
+  // PR Checks › Catalog, Combat and Model Tests › "Run corpus tests".
   corpus: { JEST_SPLIT_CORPUS: 'true' },
   // PR Checks › Static Checks › "A11y Tests": the `a11y` project, no perf env.
   a11y: {},
   // PR Checks › Static Checks › "Test BV converted-input provenance gate":
   // BV_PROVENANCE_FILES, `unit` project.
   bvProvenance: {},
-  // PR Checks › Unit Tests (3/8) › "Validate Combat Suite": `npm run
-  // validate:combat` runs Jest over COMBAT_SUITE_FILES, perf-sensitive included.
+  // PR Checks › Catalog, Combat and Model Tests › "Validate Combat Suite":
+  // `npm run validate:combat` runs Jest over COMBAT_SUITE_FILES, perf-sensitive included.
   combatSuite: {},
 };
 export const BV_PROVENANCE_FILES = [
@@ -111,7 +114,7 @@ export function jobEnvsFor(entry) {
   if (splitSuites.has(entry)) return [JOB_ENVS.corpus, ...coverage, ...lanes];
   return isPerfSensitive(entry)
     ? lanes
-    : [JOB_ENVS.unitShard, ...coverage, ...lanes];
+    : [JOB_ENVS.packageTests, ...coverage, ...lanes];
 }
 
 export function unwrap(node) {

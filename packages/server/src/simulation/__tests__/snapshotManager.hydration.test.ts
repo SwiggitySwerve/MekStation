@@ -11,12 +11,15 @@ import * as fs from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 
+import type { ISimulationConfig } from '@/simulation/core/types';
+import type { ISimulationRunResult } from '@/simulation/runner/types';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type {
   IGameEvent,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
 import {
   type ISnapshot,
   SnapshotManager,
@@ -36,11 +39,6 @@ import {
   hydrateGameSessionFromEvents,
   isOwnedGameSession,
 } from '@/utils/gameplay/gameSession';
-
-import type { ISimulationConfig } from '../core/types';
-import type { ISimulationRunResult } from '../runner/types';
-
-import { SimulationRunner } from '../runner/SimulationRunner';
 
 const ENV: IEnvironmentalConditions = {
   light: 'dusk',

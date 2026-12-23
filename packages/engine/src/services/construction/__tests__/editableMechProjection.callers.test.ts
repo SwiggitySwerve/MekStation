@@ -52,8 +52,10 @@ const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'coverage']);
 
 const OWNER_FILE =
   'packages/engine/src/services/construction/editableMechProjection.ts';
-const OWNER_MODULE =
-  'packages/engine/src/services/construction/editableMechProjection';
+/** Modules are named the way resolveSpecifier names them: by `src/` path. */
+const OWNER_MODULE = srcPath(
+  'packages/engine/src/services/construction/editableMechProjection',
+);
 const HOOK_MODULE = 'src/hooks/useEditableMechProjectionInput';
 const STATS_MODULE = 'src/components/customizer/UnitEditorWithRoutingStats';
 const SHEET_LOGIC_MODULE =

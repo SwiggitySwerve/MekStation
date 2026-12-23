@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 
+import type { ISimulationConfig } from '@/simulation/core/types';
+import type { ISimulationRunResult } from '@/simulation/runner/types';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -11,9 +13,6 @@ import {
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
-
-import type { ISimulationConfig } from '../core/types';
-import type { ISimulationRunResult } from '../runner/types';
 
 const ENV: IEnvironmentalConditions = {
   light: 'night',

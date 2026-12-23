@@ -6,9 +6,9 @@
  */
 
 import { canonicalizeCampaignJson } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
 
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '../campaignReplicaTypes';
-import { campaignReplicaStreamId } from '../campaignReplicaTypes';
 import {
   CAMPAIGN_ID,
   EPOCH_A,
