@@ -98,6 +98,8 @@ export interface IOpForGeneratorResult {
     readonly era: string;
     readonly difficultyMultiplier: number;
     readonly lanceCount: number;
+    /** Most units this roster could hold; absent in older saved scenarios. */
+    readonly maxUnits?: number;
   };
 }
 

@@ -4,10 +4,6 @@ import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { scenarioGenerator } from '@/services/generators';
-import {
-  computeQuickGameForceTotals,
-  createQuickGameUnitRecord,
-} from '@/stores/quickGameBV';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GameStatus,
@@ -18,47 +14,22 @@ import {
 import {
   IQuickGameForce,
   IQuickGameInstance,
-  type IQuickGameScenarioConfig,
   QuickGameStep,
   QUICK_GAME_FORCE_READINESS_ERROR,
   hasReadyQuickGameForces,
 } from '@/types/quickgame';
-import {
-  BiomeType,
-  OpForSkillLevel,
-  ScenarioObjectiveType,
-} from '@/types/scenario';
-import { Era } from '@/types/temporal/Era';
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
-import { resolveQuickGameEnemyFaction } from './quickGameEnemyFaction';
+import {
+  quickGameOpponentForce,
+  quickGameScenarioRequest,
+} from './quickGameOpponent';
 import {
   adaptUnits,
   completeQuickGame,
   quickGameWinner,
 } from './useQuickGameStore.helpers';
-
-const QUICK_GAME_OBJECTIVES: Readonly<
-  Record<
-    NonNullable<IQuickGameScenarioConfig['scenarioType']>,
-    ScenarioObjectiveType
-  >
-> = {
-  Annihilation: ScenarioObjectiveType.Destroy,
-  CTF: ScenarioObjectiveType.Capture,
-  Defend: ScenarioObjectiveType.Defend,
-  Breakthrough: ScenarioObjectiveType.Breakthrough,
-};
-
-const QUICK_GAME_SKILLS: Readonly<
-  Record<NonNullable<IQuickGameScenarioConfig['aiTier']>, OpForSkillLevel>
-> = {
-  Green: OpForSkillLevel.Green,
-  Regular: OpForSkillLevel.Regular,
-  Veteran: OpForSkillLevel.Veteran,
-  Elite: OpForSkillLevel.Elite,
-};
 
 // Threads the quick-game page's `?seed=N` debug override (design D5) into
 // the engine's dice seed; `null`/`undefined` (absent/invalid query value)
@@ -136,6 +107,7 @@ export function createScenarioActions(
   get: GetFn,
 ): {
   generateScenario: () => void;
+  drawAnotherOpponent: () => void;
 } {
   return {
     generateScenario: (): void => {
@@ -154,51 +126,10 @@ export function createScenarioActions(
 
       setTimeout(() => {
         try {
-          const faction = resolveQuickGameEnemyFaction(game.scenarioConfig);
-          const biome = (game.scenarioConfig.biome as BiomeType) || undefined;
-
-          const scenario = scenarioGenerator.generate({
-            playerBV: game.playerForce.totalBV,
-            playerUnitCount: game.playerForce.units.length,
-            faction,
-            era: Era.LATE_SUCCESSION_WARS,
-            difficulty: game.scenarioConfig.difficulty,
-            maxModifiers: game.scenarioConfig.modifierCount,
-            allowNegativeModifiers: game.scenarioConfig.allowNegativeModifiers,
-            biome,
-            scenarioType:
-              QUICK_GAME_OBJECTIVES[
-                game.scenarioConfig.scenarioType ?? 'Annihilation'
-              ],
-            skillLevel:
-              QUICK_GAME_SKILLS[game.scenarioConfig.aiTier ?? 'Regular'],
-            seed: Date.now(),
-          });
-
-          const opponentUnits = scenario.opFor.units.map((unit) =>
-            createQuickGameUnitRecord({
-              sourceUnitId: unit.sourceUnitId,
-              name: unit.designation,
-              chassis: unit.chassis,
-              variant: unit.variant,
-              bv: unit.bv,
-              tonnage: unit.tonnage,
-              gunnery: unit.pilot.gunnery,
-              piloting: unit.pilot.piloting,
-              pilotName: unit.pilot.name,
-              maxArmor: {},
-              maxStructure: {},
-            }),
+          const scenario = scenarioGenerator.generate(
+            quickGameScenarioRequest(game, Date.now()),
           );
-
-          const opponentTotals = computeQuickGameForceTotals(opponentUnits);
-          const opponentForce: IQuickGameForce = {
-            name: `${faction} Force`,
-            units: opponentUnits,
-            totalBV: opponentTotals.totalBV,
-            totalTonnage: opponentTotals.totalTonnage,
-          };
-
+          const opponentForce = quickGameOpponentForce(scenario.opFor);
           const generatedGame = { ...game, scenario, opponentForce };
           if (!hasReadyQuickGameForces(generatedGame)) {
             set({ error: QUICK_GAME_FORCE_READINESS_ERROR, isLoading: false });
@@ -220,6 +151,35 @@ export function createScenarioActions(
           });
         }
       }, 0);
+    },
+
+    drawAnotherOpponent: (): void => {
+      const { game, isLoading } = get();
+      if (!game?.scenario || isLoading) return;
+      try {
+        const opFor = scenarioGenerator.generateOpponent(
+          quickGameScenarioRequest(game, Date.now()),
+          game.scenario.template,
+          game.scenario.opFor,
+        );
+        const redrawn = {
+          ...game,
+          scenario: { ...game.scenario, opFor },
+          opponentForce: quickGameOpponentForce(opFor),
+        };
+        set(
+          hasReadyQuickGameForces(redrawn)
+            ? { game: redrawn, isDirty: true, error: null }
+            : { error: QUICK_GAME_FORCE_READINESS_ERROR },
+        );
+      } catch (error) {
+        set({
+          error:
+            error instanceof Error
+              ? error.message
+              : 'Failed to draw another opponent',
+        });
+      }
     },
   };
 }

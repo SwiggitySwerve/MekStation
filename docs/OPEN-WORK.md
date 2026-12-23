@@ -12,7 +12,6 @@ Take an item off when it is built. Add one when you leave something undone.
 
 The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`; the number is its item.
 
-- **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
 - **Catalog matches before Battle Value has loaded.** Mark the value as pending. A Battle Value filter must not count a pending value as zero. _Source:_ playthrough, 8.
 - **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
 
