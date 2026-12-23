@@ -136,17 +136,16 @@ export async function loadOfficialEquipmentSource(
         return interruptedLoadResult(itemsLoaded, errors, warnings);
       }
       if (weaponData && Array.isArray(weaponData.items)) {
-        // Cross-language schema-bridge gate.
+        // Schema-bridge gate.
         //
         // In dev/test we round-trip every item through the canonical
         // contract before handing it to the per-shape converter. This
-        // is the TypeScript-side mirror of `schema_gate.validate_*` in
-        // Python; together they catch silent shape drift between the
-        // writer and reader sides at first contact.
+        // catches silent shape drift between the writer and reader sides
+        // at first contact.
         //
         // Production builds skip this cost. The CI `schema-bridge`
-        // job already gates merges on corpus conformance via the
-        // `--shape all --strict` Python harness, so re-parsing at
+        // job already gates merges on corpus conformance via
+        // `npm run units:validate`, so re-parsing at
         // runtime in production buys nothing but allocations.
         //
         // The weapons/ directory holds two shapes: WeaponContract for

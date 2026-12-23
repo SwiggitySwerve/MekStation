@@ -9,11 +9,8 @@ The authority is MegaMek commit
 `BLKFile` declares the codes at lines 80–93 and translates them to runtime engine
 types at lines 538–568.
 
-The Python conversion package reads this table relative to
-`enum_mapping_tables.py`; running a converter from another working directory
-does not change its meaning. `blk_vehicle_converter.map_engine_code` remains
-the Python decoding boundary. Generic MTF aliases retain their separate
-compatibility contract.
+`blkEngineType` in `scripts/unit-conversion/tables.ts` reads this table for the catalog
+converters. Generic MTF aliases retain their separate compatibility contract.
 
 Family loaders decide whether to read an engine tag. The pinned ProtoMek loader
 always creates fusion; the SmallCraft loader retains its ICE runtime placeholder.
@@ -47,8 +44,8 @@ family hydration and complete persistence remain open work under tasks
 2.1/3.2/3.3 of `establish-all-unit-data-parity`. Engine mass and legality remain
 construction concerns.
 
-Existing Python regression coverage is in
-`scripts/__tests__/test_blk_engine_codes.py`: all known codes, omitted and invalid
+Regression coverage is in
+`scripts/unit-conversion/__tests__/blk-fields.test.ts` and `catalog.test.ts`: all known codes, omitted and invalid
 tags, ignored-family behavior, MTF compatibility and batch no-write failure.
 The extraction is additionally checked by complete before/after converter
 outputs from fixtures and pinned original source bytes. Catalogs are not

@@ -14,9 +14,7 @@
  * - `TestTank.java:243-250,415-418` (`getWeightControls()` returns `0` iff `hasNoControlSystems()`)
  */
 
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 
 import type { VehicleState } from '@/stores/vehicleState';
@@ -73,46 +71,6 @@ function saveAsJson(state: VehicleState, id: string): Record<string, unknown> {
       }),
     ),
   ) as Record<string, unknown>;
-}
-
-function resolvePythonExecutable(): string {
-  for (const candidate of [process.env.PYTHON, 'python3', 'python']) {
-    if (!candidate) continue;
-    try {
-      execFileSync(candidate, ['--version'], { stdio: 'ignore' });
-      return candidate;
-    } catch {
-      // try next candidate
-    }
-  }
-  throw new Error('No Python executable found on PATH');
-}
-
-function convertBlkFreshViaPython(blkText: string): Record<string, unknown> {
-  const python = resolvePythonExecutable();
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blk-nocontrols-'));
-  try {
-    const blkPath = path.join(tempDir, 'unit.blk');
-    const outPath = path.join(tempDir, 'unit.json');
-    fs.writeFileSync(blkPath, blkText, 'utf8');
-    const script = [
-      'import logging, sys',
-      'from pathlib import Path',
-      `sys.path.insert(0, ${JSON.stringify(path.join(process.cwd(), 'scripts', 'megameklab-conversion'))})`,
-      'from blk_vehicle_converter import convert_vehicle_blk',
-      'from blk_schema_writers import write_unit_json',
-      `unit = convert_vehicle_blk(Path(${JSON.stringify(blkPath)}), logging.getLogger('test'))`,
-      'assert unit is not None',
-      `write_unit_json(Path(${JSON.stringify(outPath)}), unit)`,
-    ].join('\n');
-    execFileSync(python, ['-B', '-c', script], { cwd: process.cwd() });
-    return JSON.parse(fs.readFileSync(outPath, 'utf8')) as Record<
-      string,
-      unknown
-    >;
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-  }
 }
 
 const j27Blk = pinnedVehicles.rows.find((row) =>
@@ -384,42 +342,6 @@ describe('BLK import, native handler, and BLK export round-trip', () => {
     expect(exportVehicleUnit(bokkusuState).content).not.toContain(
       '<hasNoControlSystems>',
     );
-  });
-
-  it('proves fresh Python converter -> UnitContract -> mapToVehicleState -> save -> reopen for J-27 and Bokkusu trailers', () => {
-    const freshJ27 = convertBlkFreshViaPython(j27Blk);
-    expect(freshJ27.isTrailer).toBe(true);
-    expect(freshJ27.hasNoControlSystems).toBe(true);
-
-    const j27State = mapToVehicleState(freshJ27);
-    const j27Weights = calculateWeightBreakdown(j27State, true);
-    const j27Validation = validateStatusBarState(j27State, j27Weights);
-    expect(j27State.hasNoControlSystems).toBe(true);
-    expect(j27Weights.controls).toBe(0);
-    expect(j27Weights.exact).toBe(10);
-    expect(j27Weights.remaining).toBe(0);
-    expect(j27Validation.isValid).toBe(true);
-    expect(j27Validation.errors).toEqual([]);
-
-    const j27Saved = saveAsJson(j27State, 'custom-fresh-j27');
-    expect(j27Saved.hasNoControlSystems).toBe(true);
-    const j27Reopened = mapToVehicleState(j27Saved);
-    const j27ReopenedW = calculateWeightBreakdown(j27Reopened, true);
-    const j27ReopenedV = validateStatusBarState(j27Reopened, j27ReopenedW);
-    expect(j27Reopened.hasNoControlSystems).toBe(true);
-    expect(j27ReopenedW.controls).toBe(0);
-    expect(j27ReopenedW.exact).toBe(10);
-    expect(j27ReopenedV.isValid).toBe(true);
-
-    const freshBokkusu = convertBlkFreshViaPython(bokkusuTrailerBlk);
-    expect(freshBokkusu.isTrailer).toBe(true);
-    expect('hasNoControlSystems' in freshBokkusu).toBe(false);
-    const bokkusuState = mapToVehicleState(freshBokkusu);
-    expect(bokkusuState.hasNoControlSystems).toBeUndefined();
-    expect(calculateWeightBreakdown(bokkusuState, true).controls).toBe(4);
-    const bokkusuSaved = saveAsJson(bokkusuState, 'custom-fresh-bokkusu');
-    expect('hasNoControlSystems' in bokkusuSaved).toBe(false);
-    expect(mapToVehicleState(bokkusuSaved).hasNoControlSystems).toBeUndefined();
   });
 
   it.each([

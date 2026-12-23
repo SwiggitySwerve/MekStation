@@ -35,7 +35,7 @@ const MECHANICAL_JUMP_BOOSTER_NAMES = new Set([
   'ismechanicaljumpbooster[ba]',
 ]);
 
-const BA_MOTIVE_EQUIPMENT_BY_MOTION: Readonly<
+export const BA_MOTIVE_EQUIPMENT_BY_MOTION: Readonly<
   Partial<Record<SquadMotionType, 'BAJumpJet' | 'BAVTOL' | 'BAUMU'>>
 > = {
   [SquadMotionType.JUMP]: 'BAJumpJet',

@@ -67,7 +67,7 @@ document, the complete handler unit and diagnostics. The definition projects
 armor, movement and ordered equipment into the shared shape; native syntax,
 original mount IDs/blocks and source-only fields remain in the snapshot.
 `src/types/formats/blk-armor-codes.json` owns native armor-code-to-contract tags
-for Python conversion and vehicle/aerospace BLK import, including BAR. Battle armor
+for catalog conversion and vehicle/aerospace BLK import, including BAR. Battle armor
 reuses the existing `battleArmorContractArmorType` compatibility mapping. The editor-specific
 encoder/decoder retains its existing supported subset and compatibility aliases.
 ProtoMech import retains its existing `PROTO_ARMOR_CODES` admission subset.

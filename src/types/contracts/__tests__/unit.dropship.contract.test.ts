@@ -1,7 +1,7 @@
 /**
  * Converter-emitted DropShip JSON must pass `UnitContract` and use the
  * `UnitType` spelling the app dispatches on. Fixtures are the output of
- * `blk_capital_converter.py` for five sources in mm-data
+ * the capital converter for five sources in mm-data
  * 50f7efef0c9f775b0258f8283525ed4f906e1985, under `data/mekfiles/dropships/`:
  *   - `Other/Union (3070).blk`: aerospace armor, spheroid
  *   - `TRO3085/Supplemental/Dragau II Assault Interceptor.blk`: heavy

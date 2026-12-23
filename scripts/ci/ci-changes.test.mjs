@@ -13,11 +13,11 @@ import {
   dataSpecsForDiff,
   detect,
   flowSpecsForDiff,
-  importClosure,
   opensE2eCheckout,
   packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
+import { importClosure } from './import-closure.cjs';
 import { modelTestFiles, selectModelFiles } from './miniature-model-tests.mjs';
 
 const root = path.resolve(
@@ -359,7 +359,7 @@ test('each packaging input turns the packaging gate on', () => {
     'config/mm-data-assets.json',
     'scripts/ci/budget-artifacts.mjs',
     'scripts/ci/budget-census.mjs',
-    'scripts/ci/zip.mjs',
+    'scripts/ci/zip.cjs',
     '.github/actions/setup-node-and-install/action.yml',
     '.github/workflows/pr-checks.yml',
   ]) {

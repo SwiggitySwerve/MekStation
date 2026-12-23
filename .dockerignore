@@ -48,7 +48,9 @@ docs
 
 # Development files
 scripts/analysis
-scripts/megameklab-conversion
+scripts/unit-conversion
+scripts/unit-sources
+scripts/java-reference
 eslint-output.json
 lint-output.txt
 linting-groups.md

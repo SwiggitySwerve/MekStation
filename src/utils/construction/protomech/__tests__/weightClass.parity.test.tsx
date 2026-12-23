@@ -1,5 +1,5 @@
 /**
- * ProtoMech Weight Class — Single Owner, Cross-Language & 86-Unit Catalog Parity
+ * ProtoMech Weight Class — Single Owner & 86-Unit Catalog Parity
  *
  * Pinned truth (`config/reference-policy/derivation.json` `goalPins`):
  * - `megamek@48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -15,14 +15,11 @@
  *   - `megameklab/src/megameklab/ui/protoMek/PMChassisView.java:205-207`
  *     (`isUltraHeavy(): getTonnage() > TestProtoMek.MAX_STD_TONNAGE`)
  *
- * Cross-checks TypeScript owner against Python converter mirror
- * (`scripts/megameklab-conversion/blk_protomech_converter.py:get_proto_weight_class`),
- * all 86 committed ProtoMech catalog JSONs (load, save, reopen), handler boundary
+ * Checks the owner against all 86 committed ProtoMech catalog JSONs (load, save, reopen), handler boundary
  * (`ProtoMechUnitHandler`), draft hydration, and UI readout (`ProtoMechStructureTab`).
  */
 
 import { render, screen } from '@testing-library/react';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
@@ -83,40 +80,6 @@ const CATALOG_RECORDS: readonly CatalogProtoMechRecord[] = CATALOG_FILES.map(
     ) as CatalogProtoMechRecord,
 );
 
-function resolvePythonExecutable(): string {
-  for (const candidate of [process.env.PYTHON, 'python3', 'python']) {
-    if (!candidate) continue;
-    try {
-      execFileSync(candidate, ['-B', '--version'], { stdio: 'ignore' });
-      return candidate;
-    } catch {
-      // Try next executable name.
-    }
-  }
-  throw new Error('Python executable not found for cross-language parity test');
-}
-
-function evaluatePythonProtoWeightClasses(
-  tonnages: readonly number[],
-): string[] {
-  const converterDir = path.resolve(
-    process.cwd(),
-    'scripts/megameklab-conversion',
-  );
-  const script = [
-    'import json, sys',
-    `sys.path.insert(0, ${JSON.stringify(converterDir)})`,
-    'from blk_protomech_converter import get_proto_weight_class',
-    'rows = json.loads(sys.stdin.read())',
-    'print(json.dumps([get_proto_weight_class(float(t)) for t in rows]))',
-  ].join('\n');
-  const stdout = execFileSync(resolvePythonExecutable(), ['-B', '-c', script], {
-    input: JSON.stringify(tonnages),
-    encoding: 'utf8',
-  });
-  return JSON.parse(stdout) as string[];
-}
-
 function makeBlkDoc(tonnage: number): IBlkDocument {
   return {
     blockVersion: 1,
@@ -174,15 +137,6 @@ describe('ProtoMech weight class single owner (pinned MegaMek 48fcb2f64)', () =>
     },
   );
 
-  it('matches scripts/megameklab-conversion/blk_protomech_converter.py on every band edge', () => {
-    const tonnages = BAND_EDGES.map(([tonnage]) => tonnage);
-    const pythonTokens = evaluatePythonProtoWeightClasses(tonnages);
-    const tsTokens = tonnages.map((tonnage) =>
-      toProtoCatalogWeightClassToken(getProtoWeightClass(tonnage)),
-    );
-    expect(tsTokens).toEqual(pythonTokens);
-  });
-
   it('ProtoMechUnitHandler projects every tonnage band to public WeightClass via the single owner', () => {
     const handler = createProtoMechHandler();
     const integerBands = BAND_EDGES.filter(([tonnage]) =>
@@ -197,27 +151,20 @@ describe('ProtoMech weight class single owner (pinned MegaMek 48fcb2f64)', () =>
 });
 
 describe('All 86 canonical ProtoMech catalog records (labels + save/reopen)', () => {
-  it('loads all 86 catalog ProtoMechs and matches catalog weightClass, Python converter, save, and reopen', () => {
+  it('loads all 86 catalog ProtoMechs and matches catalog weightClass, save, and reopen', () => {
     expect(CATALOG_RECORDS).toHaveLength(86);
 
-    const pythonTokens = evaluatePythonProtoWeightClasses(
-      CATALOG_RECORDS.map((record) => record.tonnage),
-    );
     const mismatches: unknown[] = [];
 
-    CATALOG_RECORDS.forEach((record, index) => {
+    CATALOG_RECORDS.forEach((record) => {
       const expectedProto = getProtoWeightClass(record.tonnage);
       const expectedToken = toProtoCatalogWeightClassToken(expectedProto);
 
-      if (
-        record.weightClass !== expectedToken ||
-        pythonTokens[index] !== expectedToken
-      ) {
+      if (record.weightClass !== expectedToken) {
         mismatches.push({
           id: record.id,
           tonnage: record.tonnage,
           catalog: record.weightClass,
-          python: pythonTokens[index],
           ts: expectedToken,
         });
         return;
