@@ -250,7 +250,6 @@ export function completedSessionElement(
       reason={session.currentState.result.reason}
       campaignId={campaignId}
       missionId={missionId}
-      unitStates={session.currentState.units}
     />
   );
 }
@@ -280,7 +279,6 @@ export function completedInteractiveElement(
       reason={result?.reason ?? 'unknown'}
       campaignId={campaignId}
       missionId={missionId}
-      unitStates={interactiveSession.getState().units}
     />
   );
 }
