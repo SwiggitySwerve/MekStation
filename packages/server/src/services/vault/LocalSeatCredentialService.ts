@@ -25,7 +25,7 @@ import {
 } from './LocalSeatCredentialRepository';
 
 /** Root-recommended defaults pending owner answers (CF-LSC0-15). */
-const LOCAL_SEAT_POLICY = {
+export const LOCAL_SEAT_POLICY = {
   attemptWindowMs: 60_000,
   maxMintAttemptsPerWindow: 10,
   maxOperatorAttemptsPerWindow: 5,
