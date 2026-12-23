@@ -11,9 +11,8 @@
  *   - Asserts no critical console errors or unhandled rejections across
  *     the entire surface
  *
- * Scenario type does not have a UI selector (known limitation noted in
- * `playtest/checklists/sp-uat.md`), so the spec drives it programmatically
- * via the `quickGame` Zustand store exposed for E2E.
+ * The spec sets the scenario type through the `quickGame` Zustand store
+ * exposed for E2E, not through the setup screen.
  *
  * The matrix is parametrized over the 4 scenario types the plan calls out:
  *   - destroy        (annihilation)

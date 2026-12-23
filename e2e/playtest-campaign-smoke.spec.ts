@@ -13,9 +13,9 @@
  *   - Deletes the test campaign on teardown so reruns are clean
  *
  * The plan calls Phase 3 "the deepest single-player loop". The scripted
- * walkthrough establishes the "every screen renders" floor — the manual
- * UAT (`playtest/checklists/campaign-uat.md`) covers behavior (state
- * mutations, refit completion, prestige, bankruptcy, server restart).
+ * walkthrough establishes the "every screen renders" floor. It does
+ * not check behavior: state mutations, refit completion, prestige,
+ * bankruptcy, server restart.
  *
  * @tags @game @smoke @playtest @campaign
  * @phase Phase 3 — Campaign Browser UAT
@@ -220,7 +220,7 @@ test.describe(
 // =============================================================================
 // Cascade-on-force-delete smoke
 //
-// Per `playtest/checklists/campaign-uat.md` "Asserts":
+// Checks:
 //   > Cascade-on-force-delete: deleting a force properly cascades to
 //   > encounters / replays without orphans (per the
 //   > repair-broken-encounter-drafts project memory)
