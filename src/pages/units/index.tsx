@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ViewMode } from '@/components/ui';
 import type { FilterState, UnitEntry } from '@/pages-modules/units/list.types';
@@ -27,7 +27,10 @@ import {
   UnitGridView,
   UnitTableView,
 } from '@/pages-modules/units/list.views';
-import { UnitImportDialog } from '@/pages-modules/units/UnitImportDialog';
+import {
+  UNIT_IMPORTED_EVENT,
+  UnitImportDialog,
+} from '@/pages-modules/units/UnitImportDialog';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { ALL_RULES_LEVELS, RULES_LEVEL_TAGS } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -318,6 +321,21 @@ export default function CustomUnitsListPage(): React.ReactElement {
     fetchUnits();
   }, []);
 
+  const refreshUnits = useCallback(() => {
+    void customUnitApiService
+      .list()
+      .then((entries) => setUnits([...entries]))
+      .catch(() =>
+        setError(
+          'Unit imported, but the library could not refresh. Reload to retry.',
+        ),
+      );
+  }, []);
+  useEffect(() => {
+    window.addEventListener(UNIT_IMPORTED_EVENT, refreshUnits);
+    return () => window.removeEventListener(UNIT_IMPORTED_EVENT, refreshUnits);
+  }, [refreshUnits]);
+
   const filteredUnits = useMemo(
     () => filterUnits(units, filters),
     [units, filters],
@@ -369,16 +387,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
       {importOpen && (
         <UnitImportDialog
           onClose={() => setImportOpen(false)}
-          onImported={() => {
-            void customUnitApiService
-              .list()
-              .then((entries) => setUnits([...entries]))
-              .catch(() =>
-                setError(
-                  'Unit imported, but the library could not refresh. Reload to retry.',
-                ),
-              );
-          }}
+          onImported={refreshUnits}
         />
       )}
 

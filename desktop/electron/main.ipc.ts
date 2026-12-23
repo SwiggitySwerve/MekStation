@@ -12,6 +12,7 @@ import {
   IDesktopSettings,
   IExportDataResult,
   MENU_IPC_CHANNELS,
+  PAGE_MENU_COMMANDS,
   RECENT_FILES_IPC_CHANNELS,
   SETTINGS_IPC_CHANNELS,
 } from '../types/BaseTypes';
@@ -27,6 +28,19 @@ interface IMainIpcContext {
   readonly getRecentFilesService: () => RecentFilesService | null;
   readonly getSettingsService: () => SettingsService | null;
   readonly userDataPath: string;
+}
+
+/** The menus print these values, so the page may only send plain ones. */
+function isRecentFileParams(value: unknown): value is IAddRecentFileParams {
+  if (typeof value !== 'object' || value === null) return false;
+  const params = value as Record<string, unknown>;
+  return (
+    ['id', 'name', 'path', 'unitType'].every(
+      (key) => typeof params[key] === 'string',
+    ) &&
+    ['undefined', 'string'].includes(typeof params.variant) &&
+    ['undefined', 'number'].includes(typeof params.tonnage)
+  );
 }
 
 export function setupIpcHandlers({
@@ -79,7 +93,10 @@ export function setupIpcHandlers({
 
   ipcMain.handle(
     RECENT_FILES_IPC_CHANNELS.ADD,
-    async (_event, params: IAddRecentFileParams) => {
+    async (_event, params: unknown) => {
+      if (!isRecentFileParams(params)) {
+        return { success: false, error: 'Invalid recent file' };
+      }
       const recentFilesService = getRecentFilesService();
       if (!recentFilesService) {
         return {
@@ -117,17 +134,14 @@ export function setupIpcHandlers({
   });
 
   ipcMain.handle(
-    MENU_IPC_CHANNELS.UPDATE_STATE,
-    (
-      _event,
-      state: {
-        canRedo?: boolean;
-        canUndo?: boolean;
-        hasSelection?: boolean;
-        hasUnit?: boolean;
-      },
-    ) => {
-      getMenuManager()?.updateMenuState(state);
+    MENU_IPC_CHANNELS.SET_PAGE_COMMANDS,
+    (_event, commands: unknown) => {
+      const requested: readonly unknown[] = Array.isArray(commands)
+        ? commands
+        : [];
+      getMenuManager()?.setPageCommands(
+        PAGE_MENU_COMMANDS.filter((command) => requested.includes(command)),
+      );
     },
   );
 

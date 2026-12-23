@@ -242,7 +242,10 @@ describe('exportUserData', () => {
     db.exec('CREATE TABLE units (id INTEGER PRIMARY KEY, name TEXT)');
     db.exec('CREATE INDEX units_name ON units (name)');
     const insert = db.prepare('INSERT INTO units (name) VALUES (?)');
+    // One transaction: 2,000 separate commits take minutes on a busy disk.
+    db.exec('BEGIN');
     for (let i = 0; i < 2000; i += 1) insert.run(`unit-${i}`);
+    db.exec('COMMIT');
     db.close();
     const bytes = await fs.readFile(damaged);
     bytes.fill(0xff, 4096 * 3, 4096 * 5);
