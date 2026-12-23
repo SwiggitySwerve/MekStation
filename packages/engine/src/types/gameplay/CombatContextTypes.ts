@@ -176,6 +176,7 @@ export interface IAttackerState extends IRangedUnitIdentity {
   /** Declared alongside the primary in the recorded platoon loadout. */
   readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;
+  readonly designatedClusterWeaponType?: string;
   readonly weaponCategory?: string;
   readonly designatedWeaponCategory?: string;
   readonly targetId?: string;

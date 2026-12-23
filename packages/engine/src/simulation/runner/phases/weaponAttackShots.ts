@@ -16,7 +16,10 @@ import { shotMode } from '@/utils/gameplay/damage/targetHeat';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
-import { hasSPA } from '@/utils/gameplay/spaModifiers';
+import {
+  hasGunneryAptitude,
+  rollSkillDice,
+} from '@/utils/gameplay/naturalAptitude';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -229,7 +232,10 @@ export function resolveDeclaredWeaponShot(
   const targetBefore = currentState.units[targetId];
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
-  const attackRoll = d6Roller() + d6Roller();
+  const attackRoll = rollSkillDice(
+    d6Roller,
+    hasGunneryAptitude(attackerBefore.abilities),
+  ).total;
   const oneShot = singleShotWeapon(baseWeapon, selectedMode);
   const shotWeapon = {
     ...oneShot,
@@ -296,8 +302,6 @@ export function resolveDeclaredWeaponShot(
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
-    sandblasterSPA: hasSPA(attackerBefore.abilities ?? [], 'sandblaster'),
-    designatedWeaponType: attackerBefore.designatedWeaponType,
     attackRange: distance,
     incomingAttackArc: firingArc,
     targetWeapons: weaponsByUnit?.get(targetId),

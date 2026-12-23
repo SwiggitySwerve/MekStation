@@ -187,7 +187,7 @@ describe('Rate of fire: one attack roll, then the cluster table (UltraWeaponHand
     expect(
       fired({
         abilities: ['sandblaster'],
-        designatedWeaponType: 'Ultra AC/5',
+        designatedClusterWeaponType: 'Ultra AC/5',
       }),
     ).toBe(2);
   });

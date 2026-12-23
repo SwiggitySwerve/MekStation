@@ -23,6 +23,7 @@ import { weaponBracketAtDistance } from '@/utils/gameplay/combatProjection.targe
 import { deriveToHitProjection } from '@/utils/gameplay/combatProjection.toHit';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
 import { loadedStatus } from '@/utils/gameplay/mmlRounds';
+import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { resolveWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
@@ -341,7 +342,11 @@ function projectVolleyGroups(
         ) {
           forecasts.set(
             option.weaponId,
-            forecastRow(option.toHitNumber, option.damage),
+            forecastRow(
+              option.toHitNumber,
+              option.damage,
+              hasGunneryAptitude(unit.abilities),
+            ),
           );
           if (projection.indirectFireAvailable) indirect.add(option.weaponId);
         } else {
@@ -386,6 +391,7 @@ function projectVolleyGroups(
             shot.toHitNumber,
             weaponImpactForStatus(weapon, distance, combatState.units[targetId])
               .damage,
+            hasGunneryAptitude(unit.abilities),
           ),
         );
     }
@@ -393,10 +399,10 @@ function projectVolleyGroups(
   return result;
 }
 
-function forecastRow(finalToHit: number, damage: number) {
+function forecastRow(finalToHit: number, damage: number, aptitude: boolean) {
   return {
     finalToHit,
-    hitProbability: getTwoD6HitProbability(finalToHit),
+    hitProbability: getTwoD6HitProbability(finalToHit, aptitude),
     damage,
   };
 }

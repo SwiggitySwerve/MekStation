@@ -21,6 +21,8 @@ import {
 } from '../clusterWeapons';
 import { type DiceRoller } from '../diceTypes';
 import { isLowProfileGlancingRoll } from '../quirkModifiers/targetingQuirks';
+import { hasSPA } from '../spaModifiers/canonicalize';
+import { isSameWeaponType } from '../spaModifiers/weaponSpecialists';
 // =============================================================================
 // Weapon Type Detection
 // =============================================================================
@@ -263,22 +265,16 @@ export function getLowProfileClusterModifier(
     : 0;
 }
 
-function normalizeWeaponDesignation(value: string): string {
-  return value.replace(/[^a-z0-9]/gi, '').toLowerCase();
-}
-
 function designationMatchesWeapon(
   designatedWeaponType: string,
   weaponId: string,
   weaponName?: string,
 ): boolean {
-  const normalizedDesignation =
-    normalizeWeaponDesignation(designatedWeaponType);
-  return [weaponId, weaponName]
-    .filter((value): value is string => typeof value === 'string')
-    .some(
-      (value) => normalizeWeaponDesignation(value) === normalizedDesignation,
-    );
+  return [weaponId, weaponName].some(
+    (value) =>
+      typeof value === 'string' &&
+      isSameWeaponType(value, designatedWeaponType),
+  );
 }
 
 export function getSandblasterClusterModifier(options: {
@@ -309,6 +305,31 @@ export function getSandblasterClusterModifier(options: {
   if (mediumRange !== undefined && range > mediumRange) return 2;
   if (range > shortRange) return 3;
   return 4;
+}
+
+/**
+ * Cluster roll bonus of the firing pilot: Sandblaster with its chosen weapon,
+ * else Cluster Master +2, else Cluster Hitter +1; the best one only
+ * (WeaponHandler.java:2358-2371).
+ */
+export function getPilotClusterModifier(shot: {
+  readonly abilities?: readonly string[];
+  readonly designatedClusterWeaponType?: string;
+  readonly weaponId: string;
+  readonly weaponName?: string;
+  readonly range?: number;
+  readonly shortRange?: number;
+  readonly mediumRange?: number;
+}): number {
+  const abilities = shot.abilities ?? [];
+  const sandblaster = getSandblasterClusterModifier({
+    ...shot,
+    hasSandblaster: hasSPA(abilities, 'sandblaster'),
+    designatedWeaponType: shot.designatedClusterWeaponType,
+  });
+  if (sandblaster > 0) return sandblaster;
+  if (hasSPA(abilities, 'cluster_master')) return 2;
+  return hasSPA(abilities, 'cluster_hitter') ? 1 : 0;
 }
 
 // =============================================================================
@@ -343,8 +364,7 @@ export function calculateClusterModifiers(
   weaponId: string,
   equipment: IWeaponEquipmentFlags,
   targetStatus: ITargetStatusFlags,
-  clusterHitterSPA: boolean = false,
-  sandblasterBonus: number = 0,
+  pilotBonus: number = 0,
 ): IClusterModifiers {
   // MegaMek resolves guidance through one if / else-if chain (48fcb2f64
   // LRMHandler.java:249-343, MissileWeaponHandler.java:145-245): once linked
@@ -368,8 +388,6 @@ export function calculateClusterModifiers(
       ? getNarcBonus(targetStatus)
       : 0;
   const lowProfilePenalty = getLowProfileClusterModifier(targetStatus);
-  const clusterHitterBonus =
-    sandblasterBonus > 0 ? 0 : clusterHitterSPA ? 1 : 0;
   const mrmPenalty = getMRMClusterModifier(weaponId, equipment.hasApollo);
   const atmBonus = getATMClusterBonus(weaponId, targetStatus);
 
@@ -377,16 +395,14 @@ export function calculateClusterModifiers(
     artemisBonus,
     narcBonus,
     lowProfilePenalty,
-    sandblasterBonus,
-    clusterHitterBonus,
+    pilotBonus,
     mrmPenalty,
     atmBonus,
     total:
       artemisBonus +
       narcBonus +
       lowProfilePenalty +
-      sandblasterBonus +
-      clusterHitterBonus +
+      pilotBonus +
       mrmPenalty +
       atmBonus,
   };

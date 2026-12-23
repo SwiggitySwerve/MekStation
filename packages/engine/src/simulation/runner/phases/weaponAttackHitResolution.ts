@@ -12,6 +12,7 @@ import {
   checkTACTrigger,
   processTAC,
 } from '@/utils/gameplay/criticalHitResolution';
+import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution/humanTro';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
@@ -229,6 +230,7 @@ export function resolveWeaponHit(options: {
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
+    humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
     getPrototypeCriticalHitModifier(
       targetBefore.unitQuirks,
       targetBefore.unitType,

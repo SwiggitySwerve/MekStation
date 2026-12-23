@@ -2,6 +2,7 @@ import type { IHexCoordinate } from '@/types/gameplay';
 
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { hasPilotingAptitude } from '@/utils/gameplay/naturalAptitude';
 import {
   calculateKickDamage,
   calculateKickToHit,
@@ -39,7 +40,10 @@ function expectedKickDamage(unit: IAIUnitState): number {
   };
   return (
     calculateKickDamage(kick) *
-    getProbability(calculateKickToHit(kick).finalToHit)
+    getProbability(
+      calculateKickToHit(kick).finalToHit,
+      hasPilotingAptitude(unit.abilities),
+    )
   );
 }
 

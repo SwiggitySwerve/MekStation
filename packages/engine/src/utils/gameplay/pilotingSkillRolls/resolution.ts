@@ -6,7 +6,8 @@
 import { IComponentDamageState, IPendingPSR } from '@/types/gameplay';
 
 import { defaultD6Roller } from '../diceTypes';
-import { D6Roller, roll2d6 } from '../hitLocation';
+import { D6Roller } from '../hitLocation';
+import { hasPilotingAptitude, rollSkillDice } from '../naturalAptitude';
 import { legsCannotHold } from './legModifiers';
 import {
   calculatePSRModifiers,
@@ -188,7 +189,11 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
       ? psr.fixedTargetNumber + totalModifier
       : pilotingSkill + totalModifier;
 
-  const roll = roll2d6(diceRoller);
+  // A MASC or supercharger check is not a piloting roll (Entity.java:16472).
+  const roll = rollSkillDice(
+    diceRoller,
+    !usesFixedTargetNumber && hasPilotingAptitude(input.pilotAbilities),
+  );
 
   return {
     psr,
