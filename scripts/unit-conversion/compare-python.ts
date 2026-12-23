@@ -21,6 +21,9 @@ import { STRICT_FOLDERS, exportStrict } from './strict-export';
 
 const CACHE = path.join(homedir(), '.cache/mekstation-toolchain');
 
+/** The committed units, whose ids the `catalog-keep-ids` recording kept. */
+const UNITS = path.resolve(__dirname, '../../public/data/units');
+
 /** The index time of the recording (`record-python.sh`). */
 const RECORDED_AT = '2026-12-22T00:00:00';
 
@@ -171,6 +174,19 @@ export function compareFamily(family: Family, paths: Paths): Comparison {
   });
   add(`catalog/${family.name}`, catalog.files);
   add('validation-output', catalog.reports);
+  const keepIds = `catalog-keep-ids/${family.name}`;
+  const errors = [...catalog.errors];
+  if (existsSync(path.join(paths.recording, keepIds))) {
+    const kept = family.buildCatalog({
+      mekfiles: paths.mekfiles,
+      output: keepIds,
+      generatedAt: RECORDED_AT,
+      preserveIdsFrom: path.join(UNITS, family.name),
+      warn,
+    });
+    add(keepIds, kept.files);
+    errors.push(...kept.errors);
+  }
   for (const [folder, objects] of [
     ['strict', false],
     ['objects', true],
@@ -187,6 +203,7 @@ export function compareFamily(family: Family, paths: Paths): Comparison {
 
   const scopes = [
     `catalog/${family.name}`,
+    keepIds,
     `strict/${family.strictName}`,
     `objects/${family.strictName}`,
     ...[...catalog.reports.keys()].map((name) => `validation-output/${name}`),
@@ -196,7 +213,7 @@ export function compareFamily(family: Family, paths: Paths): Comparison {
     scopes,
     produced,
   );
-  return { compared, problems: [...catalog.errors, ...problems] };
+  return { compared, problems: [...errors, ...problems] };
 }
 
 /** Compares the export of all families together; possible once every family is ported. */

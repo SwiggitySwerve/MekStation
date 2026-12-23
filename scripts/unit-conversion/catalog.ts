@@ -26,6 +26,8 @@ export interface CatalogOptions {
   readonly mekfiles: string;
   /** The family folder, as the run log names it. */
   readonly output: string;
+  /** A family folder whose designs keep their ids; only BattleMechs have this. */
+  readonly preserveIdsFrom?: string;
   /** The index time; the only value that does not come from the source. */
   readonly generatedAt: string;
   readonly warn: Warn;
@@ -118,7 +120,11 @@ const EXTRA_INDEX_FIELD: ReadonlyMap<string, string> = new Map([
   ['Battle Armor', 'weightClass'],
 ]);
 
-function indexEntry(unit: Unit, file: string): JsonObject {
+function indexEntry(
+  unit: Unit,
+  file: string,
+  hasUnitType: boolean,
+): JsonObject {
   const extra = EXTRA_INDEX_FIELD.get(unit.unitType);
   // The index needs a number; zero marks a platoon without a converted weight.
   const tonnage =
@@ -127,7 +133,7 @@ function indexEntry(unit: Unit, file: string): JsonObject {
     id: unit.id,
     chassis: unit.chassis,
     model: unit.model,
-    unitType: unit.unitType,
+    ...(hasUnitType ? { unitType: unit.unitType } : {}),
     ...(extra === undefined ? {} : { [extra]: unit[extra] }),
     tonnage,
     techBase: unit.techBase,
@@ -157,17 +163,21 @@ export function duplicateIds(units: readonly Unit[]): string[] {
   return [...twice];
 }
 
-/** The `index.json` of a family from its units and their file names. */
+/**
+ * The `index.json` of a family from its units and their file names. The
+ * BattleMech index is older than the others and has no `unitType`.
+ */
 export function buildIndex(
   units: readonly (readonly [file: string, unit: Unit])[],
   generatedAt: string,
+  hasUnitType = true,
 ): JsonObject {
   const entries = [...units]
     .sort(
       ([, left], [, right]) =>
         byName(left, right) || compareText(left.id, right.id),
     )
-    .map(([file, unit]) => indexEntry(unit, file));
+    .map(([file, unit]) => indexEntry(unit, file, hasUnitType));
   return {
     version: INDEX_VERSION,
     generatedAt,
