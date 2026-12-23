@@ -50,7 +50,7 @@ type FailureResponse = {
 /**
  * Ordered list of templates to seed. Mirrors the four
  * `ScenarioTemplateType` values defined at
- * `src/types/encounter/EncounterInterfaces.ts:61-69`.
+ * `packages/engine/src/types/encounter/EncounterInterfaces.ts:61-69`.
  *
  * Pin the order here (rather than `Object.values(ScenarioTemplateType)`)
  * so the resulting list is deterministic regardless of TS enum-emit

@@ -5,7 +5,7 @@ import ts from 'typescript';
  * `<schema>.safeParse(<value>)`: oneOf branches, `not` refinements, conditional
  * clauses. Each failure builds a zod `Error` that is thrown away. This rewrites
  * every such call to `safeParseIssues(<schema>, <value>)`
- * (src/types/contracts/safeParseIssues.ts), which returns the same result
+ * (packages/engine/src/types/contracts/safeParseIssues.ts), which returns the same result
  * without an `Error`.
  *
  * Calls are found on the TypeScript syntax tree, so any receiver works. It

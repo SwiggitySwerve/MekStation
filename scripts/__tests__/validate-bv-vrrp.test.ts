@@ -1,8 +1,8 @@
-import type { UnitData } from '../../src/utils/construction/validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { UnitContract } from '../../src/types/contracts/generated/unit.zod';
-import { getCockpitModifier } from '../../src/utils/construction/battleValueTotals';
-import { mapCockpitType } from '../../src/utils/construction/validate-bv-unit-derived';
+import { UnitContract } from '../../packages/engine/src/types/contracts/generated/unit.zod';
+import { getCockpitModifier } from '../../packages/engine/src/utils/construction/battleValueTotals';
+import { mapCockpitType } from '../../packages/engine/src/utils/construction/validate-bv-unit-derived';
 import { mtfUnit } from '../unit-conversion/__tests__/helpers';
 import { calculateUnitBV } from '../validate-bv-calculator';
 

@@ -185,7 +185,7 @@ describe('playable command screen slice QC validator', () => {
           id: 'starmap-logistics',
           packageScript: 'qc:command:starmap-logistics:quick',
           anchors: expect.arrayContaining([
-            'src/lib/starmap/__tests__/starmapTravelPreview.test.ts',
+            'packages/play/src/lib/starmap/__tests__/starmapTravelPreview.test.ts',
           ]),
           command: expect.stringContaining(
             'useCampaignStore.travelToSystem.test.ts',

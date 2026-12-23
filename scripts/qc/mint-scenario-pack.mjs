@@ -11,7 +11,7 @@
  *    catalog, only a payload + provenance sidecar to write (done inside
  *    the spec itself).
  *  - **jest** (mint-from-fast-forward mode, task 5.1): spawns
- *    `npm test -- --runTestsByPath src/lib/scenarioPacks/__tests__/
+ *    `npm test -- --runTestsByPath packages/play/src/lib/scenarioPacks/__tests__/
  *    mintFastForwardPack.test.ts` with `MEKSTATION_MINT_FASTFORWARD_
  *    PACK_ID` set — `fastForwardCampaign()` runs fully headless (no
  *    Playwright browser/dev-server needed), so the jest-side env-gated
@@ -124,7 +124,7 @@ async function runJestMint(packId, extraArgs) {
     '--',
     '--watchAll=false',
     '--runTestsByPath',
-    'src/lib/scenarioPacks/__tests__/mintFastForwardPack.test.ts',
+    'packages/play/src/lib/scenarioPacks/__tests__/mintFastForwardPack.test.ts',
     '--runInBand',
     '--cacheDirectory',
     path.join(repoRoot, '.cache', 'scenario-pack-jest', packId),

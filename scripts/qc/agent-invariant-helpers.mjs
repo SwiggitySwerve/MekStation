@@ -100,8 +100,8 @@ export const TEST_RESET_HOOKS = new Set([
 ]);
 
 export const TEST_RESET_DEFINING_FILES = new Set([
-  'src/lib/multiplayer/server/getDefaultMatchStore.ts',
-  'src/lib/multiplayer/server/InMemoryPlayerStore.ts',
+  'packages/server/src/lib/multiplayer/server/getDefaultMatchStore.ts',
+  'packages/play/src/lib/multiplayer/server/InMemoryPlayerStore.ts',
 ]);
 
 export const FORBIDDEN_SERVICE_SUFFIX_RE = /(ServiceImpl|V2|V3|Refactored)$/;

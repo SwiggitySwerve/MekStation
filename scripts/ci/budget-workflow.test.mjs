@@ -541,9 +541,9 @@ test('expanded count includes matrix legs, detector, aggregator and induced trus
   const graph = expandedJobGraph(workflow);
   assert.ok(graph['Lint and Test'].includes('Build Test / win'));
   assert.ok(
-    inducedWorkflowCensus(root, ['src/utils/uuid.ts']).files.includes(
-      'lint-and-test-guard.yml',
-    ),
+    inducedWorkflowCensus(root, [
+      'packages/engine/src/utils/uuid.ts',
+    ]).files.includes('lint-and-test-guard.yml'),
   );
 });
 

@@ -3,7 +3,7 @@
  *
  * Pure action-group builders for `useBattleArmorStore.ts`, delegating domain
  * synchronization to the single Battle Armor owners in
- * `src/utils/construction/battlearmor/`.
+ * `packages/engine/src/utils/construction/battlearmor/`.
  */
 
 import {

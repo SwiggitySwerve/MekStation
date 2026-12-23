@@ -131,9 +131,20 @@ function duplicates(files) {
 /**
  * What `here`'s map changes against `main`'s, one line each. Comparing every
  * path either map names covers every file: a file takes its package from the
- * longest of those that holds it.
+ * longest of those that holds it. A `src/` path that main maps and that moved
+ * into packages/ is compared at its new place, so a pure move changes nothing.
  */
-function mapChanges(main, here) {
+function mapChanges(main, here, files) {
+  const at = (key) => {
+    const holds = (place) =>
+      files.some((file) => file === place || file.startsWith(`${place}/`));
+    if (!key.startsWith('src/') || holds(key)) return key;
+    const moved = Object.keys(here.paths).filter(
+      (root) =>
+        /^packages\/[^/]+\/src$/.test(root) && holds(`${root}/${logical(key)}`),
+    );
+    return moved.length === 1 ? `${moved[0]}/${logical(key)}` : key;
+  };
   const changes = [];
   const compare = (what, before, after) => {
     if (before !== after) changes.push(`${what}: ${before} -> ${after}`);
@@ -152,7 +163,7 @@ function mapChanges(main, here) {
     compare(
       `paths ${key}`,
       packageOf(main.paths, key) ?? '(none)',
-      packageOf(here.paths, key) ?? '(none)',
+      packageOf(here.paths, at(key)) ?? '(none)',
     );
   return changes.sort();
 }
@@ -263,7 +274,7 @@ export async function checkBoundaries(root, { write = false } = {}) {
 
   const readMain = mainReader(root);
   const mainMap = readMain(MAP);
-  const changes = mainMap ? mapChanges(mainMap, map) : [];
+  const changes = mainMap ? mapChanges(mainMap, map, files) : [];
   const stated = [...(map.changes ?? [])].sort();
   if (changes.length > 0 && JSON.stringify(stated) !== JSON.stringify(changes))
     errors.push(

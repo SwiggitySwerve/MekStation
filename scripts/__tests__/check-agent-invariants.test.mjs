@@ -180,7 +180,7 @@ function assertJestStepsModeled(
   );
   assert.ok(
     COMBAT_SUITE_FILES.has(
-      'src/simulation/__tests__/simulation-combat-integration.test.ts',
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
     ),
   );
 }
@@ -284,7 +284,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     assert.equal(result.violations[0].rule, 'no-e2e-app-imports');
   });
 
-  it('rejects ambient Math.random() in src/engine/', () => {
+  it('rejects ambient Math.random() in packages/engine/src/engine/', () => {
     const dir = createTempRepo({
       'src/engine/BadEngine.ts':
         'export function roll() { return Math.random(); }\n',
@@ -318,7 +318,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "it('c', () => { expect(run().durationMs).toBeGreaterThan(-1); });",
       ].join('\n'),
       // Allowed: only perf-sensitive test files load this helper.
-      'src/simulation/__tests__/integration.test.ts':
+      'packages/engine/src/simulation/__tests__/integration.test.ts':
         "import './integration.chunk.test-helpers';\n",
       'src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
       // Not a measurement: timestamp bracketing and earlier timestamps.
@@ -423,17 +423,18 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         "const on = process.env.SIMULATION_PERF_ASSERTIONS === 'true';",
         clocked(['if (on) expect(elapsed).toBeLessThan(5);']),
       ].join('\n'),
-      'src/services/units/__tests__/realCatalog.families.test.ts':
+      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts':
         orPerfIt + gatedBudget, // 7
-      'src/types/contracts/__tests__/unit.contract.test.ts': clocked([
-        "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);", // 5
-      ]),
+      'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts':
+        clocked([
+          "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);", // 5
+        ]),
       // The same gate in an ordinary unit file is closed in its jobs.
       'src/sim/__tests__/unit.test.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'src/services/units/__tests__/realCatalog.families.test.ts:7',
-      'src/types/contracts/__tests__/unit.contract.test.ts:5',
+      'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts:7',
+      'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts:5',
       'src/ui/__tests__/panel.a11y.test.tsx:5',
     ]);
   });
@@ -475,11 +476,10 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // No entry is seen to load it, so every job env applies.
       'src/sim/__tests__/orphan.test-helpers.ts': orPerfIt + gatedBudget, // 7
       // Closed in the corpus shard, open in Nightly coverage.
-      'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts': clocked(
-        [
+      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts':
+        clocked([
           "if (process.env.JEST_SPLIT_CORPUS !== 'true') expect(elapsed).toBeLessThan(5);", // 5
-        ],
-      ),
+        ]),
       // Static Checks' bv-provenance lane sets no perf env.
       'scripts/__tests__/unit-bv-provenance.test.ts': orPerfIt + gatedBudget, // 7
       // Loaded only by an ordinary unit test: closed in its jobs.
@@ -488,7 +488,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     });
     assert.deepEqual(hits, [
       'scripts/__tests__/unit-bv-provenance.test.ts:7',
-      'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
+      'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
       'src/sim/__tests__/orphan.test-helpers.ts:7',
       'src/ui/__tests__/perf.a11y.test.tsx:7',
     ]);
@@ -499,22 +499,25 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);";
     const hits = wallClockHits({
       // Perf-sensitive: no unit shard or coverage job runs it, but this step does.
-      'src/simulation/__tests__/simulation-combat-integration.test.ts': [
-        clocked(['expect(elapsed).toBeLessThan(5);']), // 5
-        clocked([excludeGate]), // 11
-        clocked([
-          "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
-        ]),
-      ].join(''),
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts':
+        [
+          clocked(['expect(elapsed).toBeLessThan(5);']), // 5
+          clocked([excludeGate]), // 11
+          clocked([
+            "if (process.env.SIMULATION_PERF_ASSERTIONS === 'true') expect(elapsed).toBeLessThan(5);",
+          ]),
+        ].join(''),
       // Closed in the unit shard and coverage, open in this step.
-      'src/utils/gameplay/__tests__/heat.test.ts': clocked([excludeGate]), // 5
+      'packages/engine/src/utils/gameplay/__tests__/heat.test.ts': clocked([
+        excludeGate,
+      ]), // 5
       // Not on COMBAT_VALIDATION_TESTS: closed in every job that runs it.
       'src/utils/gameplay/__tests__/heatOther.test.ts': clocked([excludeGate]),
     });
     assert.deepEqual(hits, [
-      'src/simulation/__tests__/simulation-combat-integration.test.ts:11',
-      'src/simulation/__tests__/simulation-combat-integration.test.ts:5',
-      'src/utils/gameplay/__tests__/heat.test.ts:5',
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts:11',
+      'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts:5',
+      'packages/engine/src/utils/gameplay/__tests__/heat.test.ts:5',
     ]);
   });
 

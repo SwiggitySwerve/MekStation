@@ -1,12 +1,12 @@
 import { Page } from '@playwright/test';
 
-import { LAMMode } from '../../src/types/construction/MechConfigTypes';
-import { parseTechBase } from '../../src/types/enums/TechBase';
-import { GroundMotionType } from '../../src/types/unit/BaseUnitInterfaces';
+import { LAMMode } from '../../packages/engine/src/types/construction/MechConfigTypes';
+import { parseTechBase } from '../../packages/engine/src/types/enums/TechBase';
+import { GroundMotionType } from '../../packages/engine/src/types/unit/BaseUnitInterfaces';
 import {
   MechConfiguration,
   UnitType,
-} from '../../src/types/unit/BattleMechInterfaces';
+} from '../../packages/engine/src/types/unit/BattleMechInterfaces';
 
 const GROUND_MOTION_TYPE_VALUES = new Set<string>(
   Object.values(GroundMotionType),

@@ -5,22 +5,22 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.node';
 import { z } from 'zod';
 
-import type { IUnitValidationError } from '../src/types/validation/UnitValidationInterfaces';
+import type { IUnitValidationError } from '../packages/engine/src/types/validation/UnitValidationInterfaces';
 
-import { useUnitCalculations } from '../src/hooks/useUnitCalculations';
-import { getEquipmentLookupService } from '../src/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '../src/services/equipment/EquipmentRegistry';
+import { getEquipmentLookupService } from '../packages/engine/src/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '../packages/engine/src/services/equipment/EquipmentRegistry';
 import {
   UnitLoaderService,
   type IRawSerializedUnit,
-} from '../src/services/units/unitLoaderService';
-import { initializeUnitValidationRules } from '../src/services/validation/initializeUnitValidation';
-import { validateUnit } from '../src/services/validation/UnitValidationOrchestrator';
+} from '../packages/engine/src/services/units/unitLoaderService';
+import { initializeUnitValidationRules } from '../packages/engine/src/services/validation/initializeUnitValidation';
+import { validateUnit } from '../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import {
   getMechConstructionSelections,
   getMechValidationTonnage,
   projectMechValidation,
-} from '../src/utils/validation/mechValidationProjection';
+} from '../packages/engine/src/utils/validation/mechValidationProjection';
+import { useUnitCalculations } from '../src/hooks/useUnitCalculations';
 import {
   buildDeltaReport,
   FAMILIES,

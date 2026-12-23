@@ -68,7 +68,7 @@ contains armor points in BLK order: NOSE, RIGHT_WING, LEFT_WING, AFT for
 fighters, conventional fighters and FixedWingSupport; small craft use RIGHT_SIDE
 then LEFT_SIDE. Named patchwork codes stay attached to their named arcs.
 
-`src/types/formats/blk-aerospace-armor.json` owns these orders and `blk-armor-codes.json`
+`packages/engine/src/types/formats/blk-aerospace-armor.json` owns these orders and `blk-armor-codes.json`
 the armor codes; the capital converter reads both too. The map
 uses pinned `EquipmentType` values: 19 FERRO_ALUMINUM, 20 HEAVY_FERRO_ALUMINUM,
 40 PRIMITIVE_AERO, 16 FERRO_LAMELLOR and 22 STEALTH. Commercial, industrial,

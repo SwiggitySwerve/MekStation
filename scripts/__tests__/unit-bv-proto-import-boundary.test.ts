@@ -44,17 +44,17 @@ function importPaths(entry: string): Map<string, readonly string[]> {
 
 describe('ordinary BV import boundaries', () => {
   test.each([
-    'src/utils/construction/protomech/protoMechBVCalculator.ts',
-    'src/utils/construction/battleValueCalculations.ts',
-    'src/utils/construction/protomech/index.ts',
-    'src/utils/construction/protomech/protoMechBV.ts',
-    'src/utils/construction/protomech/bvTrace.ts',
+    'packages/engine/src/utils/construction/protomech/protoMechBVCalculator.ts',
+    'packages/engine/src/utils/construction/battleValueCalculations.ts',
+    'packages/engine/src/utils/construction/protomech/index.ts',
+    'packages/engine/src/utils/construction/protomech/protoMechBV.ts',
+    'packages/engine/src/utils/construction/protomech/bvTrace.ts',
   ])('%s cannot reach native one-shot trace data', (entry) => {
     const paths = importPaths(entry);
     const forbidden = [
-      'src/utils/construction/equipmentBV/nativeOneShotAmmoMounts.ts',
-      'src/utils/construction/protomech/nativeEquipmentIndices.ts',
-      'src/utils/construction/protomech/nativeTraceEnrichment.ts',
+      'packages/engine/src/utils/construction/equipmentBV/nativeOneShotAmmoMounts.ts',
+      'packages/engine/src/utils/construction/protomech/nativeEquipmentIndices.ts',
+      'packages/engine/src/utils/construction/protomech/nativeTraceEnrichment.ts',
     ];
     expect(
       forbidden.flatMap((file) => paths.get(path.join(root, file)) ?? []),

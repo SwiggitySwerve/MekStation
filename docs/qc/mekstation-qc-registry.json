@@ -91,9 +91,9 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/engine/adapters",
+        "packages/engine/src/engine/adapters",
         "src/services/assets",
-        "src/services/units"
+        "packages/engine/src/services/units"
       ],
       "submodules": [
         "MegaMek/MekHQ imports",
@@ -103,7 +103,10 @@
       ],
       "specRefs": ["openspec/specs/unit-services/spec.md"],
       "activeChangeRefs": [],
-      "tests": ["src/engine/__tests__", "src/services/**/__tests__"],
+      "tests": [
+        "packages/engine/src/engine/__tests__",
+        "src/services/**/__tests__"
+      ],
       "commands": [
         "npm run qc:wave4:family-data:validate",
         "npm run validate:assets:strict",
@@ -134,7 +137,7 @@
       "desktopSurfaces": ["desktop export/open flows"],
       "modules": [
         "src/components/customizer",
-        "src/utils/construction",
+        "packages/engine/src/utils/construction",
         "src/services/printing",
         "scripts/validate-bv.ts"
       ],
@@ -149,7 +152,7 @@
       "activeChangeRefs": [],
       "tests": [
         "src/components/customizer/**/__tests__",
-        "src/utils/construction/**/__tests__",
+        "packages/engine/src/utils/construction/**/__tests__",
         "scripts/__tests__"
       ],
       "commands": [
@@ -186,10 +189,10 @@
       "apis": ["/api/replay-library/encounter"],
       "desktopSurfaces": [],
       "modules": [
-        "src/services/encounter",
-        "src/services/generators",
+        "packages/server/src/services/encounter",
+        "packages/engine/src/services/generators",
         "src/components/campaign",
-        "src/constants/scenario"
+        "packages/engine/src/constants/scenario"
       ],
       "submodules": [
         "scenario templates",
@@ -204,14 +207,14 @@
       "activeChangeRefs": [],
       "tests": [
         "src/services/encounter/__tests__",
-        "src/types/encounter/__tests__",
+        "packages/engine/src/types/encounter/__tests__",
         "src/components/gameplay/pages/preBattle/__tests__/preBattleLaunchLinkage.test.ts",
         "src/components/gameplay/pages/preBattle/__tests__/usePreBattleLaunch.test.ts",
         "src/__tests__/integration/campaignCombatLoop.test.ts",
         "e2e/encounter-combat-continuity.spec.ts"
       ],
       "commands": [
-        "npm test -- --watchAll=false --runTestsByPath src/services/encounter/__tests__/EncounterService.test.ts",
+        "npm test -- --watchAll=false --runTestsByPath packages/server/src/services/encounter/__tests__/EncounterService.test.ts",
         "npm run verify:qc:encounter-combat-continuity",
         "npm run qc:wave3:validate"
       ],
@@ -259,7 +262,7 @@
         "src/components/gameplay",
         "src/stores/useGameplayStore.*",
         "src/utils/gameplay",
-        "src/engine"
+        "packages/engine/src/engine"
       ],
       "submodules": [
         "HexMapDisplay",
@@ -315,8 +318,8 @@
       "desktopSurfaces": [],
       "modules": [
         "src/components/gameplay/HexMapDisplay",
-        "src/utils/gameplay/movement",
-        "src/utils/gameplay/combatProjection.ts"
+        "packages/engine/src/utils/gameplay/movement",
+        "packages/engine/src/utils/gameplay/combatProjection.ts"
       ],
       "submodules": [
         "projection lookup",
@@ -408,10 +411,10 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/utils/gameplay/movement",
-        "src/simulation/runner/phases/movement.ts",
-        "src/simulation/runner/phases/movementUnitTurn.ts",
-        "src/simulation/runner/phases/movementCommit.ts",
+        "packages/engine/src/utils/gameplay/movement",
+        "packages/engine/src/simulation/runner/phases/movement.ts",
+        "packages/engine/src/simulation/runner/phases/movementUnitTurn.ts",
+        "packages/engine/src/simulation/runner/phases/movementCommit.ts",
         "src/stores/useGameplayStore.helpers.ts",
         "src/stores/useGameplayStore.interactions.ts"
       ],
@@ -458,7 +461,7 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/utils/gameplay/combatProjection.ts",
+        "packages/engine/src/utils/gameplay/combatProjection.ts",
         "src/components/gameplay/CombatPlanningPanel.tsx",
         "src/stores/useGameplayStore.combatFlows.ts"
       ],
@@ -478,10 +481,10 @@
       "activeChangeRefs": [],
       "tests": [
         "src/testing/__tests__/tactical-map.combat-scenarios.test.ts",
-        "src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts"
+        "packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts"
       ],
       "commands": [
-        "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.combat-scenarios.test.ts src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage"
+        "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.combat-scenarios.test.ts packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage"
       ],
       "manualChecks": [
         "Compare previewed legal/invalid reasons with actual attack declaration and resolution for representative targets"
@@ -555,7 +558,7 @@
       "desktopSurfaces": [],
       "modules": [
         "src/simulation",
-        "src/engine",
+        "packages/engine/src/engine",
         "src/utils/gameplay",
         "src/__tests__/integration/combat4v4JourneyProof.test.ts",
         "scripts/validate-combat-suite.mjs"
@@ -575,7 +578,7 @@
       "activeChangeRefs": [],
       "tests": [
         "src/simulation/**/__tests__",
-        "src/engine/**/__tests__",
+        "packages/engine/src/engine/**/__tests__",
         "src/utils/gameplay/**/__tests__"
       ],
       "commands": [
@@ -631,7 +634,7 @@
       "activeChangeRefs": [],
       "tests": [
         "src/simulation/runner/**/__tests__",
-        "src/types/contracts/__tests__"
+        "packages/engine/src/types/contracts/__tests__"
       ],
       "commands": [
         "npm run qc:combat:catalog-rules:validate",
@@ -665,7 +668,11 @@
       "routes": [],
       "apis": [],
       "desktopSurfaces": [],
-      "modules": ["src/utils/gameplay", "src/simulation/runner", "src/engine"],
+      "modules": [
+        "src/utils/gameplay",
+        "packages/engine/src/simulation/runner",
+        "packages/engine/src/engine"
+      ],
       "submodules": [
         "movement",
         "heat",
@@ -685,12 +692,12 @@
       "tests": [
         "src/utils/gameplay/**/__tests__",
         "src/simulation/**/__tests__",
-        "src/engine/**/__tests__"
+        "packages/engine/src/engine/**/__tests__"
       ],
       "commands": [
         "npm run validate:combat",
         "npm test -- --watchAll=false",
-        "npm test -- --watchAll=false --runTestsByPath src/hooks/gameplay/__tests__/usePhaseQueueProjection.test.ts src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts src/simulation/__tests__/scenarioObjectiveEngine.integration.test.ts --runInBand"
+        "npm test -- --watchAll=false --runTestsByPath src/hooks/gameplay/__tests__/usePhaseQueueProjection.test.ts src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts packages/engine/src/simulation/__tests__/scenarioObjectiveEngine.integration.test.ts --runInBand"
       ],
       "manualChecks": [
         "Spot-check behavior-class coverage against exported catalog rows, not helper names only"
@@ -720,9 +727,9 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/engine/InteractiveSession.ts",
+        "packages/engine/src/engine/InteractiveSession.ts",
         "src/stores/useGameplayStore.*",
-        "src/simulation/runner"
+        "packages/engine/src/simulation/runner"
       ],
       "submodules": [
         "phase queue",
@@ -741,14 +748,14 @@
       ],
       "activeChangeRefs": [],
       "tests": [
-        "src/engine/__tests__",
+        "packages/engine/src/engine/__tests__",
         "src/stores/__tests__",
-        "src/simulation/__tests__"
+        "packages/engine/src/simulation/__tests__"
       ],
       "commands": [
         "npm run validate:combat",
-        "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.movement-scenarios.test.ts src/testing/__tests__/tactical-map.combat-scenarios.test.ts src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage",
-        "npm test -- --watchAll=false --runTestsByPath src/simulation/__tests__/scenarioObjectiveEngine.integration.test.ts src/hooks/gameplay/__tests__/usePhaseQueueProjection.test.ts src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts --runInBand"
+        "npx jest --selectProjects unit --ci --runTestsByPath src/testing/__tests__/tactical-map.movement-scenarios.test.ts src/testing/__tests__/tactical-map.combat-scenarios.test.ts packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts --no-coverage",
+        "npm test -- --watchAll=false --runTestsByPath packages/engine/src/simulation/__tests__/scenarioObjectiveEngine.integration.test.ts src/hooks/gameplay/__tests__/usePhaseQueueProjection.test.ts src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts --runInBand"
       ],
       "manualChecks": [
         "Commit a physical attack interactively and confirm engine state, store state, and phase advancement agree"
@@ -776,8 +783,8 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/utils/gameplay/physicalAttacks",
-        "src/simulation/runner/__tests__",
+        "packages/engine/src/utils/gameplay/physicalAttacks",
+        "packages/engine/src/simulation/runner/__tests__",
         "src/components/gameplay/TacticalActionDock/commands"
       ],
       "submodules": [
@@ -793,13 +800,13 @@
       ],
       "activeChangeRefs": [],
       "tests": [
-        "src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts",
-        "src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts",
+        "packages/engine/src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts",
+        "packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts",
         "src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts"
       ],
       "commands": [
         "npm run validate:combat",
-        "npx jest --selectProjects unit --ci --runTestsByPath src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage",
+        "npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage",
         "npm test -- --watchAll=false --runTestsByPath src/components/gameplay/TacticalActionDock/commands/__tests__/physicalAttackCommands.test.ts --runInBand"
       ],
       "manualChecks": [
@@ -808,7 +815,7 @@
       "evidence": [
         "2026-06-18 integration review found runtime supports core attacks plus official standalone physical weapons, while Claws/Talons are tested as modifier-only.",
         "2026-06-18 parity review previously found several tactical dock physical commands depended on requireActiveAndTarget instead of projected physical legality.",
-        "2026-06-23 `npx jest --selectProjects unit --ci --runTestsByPath src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage` passed 2 suites / 17 tests. Manual review of the companion UI command slice confirmed tactical dock physical commands expose shared projected restriction reasons for punch, club, and charge paths, with the broader focused physical/ejection UI run passing 11 suites / 78 tests.",
+        "2026-06-23 `npx jest --selectProjects unit --ci --runTestsByPath packages/engine/src/simulation/runner/__tests__/physicalWeaponCatalogBoundary.behavior.test.ts packages/engine/src/simulation/__tests__/wireBotAiHelpersAndCapstone.smoke.test.ts --no-coverage` passed 2 suites / 17 tests. Manual review of the companion UI command slice confirmed tactical dock physical commands expose shared projected restriction reasons for punch, club, and charge paths, with the broader focused physical/ejection UI run passing 11 suites / 78 tests.",
         "2026-06-25 all tactical dock physical commands route availability through shared target physical projections when projection rows exist; the focused 37-test command suite proves every supported command disables with projected restriction reasons and dispatches its runtime attack type."
       ],
       "gaps": [
@@ -828,8 +835,8 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/simulation/runner/CombatIntegrationSupport.ts",
-        "src/engine",
+        "packages/engine/src/simulation/runner/CombatIntegrationSupport.ts",
+        "packages/engine/src/engine",
         "src/stores/useGameplayStore.*"
       ],
       "submodules": [
@@ -841,7 +848,10 @@
       ],
       "specRefs": ["openspec/specs/combat-resolution/spec.md"],
       "activeChangeRefs": [],
-      "tests": ["src/simulation/**/__tests__", "src/engine/**/__tests__"],
+      "tests": [
+        "src/simulation/**/__tests__",
+        "packages/engine/src/engine/**/__tests__"
+      ],
       "commands": [
         "npm run validate:combat",
         "npm run validate:combat:gaps -- --format=summary"
@@ -928,7 +938,7 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/simulation/core/knownLimitations.ts",
+        "packages/engine/src/simulation/core/knownLimitations.ts",
         "scripts/qc/validate-known-gap-honesty.mjs",
         "scripts/print-combat-validation-gaps.ts",
         "docs/audits"
@@ -1129,8 +1139,8 @@
       "desktopSurfaces": [],
       "modules": [
         "src/components/campaign/gm",
-        "src/lib/interventions",
-        "src/types/interventions"
+        "packages/play/src/lib/interventions",
+        "packages/engine/src/types/interventions"
       ],
       "submodules": [
         "post-combat corrections",
@@ -1153,8 +1163,8 @@
       "tests": [
         "scripts/__tests__/gm-campaign-ledger-qc.test.ts",
         "src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx",
-        "src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts",
-        "src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts",
         "e2e/gm-campaign-ledger-control-plane.spec.ts"
       ],
       "commands": [
@@ -1163,7 +1173,7 @@
         "npm run verify:qc:gm:campaign-browser",
         "npx playwright test --project=chromium e2e/gm-campaign-ledger-control-plane.spec.ts --workers=1",
         "npm test -- --watchAll=false --runTestsByPath src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx src/components/campaign/__tests__/CampaignNavigation.test.tsx",
-        "npm test -- --watchAll=false --runTestsByPath src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts",
+        "npm test -- --watchAll=false --runTestsByPath packages/play/src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts",
         "npm run qc:journeys -- --journey=contract-campaign --tier=standard",
         "npm run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2"
       ],
@@ -1177,7 +1187,7 @@
         "src/components/campaign/gm/GmCampaignInterventionControlPlane.tsx",
         "src/pages/gameplay/campaigns/[id]/gm-ledger.tsx",
         "e2e/gm-campaign-ledger-control-plane.spec.ts",
-        "src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmCampaignInterventionImplementer.test.ts",
         "2026-06-23 `npm run verify:qc:gm:campaign-ledger` passed: validator reported surfaces=1/1, domains=4/4, families=5/5, anchors=8, errors=0, warnings=0; focused Jest passed 3 suites / 20 tests. Manual review of the covered cases confirmed merchant reversal/funds correction, inventory/base-unit corrections, GM approval, public net-effect projection, private metadata redaction, and manual-takeover blocking for ambiguous merchant cascades.",
         "2026-06-24 Wave 2 browser slice added `/gameplay/campaigns/:id/gm-ledger`, `GmCampaignInterventionControlPlane`, focused component tests, and `e2e/gm-campaign-ledger-control-plane.spec.ts` so merchant reversal preview/approval, player-safe redaction, and manual-control conflict handling are browser-checkable.",
         "2026-06-24 `npm run verify:qc:gm:campaign-ledger` keeps the post-combat/economy GM ledger route, component, redaction, and browser checks wired while accumulated time corrections are covered by `time-cascade-gm-ledger`.",
@@ -1207,9 +1217,9 @@
       "apis": [],
       "desktopSurfaces": [],
       "modules": [
-        "src/lib/interventions",
-        "src/types/interventions",
-        "src/lib/campaign/processors"
+        "packages/play/src/lib/interventions",
+        "packages/engine/src/types/interventions",
+        "packages/play/src/lib/campaign/processors"
       ],
       "submodules": [
         "time advancement",
@@ -1233,18 +1243,18 @@
       "tests": [
         "scripts/__tests__/gm-time-cascade-qc.test.ts",
         "src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx",
-        "src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts",
-        "src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
-        "src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts",
-        "src/lib/campaign/processors/__tests__/processors.test.ts",
-        "src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts",
-        "src/lib/campaign/processors/__tests__/marketProcessors.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts",
+        "packages/play/src/lib/campaign/processors/__tests__/processors.test.ts",
+        "packages/play/src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts",
+        "packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts",
         "e2e/gm-campaign-ledger-control-plane.spec.ts"
       ],
       "commands": [
         "npm run qc:gm:time-cascade:validate",
         "npm run verify:qc:gm:time-cascade",
-        "npm test -- --watchAll=false --runTestsByPath scripts/__tests__/gm-time-cascade-qc.test.ts src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts src/lib/campaign/processors/__tests__/processors.test.ts src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts src/lib/campaign/processors/__tests__/marketProcessors.test.ts src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx",
+        "npm test -- --watchAll=false --runTestsByPath scripts/__tests__/gm-time-cascade-qc.test.ts packages/play/src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts packages/play/src/lib/interventions/__tests__/GmCampaignInterventionBoundaries.test.ts packages/play/src/lib/campaign/processors/__tests__/processors.test.ts packages/play/src/lib/campaign/processors/__tests__/repairProgressProcessor.test.ts packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts src/components/campaign/gm/__tests__/GmCampaignInterventionControlPlane.test.tsx",
         "npm run verify:qc:gm:campaign-browser",
         "npx playwright test --project=chromium e2e/gm-campaign-ledger-control-plane.spec.ts --workers=1",
         "npm run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2"
@@ -1257,12 +1267,12 @@
         "scripts/qc/validate-gm-time-cascade-ledger.mjs",
         "scripts/__tests__/gm-time-cascade-qc.test.ts",
         "src/components/campaign/gm/GmCampaignInterventionControlPlane.tsx",
-        "src/lib/interventions/GmRosterRecoveryProjection.ts",
+        "packages/play/src/lib/interventions/GmRosterRecoveryProjection.ts",
         "src/pages/gameplay/campaigns/[id]/gm-ledger.tsx",
         "e2e/gm-campaign-ledger-control-plane.spec.ts",
-        "src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts",
-        "src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
-        "src/lib/campaign/processors/__tests__/marketProcessors.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmRosterRecoveryProjection.test.ts",
+        "packages/play/src/lib/interventions/__tests__/GmTimeCascadeInterventionImplementer.test.ts",
+        "packages/play/src/lib/campaign/processors/__tests__/marketProcessors.test.ts",
         "2026-06-24 `npm run verify:qc:gm:time-cascade` covers the routed GM ledger page, time-cascade preview/approval, player-safe redaction, private GM context, and unprojected external-effect manual-control handling through component and Chromium checks.",
         "2026-06-28 `npm run verify:qc:gm:time-cascade` passed: validator reported surfaces=1/1, domains=1/1, families=1/1, processors=6/6, roots=12/12, anchors=14, errors=0, warnings=0; focused Jest passed 7 suites / 56 tests, including repeated-cascade bounded audit-event storage, and Chromium passed 4 GM ledger tests with canonical `timeCascadeEvents` store polling after approval and reload.",
         "2026-06-29 pilot recovery external effects became projected and approval-gated: focused Jest covers recovery projection, GM preview display, roster-store patch application after approval, and player-log redaction."
@@ -1333,13 +1343,13 @@
         "src/__tests__/unit/api/multiplayerSpectate.test.ts",
         "src/__tests__/integration/phase4Multiplayer.test.ts",
         "src/__tests__/integration/coopCampaignPlay.test.ts",
-        "src/lib/multiplayer/__tests__/turnOwnership.test.ts",
-        "src/lib/multiplayer/server/__tests__/CampaignHostRegistry.test.ts",
-        "src/lib/multiplayer/server/__tests__/bindCampaignSyncConnection.test.ts",
-        "src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts",
-        "src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
+        "packages/play/src/lib/multiplayer/__tests__/turnOwnership.test.ts",
+        "packages/server/src/lib/multiplayer/server/__tests__/CampaignHostRegistry.test.ts",
+        "packages/server/src/lib/multiplayer/server/__tests__/bindCampaignSyncConnection.test.ts",
+        "packages/server/src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts",
+        "packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts",
         "src/lib/campaign/coop/__tests__/campaignSyncTransport.test.ts",
-        "src/lib/campaign/coop/__tests__/coopRuntimeSession.test.ts",
+        "packages/server/src/lib/campaign/coop/__tests__/coopRuntimeSession.test.ts",
         "src/lib/multiplayer/**/__tests__"
       ],
       "commands": [
@@ -1381,7 +1391,7 @@
       "apis": ["/api/replay-library/encounter"],
       "desktopSurfaces": [],
       "modules": [
-        "src/engine",
+        "packages/engine/src/engine",
         "src/simulation",
         "src/pages/api/replay-library"
       ],
@@ -1394,15 +1404,15 @@
       "specRefs": ["openspec/specs/game-state-management/spec.md"],
       "activeChangeRefs": [],
       "tests": [
-        "src/simulation/__tests__/replay-determinism.integration.test.ts",
+        "packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts",
         "src/stores/__tests__/useGameplayStore.recover.test.ts",
-        "src/engine/__tests__/InteractiveSession.recovery.test.ts",
+        "packages/engine/src/engine/__tests__/InteractiveSession.recovery.test.ts",
         "e2e/active-session-recovery.spec.ts",
         "e2e/replay-player.spec.ts"
       ],
       "commands": [
         "npm run verify:qc:replay-recovery",
-        "npm test -- --watchAll=false --runTestsByPath src/simulation/__tests__/replay-determinism.integration.test.ts",
+        "npm test -- --watchAll=false --runTestsByPath packages/engine/src/simulation/__tests__/replay-determinism.integration.test.ts",
         "npx playwright test --project=chromium e2e/replay-player.spec.ts --workers=1",
         "npm run qc:wave4:validate"
       ],
@@ -1585,7 +1595,7 @@
         "Combat-state initialization tests now split shared fixtures from mech/vehicle, aero/proto, and infantry/battle-armor behavior suites; 16 focused tests pass, the gameState scanner slice reports 0 critical/high findings, and the raw scanner baseline drops to 1088.",
         "Post-combat runner phases now split PSR and heat resolution across focused PSR, heat accounting, heat lifecycle, and event helper modules; 158 focused PSR/heat tests and 83 catalog-contract tests pass, source refs are repinned, and the raw scanner baseline drops to 1083.",
         "Movement terrain skid modifier logic now uses a table-driven threshold lookup; 94 movement behavior tests and 58 terrain/BattleMech catalog-contract tests pass, and the raw scanner baseline drops to 1082.",
-        "Engine phase and AI dispatch now use early-return phase branches and focused AI phase helpers; 25 GameEngine/phase-loop tests, 37 interactive phase tests, and 139 movement/attack-projection engine tests pass, the src/engine code-smell critical slice clears, and the raw scanner baseline drops to 1079.",
+        "Engine phase and AI dispatch now use early-return phase branches and focused AI phase helpers; 25 GameEngine/phase-loop tests, 37 interactive phase tests, and 139 movement/attack-projection engine tests pass, the packages/engine/src/engine code-smell critical slice clears, and the raw scanner baseline drops to 1079.",
         "UnitHydration active-probe classification now uses ordered fallback predicates; 139 active-probe hydration, catalog, and critical-event tests pass, active-probe source refs are repinned, and the raw scanner baseline drops to 1078.",
         "SPA designation handoff now collects typed pilot designations through guard-return helpers; 166 focused SPA and pilot-modifier catalog tests pass, attacker SPA aggregation source refs are repinned, and the raw scanner baseline drops to 1077.",
         "Award store specific-event matching now uses a focused companion helper module with flat predicates; 40 award store tests pass with existing React act warnings, the stores code-smell critical slice clears, and the raw scanner baseline drops to 1074.",

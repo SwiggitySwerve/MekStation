@@ -1,16 +1,16 @@
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { ProtoMechUnitHandler } from '../../src/services/units/handlers/ProtoMechUnitHandler';
-import { ProtoLocation } from '../../src/types/unit/ProtoMechInterfaces';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { ProtoMechUnitHandler } from '../../packages/engine/src/services/units/handlers/ProtoMechUnitHandler';
+import { ProtoLocation } from '../../packages/engine/src/types/unit/ProtoMechInterfaces';
 import {
   calculateProtoMechBV,
   protoMechBVTerms,
-} from '../../src/utils/construction/protomech';
-import sources from '../../src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
+} from '../../packages/engine/src/utils/construction/protomech';
+import sources from '../../packages/engine/src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
 import {
   buildProto,
   mount,
-} from '../../src/utils/construction/protomech/__tests__/protoMechBV.test.helpers';
-import { resolveProtoAmmoBV } from '../../src/utils/construction/protomech/protoMechAmmo';
+} from '../../packages/engine/src/utils/construction/protomech/__tests__/protoMechBV.test.helpers';
+import { resolveProtoAmmoBV } from '../../packages/engine/src/utils/construction/protomech/protoMechAmmo';
 
 /** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('ProtoMech ammo worklist preservation', () => {

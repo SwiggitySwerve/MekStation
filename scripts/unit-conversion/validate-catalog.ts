@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import type { JsonObject, JsonValue } from './json';
 import type { Shape } from './schema';
 
-import { calculationScopeIssues } from '../../src/utils/serialization/calculationScope';
+import { calculationScopeIssues } from '../../packages/engine/src/utils/serialization/calculationScope';
 import { NON_UNIT_FILES } from './catalog';
 import {
   isJsonArray,

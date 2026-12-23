@@ -104,8 +104,8 @@ test('Storybook retains unrelated PR skips and never skips runtime BV inputs', (
     assert.equal(decide(root, [file]).gates.storybook, false, file);
   }
   for (const file of [
-    'src/utils/construction/battleValueEquipment.ts',
-    'src/utils/construction/equipmentBV/normalization.ts',
+    'packages/engine/src/utils/construction/battleValueEquipment.ts',
+    'packages/engine/src/utils/construction/equipmentBV/normalization.ts',
     'src/styles/globals.css',
     '.storybook/mocks/useDeviceCapabilities.tsx',
   ]) {

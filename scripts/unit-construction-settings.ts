@@ -1,6 +1,6 @@
 import type { IReferenceIdentity } from './unit-bv-provenance';
 
-import { WeightOverflowValidation } from '../src/services/validation/rules/universal/WeightOverflowValidation';
+import { WeightOverflowValidation } from '../packages/engine/src/services/validation/rules/universal/WeightOverflowValidation';
 /**
  * Verifier option constants (row 3.4 W3). MegaMek's TestEntityOption values are
  * constants of a verifier class, not facts of a unit, so they are compared once
@@ -10,22 +10,22 @@ import { WeightOverflowValidation } from '../src/services/validation/rules/unive
  * for the reference's verified pin and verifier configuration.
  * See unit-bv-parity.md "Opt-in verifier quantities and settings".
  */
-import { ArmorTypeEnum } from '../src/types/construction/ArmorType';
-import { InternalStructureType } from '../src/types/construction/InternalStructureType';
-import { TechBase } from '../src/types/enums/TechBase';
-import { GroundMotionType } from '../src/types/unit/BaseUnitInterfaces';
-import { TurretType } from '../src/types/unit/VehicleInterfaces';
-import { calculateArmorWeight } from '../src/utils/construction/armorCalculations/weight';
-import { calculateStructureWeight } from '../src/utils/construction/structureCalculations';
+import { ArmorTypeEnum } from '../packages/engine/src/types/construction/ArmorType';
+import { InternalStructureType } from '../packages/engine/src/types/construction/InternalStructureType';
+import { TechBase } from '../packages/engine/src/types/enums/TechBase';
+import { GroundMotionType } from '../packages/engine/src/types/unit/BaseUnitInterfaces';
+import { TurretType } from '../packages/engine/src/types/unit/VehicleInterfaces';
+import { calculateArmorWeight } from '../packages/engine/src/utils/construction/armorCalculations/weight';
+import { calculateStructureWeight } from '../packages/engine/src/utils/construction/structureCalculations';
 import {
   isCompoundTechLevel,
   type CompoundTechLevel,
-} from '../src/utils/construction/unitTechnology';
-import { computeVehicleArmorWeight } from '../src/utils/construction/vehicle/armor';
-import { computeVehicleControlsLiftWeights } from '../src/utils/construction/vehicle/controlsLift';
-import { computePowerAmplifierWeight } from '../src/utils/construction/vehicle/powerAmplifier';
-import { computeTurretWeight } from '../src/utils/construction/vehicle/turret';
-import { calculateTargetingComputerWeight } from '../src/utils/equipment/targetingComputerUtils';
+} from '../packages/engine/src/utils/construction/unitTechnology';
+import { computeVehicleArmorWeight } from '../packages/engine/src/utils/construction/vehicle/armor';
+import { computeVehicleControlsLiftWeights } from '../packages/engine/src/utils/construction/vehicle/controlsLift';
+import { computePowerAmplifierWeight } from '../packages/engine/src/utils/construction/vehicle/powerAmplifier';
+import { computeTurretWeight } from '../packages/engine/src/utils/construction/vehicle/turret';
+import { calculateTargetingComputerWeight } from '../packages/engine/src/utils/equipment/targetingComputerUtils';
 import { advancedYearBehaviorLocalSetting } from './unit-construction-advanced-year-behavior';
 import { armorBehaviorLocalSetting } from './unit-construction-armor-behavior';
 import { behaviorLocalSetting } from './unit-construction-behavior';
@@ -360,7 +360,7 @@ const CEILING_PROBES: Record<
   getWeightCeilingStructure: {
     TestMek: {
       owner:
-        'src/utils/construction/structureCalculations.ts:18 calculateStructureWeight(21.5 t, Standard)',
+        'packages/engine/src/utils/construction/structureCalculations.ts:18 calculateStructureWeight(21.5 t, Standard)',
       raw: 2.15,
       call: () =>
         calculateStructureWeight(21.5, InternalStructureType.STANDARD),
@@ -369,13 +369,13 @@ const CEILING_PROBES: Record<
   getWeightCeilingArmor: {
     TestMek: {
       owner:
-        'src/utils/construction/armorCalculations/weight.ts:14,16 calculateArmorWeight(3 points, Standard)',
+        'packages/engine/src/utils/construction/armorCalculations/weight.ts:14,16 calculateArmorWeight(3 points, Standard)',
       raw: 3 / 16,
       call: () => calculateArmorWeight(3, ArmorTypeEnum.STANDARD),
     },
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/armor.ts:180 computeVehicleArmorWeight(3 points, Standard)',
+        'packages/engine/src/utils/construction/vehicle/armor.ts:180 computeVehicleArmorWeight(3 points, Standard)',
       raw: 3 / 16,
       call: () => computeVehicleArmorWeight(3, ArmorTypeEnum.STANDARD),
     },
@@ -383,7 +383,7 @@ const CEILING_PROBES: Record<
   getWeightCeilingControls: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/controlsLift.ts:23 computeVehicleControlsLiftWeights(23 t, Tracked)',
+        'packages/engine/src/utils/construction/vehicle/controlsLift.ts:23 computeVehicleControlsLiftWeights(23 t, Tracked)',
       raw: 23 / 20,
       call: () =>
         computeVehicleControlsLiftWeights({
@@ -395,7 +395,7 @@ const CEILING_PROBES: Record<
   getWeightCeilingLifting: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/controlsLift.ts:31 computeVehicleControlsLiftWeights(21.5 t, Hover)',
+        'packages/engine/src/utils/construction/vehicle/controlsLift.ts:31 computeVehicleControlsLiftWeights(21.5 t, Hover)',
       raw: 2.15,
       call: () =>
         computeVehicleControlsLiftWeights({
@@ -407,7 +407,7 @@ const CEILING_PROBES: Record<
   getWeightCeilingTurret: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/turret.ts:50 computeTurretWeight(single, 1.5 t)',
+        'packages/engine/src/utils/construction/vehicle/turret.ts:50 computeTurretWeight(single, 1.5 t)',
       raw: 0.15,
       call: () => computeTurretWeight(TurretType.SINGLE, 1.5),
     },
@@ -415,7 +415,7 @@ const CEILING_PROBES: Record<
   getWeightCeilingPowerAmp: {
     TestTank: {
       owner:
-        'src/utils/construction/vehicle/powerAmplifier.ts:41 computePowerAmplifierWeight(21.5 t)',
+        'packages/engine/src/utils/construction/vehicle/powerAmplifier.ts:41 computePowerAmplifierWeight(21.5 t)',
       raw: 2.15,
       call: () => computePowerAmplifierWeight(21.5),
     },
@@ -423,7 +423,7 @@ const CEILING_PROBES: Record<
   getWeightCeilingTargComp: {
     TestMek: {
       owner:
-        'src/utils/equipment/targetingComputerUtils.ts:26 calculateTargetingComputerWeight(4.5 t, Inner Sphere)',
+        'packages/engine/src/utils/equipment/targetingComputerUtils.ts:26 calculateTargetingComputerWeight(4.5 t, Inner Sphere)',
       raw: 4.5 / 4,
       call: () => calculateTargetingComputerWeight(4.5, TechBase.INNER_SPHERE),
     },
@@ -466,14 +466,14 @@ export function probeMechOverweightTolerance(): number | 'no-check' {
 
 function overweightOwner(verifierClass: string): string {
   if (verifierClass === 'TestMek')
-    return 'src/services/validation/rules/universal/WeightOverflowValidation.ts (VAL-UNIV-014) via src/utils/validation/unitWeight.ts';
+    return 'packages/engine/src/services/validation/rules/universal/WeightOverflowValidation.ts (VAL-UNIV-014) via packages/engine/src/utils/validation/unitWeight.ts';
   if (verifierClass === 'TestProtoMek')
-    return 'src/utils/construction/protomech/validation.ts getProtoOverweightError';
+    return 'packages/engine/src/utils/construction/protomech/validation.ts getProtoOverweightError';
   if (verifierClass === 'TestBattleArmor')
-    return 'src/utils/validation/nativeConstructionMass.ts constructionWeightErrors (squad total) via src/utils/validation/unitWeight.ts';
+    return 'packages/engine/src/utils/validation/nativeConstructionMass.ts constructionWeightErrors (squad total) via packages/engine/src/utils/validation/unitWeight.ts';
   if (verifierClass === 'TestSupportVehicle')
-    return 'src/services/units/handlers/AbstractUnitTypeHandler.ts validate via src/utils/validation/unitWeight.ts (ground support remeasures fuel in supportRegistryMass.ts)';
-  return 'src/services/units/handlers/AbstractUnitTypeHandler.ts validate via src/utils/validation/unitWeight.ts';
+    return 'packages/engine/src/services/units/handlers/AbstractUnitTypeHandler.ts validate via packages/engine/src/utils/validation/unitWeight.ts (ground support remeasures fuel in supportRegistryMass.ts)';
+  return 'packages/engine/src/services/units/handlers/AbstractUnitTypeHandler.ts validate via packages/engine/src/utils/validation/unitWeight.ts';
 }
 
 export const defaultLocalSetting: LocalSettingFn = (key, ctx) => {
@@ -625,7 +625,7 @@ export function compareSettings(
     findings: [],
     values: {},
     reason:
-      'entity.getTechLevel() compared with the native MTF or BLK compound level from src/utils/construction/unitTechnology.ts',
+      'entity.getTechLevel() compared with the native MTF or BLK compound level from packages/engine/src/utils/construction/unitTechnology.ts',
   };
   for (const row of [...rows].sort((a, b) => a.path.localeCompare(b.path))) {
     const present = Object.keys(row.settings);

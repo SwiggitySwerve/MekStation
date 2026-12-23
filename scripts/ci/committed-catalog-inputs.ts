@@ -7,8 +7,8 @@ import { z } from 'zod';
 import {
   extractBlkTags,
   getBlkString,
-} from '../../src/services/conversion/BlkParserService.helpers';
-import { parseField } from '../../src/services/conversion/MTFParser.types';
+} from '../../packages/engine/src/services/conversion/BlkParserService.helpers';
+import { parseField } from '../../packages/engine/src/services/conversion/MTFParser.types';
 import { familyOf, sourceKey } from '../unit-bv-parity';
 import catalogNames from '../unit-conversion/catalog-families.json';
 import folders from '../unit-conversion/strict-families.json';

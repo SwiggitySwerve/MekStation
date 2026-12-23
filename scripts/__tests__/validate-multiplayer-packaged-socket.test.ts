@@ -228,7 +228,8 @@ describe('packaged image layout', () => {
       'server.next-config.json': '{}',
       'node_modules/tsx/package.json': '{}',
       'node_modules/ws/package.json': '{}',
-      'src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts': '',
+      'packages/server/src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts':
+        '',
       'public/data/units/battlemechs/index.json': '[]',
       'server-runtime/same-host-guard.cjs': '',
       'server-runtime/multiplayer-runtime.cjs': '',

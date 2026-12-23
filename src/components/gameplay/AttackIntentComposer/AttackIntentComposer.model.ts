@@ -11,7 +11,7 @@
  *     `ISecondaryTarget` context injected through
  *     `buildWeaponAttackAttackerToHitState`;
  *   - threshold chips → `getShutdownTN` / `getAmmoExplosionTN`
- *     (`src/constants/heat.ts`, the heat SSOT);
+ *     (`packages/engine/src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  *
  * @spec openspec/specs/tactical-attack-intent/spec.md

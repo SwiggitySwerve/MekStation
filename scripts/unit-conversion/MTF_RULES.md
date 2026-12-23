@@ -1,6 +1,6 @@
 # MTF source rules levels
 
-`src/types/formats/mtf-component-vocabulary.json` (`rulesLevel`) owns source
+`packages/engine/src/types/formats/mtf-component-vocabulary.json` (`rulesLevel`) owns source
 rules-level numbering, shared with the TypeScript importer. It also owns the
 gyro, cockpit and heat sink names (see `MTF_COMPONENT_VOCABULARY.md` there).
 `rulesLevel` in `families/battlemech/names.ts` reads it and adds a few aliases of its
@@ -104,7 +104,7 @@ the consumer's concern.
 # MTF armor identity
 
 `armorType` in `families/battlemech/names.ts` reads the `armor` section
-of `src/types/formats/mtf-component-vocabulary.json`, the one owner of armor
+of `packages/engine/src/types/formats/mtf-component-vocabulary.json`, the one owner of armor
 identity that the TypeScript parser and exporter read too. Each row's
 `mtf.spellings` is the exact set of armor strings the converter accepts; the
 map is their union. An unlisted spelling still raises (`armorType`), as the

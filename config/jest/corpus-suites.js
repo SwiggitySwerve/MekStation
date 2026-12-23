@@ -32,14 +32,14 @@ const recordSheetSuites = catalogFamilies.flatMap((family) =>
 
 const corpusSuites = [
   ...recordSheetSuites,
-  'src/services/units/__tests__/realCatalog.battlemechs.1.test.ts',
-  'src/services/units/__tests__/realCatalog.battlemechs.2.test.ts',
-  'src/services/units/__tests__/realCatalog.battlemechs.3.test.ts',
-  'src/services/units/__tests__/realCatalog.families.test.ts',
-  'src/utils/construction/__tests__/bvAdapter.catalog.test.ts',
-  'src/types/contracts/__tests__/unit.contract.test.ts',
-  'src/lib/campaign/wizard/__tests__/representativeUnits.dataTest.test.ts',
-  'src/services/units/handlers/__tests__/AerospaceSourceValidity.test.ts',
+  'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts',
+  'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.2.test.ts',
+  'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.3.test.ts',
+  'packages/engine/src/services/units/__tests__/realCatalog.families.test.ts',
+  'packages/engine/src/utils/construction/__tests__/bvAdapter.catalog.test.ts',
+  'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts',
+  'packages/play/src/lib/campaign/wizard/__tests__/representativeUnits.dataTest.test.ts',
+  'packages/engine/src/services/units/handlers/__tests__/AerospaceSourceValidity.test.ts',
 ];
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -21,15 +21,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import type { UnitHydrationMap } from '../../src/simulation/runner/SimulationRunnerState';
-import type { IGameEvent } from '../../src/types/gameplay';
+import type { UnitHydrationMap } from '../../packages/engine/src/simulation/runner/SimulationRunnerState';
+import type { IGameEvent } from '../../packages/engine/src/types/gameplay';
 
-import { getNodeCanonicalUnitService } from '../../src/services/units/NodeCanonicalUnitService';
-import { SimulationRunner } from '../../src/simulation/runner/SimulationRunner';
-import {} from '../../src/simulation/runner/UnitHydration';
-import { TerrainPreset } from '../../src/types/encounter';
-import { GameSide } from '../../src/types/gameplay';
-import { deriveState } from '../../src/utils/gameplay/gameState';
+import { SimulationRunner } from '../../packages/engine/src/simulation/runner/SimulationRunner';
+import {} from '../../packages/engine/src/simulation/runner/UnitHydration';
+import { TerrainPreset } from '../../packages/engine/src/types/encounter';
+import { GameSide } from '../../packages/engine/src/types/gameplay';
+import { deriveState } from '../../packages/engine/src/utils/gameplay/gameState';
+import { getNodeCanonicalUnitService } from '../../packages/server/src/services/units/NodeCanonicalUnitService';
 import {
   measureAppend,
   measurePathMicro,

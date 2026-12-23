@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { ValidationResult } from '../src/utils/construction/validate-bv-types';
+import type { ValidationResult } from '../packages/engine/src/utils/construction/validate-bv-types';
 
 export interface ExcludedValidationUnit {
   unit: string;

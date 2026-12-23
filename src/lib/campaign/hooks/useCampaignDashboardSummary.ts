@@ -171,7 +171,7 @@ function extractActiveContractSummary(
     return { contract: null };
   }
   // The campaign-command extensions live in
-  // src/types/campaign/CampaignCommandExtensions.ts; rather than couple this
+  // packages/engine/src/types/campaign/CampaignCommandExtensions.ts; rather than couple this
   // hook to the full extension shape, we read defensively. The
   // <ActiveContractCard> only needs name/employer/deadline/completion.
   const endDate = contract.endDate ? new Date(contract.endDate) : null;
@@ -240,7 +240,7 @@ function extractFinancesSummary(
   const balanceAmount = extended.finances?.balance?.amount ?? 0;
 
   // Quick daily-cost estimate — the day-pipeline's dailyCostsProcessor
-  // (see src/lib/campaign/dayReportTypes.ts) uses
+  // (see packages/play/src/lib/campaign/dayReportTypes.ts) uses
   // DEFAULT_DAILY_SALARY = 50 per pilot and
   // DEFAULT_DAILY_MAINTENANCE = 100 per unit. The dashboard surfaces
   // those numbers as a quick projection; the authoritative figures

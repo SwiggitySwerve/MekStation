@@ -50,19 +50,19 @@ test('Solo campaign changes select the operations, custom design and recovery jo
     'src/pages/gameplay/campaigns/[id]/operations.tsx',
     'src/pages/api/campaigns/[id]/solo.ts',
     'src/pages-modules/gameplay/campaigns/solo/useSoloOperations.ts',
-    'src/pages-modules/api/soloCampaignCommands.ts',
-    'src/pages-modules/api/legacySoloWorkspaceGuard.ts',
+    'packages/server/src/pages-modules/api/soloCampaignCommands.ts',
+    'packages/server/src/pages-modules/api/legacySoloWorkspaceGuard.ts',
     'src/components/gameplay/soloDesk/deployment/SoloDeploymentForm.tsx',
     'src/components/gameplay/soloBattle/SoloBattleBoard.tsx',
     'src/components/gameplay/overlays/FiringArcOverlay.tsx',
     'src/components/gameplay/soloReview/SoloBattleReview.tsx',
-    'src/lib/campaign/authority/soloCampaign.ts',
-    'src/lib/campaign/battle/soloSettlement.ts',
-    'src/lib/campaign/recovery/soloWorkshop.ts',
-    'src/lib/campaign/repair/repairQueueBuilder.ts',
-    'src/lib/campaign/processors/repairProgressProcessor.ts',
-    'src/services/campaignPersistence/SoloOperationStore.ts',
-    'src/types/campaign/SoloOperations.ts',
+    'packages/server/src/lib/campaign/authority/soloCampaign.ts',
+    'packages/server/src/lib/campaign/battle/soloSettlement.ts',
+    'packages/play/src/lib/campaign/recovery/soloWorkshop.ts',
+    'packages/play/src/lib/campaign/repair/repairQueueBuilder.ts',
+    'packages/play/src/lib/campaign/processors/repairProgressProcessor.ts',
+    'packages/server/src/services/campaignPersistence/SoloOperationStore.ts',
+    'packages/engine/src/types/campaign/SoloOperations.ts',
     'scripts/phase4/convertedSoloCopy.stdin.ts',
     'e2e/helpers/convertedSoloCompany.ts',
     'e2e/helpers/soloCampaignSettlement.ts',
@@ -77,7 +77,7 @@ test('Solo campaign changes select the operations, custom design and recovery jo
     assert.deepEqual(flowSpecsForChanges(map, [journey]).specs, [journey]);
   }
   const testOnly = flowSpecsForChanges(map, [
-    'src/lib/campaign/battle/__tests__/soloSettlement.test.ts',
+    'packages/server/src/lib/campaign/battle/__tests__/soloSettlement.test.ts',
   ]);
   assert.ok(!testOnly.specs.some((spec) => journeys.includes(spec)));
 });
@@ -89,11 +89,11 @@ test('solo modules moved out of the solo folders select the journey from either 
   // path and a move lists both, so each old and new path must select alone.
   for (const file of [
     'src/components/gameplay/soloBattle/soloBattleWeaponForecast.ts',
-    'src/lib/gameplay/soloBattleWeaponForecast.ts',
+    'packages/engine/src/lib/gameplay/soloBattleWeaponForecast.ts',
     'src/components/gameplay/soloReview/soloReplayOpening.ts',
     'src/hooks/replay/soloReplayOpening.ts',
     'src/components/gameplay/soloBattle/soloBattleBoard.model.ts',
-    'src/lib/gameplay/soloRoster.ts',
+    'packages/engine/src/lib/gameplay/soloRoster.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]),
@@ -106,7 +106,7 @@ test('solo modules moved out of the solo folders select the journey from either 
     );
   }
   for (const file of [
-    'src/lib/gameplay/preBattleSessionBuilder.ts',
+    'packages/engine/src/lib/gameplay/preBattleSessionBuilder.ts',
     'src/hooks/replay/useSharedReplayPlayer.ts',
   ])
     assert.ok(!flowSpecsForChanges(map, [file]).specs.includes(spec), file);
@@ -116,8 +116,8 @@ test('solo modules moved out of the solo folders select the journey from either 
 test('the shared roster and attack projections select the solo and interactive journeys', () => {
   const ids = ['campaign-solo-operations', 'gm-intervention-tactical-command'];
   for (const file of [
-    'src/utils/gameplay/adaptedUnitProjection.ts',
-    'src/utils/gameplay/combatProjection.committedAttack.ts',
+    'packages/engine/src/utils/gameplay/adaptedUnitProjection.ts',
+    'packages/engine/src/utils/gameplay/combatProjection.committedAttack.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]),
@@ -129,7 +129,8 @@ test('the shared roster and attack projections select the solo and interactive j
       file,
     );
   }
-  const neighbour = 'src/utils/gameplay/combatProjection.state.ts';
+  const neighbour =
+    'packages/engine/src/utils/gameplay/combatProjection.state.ts';
   const { flows } = flowSpecsForChanges(map, [neighbour]);
   assert.ok(!flows.some(({ id }) => ids.includes(id)), neighbour);
 });
@@ -152,20 +153,20 @@ test('a save-dialog change selects the save, open and editor flows and nothing e
 
 test('a critical-slot notice change selects both editor-commit and unit-save-load', () => {
   const ids = flowSpecsForChanges(map, [
-    'src/services/units/unitLoaderService/criticalSlotEquipment.ts',
+    'packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment.ts',
   ]).flows.map(({ id }) => id);
   assert.ok(ids.includes('editor-commit') && ids.includes('unit-save-load'));
 });
 
 test("#3590's movement-rule change selects movement-rules", () => {
   const { flows, specs } = flowSpecsForChanges(map, [
-    'src/utils/gameplay/movement/__tests__/intentRouting.test.ts',
-    'src/utils/gameplay/movement/intentRouting.ts',
+    'packages/engine/src/utils/gameplay/movement/__tests__/intentRouting.test.ts',
+    'packages/engine/src/utils/gameplay/movement/intentRouting.ts',
   ]);
   assert.deepEqual(flows, [
     {
       id: 'movement-rules',
-      file: 'src/utils/gameplay/movement/intentRouting.ts',
+      file: 'packages/engine/src/utils/gameplay/movement/intentRouting.ts',
     },
   ]);
   assert.deepEqual(specs, specsOf('movement-rules'));
@@ -179,7 +180,7 @@ test('each #3611 runtime change independently selects the three movement journey
   ];
   for (const file of [
     'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.ts',
-    'src/engine/adapters/CompendiumAdapter.turnRules.ts',
+    'packages/engine/src/engine/adapters/CompendiumAdapter.turnRules.ts',
     'src/stores/useGameplayStore.movementIntent.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]), {
@@ -192,20 +193,20 @@ test('each #3611 runtime change independently selects the three movement journey
 
 test('movement inputs, reachable hexes, composer and commit each trigger movement-rules', () => {
   for (const file of [
-    'src/engine/adapters/CompendiumAdapter.movementProfiles.ts',
-    'src/utils/gameplay/hexGrid.ts',
-    'src/utils/gameplay/hexMath.ts',
-    'src/utils/gameplay/terrainMovementCost.ts',
-    'src/utils/gameplay/tacticalMapProjection.ts',
+    'packages/engine/src/engine/adapters/CompendiumAdapter.movementProfiles.ts',
+    'packages/engine/src/utils/gameplay/hexGrid.ts',
+    'packages/engine/src/utils/gameplay/hexMath.ts',
+    'packages/engine/src/utils/gameplay/terrainMovementCost.ts',
+    'packages/engine/src/utils/gameplay/tacticalMapProjection.ts',
     'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
     'src/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook.ts',
     'src/components/gameplay/MovementIntentComposer/CostLedger.tsx',
     'src/components/gameplay/MovementIntentComposer/posturePaletteSource.ts',
     'src/components/gameplay/overlays/FacingPickerOverlay.tsx',
     'src/stores/useGameplayStore.movementPlan.ts',
-    'src/utils/gameplay/gameSessionCore.movement.ts',
-    'src/utils/gameplay/gameSessionMovementTerrain.ts',
-    'src/utils/gameplay/gameEvents/movementDeclared.ts',
+    'packages/engine/src/utils/gameplay/gameSessionCore.movement.ts',
+    'packages/engine/src/utils/gameplay/gameSessionMovementTerrain.ts',
+    'packages/engine/src/utils/gameplay/gameEvents/movementDeclared.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]).specs,
@@ -217,7 +218,7 @@ test('movement inputs, reachable hexes, composer and commit each trigger movemen
 
 test('movement and GM command flows share one copy of the tactical journey', () => {
   for (const file of [
-    'src/engine/InteractiveSession.actions.movement.ts',
+    'packages/engine/src/engine/InteractiveSession.actions.movement.ts',
     'src/components/gameplay/TacticalActionDock/commands/movementTraversalCommands.ts',
   ]) {
     assert.deepEqual(
@@ -232,16 +233,16 @@ test('display details, other movement domains and non-app files skip movement-ru
   for (const file of [
     'src/components/gameplay/HexMapDisplay/HexCell.movementReachBadge.tsx',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.movementOptionRows.tsx',
-    'src/utils/gameplay/tacticalMapProjection.movementFormatting.ts',
+    'packages/engine/src/utils/gameplay/tacticalMapProjection.movementFormatting.ts',
     'src/components/gameplay/MovementIntentComposer/composer.types.ts',
     'src/components/gameplay/MovementIntentComposer/CostLedger.stories.tsx',
     'src/components/gameplay/MovementIntentComposer/__tests__/CostLedger.test.tsx',
     'src/components/gameplay/pages/gameSession/GameSessionPage.movement.test-helpers.ts',
-    'src/utils/gameplay/movement/__tests__/commitValidation.turning.test.ts',
-    'src/utils/gameplay/aerospace/movement.ts',
-    'src/utils/gameplay/toHit/movementModifiers.ts',
-    'src/utils/construction/mechMovement.ts',
-    'src/simulation/runner/phases/movement.ts',
+    'packages/engine/src/utils/gameplay/movement/__tests__/commitValidation.turning.test.ts',
+    'packages/engine/src/utils/gameplay/aerospace/movement.ts',
+    'packages/engine/src/utils/gameplay/toHit/movementModifiers.ts',
+    'packages/engine/src/utils/construction/mechMovement.ts',
+    'packages/engine/src/simulation/runner/phases/movement.ts',
     'src/hooks/replay/useReplayMovementAnimations.ts',
   ]) {
     const { flows } = flowSpecsForChanges(map, [file]);
@@ -289,11 +290,11 @@ test('tabletop board, miniature, minimap, terrain art and viewer fog owners sele
     'src/components/gameplay/HexMapDisplay/useMapLayerState.ts',
     'src/components/gameplay/UnitToken/UnknownContact.tsx',
     'src/components/gameplay/fogVisibility.ts',
-    'src/utils/gameplay/viewerVisibility.ts',
-    'src/utils/gameplay/visibility.ts',
+    'packages/engine/src/utils/gameplay/viewerVisibility.ts',
+    'packages/engine/src/utils/gameplay/visibility.ts',
     // The token fog rules fogVisibility and projection read: which contacts
     // the journey's camera turns may draw or pick, and where.
-    'src/utils/gameplay/viewerTokenVisibility.ts',
+    'packages/engine/src/utils/gameplay/viewerTokenVisibility.ts',
     'e2e/helpers/tabletopPickGeometry.ts',
   ]) {
     assert.deepEqual(
@@ -318,7 +319,7 @@ test('tabletop board, miniature, minimap, terrain art and viewer fog owners sele
     'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
     'src/components/gameplay/HexMapDisplay/HexMapDisplay.isometricSceneLayer.tsx',
     'src/components/gameplay/HexMapDisplay/useMapInteraction.refs.ts',
-    'src/utils/gameplay/fogEventProjection.ts',
+    'packages/engine/src/utils/gameplay/fogEventProjection.ts',
     'src/components/gameplay/UnitToken/UnitTokenForType.tsx',
   ]) {
     const { flows } = flowSpecsForChanges(map, [file]);
@@ -328,7 +329,7 @@ test('tabletop board, miniature, minimap, terrain art and viewer fog owners sele
   // target hexes (data-combat-target-visibility) and the manual zoom cap,
   // which no PR journey reaches (the default fit stops at its own cap).
   for (const file of [
-    'src/utils/gameplay/combatProjection.targeting.ts',
+    'packages/engine/src/utils/gameplay/combatProjection.targeting.ts',
     'src/components/gameplay/HexMapDisplay/useMapInteraction.constants.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]).flows, [], file);
@@ -425,8 +426,8 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'src/pages/compare/index.tsx',
     'src/pages/api/catalog.ts',
     'src/pages/compendium/units/[id].tsx',
-    'src/pages-modules/api/catalogRoute.ts',
-    'src/pages-modules/api/customDesignEligibilityRoute.ts',
+    'packages/server/src/pages-modules/api/catalogRoute.ts',
+    'packages/server/src/pages-modules/api/customDesignEligibilityRoute.ts',
     'src/pages-modules/compare/compareFetch.ts',
     'src/pages-modules/compare/designCompareLoader.ts',
     'src/pages-modules/units/OpenDesignButton.tsx',
@@ -454,15 +455,15 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'src/pages/api/units/custom/[id].ts',
     'src/pages/api/units/custom/[id]/eligibility.ts',
     'src/pages/api/units/custom/[id]/versions/[version].ts',
-    'src/services/units/savedDesignEligibility.ts',
-    'src/services/units/unitDesignExport.ts',
-    'src/services/units/unitDesignExportReadBack.ts',
-    'src/services/conversion/MTFExportService.ts',
-    'src/services/conversion/BlkExportVehicle.ts',
-    'src/services/conversion/BlkExportServiceCore.writers.ts',
-    'src/types/unit/SavedDesignEligibility.ts',
-    'src/stores/unitSaveLineage.ts',
-    'src/lib/campaign/authority/soloEnrollment.ts',
+    'packages/server/src/services/units/savedDesignEligibility.ts',
+    'packages/engine/src/services/units/unitDesignExport.ts',
+    'packages/engine/src/services/units/unitDesignExportReadBack.ts',
+    'packages/engine/src/services/conversion/MTFExportService.ts',
+    'packages/engine/src/services/conversion/BlkExportVehicle.ts',
+    'packages/engine/src/services/conversion/BlkExportServiceCore.writers.ts',
+    'packages/engine/src/types/unit/SavedDesignEligibility.ts',
+    'packages/engine/src/stores/unitSaveLineage.ts',
+    'packages/server/src/lib/campaign/authority/soloEnrollment.ts',
     'src/components/customizer/aerospace/AerospaceArmorTab.tsx',
     'src/components/customizer/aerospace/AerospaceArmorTabSections.tsx',
     'src/components/customizer/aerospace/AerospaceStatusBar.tsx',
@@ -489,9 +490,9 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'src/pages/api/units/custom/suggest-name.ts',
     'src/pages/api/units/custom/[id]/export.ts',
     'src/pages-modules/units/list.filter.ts',
-    'src/services/units/CustomUnitApiService.ts',
-    'src/services/conversion/BlkExportInfantry.ts',
-    'src/services/conversion/BlkExportAerospace.ts',
+    'packages/engine/src/services/units/CustomUnitApiService.ts',
+    'packages/engine/src/services/conversion/BlkExportInfantry.ts',
+    'packages/engine/src/services/conversion/BlkExportAerospace.ts',
     'src/components/customizer/protomech/protoMechBuildGuidance.ts',
     'src/components/compare/__tests__/DesignDiffView.test.tsx',
     'src/pages-modules/compare/__tests__/designDiff.test.ts',
@@ -514,7 +515,7 @@ test('guided battle and shared layout helpers select their browser journeys', ()
     'src/components/gameplay/battleDemo/DemoDamageTable.tsx',
     'src/pages/gameplay/demo.tsx',
     'src/pages-modules/gameplay/GuidedBattlePage.tsx',
-    'src/utils/equipmentNameAbbreviations.ts',
+    'packages/engine/src/utils/equipmentNameAbbreviations.ts',
     'e2e/helpers/guideLayout.ts',
   ])
     assert.ok(
@@ -694,7 +695,7 @@ test('the flush comparison, roster reload and reader gate select the recovery jo
     'src/stores/campaign/campaignFlushedCopy.ts',
     'src/stores/campaign/campaignRosterStore.helpers.ts',
     'src/stores/campaign/useCampaignRosterStore.ts',
-    'src/pages-modules/api/campaignLifecycleGate.ts',
+    'packages/server/src/pages-modules/api/campaignLifecycleGate.ts',
     'e2e/helpers/campaignUnload.ts',
   ]) {
     const { specs } = flowSpecsForChanges(map, [file]);

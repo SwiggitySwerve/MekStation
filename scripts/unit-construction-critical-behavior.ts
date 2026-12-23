@@ -16,7 +16,7 @@
  * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
  * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
  */
-import type { IRawSerializedUnit } from '../src/services/units/unitLoaderService';
+import type { IRawSerializedUnit } from '../packages/engine/src/services/units/unitLoaderService';
 import type {
   ISettingContext,
   LocalSetting,
@@ -153,14 +153,14 @@ export type ICriticalBehaviorCellResult = ICellProbeResult<
 // --- BLK & Mech mutation builders (strictly derived from CELL_DESIGN_SPECS) --
 
 const AEROSPACE_CRITICAL_OWNER = (handler: string): string =>
-  `src/services/units/handlers/${handler}.ts validate -> src/utils/construction/aerospace/sourceValidation.ts assessAerospaceSource -> src/utils/construction/aerospace/sourceCritical.ts aerospaceSourceCriticalErrors`;
+  `packages/engine/src/services/units/handlers/${handler}.ts validate -> packages/engine/src/utils/construction/aerospace/sourceValidation.ts assessAerospaceSource -> packages/engine/src/utils/construction/aerospace/sourceCritical.ts aerospaceSourceCriticalErrors`;
 
 const SUBTYPE_CRITICAL_BUILDERS: Readonly<
   Record<string, ISubtypeBoundarySpecBuilder>
 > = {
   BattleMech: {
     owner:
-      'src/services/validation/UnitValidationOrchestrator.ts validateUnit -> src/services/validation/rules/universal/CriticalSlotOverflowValidation.ts (VAL-UNIV-015) via src/utils/validation/slotValidationUtils.ts & src/utils/construction/slotOperations/placement.ts',
+      'packages/engine/src/services/validation/UnitValidationOrchestrator.ts validateUnit -> packages/engine/src/services/validation/rules/universal/CriticalSlotOverflowValidation.ts (VAL-UNIV-015) via packages/engine/src/utils/validation/slotValidationUtils.ts & packages/engine/src/utils/construction/slotOperations/placement.ts',
     mutation:
       'Left Torso 13/12 critical slots (13x small-laser vs 12x atLimit; exact 50.0 t <= 50.0 t)',
     build: (spec) => {
@@ -246,7 +246,7 @@ const SUBTYPE_CRITICAL_BUILDERS: Readonly<
   },
   BattleArmor: {
     owner:
-      'src/services/units/handlers/BattleArmorUnitHandler.ts validate -> src/utils/construction/battlearmor/validation.ts validateBattleArmorSource -> src/utils/construction/battlearmor/sourceCritical.ts validateBattleArmorUnitCriticals',
+      'packages/engine/src/services/units/handlers/BattleArmorUnitHandler.ts validate -> packages/engine/src/utils/construction/battlearmor/validation.ts validateBattleArmorSource -> packages/engine/src/utils/construction/battlearmor/sourceCritical.ts validateBattleArmorUnitCriticals',
     mutation:
       'Right Arm 4/3 critical slots (ISBAHeavyRecoillessRifle:RA + BASearchlight:RA vs 3/3 atLimit; armor 7 -> 6, 955 kg <= 1000 kg/trooper)',
     build: (spec) => {

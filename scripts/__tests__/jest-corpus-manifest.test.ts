@@ -25,7 +25,8 @@ describe('jest corpus split manifest', () => {
   });
 
   it('ignore patterns match their own file with / or \\ separators and nothing nearby', () => {
-    const target = 'src/types/contracts/__tests__/unit.contract.test.ts';
+    const target =
+      'packages/engine/src/types/contracts/__tests__/unit.contract.test.ts';
     const pattern = new RegExp(manifest.toIgnorePattern(target));
     expect(pattern.test(`/repo/${target}`)).toBe(true);
     expect(pattern.test(`C:\\repo\\${target.replace(/\//g, '\\')}`)).toBe(true);

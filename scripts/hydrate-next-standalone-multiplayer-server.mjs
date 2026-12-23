@@ -25,7 +25,7 @@ import { bundleServerRuntime } from './next/server-runtime-bundle.mjs';
 const require = createRequire(import.meta.url);
 const {
   SERVER_RUNTIME_BUNDLE_DIR,
-} = require('../src/lib/server/serverRuntimeBundles.js');
+} = require('../packages/play/src/lib/server/serverRuntimeBundles.js');
 
 const root = process.cwd();
 // `src`, and each package that exists yet.
@@ -135,7 +135,7 @@ function assertBundlePackagesDiscovered(externals, requests) {
   const missing = externals.filter((request) => !discovered.has(request));
   if (missing.length > 0) {
     throw new Error(
-      `Prebuilt server runtime imports packages that runtime package discovery did not find: ${missing.join(', ')}. server.js must keep a literal require of every prebuilt entry (src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.`,
+      `Prebuilt server runtime imports packages that runtime package discovery did not find: ${missing.join(', ')}. server.js must keep a literal require of every prebuilt entry (packages/play/src/lib/server/serverRuntimeBundles.js) so discovery follows the same graph.`,
     );
   }
 }

@@ -14,11 +14,11 @@ import WebSocket from 'ws';
 import {
   assertPortNotReserved,
   avoidReservedPort,
-} from '../src/lib/server/reservedPorts.js';
+} from '../packages/play/src/lib/server/reservedPorts.js';
 import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} from '../src/lib/server/serverRuntimeBundles.js';
+} from '../packages/play/src/lib/server/serverRuntimeBundles.js';
 import { locate } from './lib/package-roots.cjs';
 
 const BASE58_ALPHABET =
@@ -26,7 +26,7 @@ const BASE58_ALPHABET =
 const PLAYER_ID_PREFIX = 'pid_';
 const PLAYER_ID_BYTES = 20;
 
-// Mirror of src/lib/multiplayer/socketCredentialProtocol.ts. This is a
+// Mirror of packages/play/src/lib/multiplayer/socketCredentialProtocol.ts. This is a
 // bare-node ESM script with no TypeScript loader, so it cannot import
 // the module — the same constraint that forced the server.js mirror,
 // and it gets the same treatment: a duplicate plus
@@ -157,7 +157,7 @@ function assertHydratedStandaloneServer() {
     standaloneDir,
     locate(
       standaloneDir,
-      'src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts',
+      'packages/server/src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts',
     ),
   );
   const battleMechCatalogPath = path.join(

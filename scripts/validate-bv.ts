@@ -5,7 +5,7 @@ import * as path from 'path';
 import type {
   UnitData,
   ValidationResult,
-} from '../src/utils/construction/validate-bv-types';
+} from '../packages/engine/src/utils/construction/validate-bv-types';
 
 import { calculateUnitBV } from './validate-bv-calculator';
 import { parseValidateBvArgs, VALIDATE_BV_USAGE } from './validate-bv-cli';

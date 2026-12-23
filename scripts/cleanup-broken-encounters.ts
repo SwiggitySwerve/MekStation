@@ -32,19 +32,22 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import {
+  EncounterStatus,
+  type IEncounter,
+} from '../packages/engine/src/types/encounter';
+import {
   getEncounterRepository,
   resetEncounterRepository,
   type IEncounterWithRawForceIds,
-} from '../src/services/encounter/EncounterRepository';
+} from '../packages/server/src/services/encounter/EncounterRepository';
 import {
   getForceRepository,
   resetForceRepository,
-} from '../src/services/forces/ForceRepository';
+} from '../packages/server/src/services/forces/ForceRepository';
 import {
   getSQLiteService,
   resetSQLiteService,
-} from '../src/services/persistence/SQLiteService';
-import { EncounterStatus, type IEncounter } from '../src/types/encounter';
+} from '../packages/server/src/services/persistence/SQLiteService';
 
 // =============================================================================
 // Public types

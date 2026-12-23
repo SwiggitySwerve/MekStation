@@ -1,4 +1,4 @@
-import sources from '../../src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
+import sources from '../../packages/engine/src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
 import { calculateRow } from '../vehicle-aero-bv-delta';
 
 test('ProtoMech trace maps the owned no-op stages without altering the total', () => {
