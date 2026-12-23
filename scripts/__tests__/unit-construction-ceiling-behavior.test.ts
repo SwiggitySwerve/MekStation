@@ -562,6 +562,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
               verifier: 'TestAero',
               termKey: 'getWeightAllocatedArmor',
               weight: applyJavaCeil(raw, step),
+              allocatedWeight: applyJavaCeil(raw, step),
               allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
               isPatchwork: true,
               isPrimitiveLargeCraft: false,
@@ -977,7 +978,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
               ? 0.5
               : gyroType === 'Compact Gyro'
                 ? 1.5
-                : gyroType === 'No Gyro' || gyroType === 'None'
+                : gyroType === 'None'
                   ? 0
                   : gyroType === 'Standard Gyro'
                     ? 1
@@ -1111,6 +1112,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
             verifier: 'TestAero',
             termKey: 'getWeightAllocatedArmor',
             weight,
+            allocatedWeight: weight,
             allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
             isPatchwork: true,
             isPrimitiveLargeCraft: false,
