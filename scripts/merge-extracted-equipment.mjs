@@ -6,11 +6,11 @@
  * avoiding duplicates and maintaining data integrity.
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 const EXTRACTED_DIR = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
@@ -18,7 +18,7 @@ const EXTRACTED_DIR = path.join(
   'extracted',
 );
 const OFFICIAL_DIR = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
@@ -26,7 +26,7 @@ const OFFICIAL_DIR = path.join(
   'official',
 );
 const MISSING_REPORT = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'missing-equipment-report.json',
 );
@@ -43,21 +43,6 @@ function normalizeId(id) {
  */
 function normalizeName(name) {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-/**
- * Check if equipment already exists
- */
-function equipmentExists(existingItems, newItem) {
-  const newId = normalizeId(newItem.id);
-  const newName = normalizeName(newItem.name);
-
-  return existingItems.some((existing) => {
-    const existingId = normalizeId(existing.id);
-    const existingName = normalizeName(existing.name);
-
-    return existingId === newId || existingName === newName;
-  });
 }
 
 /**
@@ -314,8 +299,8 @@ function mergeEquipmentFiles() {
 }
 
 // Run merge
-if (require.main === module) {
+if (process.argv[1] === import.meta.filename) {
   mergeEquipmentFiles();
 }
 
-module.exports = { mergeEquipmentFiles, mergeEquipment };
+export { mergeEquipmentFiles, mergeEquipment };

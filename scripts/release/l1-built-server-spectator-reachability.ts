@@ -15,7 +15,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
@@ -60,13 +60,13 @@ export const WitnessRequest = z.strictObject({
 });
 type Request = z.infer<typeof WitnessRequest>;
 
-export const hash = (value: unknown) =>
+export const hash = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function need(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(`witness: ${message}`);
 }
 /** Digest of the DB and WAL bytes; a read-only open may create an empty WAL, which is not a change. */
-export const lineage = (db: string) =>
+export const lineage = (db: string): string =>
   hash(
     [db, `${db}-wal`].map((f) =>
       fs.existsSync(f) && fs.statSync(f).size > 0
@@ -97,7 +97,32 @@ export function openWitnessDb(
 const intentStamp = ({ payload }: IGameEvent): unknown =>
   'intentId' in payload ? payload.intentId : undefined;
 
-export function witness(db: OfflineDb, op: 'ready' | 'declared', req: Request) {
+type UnitView = Pick<
+  IUnitGameState,
+  'side' | 'position' | 'facing' | 'lockState'
+> & { unitId: string; playerId: string | undefined };
+
+/** The facts both ops report; `declared` adds the unrevealed declaration. */
+export interface IWitnessFacts {
+  op: 'ready' | 'declared';
+  matchId: string;
+  phase: GamePhase;
+  turn: number;
+  eventCount: number;
+  eventsSha256: string;
+  distance: number;
+  weaponId: string | null;
+  active: UnitView;
+  other: UnitView;
+  declaration?: Pick<IGameEvent, 'id' | 'sequence' | 'type' | 'actorId'>;
+  revealed?: false;
+}
+
+export function witness(
+  db: OfflineDb,
+  op: 'ready' | 'declared',
+  req: Request,
+): IWitnessFacts {
   const { command } = req;
   const meta = readMatchMeta(db, req.matchId);
   need(
@@ -176,7 +201,7 @@ export function witness(db: OfflineDb, op: 'ready' | 'declared', req: Request) {
   const weapon = adaptUnitFromData(canonical, {
     side: active.side,
   }).weapons.find((w) => w.minRange < distance && distance <= w.longRange);
-  const view = (u: typeof first) => ({
+  const view = (u: typeof first): UnitView => ({
     unitId: u.id,
     side: u.side,
     playerId: owner(u.side),

@@ -1,10 +1,13 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 const unitId = process.argv[2] || 'boreas-d';
 const idx = JSON.parse(
   fs.readFileSync(
-    path.join(__dirname, '../public/data/units/battlemechs/index.json'),
+    path.join(
+      import.meta.dirname,
+      '../public/data/units/battlemechs/index.json',
+    ),
     'utf8',
   ),
 );
@@ -15,7 +18,7 @@ if (!entry) {
 }
 
 const unitPath = path.join(
-  __dirname,
+  import.meta.dirname,
   '../public/data/units/battlemechs',
   entry.path,
 );

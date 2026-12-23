@@ -6,11 +6,11 @@
  * and convert them to JSON format matching megamek-web schemas.
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 const MEGAMEK_DIR = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   '..',
   'megamek',
@@ -20,7 +20,7 @@ const MEGAMEK_DIR = path.join(
   'common',
 );
 const OUTPUT_DIR = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
@@ -47,24 +47,9 @@ const extractedEquipment = {
 };
 
 /**
- * Convert Java tech base to JSON format
- */
-function parseTechBase(techBaseStr) {
-  if (!techBaseStr) return 'INNER_SPHERE';
-  const upper = techBaseStr.toUpperCase();
-  if (upper.includes('CLAN') || upper.includes('CL')) {
-    return 'CLAN';
-  }
-  if (upper.includes('BOTH') || upper.includes('MIXED')) {
-    return 'BOTH';
-  }
-  return 'INNER_SPHERE';
-}
-
-/**
  * Parse rules level from tech advancement
  */
-function parseRulesLevel(content, techBase) {
+function parseRulesLevel(content) {
   const upper = content.toUpperCase();
 
   // Check for unofficial
@@ -250,7 +235,7 @@ function extractWeaponData(filePath, content) {
   }
 
   // Extract rules level
-  weapon.rulesLevel = parseRulesLevel(content, weapon.techBase);
+  weapon.rulesLevel = parseRulesLevel(content);
 
   // Extract introduction year
   const introYear = extractIntroductionYear(content, weapon.techBase);
@@ -466,7 +451,7 @@ function extractAmmunition(content) {
     }
 
     // Extract rules level
-    ammo.rulesLevel = parseRulesLevel(methodContent, ammo.techBase);
+    ammo.rulesLevel = parseRulesLevel(methodContent);
 
     // Extract introduction year
     const introYear = extractIntroductionYear(methodContent, ammo.techBase);
@@ -613,7 +598,7 @@ function extractMiscEquipment(content) {
     }
 
     // Extract rules level
-    misc.rulesLevel = parseRulesLevel(methodContent, misc.techBase);
+    misc.rulesLevel = parseRulesLevel(methodContent);
 
     // Extract introduction year
     const introYear = extractIntroductionYear(methodContent, misc.techBase);
@@ -841,11 +826,11 @@ function writeOutputFiles() {
 }
 
 // Run extraction
-if (require.main === module) {
+if (process.argv[1] === import.meta.filename) {
   extractEquipment();
 }
 
-module.exports = {
+export {
   extractEquipment,
   extractWeaponData,
   extractMiscEquipment,

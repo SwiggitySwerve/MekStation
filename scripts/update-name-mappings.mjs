@@ -5,11 +5,11 @@
  * Generates name mappings for new equipment to help with MTF file parsing.
  */
 
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
 
 const OFFICIAL_DIR = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
@@ -17,24 +17,13 @@ const OFFICIAL_DIR = path.join(
   'official',
 );
 const MAPPINGS_FILE = path.join(
-  __dirname,
+  import.meta.dirname,
   '..',
   'public',
   'data',
   'equipment',
   'name-mappings.json',
 );
-
-/**
- * Generate kebab-case ID from name
- */
-function generateId(name) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .replace(/\s+/g, '-');
-}
 
 /**
  * Generate MTF name variations
@@ -152,8 +141,8 @@ function updateNameMappings() {
 }
 
 // Run update
-if (require.main === module) {
+if (process.argv[1] === import.meta.filename) {
   updateNameMappings();
 }
 
-module.exports = { updateNameMappings };
+export { updateNameMappings };

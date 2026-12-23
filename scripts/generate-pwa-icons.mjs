@@ -4,11 +4,11 @@
  * Uses sharp to convert SVG to PNG at required sizes
  */
 
-const sharp = require('sharp');
-const path = require('path');
-const fs = require('fs');
+import fs from 'fs';
+import path from 'path';
+import sharp from 'sharp';
 
-const ICONS_DIR = path.join(__dirname, '..', 'public', 'icons');
+const ICONS_DIR = path.join(import.meta.dirname, '..', 'public', 'icons');
 const SVG_SOURCE = path.join(ICONS_DIR, 'icon.svg');
 
 const sizes = [192, 512];

@@ -1,8 +1,7 @@
+import fs from 'fs';
+
 const r = JSON.parse(
-  require('fs').readFileSync(
-    'validation-output/bv-validation-report.json',
-    'utf8',
-  ),
+  fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
 const units = r.allResults.filter((u) => {
   const pct = Math.abs(u.percentDiff);

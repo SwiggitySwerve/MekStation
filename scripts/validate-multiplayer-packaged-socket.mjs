@@ -275,7 +275,7 @@ async function createMatch(wireToken, playerId, getOutput, origin = baseUrl) {
   let body;
   try {
     body = JSON.parse(responseText);
-  } catch (error) {
+  } catch {
     throw new Error(
       `Match create returned malformed JSON (${response.status}): ${responseText.slice(
         0,

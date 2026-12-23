@@ -24,6 +24,7 @@ import {
   openWitnessDb,
   witness,
   WitnessRequest,
+  type IWitnessFacts,
 } from './l1-built-server-spectator-reachability';
 
 export const TrustedRequest = WitnessRequest.extend({
@@ -39,13 +40,24 @@ export const TrustedRequest = WitnessRequest.extend({
 type Request = z.infer<typeof TrustedRequest>;
 type Op = 'ready' | 'declared';
 
+/** What `inspect` reads about the subject's trusted state. */
+export interface ITrustedState {
+  facts: IWitnessFacts;
+  marker: string | null;
+  rows: number;
+  brand: 'player' | 'gm';
+  seatKinds: NonNullable<IMatchMeta['seats']>[number]['kind'][];
+  assignments: number;
+  staleEffective: boolean;
+}
+
 /** Trusted state of the branded principal over the A2FP witness facts; read-only. */
 export function inspect(
   db: Database.Database,
   req: Request,
   op: Op,
   trusted: boolean,
-) {
+): ITrustedState {
   const facts = witness(db, op, {
     ...req,
     command: { ...req.command, trusted },
@@ -105,7 +117,10 @@ const EMPTY_STATE = {
 };
 
 /** One transaction: ordinary state in, trusted state out, combat history unchanged. */
-export function prepare(db: Database.Database, req: Request) {
+export function prepare(
+  db: Database.Database,
+  req: Request,
+): { before: ITrustedState; after: ITrustedState; eventsUnchanged: true } {
   const { audience: want, subjectId, matchId } = req;
   return db.transaction(() => {
     const op: Op = req.command.intentId ? 'declared' : 'ready';
@@ -166,7 +181,7 @@ export function prepare(db: Database.Database, req: Request) {
       after.staleEffective === want.stale,
       'stale assignment would not be the product owner of the active side',
     );
-    return { before, after, eventsUnchanged: true };
+    return { before, after, eventsUnchanged: true as const };
   })();
 }
 

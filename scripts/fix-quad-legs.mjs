@@ -1,10 +1,11 @@
-const bvAnalysis = require('./bv-analysis-helpers.cjs');
 /**
  * Batch fix quad mechs with missing leg data by extracting from MTF source files.
  * Reads MTF files, parses leg sections, updates unit JSON files.
  */
-const fs = require('fs');
-const path = require('path');
+import fs from 'fs';
+import path from 'path';
+
+import bvAnalysis from './bv-analysis-helpers.cjs';
 
 const MTF_ROOT = 'E:/Projects/mm-data/data/mekfiles/meks';
 const UNIT_DIR = 'public/data/units/battlemechs';
@@ -107,8 +108,7 @@ console.log(`Indexed ${mtfIndex.size} quad MTF files`);
 const unitFiles = bvAnalysis.findJsonFiles(UNIT_DIR);
 let fixed = 0,
   notFound = 0,
-  alreadyHasLegs = 0,
-  noEquip = 0;
+  alreadyHasLegs = 0;
 const fixLog = [];
 
 for (const f of unitFiles) {
@@ -151,7 +151,7 @@ for (const f of unitFiles) {
       'Foot Actuator',
     ]);
     let hasEquipment = false;
-    for (const [loc, items] of Object.entries(legs)) {
+    for (const items of Object.values(legs)) {
       for (const item of items) {
         if (
           !actuatorItems.has(item) &&

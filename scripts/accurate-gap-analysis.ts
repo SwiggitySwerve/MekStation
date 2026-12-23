@@ -1,11 +1,19 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const report = JSON.parse(
+import type {
+  BattleMechIndex,
+  BvValidationReport,
+} from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
+
+import { hasBvBreakdown } from './bv-analysis-helpers';
+
+const report: BvValidationReport = JSON.parse(
   fs.readFileSync('validation-output/bv-validation-report.json', 'utf8'),
 );
 const unitsDir = path.resolve(__dirname, '../public/data/units/battlemechs');
-const index = JSON.parse(
+const index: BattleMechIndex = JSON.parse(
   fs.readFileSync(path.join(unitsDir, 'index.json'), 'utf8'),
 );
 
@@ -15,13 +23,12 @@ const index = JSON.parse(
 // We need to figure out the cockpit mod for each unit
 
 // Get undercalculated minor-disc units, energy-only
-const underCalc = report.allResults.filter(
-  (r: any) =>
-    r.percentDiff < -1.0 &&
-    r.percentDiff > -5.0 &&
-    r.breakdown &&
-    r.breakdown.ammoBV === 0,
-);
+const underCalc = report.allResults
+  .filter(hasBvBreakdown)
+  .filter(
+    (r) =>
+      r.percentDiff < -1.0 && r.percentDiff > -5.0 && r.breakdown.ammoBV === 0,
+  );
 
 console.log(`Energy-only undercalculated units: ${underCalc.length}\n`);
 
@@ -54,12 +61,12 @@ for (const r of underCalc.slice(0, 20)) {
 
   const rawGap = expectedRawOff - ourRawOff;
 
-  const entry = index.units.find((u: any) => u.id === r.unitId);
+  const entry = index.units.find((u) => u.id === r.unitId);
   let tonnage = 0;
   let techBase = '';
   if (entry?.path) {
     try {
-      const u = JSON.parse(
+      const u: UnitData = JSON.parse(
         fs.readFileSync(path.join(unitsDir, entry.path), 'utf8'),
       );
       tonnage = u.tonnage;
@@ -85,9 +92,9 @@ for (const r of underCalc.slice(0, 20)) {
 }
 
 // Now do a statistical analysis across ALL undercalculated units (not just energy-only)
-const allUnderCalc = report.allResults.filter(
-  (r: any) => r.percentDiff < -1.0 && r.percentDiff > -5.0 && r.breakdown,
-);
+const allUnderCalc = report.allResults
+  .filter(hasBvBreakdown)
+  .filter((r) => r.percentDiff < -1.0 && r.percentDiff > -5.0);
 
 console.log(`\n=== ALL UNDERCALCULATED UNITS (${allUnderCalc.length}) ===`);
 
@@ -111,10 +118,10 @@ for (const r of allUnderCalc) {
     b.offensiveBV / b.speedFactor;
   rawGaps.push(rawGap);
 
-  const entry = index.units.find((u: any) => u.id === r.unitId);
+  const entry = index.units.find((u) => u.id === r.unitId);
   if (entry?.path) {
     try {
-      const u = JSON.parse(
+      const u: UnitData = JSON.parse(
         fs.readFileSync(path.join(unitsDir, entry.path), 'utf8'),
       );
       rawGapsPerTon.push(rawGap / u.tonnage);

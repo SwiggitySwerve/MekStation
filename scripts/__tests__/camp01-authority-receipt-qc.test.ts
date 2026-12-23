@@ -88,6 +88,25 @@ type WaveRow = Record<string, unknown> & {
   maxChangedLines: number | null;
   reporterContracts: Array<Record<string, unknown>>;
 };
+type Disposition = Record<string, unknown>;
+type RepairRow = WaveRow & { sourceDisposition: Disposition };
+type RepairDeclaration = { schema: string; manifest?: unknown; row: RepairRow };
+type ProofEntry = {
+  observationId: string;
+  causeFingerprint: string;
+  severity: string;
+  outcome: string;
+  primaryObservationId: string | null;
+};
+type HEntry = {
+  findingId: string;
+  backlogRank: number;
+  causeFingerprint: string;
+  severity: string;
+  outcome: string;
+  primaryFindingId: string | null;
+  status?: string;
+};
 type ContractSnapshot = {
   receiptSchema: string;
   repositoryIdentity: Record<string, unknown>;
@@ -198,9 +217,9 @@ describe('CAMP-01 authority receipt immutable contract', () => {
 
   // prettier-ignore
   it.each([
-    ['missing observation id', (s: any) => { delete s.observationId; }],
-    ['dangling failed observation', (s: any) => { s.failedReportObservationId = 'failed-test'; }],
-    ['dangling failed fingerprint', (s: any) => { s.failedReportFingerprint = `sha256:${'f'.repeat(64)}`; }],
+    ['missing observation id', (s: Disposition) => { delete s.observationId; }],
+    ['dangling failed observation', (s: Disposition) => { s.failedReportObservationId = 'failed-test'; }],
+    ['dangling failed fingerprint', (s: Disposition) => { s.failedReportFingerprint = `sha256:${'f'.repeat(64)}`; }],
   ])('rejects repair disposition with %s', (_name, mutate) => {
     const { declaration, source } = repairFixture('proof');
     mutate(declaration.row.sourceDisposition); mutate(source.sourceDisposition);
@@ -209,20 +228,20 @@ describe('CAMP-01 authority receipt immutable contract', () => {
 
   // prettier-ignore
   it.each([
-    ['schema', (d: any) => { d.schema = 'other/v1'; }],
-    ['unknown declaration field', (d: any) => { d.manifest = {}; }],
-    ['derived id', (d: any) => { d.row.wave = d.row.commandId = 'proof-02-repair-' + 'b'.repeat(64); }],
-    ['root', (d: any) => { d.row.runRootTemplate = '.sisyphus/evidence/playtest/other-<sha>'; }],
-    ['source disposition', (d: any) => { d.row.sourceDisposition.observationId = 'other'; }],
-    ['predecessors', (d: any) => { d.row.predecessors.push('alias-chain'); }],
-    ['caps', (d: any) => { d.row.maxChangedLines = 501; }],
-    ['artifacts', (d: any) => { d.row.artifacts.push('raw-report.json'); }],
-    ['commands', (d: any) => { d.row.commandSequence = []; d.row.canonicalArgvDigest = argvDigest([]); }],
-    ['bootstrap ref', (d: any) => { d.row.bootstrapProductRef = 'refs/heads/attacker'; }],
-    ['non-string predecessor', (d: any) => { d.row.predecessors[0] = 42; }],
-    ['non-string artifact', (d: any) => { d.row.artifacts[0] = 42; }],
-    ['non-string assertion', (d: any) => { d.row.assertions[0] = 42; }],
-    ['non-object reporter', (d: any) => { d.row.reporterContracts = [42]; }], ['reporter source id', (d: any) => { d.row.reporterContracts[0].sourceIds = [42]; }], ['reporter test id', (d: any) => { d.row.reporterContracts[0].requiredTestIds = [42]; }], ['reporter status', (d: any) => { d.row.reporterContracts[0].allowedStatuses = [42]; }], ['reporter witness', (d: any) => { d.row.reporterContracts[0].witnessLabel = 42; }], ['reporter completeness', (d: any) => { d.row.reporterContracts[0].completeObservationSet = 'yes'; }],
+    ['schema', (d: RepairDeclaration) => { d.schema = 'other/v1'; }],
+    ['unknown declaration field', (d: RepairDeclaration) => { d.manifest = {}; }],
+    ['derived id', (d: RepairDeclaration) => { d.row.wave = d.row.commandId = 'proof-02-repair-' + 'b'.repeat(64); }],
+    ['root', (d: RepairDeclaration) => { d.row.runRootTemplate = '.sisyphus/evidence/playtest/other-<sha>'; }],
+    ['source disposition', (d: RepairDeclaration) => { d.row.sourceDisposition.observationId = 'other'; }],
+    ['predecessors', (d: RepairDeclaration) => { d.row.predecessors.push('alias-chain'); }],
+    ['caps', (d: RepairDeclaration) => { d.row.maxChangedLines = 501; }],
+    ['artifacts', (d: RepairDeclaration) => { d.row.artifacts.push('raw-report.json'); }],
+    ['commands', (d: RepairDeclaration) => { d.row.commandSequence = []; d.row.canonicalArgvDigest = argvDigest([]); }],
+    ['bootstrap ref', (d: RepairDeclaration) => { d.row.bootstrapProductRef = 'refs/heads/attacker'; }],
+    ['non-string predecessor', (d: RepairDeclaration) => { Object.assign(d.row.predecessors, [42]); }],
+    ['non-string artifact', (d: RepairDeclaration) => { Object.assign(d.row.artifacts, [42]); }],
+    ['non-string assertion', (d: RepairDeclaration) => { Object.assign(d.row.assertions, [42]); }],
+    ['non-object reporter', (d: RepairDeclaration) => { Object.assign(d.row, { reporterContracts: [42] }); }], ['reporter source id', (d: RepairDeclaration) => { d.row.reporterContracts[0].sourceIds = [42]; }], ['reporter test id', (d: RepairDeclaration) => { d.row.reporterContracts[0].requiredTestIds = [42]; }], ['reporter status', (d: RepairDeclaration) => { d.row.reporterContracts[0].allowedStatuses = [42]; }], ['reporter witness', (d: RepairDeclaration) => { d.row.reporterContracts[0].witnessLabel = 42; }], ['reporter completeness', (d: RepairDeclaration) => { d.row.reporterContracts[0].completeObservationSet = 'yes'; }],
   ])('rejects repair %s drift', (_name, mutate) => {
     const { declaration, source } = repairFixture('proof');
     mutate(declaration);
@@ -242,7 +261,7 @@ describe('CAMP-01 authority receipt immutable contract', () => {
 
   it('rejects PROOF alias chains, multiple roots, and nonterminal roots', () => {
     // prettier-ignore
-    const mutations = [(g: any[]) => { g[2].primaryObservationId = g[1].observationId; }, (g: any[]) => { g[1].primaryObservationId = null; }, (g: any[]) => { g[0].outcome = 'lower-severity'; }, (g: any[]) => { g[0].severity = 'minor'; }, (g: any[]) => { g[1].observationId = g[0].observationId; }];
+    const mutations = [(g: ProofEntry[]) => { g[2].primaryObservationId = g[1].observationId; }, (g: ProofEntry[]) => { g[1].primaryObservationId = null; }, (g: ProofEntry[]) => { g[0].outcome = 'lower-severity'; }, (g: ProofEntry[]) => { g[0].severity = 'minor'; }, (g: ProofEntry[]) => { g[1].observationId = g[0].observationId; }];
     for (const mutate of mutations) {
       const graph = proofGraph();
       mutate(graph);
@@ -295,7 +314,7 @@ describe('CAMP-01 authority receipt immutable contract', () => {
   it('validates H observation/final roots and rejects phase or graph drift', () => {
     const causeFingerprint = `sha256:${'d'.repeat(64)}`;
     // prettier-ignore
-    const graph = [
+    const graph: HEntry[] = [
       { findingId: 'finding-b', backlogRank: 2, causeFingerprint, severity: 'major', outcome: 'repair-required', primaryFindingId: null },
       { findingId: 'finding-a', backlogRank: 3, causeFingerprint, severity: 'major', outcome: 'not-distinct-cause', primaryFindingId: 'finding-b' },
       { findingId: 'finding-c', backlogRank: 4, causeFingerprint, severity: 'minor', outcome: 'not-distinct-cause', primaryFindingId: 'finding-b' },
@@ -308,7 +327,7 @@ describe('CAMP-01 authority receipt immutable contract', () => {
     finalGraph[0].outcome = 'verified-repair';
     expect(invoke('assertHCauseGraph', [finalGraph, 'final']).ok).toBe(true);
     // prettier-ignore
-    const drifts: Array<['observation' | 'final', (value: any[]) => void]> = [['observation', (g) => { g[0].backlogRank = 5; }], ['observation', (g) => { g[0].outcome = 'verified-repair'; }], ['final', (g) => { g[0].outcome = 'repair-required'; }], ['observation', (g) => { g[1].primaryFindingId = g[1].findingId; }], ['observation', (g) => { g[1].primaryFindingId = null; }], ['observation', (g) => { g[2].primaryFindingId = g[1].findingId; }], ['observation', (g) => { g[0].status = 'failed'; }]];
+    const drifts: Array<['observation' | 'final', (value: HEntry[]) => void]> = [['observation', (g) => { g[0].backlogRank = 5; }], ['observation', (g) => { g[0].outcome = 'verified-repair'; }], ['final', (g) => { g[0].outcome = 'repair-required'; }], ['observation', (g) => { g[1].primaryFindingId = g[1].findingId; }], ['observation', (g) => { g[1].primaryFindingId = null; }], ['observation', (g) => { g[2].primaryFindingId = g[1].findingId; }], ['observation', (g) => { g[0].status = 'failed'; }]];
     for (const [phase, mutate] of drifts) {
       const candidate = clone(graph);
       mutate(candidate);
@@ -349,7 +368,7 @@ function repairFixture(kind: 'proof' | 'h') {
   const sourceDisposition = { receiptId: `receipt-${'1'.repeat(16)}`, observationId: 'observation-a', failedReportObservationId: null, failedReportFingerprint: null, causeFingerprint: `sha256:${cause}` };
   const commandSequence = [['@npm', 'test', '--', '--runTestsByPath', 'repair.test.ts']]; const reporterContracts = [{ invocationId: 'repair-test', producerId: 'repair-test.mjs', reporterId: 'repair-test/v1', reportSchema: 'repair-test-report/v1', normalizedPath: 'reports/repair-test.json', witnessLabel: 'repair-test', sourceIds: ['repair.test.ts'], requiredTestIds: ['repair test'], allowedStatuses: ['passed'], minimumObservedTests: 1, completeObservationSet: true }];
   const source = { kind, childChange: `repair-${kind}-cause`, causeFingerprint: `sha256:${cause}`, sourceDisposition: clone(sourceDisposition), reporterContracts, explicitDependencies: [] };
-  const row: WaveRow = {
+  const row: RepairRow = {
     wave: id, commandId: id, childChange: source.childChange,
     runRootTemplate: `.sisyphus/evidence/playtest/${prefix}-${cause}-<sha>`, commandSequence,
     canonicalArgvDigest: argvDigest(commandSequence), artifacts: ['command-result.json', 'receipt-manifest.json', 'wave-result.json'],
@@ -364,7 +383,7 @@ function proofEntry(overrides: Record<string, unknown> = {}) {
 }
 
 // prettier-ignore
-function proofGraph() {
+function proofGraph(): ProofEntry[] {
   const causeFingerprint = `sha256:${'c'.repeat(64)}`;
   return [
     { observationId: 'observation-a', causeFingerprint, severity: 'major', outcome: 'repair-required', primaryObservationId: null },
