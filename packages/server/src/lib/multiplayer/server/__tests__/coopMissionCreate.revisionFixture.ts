@@ -79,8 +79,10 @@ export interface IRosterSeed {
   readonly unitId: string;
   readonly unitRef: string;
   readonly sourceVersion?: number;
-  /** The pilot is a recruit with these skills and no record yet. */
-  readonly recruit?: IPilotSkills;
+  /** The pilot is a recruit with this offer data and no record yet. */
+  readonly recruit?: IPilotSkills & {
+    readonly abilityIds?: readonly string[];
+  };
 }
 
 export function libraryPayload(leftArm: number): Record<string, unknown> {

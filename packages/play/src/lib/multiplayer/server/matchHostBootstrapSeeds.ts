@@ -8,6 +8,7 @@ import type {
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 import type { IMatchUnitBootstrapEntry } from './IMatchStore';
 
@@ -51,6 +52,7 @@ function buildBaseHostGameUnit(
     pilotRef: entry.pilotRef ?? `${entry.unitId}-pilot`,
     gunnery: entry.gunnery ?? 4,
     piloting: entry.piloting ?? 5,
+    ...projectSkirmishPilotAbilities(entry),
     ...(adapted.customUnitDefinition
       ? {
           customUnitDefinition: detachCustomCombatSnapshot(

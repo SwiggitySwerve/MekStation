@@ -38,6 +38,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
+import type { PilotAbilityProjection } from '@/utils/gameplay/pilotAbilityProjection';
 
 import type { IMatchJournalAuthorityStarted } from './matchJournalAuthority';
 
@@ -92,7 +93,11 @@ export interface IMatchConfig {
  * references and pilot-side choices, not full adapted unit blobs; the registry
  * adapts these through the catalog when the authoritative host starts.
  */
-export interface IMatchUnitBootstrapEntry {
+export interface IMatchUnitBootstrapEntry extends Omit<
+  PilotAbilityProjection,
+  // Worked out from the abilities when the unit is built.
+  'edgePointsRemaining'
+> {
   readonly unitId: string;
   readonly ownerPlayerId?: string;
   readonly unitRef: string;

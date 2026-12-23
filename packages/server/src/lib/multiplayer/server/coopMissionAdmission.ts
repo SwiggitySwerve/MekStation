@@ -43,6 +43,11 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { contractBattleIds } from '@/types/campaign/Mission';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
+import {
+  projectAssignedPilotAbilities,
+  projectSkirmishPilotAbilities,
+  type PilotAbilityProjection,
+} from '@/utils/gameplay/pilotAbilityProjection';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
 import type { CoopBoundDesigns } from './coopMissionAssignedDesign';
@@ -58,6 +63,7 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotId?: string;
   /** Absent for a unit without a known pilot, who fights as Regular. */
   readonly skills?: IPilotSkills;
+  readonly pilotAbilities?: PilotAbilityProjection;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -95,6 +101,17 @@ function pilotSkills({
 }: SerializedCampaignRosterEntry): IPilotSkills | undefined {
   const skills = getPilotRepository().getById(pilotId)?.skills ?? statblockData;
   return skills && { gunnery: skills.gunnery, piloting: skills.piloting };
+}
+
+/** From the pilot's own record, or a recruit's offer when there is none yet. */
+function pilotAbilities({
+  pilotId,
+  statblockData,
+}: SerializedCampaignRosterEntry): PilotAbilityProjection {
+  const record = getPilotRepository().getById(pilotId);
+  return record
+    ? projectAssignedPilotAbilities(record)
+    : projectSkirmishPilotAbilities({ abilities: statblockData?.abilityIds });
 }
 
 /** How many battles the saved contract already counts. */
@@ -270,6 +287,7 @@ export function admitCoopMission(
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
       skills: pilot && pilotSkills(pilot),
+      pilotAbilities: pilot && pilotAbilities(pilot),
     });
   }
   const playerUnits = body.unitBootstrap

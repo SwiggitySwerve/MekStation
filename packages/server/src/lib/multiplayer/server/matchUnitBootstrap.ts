@@ -213,6 +213,7 @@ async function adaptBootstrapUnit(
           ...gameUnit,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
+          ...record.pilotAbilities,
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
       : gameUnit,
