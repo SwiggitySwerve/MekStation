@@ -273,6 +273,15 @@ function refuseForLiveSession(
   });
 }
 
+/**
+ * A campaign carries the event log of each battle that awaits review or was
+ * applied in the last 31 days, so it soon passes Next's 1 MB default and
+ * every save was refused 413. Same ceiling as the battle routes.
+ */
+export const config = {
+  api: { bodyParser: { sizeLimit: '16mb' } },
+};
+
 /** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
 export default async function handler(
   req: NextApiRequest,
