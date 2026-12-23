@@ -623,6 +623,12 @@ const vehicleCriticalAvailabilityProfileSchema = z
     destroyableWeaponLocationCounts: z
       .record(z.string(), finiteNumber)
       .optional(),
+    weaponsByLocation: z
+      .record(
+        z.string(),
+        z.array(z.object({ id: z.string(), name: z.string() }).strict()),
+      )
+      .optional(),
     cargoLoaded: z.boolean().optional(),
     stabilizerHitLocations: z.array(vehicleArmorLocationSchema).optional(),
   })
