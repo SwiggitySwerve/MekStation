@@ -1,3 +1,4 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
@@ -24,6 +25,7 @@ export function applyRepresentedVibrabombMovementEffects(options: {
   phase: GamePhase;
   d6Roller: D6Roller;
   triggeredVibrabombCoords: Set<string>;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
   const {
     d6Roller,
@@ -77,6 +79,7 @@ export function applyRepresentedVibrabombMovementEffects(options: {
         damage: density,
         phase,
         d6Roller,
+        manifestsByUnit: options.manifestsByUnit,
       });
     }
 

@@ -18,6 +18,7 @@ import { partIdFor } from '@/lib/campaign/partIdentity';
 import { countParts } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
@@ -113,7 +114,7 @@ function quote(
     };
   base.details = [
     ...tickets.map(ticketDetail),
-    `${Number(hours.toFixed(1))} tech-hours`,
+    `${formatTechHours(hours)} tech-hours`,
   ];
   const purchased = stock
     .filter((s) => s.buy > 0)

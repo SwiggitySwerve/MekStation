@@ -18,6 +18,7 @@ import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import { PageLayout, Card, Button, EmptyState } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
@@ -101,7 +102,7 @@ function CampaignCard({
       </p>
 
       <p className="text-text-theme-secondary mb-4 text-sm">
-        Date: {campaign.currentDate.toLocaleDateString()}
+        Date: {formatCampaignDate(campaign.currentDate)}
       </p>
 
       <div className="text-text-theme-secondary flex flex-wrap gap-4 text-sm">

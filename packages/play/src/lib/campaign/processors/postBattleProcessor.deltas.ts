@@ -20,6 +20,7 @@ import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
 import type { IOutcomeUnitWritePlan } from '../battleUnitManifest';
@@ -57,7 +58,6 @@ export function buildBattleRecord(
 }
 
 export interface IOutcomeDeltaApplicationContext {
-  readonly openingWounds?: ReadonlyMap<string, number>;
   readonly campaign: ICampaignWithBattleState;
   readonly outcome: ICombatOutcome;
   readonly plan: IOutcomeUnitWritePlan;
@@ -84,7 +84,6 @@ export interface IOutcomeDeltaApplicationResult {
 export function applyOutcomeDeltas({
   campaign,
   outcome,
-  openingWounds,
   plan,
   wonByPlayer,
   unitStates,
@@ -111,9 +110,9 @@ export function applyOutcomeDeltas({
   );
 
   for (const delta of outcome.unitDeltas) {
-    // A verified deployment has a complete player manifest. Other units
-    // remain in the report and salvage calculation, outside the roster.
-    if (openingWounds && !rosterUnitIdOf.has(delta)) continue;
+    // Opposing units stay in the report and the salvage. Their pilots are not
+    // on the roster, and one who is must not be credited for the other side.
+    if (delta.side !== GameSide.Player) continue;
     // Design D9 (`add-campaign-fast-forward-api`, `campaign-combat-loop`
     // ADDED requirement "Engine-Derived Outcome Pilot Attribution"):
     // prefer the delta's pilot linkage (the session unit's vault
@@ -130,7 +129,8 @@ export function applyOutcomeDeltas({
     const resolvedPilotId = delta.pilotRef ?? delta.unitId;
     const entry = entriesByPilotId.get(resolvedPilotId) ?? null;
     const pilot = pilotsByPilotId.get(resolvedPilotId) ?? null;
-    const initial = openingWounds?.get(resolvedPilotId);
+    // Wounds the pilot brought into the battle are already on the roster.
+    const initial = delta.openingCondition?.pilotWounds;
     // Only the pilot-credit calculation consumes an increment. The report,
     // career record, and applied outcome retain the actual final condition.
     const pilotDelta =
@@ -175,8 +175,8 @@ export function applyOutcomeDeltas({
       }
     }
     // T1: campaign unit state is keyed by the ROSTER unit the write plan
-    // (`planOutcomeUnitWrites`) attributes. Opponent, not-on-roster and
-    // unattributed units are not written.
+    // (`planOutcomeUnitWrites`) attributes. Not-on-roster and unattributed
+    // units are not written.
     const rosterUnitId = rosterUnitIdOf.get(delta);
     if (rosterUnitId === undefined) continue;
     try {
@@ -191,6 +191,7 @@ export function applyOutcomeDeltas({
           rosterUnitId,
           outcome.matchId,
         ),
+        campaign.unitMaxStates?.[rosterUnitId],
       );
       unitStates[rosterUnitId] = next;
       unitsUpdated.push(rosterUnitId);

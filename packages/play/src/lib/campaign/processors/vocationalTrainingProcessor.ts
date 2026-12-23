@@ -84,7 +84,7 @@ function isEligibleForVocational(
       pilot.birthDate instanceof Date
         ? pilot.birthDate
         : new Date(pilot.birthDate as string);
-    const age = campaignDate.getFullYear() - birthDate.getFullYear();
+    const age = campaignDate.getUTCFullYear() - birthDate.getUTCFullYear();
     if (age < 13) {
       return false;
     }

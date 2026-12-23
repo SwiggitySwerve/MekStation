@@ -41,10 +41,9 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
 });
 
 jest.mock('@/lib/campaign/battle/campaignBattle', () => {
-  const actual =
-    jest.requireActual<typeof import('@/lib/campaign/battle/campaignBattle')>(
-      '../campaignBattle',
-    );
+  const actual = jest.requireActual<
+    typeof import('@/lib/campaign/battle/campaignBattle')
+  >('@/lib/campaign/battle/campaignBattle');
   return {
     ...actual,
     recoverCampaignBattle: jest.fn(actual.recoverCampaignBattle),

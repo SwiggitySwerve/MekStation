@@ -237,7 +237,7 @@ export function getATMClusterBonus(
   weaponId: string,
   targetStatus: ITargetStatusFlags,
 ): number {
-  if (!/(?<!i)atm/i.test(weaponId)) return 0;
+  if (!/(?<!i|improved )atm/i.test(weaponId)) return 0;
   if (isArtemisSuppressedByECM(targetStatus)) return 0;
   return targetStatus.attackerStealthActive ? 0 : 2;
 }

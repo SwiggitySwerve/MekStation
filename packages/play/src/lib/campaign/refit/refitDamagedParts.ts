@@ -1,0 +1,130 @@
+/**
+ * Which damaged parts survive a refit. "A refit repairs nothing" covers the
+ * parts it keeps or moves; a part the new design no longer has took its
+ * damage with it, and nothing is left to repair.
+ */
+import type { IAdaptedUnit } from '@/engine/types';
+import type { RefitDesignPart } from '@/types/campaign/Refit';
+import type { IDestroyedComponent } from '@/types/campaign/UnitCombatState';
+import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+
+type SlottedDesign = Pick<IAdaptedUnit, 'criticalSlotManifest'>;
+
+/**
+ * The parts a refit order records; undefined when the design has no slots.
+ * Without the design from before the refit, no part is marked as added.
+ */
+export function refitDesignParts(
+  design: SlottedDesign,
+  before: SlottedDesign | undefined,
+): readonly RefitDesignPart[] | undefined {
+  const added = (location: string, slotIndex: number, name: string): boolean =>
+    before?.criticalSlotManifest !== undefined &&
+    !before.criticalSlotManifest[location]?.some(
+      (slot) => slot.slotIndex === slotIndex && slot.componentName === name,
+    );
+  return (
+    design.criticalSlotManifest &&
+    Object.entries(design.criticalSlotManifest).flatMap(([location, slots]) =>
+      slots.map(
+        ({
+          slotIndex,
+          componentType,
+          componentName,
+          weaponId,
+          ammoBinId,
+        }): RefitDesignPart => ({
+          location,
+          slotIndex,
+          componentType,
+          componentName,
+          ...(weaponId !== undefined && { weaponId }),
+          ...(ammoBinId !== undefined && { ammoBinId }),
+          ...(added(location, slotIndex, componentName) && { added: true }),
+        }),
+      ),
+    )
+  );
+}
+
+/** The slots of one mounted item name it by its weapon or bin id. */
+function mountOf(part: RefitDesignPart): string {
+  return (
+    part.weaponId ??
+    part.ammoBinId ??
+    `${part.location} ${part.slotIndex} ${part.componentName}`
+  );
+}
+
+function samePlace(part: RefitDesignPart, hit: CarriedCriticalHit): boolean {
+  return part.location === hit.location && part.slotIndex === hit.slotIndex;
+}
+
+/** The hit as it lands on the same item of the new design. */
+function hitOn(
+  {
+    linkedCriticalWeaponId,
+    linkedCriticalWeaponName,
+    ...hit
+  }: CarriedCriticalHit,
+  part: RefitDesignPart,
+): CarriedCriticalHit {
+  const { weaponId, ammoBinId, ...rest } = hit;
+  const moved = !samePlace(part, hit) || weaponId !== part.weaponId;
+  return {
+    ...rest,
+    location: part.location,
+    slotIndex: part.slotIndex,
+    ...(weaponId && part.weaponId && { weaponId: part.weaponId }),
+    ...(ammoBinId && part.ammoBinId && { ammoBinId: part.ammoBinId }),
+    // A linked weapon is named by the old design's ids once anything moved.
+    ...(!moved && linkedCriticalWeaponId && { linkedCriticalWeaponId }),
+    ...(!moved && linkedCriticalWeaponName && { linkedCriticalWeaponName }),
+  };
+}
+
+/**
+ * The damaged parts the new design still has. An item is the same one when it
+ * sits in the same slot under the same name, and otherwise when the refit
+ * added an item of that name: it moved this one. The recorded place stays,
+ * because open repair tickets name it.
+ */
+export function damagedPartsAfterRefit(
+  damaged: readonly IDestroyedComponent[],
+  parts: readonly RefitDesignPart[] | undefined,
+): readonly IDestroyedComponent[] {
+  if (!parts) return damaged;
+  const claimed = new Set<string>();
+  const inPlace = new Map<IDestroyedComponent, IDestroyedComponent>();
+  for (const component of damaged) {
+    const hits = (component.hits ?? []).flatMap((hit) => {
+      const part = parts.find(
+        (candidate) =>
+          samePlace(candidate, hit) &&
+          candidate.componentName === hit.componentName,
+      );
+      if (!part) return [];
+      claimed.add(mountOf(part));
+      return [hitOn(hit, part)];
+    });
+    if (hits.length > 0) inPlace.set(component, { ...component, hits });
+  }
+  return damaged.flatMap((component) => {
+    const kept = inPlace.get(component);
+    if (kept) return [kept];
+    // Older records name the part alone, so any part of that name may be it.
+    if (!component.hits)
+      return parts.some((part) => part.componentName === component.name)
+        ? [component]
+        : [];
+    const moved = parts.find(
+      (part) =>
+        part.added &&
+        part.componentName === component.name &&
+        !claimed.has(mountOf(part)),
+    );
+    if (!moved) return [];
+    claimed.add(mountOf(moved));
+    return [{ ...component, hits: [hitOn(component.hits[0], moved)] }];
+  });
+}

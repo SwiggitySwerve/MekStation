@@ -17,7 +17,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { GmRewindPreviewOutcome } from '@/components/multiplayer/gmRewindPreviewPhrasing';
 import type { IPreviewGmCombatRewindInput } from '@/lib/multiplayer/client/previewGmCombatRewind';
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGmCorrectionCommitInput } from '@/pages-modules/multiplayer/useGmCorrectionProducers';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 

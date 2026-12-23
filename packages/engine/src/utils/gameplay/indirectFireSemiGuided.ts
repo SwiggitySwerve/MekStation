@@ -7,11 +7,13 @@ import {
   isSemiGuidedLRM,
   isTargetTAGDesignated,
 } from './specialWeaponMechanics';
+import { weaponTypeText } from './weaponTypeText';
 
 /** Semi-guided LRM resolution context */
 export interface ISemiGuidedContext {
   /** Weapon ID */
   readonly weaponId: string;
+  readonly weaponName?: string;
   /** Weapon equipment flags */
   readonly equipment: IWeaponEquipmentFlags;
   /** Target status flags (TAG designation, ECM) */
@@ -35,7 +37,8 @@ export const ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON =
 
 function isSemiGuidedContext(context: ISemiGuidedContext): boolean {
   return (
-    isSemiGuidedLRM(context.weaponId) || context.equipment.isSemiGuided === true
+    isSemiGuidedLRM(weaponTypeText(context.weaponId, context.weaponName)) ||
+    context.equipment.isSemiGuided === true
   );
 }
 

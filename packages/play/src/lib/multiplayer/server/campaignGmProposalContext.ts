@@ -45,7 +45,11 @@ export function describeProposalEffect(proposal: IGuestProposal): string {
     case 'AllocateSalvage':
       return `Allocate ${formatCbills(intent.payload.value)} of salvage`;
     case 'AdvanceDay':
-      return `Advance the campaign day by ${intent.payload.days ?? 1}`;
+      return `Advance the campaign day by ${intent.payload.days ?? 1}${
+        intent.payload.travelToSystemId
+          ? ` and jump to ${intent.payload.travelToSystemId}`
+          : ''
+      }`;
     case 'RemoveParticipant':
       // Host-only - never a guest proposal - but the switch is
       // exhaustive so the label exists the day the union is consulted.

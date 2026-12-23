@@ -288,6 +288,7 @@ function projectVolleyGroups(
               mode: resolveWeaponFireMode(
                 weapon.id,
                 modesByWeaponId[weapon.id],
+                weapon.name,
               ),
             }
           : weapon,

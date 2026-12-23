@@ -4,7 +4,7 @@ import picomatch from 'picomatch';
 import { parseDocument } from 'yaml';
 
 import { reportingLimits } from './budget-config.mjs';
-import { decide } from './ci-changes.mjs';
+import { TESTS_ON, decide } from './ci-changes.mjs';
 import { STATIC_CHECKS } from './static-checks.mjs';
 
 function parseWorkflowSource(text) {
@@ -161,9 +161,6 @@ export function inducedWorkflowCensus(root, paths) {
 // run gets a name branch protection does not know.
 export const AGGREGATOR = 'Lint and Test';
 export const AGGREGATOR_NAME = `\${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks (mark ready to run the rest)' || '${AGGREGATOR}' }}`;
-/** The job-level form of detect-changes' `ready` output, for a root job. */
-export const READY_IF =
-  "github.event_name != 'pull_request' || !github.event.pull_request.draft";
 
 function expandedJobNames(id, job) {
   if (job.name === AGGREGATOR_NAME) return [AGGREGATOR];
@@ -251,7 +248,7 @@ export function jobRetryOf(job) {
 }
 
 /**
- * A job-level `if:` is null, `ready` spelled from the event, or a conjunction
+ * A job-level `if:` is null or a conjunction
  * of detect-changes gates; a retry job's gates are those inside its retry condition (it counts as
  * running wherever they hold, the worst case).
  */
@@ -259,7 +256,6 @@ export function jobGate(job) {
   if (job.if === undefined || job.if === 'always()') return null;
   if (typeof job.if !== 'string')
     throw new Error(`Unknown job condition: ${job.if}`);
-  if (job.if === READY_IF) return ['ready'];
   const condition = jobRetryOf(job) ? RETRY_IF.exec(job.if)[1] : job.if;
   return condition.split(' && ').map((term) => {
     const match = /^needs\.detect-changes\.outputs\.([\w-]+) == 'true'$/.exec(
@@ -302,7 +298,13 @@ export function expandJob(id, job) {
   return rows.map((values) => ({ id, matrix: values }));
 }
 
-export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
+/** `tests` is whether tests are switched on; the profiles count the jobs of that state. */
+export function workflowMetrics(
+  root,
+  config,
+  workflow = readWorkflow(root),
+  { tests = TESTS_ON } = {},
+) {
   const jobs = workflow.jobs,
     aggregator = jobs['lint-and-test'];
   if (Object.values(jobs).some((job) => job['continue-on-error']))
@@ -400,8 +402,7 @@ export function workflowMetrics(root, config, workflow = readWorkflow(root)) {
     gates['pr-desktop'] = gates.desktop;
     // Profiles count a ready PR's run: drafts hold jobs, never add them.
     gates.ready = true;
-    // A pull request runs no test suites during the repository split.
-    gates.tests = false;
+    gates.tests = tests;
     const census = expanded.map((entry) => {
       const gate = jobGate(jobs[entry.id]);
       for (const name of gate ?? [])

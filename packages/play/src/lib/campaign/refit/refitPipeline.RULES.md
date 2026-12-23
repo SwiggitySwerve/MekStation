@@ -14,7 +14,10 @@ use its predicates instead of repeating status classifications.
   to the library when it is ordered. The server keeps a copy from that save on,
   so later library edits cannot change or stop the refit. On completion the
   roster unit, its repair limits and its stored copy move to that design
-  together. Damage from before the refit stays.
+  together. Damage from before the refit stays with the locations, bins and
+  parts the new design keeps or moves. A part the design no longer has takes
+  its damage with it, and its open repair ticket is cancelled. An order that
+  recorded no parts keeps all damage and tickets.
 - Orders from before designs were recorded cannot be finished without guessing
   weapons and armor placement. The day step cancels them with a warning.
 - Orders record no payments or parts reservations. Cancellation cannot

@@ -28,7 +28,7 @@ export const DESTRUCTION_CAUSE_COMBAT_SUPPORT = {
   ),
   engine_destroyed: integrated(
     'engine_destroyed',
-    'resolveDamage and runner critical-event translation map third engine crits to engine_destroyed',
+    'resolveDamage reports engine_destroyed for the third lost engine slot, whether to critical hits or with a side torso',
     ENGINE_DESTRUCTION_CAUSE_SOURCE_REFS,
   ),
   impossible_displacement: integrated(

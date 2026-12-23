@@ -264,6 +264,44 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     expect(summary.errors).toHaveLength(0);
   });
 
+  it('credits nothing for an opposing unit, even one flown by a roster pilot', () => {
+    const vaultPilotId = 'vault-pilot-both-sides';
+    seedRosterEntry(vaultPilotId);
+    const outcome = createOutcome({
+      unitDeltas: [
+        createDelta('player-1-atlas-as7-d', { pilotRef: vaultPilotId }),
+        createDelta('opponent-1-locust-lct-1v', {
+          side: GameSide.Opponent,
+          pilotRef: vaultPilotId,
+          destroyed: true,
+          pilotState: {
+            conscious: false,
+            wounds: 6,
+            killed: true,
+            finalStatus: PilotFinalStatus.KIA,
+          },
+        }),
+      ],
+    });
+
+    const { summary } = applyPostBattle(
+      outcome,
+      createTestCampaign(),
+      campaignDayStores,
+    );
+
+    expect(summary.pilotsUpdated).toEqual([vaultPilotId]);
+    expect(
+      useCampaignRosterStore
+        .getState()
+        .pilots.find((p) => p.pilotId === vaultPilotId),
+    ).toMatchObject({
+      status: CampaignPilotStatus.Active,
+      wounds: 0,
+      campaignMissions: 1,
+    });
+  });
+
   it('keeps kill attribution keyed on the session unitId, not the resolved pilotRef', () => {
     const sessionUnitId = 'player-1-hunchback-hbk-4g';
     const vaultPilotId = 'vault-pilot-002';

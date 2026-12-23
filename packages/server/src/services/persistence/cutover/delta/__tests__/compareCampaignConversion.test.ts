@@ -25,7 +25,7 @@ import {
   twoUnitCompany,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
-import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { seedCoopCampaign } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';

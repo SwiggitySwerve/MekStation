@@ -60,14 +60,6 @@ import {
 } from '../scenario/contractMorale';
 import { createDailyRandom } from '../utils/campaignRng';
 
-/** The local calendar day as `YYYY-MM-DD` (the campaign date keeps its local time of day). */
-function localDay(date: Date): string {
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 /** This contract's applied outcomes, as the scenarios the pin's performance modifier counts. */
 function scenariosFor(
   campaign: ICampaign,
@@ -80,7 +72,7 @@ function scenariosFor(
     if (outcome.contractId !== contract.id || !outcome.appliedOn) continue;
     const winner = outcome.report.winner;
     scenarios.push({
-      date: localDay(new Date(outcome.appliedOn)),
+      date: new Date(outcome.appliedOn).toISOString().slice(0, 10),
       status: {
         decisiveDefeat: false,
         refusedEngagement: false,
@@ -101,7 +93,7 @@ export const contractMoraleProcessor: IDayProcessor = {
   displayName: 'Contract Morale (AtB, monthly)',
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    if (date.getDate() !== 1 || !campaign.options?.useAtBScenarios) {
+    if (date.getUTCDate() !== 1 || !campaign.options?.useAtBScenarios) {
       return { events: [], campaign };
     }
 
@@ -119,7 +111,7 @@ export const contractMoraleProcessor: IDayProcessor = {
       const from = contract.moraleLevel ?? AtBMoraleLevel.STALEMATE;
       const result = performMoraleCheck({
         level: from,
-        today: localDay(date),
+        today: date.toISOString().slice(0, 10),
         roll,
         reliability: 0,
         scenarios: scenariosFor(campaign, contract),

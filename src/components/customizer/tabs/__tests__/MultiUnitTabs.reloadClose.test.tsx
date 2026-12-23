@@ -7,6 +7,7 @@ import {
   getUnitStore,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -36,6 +37,7 @@ jest.mock('../SavedHistoryDialog', () => ({ SavedHistoryDialog: () => null }));
 beforeEach(() => {
   localStorage.clear();
   clearAllStores();
+  useUIBehaviorStore.getState().resetToDefaults();
   useTabManagerStore.setState({
     tabs: [],
     activeTabId: null,
@@ -98,4 +100,30 @@ it('asks before closing either dirty background tab after reloading three dirty 
     expect(localStorage.getItem(key)).toBe(draft);
     expect(getUnitStore(tab.id)).toBeUndefined();
   }
+});
+
+it('closes a dirty tab without asking when Confirm Before Closing is off', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const unit = {
+    id,
+    name: 'Dirty 1',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+  };
+  createAndRegisterUnit(unit).setState({ isModified: true });
+  useTabManagerStore.setState({
+    tabs: [{ ...unit, unitType: UnitType.BATTLEMECH }],
+    activeTabId: id,
+  });
+  useUIBehaviorStore.getState().setConfirmOnClose(false);
+  render(
+    <MultiUnitTabs>
+      <div>Editor</div>
+    </MultiUnitTabs>,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /^Close Dirty 1/ }));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(useTabManagerStore.getState().tabs).toHaveLength(0);
 });

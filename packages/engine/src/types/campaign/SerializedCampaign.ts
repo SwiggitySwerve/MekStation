@@ -24,6 +24,7 @@ import type {
 } from '../interventions';
 import type { IShoppingList } from './acquisition/acquisitionTypes';
 import type { IPendingBattleUnitManifest } from './BattleUnitManifest';
+import type { IOwedJourney } from './Campaign';
 import type {
   ICampaignActiveContract,
   ICampaignContractMarket,
@@ -217,6 +218,10 @@ export interface SerializedCampaignBody {
   readonly pendingQuarantineRecords?: readonly IUnappliedDeltaQuarantineRecord[];
   readonly gmInterventionEvents?: readonly IGmCampaignProjectedEffect[];
   readonly timeCascadeEvents?: readonly IGmTimeCascadeProjectedEffect[];
+  /** Days whose work a co-op advance still owes (`ICampaign.owedDayWork`). */
+  readonly owedDayWork?: readonly string[];
+  /** The journey those days belong to (`ICampaign.owedJourney`). */
+  readonly owedJourney?: IOwedJourney;
   readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
   /** Daily post-battle audit entries shown on the campaign dashboard. */
   readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];

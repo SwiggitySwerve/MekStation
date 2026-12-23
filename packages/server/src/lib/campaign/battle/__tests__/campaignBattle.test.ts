@@ -87,7 +87,7 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
     'vehicles:manticore-heavy-tank',
     { strict: true },
   )!;
-  let battle = open({ opponentDesign, seed: 29, damaged: false });
+  let battle = open({ opponentDesign, seed: 20, damaged: false });
   let start = 0;
   for (
     let i = 0;

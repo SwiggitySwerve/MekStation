@@ -19,7 +19,12 @@ import {
   reviewedSharedRules,
   SharedRulesForbidden,
 } from '@/lib/campaign/authority/sharedCampaignRules';
+import {
+  pilotBattleWounds,
+  type ICampaignUnitRecord,
+} from '@/lib/campaign/battle/battleCondition';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
@@ -43,6 +48,14 @@ import {
   assignedCatalogUnitsFor,
   readCoopAssignedDesigns,
 } from './coopMissionAssignedDesign';
+
+/** What the campaign's saved record says about one deploying unit. */
+export type CoopUnitRecord = ICampaignUnitRecord & {
+  /** Credits the battle's wounds, kills and experience to its pilot. */
+  readonly pilotId?: string;
+};
+/** Keyed by roster unit id. */
+export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
 
 export class CoopMissionRefusal extends Error {
   constructor(
@@ -81,6 +94,7 @@ export function admitCoopMission(
   readonly assignedDesigns: CoopBoundDesigns;
   readonly houseRules: ReturnType<typeof reviewedSharedRules>;
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+  readonly unitRecords: CoopUnitRecords;
 } {
   const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
@@ -195,6 +209,7 @@ export function admitCoopMission(
       : undefined,
   );
   const storedRoster = campaign.record.body.rosterProjection;
+  const unitRecords = new Map<string, CoopUnitRecord>();
   for (const unitId of owners.keys()) {
     const unit = storedRoster?.units.find((entry) => entry.unitId === unitId);
     if (!unit)
@@ -218,6 +233,15 @@ export function admitCoopMission(
         'COOP_MISSION_UNIT_NOT_READY',
         blocker.message,
       );
+    const pilot = storedRoster?.pilots.find(
+      (entry) => entry.pilotId === unit.pilotId,
+    );
+    unitRecords.set(unitId, {
+      name: unit.unitName,
+      state: campaign.record.body.unitCombatStates[unitId],
+      pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
+      pilotId: pilot?.pilotId,
+    });
   }
   const playerUnits = body.unitBootstrap
     .filter((unit) => unit.side === 'player')
@@ -302,6 +326,7 @@ export function admitCoopMission(
     pinnedCustomVersions: pins.versions,
     assignedDesigns: assigned.bound,
     assignedCatalogUnits: assignedCatalogUnitsFor(assigned.bound, storedUnits),
+    unitRecords,
   };
 }
 

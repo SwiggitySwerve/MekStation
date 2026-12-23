@@ -2643,8 +2643,9 @@ describe('bindCampaignSyncConnection', () => {
       });
 
       // Review B2 (master ruling 3, probes L1-L3): a duplicate resend of a
-      // committed AdvanceDay takes no wait, so its answer, the event log and
-      // the timers are exactly what main gives it.
+      // committed AdvanceDay takes no wait and commits nothing. Its answer is
+      // the ack the first reply carried: the GM resends only when that reply
+      // was lost, and a refusal would tell it the day never happened.
       describe('a duplicate resend of a committed AdvanceDay', () => {
         const strip = (frames: readonly IServerMessage[]) =>
           frames.map((frame) => {
@@ -2683,6 +2684,11 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
           return before;
         }
+        const acked = {
+          kind: 'IntentAck',
+          matchId: 'match-campaign',
+          intentId: 'advance-dup',
+        };
         const refusal = (reason: string, intentId: string) => ({
           kind: 'Error',
           matchId: 'match-campaign',
@@ -2691,10 +2697,9 @@ describe('bindCampaignSyncConnection', () => {
           intentId,
         });
 
-        it('L1: the guest never acks the commit - refused at once, as on main', async () => {
+        it('L1: the guest never acks the commit - acknowledged at once', async () => {
           const ctx = await committedAdvance();
           const events = await committedEvents(ctx.registry);
-          const reason = await currentRefusalReason(ctx.registry);
           const timers = jest.getTimerCount();
 
           const before = await resend(ctx.host);
@@ -2704,13 +2709,13 @@ describe('bindCampaignSyncConnection', () => {
             timers: jest.getTimerCount(),
             events: await committedEvents(ctx.registry),
           }).toEqual({
-            answer: [refusal(reason, 'advance-dup')],
+            answer: [acked],
             timers,
             events,
           });
         });
 
-        it('L2: everyone acked before the resend - replayed with no wait', async () => {
+        it('L2: everyone acked before the resend - acknowledged with no wait', async () => {
           const ctx = await committedAdvance();
           sendCampaignAck(
             ctx.guest,
@@ -2727,13 +2732,12 @@ describe('bindCampaignSyncConnection', () => {
             answer: strip(ctx.host.sent.slice(before)),
             timers: jest.getTimerCount(),
             events: await committedEvents(ctx.registry),
-          }).toEqual({ answer: [], timers, events });
+          }).toEqual({ answer: [acked], timers, events });
         });
 
         it('L3: an ack landing after the resend does not change its answer', async () => {
           const ctx = await committedAdvance();
           const events = await committedEvents(ctx.registry);
-          const reason = await currentRefusalReason(ctx.registry);
           const timers = jest.getTimerCount();
 
           const before = await resend(ctx.host);
@@ -2754,9 +2758,9 @@ describe('bindCampaignSyncConnection', () => {
             answer: strip(ctx.host.sent.slice(before)),
             events: await committedEvents(ctx.registry),
           }).toEqual({
-            immediate: [refusal(reason, 'advance-dup')],
+            immediate: [acked],
             timersAfterResend: timers,
-            answer: [refusal(reason, 'advance-dup')],
+            answer: [acked],
             events,
           });
         });
@@ -3982,6 +3986,12 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
       return { gm, guest };
     }
 
+    const acked = () => ({
+      kind: 'IntentAck',
+      matchId: entry.matchId,
+      intentId: 'advance-dup',
+    });
+
     // Review B2 (master ruling 3, probe G1): a duplicate replays before any
     // refusal, so waiting on the views' ACKs first could only delay it.
     it('G1: a duplicate resend while both views still owe the commit ACK replays with no wait', async () => {
@@ -4003,9 +4013,9 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
           answer: strip(gm.sent.slice(before)),
           census: census(),
         }).toEqual({
-          immediate: [],
+          immediate: [acked()],
           timersAfterResend: timers,
-          answer: [],
+          answer: [acked()],
           census: censusBefore,
         });
       } finally {
@@ -4028,7 +4038,7 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
           answer: strip(gm.sent.slice(before)),
           timers: jest.getTimerCount(),
           census: census(),
-        }).toEqual({ answer: [], timers, census: censusBefore });
+        }).toEqual({ answer: [acked()], timers, census: censusBefore });
       } finally {
         jest.useRealTimers();
       }

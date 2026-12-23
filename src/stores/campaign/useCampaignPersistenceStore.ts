@@ -22,7 +22,7 @@ import type {
 
 import { isElectron } from '@/components/settings/useElectron';
 import { toast } from '@/components/shared/Toast';
-import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignLegacyAdoption';
+import { evaluateCampaignAdoptionOffer } from '@/lib/campaign/authority/campaignAdoptionOffer';
 import { heldCampaignHostFoldRevision } from '@/lib/campaign/coop/campaignHostFoldStore';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -64,6 +64,7 @@ import type {
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import { matchesFlushedCopy } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
   isPendingWriteConflict,
@@ -1729,6 +1730,8 @@ export const useCampaignPersistenceStore = create<CampaignPersistenceStore>()(
     ...createPersistenceActions(set, get),
   }),
 );
+
+registerCampaignSaveSource(useCampaignPersistenceStore);
 
 // The unsaved-edit marker follows the persistence state from module load, not
 // from any page's wiring: an edit made on a page that never installed the

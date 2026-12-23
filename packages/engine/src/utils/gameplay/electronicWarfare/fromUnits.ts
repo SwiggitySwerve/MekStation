@@ -16,6 +16,7 @@ import {
   isGenericECMCriticalComponent,
   normalizeEquipmentText,
 } from '../gameState/criticalHitPayloadPredicates';
+import { infantryKind } from '../infantry/identity';
 import { EW_EQUIPMENT_ECM_RADIUS } from './constants';
 
 const EW_EQUIPMENT = /(?:ew|electronicwarfare)equipment/;
@@ -36,10 +37,12 @@ export function electronicWarfareFromUnits(
     if (!unit.ecmSuites && !unit.activeProbes) continue;
     if (!canRunElectronics(unit)) continue;
     const lost = lostEquipment(unit);
+    const stealthOn = isStealthArmorActive(unit);
     const at = { teamId: unit.side, position: unit.position };
 
     unit.ecmSuites?.forEach((mount, index) => {
-      if (isECMSuiteLost(mount, lost)) return;
+      // The suite of a unit with its stealth armor on covers nobody else.
+      if (stealthOn || isECMSuiteLost(mount, lost)) return;
       ecmSuites.push({
         ...at,
         type: mount.type,
@@ -81,6 +84,36 @@ function canRunElectronics(unit: IUnitGameState): boolean {
     unit.isPassenger !== true &&
     unit.isAirborne !== true &&
     isRepresentedAerospaceAirborne(unit) !== true
+  );
+}
+
+/** Entity.java:6668-6695 at 48fcb2f64a1b, `hasActiveECM`. */
+export function hasWorkingECM(unit: IUnitGameState): boolean {
+  if (unit.destroyed || unit.shutdown === true || !unit.ecmSuites) return false;
+  const lost = lostEquipment(unit);
+  return unit.ecmSuites.some(
+    (mount) => (mount.mode ?? 'ecm') === 'ecm' && !isECMSuiteLost(mount, lost),
+  );
+}
+
+/**
+ * Whether a 'Mech, vehicle or fighter has its stealth armor on. MegaMek lets
+ * the player switch the armor and starts it off (ArmorType.java:964). This
+ * game has no switch, so the armor is on while the unit's own ECM suite works
+ * and off when it cannot (Mek.java:4251-4266, 48fcb2f64a1b).
+ *
+ * While it is on, attackers get a penalty (`calculateStealthArmorModifier`),
+ * the unit makes 10 heat (`stealthArmorHeat`), its Artemis and C3 stop
+ * working and its ECM suite covers no one (Entity.java:6812-6815,7970-7975).
+ */
+export function isStealthArmorActive(unit: IUnitGameState): boolean {
+  return (
+    unit.hasStealthArmor === true &&
+    !infantryKind({
+      unitType: unit.unitType,
+      combatStateKind: unit.combatState?.kind,
+    }) &&
+    hasWorkingECM(unit)
   );
 }
 

@@ -41,15 +41,16 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
-import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import type { GmCombatRewindPreviewRefusal } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type {
+  GmCombatRewindPreviewRefusal,
+  GmCombatRewindPreviewResult,
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
 import {
@@ -86,22 +87,6 @@ export interface IGmCombatRewindPreviewRequest {
   readonly expectedDigest: string;
   readonly expectedGeneration: number;
 }
-
-export type GmCombatRewindPreviewResult =
-  | {
-      readonly kind: 'preview';
-      readonly matchId: string;
-      readonly targetRevision: number;
-      /** The head the truncation would replace. */
-      readonly priorHead: IActiveBranchHead;
-      readonly changedViewerIds: readonly string[];
-      readonly entries: readonly IAffectedArtifact[];
-    }
-  | {
-      readonly kind: 'refused';
-      readonly reason: GmCombatRewindPreviewRefusal;
-      readonly detail: string;
-    };
 
 export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   /** `SQLiteService`'s database: branches, leases, checkpoints, inbox. */

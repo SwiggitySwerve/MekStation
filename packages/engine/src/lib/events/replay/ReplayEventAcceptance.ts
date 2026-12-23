@@ -1,5 +1,5 @@
 /** @spec openspec/specs/replay-library/spec.md */
-import type { IGameEvent } from '@/types/gameplay';
+import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
@@ -10,6 +10,7 @@ import {
   readReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
+import { isUnrecordedMeleeBlow } from './CombatDamageBaselineSchemaPack';
 import { isCanonicalImage, markCanonicalPart } from './eventValues';
 import {
   LOCAL_RANDOM_STAMP_KEYS,
@@ -161,6 +162,8 @@ export function acceptAttributedReplayEvent(
   attributed: IAttributedLegacyEvent,
   formatId: string,
   invalidEnvelopeMessage = 'Stored record is not a valid IGameEvent envelope',
+  /** The history's opening. Readers pass it; writers do not. */
+  opening?: IGameEvent,
 ): IAcceptedReplayEvent {
   const event = attributed.payload;
   if (!isGameEvent(event))
@@ -170,6 +173,24 @@ export function acceptAttributedReplayEvent(
       attributed.schemaVersion,
       invalidEnvelopeMessage,
     );
+  // Battles saved before 2026-12-23 hold melee blows on vehicles that the
+  // writer itself could not read back, so it may have marked them.
+  if (
+    event.type === GameEventType.DamageApplied &&
+    opening !== undefined &&
+    isUnrecordedMeleeBlow(
+      event.payload,
+      (opening.payload as IGameCreatedPayload).units,
+    )
+  )
+    return {
+      event,
+      current: {
+        eventType: event.type,
+        schemaVersion: attributed.schemaVersion,
+        payload: event.payload,
+      },
+    };
   if (event.replayIntegrity !== undefined)
     throw new ReplayUnverifiableEventError(
       event.type,

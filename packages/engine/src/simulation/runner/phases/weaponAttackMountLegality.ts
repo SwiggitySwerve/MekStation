@@ -217,7 +217,8 @@ export function evaluateRunnerMountPreShotLegality(options: {
   })?.(
     profile,
     distance,
-    fireMode === 'Indirect' && canWeaponFireIndirectly(weaponId, 'Indirect'),
+    fireMode === 'Indirect' &&
+      canWeaponFireIndirectly(weaponId, 'Indirect', baseWeapon.name),
   );
   if (sensorBlock)
     return { legal: false, reason: 'OutOfRange', details: sensorBlock };
@@ -248,7 +249,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
   const airborneRestriction = groundToAirIndirectWeaponBlockedReason(
     attackerNow,
     targetNow,
-    { weaponId, mode: fireMode },
+    { weaponId, weaponName: baseWeapon.name, mode: fireMode },
   );
   if (airborneRestriction) {
     return {
@@ -298,11 +299,12 @@ export function evaluateRunnerMountPreShotLegality(options: {
     baseWeapon.vehicleMountLocation ??
     (attackerIsVehicle ? effectiveLocation : undefined);
   const explicitIndirectMode =
-    fireMode === 'Indirect' && canWeaponFireIndirectly(weaponId, 'Indirect');
+    fireMode === 'Indirect' &&
+    canWeaponFireIndirectly(weaponId, 'Indirect', baseWeapon.name);
   const implicitBlockedLosIndirect =
     attackerNow.hullDown === true &&
     grid !== undefined &&
-    canWeaponFireIndirectly(weaponId, fireMode) &&
+    canWeaponFireIndirectly(weaponId, fireMode, baseWeapon.name) &&
     !checkDirectLos();
   const frontHullDownBlocked = hullDownVehicleFrontWeaponBlockedReason(
     attackerNow.hullDown,
@@ -439,6 +441,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       grid,
       unitId,
       weaponId,
+      weaponName: baseWeapon.name,
       location: baseWeapon.location ?? attacker.weaponLocationById?.[weaponId],
       fireMode,
       targetId: resolvedTargetId,

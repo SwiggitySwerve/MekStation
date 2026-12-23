@@ -142,7 +142,6 @@ describe('desktop quit lifecycle', () => {
     await cleanupServices({
       localStorage: null,
       recentFilesService: null,
-      sendToRenderer: jest.fn(async () => undefined),
       settingsService: null,
     });
     expect(mockStopEmbeddedServer).toHaveBeenCalledTimes(1);

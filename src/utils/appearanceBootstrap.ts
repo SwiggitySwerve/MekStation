@@ -15,7 +15,7 @@ export const APPEARANCE_BOOTSTRAP_SCRIPT = `(() => {
     if (state && Object.hasOwn(legacy, state.uiTheme)) state.uiTheme = legacy[state.uiTheme];
     if (!state || !${JSON.stringify(UI_THEMES)}.includes(state.uiTheme) ||
         !Object.hasOwn(accents, state.accentColor) || !Object.hasOwn(fonts, state.fontSize) ||
-        !['full', 'reduced', 'none'].includes(state.animationLevel) || typeof state.compactMode !== 'boolean') return;
+        !['full', 'reduced', 'none'].includes(state.animationLevel)) return;
     const root = document.documentElement;
     root.classList.add('theme-' + state.uiTheme);
     root.style.setProperty('--accent-primary', accents[state.accentColor].primary);

@@ -1541,6 +1541,18 @@ button:disabled {
   --border-strong: #aeb9c5;
 }
 
+/* High Contrast setting: brighter text and stronger borders on any theme.
+   Must follow every .theme-* block. Only neutral tokens change, so the status,
+   team and critical-slot colors keep their meaning. */
+.high-contrast {
+  --text-primary: #ffffff;
+  --text-secondary: #f1f5f9;
+  --text-muted: #e2e8f0;
+  --border-subtle: #94a3b8;
+  --border-default: #cbd5e1;
+  --border-strong: #ffffff;
+}
+
 /* ========================================
    TACTICAL HUD
    ======================================== */
@@ -1577,6 +1589,14 @@ button:disabled {
     var(--surface-base) 45%,
     #18242d
   );
+}
+
+:root.high-contrast {
+  --tactical-text: #ffffff;
+  --tactical-text-secondary: #f1f5f9;
+  --tactical-text-muted: #e2e8f0;
+  --tactical-border: #94a3b8;
+  --tactical-border-strong: #ffffff;
 }
 
 /* ========================================
@@ -1637,7 +1657,7 @@ button:disabled {
    ======================================== */
 
 /*
- * Applied when user enables "Reduce Motion" setting.
+ * Applied by the Reduce Motion setting and by Animation Level None.
  * Disables all animations and transitions.
  */
 

@@ -127,8 +127,8 @@ export class MatchHostRegistry {
    * `SeededDiceRoller` (deterministic) instead of `CryptoDiceRoller`
    * (production).
    *
-   * THIS LAYER DOES NOT ENFORCE THAT. The refusal lives in `server.js`
-   * (`readDebugDiceSeed`), which drops the param in production before
+   * THIS LAYER DOES NOT ENFORCE THAT. The refusal lives in
+   * `multiplayerHttpServer.js` (`readDebugDiceSeed`), which drops the param in production before
    * it ever reaches here - the seed is client-supplied on the upgrade
    * URL, so honouring it would let the caller pick the server's dice.
    * Anything else that learns to pass `diceSeed` must gate it itself;

@@ -293,7 +293,6 @@ function rollAIBoosterChecks(
 }
 
 export interface IExecuteAuthoritativeAIMovementInput extends IAIMovementTurn {
-  readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly handleGoProne?: boolean;
   readonly d6Roller?: D6Roller;
 }

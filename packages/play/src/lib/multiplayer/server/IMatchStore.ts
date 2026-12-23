@@ -162,6 +162,12 @@ export interface IMatchMeta {
   readonly coopCampaign?: IMatchCoopCampaignRegistration;
   readonly coopMission?: IMatchCoopMission;
   /**
+   * When the host ended this co-op campaign session, ISO. Its own field
+   * because `completed` does not say it: a co-op match closed any other way
+   * keeps that status and can still be rebuilt.
+   */
+  readonly coopSessionEndedAt?: string;
+  /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
    * Absent on rows written before it existed, which read as 0 (see
@@ -195,6 +201,7 @@ export type IMatchMetaPatch = Partial<
     | 'seats'
     | 'layout'
     | 'unitBootstrap'
+    | 'coopSessionEndedAt'
   >
 > & {
   readonly roomCode?: string | null;

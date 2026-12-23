@@ -273,11 +273,7 @@ describe('makePayment', () => {
 
     const result = makePayment(loan);
 
-    const expectedNextDate = new Date(loan.nextPaymentDate);
-    expectedNextDate.setMonth(expectedNextDate.getMonth() + 1);
-    expect(result.updatedLoan.nextPaymentDate.getTime()).toBe(
-      expectedNextDate.getTime(),
-    );
+    expect(result.updatedLoan.nextPaymentDate).toEqual(new Date('3025-03-01'));
   });
 
   it('calculates interest on remaining balance', () => {

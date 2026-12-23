@@ -235,6 +235,8 @@ export function gateReplaySurfaceHistory(
       const { event: envelope, current: upcast } = acceptAttributedReplayEvent(
         attributed,
         options.formatId,
+        undefined,
+        accepted.find((event) => event.type === GameEventType.GameCreated),
       );
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       accepted.push(envelope);

@@ -21,6 +21,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'server.js'
+      - 'packages/server/src/lib/server/**'
       - 'next.config.*'
       - 'tsconfig.json'
       - 'scripts/next/**'

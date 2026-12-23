@@ -4,6 +4,7 @@
  * The runner's private state cannot be used as an event-sourced session.
  */
 import type {
+  FiringArc,
   IGameEvent,
   IGameUnit,
   IGameState,
@@ -14,20 +15,22 @@ import type {
   VehicleAttackDirection,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
-
-import type { D6Roller, DiceRoller } from './diceTypes';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 
 import {
   type IGroundedDropshipHitResult,
   rollGroundedDropshipHit,
 } from './aerospace/groundedDropshipHit';
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
+import { type D6Roller, type DiceRoller, roll2d6 } from './diceTypes';
 import {
   emitAerospaceAttackHit,
   emitAerospaceDamage,
 } from './gameSessionAerospaceAttackResolution';
-import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
+import {
+  buildUnitDestroyedEventOnce,
+  firingArcToString,
+} from './gameSessionAttackResolutionHelpers';
 import { emitProtoMechAttackHit } from './gameSessionProtoMechAttackResolution';
 import { emitVehicleAttackHit } from './gameSessionVehicleAttackResolution';
 
@@ -178,4 +181,55 @@ export function resolveNativeAttackHitEvents(
     );
   }
   return null;
+}
+
+/** Units whose own owners pick the hit location and apply the damage. */
+export function hasNativeHitTable(
+  unit: Pick<IUnitGameState, 'combatState'> | undefined,
+): boolean {
+  const kind = unit?.combatState?.kind;
+  return kind === 'vehicle' || kind === 'proto' || kind === 'aero';
+}
+
+/**
+ * Resolve melee damage to a unit that is not a 'Mech. MegaMek 48fcb2f64 asks
+ * the struck unit for the location (`TWGameManager.java:12503` punch, `:12796`
+ * kick, `:13246` club), and `Tank.rollHitLocation` (`Tank.java:1314`) uses the
+ * same table as for a shot from that side. So this is the family's weapon hit
+ * without the shot: `PhysicalAttackResolved` already reports the strike.
+ * Returns null for units that take damage on the 'Mech locations.
+ */
+export function resolveNativeMeleeHitEvents(input: {
+  readonly gameId: string;
+  readonly turn: number;
+  readonly history: readonly IGameEvent[];
+  readonly roster?: readonly IGameUnit[];
+  readonly attackerId: string;
+  readonly attackerPosition: IHexCoordinate | undefined;
+  readonly targetState: IUnitGameState;
+  readonly damage: number;
+  readonly hitArc: FiringArc;
+  readonly d6Roller: D6Roller;
+}): readonly IGameEvent[] | null {
+  const { d6Roller, damage, hitArc, targetState } = input;
+  const hit = resolveNativeAttackHitEvents({
+    ...input,
+    phase: GamePhase.PhysicalAttack,
+    targetId: targetState.id,
+    weaponId: 'melee',
+    weaponData: { weaponId: 'melee', weaponName: 'Melee', damage, heat: 0 },
+    attackRollTotal: 0,
+    toHitNumber: 0,
+    attackDirection: firingArcToString(hitArc),
+    diceRoller: () => roll2d6(d6Roller),
+  });
+  return (
+    hit
+      ?.filter((event) => event.type !== GameEventType.AttackResolved)
+      .map((event, index) => ({
+        ...event,
+        phase: GamePhase.PhysicalAttack,
+        sequence: input.history.length + index,
+      })) ?? null
+  );
 }

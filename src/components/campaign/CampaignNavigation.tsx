@@ -35,6 +35,7 @@ import { CoopCredentialRenewal } from '@/pages-modules/gameplay/campaigns/LocalS
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
+import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
 
 /**
  * Identifier of the currently-active campaign page. The bay pages
@@ -270,6 +271,7 @@ export function CampaignNavigation({
   return (
     <div className="border-border-theme mb-6 border-b">
       <CampaignSaveIndicator campaignId={campaignId} />
+      <CoopSessionEndedWatcher coopSession={coopSession} />
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}

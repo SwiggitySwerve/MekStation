@@ -1,5 +1,7 @@
 import * as Y from 'yjs';
 
+import type { IMatchEventRecord } from '@/lib/p2p/matchLogStorage';
+
 import {
   answerReconnectRequest,
   createReplayStreamEnvelopes,
@@ -13,8 +15,6 @@ import {
   type IGameIntent,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_CHUNK_SIZE } from '@/types/multiplayer/Protocol';
-
-import type { IMatchEventRecord } from '../matchLogStorage';
 
 import {
   GAME_SESSION_EVENTS_ARRAY,

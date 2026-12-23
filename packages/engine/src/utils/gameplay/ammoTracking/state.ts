@@ -67,7 +67,8 @@ export function normalizeAmmoWeaponType(weaponType: string): string {
     [/^improved-atm-?(\d+)$/, 'iatm-$1'],
     [/^primitive-prototype-autocannon-?(\d+)$/, 'ac-$1-primitive'],
     [/^prototype-ultra-autocannon-?(\d+)$/, 'uac-$1'],
-    [/^((?:light-|heavy-)?machine-gun)-array$/, '$1'],
+    // A linked array's name ends in its number of guns.
+    [/^((?:light-|heavy-)?machine-gun)-array(?:-\d)?$/, '$1'],
     [/^machine-gun$/, 'machine-gun'],
     [/^mg$/, 'machine-gun'],
     [/^gauss-rifle$/, 'gauss-rifle'],
@@ -245,6 +246,33 @@ export function consumeAmmo(
     event,
     success: true,
   };
+}
+
+/**
+ * Spend the rounds of one shot, going on to the next bin when one runs dry.
+ * Returns one result for each bin drawn from; none when there is no round.
+ */
+export function consumeShotAmmo(
+  ammoState: Record<string, IAmmoSlotState>,
+  unitId: string,
+  weaponType: string,
+  rounds: number,
+  weaponId?: string,
+): readonly IAmmoConsumeResult[] {
+  const results: IAmmoConsumeResult[] = [];
+  let left = rounds;
+  let state = ammoState;
+  while (left > 0) {
+    const bin = findAvailableAmmoBin(state, weaponType, weaponId);
+    if (!bin) break;
+    const drawn = Math.min(left, bin.remainingRounds);
+    const result = consumeAmmo(state, unitId, weaponType, drawn, weaponId);
+    if (!result) break;
+    results.push(result);
+    state = result.updatedAmmoState;
+    left -= drawn;
+  }
+  return results;
 }
 
 /**

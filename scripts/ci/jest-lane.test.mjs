@@ -21,6 +21,21 @@ const perfBaseArgs = [
   '--runTestsByPath',
 ];
 
+test('each package has a lane and an npm command that only set TEST_PACKAGE', () => {
+  const { scripts } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  for (const name of ['engine', 'play', 'server', 'web']) {
+    const plan = buildLaneInvocations(name, ['--listTests']);
+    assert.deepEqual(plan.env, { TEST_PACKAGE: name });
+    assert.deepEqual(plan.invocations, [
+      { args: ['jest', '--watchAll=false', '--listTests'] },
+    ]);
+    assert.equal(
+      scripts[`test:${name}`],
+      `node scripts/jest/run-jest-lane.mjs ${name}`,
+    );
+  }
+});
+
 test('corpus forwards --maxWorkers after its own args', () => {
   const plan = buildLaneInvocations('corpus', ['--maxWorkers=3']);
   assert.deepEqual(plan.env, { JEST_SPLIT_CORPUS: 'true' });

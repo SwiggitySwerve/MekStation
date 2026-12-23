@@ -188,16 +188,18 @@ describe('to-hit quirks of a catalog unit in battle', () => {
     expect(quirked.preview).toMatchObject({ 'Stable Weapon': -1 });
   });
 
+  // MegaMek defines Distracting (Quirks.java:90) and reads it nowhere, and
+  // Low Profile only turns bare hits into glancing blows
+  // (WeaponHandler.java:2445-2447).
   it.each([
     ['Gladiator A', 'Distracting'],
     ['Black Hawk A', 'Low Profile'],
-  ])('adds 1 to shots at a %s (%s)', (name, modifier) => {
+  ])('is as easy to hit a %s with %s as without', (name, modifier) => {
     const quirked = shot(ATLAS, 'Medium Laser', 3, { target: unit(name) });
     const bare = shot(ATLAS, 'Medium Laser', 3, { target: plain(name) });
 
-    expect(quirked.declared).toMatchObject({ [modifier]: 1 });
-    expect(quirked.declared.total).toBe(bare.declared.total + 1);
-    expect(quirked.preview).toMatchObject({ [modifier]: 1 });
+    expect(quirked.declared).not.toHaveProperty([modifier]);
+    expect(quirked.declared.total).toBe(bare.declared.total);
     expect(quirked.preview.total).toBe(quirked.declared.total);
   });
 });

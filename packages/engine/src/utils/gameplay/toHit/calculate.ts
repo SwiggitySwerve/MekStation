@@ -13,6 +13,7 @@ import {
 } from '@/types/gameplay/HouseRules';
 import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 
+import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
 import { sameHexInfantryModifiers } from '../infantry/ranged';
 import {
@@ -228,6 +229,7 @@ function collectHeatAndTargetDefenseModifiers({
   attacker,
   target,
   range,
+  rangeBracket,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
   modifiers.push(
@@ -263,6 +265,15 @@ function collectHeatAndTargetDefenseModifiers({
       description: 'Battle Armor is harder for non-infantry attackers to hit',
     });
   }
+
+  appendModifier(
+    modifiers,
+    calculateStealthArmorModifier(
+      target.stealthArmorActive,
+      rangeBracket,
+      infantryKind(attacker) === 'platoon',
+    ),
+  );
 
   const coverDefense = resolveTargetCoverDefenseModifiers({
     rules,

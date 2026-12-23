@@ -34,7 +34,6 @@ import {
   MEGAMEK_MULTI_TRAC_SOURCE_REFS,
   MEGAMEK_PROTOTYPE_CRITICAL_SOURCE_REFS,
   MEGAMEK_WEAK_LEGS_SOURCE_REFS,
-  MEKSTATION_DEFENSIVE_QUIRK_TO_HIT_DEVIATION_SOURCE_REFS,
   MEGAMEK_SANDBLASTER_SOURCE_REFS,
   MEGAMEK_SENSOR_GHOSTS_TO_HIT_SOURCE_REFS,
   MEGAMEK_SHAKY_STICK_SOURCE_REFS,
@@ -104,12 +103,11 @@ export const PILOT_MODIFIER_RESOLVER_RANGED_PHYSICAL_SUPPORT = {
   ),
   'legacy-defensive-quirk-to-hit-application': outOfScope(
     'legacy-defensive-quirk-to-hit-application',
-    'calculateAttackerQuirkModifiers calls calculateDistractingModifier and calculateLowProfileModifier, and runAttackPhase/declareAttack hydrate target unitQuirks into that local target to-hit helper/deviation path; Low Profile glancing-blow damage handling is tracked by featureSupport.mechQuirks.low_profile instead of this resolver row',
-    'No source-backed producer/resolver maps Distracting or Low Profile to target to-hit in the source snapshot; the local target to-hit helper is deviation-only, while source-backed Low Profile is represented as glancing-blow damage, critical-hit-table, and cluster-table handling rather than a to-hit modifier',
+    'Distracting and Low Profile give no target to-hit modifier in either battle path; Low Profile glancing-blow handling is tracked by featureSupport.mechQuirks.low_profile instead of this resolver row',
+    'No source-backed producer/resolver maps Distracting or Low Profile to target to-hit; source-backed Low Profile is represented as glancing-blow damage, critical-hit-table, and cluster-table handling rather than a to-hit modifier',
     [
       ...MEGAMEK_DISTRACTING_QUIRK_SOURCE_REFS,
       ...MEGAMEK_LOW_PROFILE_GLANCING_SOURCE_REFS,
-      ...MEKSTATION_DEFENSIVE_QUIRK_TO_HIT_DEVIATION_SOURCE_REFS,
     ],
   ),
   'legacy-pain-resistance-to-hit-application': integrated(

@@ -5,9 +5,7 @@ import {
   UNIT_QUIRK_IDS,
   WEAPON_QUIRK_IDS,
   calculateTargetingQuirkModifier,
-  calculateDistractingModifier,
   hasLowProfile,
-  calculateLowProfileModifier,
   calculatePilotingQuirkPSRModifier,
   getBattleFistPunchToHitModifier,
   hasNoArms,
@@ -159,30 +157,6 @@ describe('calculateToHit integration with quirks', () => {
       range: 3,
       expectedFinalToHit: 4,
     },
-    {
-      id: UNIT_QUIRK_IDS.DISTRACTING,
-      modifierName: 'Distracting',
-      attacker: baseAttacker,
-      target: {
-        ...baseTarget,
-        unitQuirks: [UNIT_QUIRK_IDS.DISTRACTING],
-      },
-      rangeBracket: RangeBracket.Short,
-      range: 3,
-      expectedFinalToHit: 5,
-    },
-    {
-      id: UNIT_QUIRK_IDS.LOW_PROFILE,
-      modifierName: 'Low Profile',
-      attacker: baseAttacker,
-      target: {
-        ...baseTarget,
-        unitQuirks: [UNIT_QUIRK_IDS.LOW_PROFILE],
-      },
-      rangeBracket: RangeBracket.Short,
-      range: 3,
-      expectedFinalToHit: 5,
-    },
   ];
 
   it.each(integratedToHitQuirkCases)(
@@ -227,24 +201,22 @@ describe('calculateToHit integration with quirks', () => {
     expect(withQuirk.finalToHit).toBe(without.finalToHit - 1);
   });
 
-  it('Distracting target increases to-hit', () => {
-    const target: ITargetState = {
-      ...baseTarget,
-      unitQuirks: [UNIT_QUIRK_IDS.DISTRACTING],
-    };
-    const withQuirk = calculateToHit(
-      baseAttacker,
-      target,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit + 1);
+  // Atlas AS7-D is Distracting. MegaMek 48fcb2f64 reads that quirk nowhere and
+  // Low Profile only for glancing blows (WeaponHandler.java:2445).
+  it.each([
+    [UNIT_QUIRK_IDS.DISTRACTING, false],
+    [UNIT_QUIRK_IDS.LOW_PROFILE, false],
+    [UNIT_QUIRK_IDS.LOW_PROFILE, true],
+  ])('target quirk %s keeps the to-hit number (cover %s)', (quirk, cover) => {
+    const target: ITargetState = { ...baseTarget, partialCover: cover };
+    const toHit = (unitQuirks?: readonly string[]) =>
+      calculateToHit(
+        baseAttacker,
+        unitQuirks ? { ...target, unitQuirks } : target,
+        RangeBracket.Short,
+        3,
+      );
+    expect(toHit([quirk])).toEqual(toHit());
   });
 
   it('Sensor Ghosts increases own to-hit', () => {
@@ -265,51 +237,6 @@ describe('calculateToHit integration with quirks', () => {
       3,
     );
     expect(withQuirk.finalToHit).toBe(without.finalToHit + 1);
-  });
-
-  it('Low Profile provides partial cover when target has no cover', () => {
-    const target: ITargetState = {
-      ...baseTarget,
-      unitQuirks: [UNIT_QUIRK_IDS.LOW_PROFILE],
-    };
-    const withQuirk = calculateToHit(
-      baseAttacker,
-      target,
-      RangeBracket.Short,
-      3,
-    );
-    const without = calculateToHit(
-      baseAttacker,
-      baseTarget,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withQuirk.finalToHit).toBe(without.finalToHit + 1);
-  });
-
-  it('Low Profile does not stack with existing partial cover', () => {
-    const targetWithCover: ITargetState = {
-      ...baseTarget,
-      partialCover: true,
-      unitQuirks: [UNIT_QUIRK_IDS.LOW_PROFILE],
-    };
-    const targetCoverOnly: ITargetState = {
-      ...baseTarget,
-      partialCover: true,
-    };
-    const withBoth = calculateToHit(
-      baseAttacker,
-      targetWithCover,
-      RangeBracket.Short,
-      3,
-    );
-    const coverOnly = calculateToHit(
-      baseAttacker,
-      targetCoverOnly,
-      RangeBracket.Short,
-      3,
-    );
-    expect(withBoth.finalToHit).toBe(coverOnly.finalToHit);
   });
 });
 

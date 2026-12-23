@@ -81,11 +81,7 @@ function applyWeakLegsChecks(
 function applyTargetPhysicalDamage(
   options: PhysicalAttackResolutionOptions,
 ): IGameState {
-  if (
-    !options.result.hit ||
-    options.result.targetDamage <= 0 ||
-    !options.result.hitLocation
-  ) {
+  if (!options.result.hit || options.result.targetDamage <= 0) {
     return options.state;
   }
   const targetClusters =

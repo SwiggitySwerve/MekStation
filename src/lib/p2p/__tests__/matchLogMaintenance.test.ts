@@ -1,4 +1,4 @@
-import type { IPurgeOldMatchesResult } from '../matchLogStorage';
+import type { IPurgeOldMatchesResult } from '@/lib/p2p/matchLogStorage';
 
 import { installMatchLogMaintenance } from '../matchLogMaintenance';
 

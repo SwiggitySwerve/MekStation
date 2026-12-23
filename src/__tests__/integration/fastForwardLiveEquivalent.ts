@@ -54,6 +54,7 @@ import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort'
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { GameEngine } from '@/engine/GameEngine';
 import { readOrdinaryCampaignRules } from '@/lib/campaign/authority/ordinaryCampaignRules';
+import { withCampaignConditions } from '@/lib/campaign/battle/battleCondition';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
@@ -287,7 +288,11 @@ export async function fightBridgedScenarioLiveEquivalent(
   const session = engine.runToCompletion(
     prepared.playerAdapted,
     prepared.opponentAdapted,
-    prepared.gameUnits,
+    withCampaignConditions(
+      prepared,
+      campaign.unitCombatStates,
+      useCampaignRosterStore.getState().pilots,
+    ),
     linkage,
   );
 

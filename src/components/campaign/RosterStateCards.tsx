@@ -146,7 +146,7 @@ const EMPTY_DAMAGE_BAR: IDamageBarData = {
  * rather than inventing one. A max-state with no positive points is
  * "unknown", not "0% damaged", so it returns `null`.
  */
-function computeDamagePercent(
+export function computeDamagePercent(
   combatState: IUnitCombatState,
   maxState: IUnitMaxState,
 ): number | null {

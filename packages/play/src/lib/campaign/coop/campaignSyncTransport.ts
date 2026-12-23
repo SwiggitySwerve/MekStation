@@ -7,6 +7,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import {
   isCampaignWireEvent,
@@ -28,7 +29,7 @@ import {
 } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
-import { readCoopCampaignToken } from './coopCampaignAuthTokenStore';
+import { markCoopSessionEnded } from './coopSessionEnded';
 
 export type CampaignSyncFrameHandler = (message: IServerMessage) => void;
 
@@ -483,6 +484,12 @@ export function connectCampaignSyncTransport(
         confirmations.forEach((handler) => handler(message));
       }
       return;
+    }
+    if (
+      (message.kind === 'Error' || message.kind === 'Close') &&
+      message.code === 'CAMPAIGN_SESSION_ENDED'
+    ) {
+      markCoopSessionEnded(options.matchId);
     }
     const offered =
       (message.kind === 'CampaignSnapshot' ||

@@ -17,15 +17,15 @@ import {
   type IReplayStreamEnvelope,
 } from '@/lib/p2p/gameSessionEnvelope';
 import {
+  matchLogStorage,
+  persistMatchEvent,
+  type MatchLogStorage,
+} from '@/lib/p2p/matchLogStorage';
+import {
   type IGameEvent,
   type IGameIntent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  matchLogStorage,
-  persistMatchEvent,
-  type MatchLogStorage,
-} from './matchLogStorage';
 import { getLocalPeerId, getYArray } from './SyncProvider';
 
 export {

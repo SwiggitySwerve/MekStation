@@ -10,6 +10,21 @@ invalid-roll zero, while gameplay keeps its ceiling fallback and integer-roll
 clamping. Each refactor precedes numerical corrections and has separate
 unchanged-output evidence.
 
+## What kind of weapon a mount is
+
+`../weaponTypeText.ts` owns that question for every caller here and in the
+battle rules: it reads the weapon's catalog name. The mount id starts with the
+unit's id, and variants are named after weapons, so the id of a Medium Laser on
+a Hunter (LRM10) also says `lrm10`. The id counts only for a mount without a
+name.
+
+## Machine gun arrays
+
+`../machineGunArrays.ts` links an array to its guns, which fire only through it
+while it works. The array's name ends in the number of guns that fire,
+`Machine Gun Array (3)`; `clusterRackSize`, `roundsPerShot` and the previews
+read that number. The hits all strike one location (MGAWeaponHandler.java).
+
 ## Native integer racks
 
 Reference: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,

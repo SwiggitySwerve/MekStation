@@ -1,29 +1,20 @@
-import type { StoreApi } from 'zustand';
-
 import { renderHook, act } from '@testing-library/react';
+import { create } from 'zustand';
 
 import type { CampaignSaveState } from '@/stores/campaign/campaignSaveState';
 
+import {
+  campaignSaveSource,
+  registerCampaignSaveSource,
+} from '@/stores/campaign/campaignSaveSource';
 import { logger } from '@/utils/logger';
 
 import { useServiceWorker } from '../useServiceWorker';
 
-jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
-  const { create } = jest.requireActual<typeof import('zustand')>('zustand');
-  return {
-    useCampaignPersistenceStore: create<{
-      dirty: boolean;
-      saveState: CampaignSaveState;
-    }>(() => ({ dirty: false, saveState: 'saved' })),
-  };
-});
-
-const { useCampaignPersistenceStore } = jest.requireMock<{
-  useCampaignPersistenceStore: StoreApi<{
-    dirty: boolean;
-    saveState: CampaignSaveState;
-  }>;
-}>('@/stores/campaign/useCampaignPersistenceStore');
+const useCampaignPersistenceStore = create<{
+  dirty: boolean;
+  saveState: CampaignSaveState;
+}>(() => ({ dirty: false, saveState: 'saved' }));
 
 function workerDouble(overrides: Partial<ServiceWorker> = {}): ServiceWorker {
   return {
@@ -71,7 +62,23 @@ async function mountServiceWorker(reloadPage?: () => void) {
   return hook;
 }
 
+// Runs first: the campaign store below stays registered once it is.
+it('reloads for an update when no page has loaded the campaign store', async () => {
+  expect(campaignSaveSource()).toBeNull();
+  mockNavigator.serviceWorker.controller = workerDouble();
+  const reloadPage = jest.fn();
+  await mountServiceWorker(reloadPage);
+  const [, onControllerChange] =
+    mockNavigator.serviceWorker.addEventListener.mock.calls.find(
+      ([type]) => type === 'controllerchange',
+    ) ?? [];
+  act(() => onControllerChange());
+  expect(reloadPage).toHaveBeenCalledTimes(1);
+});
+
 describe('useServiceWorker', () => {
+  beforeAll(() => registerCampaignSaveSource(useCampaignPersistenceStore));
+
   beforeEach(() => {
     jest.clearAllMocks();
     // Reset controller

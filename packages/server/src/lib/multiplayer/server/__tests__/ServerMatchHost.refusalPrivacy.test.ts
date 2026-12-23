@@ -58,7 +58,7 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
 jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   const actual = jest.requireActual<
     typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
-  >('../ServerMatchHostEngineDispatch');
+  >('@/lib/multiplayer/server/ServerMatchHostEngineDispatch');
   return { ...actual, dispatchToEngine: jest.fn(actual.dispatchToEngine) };
 });
 jest.mock(
@@ -66,7 +66,7 @@ jest.mock(
   () => {
     const actual = jest.requireActual<
       typeof import('@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate')
-    >('../authorization/HumanActionAuthorizationGate');
+    >('@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate');
     return {
       ...actual,
       authorizeHumanAction: jest.fn(actual.authorizeHumanAction),
@@ -619,7 +619,8 @@ describe('hosted refusal privacy with two players and a spectator', () => {
       .mockImplementation(
         jest.requireActual<
           typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
-        >('../ServerMatchHostEngineDispatch').dispatchToEngine,
+        >('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
+          .dispatchToEngine,
       );
     jest
       .mocked(decisions.decideCommandBatch)
@@ -633,7 +634,8 @@ describe('hosted refusal privacy with two players and a spectator', () => {
       .mockImplementation(
         jest.requireActual<
           typeof import('@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate')
-        >('../authorization/HumanActionAuthorizationGate').authorizeHumanAction,
+        >('@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate')
+          .authorizeHumanAction,
       );
 
     f = await fixture();

@@ -11,10 +11,13 @@ import {
   resolveRegistryId,
 } from '../equipmentBVCatalogData';
 import {
+  getAmmunitionCatalogCache,
+  getCatalogCache,
   loadCatalogForEquipmentId,
   loadEquipmentCatalog,
   isAmmunitionEquipmentId,
   loadNameMappings,
+  memoizeEquipmentLookup,
   getOrBuildLowerMappings,
 } from './catalogLoader';
 import {
@@ -214,10 +217,38 @@ export function getNativeWeightLookupToken(equipmentId: string): string {
     : equipmentId;
 }
 
+const normalizers = [getCatalogCache, getAmmunitionCatalogCache].map(
+  (currentCatalog) => ({
+    currentCatalog,
+    withRegistry: memoizeEquipmentLookup((id) =>
+      computeEquipmentId(id, currentCatalog()!, true),
+    ),
+    withoutRegistry: memoizeEquipmentLookup((id) =>
+      computeEquipmentId(id, currentCatalog()!, false),
+    ),
+  }),
+);
+
 export function normalizeEquipmentId(
   equipmentId: string,
   catalog: EquipmentCatalogLookup = loadCatalogForEquipmentId(equipmentId),
   includeRegistry = true,
+): string {
+  // Only the two current shared catalogs report their changes. Any other
+  // catalog a caller passes is read afresh.
+  const shared = normalizers.find(
+    (entry) => entry.currentCatalog() === catalog,
+  );
+  if (!shared) return computeEquipmentId(equipmentId, catalog, includeRegistry);
+  return includeRegistry
+    ? shared.withRegistry(equipmentId)
+    : shared.withoutRegistry(equipmentId);
+}
+
+function computeEquipmentId(
+  equipmentId: string,
+  catalog: EquipmentCatalogLookup,
+  includeRegistry: boolean,
 ): string {
   const fullCatalog = catalog;
   catalog = getLegacyCatalog(fullCatalog);

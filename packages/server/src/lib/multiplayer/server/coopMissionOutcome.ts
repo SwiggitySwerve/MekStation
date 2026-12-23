@@ -1,0 +1,34 @@
+/** What a finished co-op mission left, for the campaign that launched it. */
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
+import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+
+import {
+  hasCommittedGameEnded,
+  readEffectiveCommittedEvents,
+} from './matchCompletion';
+
+/**
+ * The outcome of a co-op mission, derived from its committed events alone, so
+ * asking again gives the same answer. Undefined for any other match, and for
+ * a mission that is unfinished or was closed without an ending.
+ */
+export async function readCoopMissionOutcome(
+  store: IMatchStore,
+  meta: IMatchMeta,
+): Promise<ICombatOutcome | undefined> {
+  if (!meta.coopMission || meta.status !== 'completed') return undefined;
+  const events = await readEffectiveCommittedEvents(store, meta.matchId);
+  if (!events || !hasCommittedGameEnded(events)) return undefined;
+  const session = hydrateGameSessionFromEvents(meta.matchId, [...events]);
+  return deriveCombatOutcome(session, {
+    contractId: meta.config.contractId ?? undefined,
+    scenarioId: meta.config.scenarioId ?? undefined,
+    capturedAt: events[events.length - 1].timestamp,
+  });
+}

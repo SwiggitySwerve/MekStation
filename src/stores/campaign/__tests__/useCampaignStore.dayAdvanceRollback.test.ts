@@ -994,11 +994,13 @@ interface IControlledHost {
 
 function controlledHost(server: IFakeServer): IControlledHost {
   const handlers = new Set<(message: unknown) => void>();
-  const sent: { campaignId: string }[] = [];
+  const sent: { campaignId: string; intentId: string }[] = [];
   return {
     commit: () => {
       const ts = new Date().toISOString();
       const record = server.record as SerializedCampaign;
+      // The real host moves the clock, records the day as owed, and
+      // acknowledges the intent once the commit is out.
       server.record = {
         ...record,
         version: record.version + 1,
@@ -1007,6 +1009,7 @@ function controlledHost(server: IFakeServer): IControlledHost {
           currentDate: new Date(
             Date.parse(record.body.currentDate) + DAY_MS,
           ).toISOString(),
+          owedDayWork: [record.body.currentDate],
         },
       };
       const message = {
@@ -1023,7 +1026,15 @@ function controlledHost(server: IFakeServer): IControlledHost {
           payload: { newDay: 1 },
         },
       };
-      [...handlers].forEach((handler) => handler(message));
+      const ack = {
+        kind: 'IntentAck',
+        matchId: MATCH_ID,
+        ts,
+        intentId: sent[sent.length - 1].intentId,
+      };
+      [message, ack].forEach((frame) =>
+        [...handlers].forEach((handler) => handler(frame)),
+      );
     },
     transport: {
       matchId: MATCH_ID,
@@ -1033,7 +1044,9 @@ function controlledHost(server: IFakeServer): IControlledHost {
       sendDecision: jest.fn(),
       sendParticipation: jest.fn(),
       sendHostIntent: (intent) => {
-        sent.push(intent as unknown as { campaignId: string });
+        sent.push(
+          intent as unknown as { campaignId: string; intentId: string },
+        );
       },
       onFrame: (handler) => {
         handlers.add(handler as (message: unknown) => void);
@@ -1065,6 +1078,7 @@ describe('K13 rollback through the co-op host path', () => {
     const report = await pending;
 
     expect(report).toBeNull();
+    expect(toastMessages().join('\n')).toMatch(/host has advanced the day/i);
     // The record the host committed has xp 0; that is the day's starting roster.
     expect(currentPilot().xp).toBe(0);
     expect(currentPilot().campaignMissions).toBe(0);

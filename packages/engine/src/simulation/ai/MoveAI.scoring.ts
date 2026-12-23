@@ -5,6 +5,7 @@ import type {
 } from '@/types/gameplay';
 
 import { FiringArc, MovementType } from '@/types/gameplay';
+import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
@@ -25,12 +26,14 @@ import type { IAIUnitState, IMove } from './types';
 
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
+import { weaponCanCoverArc } from './AttackAIWeaponSelection';
 
 export interface IScoreMoveContext {
   readonly attacker: IAIUnitState;
   readonly allUnits: readonly IAIUnitState[];
   readonly grid: IHexGrid;
   readonly highestThreatTarget?: IAIUnitState;
+  readonly damageShareByArc?: Readonly<Record<FiringArc, number>>;
   readonly capability?: IMovementCapability;
   readonly tierMovement?: IAITierMovementParameters;
   readonly pathByDestination?: ReadonlyMap<string, IAIPath>;
@@ -58,8 +61,67 @@ function destinationOffersCover(
   return terrainTagOffersCover(hex.terrain);
 }
 
+/** With no enemy in sight the unit heads for the middle of the map to look. */
+const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
+
+/**
+ * For each arc around the unit, the share of its weapon damage that can fire
+ * into it without twisting the torso: the computer player never twists. A unit
+ * with no working weapon counts as armed to the front.
+ */
+export function damageShareByArc(
+  unit: IAIUnitState,
+): Readonly<Record<FiringArc, number>> {
+  const armed = unit.weapons.filter(
+    (weapon) =>
+      !weapon.destroyed &&
+      weapon.damage > 0 &&
+      hasAmmoForAI(weapon, unit.ammo[weapon.id]),
+  );
+  const total = armed.reduce((sum, weapon) => sum + weapon.damage, 0);
+  const share = (arc: FiringArc): number =>
+    total === 0
+      ? Number(arc === FiringArc.Front)
+      : armed
+          .filter((weapon) => weaponCanCoverArc(weapon, arc))
+          .reduce((sum, weapon) => sum + weapon.damage, 0) / total;
+  return {
+    [FiringArc.Front]: share(FiringArc.Front),
+    [FiringArc.Left]: share(FiringArc.Left),
+    [FiringArc.Right]: share(FiringArc.Right),
+    [FiringArc.Rear]: share(FiringArc.Rear),
+  };
+}
+
 export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
-  const { attacker, allUnits, grid, highestThreatTarget } = ctx;
+  return scoreDestination(move, ctx) + scoreFacing(move, ctx);
+}
+
+/** Up to 500 for bringing the unit's weapons to bear on the biggest threat. */
+export function scoreFacing(move: IMove, ctx: IScoreMoveContext): number {
+  const { attacker, allUnits, highestThreatTarget } = ctx;
+  const aim =
+    highestThreatTarget && !highestThreatTarget.destroyed
+      ? highestThreatTarget.position
+      : allUnits.length === 0
+        ? MAP_CENTER
+        : undefined;
+  if (!aim) return 0;
+  const { arc } = determineArc(
+    {
+      unitId: attacker.unitId,
+      coord: move.destination,
+      facing: move.facing,
+      prone: false,
+    },
+    aim,
+  );
+  return 500 * (ctx.damageShareByArc ?? damageShareByArc(attacker))[arc];
+}
+
+/** The part of a move's score that is the same for every facing. */
+export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
+  const { attacker, allUnits, grid } = ctx;
   let score = 0;
 
   const livingEnemies = allUnits.filter(
@@ -70,19 +132,6 @@ export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
   );
   if (anyEnemyHasLOS) score += 1000;
 
-  if (highestThreatTarget && !highestThreatTarget.destroyed) {
-    const arcResult = determineArc(
-      {
-        unitId: attacker.unitId,
-        coord: move.destination,
-        facing: move.facing,
-        prone: false,
-      },
-      highestThreatTarget.position,
-    );
-    if (arcResult.arc === FiringArc.Front) score += 500;
-  }
-
   if (livingEnemies.length > 0) {
     let nearestDistance = Infinity;
     for (const enemy of livingEnemies) {
@@ -90,6 +139,8 @@ export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
       if (d < nearestDistance) nearestDistance = d;
     }
     score -= 100 * nearestDistance;
+  } else {
+    score -= 100 * hexDistance(move.destination, MAP_CENTER);
   }
 
   score -= move.heatGenerated;

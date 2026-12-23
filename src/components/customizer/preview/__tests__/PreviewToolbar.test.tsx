@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { usePageMenuCommands } from '@/components/desktop/pageMenuCommands';
 import { ServiceError } from '@/services/common/errors';
 import { RecordSheetArmorValueError } from '@/services/printing/recordsheet/armorValueGuard';
 import { PaperSize } from '@/types/printing';
@@ -43,6 +44,12 @@ describe('PreviewToolbar', () => {
 
   afterEach(() => {
     alertSpy.mockRestore();
+  });
+
+  it('prints from the desktop menu while it is on screen', async () => {
+    const { onPrint } = renderToolbar();
+    await act(async () => usePageMenuCommands.getState()['file:print']?.());
+    expect(onPrint).toHaveBeenCalledTimes(1);
   });
 
   it('surfaces an async print error inline with retry and no alert', async () => {

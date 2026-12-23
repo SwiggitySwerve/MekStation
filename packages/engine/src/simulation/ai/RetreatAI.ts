@@ -107,7 +107,8 @@ export function scoreRetreatMove(opts: {
 
 /**
  * Per task 6.1: when retreating, reduce the effective heat threshold
- * so the bot stops less often to fire. Floors at 0.
+ * so the bot stops less often to fire. Standing heat the sinks cannot carry
+ * (engine damage, stealth armor) lowers it too. Floors at 0.
  */
 export function effectiveSafeHeatThreshold(
   unit: IAIUnitState,
@@ -116,8 +117,11 @@ export function effectiveSafeHeatThreshold(
   // safeHeatThreshold was added in #315 (improve-bot-basic-combat-competence).
   // Optional read keeps this PR independent of the merge order — defaults
   // to 13 (the canonical +1 to-hit threshold) when missing.
-  const baseline =
-    (behavior as { safeHeatThreshold?: number }).safeHeatThreshold ?? 13;
+  const baseline = Math.max(
+    0,
+    ((behavior as { safeHeatThreshold?: number }).safeHeatThreshold ?? 13) +
+      Math.min(0, unit.heatDissipation ?? 0),
+  );
   if (unit.isRetreating) {
     return Math.max(0, baseline - 2);
   }

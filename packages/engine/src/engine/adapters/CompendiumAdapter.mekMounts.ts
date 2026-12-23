@@ -11,6 +11,10 @@ import {
   withArtemisGuidance,
 } from '@/simulation/runner/UnitHydrationArtemis';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
+import {
+  linkMachineGunArrays,
+  type WeaponIdsBySlot,
+} from '@/utils/gameplay/machineGunArrays';
 
 /** The mounts whose slots carry the "(R)" mark, taken in slot order. */
 function rearMountedWeaponIds(
@@ -41,7 +45,8 @@ function rearMountedWeaponIds(
  * The arcs each weapon fires into: a rear mount behind, an arm in front and to
  * its own side, everything else in front. A quad has no arms (MegaMek
  * 48fcb2f64 Mek.java:2639-2668, QuadMek.java:271-298). Each missile launcher
- * also learns of the Artemis system that guides it.
+ * also learns of the Artemis system that guides it, and each machine gun array
+ * of the guns it fires.
  */
 export function mountMekWeapons(
   weapons: readonly IWeapon[],
@@ -56,11 +61,37 @@ export function mountMekWeapons(
       return withArcs(weapon, [FiringArc.Front, FiringArc.Right]);
     return withArcs(weapon, [FiringArc.Front]);
   });
-  return withArtemisGuidance(
-    mounted,
-    Object.entries(criticalSlots).flatMap(([location, slots]) =>
-      artemisLinksInSlots(slots, location, mounted),
+  return linkMachineGunArrays(
+    withArtemisGuidance(
+      mounted,
+      Object.entries(criticalSlots).flatMap(([location, slots]) =>
+        artemisLinksInSlots(slots, location, mounted),
+      ),
     ),
+    weaponIdsBySlot(mounted, criticalSlots),
+  );
+}
+
+/** The weapon in each critical slot, under the location its mounts name. */
+function weaponIdsBySlot(
+  weapons: readonly IWeapon[],
+  criticalSlots: CriticalSlotMap,
+): WeaponIdsBySlot {
+  return new Map(
+    Object.entries(criticalSlots).map(([location, slots]) => {
+      const bindings = bindCriticalSlotWeaponsForLocation(
+        slots,
+        location,
+        weapons,
+      );
+      const ids = new Map(
+        Array.from(bindings.values(), ({ slotIndex, weapon }) => [
+          slotIndex,
+          weapon?.id,
+        ]),
+      );
+      return [location, slots.map((_, index) => ids.get(index))];
+    }),
   );
 }
 

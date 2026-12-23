@@ -22,16 +22,16 @@ function sqliteReady(): boolean {
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
+import {
+  CampaignGmArbiter,
+  PRODUCTION_PROPOSAL_TIMEOUT_MS,
+} from '@/lib/multiplayer/server/CampaignGmArbiter';
+import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { participationIsFresh } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
-import {
-  CampaignGmArbiter,
-  PRODUCTION_PROPOSAL_TIMEOUT_MS,
-} from './CampaignGmArbiter';
-import { CampaignMatchHost } from './CampaignMatchHost';
 import {
   createDurableCampaignLaunchView,
   createDurableCampaignProgressionReaders,
@@ -40,6 +40,12 @@ import { selectCampaignEventStore } from './getCampaignEventStore';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 
 const MAX_RECONCILED_BATTLE_IDS = 2048;
+
+/** How long a session with nobody connected stays in memory. */
+export const IDLE_SESSION_MS = 30 * 60 * 1000;
+
+/** `battle-in-progress`: a battle launched from the session is unfinished. */
+export type EndCampaignSessionResult = 'ended' | 'battle-in-progress';
 
 export interface ICampaignHostRegistrationSnapshot {
   readonly campaignId: string;
@@ -107,6 +113,13 @@ export interface ICampaignHostRegistryEntry {
   readonly recordReconciledBattle: (matchId: string) => void;
   /** Undo a record whose reconcile then failed, so a retry is admitted. */
   readonly clearReconciledBattle: (matchId: string) => void;
+  /**
+   * Count one connection in. The returned release counts it out, once; the
+   * session is let go IDLE_SESSION_MS after the last one left.
+   */
+  readonly connect: () => () => void;
+  /** Hear that the host ended this session, before its host closes. */
+  readonly subscribeEnded: (listener: () => void) => () => void;
   readonly close: () => void;
 }
 
@@ -128,6 +141,10 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     IParticipationBucket
   >();
   private readonly reconciledBattleIds = new Set<string>();
+  private readonly endedListeners = new Set<() => void>();
+  private connections = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly onIdle: () => void;
 
   constructor(input: {
     readonly matchId: string;
@@ -140,6 +157,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     readonly eventStoreDurability: CampaignEventStoreDurability;
     readonly launch: CampaignLaunchView | null;
     readonly unregisterActiveHost: () => void;
+    readonly onIdle: () => void;
   }) {
     this.matchId = input.matchId;
     this.roomCode = input.roomCode;
@@ -151,6 +169,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.eventStoreDurability = input.eventStoreDurability;
     this.launch = input.launch;
     this.unregisterActiveHost = input.unregisterActiveHost;
+    this.onIdle = input.onIdle;
     this.campaignId = input.host.campaignId;
     this.hostPlayerId = input.host.getHostPlayerId();
   }
@@ -243,7 +262,48 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.reconciledBattleIds.delete(matchId);
   };
 
+  connect = (): (() => void) => {
+    this.connections += 1;
+    this.stopIdleTimer();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.connections -= 1;
+      this.startIdleTimer();
+    };
+  };
+
+  subscribeEnded = (listener: () => void): (() => void) => {
+    this.endedListeners.add(listener);
+    return () => {
+      this.endedListeners.delete(listener);
+    };
+  };
+
+  announceEnded = (): void => {
+    Array.from(this.endedListeners).forEach((listener) => listener());
+  };
+
+  isUnattended = (): boolean => this.connections === 0;
+
+  /** Start the idle wait over, unless somebody is connected or it closed. */
+  startIdleTimer = (): void => {
+    this.stopIdleTimer();
+    if (!this.isUnattended() || this.host.isClosed()) return;
+    this.idleTimer = setTimeout(this.onIdle, IDLE_SESSION_MS);
+    // jsdom's timers are numbers; Node's must not hold the process open.
+    if (typeof this.idleTimer === 'object') this.idleTimer.unref();
+  };
+
+  private stopIdleTimer(): void {
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+  }
+
   close = (): void => {
+    this.stopIdleTimer();
+    this.endedListeners.clear();
     this.unregisterActiveHost();
     this.arbiter.close();
     this.host.close();
@@ -385,7 +445,7 @@ export class CampaignHostRegistry {
       { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
     );
     const unregisterActiveHost = registerActiveCoopHost(host);
-    const entry = new CampaignHostRegistryEntry({
+    const entry: CampaignHostRegistryEntry = new CampaignHostRegistryEntry({
       matchId,
       roomCode,
       revision,
@@ -396,6 +456,9 @@ export class CampaignHostRegistry {
       eventStoreDurability: eventStore.durability,
       launch,
       unregisterActiveHost,
+      onIdle: () => {
+        void this.releaseIdle(entry);
+      },
     });
     // A REBUILT session starts paused: it has no GM connection, so the
     // GM is absent, so the campaign is paused until they return. This
@@ -406,6 +469,7 @@ export class CampaignHostRegistry {
       syncSession.pauseUntilGmReturns();
     }
     this.entries.set(matchId, entry);
+    entry.startIdleTimer();
     return entry;
   };
 
@@ -452,13 +516,11 @@ export class CampaignHostRegistry {
   ): Promise<ICampaignHostRegistryEntry | null> => {
     let meta;
     try {
-      meta = await (this.matchStore ?? getDefaultMatchStore()).getMatchMeta(
-        matchId,
-      );
+      meta = await this.matches().getMatchMeta(matchId);
     } catch {
       return null;
     }
-    if (!meta.coopCampaign) {
+    if (!meta.coopCampaign || meta.coopSessionEndedAt) {
       return null;
     }
 
@@ -482,6 +544,65 @@ export class CampaignHostRegistry {
       { rebuilt: true },
     );
   };
+
+  /**
+   * End a co-op campaign session for good, as its host asked. The match
+   * store is told first, so nothing rebuilds the session afterwards, then
+   * everybody connected, then the host closes. The campaign is untouched
+   * and can be hosted in a new session. Refused while a battle launched
+   * from the session is being fought: its result still has to come back.
+   */
+  endSession = async (matchId: string): Promise<EndCampaignSessionResult> => {
+    if (await this.hasActiveBattle(matchId)) return 'battle-in-progress';
+    await this.matches().updateMatchMeta(matchId, {
+      status: 'completed',
+      roomCode: null,
+      coopSessionEndedAt: new Date().toISOString(),
+    });
+    // A rebuild that read the match before the write above still registers.
+    await this.inFlight.get(matchId)?.catch(() => null);
+    this.entries.get(matchId)?.announceEnded();
+    this.dispose(matchId);
+    return 'ended';
+  };
+
+  /** Whether the host ended this session; false for a match nobody knows. */
+  hasEnded = async (matchId: string): Promise<boolean> => {
+    try {
+      const meta = await this.matches().getMatchMeta(matchId);
+      return meta.coopSessionEndedAt !== undefined;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * Let go of a session nobody has been connected to for IDLE_SESSION_MS.
+   * The next connection rebuilds it from the match store and the journal,
+   * as after a restart, so a session whose log is only in memory is kept,
+   * and so is one with a battle still being fought.
+   */
+  private releaseIdle = async (
+    entry: CampaignHostRegistryEntry,
+  ): Promise<void> => {
+    const keep =
+      entry.eventStoreDurability !== 'journal' ||
+      (await this.hasActiveBattle(entry.matchId).catch(() => true));
+    if (this.entries.get(entry.matchId) !== entry) return;
+    if (keep || !entry.isUnattended()) {
+      entry.startIdleTimer();
+      return;
+    }
+    this.dispose(entry.matchId);
+  };
+
+  private hasActiveBattle = async (sessionId: string): Promise<boolean> =>
+    (await this.matches().listMatches({ status: 'active' })).some(
+      (match) => match.coopMission?.sessionId === sessionId,
+    );
+
+  private matches = (): IMatchStore =>
+    this.matchStore ?? getDefaultMatchStore();
 
   dispose = (matchId: string): void => {
     const entry = this.entries.get(matchId);

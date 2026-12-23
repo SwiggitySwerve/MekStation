@@ -52,6 +52,7 @@ export function prepareWeaponSight(options: IWeaponSightInput): {
   readonly directLosOptions: ILOSCalculationOptions;
   readonly indirectForWeapon: (
     weaponId: string,
+    weaponName?: string,
   ) => IRepresentedIndirectFireEvaluation;
 } {
   const {
@@ -100,11 +101,12 @@ export function prepareWeaponSight(options: IWeaponSightInput): {
   return {
     directLosResult,
     directLosOptions,
-    indirectForWeapon: (weaponId: string): IRepresentedIndirectFireEvaluation =>
+    indirectForWeapon: (weaponId, weaponName) =>
       resolveRepresentedIndirectFire({
         attackerId: unitId,
         attackingUnitIds: attackingUnitIdsForState(currentState, events),
         weaponId,
+        weaponName,
         targetHex: targetPosition,
         gameState: currentState,
         grid: losContext.grid,

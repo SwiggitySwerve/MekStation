@@ -6,6 +6,7 @@ import type { IC3NetworkUnit, IC3NetworkState } from './types';
 import {
   resolveC3ECMDisruption,
   electronicWarfareFromUnits,
+  isStealthArmorActive,
 } from '../electronicWarfare';
 import { hasUsableC3EquipmentForRole } from './equipment';
 import {
@@ -76,11 +77,13 @@ export function hydrateC3NetworkStateFromGameState(
         position: unit?.position ?? member.position,
         // The simulation can hold a newer private manifest. Otherwise read
         // the slots folded from GameCreated and CriticalHitResolved.
-        operational: canUnitParticipateInC3(
-          unit,
-          member.role,
-          manifestsByUnit?.get(member.entityId) ?? unit?.criticalSlotManifest,
-        ),
+        // Entity.java:7970-7975: active stealth armor leaves the network.
+        operational:
+          canUnitParticipateInC3(
+            unit,
+            member.role,
+            manifestsByUnit?.get(member.entityId) ?? unit?.criticalSlotManifest,
+          ) && !isStealthArmorActive(unit),
         iNarcPods: unit?.iNarcPods,
       };
     }),

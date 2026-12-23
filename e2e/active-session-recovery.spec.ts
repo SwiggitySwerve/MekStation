@@ -6,7 +6,7 @@
  * session from the event log without falling back to demo state. The
  * seeded database is opened by the raw `indexedDB.open` transaction
  * against the `MATCH_LOG_DB_NAME`-keyed `mekstation-match-log` database
- * (schema: `src/lib/p2p/matchLogStorageSchema.ts`) — the constant itself
+ * (schema: `packages/play/src/lib/p2p/matchLogStorageSchema.ts`) — the constant itself
  * now lives in `e2e/helpers/matchLogSeeding.ts` after the 2.1 pure-move
  * extraction; restated here so the wave-4 scope-recovery QC source
  * anchor (`scripts/qc/validate-wave4-scope-recovery.mjs`'s
