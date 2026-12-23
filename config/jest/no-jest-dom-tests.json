@@ -1,8 +1,6 @@
 [
   "openspec/scripts/spec-purpose-lint.test.ts",
   "scripts/__tests__/audit-megamek-board-import.test.ts",
-  "scripts/__tests__/better-sqlite3-abi-qc.test.ts",
-  "scripts/__tests__/browser-diagnostics-direction.test.ts",
   "scripts/__tests__/browser-diagnostics-helper.test.ts",
   "scripts/__tests__/build-validation-gates.test.ts",
   "scripts/__tests__/camp01-anchor-authority.test.ts",
@@ -1854,7 +1852,6 @@
   "src/simulation/__tests__/aiFormationCohesion.test.ts",
   "src/simulation/__tests__/aiHeatPlanner.test.ts",
   "src/simulation/__tests__/aiJumpTactics.test.ts",
-  "src/simulation/__tests__/aiLayeringGuard.test.ts",
   "src/simulation/__tests__/aiObjectiveAwareness.test.ts",
   "src/simulation/__tests__/aiObjectiveAwarenessIntegration.test.ts",
   "src/simulation/__tests__/aiResourcePlanning.integration.test.ts",
