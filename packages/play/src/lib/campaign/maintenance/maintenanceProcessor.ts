@@ -7,8 +7,13 @@
  * comes out of the workshop's hours before repairs (`maintenanceHours.ts`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
+import type {
+  IMaintenanceDamage,
+  IUnitMaintenance,
+} from '@/types/campaign/quality/IUnitQuality';
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CONTRACT_TYPE_DEFINITIONS } from '@/types/campaign/contracts/contractTypes';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -23,12 +28,13 @@ import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
 import { checkMaintenance } from './maintenanceCheck';
+import { breakPart } from './maintenanceDamage';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
 
 const HOURS_PER_CHECK = 1;
 const TECHNICIAN_HOURS = 8;
-/** A regular technician; the game keeps no technician skill, as for doctors. */
-const TECHNICIAN_SKILL = 7;
+/** What the workshop needs on two dice without hired technicians. */
+const WORKSHOP_SKILL = 7;
 const QUIET_DAY = 0.25;
 
 const TECHNICIANS: readonly CampaignPersonnelRole[] = [
@@ -62,6 +68,12 @@ function maintainedUnits(campaign: ICampaign): readonly string[] {
   );
 }
 
+const maintenanceDamageText = (
+  unitId: string,
+  { kind, location, points }: IMaintenanceDamage,
+): string =>
+  `A bad maintenance check damaged ${unitId}: ${points} point${points === 1 ? '' : 's'} of ${kind} (${location.replaceAll('_', ' ')}).`;
+
 export function createMaintenanceProcessor(
   stores: Pick<ICampaignDayStores, 'roster'>,
 ): IDayProcessor {
@@ -85,16 +97,27 @@ export function createMaintenanceProcessor(
         ...campaign.unitMaintenance,
       };
       const events: IDayEvent[] = [];
-      let hiredHours =
-        TECHNICIAN_HOURS *
-        stores.roster
-          .getState()
-          .pilots.filter(
-            ({ status, primaryRole }) =>
-              status === CampaignPilotStatus.Active &&
-              primaryRole !== undefined &&
-              TECHNICIANS.includes(primaryRole),
-          ).length;
+      const breakRandom = createDailyRandom(
+        campaign,
+        date,
+        'maintenance-damage',
+      );
+      const states = { ...campaign.unitCombatStates };
+      const tickets: IRepairTicket[] = [];
+      // One entry for each hour of work, the best technician's first.
+      const hired = stores.roster
+        .getState()
+        .pilots.filter(
+          ({ status, primaryRole }) =>
+            status === CampaignPilotStatus.Active &&
+            primaryRole !== undefined &&
+            TECHNICIANS.includes(primaryRole),
+        )
+        .map(technicianTarget)
+        .sort((a, b) => a - b)
+        .flatMap((target) =>
+          Array<number>(TECHNICIAN_HOURS / HOURS_PER_CHECK).fill(target),
+        );
       let shiftHours = DEFAULT_DAILY_REPAIR_HOURS;
 
       for (const unitId of maintainedUnits(campaign)) {
@@ -106,19 +129,34 @@ export function createMaintenanceProcessor(
           continue;
         }
 
-        const hired = hiredHours >= HOURS_PER_CHECK;
-        const maintained = hired || shiftHours >= HOURS_PER_CHECK;
-        if (hired) hiredHours -= HOURS_PER_CHECK;
-        else if (maintained) shiftHours -= HOURS_PER_CHECK;
+        const hiredSkill = hired.shift();
+        const inShift =
+          hiredSkill === undefined && shiftHours >= HOURS_PER_CHECK;
+        const maintained = hiredSkill !== undefined || inShift;
+        if (inShift) shiftHours -= HOURS_PER_CHECK;
 
-        const { quality, roll, targetNumber } = checkMaintenance(
+        const {
+          quality,
+          roll,
+          targetNumber,
+          damage: points,
+        } = checkMaintenance(
           {
             quality: before.quality,
-            techSkill: maintained ? TECHNICIAN_SKILL : undefined,
+            techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
             unpaid,
           },
           random,
         );
+        const limits = campaign.unitMaxStates?.[unitId];
+        const broken =
+          points > 0 && limits
+            ? breakPart(limits, states[unitId], points, day, breakRandom)
+            : undefined;
+        if (broken) {
+          states[unitId] = broken.state;
+          tickets.push(...broken.tickets);
+        }
         kept[unitId] = {
           quality,
           cycleDays: 0,
@@ -126,13 +164,14 @@ export function createMaintenanceProcessor(
           lastCheck: {
             date: day,
             maintained,
-            shiftHours: maintained && !hired ? HOURS_PER_CHECK : 0,
+            shiftHours: inShift ? HOURS_PER_CHECK : 0,
             roll,
             targetNumber,
             qualityBefore: before.quality,
+            ...(broken ? { damage: broken.damage } : {}),
           },
         };
-        if (quality !== before.quality || !maintained) {
+        if (quality !== before.quality || !maintained || broken) {
           const worse = quality < before.quality;
           events.push({
             type: 'maintenance',
@@ -143,15 +182,28 @@ export function createMaintenanceProcessor(
               quality === before.quality
                 ? undefined
                 : `Maintenance ${worse ? 'lowered' : 'raised'} the quality of ${unitId} from ${before.quality} to ${quality}.`,
+              broken && maintenanceDamageText(unitId, broken.damage),
             ]
               .filter(Boolean)
               .join(' '),
-            severity: worse || !maintained ? 'warning' : 'info',
+            severity: worse || !maintained || broken ? 'warning' : 'info',
             data: { unitId, quality, roll, targetNumber },
           });
         }
       }
-      return { events, campaign: { ...campaign, unitMaintenance: kept } };
+      return {
+        events,
+        campaign: {
+          ...campaign,
+          unitMaintenance: kept,
+          ...(tickets.length
+            ? {
+                unitCombatStates: states,
+                repairQueue: [...(campaign.repairQueue ?? []), ...tickets],
+              }
+            : {}),
+        },
+      };
     },
   };
 }

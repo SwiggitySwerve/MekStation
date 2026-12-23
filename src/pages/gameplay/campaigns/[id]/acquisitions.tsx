@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
+import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
 import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
@@ -9,6 +10,11 @@ import {
   repairSupportShare,
 } from '@/lib/campaign/contracts/employerSupport';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import {
+  partSalePrice,
+  partSaleRefusal,
+  storedParts,
+} from '@/lib/campaign/markets/partSale';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import {
   CampaignPageFrameFromShell,
@@ -23,6 +29,7 @@ import {
   removeAcquisitionRequest,
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
+import { sellParts } from '@/stores/campaign/partSaleActions';
 
 const ACQUISITIONS_LOADING = {
   title: 'Acquisitions',
@@ -68,6 +75,14 @@ export default function AcquisitionsPage(): React.ReactElement {
       );
       return;
     }
+    setActionTick((tick) => tick + 1);
+  };
+
+  const handleSell = (partId: string, quantity: number): void => {
+    const result = sellParts(partId, quantity);
+    setActionError(
+      result.applied ? null : (result.reason ?? 'The parts were not sold.'),
+    );
     setActionTick((tick) => tick + 1);
   };
 
@@ -124,6 +139,18 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           isAdvancing={isAdvancing}
           actionError={actionError}
+        />
+      )}
+      {!feedback && (
+        <PartsStoresPanel
+          parts={storedParts(campaign)}
+          priceOf={(partId, quantity) =>
+            partSalePrice(campaign, partId, quantity)
+          }
+          refusalFor={(partId, quantity) =>
+            partSaleRefusal(campaign, partId, quantity, isAdvancing)
+          }
+          onSell={handleSell}
         />
       )}
       {dayWarnings.dialog}
