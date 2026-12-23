@@ -14,7 +14,7 @@ import type {
   IEventHistoryBranch,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { ICampaignProgressionReaders } from '@/lib/multiplayer/server/CampaignProgressionGate';
-import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionSaga';
+import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';

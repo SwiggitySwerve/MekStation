@@ -6,6 +6,7 @@
  */
 import type Database from 'better-sqlite3';
 
+import type { ICampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type {
@@ -43,7 +44,6 @@ import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import {
   campaignLaunchHeadPorts,
-  type ICampaignLaunchHead,
   campaignStreamRef,
   resolveCampaignLaunchHead,
 } from './campaignLaunchHead';

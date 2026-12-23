@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
@@ -12,7 +13,6 @@ import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranch
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 import type { EventHistoryArtifactManifestErrorCode } from '../EventHistoryArtifactManifest';
-import type { IAffectedArtifact } from '../EventHistoryArtifactManifest';
 import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrectionLeaseContract';
 import type { IHeldCorrectionLease } from '../EventHistoryCorrectionLeaseContract';
 

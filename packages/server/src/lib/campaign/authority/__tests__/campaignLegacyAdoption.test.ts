@@ -12,11 +12,11 @@
  * is inert while journal authority is off.
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
-
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 
 import {
   computeCampaignStateDigest,

@@ -23,7 +23,7 @@ import type {
   CoordinatedCorrectionSagaState,
   ICoordinatedCorrectionSaga,
   ICoordinatedCorrectionSagaKey,
-} from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionSaga';
+} from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 
 /** Convergence: a retained participant has not applied the live head. */
 export const PROGRESSION_BLOCKED_BEHIND = 'participants-behind' as const;

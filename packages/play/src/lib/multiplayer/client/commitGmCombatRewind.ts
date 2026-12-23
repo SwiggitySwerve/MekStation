@@ -8,7 +8,7 @@
  * verbatim — it does not read the mirror or invent expectedRevision.
  */
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 import type { IPreviewGmCombatRewindInput } from './previewGmCombatRewind';
 

@@ -34,6 +34,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
@@ -56,7 +58,6 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import type { IMatchCommandBatch } from '../matchCommandBatch';
 import type { MatchCommitExpectedRevision } from '../matchCommitJournalHead';
 
 import { DurableMatchStore } from '../DurableMatchStore';

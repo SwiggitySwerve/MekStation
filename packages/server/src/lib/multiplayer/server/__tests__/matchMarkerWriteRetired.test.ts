@@ -32,6 +32,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   _resetProcessShadowStatsForTests,
@@ -45,8 +47,6 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
-
-import type { IMatchCommandBatch } from '../matchCommandBatch';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';

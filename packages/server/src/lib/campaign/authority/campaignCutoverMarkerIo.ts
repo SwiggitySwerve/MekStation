@@ -26,13 +26,14 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+
 import {
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,
 } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-import type { ICampaignCutoverMarker } from './campaignAuthorityMigration';
 import type { ICampaignMarkerIo } from './campaignLegacyAdoption';
 
 /** The process database's cutover marker for one campaign, or null. */

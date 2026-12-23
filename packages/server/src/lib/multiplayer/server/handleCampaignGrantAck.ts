@@ -21,12 +21,10 @@
 import type { Database } from 'better-sqlite3';
 
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
+import type { ParticipantAckResult } from '@/lib/events/storeCapabilityPorts';
 import type { ICampaignClientMessage } from '@/types/multiplayer/Protocol';
 
-import {
-  recordParticipantAcknowledgement,
-  type ParticipantAckResult,
-} from '@/lib/campaign/delivery/participantDeliveryCursor';
+import { recordParticipantAcknowledgement } from '@/lib/campaign/delivery/participantDeliveryCursor';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 /** What a socket proved at join time about one grant. */

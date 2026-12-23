@@ -9,7 +9,7 @@
  * other.
  */
 
-import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 
 import {
   createJournalNativeMarker,

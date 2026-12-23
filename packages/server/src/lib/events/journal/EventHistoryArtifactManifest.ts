@@ -36,22 +36,12 @@
 
 import type Database from 'better-sqlite3';
 
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { EVENT_HISTORY_ARTIFACT_KINDS } from '@/services/persistence/SQLiteService.artifactManifestKinds.migration';
 import { sha256Sync } from '@/utils/events/hashUtils';
-
-export type EventHistoryArtifactKind =
-  (typeof EVENT_HISTORY_ARTIFACT_KINDS)[number];
-
-/** One artifact an activation would invalidate. */
-export interface IAffectedArtifact {
-  readonly artifactKind: EventHistoryArtifactKind;
-  readonly artifactId: string;
-  /** The revision whose replacement makes this artifact stale. */
-  readonly sourceRevision: number;
-}
 
 /** The sealed header covering one candidate's entries. */
 export interface IArtifactManifestHeader {

@@ -1,5 +1,5 @@
 /** @spec openspec/specs/encounter-system/spec.md */
-import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 
 import {
   hostedEncounterLinkPath,

@@ -26,10 +26,9 @@
  * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-
-import type { ICampaignCutoverMarker } from './campaignAuthorityMigration';
 
 import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import { appendCampaignGenesis } from './campaignSourceGenesis';

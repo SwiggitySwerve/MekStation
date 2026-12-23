@@ -18,7 +18,6 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
-import type { ICampaignLaunchHead } from '@/lib/campaign/authority/campaignLaunchHead';
 import type { ICampaignRosterUnit } from '@/types/campaign/CampaignSync';
 
 import {
@@ -29,6 +28,21 @@ import { rosterUnitSchema } from '@/types/campaign/campaignSyncSchemas';
 
 /** Injected in tests; the browser passes nothing and gets `fetch`. */
 export type LaunchHeadFetch = typeof fetch;
+
+/**
+ * What a launch may name as its expected head.
+ *
+ * `revision` is the journal `streamRevision`, never a campaign event
+ * sequence and never `SerializedCampaign.version`. The field is called
+ * `revision` because that is what `IExpectedBranchHead` calls it, and
+ * renaming it here would only move the confusion.
+ */
+export interface ICampaignLaunchHead {
+  readonly kind: 'head';
+  readonly branchId: string;
+  readonly revision: number;
+  readonly effectiveGeneration: number;
+}
 
 export type CampaignLaunchHeadRead = (
   | ICampaignLaunchHead
