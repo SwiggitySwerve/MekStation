@@ -5,7 +5,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'packages/engine/src/engine/adapters/CompendiumAdapter.ts#L185-L208':
     'packages/engine/src/engine/adapters/CompendiumAdapter.weapons.ts#L33-L68',
   'packages/engine/src/engine/GameEngine.phases.ts#L388-L479':
-    'packages/engine/src/engine/GameEngine.phases.ts#L204-L287',
+    'packages/engine/src/engine/GameEngine.phases.ts#L202-L273',
   'packages/engine/src/engine/InteractiveSession.actions.ts#L1-L1634':
     'packages/engine/src/engine/InteractiveSession.actions.attackProjection.ts#L33-L60',
   'packages/engine/src/engine/InteractiveSession.actions.ts#L192-L235':
