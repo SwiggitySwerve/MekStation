@@ -11,8 +11,6 @@
  * is explicit in the baseline rather than reconstructed (task 5.3);
  * unknown discriminants fail closed; and validation is pure data — the
  * pack's runtime module graph imports no catalog, clock, or RNG surface.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import * as fs from 'node:fs';
@@ -39,6 +37,7 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'runtime_movement_state_changed',
   'movement_enhancement_activated',
   'facing_changed',
+  'stealth_armor_switched',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -92,6 +91,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['unitId'],
     (p) => (p['spin'] = true),
     (p) => (p['torsoTwist'] = 'around'),
+  ],
+  stealth_armor_switched: [
+    (p) => delete p['on'],
+    (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
   ],
 };
 

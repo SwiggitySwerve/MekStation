@@ -4,8 +4,6 @@
  * Full-screen scrollable equipment list for mobile devices.
  * Features category filter tabs, separate unassigned/allocated sections,
  * and only shows removable equipment items.
- *
- * @spec c:\Users\wroll\.cursor\plans\mobile_loadout_full-screen_redesign_00a59d27.plan.md
  */
 
 import React, {

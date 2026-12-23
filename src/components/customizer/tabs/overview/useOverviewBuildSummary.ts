@@ -5,8 +5,6 @@
  * the banner stats (`useUnitEditorRoutingStats`), the component weights
  * (`useUnitCalculations`), mounted payload (`useEquipmentCalculations`) and
  * the rule results (`useUnitValidation`). It adds no rules of its own.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import { useMemo } from 'react';

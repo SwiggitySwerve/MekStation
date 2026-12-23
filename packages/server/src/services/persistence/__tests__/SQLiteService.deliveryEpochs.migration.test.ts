@@ -6,8 +6,6 @@
  * and on (epoch, identity) / (epoch, sequence) hold; mapping and epoch
  * rows are append-only; generation inserts start at 1 and bump by
  * exactly 1; writes never touch journal, audit, or private-record rows.
- *
- * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import Database from 'better-sqlite3';

@@ -3,8 +3,6 @@
  *
  * Provides derived validation state per tab and navigation helpers for
  * clicking on validation errors to navigate to the appropriate tab.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo, useCallback } from 'react';

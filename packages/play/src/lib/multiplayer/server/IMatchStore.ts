@@ -15,8 +15,6 @@
  *   - `getEvents(matchId, fromSeq?)` returns events with sequence
  *     >= fromSeq, in ascending order.
  *   - `closeMatch` is idempotent (closing twice is a no-op).
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';

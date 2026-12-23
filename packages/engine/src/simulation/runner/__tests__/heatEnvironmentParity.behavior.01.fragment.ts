@@ -7,71 +7,22 @@
  * so the validation catalog does not overstate runner parity.
  */
 
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import type { DiceRoller } from '@/utils/gameplay/diceTypes';
-
 import {
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IGameConfig,
   IGameEvent,
-  IGameSession,
-  IGameState,
-  IGameUnit,
-  IHexGrid,
   IHeatEffectAppliedPayload,
   IHeatPayload,
-  IPilotHitPayload,
   IShutdownCheckPayload,
-  IUnitGameState,
-  IWeaponAttack,
-  LockState,
-  MovementType,
-  RangeBracket,
-  WeaponCategory,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
-import {
-  advancePhase,
-  createGameSession,
-  declareAttack,
-  lockAttack,
-  resolveHeatPhase,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+import { resolveHeatPhase } from '@/utils/gameplay/gameSession';
 import { getTerrainHeatEffect } from '@/utils/gameplay/heat';
 
-import type { IWeapon } from '../../ai/types';
-
 import { SeededRandom } from '../../core/SeededRandom';
-import { PILOT_DAMAGE_COMBAT_SUPPORT } from '../CombatDamageSupport';
-import {
-  QUIRK_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { RUNNER_INTERACTIVE_PARITY_SUPPORT } from '../CombatParitySupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import {
-  HEAT_RULE_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-} from '../CombatRuleSupport';
 import { runHeatPhase } from '../phases/postCombat';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { createMinimalGrid } from '../SimulationRunnerSupport';
 import {
-  fixedD6,
   fixedRoller,
-  rollSeven,
-  createScriptedDiceRoller,
-  createConfig,
-  createGameUnit,
   createPpc,
-  createRunnerPpc,
   createInteractiveHeatSession,
   createRunnerUnit,
   createRunnerHeatState,
@@ -112,12 +63,6 @@ describe('heat environment runner/interactive parity boundaries', () => {
         .filter((event) => event.type === GameEventType.HeatGenerated)
         .map((event) => event.payload as IHeatPayload),
     ).toEqual([expect.objectContaining({ amount: 5, source: 'environment' })]);
-    expect(TERRAIN_ENVIRONMENT_COMBAT_SUPPORT['fire-heat']).toMatchObject({
-      level: 'integrated',
-    });
-    expect(HEAT_RULE_COMBAT_SUPPORT['fire-heat']).toMatchObject({
-      level: 'integrated',
-    });
   });
 
   // MegaMek 48fcb2f64, Mek.java:2408-2429. Depth one retains the standing approximation.
@@ -171,18 +116,6 @@ describe('heat environment runner/interactive parity boundaries', () => {
         breakdown: { baseDissipation: 10, waterBonus: bonus },
       });
       expect(runnerState.units['player-1'].heat).toBe(10 - bonus);
-      expect(
-        RUNNER_INTERACTIVE_PARITY_SUPPORT['heat-environment-and-water'],
-      ).toMatchObject({ level: 'integrated' });
-      expect(
-        RUNNER_INTERACTIVE_PARITY_SUPPORT['heat-dissipation-event-payload'],
-      ).toMatchObject({
-        level: 'integrated',
-        evidence: expect.stringContaining('negative HeatDissipated.amount'),
-      });
-      expect(HEAT_RULE_COMBAT_SUPPORT['water-cooling']).toMatchObject({
-        level: 'integrated',
-      });
     },
   );
 
@@ -270,9 +203,5 @@ describe('heat environment runner/interactive parity boundaries', () => {
         }),
       ]),
     );
-    expect(SPA_COMBAT_SUPPORT['hot-dog']).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('opt-in MaxTech critical-damage'),
-    });
   });
 });

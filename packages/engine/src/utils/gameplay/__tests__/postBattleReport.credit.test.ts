@@ -4,9 +4,6 @@
  * producer sets them (native family hits, DropShip cover redirection),
  * and fall back to the last `AttackResolved` attacker only when they are
  * absent (legacy logs).
- *
- * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
- * @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
  */
 
 import {

@@ -8,17 +8,13 @@
  * persists a journal-native cutover marker, BEFORE the creation is
  * acknowledged to the client. The projection is derived server-side from
  * the stored `SerializedCampaign` envelope by mirroring the co-op wire
- * builder's exact rules (`buildCampaignAuthoritativeState`, the camp-01b
- * attested surface), so the source and the wire agree on what a campaign's
+ * builder's exact rules (`buildCampaignAuthoritativeState`), so the source and the wire agree on what a campaign's
  * authoritative state is.
  *
  * `campaignSnapshotCommand` builds that snapshot for the genesis and for a
  * record checkpoint; the PUT route appends either in the same transaction
  * as the row write (`campaignRecordJournalSave`), taking the genesis on a
  * create only while `isCampaignJournalAuthorityEnabled()` is true.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

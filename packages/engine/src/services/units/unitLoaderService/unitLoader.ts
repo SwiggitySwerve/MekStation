@@ -6,8 +6,6 @@ import type { UnitState } from '@/stores/unitState';
  *
  * Core service for loading units from canonical or custom sources and
  * mapping them to UnitState format for the customizer.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { UnitFamily } from '@/types/unit/UnitIndex';

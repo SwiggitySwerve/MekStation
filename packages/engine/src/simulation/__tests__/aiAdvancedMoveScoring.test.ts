@@ -6,11 +6,6 @@
  * tasks 5.1–5.3 and the requirement scenarios "Bot avoids a hostile ECM
  * bubble", "ECM carrier is rewarded for covering the lance", and "Bot
  * repositions to scout an unspotted enemy".
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Electronic-Warfare Awareness
- *   Requirement: AI Spotting and Vision Awareness
- *   Requirement: AI Jump-Jet Tactics
  */
 
 import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';

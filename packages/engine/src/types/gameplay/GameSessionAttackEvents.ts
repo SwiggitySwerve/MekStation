@@ -502,6 +502,8 @@ export interface ICriticalHitResolvedPayload {
   readonly explosionDamage?: number;
   readonly effect: string;
   readonly destroyed: boolean;
+  /** A turret jam the crew can clear; older jams were locks. */
+  readonly clearableTurretJam?: boolean;
   readonly missing?: boolean;
   readonly breached?: boolean;
   /** Remaining Edge points after a critical-slot Edge replacement. */

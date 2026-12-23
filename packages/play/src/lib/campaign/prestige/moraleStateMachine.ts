@@ -18,7 +18,6 @@
  * design rule (Root ruling for K-M4); it is not a port of MekHQ, which has no
  * company-level morale of this kind.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/prestige/moraleStateMachine
  */
 

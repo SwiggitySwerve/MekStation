@@ -39,7 +39,6 @@ const nightlyOnly = tracked.filter(
   (file) => /^e2e\/.*\.spec\.ts$/.test(file) && !prSelectable.has(file),
 );
 
-// @spec openspec/specs/campaign-combat-loop/spec.md
 test('Solo campaign changes select the operations, custom design and recovery journeys', () => {
   const journeys = [
     'e2e/campaign-solo-operations.spec.ts',
@@ -82,7 +81,6 @@ test('Solo campaign changes select the operations, custom design and recovery jo
   assert.ok(!testOnly.specs.some((spec) => journeys.includes(spec)));
 });
 
-// @spec openspec/specs/campaign-combat-loop/spec.md
 test('solo modules moved out of the solo folders select the journey from either path, and their neighbours do not', () => {
   const spec = 'e2e/campaign-solo-operations.spec.ts';
   // Detect Changes diffs with --no-renames: an edit or deletion lists one
@@ -112,7 +110,6 @@ test('solo modules moved out of the solo folders select the journey from either 
     assert.ok(!flowSpecsForChanges(map, [file]).specs.includes(spec), file);
 });
 
-// @spec openspec/specs/campaign-combat-loop/spec.md
 test('the shared roster and attack projections select the solo and interactive journeys', () => {
   const ids = ['campaign-solo-operations', 'gm-intervention-tactical-command'];
   for (const file of [
@@ -406,8 +403,6 @@ test('record-sheet view helpers select their PR-tier sheet journeys', () => {
   assert.ok(specs.includes('e2e/customizer-sheet-accessibility.spec.ts'));
 });
 
-// @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
-// @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
 test('saved-design comparison, files, eligibility and fighter guidance select the designer journey', () => {
   const journey = 'e2e/designer-journey.spec.ts';
   const only = (file) => ({
@@ -509,7 +504,6 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
   });
 });
 
-// @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
 test('guided battle and shared layout helpers select their browser journeys', () => {
   for (const file of [
     'src/components/gameplay/battleDemo/DemoDamageTable.tsx',
@@ -530,7 +524,6 @@ test('guided battle and shared layout helpers select their browser journeys', ()
   );
 });
 
-// @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md
 test('shared mark changes exercise the editor and live battle headers', () => {
   for (const file of [
     'src/components/common/CustomizerAppMenu.tsx',
@@ -570,7 +563,7 @@ test('turn rail changes select only the turn rail regression', () => {
 test('unmapped, test-only and docs-only changes select nothing', () => {
   for (const changed of [
     ['docs/audits/README.md'],
-    ['openspec/specs/README.md', 'scripts/qc/machine-idle.mjs'],
+    ['scripts/qc/machine-idle.mjs'],
     ['src/components/customizer/__tests__/SaveUnitDialog.test.tsx'],
     ['src/utils/construction/engineCalculations.test.ts'],
     ['src/lib/multiplayer/MODE_AVAILABILITY.md'],
@@ -689,7 +682,6 @@ test('a map change to notes or owner alone re-runs nothing', () => {
   });
 });
 
-// @spec openspec/specs/campaign-persistence/spec.md
 test('the flush comparison, roster reload and reader gate select the recovery journeys and unload sweep', () => {
   for (const file of [
     'src/stores/campaign/campaignFlushedCopy.ts',

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-validation-framework/spec.md */
 import { compareRulesLevels, RulesLevel } from '@/types/enums/RulesLevel';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

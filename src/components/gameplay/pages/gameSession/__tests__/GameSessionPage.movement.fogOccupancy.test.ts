@@ -4,8 +4,6 @@
  * viewer may see (`isUnitHiddenFromViewer`, the rule behind every token's
  * `fogStatus`); a visible enemy still shapes the envelope. Authoritative
  * movement validation is untouched and keeps every occupant.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { renderHook } from '@testing-library/react';

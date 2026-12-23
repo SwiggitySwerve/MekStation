@@ -1,8 +1,5 @@
 /**
  * Follow a saved design across real pages, files and library revisions.
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';

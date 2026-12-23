@@ -110,8 +110,6 @@ function reportUnownedAppend(session: ICombatLog): void {
  * produce is reported, then refolded from its full event log. A state
  * marked as set outside the fold (markNotFolded) is refused, in every build:
  * refolding its events would silently drop whatever set it.
- * @spec openspec/specs/multiplayer-sync/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 export function appendEvent<Log extends ICombatLog>(
   session: Log,
@@ -181,7 +179,6 @@ export type TakeLocalDraws = () => Omit<ILocalRandomStamp, 'localBatchSize'>;
  * The event-log owner may annotate a local batch with draw evidence. Only
  * those fields can change. Keep phase events and the fold revision in sync
  * without handing a caller the power to stamp an arbitrary replacement log.
- * @spec openspec/specs/game-session-management/spec.md
  */
 export class LocalEventBatchLog {
   /** Each stamped event, keyed by the unstamped event it replaced. */

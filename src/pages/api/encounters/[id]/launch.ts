@@ -2,8 +2,6 @@
  * Encounters API - Launch
  *
  * POST /api/encounters/[id]/launch - Launch an encounter (start game session)
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

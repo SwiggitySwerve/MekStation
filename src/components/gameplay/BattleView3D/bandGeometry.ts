@@ -13,8 +13,6 @@
  *   just above a run strip it coincides with so it reads as a dark edging.
  *   Strip ends are mitred on the hex corner rays, so strips on neighbouring
  *   edges of one cell meet without overlapping.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';

@@ -1,8 +1,6 @@
 /**
  * Mounts the shared battle rules for a co-op session whose member token is
  * stored in this browser. Without a token there is nothing to show.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { useMemo, type ReactElement } from 'react';
 

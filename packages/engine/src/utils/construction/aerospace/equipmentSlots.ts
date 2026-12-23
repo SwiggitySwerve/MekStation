@@ -4,7 +4,6 @@
  * Arc-based slot counts for aerospace units.
  * Nose: 6, each Wing/Side: 6, Aft: 4, Fuselage: unlimited.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Equipment Mounting per Arc
  */
 

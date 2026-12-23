@@ -136,7 +136,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # windows-latest is the image CAMP-01's Windows leg runs on.
       - name: Check runner toolchain drift
         continue-on-error: true
         shell: bash

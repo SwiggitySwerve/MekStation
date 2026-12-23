@@ -3,8 +3,6 @@
  * PR 8). Pins: public identity parity, hidden-gap adjacency,
  * projection-failure fail-closed, wire-format public pin, and import
  * hygiene for projection/delivery plus wiring-only ServerMatchHost.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import * as fs from 'node:fs';

@@ -4,8 +4,6 @@
  * Registry-level mode-gating (GM commands only appear when
  * shellMode === 'gm') is covered in the registry test; this file
  * verifies the command shapes themselves.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import {
@@ -111,7 +109,6 @@ describe('gmReferralCommands', () => {
     }
   });
 
-  // @spec openspec/changes/disable-gm-non-event-corrections/specs/gm-tactical-command-surface/spec.md
   it('interim correction blocking overrides available unit context and preserves missing-unit refusals', () => {
     const wrappedCommands = buildGmReferralCommands();
     for (const id of UNIT_SCOPED_COMMAND_IDS) {

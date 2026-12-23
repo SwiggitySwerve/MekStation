@@ -2,9 +2,6 @@
  * Review of a finished solo campaign battle: outcome, per-unit results,
  * the recorded rules, a read-only replay and the one-time apply step.
  * Presentational only; the caller owns every request and the receipt.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 
@@ -14,7 +11,9 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
+import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { Button } from '@/components/ui/Button';
+import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
@@ -115,6 +114,10 @@ export function SoloBattleReview({
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
   const canApply = complete && !receipt;
   const heading = useArrivalFocus();
+  const source = useMemo(
+    () => soloReplaySource(session, openingState),
+    [session, openingState],
+  );
 
   return (
     <div className="flex flex-col gap-4" data-testid="solo-battle-review">
@@ -201,6 +204,12 @@ export function SoloBattleReview({
 
       <MvpDisplay report={report} heading="h2" designationOnly />
       <UnitReportTable report={report} finalState={session.currentState} />
+      <BattleLosses
+        report={report}
+        openingState={
+          source.kind === 'verified-opening' ? source.openingState : undefined
+        }
+      />
       <RecordedBattleRules session={session} />
       <SoloBattleReplay session={session} openingState={openingState} />
     </div>

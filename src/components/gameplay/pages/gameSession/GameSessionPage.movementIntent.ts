@@ -23,9 +23,6 @@
  *  - 3.3 Click-adds-waypoint routing (`resolveWaypointClick`): route the leg
  *    from the current anchor to the clicked hex via `routeLegMemoized`; a click
  *    on the current last waypoint is a pop signal.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries';

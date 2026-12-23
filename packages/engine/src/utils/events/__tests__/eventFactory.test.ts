@@ -1,6 +1,5 @@
 /**
  * Tests for Event Factory Functions
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { EventCategory, isBaseEvent } from '@/types/events';

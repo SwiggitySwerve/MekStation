@@ -1,7 +1,5 @@
 /**
  * Hosted encounter link persistence rules (complete-encounters-without-page 4).
- * @spec openspec/changes/complete-encounters-without-page/tasks.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

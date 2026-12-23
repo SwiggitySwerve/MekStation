@@ -19,9 +19,6 @@
  *   npm run validate:infantry
  *   # or
  *   npx tsx scripts/validate-infantry-bv.ts
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
- * @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
  */
 
 import * as fs from 'fs';
@@ -72,7 +69,6 @@ interface InfantryBVReport {
   };
   readonly deferral: {
     readonly reason: string;
-    readonly trackedBy: string;
   };
   /** Number of platoons scanned but omitted because they have no MUL BV. */
   readonly omittedWithoutMulBV: number;
@@ -454,8 +450,6 @@ function buildReport(): InfantryBVReport {
     deferral: {
       reason:
         'MUL BV cache for conventional infantry platoons is partial. Fixtures without a mulBV field emit delta/deltaPct as null; once the MegaMek MUL extract is seeded under public/data/units/infantry/, each fixture should gain a mulBV value and delta coverage will rise automatically.',
-      trackedBy:
-        'openspec/changes/add-infantry-battle-value/tasks.md (task 7.2 deferred)',
     },
     omittedWithoutMulBV: platoons.length - referencedPlatoons.length,
     platoons: referencedPlatoons,

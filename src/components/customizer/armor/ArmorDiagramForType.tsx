@@ -6,9 +6,6 @@
  * diagram; mech types resolve a placeholder that directs the caller to use
  * `<ArmorDiagram>` directly (the mech diagram needs props this dispatcher
  * cannot supply).
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 import React from 'react';

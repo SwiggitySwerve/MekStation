@@ -5,9 +5,9 @@
  * 2. Legacy vs represented aerospace airborne distinctions without applying
  *    airborne-aero altitude/min-range rules to VTOL/WiGE
  *    (MegaMek 48fcb2f64 Entity.java:14126-14146,15944-15948; IAero.java:945-979;
- *    Compute.java:1670-1674,7210-7216; OpenSpec aerospace-deployment)
+ *    Compute.java:1670-1674,7210-7216)
  * 3. Ground-to-air altitude modifier in raw declareAttack path
- *    (OpenSpec aerospace-deployment:35-37,230-243,301-308)
+ *    (local rule, `aerospace/groundToAir.ts`)
  * 4. Target woods/smoke suppression when target is airborne or above terrain
  *    (MegaMek 48fcb2f64 Compute.java:3214-3295; Board.java:589-595;
  *    Aero.java:2497-2505; Entity.java:3311-3322; VTOL.java:724-731)

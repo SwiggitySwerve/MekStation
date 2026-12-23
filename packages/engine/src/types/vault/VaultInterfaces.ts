@@ -3,8 +3,6 @@
  *
  * Re-exports all vault types from domain-specific modules.
  * Import from '@/types/vault' (via index.ts) for all consumers.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 // 1. Core: Identity, KeyPair, Storage, ShareableContentType

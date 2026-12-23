@@ -13,8 +13,6 @@
  *
  * The `ProtoChassis.ULTRAHEAVY` member stays for the replay schema and the source model.
  * Pure: no React or store imports.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

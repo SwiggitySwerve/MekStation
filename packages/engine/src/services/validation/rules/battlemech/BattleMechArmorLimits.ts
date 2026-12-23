@@ -9,8 +9,6 @@
  *   location tonnages).
  * - Non-patchwork armor-tonnage over-allocation: when purchased `armorTonnage`
  *   and a uniform `armorType` are present, `totalArmorPoints <= floor(armorTonnage * pointsPerTon)`.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { BattleMechArmorValidationContext } from '@/utils/validation/mechValidationProjection.types';

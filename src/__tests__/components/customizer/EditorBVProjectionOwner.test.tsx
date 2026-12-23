@@ -4,9 +4,6 @@
  * drawing and the frame are no-ops.
  *
  * Before the owner, PreviewTab dropped `bvContext` and printed Masakari L at 2467 against 3695.
- *
- * @spec openspec/specs/battle-value-system/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { act, render, renderHook } from '@testing-library/react';
 import fs from 'node:fs';

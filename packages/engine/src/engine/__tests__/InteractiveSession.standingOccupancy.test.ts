@@ -2,7 +2,6 @@
  * Sequenced ground orders must validate the space a Mek will occupy after
  * standing before attempting a roll. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
  * Compute.java:567-727, MoveStep.java:2441-2446,3180-3182, VTOL.java:724-731.
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import {
   Facing,

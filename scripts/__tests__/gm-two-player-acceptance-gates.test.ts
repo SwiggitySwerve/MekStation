@@ -1,11 +1,11 @@
 /**
- * Pins for the umbrella acceptance run's resolution rule: the requirement
- * 'Acceptance Run Excludes Only Named-Gate Rows' in the e2e-testing delta of
- * harden-gm-two-player-campaign-sessions, over the gated-absent manifest
- * scripts/qc/gm-two-player-acceptance-gates.cjs (roadmap unit U29).
+ * Pins for the umbrella acceptance run's resolution rule: the section
+ * 'Acceptance Run Excludes Only Named-Gate Rows' in
+ * e2e/gm-two-player-acceptance-scenarios.md, over the gated-absent manifest
+ * scripts/qc/gm-two-player-acceptance-gates.cjs.
  *
  * The manifest only lists; these pins decide. They read three things and run
- * no browser: the catalogue ids from the delta's scenario headings, the test
+ * no browser: the catalogue ids from the scenario headings, the test
  * titles of the spec files the runner's `all` plan hands Playwright, and the
  * manifest. Each catalogue id must resolve exactly once - to its authored
  * rows, to the E2E-80 exact-main contract, or to one gated-absent entry - and
@@ -51,8 +51,7 @@ const gates = load('../qc/gm-two-player-acceptance-gates.cjs') as {
   RUNNER_GUARDED_SKIPS: readonly IRunnerGuardedSkip[];
 };
 
-const DELTA =
-  'openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md';
+const SCENARIOS = 'e2e/gm-two-player-acceptance-scenarios.md';
 
 /** Reads a repository file as UTF-8 text. */
 const read = (file: string): string =>
@@ -74,9 +73,9 @@ function planSpecs(group: string): IRunPlan | null {
 const allPlan = planSpecs('all') as IRunPlan;
 const runSpecs = allPlan.args.filter((arg) => arg.startsWith('e2e/'));
 
-/** The catalogue ids, in heading order, from the delta's "#### Scenario: E2E-NN" lines. */
+/** The catalogue ids, in heading order, from the "### Scenario: E2E-NN" lines. */
 const catalogue = [
-  ...read(DELTA).matchAll(/^#### Scenario: (E2E-\d{2}) /gm),
+  ...read(SCENARIOS).matchAll(/^### Scenario: (E2E-\d{2}) /gm),
 ].map((match) => match[1]);
 
 /** Every @E2E-NN tag inside the title (first string argument) of a bare test( call. */
@@ -151,8 +150,8 @@ function unaccountedMarks(): string[] {
   return found;
 }
 
-describe('GM two-player acceptance gates manifest (U29)', () => {
-  it('reads the catalogue E2E-01..80 from the e2e-testing delta', () => {
+describe('GM two-player acceptance gates manifest', () => {
+  it('reads the catalogue E2E-01..80 from the acceptance scenarios', () => {
     expect(catalogue).toEqual(
       Array.from(
         { length: 80 },
@@ -217,11 +216,11 @@ describe('GM two-player acceptance gates manifest (U29)', () => {
     }
   });
 
-  it('keeps E2E-80 on the exact-main regression contract file', () => {
+  it('keeps E2E-80 on the workflow that runs every browser test', () => {
     expect(gates.EXACT_MAIN_CONTRACT.id).toBe('E2E-80');
     expect(
       existsSync(path.join(repoRoot, gates.EXACT_MAIN_CONTRACT.path)),
     ).toBe(true);
-    expect(read(gates.EXACT_MAIN_CONTRACT.path)).toContain('E2E-80');
+    expect(read(gates.EXACT_MAIN_CONTRACT.path)).toContain('e2e-full-shard:');
   });
 });

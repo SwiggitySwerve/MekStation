@@ -7,7 +7,6 @@
  * interruption resumes safely. A differing entry under a snapshot key is a
  * collision and a key the snapshot lacks is foreign; either refuses the whole
  * stage before any record is written, reporting both sides' keys.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import {

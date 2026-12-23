@@ -4,8 +4,6 @@
  * The dangerous failure is not a refusal - it is an outage quietly
  * becoming an ungated launch. Every non-answer here lands on
  * `unavailable`, which the caller treats as a retryable refusal.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import { requestLaunchAuthority } from '@/lib/campaign/encounter/requestLaunchAuthority';

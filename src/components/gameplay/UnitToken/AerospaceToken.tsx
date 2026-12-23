@@ -6,11 +6,6 @@
  *   - Velocity vector arrow: length proportional to velocity, oriented along heading
  *   - Altitude badge: "ALT:N" in a stable corner of the token
  *   - Landed visual distinction: velocity vector omitted, token desaturated
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Aerospace renders aerospace token
- *        §Per-Type Facing Rules — Aerospace uses velocity vector
- *        §Aerospace Velocity + Altitude Indicators
  */
 
 import React from 'react';
@@ -25,6 +20,7 @@ import {
 
 import type { ITokenSharedProps } from './tokenTypes';
 
+import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
   TOKEN_BODY_OUTLINE_COLOR,
@@ -88,6 +84,9 @@ export const AerospaceToken = React.memo(function AerospaceToken({
         />
         {/* Canopy dot */}
         <circle cx={0} cy={-10} r={3} fill="white" opacity={0.8} />
+        {!isDestroyed && (
+          <FrontMarker points={tokenFrontPoints(HEX_SIZE * 0.85, 20)} />
+        )}
       </g>
 
       {/* Velocity vector arrow — omitted when landed */}

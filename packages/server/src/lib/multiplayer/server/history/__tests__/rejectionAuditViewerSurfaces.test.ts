@@ -1,7 +1,6 @@
 /**
  * Sender-only rejection history across real-host SQLite viewer surfaces.
  * GM membership is test-minted: this verifies projection, not campaign seating.
- * @spec openspec/changes/fix-mp-refusals-sender-only/specs/audit-timeline/spec.md
  */
 import type Database from 'better-sqlite3';
 

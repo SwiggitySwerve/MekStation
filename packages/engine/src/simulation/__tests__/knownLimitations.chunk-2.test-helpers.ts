@@ -1,16 +1,11 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
 import {
   isKnownLimitation,
   getLimitationPatternCategory,
   getLimitationCategory,
-  getLimitationExplanation,
   filterKnownLimitations,
   partitionViolations,
   type IViolation,
 } from '../core/knownLimitations';
-import { getCombatValidationUnresolvedRefs } from '../runner/CombatValidationGapInventory';
 
 describe('knownLimitations', () => {
   describe('isKnownLimitation', () => {

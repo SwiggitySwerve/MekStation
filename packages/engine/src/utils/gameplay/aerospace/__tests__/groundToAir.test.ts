@@ -41,7 +41,7 @@ describe('ground-to-air aerospace altitude modifier', () => {
     expect(getAerospaceAltitudeTier(altitude)).toBe(tier);
   });
 
-  it('adds the OpenSpec ground-to-air penalty for a high-altitude aero target', () => {
+  it('adds the ground-to-air penalty for a high-altitude aero target', () => {
     expect(
       calculateGroundToAirAltitudeModifier(groundUnit(), aeroUnit(7)),
     ).toEqual({

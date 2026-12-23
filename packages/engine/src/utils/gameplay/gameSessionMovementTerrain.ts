@@ -79,8 +79,6 @@ export function buildInteractiveMovementTerrainEvents(
  * `input.declared` is the would-be declaration and `input.mover` the unit as
  * it will stand after moving. Rolls nothing, creates no events and writes
  * nothing.
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 export function forecastMovementChecks(
   session: IGameSession,

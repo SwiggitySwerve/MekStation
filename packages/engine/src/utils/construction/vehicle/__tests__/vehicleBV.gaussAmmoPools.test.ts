@@ -10,7 +10,6 @@ import { baseInput } from './vehicleBV.test.helpers';
 const mounts = (id: string, count = 1) =>
   Array.from({ length: count }, () => ({ id, location: 'Front' }));
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('vehicle native Gauss ammunition pools', () => {
   it.each<[string[], number]>([
     [['gauss-rifle', 'light-gauss-rifle'], 320],

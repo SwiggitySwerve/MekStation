@@ -1,8 +1,6 @@
 /**
  * Final-facing overlay on the map: canonical facings, screen-true headings in
  * the tabletop view, live reset, and anchoring clear of the map chrome.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -184,7 +182,6 @@ describe('FacingPickerOverlay', () => {
     expect(classes).toContain('bg-tactical-surface/92');
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   describe('desktop facing control', () => {
     it.each(ALL_FACINGS)(
       'opens the same pair of turns for facing %i',

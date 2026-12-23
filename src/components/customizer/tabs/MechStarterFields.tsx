@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React, { useId } from 'react';
 
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';

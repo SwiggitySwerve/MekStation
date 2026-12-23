@@ -3,8 +3,6 @@
  * operation, shows the server's review and hands launch, cancel and open
  * requests to the caller. Presentational only: no fetches, routes or
  * credentials, and every guard is the server's.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ReactElement } from 'react';
 

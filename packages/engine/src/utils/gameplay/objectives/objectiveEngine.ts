@@ -4,8 +4,6 @@
  * Control detection and victory evaluation for hex-based scenario
  * objectives. The engine is a set of pure functions consumed by the
  * game-over check and the per-turn control-detection pass.
- *
- * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
@@ -70,7 +68,7 @@ function occupantsByHex(
 
 /**
  * Resolves the controller of a single objective hex under the
- * sole-occupancy rule (design.md D3):
+ * sole-occupancy rule:
  *
  *   - One side alone on the hex → that side takes control.
  *   - Both sides on the hex → contested → `controlSide` is unchanged
@@ -79,8 +77,6 @@ function occupantsByHex(
  *
  * Returns the NEW marker (control may be unchanged). `holdProgress` is
  * NOT advanced here — see `advanceObjectiveControl`.
- *
- * @spec scenario-objectives — Objective Control Detection
  */
 export function detectObjectiveControl(
   marker: IObjectiveMarker,
@@ -121,8 +117,6 @@ export interface IObjectiveControlChange {
  * resolves the new controller, then advances `holdProgress` (increment
  * while held by the same side, reset to 0 on any loss of control or
  * contest).
- *
- * @spec scenario-objectives — Objective Control Detection
  */
 export function advanceObjectiveControl(
   marker: IObjectiveMarker,
@@ -331,13 +325,11 @@ function evaluateBreakthrough(
  * Evaluates the scenario objective outcome for a game state. Returns an
  * `IObjectiveOutcome` when the scenario is decided, or `null` while it
  * is still undecided. The game-over check consults this BEFORE the
- * destruction / turn-limit fallback (design.md D4) so an objective win
+ * destruction / turn-limit fallback so an objective win
  * takes precedence over a turn-limit draw.
  *
  * Without objective markers a side wins by destruction, or by the Cripple
  * condition when the opening names it.
- *
- * @spec scenario-objectives — Objective-Based Victory Evaluation
  */
 export function evaluateObjectiveOutcome(
   state: IGameState,

@@ -3,7 +3,6 @@
  * status. One owner for these tables so roster, solo desk and post-battle
  * views cannot drift. Pure data and lookups; badge styles stay with each
  * view.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type {
   RepairTicketKind,
@@ -79,7 +78,22 @@ export function repairStatusDisplayLabel(status: RepairTicketStatus): string {
   return REPAIR_STATUS_LABEL[status] ?? status;
 }
 
-/** Saved keys are combat locations; other unit types keep their own codes. */
+/** An aircraft's armored arcs and its one structure, as they are saved. */
+const AIRCRAFT_LOCATION_LABEL: Readonly<Record<string, string>> = {
+  nose: 'Nose',
+  leftWing: 'Left Wing',
+  rightWing: 'Right Wing',
+  leftSide: 'Left Side',
+  rightSide: 'Right Side',
+  aft: 'Aft',
+  si: 'Structural Integrity',
+};
+
+/** Saved keys are combat locations; vehicles save the name itself. */
 export function unitLocationDisplayLabel(location: string): string {
-  return getLocationDisplayName(location as CombatLocation) ?? location;
+  return (
+    getLocationDisplayName(location as CombatLocation) ??
+    AIRCRAFT_LOCATION_LABEL[location] ??
+    location
+  );
 }

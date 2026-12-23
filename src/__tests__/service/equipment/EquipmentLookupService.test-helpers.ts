@@ -2,8 +2,6 @@
  * Equipment Lookup Service Tests
  *
  * Tests for equipment lookup and filtering.
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 import { RulesLevel } from '@/types/enums/RulesLevel';

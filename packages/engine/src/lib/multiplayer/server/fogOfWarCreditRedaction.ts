@@ -3,9 +3,6 @@
  * viewer does not know: credit ids, hidden shooters and hidden target state.
  * `fogOfWar.ts` owns the visibility model and passes `isKnown(unitId)` (owned
  * or visible).
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
  */
 
 import {
@@ -92,6 +89,20 @@ export function withoutHiddenShooter(
       event.payload as IAMSInterceptionPayload,
     ),
   };
+}
+
+/** A critical hit names the unit that caused it; a hidden one is left out. */
+export function withoutHiddenSource(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  const { sourceUnitId } = event.payload as { readonly sourceUnitId?: string };
+  return redactHiddenCredit(
+    event,
+    sourceUnitId,
+    sourceUnitId !== undefined && isKnown(sourceUnitId),
+    ['sourceUnitId'],
+  );
 }
 
 /** Missile counts and cluster numbers are left out: they identify the launcher. */

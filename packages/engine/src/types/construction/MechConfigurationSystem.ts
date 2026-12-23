@@ -2,8 +2,6 @@
  * Mech Configuration System - Barrel Re-export
  *
  * Split into focused modules. All exports maintained for backward compatibility.
- *
- * @spec openspec/specs/mech-configuration-system/spec.md
  */
 
 export * from './MechConfigTypes';

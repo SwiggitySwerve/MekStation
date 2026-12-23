@@ -39,8 +39,6 @@
  * in production imports this module". This verifies checkpoints HANDED to
  * it, against the shipped contract; wiring a checkpoint producer is not
  * this change's work.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type {

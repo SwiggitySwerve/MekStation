@@ -6,8 +6,6 @@
  * Breakthrough scenario can be won by playing to objectives.
  *
  * Covers `scenario-objectives` delta-spec tasks 8.1 / 8.2 / 8.3.
- *
- * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';

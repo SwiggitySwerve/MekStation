@@ -12,9 +12,6 @@
  * `selectedUnitId`. The MegaMek PR #5540 / #5573 firing-arc regression
  * happened because that upstream cross-coupled the two; here they
  * stay independent fields on the shell state.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2, §2.1
  */
 
 import { useMemo } from 'react';
@@ -111,6 +108,8 @@ export function useCommandRegistry(
       ctx.activeUnitElevation,
       ctx.activeUnitInfantryMounted,
       ctx.activeUnitInfantryMountHeight,
+      ctx.activeUnitCanClearTurretJam,
+      ctx.activeUnitStealthArmorOrder,
       ctx.movementCapability?.unitHeight,
       ctx.movementCapability?.unitHeightProfile?.kind,
       ctx.movementCapability?.unitHeightProfile?.kind === 'infantry_mount'

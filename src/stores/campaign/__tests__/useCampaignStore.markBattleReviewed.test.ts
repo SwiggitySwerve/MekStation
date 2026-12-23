@@ -5,8 +5,6 @@
  * "Return to Campaign" CTA stamps the matchId with an epoch-ms reviewed-at
  * timestamp AND drains it from `pendingBattleOutcomes` so the dashboard
  * banner stops surfacing it.
- *
- * @spec openspec/changes/add-post-battle-review-ui/specs/after-combat-report/spec.md
  */
 
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';

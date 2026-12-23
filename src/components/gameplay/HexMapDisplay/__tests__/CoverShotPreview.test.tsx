@@ -2,8 +2,6 @@
  * Selected-target firing preview: exact projected target number, the cover
  * penalty that actually applied (hull-down replacing partial cover), target
  * woods kept apart from cover, and a blocked-LOS mark at a known blocker.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -476,7 +474,6 @@ describe('CoverShotPreview', () => {
   });
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('slides the roll into a narrow gap between the portrait controls and a second unit', () => {
   const { x, y } = lifted(TARGET);
   const occupied = [
@@ -621,7 +618,6 @@ it('keeps the odds visible above the heading when a nearby unit blocks the lower
   ).toBeLessThan(-33);
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('keeps the cover price clear of a visible neighbour without responding to a hidden unit', () => {
   const projection = createTabletopProjection([TARGET, BLOCKER], new Map(), 0);
   const current = partialCover();
@@ -687,7 +683,6 @@ it('keeps the cover price clear of a visible neighbour without responding to a h
   expect(center()).toEqual(original);
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('places the current gun’s odds at a visible contact and uses just its roll on focus', () => {
   const current = partialCover();
   const option = current.weaponRangeOptions[0];

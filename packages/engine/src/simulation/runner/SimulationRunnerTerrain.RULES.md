@@ -8,7 +8,8 @@ records nondefault initial terrain in `GameCreated.payload.hexTerrain`.
 Pinned upstream references (`config/reference-policy/derivation.json` `goalPins`):
 
 - `megamek`: `48fcb2f64a1b3f2d575707ce5653dad64927b587` (`LosEffects.java:1142-1157`, `ComputeTerrainMods.java:154-155,240-291` — partial cover, hull-down cover, and LOS geometry depend on each hex's real elevation and terrain features).
-- OpenSpec contracts: `openspec/specs/terrain-generation/spec.md`, `openspec/specs/simulation-system/spec.md` ("Runner Emits GameCreated as Seed Event").
+
+A run starts with exactly one `GameCreated`, as `events[0]` with `sequence: 0`, before any turn or phase event. Replay, fog filtering and scenario tests all start from it. Its `payload.units` holds one entry per slot, with the slot's own id (`player-N`, `opponent-N`) and side, and its `mapRadius` and `turnLimit` equal the run's config. Names, references and skills come from the unit data when the run has it. Otherwise the slot id and the runner's default skills stand in.
 
 - **Opt-in only (omitted `mapPreset` invariance):**
   When `config.mapPreset` is omitted, `SimulationRunner.run` builds a flat clear elevation-0 board via `createMinimalGrid` (re-exported from `packages/engine/src/utils/gameplay/sessionTerrain.ts` with identical `(q, r)` Map insertion order), omits `hexTerrain` from `GameCreated.payload`, and consumes zero additional draws from `SimulationRunner.random`. The terrain adapter leaves the flat board and random stream unchanged. Other gameplay decisions can change newly generated games.

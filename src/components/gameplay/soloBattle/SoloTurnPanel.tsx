@@ -1,7 +1,6 @@
 /**
  * Present the initiative choice or the controls of the acting side.
  * The parent supplies the current player's pending orders.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 import React, { useId } from 'react';
 

@@ -1,7 +1,5 @@
 # Hosted combat orders and recovery
 
-@spec [Multiplayer server](../../../../../../openspec/specs/multiplayer-server/spec.md)
-
 [Admission](matchIntentIdentity.ts) decides whether a human combat request is new, already committed or refused. [The match host](ServerMatchHost.ts) serializes commands, joins and history changes. Lobby messages and generated opponent commands have separate handlers.
 
 ## Which history the player saw

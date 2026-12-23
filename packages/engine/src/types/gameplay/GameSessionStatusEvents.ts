@@ -57,6 +57,7 @@ import type {
 } from './GameSessionLifecycleEvents';
 import type {
   IFacingChangedPayload,
+  IStealthArmorSwitchedPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
   IMovementInvalidPayload,
@@ -119,8 +120,8 @@ export interface IShutdownCheckPayload {
  * unconditionally (per spec scenario "Heat phase events fire even
  * when heat is zero").
  *
- * Spec contract:
- *   `combat-resolution/spec.md` — Heat Lifecycle Events
+ * Covers:
+ *   Heat Lifecycle Events
  *     "`HeatEffectApplied { unitId, threshold, effect }` MUST fire
  *      when crossing thresholds at 5 / 10 / 15 / 20 / 25 / 30".
  */
@@ -303,8 +304,8 @@ export interface IComponentDestroyedPayload {
  * Discriminated-union members tolerate either field combination per
  * P2's additive pattern; tests assert on the field they care about.
  *
- * Spec contract:
- *   `combat-resolution/spec.md` — Critical Hit Events Emitted by Runner
+ * Covers:
+ *   Critical Hit Events Emitted by Runner
  *     "the event log MUST contain `CriticalHit { unitId, location: 'CT',
  *     count: 1 }`"
  */
@@ -601,6 +602,7 @@ export type GameEventPayload =
   | IMovementLockedPayload
   | IRuntimeMovementStateChangedPayload
   | IFacingChangedPayload
+  | IStealthArmorSwitchedPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
   | IAttacksRevealedPayload

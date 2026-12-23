@@ -1,5 +1,4 @@
 /** Light and projectile paths sampled at the current playhead position.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useId } from 'react';
 

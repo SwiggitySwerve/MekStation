@@ -10,9 +10,6 @@
  * Real SQLite throughout, on a temp file, because the property under test is
  * transactional: the market read and the append must be ONE immediate
  * transaction, and neither an in-memory journal nor a mock has one.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D13)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import Database from 'better-sqlite3';

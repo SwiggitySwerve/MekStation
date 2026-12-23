@@ -1,8 +1,3 @@
-/**
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/replay-library/spec.md
- */
 import Database from 'better-sqlite3';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

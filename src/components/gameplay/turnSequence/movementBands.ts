@@ -1,4 +1,3 @@
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import {
   MovementType,
   type IHexCoordinate,

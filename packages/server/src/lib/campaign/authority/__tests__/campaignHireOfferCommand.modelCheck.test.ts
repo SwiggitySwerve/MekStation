@@ -20,9 +20,6 @@ import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAut
  * space is replayed from scratch and verified against the real SQLite row and
  * event journal. A companion test injects a mid-transaction SQLite trigger
  * failure to prove atomic rollback and clean same-commandId retry.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/markets-system/spec.md
  */
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';

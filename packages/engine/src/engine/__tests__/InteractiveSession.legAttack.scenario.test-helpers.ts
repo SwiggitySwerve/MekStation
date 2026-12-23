@@ -15,9 +15,6 @@
  *   - the action handler (`applyInteractiveSessionLegAttack`) emitting
  *     `LegAttackResolved` events on a real `IGameSession`
  *   - the spec modifier table (HARDENED -2; HUMAN_TRO_MEK SPA +1)
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 
 import type { D6Roller } from '@/utils/gameplay/diceTypes';

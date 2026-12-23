@@ -1,7 +1,5 @@
 /**
  * OmniMech Utilities
- *
- * @spec openspec/specs/omnimech-system/spec.md
  */
 
 export {

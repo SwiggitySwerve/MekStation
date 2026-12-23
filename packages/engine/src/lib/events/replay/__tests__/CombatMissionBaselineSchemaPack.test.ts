@@ -10,8 +10,6 @@
  * bound is proven (a function inside `publicEffect` is rejected);
  * unknown discriminants fail closed; the pack's runtime module graph
  * imports no catalog, clock, or RNG surface.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import * as fs from 'node:fs';

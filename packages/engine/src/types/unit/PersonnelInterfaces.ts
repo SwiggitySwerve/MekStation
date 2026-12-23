@@ -2,8 +2,6 @@
  * Personnel Unit Interfaces
  *
  * Defines interfaces for Battle Armor and Infantry units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
@@ -364,8 +362,6 @@ export interface IInfantry extends ISquadUnit {
    * Optional to stay backwards-compatible with BLK-parsed units prior to the
    * calculator running. Populated by the handler after construction (or on
    * first BV-affecting store mutation) and consumed by the customizer UI.
-   *
-   * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
    */
   readonly bvBreakdown?: IInfantryBVBreakdown;
 }
@@ -453,9 +449,6 @@ export interface IProtoMech extends ISquadUnit {
    * Last-computed BV 2.0 breakdown. Populated by the ProtoMech handler when
    * `calculateBV` runs; consumed by status bars, force-level tooling, and the
    * parity harness.
-   *
-   * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
-   *       — Requirement: ProtoMech BV Breakdown on Unit State
    */
   readonly bvBreakdown?: IProtoMechBVBreakdown;
 }

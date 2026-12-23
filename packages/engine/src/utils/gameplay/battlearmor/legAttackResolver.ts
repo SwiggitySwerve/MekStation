@@ -21,9 +21,6 @@
  * orphan-rot risk closed). Existing helper tests (`vehicleFiringArc.test.ts`
  * + `vehicleCriticalHitResolution.test.ts`) remain authoritative for the
  * helper internals — this module's tests cover the wiring contract.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 
 import type { IBASquadCombatState } from '@/types/gameplay';

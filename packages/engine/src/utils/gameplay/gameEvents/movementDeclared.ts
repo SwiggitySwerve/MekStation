@@ -82,7 +82,6 @@ export function createMovementDeclaredEvent(
 
 /**
  * Build exactly the payload Lock In records without creating an event, ID or clock reading.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 export function movementDeclaredPayload(
   input: Omit<

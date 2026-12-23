@@ -7,9 +7,6 @@
  * efficient path", and "Regular bot ignores the new terms" — plus the
  * `AI Difficulty Tier Registry` scenario "Lower tiers reproduce the legacy
  * scorer" and the integration check from tasks 5.1 / 5.2.
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: Terrain-Aware Move Scoring
  */
 
 import type {

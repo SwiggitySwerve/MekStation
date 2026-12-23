@@ -2,8 +2,6 @@
  * Validation Rules Index
  *
  * Central export point for all validation rules.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 // Universal rules

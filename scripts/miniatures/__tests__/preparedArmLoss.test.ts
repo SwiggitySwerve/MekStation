@@ -2,7 +2,6 @@
  * Arm loss on every released Panther, one arm and both. The upper arm takes
  * the whole arm as whole pieces. The forearm cut runs after it, so a forearm
  * box that reaches into the torso finds only torso faces and opens them.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';

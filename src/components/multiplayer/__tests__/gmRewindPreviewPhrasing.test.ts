@@ -6,8 +6,6 @@
  * hand, so a new refusal member cannot ship without a sentence of its
  * own; and the confirm arm is a predicate the rows call directly, because
  * a row whose only actuation is a disabled DOM control cannot fail.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';

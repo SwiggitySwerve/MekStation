@@ -11,8 +11,6 @@
  * callers can adapt from `ISkirmishLaunchConfig`, `IAdaptedUnit[]`,
  * `IForce`, or any other source. Adapter helpers exist for the most
  * common call sites.
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';

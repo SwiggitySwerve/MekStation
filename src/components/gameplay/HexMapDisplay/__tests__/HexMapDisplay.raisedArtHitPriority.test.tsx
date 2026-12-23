@@ -2,8 +2,6 @@
  * A standing miniature's raised body can rise over the centre of the next
  * legal destination up the screen. That centre must stay a destination tap;
  * the unit's base keeps direct taps.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import {

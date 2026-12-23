@@ -593,7 +593,6 @@ describe('preloadConfiguration', () => {
     );
   });
 
-  // @spec openspec/specs/record-sheet-export/spec.md
   it.each([
     [MechConfiguration.BIPED, 200],
     [MechConfiguration.QUAD, 50],

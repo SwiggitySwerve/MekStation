@@ -18,8 +18,6 @@
  *
  * The component owns a small ref-based queue: each new entry pushed
  * via `damageQueue` becomes a floater, drained one-per-50ms.
- *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 7, § 8, § 9.4
  */
 
 import React, {

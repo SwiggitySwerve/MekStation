@@ -2,8 +2,6 @@
  * Library saves key the critical grid by MechLocation values ("Left Arm",
  * CustomUnitSerializer.serializeCriticalSlots); catalog files use LEFT_ARM.
  * The MTF writer must place both, or a saved design exports an empty grid.
- *
- * @spec openspec/specs/serialization-formats/spec.md
  */
 
 jest.unmock('@/services/conversion/MTFExportService');

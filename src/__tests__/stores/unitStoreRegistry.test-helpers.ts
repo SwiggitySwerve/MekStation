@@ -3,8 +3,6 @@
  *
  * Tests for the unit store registry, including store registration,
  * lookup, hydration, and cleanup operations.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { createDefaultUnitState } from '@/stores/unitState';

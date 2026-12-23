@@ -6,8 +6,6 @@
  * with a schema version, ids, save timestamp, origin device, and a
  * monotonic write `version` used for optimistic-concurrency conflict
  * detection.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { BattleResult } from '@/types/gameplay/BattleResult';
@@ -362,7 +360,7 @@ export interface SerializedCampaign {
 
 /**
  * The durable watermark a source materialization leaves on the `campaigns`
- * row (design D12; `campaign-authority/spec.md`: "Borrowed-handle campaign
+ * row ("Borrowed-handle campaign
  * writes SHALL use CAS and a `sourceReplayFence` that rejects later generic
  * whole-envelope overwrites").
  *

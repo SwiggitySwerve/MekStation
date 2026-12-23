@@ -2,8 +2,6 @@
  * The ordinary encounter's launch receipt lives in the same transaction as
  * its linked session. Completed and retried battles keep that opening even
  * after a force reassignment or a campaign edit.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import type Database from 'better-sqlite3';
 

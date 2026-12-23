@@ -10,8 +10,6 @@
  * Every decision applies foldMatchSession. appendEvent is never called:
  * it stamps updatedAt from the clock, which is not byte-stable across
  * two recoveries of the same log.
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IBranchCheckpointPipeline } from '@/lib/events/checkpoints/BranchCheckpointCache';

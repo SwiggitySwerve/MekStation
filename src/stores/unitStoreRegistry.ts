@@ -3,8 +3,6 @@
  *
  * Manages all active unit store instances.
  * Provides lookup, creation, and cleanup of unit stores.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { StoreApi } from 'zustand';

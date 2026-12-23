@@ -1,7 +1,6 @@
 /**
  * Reconstruct additive terms, handoffs and final rule steps for one source.
  * Do not feed any of this evidence back into the calculators or their inputs.
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md
  */
 import type { buildWeightReport } from './unit-construction-weights';
 

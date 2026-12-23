@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing aerospace fighters.
  * Supports standard aerospace fighters, conventional fighters, and small craft.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.3
  */
 
 import {

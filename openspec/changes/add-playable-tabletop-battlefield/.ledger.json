@@ -1,6 +1,0 @@
-{
-  "name": "add-playable-tabletop-battlefield",
-  "status": "verification",
-  "reason": "Inspect the raised board in live play and verify targeting, fog and camera behavior across all six headings before archiving.",
-  "lastReviewed": "2026-12-16"
-}

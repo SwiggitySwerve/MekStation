@@ -6,12 +6,8 @@
  * session from the event log without falling back to demo state. The
  * seeded database is opened by the raw `indexedDB.open` transaction
  * against the `MATCH_LOG_DB_NAME`-keyed `mekstation-match-log` database
- * (schema: `packages/play/src/lib/p2p/matchLogStorageSchema.ts`) — the constant itself
- * now lives in `e2e/helpers/matchLogSeeding.ts` after the 2.1 pure-move
- * extraction; restated here so the wave-4 scope-recovery QC source
- * anchor (`scripts/qc/validate-wave4-scope-recovery.mjs`'s
- * `active-session-recovery-proof`) keeps its literal token pin accurate
- * post-extraction.
+ * (schema: `packages/play/src/lib/p2p/matchLogStorageSchema.ts`; the name
+ * constant is in `e2e/helpers/matchLogSeeding.ts`).
  *
  * Recovery rehydration seam trust anchor (`add-seam-trust-anchor-journeys`
  * W2 group 2): the second test below (`recovers a mirrored-canonical-ref
@@ -19,7 +15,7 @@
  * proof — its fixture mirrors one canonical `unitRef` (`atlas-as7-d`)
  * across both sides under distinct deployed ids, the exact shape the
  * original single-fixture test (both units carrying DIFFERENT unitRefs)
- * could not have caught (design.md D1). The third test (W2 group 4,
+ * could not have caught. The third test (W2 group 4,
  * task 4.2) proves the route-level recovered-continuation determinism
  * scenario: two independently seeded match logs sharing one persisted
  * `config.seed`, each cold-recovered once and driven through one
@@ -31,8 +27,6 @@
  * legacy version 1. The fourth test saves a real Quick Game, which writes
  * producer 4 (`sequencedTurns`), and refreshes it mid-activation.
  *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  * @tags @game @recovery
  */
 
@@ -79,8 +73,7 @@ const TWO_UNIT_ROSTER: readonly SeededGameUnit[] = [
 // Mirrored-canonical-ref fixture (task 2.2): BOTH sides field
 // `atlas-as7-d` under distinct deployed ids (`player-1-...` /
 // `opponent-1-...`), plus one more unit per side sharing a second
-// canonical ref. This is the load-bearing choice design.md D1 calls
-// out — it forces the recovery-side per-instance id aliasing
+// canonical ref. This is the load-bearing choice — it forces the recovery-side per-instance id aliasing
 // (`deriveAdaptedUnitsFromSession`'s `adapted.push({ ...adaptedUnit,
 // id: gameUnit.id })`, PR #1019 / `91104d43a`) to actually run.
 const MIRRORED_UNIT_REF = 'atlas-as7-d';

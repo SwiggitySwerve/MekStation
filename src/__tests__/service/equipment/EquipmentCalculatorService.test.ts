@@ -3,8 +3,6 @@
  *
  * Tests for variable equipment property calculations.
  * Uses mock FormulaRegistry and FormulaEvaluator.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import { createMockFormulaRegistry } from '@/__tests__/mocks/services/MockFormulaRegistry';

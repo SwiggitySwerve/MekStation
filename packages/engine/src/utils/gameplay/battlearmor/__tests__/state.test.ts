@@ -1,7 +1,5 @@
 /**
  * Battle Armor Combat State tests.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/battle-armor-unit-system/spec.md
  */
 
 import {

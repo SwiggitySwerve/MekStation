@@ -14,7 +14,6 @@
  * state, and cancelled tickets restore nothing, so neither commits work.
  *
  * @module lib/campaign/repair/repairQueueBuilder.reconcile
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

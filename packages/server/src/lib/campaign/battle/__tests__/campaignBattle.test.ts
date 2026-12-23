@@ -1,9 +1,3 @@
-/**
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/replay-library/spec.md
- */
-
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

@@ -1,7 +1,6 @@
 /**
  * Resolve the source host and sharing status before distinguishing a
  * credential-bound solo campaign from an ordinary local campaign.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

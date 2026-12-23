@@ -2,8 +2,6 @@
  * Validation Services Index
  *
  * Central export point for all validation services.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 // Core framework

@@ -2,9 +2,7 @@
  * Types for the copy-only cutover adapter over replay, simulation and vault
  * export files that live outside SQLite and IndexedDB. See RULES.md.
  *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/vault-sync/spec.md
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 /** Recognized file shapes. The caller declares one per path. */

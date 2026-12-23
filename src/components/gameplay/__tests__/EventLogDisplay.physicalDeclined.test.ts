@@ -5,9 +5,6 @@
  * the persisted copy stores the TN as `null`. Both must read as a declined
  * action, never as a rolled miss, and must not reveal the hidden reason or
  * limb/location detail carried in the payload.
- *
- * @spec openspec/specs/combat-resolution/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

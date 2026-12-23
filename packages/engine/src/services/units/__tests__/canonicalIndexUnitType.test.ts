@@ -1,8 +1,6 @@
 /**
  * Browser and Node canonical services must map a raw index row the same way,
  * and take `unitType` from the row instead of assuming BattleMech.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';

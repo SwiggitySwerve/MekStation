@@ -1,7 +1,5 @@
 /**
  * Tests for Equipment Color System
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import { EquipmentCategory } from '@/types/equipment';

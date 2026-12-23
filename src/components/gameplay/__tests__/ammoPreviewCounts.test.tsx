@@ -12,7 +12,6 @@ import {
   mediumLaser,
 } from './addWhatIfToHitPreview.smoke.test-helpers';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/to-hit-resolution/spec.md */
 describe('live ammunition in preview consumers', () => {
   const callbacks = {
     onToggle: jest.fn(),

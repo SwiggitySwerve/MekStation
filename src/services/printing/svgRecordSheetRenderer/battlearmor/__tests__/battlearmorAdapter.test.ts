@@ -4,9 +4,6 @@
  * Covers `selectBattleArmorTemplate` (per-unit block key) and
  * `bindBattleArmor` (catalogued text IDs + typed per-trooper
  * `PipCounts`).
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry and Battle Armor Record Sheet Adapters)
  */
 
 import type {

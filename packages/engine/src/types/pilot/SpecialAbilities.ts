@@ -3,8 +3,6 @@
  *
  * Defines the starter set of pilot special abilities.
  * Abilities can modify combat performance in various ways.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import { ISpecialAbility, AbilityEffectType } from './PilotInterfaces';

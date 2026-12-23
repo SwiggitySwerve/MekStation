@@ -33,7 +33,6 @@ jest.mock('@/utils/construction/protomech/protoMechBV', () => {
   };
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 describe('Pinned undamaged ProtoMech running movement', () => {
   afterEach(() => clearAllProtoMechStores(true));
   // Actual ProtoMek.getRunMP observations at MegaMek48fcb2f6.

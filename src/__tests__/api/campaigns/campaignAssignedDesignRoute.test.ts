@@ -7,8 +7,6 @@
  * The roster unit is looked up on the stored record; the caller's ref,
  * source and version must equal it; no copy, no match or no clean read is
  * a refusal, never another design.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

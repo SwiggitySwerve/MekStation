@@ -5,8 +5,6 @@
  * the server decides who acts. When the server's broadcast moves the
  * activation to another actor, phase, turn or match, the next shooter
  * must choose again instead of inheriting a live "Declare" button.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import {

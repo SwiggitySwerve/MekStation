@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { IEncounter } from '@/types/encounter/EncounterInterfaces';
 import type { IForce } from '@/types/force';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';

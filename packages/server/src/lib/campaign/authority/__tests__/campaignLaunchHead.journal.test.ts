@@ -13,8 +13,6 @@
  *   and nothing else;
  * - a journaled campaign whose effective head is missing is refused, never
  *   answered `no-authoritative-stream` (that answer launches ungated).
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

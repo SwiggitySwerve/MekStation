@@ -13,7 +13,6 @@
  *
  * A cursor naming an unknown epoch is listed for review: the cursor owner
  * treats it as foreign and the participant re-reads from a fresh epoch.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import { highestAssignedSequence } from '@/lib/campaign/delivery/participantDeliveryCursor';
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';

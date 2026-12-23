@@ -624,7 +624,6 @@ describe('engine and interactive-session live ammunition', () => {
   );
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/ammo-tracking/spec.md */
 describe.each(['selector'] as const)(
   'strict missile ammunition in the real %s preview',
   () => {

@@ -5,8 +5,6 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  *
  * Defines the complete state for Battle Armor units.
  * Battle Armor are squad-based units with individual troopers.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IBABreakdown } from '@/utils/construction/battlearmor/battleArmorBV';
@@ -221,9 +219,6 @@ export interface BattleArmorState
    * Optional at the type level for back-compat with test fixtures and
    * rehydrated legacy snapshots, but always populated by the store factory
    * (`createBattleArmorStore` seeds it and re-derives on every mutation).
-   *
-   * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-armor-unit-system/spec.md
-   *       Requirement: BA BV Breakdown on Unit State
    */
   bvBreakdown?: IBABreakdown;
 

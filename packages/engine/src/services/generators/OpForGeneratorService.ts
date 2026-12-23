@@ -1,8 +1,6 @@
 /**
  * OpFor Generator Service
  * Generates enemy forces based on player BV, difficulty, and faction.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import { logger } from '@/utils/logger';
@@ -41,6 +39,9 @@ const SKILL_LEVEL_BASE: Readonly<
   [OpForSkillLevel.Legendary]: { gunnery: 1, piloting: 2 },
   [OpForSkillLevel.Mixed]: { gunnery: 4, piloting: 5 }, // Base for variance
 };
+
+/** A roster this close to its target Battle Value is accepted. */
+export const OPFOR_BV_TOLERANCE = 0.15;
 
 /**
  * Default skill variance settings.
@@ -211,6 +212,7 @@ export class OpForGeneratorService {
         era: config.era,
         difficultyMultiplier: config.difficultyMultiplier,
         lanceCount: Math.ceil(units.length / 4),
+        maxUnits: config.maxLanceSize,
       },
     };
   }
@@ -255,7 +257,7 @@ export class OpForGeneratorService {
         unitTypeFilter: unitType,
         minUnits: 1,
         maxUnits: Math.ceil(config.maxLanceSize * (percentage / 100)),
-        bvTolerance: 0.15,
+        bvTolerance: OPFOR_BV_TOLERANCE,
         randomFn,
       });
 
@@ -266,7 +268,7 @@ export class OpForGeneratorService {
       return selectUnitsFromRAT(filteredRAT, targetBV, {
         minUnits: config.minLanceSize,
         maxUnits: config.maxLanceSize,
-        bvTolerance: 0.15,
+        bvTolerance: OPFOR_BV_TOLERANCE,
         randomFn,
       });
     }

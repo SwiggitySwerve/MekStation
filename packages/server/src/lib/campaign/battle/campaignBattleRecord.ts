@@ -3,7 +3,6 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 /**
  * Storage integrity and exact state reconstruction. recoverCampaignBattle
  * adds the opening, deployment and command checks a continuation needs.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { eventStorageCopy } from '@/lib/events/replay/eventValues';
 import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';

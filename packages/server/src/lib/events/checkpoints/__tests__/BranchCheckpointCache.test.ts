@@ -9,8 +9,6 @@
  * one survives), a READER that hands out an OFFER and never state, and
  * the cache-only law - deleting every checkpoint changes the recovered
  * state and digest not at all, only the number of events replayed.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

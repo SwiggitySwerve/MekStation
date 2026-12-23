@@ -15,7 +15,6 @@
  * Every signal is a named, deterministic function of campaign state and
  * the day's events — there is no hidden randomness.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/prestige/gatherMoraleSignals
  */
 

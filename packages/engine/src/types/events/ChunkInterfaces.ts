@@ -1,8 +1,6 @@
 /**
  * Chunk and Checkpoint Interfaces
  * Types for chunked event storage and checkpoints.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { IBaseEvent } from './BaseEventInterfaces';

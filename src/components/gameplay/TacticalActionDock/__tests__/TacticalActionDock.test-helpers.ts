@@ -5,8 +5,6 @@
  * disabled commands as disabled with an accessible reason, dispatches
  * actionId through onAction, and routes requiresConfirmation through
  * the confirm gate.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

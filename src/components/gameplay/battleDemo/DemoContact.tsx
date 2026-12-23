@@ -1,6 +1,5 @@
 /** The melee contact layer: the contact stroke, impacts and incoming
  * chevrons with the other effects, and the loss badges in the foreground.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useContext } from 'react';
 

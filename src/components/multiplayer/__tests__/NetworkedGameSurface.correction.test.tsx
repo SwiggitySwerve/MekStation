@@ -7,8 +7,6 @@
  * carry it, and the whole block - input included - stays behind the same
  * `host-gm && !spectator` gate the correction buttons already sit behind,
  * so a spectator holding the host's id never sees a GM-private field.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import '@testing-library/jest-dom';

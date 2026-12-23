@@ -3,8 +3,6 @@
  *
  * Components for displaying sync status and pending message queue.
  * Includes a compact indicator for headers and a detailed status panel.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useCallback } from 'react';

@@ -1,8 +1,6 @@
 /**
  * The operation URL names the campaign and, while playing or reviewing,
  * the selected private match. No client campaign store can publish results.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type { ReactElement } from 'react';
 

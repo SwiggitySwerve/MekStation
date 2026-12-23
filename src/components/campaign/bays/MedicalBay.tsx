@@ -10,7 +10,6 @@
  * and the page copy makes that explicit (spec scenario "Medical Bay
  * exposes no healing controls").
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/MedicalBay
  */
 

@@ -10,8 +10,6 @@
  * fail typed - full iteration, no representative sampling; and the
  * runtime completeness guard rejects missing, extra, and duplicated
  * registrations with full evidence lists.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { VALID_REPLAY_BASELINE_EVENT_PAYLOADS } from '../__fixtures__/ReplayBaselineDomainRegistry.fixture';
@@ -27,7 +25,7 @@ import { UnsupportedReplayHistoryError } from '../ReplaySchemaRegistry';
 // Pinned to the CURRENT union heads - a new discriminant rewrites a
 // number here, not a title (the migration-head retitle law).
 const CAMPAIGN_COUNT = 9;
-const COMBAT_COUNT = 83;
+const COMBAT_COUNT = 84;
 
 describe('complete replay baseline domain registry', () => {
   const registry = createReplayBaselineDomainRegistry();

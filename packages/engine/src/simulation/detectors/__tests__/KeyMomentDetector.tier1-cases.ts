@@ -1,6 +1,8 @@
 import {
+  GameEventType,
   GameSide,
   createBattleUnit,
+  createEvent,
   createStandardBattleState,
   unitDestroyedEvent,
   type BattleState,
@@ -46,6 +48,38 @@ export function runKeyMomentTier1Tests({
         const firstBlood = moments.find((m) => m.type === 'first-blood');
         expect(firstBlood!.relatedUnitIds).toContain('atlas');
         expect(firstBlood!.relatedUnitIds).toContain('timberwolf');
+      });
+
+      it('credits the attacker whose hit destroyed the unit', () => {
+        const events = [
+          createEvent(GameEventType.AttackResolved, {
+            ...{ attackerId: 'atlas', targetId: 'timberwolf' },
+            ...{ weaponId: 'ac20', hit: true },
+          }),
+          unitDestroyedEvent('timberwolf'),
+        ];
+
+        const moments = getDetector().detect(
+          events,
+          createStandardBattleState(),
+        );
+
+        const firstBlood = moments.find((m) => m.type === 'first-blood');
+        expect(firstBlood!.description).toBe(
+          'First blood: Atlas AS7-D destroyed Timber Wolf Prime',
+        );
+        expect(firstBlood!.relatedUnitIds).toEqual(['atlas', 'timberwolf']);
+      });
+
+      it('says so when nobody can be credited', () => {
+        const moments = getDetector().detect(
+          [unitDestroyedEvent('timberwolf')],
+          createStandardBattleState(),
+        );
+
+        expect(moments.find((m) => m.type === 'first-blood')!.description).toBe(
+          'First blood: Timber Wolf Prime destroyed, killer unknown',
+        );
       });
 
       it('handles first-blood without killer', () => {

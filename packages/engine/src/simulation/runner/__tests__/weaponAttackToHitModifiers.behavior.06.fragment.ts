@@ -1,60 +1,9 @@
 import {
-  ActuatorType,
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  TerrainType,
-  UnitType,
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
   createEnvironmentalConditions,
-  calculateLOS,
-  getTerrainToHitModifier,
-  SeededRandom,
-  InvariantRunner,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-  runAttackPhase,
-  DEFAULT_COMPONENT_DAMAGE,
-  IAttackDeclaredPayload,
-  CriticalSlotManifest,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IEnvironmentalConditions,
-  IMovementCapability,
-  IUnitGameState,
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-  IWeapon,
-  IViolation,
-  MEDIUM_LASER_ID,
-  LRM_ID,
-  BASE_ARMOR,
-  BASE_STRUCTURE,
-  DeclaresWeaponAttackAI,
   createLrm,
-  createMediumLaser,
-  createUnit,
-  createHex,
-  createGrid,
   createWeaponAttackState,
   runModifierScenario,
   attackDeclaredPayload,
-  attackDeclaredPayloads,
   expectModifier,
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
 
@@ -109,11 +58,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
         (modifier) => modifier.name === 'Environmental Specialist (Rain)',
       ),
     ).toBe(false);
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-        'env-specialist-rain-ranged-to-hit-application'
-      ],
-    ).toMatchObject({ level: 'integrated' });
   });
 
   it('applies Environmental Specialist fog relief to represented heavy-fog energy ranged conditions', () => {
@@ -184,11 +128,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
         (modifier) => modifier.name === 'Environmental Specialist (Fog)',
       ),
     ).toBe(false);
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-        'env-specialist-fog-ranged-to-hit-application'
-      ],
-    ).toMatchObject({ level: 'integrated' });
   });
 
   it('applies Environmental Specialist wind relief to represented moderate-wind missile ranged conditions', () => {
@@ -264,10 +203,5 @@ describe('runAttackPhase to-hit modifier integration', () => {
         (modifier) => modifier.name === 'Environmental Specialist (Wind)',
       ),
     ).toBe(false);
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-        'env-specialist-wind-ranged-to-hit-application'
-      ],
-    ).toMatchObject({ level: 'integrated' });
   });
 });

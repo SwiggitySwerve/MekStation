@@ -5,7 +5,6 @@
  * Used for equipment compatibility filtering and placement validation.
  *
  * @see E:\Projects\megamek - Reference implementation
- * @see openspec/changes/add-multi-unit-type-support/design.md
  */
 
 // Re-export MechLocation for consistency

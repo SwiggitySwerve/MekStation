@@ -4,7 +4,6 @@
  * SimulationRunner save/load round-trips against independent replay,
  * pre-GameCreated / fragment compatibility without fabricating missing facts,
  * and ID/config trust-boundary contracts.
- * @spec openspec/specs/simulation-system/spec.md
  */
 
 import * as fs from 'fs';

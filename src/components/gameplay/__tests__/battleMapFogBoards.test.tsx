@@ -194,7 +194,6 @@ beforeEach(() => {
   sceneProps.current = null;
 });
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 it('keeps the acting unit and melee draft when tapping an empty board cell', async () => {
   const controls = renderPanel(true, [own], { compactMelee: true });
   await screen.findByTestId('scene-stub');

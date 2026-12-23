@@ -8,8 +8,6 @@
  * substitute or a fabricated percentage), and must never be driven by
  * destroyed-component/location counts. Readiness stays a separate
  * projection.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { act, render, screen } from '@testing-library/react';
 

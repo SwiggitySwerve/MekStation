@@ -1,7 +1,5 @@
 /**
  * Scenario Objective Engine — public barrel.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 export {

@@ -11,8 +11,6 @@
  * source-backed consciousness and ammo-explosion resolvers retain their exact
  * MegaMek boundaries (`PilotOptions.java:101-102`, `OptionsConstants.java:209-210`
  * at `goalPins.megamek` = `48fcb2f64a1b3f2d575707ce5653dad64927b587`).
- *
- * @spec openspec/changes/full-combat-parity/specs/spa-combat-integration/spec.md
  */
 
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';

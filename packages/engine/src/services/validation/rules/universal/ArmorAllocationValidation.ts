@@ -8,8 +8,6 @@
  * - MODERATE: >= 40%
  * - LOW: >= 20% (warning)
  * - CRITICAL: < 20% (warning)
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

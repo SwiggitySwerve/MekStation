@@ -1,8 +1,6 @@
 /**
  * Shared pieces of the solo deployment panel: the panel frame and the offered
  * contract terms, shown exactly as the server supplied them.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { useId, type ReactElement, type ReactNode } from 'react';
 

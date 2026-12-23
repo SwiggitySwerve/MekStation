@@ -9,7 +9,6 @@ import { INITIAL_ATTACK_INTENT_STATE } from '../useGameplayStore.attackIntent';
 import { INITIAL_MOVEMENT_INTENT_STATE } from '../useGameplayStore.movementIntent';
 import { usePhysicalAttackPlanStore } from '../useGameplayStore.physicalAttackPlan';
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 const store = useGameplayStore.getState;
 
 /** Sequenced match at Movement with `p1` as the active player activation. */

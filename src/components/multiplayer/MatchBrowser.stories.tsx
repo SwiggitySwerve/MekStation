@@ -4,8 +4,6 @@
  * Per `add-matchmaking-and-spectator` task 3.5: covers the populated,
  * empty, and refreshing states of the match browser. Each story injects
  * a `fetchImpl` stub so the surface renders without a live server.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type { Meta, StoryObj } from '@storybook/react';

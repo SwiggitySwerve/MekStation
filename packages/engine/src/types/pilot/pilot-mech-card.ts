@@ -3,8 +3,6 @@
  *
  * Type definitions for the unified pilot-mech character sheet view.
  * Combines pilot identity, skills, career data with assigned mech information.
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 // =============================================================================

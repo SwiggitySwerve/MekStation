@@ -5,7 +5,7 @@
  * Until this seam `recoverActiveMatches` had exactly two paths: a
  * rewound stream (`tryFoldActivatedRewindBranch`) and everything else,
  * rebuilt from `mp_match_events` with no journal read at all. That
- * second path is the one design.md's S4 says must stop being "the
+ * second path is the one that must stop being "the
  * legacy event table alone".
  *
  * WHAT THIS SLICE READS FROM THE JOURNAL, AND WHAT IT DOES NOT. The
@@ -21,9 +21,6 @@
  * Real boundary only: two temp-file SQLite databases opened the way
  * production opens them (match db + campaign capability db), and every
  * recovery row runs after a COLD REOPEN of both.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

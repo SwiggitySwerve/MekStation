@@ -6,7 +6,7 @@
  *
  * Real sources: mm-data 50f7efef, tag sets below (fluff prose and equipment removed).
  *
- * @spec MegaMek 48fcb2f64 BLKBattleArmorFile.java:90, TestInfantry.java:550
+ * MegaMek 48fcb2f64 BLKBattleArmorFile.java:90, TestInfantry.java:550
  */
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';

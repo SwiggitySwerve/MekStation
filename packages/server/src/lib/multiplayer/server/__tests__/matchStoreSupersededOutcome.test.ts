@@ -15,8 +15,6 @@
  * transaction. Coordinated outcome correction is a separate operation and
  * is covered by the correction saga suites. Every match here is active and
  * no campaign has a receipt for the result.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';

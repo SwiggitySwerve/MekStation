@@ -14,8 +14,6 @@
  * whose `protoMaxJumpMP` this reuses.
  *
  * Pure: no React, store or UI imports.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

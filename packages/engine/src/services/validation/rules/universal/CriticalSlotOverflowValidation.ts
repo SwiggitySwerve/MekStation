@@ -1,8 +1,6 @@
 /**
  * VAL-UNIV-015: Critical Slot Overflow Validation
  * ERROR: Any location exceeds its maximum critical slot capacity
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

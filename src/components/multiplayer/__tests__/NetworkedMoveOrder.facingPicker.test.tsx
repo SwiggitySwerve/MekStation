@@ -4,9 +4,6 @@
  * only redraft the order: nothing is sent until the explicit commit (Lock In),
  * which declares the exact destination, mode and facing as before. Paused and
  * waiting seats cannot change the heading.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

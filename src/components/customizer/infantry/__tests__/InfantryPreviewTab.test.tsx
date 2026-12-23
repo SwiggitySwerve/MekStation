@@ -5,11 +5,6 @@
  * throw the shipped "useUnitStore must be used within a UnitStoreProvider"
  * crash, and that the infantry unit-object dispatches to the 'infantry'
  * record-sheet kind.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- *        Requirement: Preview Tab — Scenario: Preview tab opens without crashing
- * @spec openspec/specs/multi-unit-tabs/spec.md
- *        Requirement: Per-Type Preview Wiring
  */
 
 jest.mock('jspdf', () => ({

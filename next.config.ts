@@ -8,7 +8,7 @@ import {
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { buildSecurityHeaders } from './desktop/electron/securityPolicy';
 import { deploymentTraceExcludes } from './scripts/next/deployment-files.mjs';
@@ -59,23 +59,6 @@ const buildNumber =
   FALLBACK_BUILD_NUMBER;
 const gitSha = runCommand('git rev-parse --short HEAD') || 'unknown';
 const buildVersion = `${appVersion}+${buildNumber}`;
-const campRuntimeRouted = /^[0-9a-f]{64}$/.test(
-  process.env.CAMP01_RUNTIME_LEASE ?? '',
-);
-const camp00NextDistDir = process.env.CAMP01_NEXT_DIST_DIR;
-const nextDistDir =
-  camp00NextDistDir ??
-  (campRuntimeRouted ? process.env.MEKSTATION_NEXT_DIST_DIR : undefined);
-if (nextDistDir && !camp00NextDistDir) {
-  const repositoryRoot = resolve(process.cwd());
-  const resolvedNextDistDir = resolve(repositoryRoot, nextDistDir);
-  if (
-    resolvedNextDistDir === repositoryRoot ||
-    !resolvedNextDistDir.startsWith(`${repositoryRoot}${sep}`)
-  ) {
-    throw new Error('Next output directory escaped the repository root.');
-  }
-}
 
 interface WebpackContext {
   buildId: string;
@@ -110,7 +93,6 @@ function productionHarnessAliases(
 }
 
 const nextConfig = (phase: string): NextConfig => ({
-  ...(nextDistDir ? { distDir: nextDistDir } : {}),
   // Keep the transient Next Dev Tools badge out of Playwright's page scans.
   ...(phase === PHASE_DEVELOPMENT_SERVER &&
   process.env.NEXT_PUBLIC_E2E_MODE === 'true'
@@ -201,7 +183,7 @@ const nextConfig = (phase: string): NextConfig => ({
       );
     }
 
-    // Keep progress feedback for webpack analysis/profile/debug and CAMP-00.
+    // Keep progress feedback for webpack analysis/profile/debug.
     if (!dev && config.plugins) {
       config.plugins.push(
         new webpack.ProgressPlugin({

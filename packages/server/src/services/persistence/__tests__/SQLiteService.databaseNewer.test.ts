@@ -7,8 +7,6 @@
  * and runs on it. From this build on, every build refuses instead, and the
  * refusal leaves the file alone. This also covers a manual file copy, which the
  * backup-restore check cannot see.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import Database from 'better-sqlite3';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';

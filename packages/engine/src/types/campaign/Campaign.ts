@@ -164,9 +164,6 @@ export interface ICampaign {
    * postBattleProcessor, reset by repair completion. Absent entry means
    * the unit has not yet been deployed (or its combat state was reset
    * post-repair).
-   *
-   * See openspec/specs/campaign-unit-combat-state/spec.md for the
-   * canonical shape contract and idempotency rules.
    */
   readonly unitCombatStates: Readonly<Record<string, IUnitCombatState>>;
 
@@ -296,8 +293,6 @@ export interface ICampaign {
    * Present means a shared co-op campaign; `coopSession.mode` decides
    * whether the local user sees host (`HostGmReviewSurface`) or guest
    * (`GuestProposalSurface` overlays) surfaces.
-   *
-   * See openspec/changes/wire-coop-campaign-route/specs/coop-campaign-sync/spec.md.
    */
   readonly coopSession?: ICoopSession;
 
@@ -321,8 +316,6 @@ export interface ICampaign {
    * default). Updated EXCLUSIVELY via the `useCampaignStore.travelToSystem`
    * action so the activity-log entry and seed-dataset validation
    * invariants are enforced together.
-   *
-   * See openspec/changes/wire-starmap-into-campaign/specs/campaign-system/spec.md.
    */
   readonly currentSystemId?: string;
 }

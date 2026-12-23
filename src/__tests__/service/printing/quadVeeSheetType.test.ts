@@ -2,8 +2,6 @@
  * A QuadVee prints on the QuadVee template type with its native two blank seats
  * unless crew was authored (MML 62bf193 PrintMek.java:112-131,343-348;
  * MM 48fcb2f64 QuadVee.java:164-166), and its legs use the quad pip groups.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
  */
 import type { IUnitConfig } from '@/services/printing/RecordSheetService';
 

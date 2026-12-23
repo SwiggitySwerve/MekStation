@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md */
 import type {
   IMechRecordSheetData,
   IRecordSheetMechCrew,

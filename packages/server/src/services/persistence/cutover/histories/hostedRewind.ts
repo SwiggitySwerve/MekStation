@@ -15,9 +15,6 @@
  * Anything else is not proved, and its reason is returned for review. A
  * committed rewind whose tail is still live (a crash before the cut) is
  * one of those: recovery cuts it with a write, which a copy cannot take.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 import type Database from 'better-sqlite3';
 

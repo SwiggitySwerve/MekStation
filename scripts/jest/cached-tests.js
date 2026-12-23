@@ -19,7 +19,7 @@
  *     @swc/core, or if a file does not parse, nothing is dropped,
  *   - the "data inputs" it can read: if any closure file uses fs read APIs,
  *     the digest of every repo directory the closure names (public/data/,
- *     openspec/, docs/, ...), or of the WHOLE repo when it names none; a file
+ *     docs/, ...), or of the WHOLE repo when it names none; a file
  *     using __dirname adds its own directory, widened to the ancestor reached by
  *     the `..` segments in the file,
  *   - the whole repo when the closure spawns child processes or has a dynamic

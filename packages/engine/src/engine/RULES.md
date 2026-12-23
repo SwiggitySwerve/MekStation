@@ -1,14 +1,10 @@
 # Local battle dice and AI decisions
 
-@spec openspec/specs/game-session-management/spec.md
-
 [`GameEngine.createInteractiveSession`](GameEngine.ts) gives a local battle separate dice and AI decision streams initialized from the recorded seed. This covers ordinary campaign encounters, Quick Game, skirmish and spectator play. Hosted matches, solo operations, simulations and scratch decisions have their own recording paths.
 
 ## Recording
 
 For new local games, [createLiveBattleEngine](createLiveBattleEngine.ts) enables alternating turns in skirmish, Quick Game, encounter, campaign fast-forward and demo recordings. The same setup drives manual play and auto-resolve. Recovery uses the release and turn order recorded in the opening.
-
-@spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
 
 After `GameCreated` and `GameStarted`, the [recorder](InteractiveSession.localRandom.ts) marks the first event of each local batch before persistence, including batches that consumed no random numbers.
 

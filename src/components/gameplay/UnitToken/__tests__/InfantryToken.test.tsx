@@ -9,11 +9,6 @@
  *   - Stack indicator "×N" appears only when platoonCount > 1
  *   - Destroyed overlay
  *   - No facing indicator rendered (spec: Infantry has no facing)
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Infantry renders stack icon with count
- *        §Per-Type Facing Rules — Infantry has no facing
- *        §Per-Type Stacking Rules — Infantry platoons stack to 4
  */
 
 import { render, screen } from '@testing-library/react';

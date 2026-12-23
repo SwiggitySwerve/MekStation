@@ -14,8 +14,6 @@
  * taxonomy. See the `piloting-skill-rolls` spec
  * (`Requirement: PSR Reason Code Discriminated Field`) for the
  * code → category mapping.
- *
- * @spec openspec/specs/piloting-skill-rolls/spec.md
  */
 export enum PSRTrigger {
   // Damage triggers

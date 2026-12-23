@@ -1,5 +1,4 @@
 /** Scripted figures never consult a player roster or saved appearance choices.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useMemo, useState } from 'react';
 

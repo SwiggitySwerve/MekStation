@@ -11,9 +11,6 @@
  *
  * @deprecated Import {@link VehicleArmorDiagram} directly. This wrapper exists
  *   only to keep historic call-sites compiling.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Vehicle Diagram Geometry
  */
 
 import React from 'react';

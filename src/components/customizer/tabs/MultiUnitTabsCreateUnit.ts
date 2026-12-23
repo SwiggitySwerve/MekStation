@@ -1,6 +1,5 @@
 import type { TabManagerState } from '@/stores/useTabManagerStore';
 
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import { createAndRegisterAerospace } from '@/stores/aerospaceStoreRegistry';
 import { createAndRegisterBattleArmor } from '@/stores/battleArmorStoreRegistry';
 import { createAndRegisterInfantry } from '@/stores/infantryStoreRegistry';

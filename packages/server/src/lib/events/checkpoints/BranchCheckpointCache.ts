@@ -56,8 +56,6 @@
  * one is a caller's act, and the caller that will is the retroactive
  * rebuild's replay; nothing on either side of this module records for a
  * branch it did not first activate.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

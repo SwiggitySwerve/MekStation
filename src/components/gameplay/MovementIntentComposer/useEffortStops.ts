@@ -4,8 +4,6 @@
  * (reversible until then; a cancelled drag picks nothing), and the arrow,
  * Home and End keys move between stops, picking each. Taps stay the buttons'
  * own clicks. Nothing here locks in or picks without a player action.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import type React from 'react';
 

@@ -15,8 +15,6 @@
  * whether the answer survives on DISK. A signal that lives in an open
  * handle would pass in-process and answer "not started" after a
  * restart, which is the exact failure the marker exists to avoid.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S3)
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

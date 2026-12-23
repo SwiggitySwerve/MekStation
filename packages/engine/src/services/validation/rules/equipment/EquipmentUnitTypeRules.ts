@@ -3,8 +3,6 @@
  *
  * Rules for validating equipment compatibility with unit types and locations.
  * Part of Phase 0.6 of the multi-unit-type-support change.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { isValidLocationForUnitType } from '@/types/construction/UnitLocation';

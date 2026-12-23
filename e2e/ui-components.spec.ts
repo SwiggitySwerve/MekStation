@@ -4,7 +4,6 @@
  * Tests for key UI components like unit cards, armor diagrams,
  * and hex grid displays.
  *
- * @spec openspec/specs/e2e-testing/spec.md
  * @tags @ui @components
  */
 

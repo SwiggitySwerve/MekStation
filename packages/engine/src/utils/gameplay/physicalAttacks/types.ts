@@ -97,8 +97,6 @@ export function isPhysicalAirborneVtolOrWigeTarget(
  * shape emitted by players (human UI + bot). `limb` is required for
  * `punch` and `kick` (which arm / leg) and may be supplied for club
  * attacks. Other attack types ignore `limb`.
- *
- * @spec openspec/changes/implement-physical-attack-phase/tasks.md § 2
  */
 export interface IPhysicalAttackDeclaration {
   readonly attackerId: string;

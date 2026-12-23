@@ -19,9 +19,6 @@
  *
  * A deliberately wrong fixture must fail the assertion — proven by the
  * negative-control case at the end.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Pip-Count Fidelity Gate)
  */
 
 import type {

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-info-banner/spec.md */
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import {

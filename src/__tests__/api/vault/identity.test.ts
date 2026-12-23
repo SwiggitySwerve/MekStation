@@ -5,8 +5,6 @@
  * - GET: Check if identity exists
  * - POST: Create new identity
  * - PATCH: Update display name
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

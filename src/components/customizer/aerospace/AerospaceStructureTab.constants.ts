@@ -3,8 +3,6 @@
  *
  * Static option arrays consumed by the Structure Tab section components.
  * Extracted from AerospaceStructureTab.tsx during section decomposition.
- *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 
 import {

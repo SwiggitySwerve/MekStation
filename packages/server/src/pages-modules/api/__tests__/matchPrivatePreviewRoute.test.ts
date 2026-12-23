@@ -15,8 +15,6 @@
  *   "does this ref exist and am I allowed to see it".
  * - **Every attempt is recorded.** Granted for the GM, denied for the
  *   player, in the private access audit.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

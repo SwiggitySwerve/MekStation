@@ -18,9 +18,6 @@
  * broadcast around it (design D4 steps 4-6). Keeping the validation
  * pure makes the spec scenario "an over-balance spend mutates nothing"
  * structurally true: a rejected intent simply never produces an event.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D4, D8)
  */
 
 import type {

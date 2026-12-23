@@ -5,8 +5,6 @@
  * lobbies with layout/host/occupancy, one-click join navigates to
  * `/multiplayer/lobby/[roomCode]`, reflects lobby lifecycle changes on
  * refresh, and shows an empty state (not an error) when no lobbies.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import '@testing-library/jest-dom';

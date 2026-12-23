@@ -14,8 +14,6 @@
  * Authentication: requires a valid signed `IPlayerToken` — the verified
  * `playerId` is bound onto the spectator seat. A client-supplied id is
  * never trusted (mirrors `POST /matches`).
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-server/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

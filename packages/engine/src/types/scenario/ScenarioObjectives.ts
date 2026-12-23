@@ -1,8 +1,6 @@
 /**
  * Scenario Generation Interfaces
  * Type definitions for scenario templates, OpFor generation, and battle modifiers.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
@@ -20,22 +18,20 @@ import { ScenarioObjectiveType } from './ScenarioEnums';
  * Canonical hex-coordinate key — the `"q,r"` string produced by
  * `coordToKey`. Used as the map key for the objective-marker map carried
  * on the game session.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 export type HexKey = string;
 
 /**
  * Side that can control an objective hex. `'neutral'` is the
  * uncontrolled state — every generated marker starts neutral
- * (design.md Open Question: generated scenarios start all markers
+ * (generated scenarios start all markers
  * neutral; campaign scenarios may pre-assign in a later change).
  */
 export type ObjectiveSide = 'player' | 'opponent' | 'neutral';
 
 /**
  * Control rule used to decide which side holds an objective hex.
- * Only `'sole-occupancy'` is supported today (design.md D3): a side
+ * Only `'sole-occupancy'` is supported today: a side
  * controls a hex when it has >=1 unit on it and the opposing side has 0.
  */
 export type ObjectiveControlRule = 'sole-occupancy';
@@ -51,9 +47,7 @@ export type ObjectiveMarkerType = 'capture' | 'defend' | 'breakthrough';
 /**
  * A single scenario objective bound to one hex. Markers live on the
  * game session in an `objectives: Record<HexKey, IObjectiveMarker>`
- * map (design.md D1) — `IHex` is never modified.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
+ * map — `IHex` is never modified.
  */
 export interface IObjectiveMarker {
   /** Stable unique id (e.g. `objective-1`). */
@@ -83,8 +77,6 @@ export interface IObjectiveMarker {
 /**
  * Decided outcome returned by `evaluateObjectiveOutcome`. `null` (not
  * this interface) is returned while a scenario is still undecided.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 export interface IObjectiveOutcome {
   /** Always `true` — the presence of this object means "decided". */

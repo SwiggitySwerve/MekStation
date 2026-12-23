@@ -10,8 +10,6 @@
  * Mandated by Council #2 (Cluster E roster-employment hard-cutover, decision
  * 2026-05-02). The two-arg helper signature `(entry, pilot | null)` SHALL NOT
  * internally call `vault.find(...)` — helpers receive pre-resolved pilots.
- *
- * @spec openspec/specs/campaign-personnel-architecture/spec.md — Pre-join template requirement
  */
 
 import type { IPilot } from '@/types/pilot/PilotInterfaces';

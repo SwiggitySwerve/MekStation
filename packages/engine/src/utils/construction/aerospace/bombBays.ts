@@ -23,7 +23,6 @@
  * `bombCapacity` field; this construction-time helper does not modify
  * that path.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Equipment Mounting per Arc
  */
 

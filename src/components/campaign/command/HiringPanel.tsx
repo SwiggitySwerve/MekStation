@@ -10,7 +10,6 @@
  * wires to `campaignCommandActions.hireCandidate`, which routes through
  * the existing personnel-management hiring logic.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module components/campaign/command/HiringPanel
  */
 

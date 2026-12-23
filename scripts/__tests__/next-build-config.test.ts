@@ -1,4 +1,3 @@
-/** @spec openspec/specs/e2e-testing/spec.md */
 import { spawnSync } from 'child_process';
 import path from 'path';
 

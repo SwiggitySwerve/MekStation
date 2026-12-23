@@ -33,9 +33,6 @@
  * alone made a mid-match joiner hold different event objects than a
  * continuously-connected client on the same match, which
  * `mirrorConvergence` caught.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-authority-redaction/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (11.1)
  */
 
 import type { IGameEvent } from '@/types/gameplay';

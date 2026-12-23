@@ -1,6 +1,5 @@
 /**
  * Construction constants from TechManual
- * @spec openspec/specs/phase-2-construction/
  */
 
 import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
@@ -47,7 +46,6 @@ export const CRITICAL_SLOTS_DEFAULT = 12;
  * BattleMech tonnage range (10-200, step 5).
  * Ultralight: 10-15, Standard: 20-100, Superheavy: 105-200.
  * MegaMek 48fcb2f64: TestMek.java:1814-1820; Mek.java:1068-1069.
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export const BATTLEMECH_TONNAGE = { min: 10, max: 200, step: 5 } as const;
 

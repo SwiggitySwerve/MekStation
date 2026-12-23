@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 

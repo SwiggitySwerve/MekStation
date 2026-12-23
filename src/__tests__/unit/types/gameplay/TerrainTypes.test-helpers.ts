@@ -489,7 +489,43 @@ describe('TerrainTypes', () => {
     });
   });
 
+  it('describes every terrain type and no other', () => {
+    expect(Object.keys(TERRAIN_PROPERTIES).sort()).toEqual(
+      Object.values(TerrainType).sort(),
+    );
+  });
+
+  it('changes to-hit numbers only for these terrains', () => {
+    const terrains = Object.values(TerrainType).filter((type) => {
+      const props = TERRAIN_PROPERTIES[type];
+      return (
+        props.toHitInterveningModifier !== 0 ||
+        props.toHitTargetInModifier !== 0
+      );
+    });
+    expect(terrains.sort()).toEqual(
+      [
+        TerrainType.Building,
+        TerrainType.HeavyIndustrial,
+        TerrainType.HeavyWoods,
+        TerrainType.LightWoods,
+        TerrainType.PlantedField,
+        TerrainType.Smoke,
+        TerrainType.Swamp,
+        TerrainType.Water,
+      ].sort(),
+    );
+  });
+
   describe('Heat effects', () => {
+    it('should heat or cool a unit only in fire and water', () => {
+      expect(
+        Object.values(TerrainType)
+          .filter((type) => TERRAIN_PROPERTIES[type].heatEffect !== 0)
+          .sort(),
+      ).toEqual([TerrainType.Fire, TerrainType.Water].sort());
+    });
+
     it('should have reasonable heat effect ranges', () => {
       Object.values(TerrainType).forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];

@@ -15,7 +15,6 @@ import { getRangeModifierForBracket } from './rangeModifiers';
 /**
  * MegaMek 48fcb2f64a1b, TargetRoll.java:328–338 sums all ordinary terms.
  * MekStation represents an impossible ranged roll as 13 after summation.
- * @spec openspec/specs/to-hit-resolution/spec.md
  */
 export function capRangedTargetNumber(total: number): number {
   return Math.min(total, 13);

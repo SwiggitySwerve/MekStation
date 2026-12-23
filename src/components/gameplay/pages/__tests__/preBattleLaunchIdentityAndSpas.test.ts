@@ -1,9 +1,6 @@
 /**
  * Pre-battle force/skirmish launch identity normalization (G5) and trusted
  * assigned-pilot SPA projection (G6).
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
- * @spec openspec/specs/spa-combat-integration/spec.md
  */
 
 import type { NextRouter } from 'next/router';

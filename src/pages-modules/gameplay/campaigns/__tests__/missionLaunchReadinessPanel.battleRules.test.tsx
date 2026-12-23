@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/campaign-presets/spec.md
- */
 import { render, screen, within } from '@testing-library/react';
 
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';

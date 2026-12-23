@@ -7,8 +7,6 @@
  * - Compare versions (diff)
  * - Rollback to previous versions
  * - Prune old versions
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { MockVersionHistoryRepository } from '@/__tests__/helpers/vault';

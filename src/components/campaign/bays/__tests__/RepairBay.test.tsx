@@ -1,14 +1,16 @@
 /**
  * Repair Bay — render tests
  *
- * Covers tasks.md 3.5 and the spec scenarios "Repair Bay lists tickets
+ * Covers the scenarios "Repair Bay lists tickets
  * grouped by unit", "Priority reorder persists", "Repair Bay empty state".
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+
+import { projectRepairBay } from '@/lib/campaign/inventory/projectCampaignInventory';
 
 import {
   SAMPLE_REPAIR_BAY,
@@ -78,6 +80,54 @@ describe('RepairBay', () => {
     expect(group).toHaveTextContent('Center Torso');
     expect(group).toHaveTextContent('1.4h');
     expect(group).not.toHaveTextContent(/unit-1798|center_torso|1\.40/);
+  });
+
+  it('names the damaged part and says when it needs none', () => {
+    const ticket = (over: Partial<IRepairTicket>): IRepairTicket => ({
+      ticketId: 'ticket',
+      unitId: 'unit-atlas',
+      kind: 'component',
+      expectedHours: 4,
+      partsRequired: [],
+      source: 'combat',
+      matchId: 'match-1',
+      createdAt: '3025-01-05T00:00:00.000Z',
+      status: 'queued',
+      ...over,
+    });
+    render(
+      <RepairBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={projectRepairBay([
+          ticket({
+            ticketId: 'motive',
+            componentName: 'Motive System',
+            location: 'Left',
+          }),
+          ticket({
+            ticketId: 'avionics',
+            componentName: 'Avionics',
+            location: 'leftWing',
+            partsRequired: [
+              { partId: 'Avionics', quantity: 1, matched: false },
+            ],
+            status: 'parts-needed',
+          }),
+          ticket({ ticketId: 'si', kind: 'structure', location: 'si' }),
+        ])}
+        onReorder={() => {}}
+      />,
+    );
+    const motive = screen.getByTestId('repair-ticket-motive');
+    expect(motive).toHaveTextContent('Motive System');
+    expect(motive).toHaveTextContent('No Parts Needed');
+    const avionics = screen.getByTestId('repair-ticket-avionics');
+    expect(avionics).toHaveTextContent('Avionics');
+    expect(avionics).toHaveTextContent('Left Wing');
+    expect(avionics).toHaveTextContent('Parts Needed');
+    expect(screen.getByTestId('repair-ticket-si')).toHaveTextContent(
+      'Structural Integrity',
+    );
   });
 
   it('renders expected-hours and parts-ready as read-only text (no inputs)', () => {

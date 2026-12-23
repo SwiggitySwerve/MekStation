@@ -2,8 +2,6 @@
  * Validation Rule Interfaces
  *
  * Defines the core validation rule system interfaces.
- *
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 /**

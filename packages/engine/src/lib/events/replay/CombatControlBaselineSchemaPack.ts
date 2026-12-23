@@ -1,8 +1,6 @@
 /**
  * Baseline v1 replay schema for `UnitControlChanged`, the event that says
  * which player commands a co-op mission unit.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { z } from 'zod';
 

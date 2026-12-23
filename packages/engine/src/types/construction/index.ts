@@ -1,7 +1,5 @@
 /**
  * Construction Types Barrel Export
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 export { createEmptyArmorAllocation } from './ArmorAllocation';

@@ -30,9 +30,6 @@
  * Server-side only — `persistEncounterGame` is Node-only by design. The
  * shouldPersistToDisk three-gate guard inside it falls through cleanly
  * when called from this handler under `next dev` or production.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

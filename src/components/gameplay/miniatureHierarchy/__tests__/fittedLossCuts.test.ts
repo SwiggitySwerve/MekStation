@@ -1,7 +1,6 @@
 /**
  * Fitted loss cuts: which cuts a print gets, what makes it fall back to the
  * default cuts, and what the committed data may hold.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { logger } from '@/utils/logger';

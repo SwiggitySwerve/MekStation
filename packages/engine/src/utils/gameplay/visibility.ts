@@ -1,7 +1,5 @@
 /**
  * Per-player unit visibility helpers for fog-of-war filtering.
- *
- * @spec openspec/specs/spatial-combat-system/spec.md
  */
 
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';

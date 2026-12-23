@@ -2,8 +2,6 @@
  * AwardRibbon Component
  * Compact horizontal ribbon for showing key awards in pilot cards.
  * Shows first N awards with "+X more" overflow indicator.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useMemo } from 'react';
 

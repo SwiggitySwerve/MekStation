@@ -12,7 +12,6 @@
  * caller never has to re-check.
  *
  * @module lib/campaign/encounter/materializeCampaignMissionEncounter.rest
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

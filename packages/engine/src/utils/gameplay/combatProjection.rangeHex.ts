@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
   ICombatRangeHex,
   IHexCoordinate,
@@ -140,6 +139,7 @@ function buildCombatRangeHex(
     projectedTargetUnit: targetState.projectedTargetUnit,
     directLos: targetHasDirectLos,
     attackerIsRepresentedVehicle,
+    primaryTargetId: input.primaryTargetId,
   });
   const mountState = deriveAvailableWeaponState({
     distance: rangeArc.distance,
@@ -265,6 +265,7 @@ function buildCombatRangeHex(
       projectedTargetUnit: targetState.projectedTargetUnit,
       directLos: targetHasDirectLos,
       attackerIsRepresentedVehicle,
+      primaryTargetId: input.primaryTargetId,
     }),
     indirectFirePermitted: indirectFire?.available === true,
     indirectFireUnavailableReason,

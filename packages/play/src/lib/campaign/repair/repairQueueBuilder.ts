@@ -27,7 +27,21 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
+
 import { partIdFor } from '../partIdentity';
+
+/**
+ * Damage that is put right without a spare part. MekHQ e7adc2c6f
+ * MotiveSystem.java:163-166 has no replacement part for a motive system, and
+ * its crews are treated (Unit.java:6072, 6646).
+ */
+const NEEDS_NO_PART: ReadonlySet<string> = new Set([
+  'commander',
+  'copilot',
+  'driver',
+  MOTIVE_SYSTEM,
+]);
 
 // =============================================================================
 // Hour Estimates
@@ -118,7 +132,6 @@ function componentTicketId(
 
 /** One slot per order. Existing generated IDs already carry the exact slot.
  * A manual ticket with no slot identifies one matching component by name.
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 export function withoutReplacedComponent(
   destroyed: readonly IDestroyedComponent[],
@@ -164,7 +177,8 @@ export interface IBuildTicketsInput {
  *   1. One armor ticket per location with armor loss
  *   2. One structure ticket per location with structure loss
  *      (also covers fully destroyed locations)
- *   3. One component ticket per destroyed component
+ *   3. One component ticket per destroyed component; a vehicle's motive
+ *      system and wounded crew need work but no part
  *   4. One ammo ticket per bin where current < max
  *
  * If the unit is intact, returns an empty array.
@@ -248,6 +262,7 @@ export function buildTicketsFromUnitState(
 
   // 3. Component tickets — one per destroyed component
   for (const component of state.destroyedComponents) {
+    const workOnly = NEEDS_NO_PART.has(component.componentType);
     tickets.push({
       ticketId: componentTicketId(matchId, state.unitId, component),
       unitId: state.unitId,
@@ -255,17 +270,19 @@ export function buildTicketsFromUnitState(
       location: component.location,
       componentName: component.name,
       expectedHours: estimateRepairHours('component', 1),
-      partsRequired: [
-        {
-          partId: component.name,
-          quantity: 1,
-          matched: false,
-        },
-      ],
+      partsRequired: workOnly
+        ? []
+        : [
+            {
+              partId: component.name,
+              quantity: 1,
+              matched: false,
+            },
+          ],
       source: 'combat',
       matchId,
       createdAt,
-      status: 'parts-needed',
+      status: workOnly ? 'queued' : 'parts-needed',
     });
   }
 

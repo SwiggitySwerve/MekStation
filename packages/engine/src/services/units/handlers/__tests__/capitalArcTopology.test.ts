@@ -12,8 +12,6 @@
  *   Hull and the two broadsides are never armored.
  * - DropShip armor (exactly 4): Nose, Right Side, Left Side, Aft
  *   (BLKDropshipFile.java:192-199, BLKAeroSpaceFighterFile.java:63-66).
- *
- * @spec establish-all-unit-data-parity: faithful source-unit semantics
  */
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';

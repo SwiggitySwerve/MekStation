@@ -39,8 +39,6 @@
  *    the campaign is. Mapping it onto `date` because a time cascade moves
  *    both would be inventing a classification; naming it is honest and
  *    keeps the map total.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 /**

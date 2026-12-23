@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
 import {
@@ -17,6 +18,10 @@ export function UIBehaviorSettings({
   const setConfirmOnClose = useUIBehaviorStore((s) => s.setConfirmOnClose);
   const showTooltips = useUIBehaviorStore((s) => s.showTooltips);
   const setShowTooltips = useUIBehaviorStore((s) => s.setShowTooltips);
+  const automaticSteps = useTacticalSettingsStore((s) => s.automaticSteps);
+  const setAutomaticSteps = useTacticalSettingsStore(
+    (s) => s.setAutomaticSteps,
+  );
 
   return (
     <SettingsSection
@@ -39,6 +44,13 @@ export function UIBehaviorSettings({
         description="Display helpful tooltips on hover"
         checked={showTooltips}
         onChange={setShowTooltips}
+      />
+
+      <Toggle
+        label="Automatic Battle Steps"
+        description="In skirmish and campaign battles, move on by itself when there is nothing to choose. Stops for your next choice, a new injury or a revealed enemy."
+        checked={automaticSteps}
+        onChange={setAutomaticSteps}
       />
     </SettingsSection>
   );

@@ -1,7 +1,5 @@
 /**
  * Aerospace fuel tests.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/movement-system/spec.md (Fuel)
  */
 
 import { AerospaceEventType } from '../events';

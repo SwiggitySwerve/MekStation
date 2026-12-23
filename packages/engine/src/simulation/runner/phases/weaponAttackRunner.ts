@@ -17,7 +17,11 @@ import { IViolation } from '../../invariants/types';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { createWeaponAttackManifestResolver } from './weaponAttackManifest';
-import { runWeaponAttackForUnit } from './weaponAttackUnit';
+import {
+  type IDeclaredWeaponShot,
+  resolveDeclaredWeaponShot,
+} from './weaponAttackShots';
+import { declareWeaponAttacksForUnit } from './weaponAttackUnit';
 
 export function runAttackPhase(options: {
   state: IGameState;
@@ -86,11 +90,14 @@ export function runAttackPhase(options: {
   const getOrSeedManifest = createWeaponAttackManifestResolver(manifestsByUnit);
   const d6Roller = createD6Roller(random);
 
+  // Every unit declares on the undamaged board, then all the fire resolves in
+  // the order declared, as in a player's battle (TWPhaseEndManager.java:193-199).
+  const shots: IDeclaredWeaponShot[] = [];
   for (const unitId of Object.keys(currentState.units)) {
     const allAIUnits = Object.values(currentState.units).map((unit) =>
       toAIUnitState(unit, weaponsByUnit?.get(unit.id)),
     );
-    currentState = runWeaponAttackForUnit({
+    const declared = declareWeaponAttacksForUnit({
       currentState,
       unitId,
       botPlayer,
@@ -105,7 +112,10 @@ export function runAttackPhase(options: {
       environmentalConditions,
       optionalRules,
     });
+    currentState = declared.state;
+    shots.push(...declared.shots);
   }
+  currentState = shots.reduce(resolveDeclaredWeaponShot, currentState);
 
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;

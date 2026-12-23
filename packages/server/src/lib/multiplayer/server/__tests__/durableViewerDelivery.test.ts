@@ -9,7 +9,6 @@
  * still starts at 0, write-through matches the in-memory slots
  * including send-failure (-1), and a store without the port stays
  * byte-identical to today.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';

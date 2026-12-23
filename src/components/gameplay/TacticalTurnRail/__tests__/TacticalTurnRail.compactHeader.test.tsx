@@ -1,8 +1,6 @@
 /**
  * Compact battle header: viewer-relative force tones, inline morale and the
  * single primary phase-advance action.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md "Tactical Turn Order Rail"
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';

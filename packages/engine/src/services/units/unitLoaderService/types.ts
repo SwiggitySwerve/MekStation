@@ -6,8 +6,6 @@ import type { ProtoMechState } from '@/stores/protoMechState';
  * Unit Loader Service - Type Definitions
  *
  * Types and interfaces for unit loading and serialization.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import type { VehicleState } from '@/stores/vehicleState';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';

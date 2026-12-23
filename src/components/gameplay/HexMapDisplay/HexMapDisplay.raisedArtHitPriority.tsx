@@ -16,8 +16,6 @@
  *
  * Fog: hidden and last-known contacts draw no raised model, so they never
  * yield and neither their live position nor their fitted parts are read.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

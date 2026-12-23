@@ -10,7 +10,6 @@ import {
  * Shared state for one reconciliation run: the verified inputs, the
  * blocker list and read access to browser values by their snapshot source.
  * Values are read only to hash or compare them; none is copied out.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type {
   IBattleIdentity,

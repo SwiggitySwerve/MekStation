@@ -7,8 +7,6 @@
  * monotonic `sequence` order up to and including the highest event with
  * `event.sequence <= currentSequence`, applying the covered on-map event
  * families. All other event types pass through silently.
- *
- * @spec openspec/changes/add-replay-viewer-from-ndjson/specs/combat-analytics/spec.md
  */
 
 import { useMemo } from 'react';

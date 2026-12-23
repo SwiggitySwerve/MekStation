@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Bounded model of a version 4 (alternating) battle turn, explored with the
  * repository's breadth-first checker over the production session commands.
  * The model owns no turn rule: every transition calls the real command, and

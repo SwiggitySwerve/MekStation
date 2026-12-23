@@ -11,7 +11,6 @@
  * deterministic signal the scorer consumes — so prestige updates are a
  * pure function of the battle outcome.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/prestige/prestigeScorer
  */
 

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { IAdaptedUnit } from '@/engine/types';
 import type {

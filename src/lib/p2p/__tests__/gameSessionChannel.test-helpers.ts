@@ -693,6 +693,8 @@ describe('game session role and intent contracts', () => {
       'goProne',
       'activateMovementEnhancement',
       'torsoTwist',
+      'clearTurretJam',
+      'switchStealthArmor',
       'declareAttack',
       'declarePhysical',
       'requestSpot',

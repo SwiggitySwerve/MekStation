@@ -154,7 +154,6 @@ export interface IPhysicalAttackTonnages {
  * (`InteractiveSession.getUnitTonnage`, the entries the physical command
  * resolves with), so row, forecast and commit agree. An explicit attacker
  * override (panel prop) wins; a missing entry uses the stand-in.
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 export function resolvePhysicalAttackTonnages({
   interactiveSession,

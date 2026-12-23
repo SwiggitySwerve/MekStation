@@ -17,7 +17,6 @@
  * The client, host and both SQLite files are real; only the socket is
  * in-process. The order carries a new id and the client's own current
  * head, so a refusal cannot be a duplicate or a stale-head refusal.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

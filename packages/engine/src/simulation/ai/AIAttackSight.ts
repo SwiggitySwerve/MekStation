@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * Per-activation facts for a bot's actual opponents. Neither a session nor
  * other units' state is exposed to the bot. A blocked path requires an
  * elected spotter or a represented alternative before a mount is eligible.

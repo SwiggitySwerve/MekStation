@@ -1,7 +1,5 @@
 /**
  * Aerospace hit-location tests — exhaustive (direction × roll).
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (2.5)
  */
 
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';

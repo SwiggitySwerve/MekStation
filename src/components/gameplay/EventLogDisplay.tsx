@@ -3,9 +3,6 @@
  * Shows chronological game events with filtering. Long logs are windowed
  * (only the rows in view are mounted), with keyboard paging and a search
  * box that reaches every row (perf P3, PARITY-PLAN §204 option a).
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React, {
@@ -71,9 +68,6 @@ export interface EventLogDisplayProps {
    *
    * @param eventId - stable id of the clicked event
    * @param unitId  - unit id from the event payload, if present
-   *
-   * @spec openspec/specs/tactical-map-interface/spec.md
-   *   "Feed row focuses event participants" scenario
    */
   onRowFocus?: (eventId: string, unitId?: string) => void;
   /**

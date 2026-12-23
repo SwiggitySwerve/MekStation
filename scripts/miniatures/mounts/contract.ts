@@ -13,7 +13,7 @@
  *   child_to_body = parent_to_body × module_to_parent × child_to_module
  *
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * Design: openspec/planning/miniature-weapon-mounts.md (Draft connection contract)
+ * Design: docs/miniature-weapon-mounts.md (Draft connection contract)
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';

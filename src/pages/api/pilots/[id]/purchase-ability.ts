@@ -20,9 +20,6 @@
  *
  * Backward compatibility: clients posting only `{ abilityId }` keep
  * working exactly as before.
- *
- * @spec openspec/specs/pilot-system/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

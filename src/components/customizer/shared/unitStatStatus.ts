@@ -13,8 +13,6 @@
  * condition never reads as two severities. Red stays reserved for errors.
  * The hues themselves belong to the severity vocabulary (`BuildStatusLabel`).
  * This is a presentation tier only; the validator does not report it.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import type { IHeatGeneration } from '@/services/construction/CalculationService';

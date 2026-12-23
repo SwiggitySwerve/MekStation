@@ -2,7 +2,6 @@
  * Room-code guest path: grant resolve-or-issue, genesis-seeded
  * snapshot-plus-tail, replica backing, rejoin cursor, and scope filter
  * (task 3.5). Intent/veto/arbitration still uses CampaignProposal.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';

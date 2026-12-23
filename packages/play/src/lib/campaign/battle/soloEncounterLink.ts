@@ -2,8 +2,6 @@
  * Live recovery and inspection of a stopped copy require the same link.
  * A completed battle can outlive its encounter. An existing encounter
  * must always identify this match, including on a settlement retry.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { EncounterStatus } from '@/types/encounter';
 import { GameStatus } from '@/types/gameplay';

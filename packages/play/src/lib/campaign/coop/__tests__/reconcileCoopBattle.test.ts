@@ -5,8 +5,6 @@
  * Covers: post-battle consequences become CO1 campaign events through
  * the host; the derivation reads salvage/roster facts from the combat
  * outcome; combat and campaign logs stay separate.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import type {

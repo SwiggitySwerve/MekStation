@@ -4,7 +4,6 @@
  * assignment pair; the assigned-construction resolver rebuilds the bytes a
  * custom revision would give today, so a frozen copy can be compared with
  * its library version without copying either body into the report.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

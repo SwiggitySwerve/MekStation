@@ -17,7 +17,6 @@ import {
   serializeCampaign,
 } from '../useCampaignStore.persistence';
 
-/** @spec openspec/changes/seed-initial-personnel-market/specs/markets-system/spec.md */
 describe('initial personnel market at campaign creation', () => {
   beforeEach(() => {
     jest.useFakeTimers();

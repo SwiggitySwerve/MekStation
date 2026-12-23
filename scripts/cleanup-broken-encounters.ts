@@ -23,9 +23,6 @@
  *   --manifest-only        Skip deletes + repairs; only write manifest.
  *   --cwd <path>           Override working dir for manifest output (test).
  *   --help                 Print usage and exit 0.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: One-Time Cleanup Script for Existing Broken Drafts)
  */
 
 import * as fs from 'fs';

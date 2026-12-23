@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {

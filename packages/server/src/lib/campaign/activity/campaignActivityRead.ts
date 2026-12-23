@@ -22,8 +22,6 @@
  * supplies SQLite-backed ones; a test supplies whatever it can prove
  * with. Neither is constructed here, so this module never opens a
  * database just by being imported.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { ICampaignActivityEntry } from '@/lib/campaign/activity/campaignActivityProjection';

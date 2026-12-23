@@ -2,8 +2,6 @@
  * Validation Orchestrator Tests
  *
  * Tests for validation orchestration and aggregation.
- *
- * @spec openspec/specs/validation-patterns/spec.md
  */
 
 import {

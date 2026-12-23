@@ -5,8 +5,6 @@
  * gates rendering on `reviewReady(matchId)`. This focused test asserts
  * the selector tracks the pending-outcome queue without subscribing to
  * the full list (so the dashboard banner can call it cheaply).
- *
- * @spec openspec/changes/add-post-battle-review-ui/specs/post-battle-ui/spec.md
  */
 
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';

@@ -1,8 +1,5 @@
 /**
  * Glider ProtoMech tests.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement glider-protomech-fall-rule
  */
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';

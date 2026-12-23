@@ -10,8 +10,6 @@
  *   - LOS on attacker + NARC-marked → direct-fire pass-through (no indirect)
  *   - Both NARC and iNarc true → NARC wins (basis='narc')
  *   - Neither flag set (undefined) → backward-compat: no override, rejected
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md §3
  */
 
 import { MovementType } from '@/types/gameplay';

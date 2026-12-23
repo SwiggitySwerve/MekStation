@@ -1,8 +1,5 @@
 /**
  * Battle Armor stealth / mimetic to-hit bonus tests.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   (Section 7)
  */
 
 import type { BattleArmorStealthKind } from '@/types/gameplay';

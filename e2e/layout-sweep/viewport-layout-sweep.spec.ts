@@ -276,10 +276,8 @@ test.describe('Viewport layout sweep', () => {
  * the front-door observable the e2e-testing spec delta names ("the
  * identifier SHALL come from the loader's post-navigation URL"). Reading
  * this instead of `loadCampaignPack`'s return value keeps the sweep
- * decoupled from an uncontracted loader-implementation surface: the merged
- * scenario-packs spec's Front-Door Loading Contract only promises `page.goto`
- * lands on the target route (openspec/specs/scenario-packs/spec.md), it says
- * nothing about the loader's return shape.
+ * decoupled from the loader: it only promises that `page.goto` lands on the
+ * target route, and nothing about its return shape.
  */
 function campaignIdFromUrl(url: string): string | undefined {
   const segments = new URL(url).pathname.split('/').filter(Boolean);

@@ -14,8 +14,6 @@
  *   match exists, and not a leftover private_record row. The probe is
  *   the only thing that can compute the impact, so "was the probe asked"
  *   is the assertion.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

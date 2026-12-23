@@ -1,7 +1,5 @@
 /**
  * Secondary weapon count stays savable and explicit when the squad changes.
- *
- * @spec openspec/specs/infantry-unit-system/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import fs from 'node:fs';

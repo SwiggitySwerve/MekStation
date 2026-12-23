@@ -8,9 +8,6 @@
  * Offensive BV combines forward and rear weapon groups; the weaker group
  * contributes at 50%, with Fuselage mounts included in the forward group.
  * Speed factor uses the average of Safe and Max Thrust rather than ground MP.
- *
- * @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-aerospace-battle-value/specs/aerospace-unit-system/spec.md
  */
 
 /** Public compatibility facade; implementations are split by responsibility. */

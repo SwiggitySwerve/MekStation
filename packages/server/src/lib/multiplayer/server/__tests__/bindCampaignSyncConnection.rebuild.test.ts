@@ -3,8 +3,6 @@
  * is held (umbrella 16.3 clause A). Gating at the three mutating arms
  * is what stops a proposal, a decision, or a host intent from committing
  * into the history the correction is replacing.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type Database from 'better-sqlite3';

@@ -2,8 +2,6 @@
  * Editable mech shape read by CalculationService and ValidationService.
  *
  * `editableMechProjection` builds it from editor state.
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { CockpitType } from '@/types/construction/CockpitType';

@@ -165,7 +165,6 @@ function makeSupportBarStore(patch: BarMaterialStatePatch = {}) {
 }
 
 describe('Canonical non-BAR support vehicles agree between editor tab and status bar', () => {
-  /** @spec openspec/specs/vehicle-unit-system/spec.md */
   it('lets the player correct the Air Car fuel error without losing the other reasons', () => {
     const store = createVehicleStore(loadCanonicalVehicle('Air Car.json'));
     const onNavigate = jest.fn();

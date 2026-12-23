@@ -3,8 +3,6 @@
  *
  * Registers all unit type handlers with the UnitTypeRegistry.
  * Call initializeUnitTypeHandlers() at application startup.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { logger } from '@/utils/logger';

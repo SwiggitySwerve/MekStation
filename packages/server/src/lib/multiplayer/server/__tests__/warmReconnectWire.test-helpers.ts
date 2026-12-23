@@ -9,7 +9,6 @@
  * the test must run on Jest fake timers. `withLostReplies` discards
  * every server frame sent while it runs: the command still commits, but
  * the client never hears about it.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import {

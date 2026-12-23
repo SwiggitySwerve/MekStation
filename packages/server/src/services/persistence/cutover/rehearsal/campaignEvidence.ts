@@ -1,7 +1,6 @@
 /**
  * Name evidence left behind by a missing campaign without publishing private
  * row keys. Keep these joins outside the hashed inventories.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

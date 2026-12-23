@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/campaign-persistence/spec.md
  * Builds the page-side owner bundle in memory with the repo's esbuild and
  * wraps it so its module code runs with browser globals shadowed. Only the
  * storage handles the adapter captures before loading reach the owners.

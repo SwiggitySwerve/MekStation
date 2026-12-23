@@ -5,8 +5,6 @@
  * Uses API routes for persistence to avoid bundling SQLite in the browser.
  * Campaign roster ownership lives in the campaign `useForcesStore`; this store
  * owns standalone force summaries, selection, validation, and force API actions.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import { create } from 'zustand';

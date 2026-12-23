@@ -3,8 +3,6 @@
  * operation review settlement cannot use must make the rehearsal unclean,
  * in snapshot and journal authority. The valid review stays clean. The
  * rehearsal never writes its sources.
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';

@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';

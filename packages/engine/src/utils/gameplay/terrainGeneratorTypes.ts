@@ -4,8 +4,6 @@
  * Extracted into a leaf module so the base generator (`terrainGenerator.ts`)
  * and the feature overlay (`terrainFeatures.ts`) can both depend on these
  * without a circular import.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 
 import type { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -18,8 +16,6 @@ export type BiomeType = 'temperate' | 'desert' | 'arctic' | 'urban' | 'jungle';
  *
  * Each directive asks the feature-application pass to overlay a terrain
  * type onto the base-generated grid as seeded clusters.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 export interface IFeatureDirective {
   /** The terrain type to stamp onto the grid. */
@@ -40,8 +36,6 @@ export interface TerrainGeneratorConfig {
    * empty, `generateTerrain` produces output identical to base biome
    * generation. The feature-application pass applies directives in a fixed
    * order independent of their order here.
-   *
-   * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
    */
   readonly presetFeatures?: readonly IFeatureDirective[];
 }

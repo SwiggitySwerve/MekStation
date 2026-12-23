@@ -10,8 +10,6 @@
  * Loads the session from the in-memory `useGameplayStore` (same
  * source the gameplay page wrote to) — mirrors `replay.tsx`'s
  * client-only hydration pattern so SSR builds cleanly.
- *
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import Head from 'next/head';
@@ -23,6 +21,7 @@ import type { IGameSession } from '@/types/gameplay';
 
 import { SaveReplayButton } from '@/components/audit/replay/SaveReplayButton';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
+import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
@@ -140,7 +139,7 @@ export function VictoryScreen({
 
         {/* Per-unit summary table */}
         <div
-          className="bg-surface-base border-border-theme-subtle overflow-hidden rounded-lg border"
+          className="bg-surface-base border-border-theme-subtle overflow-x-auto rounded-lg border"
           data-testid="victory-unit-summary"
         >
           <table className="w-full text-sm">
@@ -186,6 +185,8 @@ export function VictoryScreen({
             </tbody>
           </table>
         </div>
+
+        <BattleLosses report={report} className="mt-6" />
 
         {/* Wave 5: when this match is part of a campaign, surface a
             primary "Continue to Review" CTA — the player flows into the
@@ -245,9 +246,6 @@ export function VictoryScreen({
  * loader the reload-safe `/gameplay/matches/<id>` report uses) and hand
  * off to that route; only fall back to the no-session guidance when
  * nothing was persisted.
- *
- * @spec openspec/specs/game-session-management/spec.md "Session Publishes
- *   Outcome Ready Event" (completed outcome is POSTed to /api/matches)
  */
 function usePersistedReportRecovery(
   needsRecovery: boolean,

@@ -53,9 +53,6 @@
  * server would eventually paraphrase it wrongly; labelling a button with
  * it promises a movement the press cannot perform. Both are avoided by
  * keeping the two sentences apart.
- *
- * @spec openspec/specs/campaign-persistence/spec.md ("Campaign Rebuild Is Gated")
- * @spec openspec/specs/coop-campaign-sync/spec.md ("Campaign Conflict Resolution Is Command-Based")
  */
 
 import type {

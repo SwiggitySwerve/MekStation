@@ -1,8 +1,6 @@
 /**
  * IEntity - Base entity interface
  * All entities in the system SHALL extend from IEntity, providing universal identification.
- *
- * @spec core-entity-types/spec.md
  */
 
 import type { IIdentifiable } from './IIdentifiable';

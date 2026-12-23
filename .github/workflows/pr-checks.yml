@@ -46,8 +46,8 @@ jobs:
   # detect-changes gates the jobs that a PR may not need at all
   # (scripts/ci/ci-changes.mjs). Static Checks and E2E run the same script
   # themselves (about 2 s) to gate their steps.
-  # Docs/openspec-only PRs no-op the build, browser, and code-only checks;
-  # lint, format, the web package's tests (some read openspec/docs files) and
+  # Docs-only PRs no-op the build, browser, and code-only checks;
+  # lint, format, the web package's tests (some read docs files) and
   # desktop tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
   # that change desktop packaging inputs, and is 'false' outside pull
   # requests: Desktop Packs (desktop-packs.yml) packs win/mac there, outside
@@ -145,9 +145,6 @@ jobs:
           key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-
-
-      - name: Install pinned OpenSpec CLI
-        uses: ./.github/actions/setup-openspec-cli
 
       - name: Run static checks
         env:
@@ -303,7 +300,6 @@ jobs:
           --runTestsByPath
           packages/engine/src/simulation/__tests__/knownLimitations.test.ts
           packages/engine/src/simulation/__tests__/simulation.test.ts
-          packages/engine/src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
           --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
           --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
           --collectCoverageFrom='packages/*/src/simulation/**/*.{ts,tsx}'
@@ -523,7 +519,7 @@ jobs:
       # `npm run typecheck` gates with tsrs; this compares it with Microsoft's
       # compiler and fails this job on a difference. A compiler that keeps
       # timing out or crashing only raises a warning
-      # (docs/qc/tsrs-side-check.md). `compilers` is on outside pull requests,
+      # (docs/ci/tsrs-side-check.md). `compilers` is on outside pull requests,
       # and on a pull request that changes package.json, package-lock.json, a
       # tsconfig*.json or the script itself.
       - name: Compare Microsoft TypeScript and tsrs diagnostics
@@ -798,12 +794,8 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # Combat catalog, test and spec consistency
+      # Combat equipment data and behavior tests
       # (scripts/validate-combat-suite.mjs).
-      - name: Install pinned OpenSpec CLI
-        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
-        uses: ./.github/actions/setup-openspec-cli
-
       - name: Validate Combat Suite
         if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
         run: npm run validate:combat
@@ -876,7 +868,7 @@ jobs:
   # selection and executed reports must match the planned set.
   # The wrapper owns the HTML/JSON report paths and overrides step-level
   # PLAYWRIGHT_* report env vars; its listing timings upload in e2e-timings.
-  # Step gating keeps docs- and openspec-only PRs green. A draft holds every
+  # Step gating keeps docs-only PRs green. A draft holds every
   # shard at the job-level `if`, the same condition as detect-changes' `ready`.
   # ---------------------------------------------------------------
   e2e:

@@ -6,8 +6,6 @@
  * separate from that resolver so the decision stays testable without a
  * database, and so the ONE place that decides authority cannot acquire a
  * second, subtly different implementation.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

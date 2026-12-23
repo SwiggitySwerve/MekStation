@@ -1,3 +1,4 @@
+import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 /**
  * A barrel's length which would cover the muzzle is left out, and no length
  * moves a gun.
@@ -72,15 +73,19 @@ const table = (...hardpoints: ISeatHardpoint[]): GalleryTable => ({
   joints: [],
   hardpoints,
 });
-const guns = (...places: Place[]): IMiniatureMount[] =>
+const armed = (style: ModuleStyle, ...places: Place[]): IMiniatureMount[] =>
   places.map((id) => ({
     instanceId: id,
-    equipmentId: STYLE,
-    name: STYLE,
+    equipmentId: style,
+    name: style,
     location: PLACES[id][0],
   }));
+const guns = (...places: Place[]) => armed(STYLE, ...places);
 const placements = (_table: GalleryTable, row: Loadout) =>
-  row.map((m) => ({ hardpointId: m.instanceId, style: STYLE }) as const);
+  row.map((m) => ({
+    hardpointId: m.instanceId,
+    style: m.equipmentId as ModuleStyle,
+  }));
 
 /** The length of every gun of a row, by seat. */
 function lengths(row: Loadout, t: GalleryTable): Record<string, number> {
@@ -378,6 +383,46 @@ describe('the length of a lens', () => {
     expect(board.lensAt('ct')).toEqual({ la: [STYLE] });
     expect(board.lensAt('ra')).toBeUndefined();
     expect(board.drawn).toEqual([{ la: 2, ra: TABLE }]);
+  });
+
+  it('is left with each lens only to the weapons drawn with that one', () => {
+    const rows = [guns('ct', 'la'), armed('pulse.s2', 'ct', 'ra')];
+    const seats = table(seat('ct'), seat('la', lens), seat('ra', lens));
+    const { lensAt } = settle(seats, {}, rows);
+    expect(lensAt('ct')).toEqual({ la: [STYLE], ra: ['pulse.s2'] });
+  });
+
+  it('is given back where only the board shows its fault', () => {
+    const studio = settle(start(), {}, all).table.hardpoints;
+    const on = (ct: Fault, hardpoints = studio) =>
+      settle(start(), { ct }, all, hardpoints).lensFaults;
+    for (const issue of ['blocked:ct[0]', 'floating:ct[0]'])
+      expect(on((length) => (length < 3 ? issue : undefined))).toEqual(['ct']);
+    expect(on(() => undefined)).toEqual([]);
+    // Neither an old fault nor one of another gun is the lens's.
+    expect(on(() => 'floating:ct[0]')).toEqual([]);
+    expect(on(() => 'floating:la[0]')).toEqual([]);
+    // A barrel's length is no lens's, whatever it brings.
+    const barrel = table(seat('ct'), seat('la', measured(1.5)));
+    const short: Fault = (n) => (n < 3 ? 'floating:ct[0]' : undefined);
+    const got = settle(barrel, { ct: short }, all, barrel.hardpoints);
+    expect(got.issues).toEqual([['floating:ct[0]']]);
+    expect(got.lensFaults).toEqual([]);
+    // Without the lens the gun has the table's length and shows no fault.
+    const plain = start().hardpoints;
+    expect(on((n) => (n < 3 ? 'blocked:ct[0]' : undefined), plain)).toEqual([]);
+  });
+
+  it('is not left to a board seat which the studio does not let take it', () => {
+    const [ct, la] = start().hardpoints;
+    const settled = table(
+      { ...ct, coveredLengths: ['ra'], lensLengths: { la: [STYLE] } },
+      la,
+    );
+    const got = settle(settled, {}, all, start().hardpoints);
+    expect(got.lensAt('ct')).toBeUndefined();
+    expect(got.at('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: TABLE, la: 2 }]);
   });
 
   it('is not tried where the gun would not stand out', () => {

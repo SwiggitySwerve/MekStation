@@ -105,6 +105,28 @@ describe('TabletopMech', () => {
     },
   );
 
+  it.each([0, 1, 2, 3, 4, 5] as const)(
+    'points the stand-in arrow the same way as the front marker at facing %i',
+    (facing) => {
+      const { container } = draw(token({ facing: facing as Facing }));
+      const tipOf = (text: string | null | undefined) =>
+        (text ?? '').replace('M', '').split(/[\s,]/).slice(0, 2).map(Number);
+      const arrow = tipOf(
+        q(container, 'tabletop-mech-model')
+          ?.querySelector('path')
+          ?.getAttribute('d'),
+      );
+      const front = tipOf(
+        q(container, 'tabletop-mech-wedge')?.getAttribute('points'),
+      );
+      // The arrow lies on the raised base, so compare across the screen, and
+      // up and down only where the heading has no sideways part.
+      if (Math.abs(front[0]) > 1)
+        expect(Math.sign(arrow[0])).toBe(Math.sign(front[0]));
+      else expect(arrow[1] < -5).toBe(front[1] < 0);
+    },
+  );
+
   it('points the wedge along the projected heading', () => {
     const tip = (facing: Facing, step: 0 | 1 = 0): { x: number; y: number } => {
       const projection = createTabletopProjection(

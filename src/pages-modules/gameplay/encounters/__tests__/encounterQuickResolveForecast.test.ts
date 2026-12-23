@@ -3,9 +3,6 @@
  * launch would fight: the same reviewed campaign rules, scenario flags,
  * map, linkage and roster revision. Anything the launch would refuse,
  * the forecast refuses instead of simulating defaults.
- *
- * @spec openspec/specs/simulation-system/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import { act, renderHook } from '@testing-library/react';

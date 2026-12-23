@@ -6,8 +6,6 @@
  * 0 (MovementView.java:224-292, 316-376; PMStructureTab.java:264-276). The weight-class
  * walk and jump caps the store used to apply are not MML's, and made the editor change
  * pinned units it only re-applied values to.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import fs from 'node:fs';

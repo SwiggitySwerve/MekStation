@@ -5,9 +5,6 @@
  * replays the rules. The save's own row and its encounter must name the
  * same campaign, encounter and match as the recorded opening. A completed
  * history may outlive its encounter row; an unfinished one may not.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { ICampaignBattleSave } from '@/lib/campaign/battle/campaignBattleRecord';
 

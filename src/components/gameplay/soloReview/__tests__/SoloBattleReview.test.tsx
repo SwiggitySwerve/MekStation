@@ -1,8 +1,6 @@
 /**
  * The review renders a battle the real campaign command path finished and
  * the player's visible copy of it (no seed, sealed declarations removed).
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';

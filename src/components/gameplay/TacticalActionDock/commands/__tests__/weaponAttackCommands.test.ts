@@ -5,8 +5,6 @@
  * Verifies the spec's `Disabled command explains invalidity` scenario
  * for the no-target case (weapon commands disabled-with-reason
  * "Select an enemy target first.").
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import {

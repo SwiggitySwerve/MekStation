@@ -3,8 +3,6 @@
  *
  * Names the autocannon families. Rate of fire, cluster hits and jams resolve in
  * simulation/runner/phases/weaponAttackFiringModes.ts.
- *
- * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
  */
 
 // =============================================================================

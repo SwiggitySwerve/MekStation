@@ -34,7 +34,6 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
-/** @spec openspec/specs/encounter-system/spec.md */
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import {
   createGameSession,

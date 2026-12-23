@@ -1,8 +1,6 @@
 /**
  * Source-only SetHouseRules pipeline. All durable changes, including the
  * initial binding and replay-checked receipt, share one write transaction.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type Database from 'better-sqlite3';
 

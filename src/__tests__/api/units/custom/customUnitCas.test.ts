@@ -1,8 +1,6 @@
 /**
  * Optimistic compare-and-swap for custom unit overwrites, against a real
  * SQLite database: the repository and the PUT route together.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

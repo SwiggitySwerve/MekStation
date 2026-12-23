@@ -162,24 +162,15 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 | Getting Started  | `docs/development/getting-started.md`  |
 | Architecture     | `docs/architecture/`                   |
 | Coding Standards | `docs/development/coding-standards.md` |
-| OpenSpec Guide   | `openspec/AGENTS.md`                   |
-| BattleTech Rules | `openspec/specs/`                      |
+| BattleTech Rules | The code and its `RULES.md` files      |
+| Open Work        | `docs/OPEN-WORK.md`                    |
 | Contributing     | `docs/CONTRIBUTING.md`                 |
 
 ---
 
-## OpenSpec-Driven Development
+## Where the rules are
 
-MekStation uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) as the single source of truth for BattleTech construction rules. All game mechanics, formulas, and validation logic are defined in machine-readable specifications.
-
-```bash
-# Pinned CLI; install once with: npm ci --prefix tools/openspec
-node tools/openspec/run.mjs 1.5.0 new change <name>  # Start a new change
-node tools/openspec/run.mjs 1.5.0 archive <name>     # Archive a completed change
-node tools/openspec/run.mjs 1.5.0 list --specs        # List all specifications
-node tools/openspec/run.mjs 1.5.0 show engine-system  # View a specification
-npm run openspec:validate                          # Validate all specs and changes (strict)
-```
+The BattleTech rules are in the code, mostly in `packages/engine/src`. Comments and `RULES.md` files next to the code explain why a rule is the way it is and name its source in MegaMek, MegaMekLab or MekHQ. There is no separate specification. `git ls-files '*RULES.md'` lists the rule files.
 
 ---
 

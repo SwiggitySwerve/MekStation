@@ -155,18 +155,19 @@ export function processDamageApplied(
   // 7. Head shot - damage to head location
   if (payload.location === 'head' && payload.damage > 0) {
     const targetName = getUnitName(battleState.units, payload.unitId);
-    const relatedUnits = payload.sourceUnitId
-      ? [payload.sourceUnitId, payload.unitId]
+    const attackerId = state.damageCredits.get(event)?.sourceUnitId;
+    const relatedUnits = attackerId
+      ? [attackerId, payload.unitId]
       : [payload.unitId];
-    const attackerName = payload.sourceUnitId
-      ? getUnitName(battleState.units, payload.sourceUnitId)
-      : 'Unknown';
+    const byAttacker = attackerId
+      ? ` by ${getUnitName(battleState.units, attackerId)}`
+      : '';
 
     moments.push(
       createMoment(
         'head-shot',
         event,
-        `Head hit on ${targetName} by ${attackerName} for ${payload.damage} damage`,
+        `Head hit on ${targetName}${byAttacker} for ${payload.damage} damage`,
         relatedUnits,
         state,
         { damage: payload.damage, location: 'head' },

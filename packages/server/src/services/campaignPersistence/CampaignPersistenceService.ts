@@ -16,8 +16,6 @@
  * create) authority is `source`. Replica rows are refused with the same
  * `kind: 'refused'` vocabulary as the replica store. Unknown roles fail
  * closed. `campaignRecordRow.plan` is the write chokepoint every PUT uses.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type Database from 'better-sqlite3';

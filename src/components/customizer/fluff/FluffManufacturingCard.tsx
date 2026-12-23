@@ -3,8 +3,6 @@
  *
  * Manufacturer, primary factory and the per-system manufacturer list, laid
  * out as one tidy column of name + value rows with the add action last.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useState } from 'react';

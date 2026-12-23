@@ -1,7 +1,5 @@
 /**
  * Tests for RecordSheetService
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import { jsPDF } from 'jspdf';

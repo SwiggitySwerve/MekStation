@@ -7,7 +7,6 @@
  *     drained as `event` callbacks AFTER `ready` fires)
  *   - Live events arriving during replay are queued, then flushed
  *   - Reconnect schedules with exponential backoff
- * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import type { IVaultIdentity } from '@/types/vault';

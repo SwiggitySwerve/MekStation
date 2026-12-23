@@ -1,12 +1,6 @@
 /**
  * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.12.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/damage-system/spec.md
- *     - "Damage Transfer Chain" (limb → linked side torso)
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Location Destruction and Damage Transfer Events"
- *
  * Strategy:
  *   Goliath GOL-1H is a Quad-configuration BattleMech (80 tons). Its
  *   catalog armor uses front-left-leg (FLL) / front-right-leg (FRL) /

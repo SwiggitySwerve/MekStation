@@ -10,10 +10,6 @@
  * to-hit penalties compared to the canonical MegaMek/TechManual values of
  * 8/13/17/24. Rebuilding the shape from the canonical primitives eliminates
  * the drift risk.
- *
- * @spec openspec/specs/heat-management-system/spec.md
- * @spec openspec/specs/heat-overflow-effects/spec.md
- * @spec openspec/changes/fix-combat-rule-accuracy/proposal.md (Bug #3)
  */
 
 import {

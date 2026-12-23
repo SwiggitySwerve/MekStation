@@ -2,8 +2,6 @@
  * Reads and changes the shared battle rules for one co-op session. It reads
  * on mount, on `refreshKey` (a saved campaign frame), on window focus and on
  * request; it never polls. Only the newest answer is shown.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 

@@ -2,7 +2,6 @@
  * Switchback Pass cast: original callsigns, mech profiles and the handful of
  * weapon systems the scripted demo fires. Names identify the catalog entries for this
  * lesson. The cast and starting state never feed live combat.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import { WeightClass } from '@/types/enums/WeightClass';
 import {

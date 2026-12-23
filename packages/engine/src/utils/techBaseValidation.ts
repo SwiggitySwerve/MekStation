@@ -11,9 +11,6 @@
  * `techBaseValidation.helpers.ts`. The component-to-affected-selection
  * mapping lives in `techBaseValidation.mapping.ts`. None of those may
  * import from this file or a 3-way cycle returns.
- *
- * @spec openspec/specs/component-configuration/spec.md
- * @spec openspec/specs/tech-base-integration/spec.md
  */
 
 import { ISelectionMemory } from '@/stores/unitState';

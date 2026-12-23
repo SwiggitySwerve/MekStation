@@ -2,8 +2,6 @@
  * Unit Loader Service - Component Type Mappers
  *
  * Functions for mapping string values from serialized units to typed enums.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { IUnitContract } from '@/types/contracts';

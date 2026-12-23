@@ -1,8 +1,6 @@
 /**
  * Read-only encounter planning for review and both launch checks.
  * Persisting a match always requires a new authenticated launch transaction.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

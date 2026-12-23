@@ -2,9 +2,6 @@
  * Common Service Types
  *
  * Shared types used across all service domains.
- *
- * @spec openspec/specs/persistence-services/spec.md
- * @spec openspec/specs/unit-services/spec.md
  */
 
 // ============================================================================

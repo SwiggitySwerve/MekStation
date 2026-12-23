@@ -7,7 +7,6 @@
  * shared hosted turn driver, so `AdvancePhase` is legal and the opening
  * revision (Initiative) is the rewind target. `commitRewind` runs the
  * production GM rewind commit and the host's branch rebuild.
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
 import path from 'node:path';

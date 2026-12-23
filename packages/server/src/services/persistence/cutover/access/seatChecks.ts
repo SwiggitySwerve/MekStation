@@ -3,7 +3,6 @@
  * limit is the participant store's own constant; the host binding is what
  * `CampaignHostRegistry` restores from the match row (`hostPlayerId`) and
  * what `bindCampaignSyncConnection` then claims as the session's GM seat.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 

@@ -23,8 +23,6 @@ export interface INetworkedBattleHistoryProps {
  * events; under fog, movement rejections that could name a hidden
  * occupant's hex are shown as the same safe display copy the local battle
  * page uses, so neither rows nor search hint at the occupant.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 export function NetworkedBattleHistory({
   session,

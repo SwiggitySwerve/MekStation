@@ -2,10 +2,6 @@
  * Shared battle rules in the co-op lobby. Every member reads the saved or
  * proposed rules through the battle-rules route with its session token;
  * only the GM receives an edit head. Drafts stay local until the GM saves.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

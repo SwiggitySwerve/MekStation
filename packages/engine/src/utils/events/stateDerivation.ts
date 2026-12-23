@@ -1,8 +1,6 @@
 /**
  * State Derivation Utilities
  * Functions for deriving state from events.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { IBaseEvent, ICheckpoint } from '@/types/events';

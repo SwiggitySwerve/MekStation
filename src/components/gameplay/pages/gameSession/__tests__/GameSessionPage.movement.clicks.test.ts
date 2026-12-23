@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-movement-intent/spec.md */
 import { act, renderHook } from '@testing-library/react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';

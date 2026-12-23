@@ -7,8 +7,7 @@
  * names, so the journal's `readEntityHistory` resolves the same durable
  * identity chain the projections use: campaign instance, campaign-unit
  * instance, its canonical or saved-design source (split by `unitSource`),
- * pilot, contract, and the co-op session (match). UI-journey resolution of
- * saved custom units stays receipt-proven by CAMP-01G — this module owns
+ * pilot, contract, and the co-op session (match). This module owns
  * only the journal-level links.
  *
  * Vocabulary note: mission and encounter identities have no carrying event
@@ -16,8 +15,6 @@
  * are reserved here and MUST be stamped by whichever future event type
  * first carries them (recorded in the task receipt — no events are
  * invented for them now).
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
  */
 
 import type { IEntityEventRef } from '@/lib/events/journal/EventJournalContract';

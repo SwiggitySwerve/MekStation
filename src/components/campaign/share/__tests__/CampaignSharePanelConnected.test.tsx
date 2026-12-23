@@ -11,8 +11,6 @@
  *
  * These rows pin the distinction the component now makes: a guest does
  * not ask, a host source still does, and a replica still does not.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import { render, waitFor } from '@testing-library/react';

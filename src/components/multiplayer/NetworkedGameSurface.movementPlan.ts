@@ -4,8 +4,6 @@
  * the mirror session, the viewer's map tokens and movement capabilities the
  * caller supplied, and never writes state or sends anything. The server
  * still validates and resolves every declaration.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 
 import type {

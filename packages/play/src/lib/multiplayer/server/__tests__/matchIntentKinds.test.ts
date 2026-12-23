@@ -1,13 +1,13 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
-  ENGINE_WIRE_COMBAT_INTENT_KINDS,
-  NON_COMBAT_WIRE_INTENT_KINDS,
-} from '@/simulation/runner/CombatActionSupport.wireIntentSupport';
-import {
   IntentPayloadSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
+import {
+  ENGINE_WIRE_COMBAT_INTENT_KINDS,
+  NON_COMBAT_WIRE_INTENT_KINDS,
+} from '@/types/multiplayer/wireIntentKinds';
 
 import {
   MATCH_INTENT_KINDS,

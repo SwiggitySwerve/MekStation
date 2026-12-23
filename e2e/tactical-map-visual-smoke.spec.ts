@@ -215,7 +215,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
   // Each case renders the read-only /e2e/tactical-map harness with no shared
   // mutable state, so cases run safely across parallel workers and CI shards.
 
-  /** @spec openspec/specs/tactical-map-interface/spec.md */
   test('Tabletop keeps alternate routes on hover and restores full rules with Details', async ({
     page,
   }) => {
@@ -258,7 +257,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
   });
 
-  /** @spec openspec/specs/tactical-map-interface/spec.md */
   test('the player view fits the urban roster in measured name plates', async ({
     page,
   }) => {

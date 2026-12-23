@@ -7,9 +7,6 @@
  * `undefined` on invalid/unresolved units, per-(family, id) caching until
  * `clearCache()`, concurrent cold-load deduplication, chunked async yielding,
  * and explicit custom `bvReportPath` contract preservation.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import * as fs from 'fs';

@@ -1,7 +1,6 @@
 /**
  * A solo journal starts with a rules-bearing snapshot. No implicit upgrade
  * from a historical snapshot. The published campaign pack stays at v1.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

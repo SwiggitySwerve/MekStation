@@ -4,7 +4,6 @@
  * Tests for the unit customizer, focusing on aerospace fighters in Phase 8.
  * Future phases will add vehicle, OmniMech, and exotic mech tests.
  *
- * @spec openspec/changes/add-comprehensive-e2e-tests/specs/e2e-testing/spec.md
  * @tags @customizer
  */
 

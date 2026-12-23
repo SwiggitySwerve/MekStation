@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 export function soloOperationsPath(
   campaignId: string,
   matchId?: string,

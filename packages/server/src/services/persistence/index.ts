@@ -1,7 +1,5 @@
 /**
  * Persistence Services Exports
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 export {

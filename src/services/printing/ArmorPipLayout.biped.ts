@@ -1,6 +1,5 @@
 /**
  * Fit generated rows to the printed ink on the default biped.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { logger } from '@/utils/logger';
 

@@ -5,9 +5,6 @@
  * `IBattleArmorRecordSheetUnitInput` shape consumed by
  * `RecordSheetService.extractData`. The `unitType` hint resolves via
  * `dispatchTargetFromUnit` to the `'battlearmor'` dispatch kind.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import type { IBattleArmorRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';

@@ -7,9 +7,6 @@
  * destroyed locations and pilot wounds are reduced onto the unit state from
  * events, and criticals are counted from the event log
  * (`../gameSessionProtoMechAttackResolution.ts`).
- *
- * @spec openspec/specs/protomech-unit-system/spec.md
- *   #requirement ProtoMech Combat State
  */
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';

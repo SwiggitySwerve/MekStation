@@ -91,7 +91,6 @@ export async function readRecordedCoopEncounter(
 /**
  * One retained attempt per mission. Capture the guard before calling anything
  * asynchronous; a rendered disabled button cannot protect two calls in one tick.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 export async function runCoopMissionLaunch(
   input: ICoopMissionLaunchInput,

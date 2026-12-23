@@ -8,8 +8,8 @@
  * the runner's event chain live in
  * `packages/engine/src/simulation/__tests__/scenario-mirror-metrics.integration.test.ts`.
  *
- * Spec contract:
- *   `combat-analytics/spec.md` — "MetricsCollector Hydrates From Event Log"
+ * Covers:
+ *   "MetricsCollector Hydrates From Event Log"
  *     - Atlas-vs-Atlas mirror records non-zero damage
  *     - Game with shutdowns records the count
  */

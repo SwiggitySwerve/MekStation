@@ -8,12 +8,9 @@
  *   §1.1 — responsive viewport matrix
  *   §1.2 — slot reallocation rules
  *
- * Slot-reallocation philosophy (from design.md):
+ * Slot-reallocation philosophy:
  *   "Responsive behavior is slot reallocation. Same shell slots move/collapse
  *    rather than rendering unrelated mobile components."
- *
- * @spec openspec/changes/add-responsive-tactical-hud-accessibility/specs/mobile-interaction-patterns/spec.md
- *   "Tactical HUD Responsive Slot Reallocation" ADDED requirement
  */
 
 import type { SlotId } from './TacticalShellInterfaces';

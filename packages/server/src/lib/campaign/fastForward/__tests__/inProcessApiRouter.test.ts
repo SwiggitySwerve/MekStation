@@ -6,8 +6,6 @@
  * five call shapes plus the combat runner's force read-back (design D2),
  * and that an unmatched route throws naming the method+path instead of
  * being absorbed as a silent 404 (risk R1).
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

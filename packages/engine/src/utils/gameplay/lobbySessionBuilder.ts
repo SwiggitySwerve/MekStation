@@ -1,7 +1,5 @@
 /**
  * Build a game session from peer-sourced lobby loadouts.
- *
- * @spec openspec/changes/add-game-session-invite-and-lobby-1v1/specs/game-session-management/spec.md
  */
 
 import {

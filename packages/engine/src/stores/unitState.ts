@@ -7,8 +7,6 @@ import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics'
  *
  * Defines the complete state for a single unit.
  * This is the shape of data stored in each isolated unit store.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 import type {
   ISerializedFluff,

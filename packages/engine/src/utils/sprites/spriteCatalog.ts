@@ -28,9 +28,6 @@
  *       humanoid — biped with two arms, two legs, centered head
  *       quad     — four legs (front/rear pairs), no arms, wider centered body
  *       lam      — humanoid plus symmetric wing stubs flanking the torso
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
- *        §Homemade Silhouette Sprite Catalog
  */
 
 import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';

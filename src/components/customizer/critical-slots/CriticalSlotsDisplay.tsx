@@ -2,8 +2,6 @@
  * Critical Slots Display Component
  *
  * Grid display of all mech locations with critical slots.
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import React from 'react';

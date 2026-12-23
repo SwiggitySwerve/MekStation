@@ -2,8 +2,6 @@
  * Type Guards
  *
  * Type guard implementations for safe type narrowing.
- *
- * @spec openspec/specs/validation-patterns/spec.md
  */
 
 import { RulesLevel } from '../types/enums/RulesLevel';

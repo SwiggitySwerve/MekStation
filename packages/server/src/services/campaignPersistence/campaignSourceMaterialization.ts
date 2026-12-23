@@ -7,9 +7,6 @@
  * overwrite — while this one owns the borrowed-handle write that STAMPS that
  * fence. The two halves of the fence therefore sit either side of one import
  * rather than inside one 600-line module.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D12)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';

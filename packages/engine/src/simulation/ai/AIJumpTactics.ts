@@ -25,9 +25,6 @@
  * state — it never consumes `SeededRandom`, so SimulationRunner seed
  * sequences stay stable (design D6). It consumes the A1 pathfinder and the
  * A2 heat planner; it builds neither.
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Jump-Jet Tactics
  */
 
 import type {

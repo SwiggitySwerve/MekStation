@@ -12,7 +12,6 @@
  * gameplay store, a real host session driven through one whole turn
  * including the End-phase PSR the host resolves. Only the channel, the
  * durable log and the room are injected.
- * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react';

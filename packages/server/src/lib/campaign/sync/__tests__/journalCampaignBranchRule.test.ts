@@ -15,8 +15,6 @@
  * store the id is DERIVED from the effective head rather than typed into
  * the source (R2); an arbitrary id is refused typed (R3); and the widened
  * schema still refuses an id that is not an id (R5).
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

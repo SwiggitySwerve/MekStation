@@ -8,7 +8,6 @@
  * carry bombs (chassisType === 'conventional-fighter' in the store).
  * The visibleWhen predicate lives in tabRegistry.ts.
  *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  * @wiredBy add-aerospace-construction
  */
 

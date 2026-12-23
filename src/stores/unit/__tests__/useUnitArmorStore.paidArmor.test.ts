@@ -13,7 +13,7 @@
  *     uniform `armorTonnage` and recomputes patchwork `armorTonnage`)
  *   - `MVFArmorView.java:232-241` (patchwork disables direct tonnage/maximize controls)
  *   - `ArmorAllocationView.java:254-260` (patchwork hides auto-allocate)
- * - `openspec/specs/armor-diagram/spec.md` (tonnage-first uniform armor workflow)
+ * - Local rule: uniform armor is bought by tonnage first
  */
 
 import fs from 'node:fs';

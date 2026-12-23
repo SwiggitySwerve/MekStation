@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- */
 import { expect, test } from '@playwright/test';
 
 import { loadStock, storedEquipment } from './helpers/customizerStock';

@@ -2,8 +2,6 @@
  * SpaceStationUnitHandler Tests
  *
  * Tests for Space Station BLK parsing and validation
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';

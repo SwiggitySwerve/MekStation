@@ -16,8 +16,6 @@
  * and print nothing; errors name the failing step only, never stored values.
  *
  *   node --import tsx -e "import('./scripts/phase5/browser/index.ts')..."
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { IReconciliationReport } from '@/services/persistence/cutover/browser/reconcileBrowserStores';
 

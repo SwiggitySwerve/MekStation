@@ -1,8 +1,6 @@
 /**
  * Cluster Hit Resolution
  * Cluster hit rolling, location determination, attack resolution, grouping, and formatting.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 import { FiringArc } from '@/types/gameplay';

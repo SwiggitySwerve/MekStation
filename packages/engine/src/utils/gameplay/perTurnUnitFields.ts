@@ -56,6 +56,13 @@ export function resetPerTurnUnitFields(
     ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],
+    // A stealth armor order takes effect now (ArmorType.java:964).
+    ...(unit.pendingStealthArmorOn !== undefined
+      ? {
+          stealthArmorOn: unit.pendingStealthArmorOn,
+          pendingStealthArmorOn: undefined,
+        }
+      : {}),
     ...(explicit ? { isLoadingOrUnloadingCargo: false } : {}),
     tagDesignated: false,
     externalHeatThisTurn: 0,

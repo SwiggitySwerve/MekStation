@@ -18,14 +18,13 @@
  * The larger domain stores (campaign, vehicle, multi-unit, …) persist
  * deeply nested state; schema-ifying those is deferred to avoid the
  * over-strict-schema footgun (a hand-authored nested schema that rejects
- * a valid payload). See the change's `tasks.md` for the deferral note.
+ * a valid payload).
  *
  * Convention: new backward-compatible fields use `.optional()`, never
  * `.default()` — `.default()` makes a field required in the inferred
  * *input* type and would reject older payloads written before the field
  * existed.
  *
- * @see openspec/specs/validation-patterns/spec.md
  * @see src/stores/utils/zodPersistMerge.ts
  */
 
@@ -105,6 +104,7 @@ export const TacticalSettingsPersistedSchema = z.object({
   tooltipDelay: z.number().int().min(0).max(5000).optional(),
   panelDensity: z.enum(['compact', 'standard', 'comfortable']).optional(),
   autoCycleActiveUnit: z.boolean().optional(),
+  automaticSteps: z.boolean().optional(),
   quickMovement: z.boolean().optional(),
   quickCombat: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),

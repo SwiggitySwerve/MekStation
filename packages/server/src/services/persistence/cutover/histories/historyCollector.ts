@@ -1,7 +1,6 @@
 /**
  * Accumulates histories and issues. Severity is fixed per code so a
  * caller cannot soften a blocking finding.
- * @spec openspec/specs/event-store/spec.md
  */
 import type { ISqliteRecordRef } from '../links/sqliteLinkTypes';
 

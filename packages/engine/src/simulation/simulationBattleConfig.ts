@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 import type { IGameConfig } from '@/types/gameplay';
 
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';

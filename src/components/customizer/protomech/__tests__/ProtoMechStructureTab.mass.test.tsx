@@ -4,8 +4,6 @@
  * (PMChassisView.java:75-79,135-139), and calls a ProtoMech ultraheavy when its tonnage
  * is above TestProtoMek.MAX_STD_TONNAGE (PMChassisView.java:205-207). A tonnage edit that
  * would leave an invalid engine is refused with a reason (PMStructureTab.java:446-456).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';

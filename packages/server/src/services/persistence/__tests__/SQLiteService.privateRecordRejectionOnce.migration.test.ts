@@ -2,7 +2,6 @@
  * v29 private rejection-detail once. The partial unique index and
  * INSERT trigger cover residual 9. Erase and redact stay on the
  * shipped private_record_no_rewrite path.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import Database from 'better-sqlite3';

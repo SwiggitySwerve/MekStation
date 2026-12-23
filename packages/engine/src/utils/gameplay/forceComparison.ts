@@ -6,8 +6,6 @@
  * severity tiers. The pre-battle force comparison panel renders this
  * structure directly — utility functions like
  * `getHighestSeverityHint` and `formatDelta` keep the component thin.
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
  */
 
 import type { IForceSummary } from './forceSummary';

@@ -3,9 +3,6 @@
  * saved design, no recorded original, load errors and malformed links. Each
  * says what happened in as few words as stay clear; the unit picker beside
  * them is where the player acts.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import Link from 'next/link';
 

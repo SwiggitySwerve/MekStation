@@ -12,11 +12,10 @@
  * field). Callers needing byte-equal repeats should override
  * `capturedAt` via the helper signature or freeze the clock at the
  * test boundary.
- *
- * @spec openspec/specs/after-combat-report/spec.md
  */
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
+import type { AerospaceCritCategory } from '@/utils/gameplay/aerospace/criticalHits';
 
 import {
   COMBAT_OUTCOME_VERSION,
@@ -26,15 +25,21 @@ import {
   type ICombatOutcome,
   type IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
+import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
   GameEventType,
   GameStatus,
   type ICriticalHitResolvedPayload,
+  type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
+  type IMotiveDamagedPayload,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -156,36 +161,109 @@ function computePilotFinalStatus(state: IUnitGameState): PilotFinalStatus {
   return PilotFinalStatus.Active;
 }
 
-/** Vehicle results that hurt the crew, jam a weapon or cost only cargo. */
+/** Vehicle results that stun the crew, jam a weapon or cost only cargo. */
 const PASSING_EFFECTS: ReadonlySet<string> = new Set([
   'cargo_hit',
-  'commander_hit',
-  'copilot_hit',
   'crew_killed',
   'crew_stunned',
-  'driver_hit',
-  'pilot_hit',
   'weapon_jammed',
 ]);
+
+/** A wounded crew position keeps its penalty until it is made good. */
+const CREW_EFFECTS: ReadonlySet<string> = new Set([
+  'commander_hit',
+  'copilot_hit',
+  'driver_hit',
+  'pilot_hit',
+]);
+
+/** Aircraft systems that stay damaged. Lost fuel and a stun do not. */
+const AIRCRAFT_SYSTEMS: Partial<Record<AerospaceCritCategory, string>> = {
+  avionics: 'Avionics',
+  controlSurfaces: 'Control Surfaces',
+  engine: 'Engine',
+};
+
+/** The systems one hit damaged on an aircraft. */
+function aircraftSystemHits({
+  aerospaceEvents = [],
+  location,
+}: IDamageAppliedPayload): CarriedCriticalHit[] {
+  if (!isAerospaceHitArc(location)) return [];
+  return aerospaceEvents.flatMap((event) => {
+    if (event.type !== AerospaceEventType.COMPONENT_DESTROYED) return [];
+    const componentName = AIRCRAFT_SYSTEMS[event.component];
+    return componentName
+      ? [
+          {
+            componentName,
+            location: arcArmorKey(location),
+            slotIndex: 0,
+            componentType: event.component,
+            effect: event.component,
+            destroyed: false,
+          },
+        ]
+      : [];
+  });
+}
 
 /** Each unit's critical hits that outlast the battle, in recorded order. */
 function lastingCriticalHits(
   events: readonly IGameEvent[],
 ): ReadonlyMap<string, CarriedCriticalHit[]> {
   const byUnit = new Map<string, CarriedCriticalHit[]>();
+  const keep = (unitId: string, hits: readonly CarriedCriticalHit[]): void => {
+    if (hits.length > 0)
+      byUnit.set(unitId, [...(byUnit.get(unitId) ?? []), ...hits]);
+  };
+  const lastStruck = new Map<string, string>();
+  const jammedTurrets = new Set<string>();
   for (const { type, payload } of events) {
+    if (type === GameEventType.DamageApplied) {
+      const damage = payload as IDamageAppliedPayload;
+      lastStruck.set(damage.unitId, damage.location);
+      keep(damage.unitId, aircraftSystemHits(damage));
+      continue;
+    }
+    if (type === GameEventType.MotiveDamaged) {
+      const { unitId, severity, mpPenalty } = payload as IMotiveDamagedPayload;
+      // The hit that did it is always recorded just before.
+      const location = lastStruck.get(unitId);
+      if (severity !== 'none' && location !== undefined)
+        keep(unitId, [
+          {
+            location,
+            slotIndex: 0,
+            componentType: MOTIVE_SYSTEM,
+            componentName: 'Motive System',
+            effect: severity,
+            destroyed: false,
+            ...(mpPenalty > 0 && { mpPenalty }),
+          },
+        ]);
+      continue;
+    }
     if (type !== GameEventType.CriticalHitResolved) continue;
     const hit = payload as ICriticalHitResolvedPayload;
     if (PASSING_EFFECTS.has(hit.effect)) continue;
+    // A turret's first jam ends with the battle (Tank.java:1974); a second one
+    // locks it. A jam without the flag was recorded as a lock.
+    const turret = `${hit.unitId}:${hit.location}`;
+    if (hit.clearableTurretJam && !jammedTurrets.has(turret)) {
+      jammedTurrets.add(turret);
+      continue;
+    }
     // A mount missing or breached in the design was not lost in this battle.
     if (!hit.destroyed && (hit.missing || hit.breached)) continue;
-    byUnit.set(hit.unitId, [
-      ...(byUnit.get(hit.unitId) ?? []),
+    keep(hit.unitId, [
       {
         location: hit.location,
         slotIndex: hit.slotIndex,
         componentType: hit.componentType,
-        componentName: hit.componentName,
+        componentName: CREW_EFFECTS.has(hit.effect)
+          ? `Wounded ${hit.componentName}`
+          : hit.componentName,
         effect: hit.effect,
         destroyed: hit.destroyed,
         ...(hit.weaponId && { weaponId: hit.weaponId }),

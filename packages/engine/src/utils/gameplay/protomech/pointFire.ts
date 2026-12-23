@@ -10,8 +10,6 @@
  * Point fire is OFF by default (per task 7.4). The caller is responsible for
  * checking a scenario flag before invoking these helpers — individual protos
  * fight on their own in the default MVP.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §7
  */
 
 import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';

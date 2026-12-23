@@ -3,8 +3,6 @@
  *
  * Re-exports the full construction surface for ProtoMech units.
  * Import from this barrel rather than reaching into sub-modules directly.
- *
- * @spec openspec/changes/add-protomech-construction/tasks.md
  */
 
 // Weight class tables and chassis legality

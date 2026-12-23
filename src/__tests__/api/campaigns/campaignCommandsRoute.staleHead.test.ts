@@ -32,8 +32,6 @@
  * conflict result does not carry it forward, so it never reaches the
  * wire. What a client can actually read - the reason, the active branch
  * and revision, and what to do next - is what these tests assert.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/coop-campaign-sync/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

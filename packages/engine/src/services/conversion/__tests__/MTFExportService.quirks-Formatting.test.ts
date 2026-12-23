@@ -2,9 +2,6 @@
  * MTF Export Service Tests
  *
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
- * @spec openspec/specs/serialization-formats/spec.md
  */
 
 // CRITICAL: Unmock these modules to ensure we test the real implementation

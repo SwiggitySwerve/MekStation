@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IEditableMechProjectionInput } from '@/services/construction/editableMechProjection';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';

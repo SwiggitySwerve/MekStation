@@ -1,8 +1,6 @@
 /**
  * CustomUnitApiService.save forwards the overwrite's base version and maps a
  * version conflict to a typed result instead of a generic failure.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 

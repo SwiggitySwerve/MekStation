@@ -1,7 +1,6 @@
 /**
  * Verifies Orbit 3D non-miniature mech fallback uses a clean low-profile
  * tactical marker (TACTICAL_MECH) instead of a blocky multi-box robot.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { partsFor } from '../BattleView3D.parts';
 

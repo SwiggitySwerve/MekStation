@@ -4,9 +4,6 @@
  * unseen Atlas would read `opponent-0-atlas-as7-d`. Every detailed text
  * surface names only ids positively listed in `visibleTargetUnitIds` and
  * counts the rest, including mixed-hex contacts in neither subset.
- *
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type { ProjectionExplanationInput } from '@/utils/gameplay/tacticalMapProjection.types';

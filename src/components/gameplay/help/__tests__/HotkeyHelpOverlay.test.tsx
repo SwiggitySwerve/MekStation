@@ -3,9 +3,6 @@
  * opens, keeps Tab inside, closes on Escape, returns focus to its opener and
  * owns every keystroke except `?` while it is open, so no underlying commit,
  * posture or waypoint command can act behind it.
- *
- * @spec openspec/specs/camera-controls/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom/jest-globals';

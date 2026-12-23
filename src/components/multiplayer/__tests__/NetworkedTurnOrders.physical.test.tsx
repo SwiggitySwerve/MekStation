@@ -4,9 +4,6 @@
  * charger (or jumper) declares Charge (or Death-from-Above) and the guest's
  * Street Fighter declares a punch, each for the right attacker and target.
  * Melee that only the later window allows has no order to send.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';

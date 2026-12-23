@@ -3,8 +3,6 @@
  *
  * Tests for permission management including granting, revoking,
  * and checking permissions with inheritance.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import {

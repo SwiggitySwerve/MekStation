@@ -12,9 +12,6 @@
  *
  * Server-free: never imports SQLite, `fs`, `NodeCanonicalUnitService`, or
  * server repositories.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type {

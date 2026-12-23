@@ -14,8 +14,6 @@
  * mutations in isolation, and the host wants to compute the *next*
  * seat array before persisting (so a failed persist leaves the lobby
  * untouched). A class with internal state would couple those concerns.
- *
- * @spec openspec/changes/add-multiplayer-lobby-and-matchmaking-2-8/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';

@@ -5,8 +5,6 @@ import React, { useEffect, useState } from 'react';
  * The roster-wide unit-status grid — the post-battle hub (CP2a,
  * design D2). One row per roster unit with damage state, repair-ticket
  * count, and a drill-down to the unit's Repair Bay detail.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';

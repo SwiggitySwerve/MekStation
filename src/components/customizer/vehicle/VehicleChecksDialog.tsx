@@ -1,4 +1,3 @@
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 import React from 'react';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';

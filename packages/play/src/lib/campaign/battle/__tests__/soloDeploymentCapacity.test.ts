@@ -2,8 +2,6 @@
  * One selection count sizes both solo formations and both deployment halves.
  * These checks pin the shared capacity to the formation slot table and to
  * the launch placement it reuses.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';

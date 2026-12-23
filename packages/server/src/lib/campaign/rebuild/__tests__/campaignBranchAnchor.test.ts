@@ -20,8 +20,6 @@
  * removed every anchor-level row stayed green - the fix was invisible to
  * the assertions that were supposed to prove it. A0 reads the TABLE the
  * journal writer reads, and it is the row that dies.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type Database from 'better-sqlite3';

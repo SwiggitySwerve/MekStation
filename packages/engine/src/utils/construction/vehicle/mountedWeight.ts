@@ -266,7 +266,6 @@ function isClanCaseMount(
   );
 }
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 export function computeVehicleMountedWeightFigures(
   state: VehicleMountedWeightState,
   resolve: EquipmentResolver,

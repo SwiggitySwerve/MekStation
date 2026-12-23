@@ -3,8 +3,6 @@
  * SVG paints in document order, so the badge text and its contrast backing
  * must both come after the attack trace in the rendered map, while the badge
  * keeps its wreck-marker anchor and text geometry.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { effectAnchorForLocation } from '@/components/gameplay/effects/damageEffectHelpers';
 

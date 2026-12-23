@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-009: Cost Non-Negative
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

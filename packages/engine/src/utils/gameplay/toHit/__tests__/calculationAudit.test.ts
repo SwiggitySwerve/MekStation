@@ -12,8 +12,7 @@
  *   `megamek/src/megamek/common/actions/compute/ComputeTerrainMods.java:154-155,283-291`
  *   (upstream pilot wound & partial-cover/hull-down rules; MekStation v1
  *   defaults keep BattleMech +1/wound and hull-down +2 replacing +1 partial
- *   cover per `docs/CAMPAIGN-HOUSE-RULES.md:22,26` and
- *   `openspec/changes/harden-unit-and-combat-rules/specs/to-hit-resolution/spec.md`).
+ *   cover per `docs/CAMPAIGN-HOUSE-RULES.md:22,26`).
  */
 import { describe, expect, it } from '@jest/globals';
 
@@ -367,7 +366,6 @@ function assertStageContract(
 }
 
 describe('ranged attack calculation audit', () => {
-  /** @spec openspec/specs/replay-library/spec.md */
   it('continues the verified d5b4184e8 uncovered shot without rewriting the historical opening', () => {
     const placements = [
       {
@@ -466,7 +464,6 @@ describe('ranged attack calculation audit', () => {
     expect(JSON.stringify(events)).toBe(bytes);
   });
 
-  // @spec openspec/specs/to-hit-resolution/spec.md
   it.each<[0 | 1, 'replace' | 'stack', number, boolean]>([
     [1, 'replace', 8, false],
     [0, 'stack', 7, true],

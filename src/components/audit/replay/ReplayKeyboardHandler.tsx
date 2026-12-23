@@ -1,8 +1,6 @@
 /**
  * ReplayKeyboardHandler Component
  * Hook-based component for keyboard shortcuts in replay player.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import { useEffect, useCallback } from 'react';

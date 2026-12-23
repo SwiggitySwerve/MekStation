@@ -7,8 +7,6 @@
  * the host log into stored envelopes without dual-writing the source
  * journal. Append is refused: this adapter is a projection source,
  * never a second writer.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/tasks.md (3.5)
  */
 
 import { sha256 } from 'js-sha256';

@@ -14,8 +14,6 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
  *
  * Nothing here overrides `capturedAt`. The rows are the ones measured on `main`
  * (`w4-k2/pr4c/capturedAt-timeline.json`).
- *
- * @spec openspec/changes/fix-captured-at-time-domain/specs/campaign-refit-and-prestige/spec.md
  */
 import { toast } from '@/components/shared/Toast';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';

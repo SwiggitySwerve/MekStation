@@ -9,8 +9,6 @@
  * owns campaign rows; a singleton row there stays aligned with the
  * store across process death. An in-memory uuid would change on
  * restart and break replica grants that pin `sourceInstanceId`.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';

@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-003: Valid Unit Type
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

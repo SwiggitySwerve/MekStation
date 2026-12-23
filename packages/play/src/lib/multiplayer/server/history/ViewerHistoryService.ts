@@ -14,8 +14,6 @@
  * MembershipSourceUnavailableError and AuthorizedViewerError propagate
  * unchanged (auth-vs-infra split). Human refusals stay
  * HumanActionAuthorizationError with the constant id-free message.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type {

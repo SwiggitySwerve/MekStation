@@ -5,8 +5,6 @@
  * event log, the shared event reducer, and the in-memory event store.
  * The `CampaignMatchHost` and `CampaignSyncSession` live under
  * `src/lib/multiplayer/server/` alongside their combat-tier analogues.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 export {

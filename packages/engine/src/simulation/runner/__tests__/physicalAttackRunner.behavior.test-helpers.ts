@@ -3,7 +3,6 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
   GameEventType,
@@ -15,34 +14,22 @@ import {
   IHex,
   IHexGrid,
   IDamageAppliedPayload,
-  ICriticalHitResolvedPayload,
-  IMinefieldChangedPayload,
   IRepresentedMinefieldState,
   IPhysicalAttackDeclaredPayload,
   IMovementCapability,
-  IPilotHitPayload,
   IPhysicalAttackResolvedPayload,
-  IUnitDestroyedPayload,
-  IUnitFellPayload,
   IUnitGameState,
   LockState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { type CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import {
-  buildCriticalSlotManifest,
-  type CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
-import {
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   type PhysicalAttackINarcPodSelection,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
-import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import type {
   IAIPlayer,
@@ -56,10 +43,6 @@ import type { IViolation } from '../../invariants/types';
 
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import {
-  DISPLACEMENT_DOMINO_SECONDARY_FALLOUT_UNSUPPORTED_IDS,
-  PHYSICAL_LEGALITY_GATE_SUPPORT,
-} from '../CombatPhysicalLegalityGateSupport';
 import { runPhysicalAttackPhase } from '../phases/physicalAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 

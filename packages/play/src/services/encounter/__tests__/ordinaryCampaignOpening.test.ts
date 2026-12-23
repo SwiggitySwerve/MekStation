@@ -1,10 +1,8 @@
-/**
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import { commitHouseRules } from '@/lib/campaign/authority/campaignRulesCommand';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
@@ -23,6 +21,7 @@ import {
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { installCatalogJsonReader } from '@/services/units/CanonicalUnitService';
 import { EncounterStatus } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import {
@@ -43,6 +42,12 @@ import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { buildGameConfigFromEncounter } from '../encounterToGameSession';
 
 withSoloDatabase();
+// A launch reads its units, so it needs the real catalog, as on the live server.
+beforeAll(() =>
+  installCatalogJsonReader(async (sitePath) =>
+    JSON.parse(await readFile(join(process.cwd(), 'public', sitePath), 'utf8')),
+  ),
+);
 
 const campaignId = 'ordinary-campaign';
 function record() {
@@ -345,7 +350,6 @@ function deleteForces(...forceIds: readonly string[]) {
  * The force cascade considers Draft only once both slots are empty, so both
  * forces go. This encounter is neither a solo battle nor a hosted match: its
  * stored opening is the only thing that can keep it launched.
- * @spec openspec/changes/activate-shared-campaign-battles/specs/encounter-system/spec.md
  */
 it('keeps a stored campaign battle launched and linked after both forces are deleted, and deletable only once it completes', () => {
   const { service, id, encounter, create } = fixture();
@@ -393,7 +397,6 @@ it('keeps a stored campaign battle launched and linked after both forces are del
 /**
  * A standalone launch stores no opening. The campaign battle's stored opening
  * in the same database must not keep this other encounter launched.
- * @spec openspec/changes/activate-shared-campaign-battles/specs/encounter-system/spec.md
  */
 it('returns a launched encounter with no stored match to draft and clears its link beside a stored campaign battle', () => {
   const { service, id, create } = fixture();

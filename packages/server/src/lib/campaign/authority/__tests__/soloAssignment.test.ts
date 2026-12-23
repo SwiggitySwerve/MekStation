@@ -1,8 +1,6 @@
 /**
  * Seating a reserve pilot between operations, after a settled battle and
  * before the next deployment, across a real restart and refused proposals.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 
@@ -357,5 +355,63 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(() => assign(access, 'alpha', reserve)).toThrow(/cannot deploy/i);
     expect(soloOperationDesk(access)).toEqual(before);
     expect(readSoloSource(soloDatabase(), access).head).toEqual(before.head);
+  });
+
+  it('lets the surviving pilot of a destroyed unit take over another one, and no other seated pilot', async () => {
+    const { access, alphaPilot, bravoPilot, reserve } = enroll(mode);
+    // Both keep the other's machine while it still runs.
+    expect(() => assign(access, 'alpha', bravoPilot)).toThrow(/reserve/i);
+    const db = soloDatabase();
+    // The owner's own progress write, as a settlement recording the loss would.
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      const { body } = source.record;
+      const roster = body.rosterProjection!;
+      saveSoloProgress(db, access, source, {
+        ...body,
+        unitCombatStates: {
+          ...body.unitCombatStates,
+          bravo: { ...body.unitCombatStates.bravo, combatReady: false },
+        },
+        rosterProjection: {
+          ...roster,
+          units: roster.units.map((unit) =>
+            unit.unitId === 'bravo'
+              ? { ...unit, readiness: 'Destroyed' as const }
+              : unit,
+          ),
+        },
+      });
+    }).immediate();
+    restart();
+    const lost = soloOperationDesk(access);
+    expect(lost.units.map((row) => [row.unit.unitId, row.readiness])).toEqual([
+      ['alpha', 'Ready'],
+      ['bravo', 'Destroyed'],
+    ]);
+
+    // Nobody is seated in a wreck, and a pilot whose unit runs stays there.
+    expect(() => assign(access, 'bravo', reserve)).toThrow(/destroyed/i);
+    expect(() => assign(access, 'bravo', alphaPilot)).toThrow(/destroyed/i);
+    expect(soloOperationDesk(access)).toEqual(lost);
+
+    assign(access, 'alpha', bravoPilot);
+    restart();
+    const moved = soloOperationDesk(access);
+    expect(
+      moved.units.map((row) => [row.unit.unitId, row.unit.pilotId]),
+    ).toEqual([
+      ['alpha', bravoPilot],
+      ['bravo', undefined],
+    ]);
+    expect(moved.pilots.map((p) => [p.pilotId, p.assignedUnitId])).toEqual([
+      [bravoPilot, 'alpha'],
+      [alphaPilot, undefined],
+      [reserve, undefined],
+    ]);
+    const { battle } = await fight(access, 'op-after-loss');
+    expect(
+      battle.session.units.find((u) => u.side === GameSide.Player)!.pilotRef,
+    ).toBe(bravoPilot);
   });
 });

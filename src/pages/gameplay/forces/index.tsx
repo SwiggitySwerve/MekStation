@@ -3,8 +3,6 @@ import { useRouter } from 'next/router';
 /**
  * Force Roster Page
  * Browse, search, and manage all forces in the roster.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 import { useEffect, useState, useCallback } from 'react';
 

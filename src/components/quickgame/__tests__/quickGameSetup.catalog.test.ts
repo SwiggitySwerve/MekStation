@@ -54,7 +54,6 @@ describe('Quick Play catalog identity and recovery', () => {
     },
   );
 
-  /** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
   it('loads non-starter stock units through the canonical combat adapter without carrying their cosmetics', async () => {
     const id = 'argus-ags-6f';
     const request = await loadQuickGameStockDesign(id);

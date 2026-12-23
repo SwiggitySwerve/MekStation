@@ -3,8 +3,6 @@
  *
  * Covers the `scenario-objectives` delta-spec scenarios for Objective
  * Placement During Scenario Generation.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import type { VictoryCondition } from '@/types/scenario/ScenarioInterfaces';

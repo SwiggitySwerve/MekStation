@@ -15,7 +15,7 @@ import { getEquipmentEntry } from '../equipmentBVResolver';
 
 // The resolution guard and generator tests (scripts/equipment-catalog/*.test.mjs)
 // run as node:test files in Schema Bridge ("Test equipment catalog generator and
-// resolution guards", pr-checks.yml, registered in openspec-ci-contracts.mjs).
+// resolution guards", pr-checks.yml, registered in ci-workflow-contracts.mjs).
 // Re-spawning them here cost ~3.5 min per run and, when a loaded machine hit
 // the spawn timeout, crashed the Jest worker on a circular spawn error (check 5).
 

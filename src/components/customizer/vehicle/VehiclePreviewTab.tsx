@@ -5,9 +5,6 @@
  * vehicle customizer. This is the vehicle equivalent: it reads ONLY the
  * vehicle store, builds an `IVehicleRecordSheetUnitInput` object, and wires
  * the Download-PDF / Print toolbar actions to `RecordSheetService`.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import React, { useState } from 'react';

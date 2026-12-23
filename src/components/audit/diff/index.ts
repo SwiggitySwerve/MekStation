@@ -1,8 +1,6 @@
 /**
  * Audit Diff Components
  * Components for displaying state differences between two points in time.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 // Core diff display

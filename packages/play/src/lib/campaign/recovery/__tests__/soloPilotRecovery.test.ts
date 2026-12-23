@@ -1,8 +1,6 @@
 /**
  * Solo pilot orders and passive recovery. Prices are provisional Solo prices,
  * not upstream parity values. Skill costs come from the campaign skill owner.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/personnel-progression/spec.md
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IInjury } from '@/types/campaign/Person';

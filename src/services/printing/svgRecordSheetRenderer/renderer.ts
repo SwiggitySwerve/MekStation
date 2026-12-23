@@ -3,8 +3,6 @@
  *
  * Renders record sheets using MegaMek SVG templates.
  * Fills in template placeholders with unit data and loads armor/structure pips.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import {

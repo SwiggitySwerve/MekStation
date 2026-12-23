@@ -173,7 +173,6 @@ describe('buildTokens3D', () => {
     expect(opponent.bodyColour).toBe(HEX_COLORS.opponentToken);
   });
 
-  /** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
   it('carries the active unit and visible heading into Orbit without making it a target', () => {
     const [actor, idle, wreck] = buildTokens3D(
       [

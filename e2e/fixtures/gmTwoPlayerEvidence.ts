@@ -22,8 +22,6 @@
  * cannot tell "not captured" from "captured and lost". Finalize is the
  * completeness gate (E2E-78): a missing (kind × role) cell throws a
  * typed error and writes no completeness-claiming manifest.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (20.4)
  */
 
 import { createHash } from 'node:crypto';

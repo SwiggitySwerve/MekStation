@@ -1,7 +1,6 @@
 /**
  * Read-only calculation evidence. Values are observations, never inputs to a
  * rule, state change, or replay. Compare like units at a named handoff.
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md
  */
 import {
   tonnageDifference,

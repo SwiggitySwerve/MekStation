@@ -4,8 +4,6 @@
  * Provides read-only access to bundled canonical unit data.
  * Uses lazy loading for full unit data.
  * Supports both server-side (Node.js) and client-side (browser) loading.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import {
@@ -104,6 +102,29 @@ function encodeSitePath(sitePath: string): string {
   return sitePath.split('/').map(encodeURIComponent).join('/');
 }
 
+/** Shown to the player as is, so it blames the read and not the unit. */
+function catalogReadError(cause: unknown): Error {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return new Error(`Can't read the unit data (${reason}). Try again.`, {
+    cause,
+  });
+}
+
+/**
+ * Fetches a catalog file, asking a second time when the browser drops the
+ * request without an answer. Chromium does that to requests still waiting for
+ * a connection, even to this machine, whenever any network address changes
+ * (net::ERR_NETWORK_CHANGED: a VPN, Wi-Fi or container starting). An HTTP
+ * error is an answer and is not asked again.
+ */
+async function fetchCatalogFile(url: string): Promise<Response> {
+  try {
+    return await fetch(url);
+  } catch {
+    return fetch(url);
+  }
+}
+
 function unitLoadKey(key: string, strict = false): string {
   return `${key}|${strict ? 'strict' : 'lenient'}`;
 }
@@ -148,23 +169,20 @@ export class CanonicalUnitService implements ICanonicalUnitService {
         const json = await catalogJsonReader(relativePath);
         if (json !== undefined) return json as T;
         if (missingAllowed) return undefined;
-        if (strict) throw new Error('Canonical source request failed (404)');
+        if (strict) throw new Error('HTTP 404');
         return null;
       }
       const baseUrl = getBaseUrl();
       const url = `${baseUrl}${encodeSitePath(relativePath)}`;
-      const response = await fetch(url);
+      const response = await fetchCatalogFile(url);
       if (!response.ok) {
         if (missingAllowed && response.status === 404) return undefined;
-        if (strict)
-          throw new Error(
-            `Canonical source request failed (${response.status})`,
-          );
+        if (strict) throw new Error(`HTTP ${response.status}`);
         return null;
       }
       return (await response.json()) as T;
     } catch (error) {
-      if (strict) throw error;
+      if (strict) throw catalogReadError(error);
       return null;
     }
   }

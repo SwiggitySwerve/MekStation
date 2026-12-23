@@ -11,9 +11,6 @@
  * (`version !== POST_BATTLE_REPORT_VERSION`) return 400 from the API
  * route per spec scenarios "Unversioned report rejected on read" and
  * "Unknown-version report rejected on read".
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-victory-and-post-battle-summary/design.md (D4, D10)
  */
 
 import type Database from 'better-sqlite3';

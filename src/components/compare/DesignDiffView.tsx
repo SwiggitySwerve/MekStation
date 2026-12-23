@@ -1,5 +1,4 @@
 /** Changes first. The same disclosure expands both tables, including on phones.
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import Link from 'next/link';
 import { useState } from 'react';

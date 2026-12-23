@@ -7,7 +7,6 @@
  *   (b) hydrate(snapshot at N) then fold the tail after N
  * and throws if those states are not deeply equal. Tests loop this
  * over every N in 0..head rather than pinning a single cut.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

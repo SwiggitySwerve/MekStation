@@ -1,10 +1,8 @@
 /**
- * Seat a deployable reserve pilot in an existing roster unit between
- * operations. The replaced pilot stays on the roster without a unit and
+ * Seat a deployable pilot in an existing roster unit between operations: a
+ * reserve, or the survivor of a destroyed unit. The replaced pilot stays on the roster without a unit and
  * keeps every campaign and vault record. Battles, injuries and XP are not
  * touched. The roster, record and any journal checkpoint commit together.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
@@ -14,8 +12,12 @@ import {
   hasForeignCareer,
   soloRoster,
 } from '@/lib/campaign/authority/soloRoster';
-import { seatPilot } from '@/lib/campaign/personnel/pilotSeats';
+import { canTakeSeat, seatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import {
+  projectReadinessAuthority,
+  selectUnitReadiness,
+} from '@/lib/campaign/readiness/selectUnitReadiness';
 import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
@@ -63,12 +65,24 @@ export function assignSoloPilot(
     assertSoloOperationHead(source.head, expected);
     if (!betweenSoloMissions(body, !!readSoloOperation(db, campaignId)))
       throw new SoloOperationConflict('pending');
-    if (seats.length > 0 || pilot.assignedUnitId !== undefined)
+    const authority = projectReadinessAuthority(
+      source.journalState ? { kind: 'journal' } : { kind: 'snapshot' },
+      source.journalState?.rosterUnits,
+    );
+    const isDestroyed = (id: string) =>
+      units.some(
+        (entry) =>
+          entry.unitId === id &&
+          selectUnitReadiness({ unit: entry, campaign: body, authority })
+            .readiness === 'Destroyed',
+      );
+    if (!canTakeSeat(roster, pilotId, isDestroyed))
       throw new SoloOperationConflict('reserve');
     if (!isRosterPilotDeployable(pilot))
       throw new Error(`${pilot.pilotName} cannot deploy`);
     if (source.journalState && !source.journalState.rosterUnits[unitId])
       throw new Error('Unit is missing from the authoritative roster');
+    if (isDestroyed(unitId)) throw new SoloOperationConflict('destroyed');
     const career = getPilotRepository().getById(pilotId);
     if (!career) throw new Error('Pilot vault record is missing');
     if (hasForeignCareer(career, campaignId))

@@ -9,18 +9,12 @@
  *
  * Also asserts the determinism contract — a `Veteran` bot's movement is
  * byte-identical with and without an `advancedContext` threaded — and that
- * A4 touched no electronic-warfare or fog-of-war source.
+ * the electronic-warfare and fog-of-war modules do not import the AI.
  *
  * Covers `add-ai-advanced-systems` tasks 6.1–6.5.
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Jump-Jet Tactics
- *   Requirement: AI Electronic-Warfare Awareness
- *   Requirement: AI Spotting and Vision Awareness
  */
 
-import { execSync } from 'child_process';
-import { existsSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import type {
@@ -358,57 +352,8 @@ describe('A4 determinism — Veteran tier is unaffected', () => {
 });
 
 describe('A4 scope boundary — no core-engine modification', () => {
-  /**
-   * Resolve the set of files this branch changed relative to `main`. Tries
-   * `origin/main` first (present in CI fetch-depth checkouts), then a local
-   * `main`. Returns `null` when neither ref resolves — a shallow CI clone
-   * with no `main` ref — so the test degrades to the static checks below
-   * rather than failing on a missing-ref git error.
-   */
-  function changedFilesVsMain(): string[] | null {
-    for (const ref of ['origin/main', 'main']) {
-      try {
-        const out = execSync(`git diff --name-only ${ref}...HEAD`, {
-          cwd: process.cwd(),
-          encoding: 'utf-8',
-          stdio: ['ignore', 'pipe', 'ignore'],
-        });
-        return out
-          .split('\n')
-          .map((line) => line.trim())
-          .filter(Boolean);
-      } catch {
-        // Ref not resolvable in this checkout — try the next.
-      }
-    }
-    return null;
-  }
-
-  it('the electronicWarfare module and fogOfWar.ts are not in the A4 changeset', () => {
-    const activeA4Change = existsSync(
-      join(process.cwd(), 'openspec/changes/add-ai-advanced-systems'),
-    );
-    if (!activeA4Change) {
-      return;
-    }
-
-    // A4 consumes both modules as-is (proposal Non-Goals). When the git diff
-    // is resolvable, confirm no file under the electronic-warfare module or
-    // the fog-of-war module appears in the changeset.
-    const changed = changedFilesVsMain();
-    if (changed === null) {
-      // Shallow CI clone with no `main` ref — the static import check below
-      // covers the scope boundary instead.
-      return;
-    }
-    for (const file of changed) {
-      expect(file).not.toContain('utils/gameplay/electronicWarfare');
-      expect(file).not.toContain('lib/multiplayer/server/fogOfWar');
-    }
-  });
-
   it('the advisor modules only consume the EW / fog primitives — never the reverse', () => {
-    // The scope boundary is also enforced statically: the electronic-warfare
+    // The scope boundary is enforced statically: the electronic-warfare
     // module and the fog-of-war module must not import the A4 advisors (that
     // would make them depend on AI code). The advisors import the modules,
     // not the other way around.

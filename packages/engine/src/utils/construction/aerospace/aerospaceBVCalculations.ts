@@ -87,7 +87,6 @@ function recordZeroBVBin(
 
 /** Existing capped total and source-backed native diagnostics before FCS/speed.
  * Supplemental native identities affect diagnostics only, never ammo arithmetic.
- * @spec establish-all-unit-data-parity: Aerospace ammunition diagnostics
  */
 export function calculateAerospaceAmmoBVPools(
   equipment: readonly IAerospaceBVEquipment[],

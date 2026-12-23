@@ -2,8 +2,6 @@
  * Parity Report Writer Tests
  *
  * Tests for writing parity validation reports to disk.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 /* oxlint-disable @typescript-eslint/no-unsafe-assignment */

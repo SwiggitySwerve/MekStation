@@ -1,7 +1,5 @@
 /**
  * Infantry cover + terrain modifier tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §10 (Cover and Terrain Modifiers)
  */
 
 import {

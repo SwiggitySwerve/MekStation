@@ -108,6 +108,7 @@ export interface IPhysicalAttackInput {
    * Source-backed bog-down legality: stuck Meks cannot charge or execute DFA.
    */
   readonly attackerStuck?: boolean;
+  readonly attackerHasModularArmor?: boolean;
   /**
    * Source-backed retractable blade legality: MegaMek rejects the attack
    * when the blade is not extended. Undefined preserves legacy runtime

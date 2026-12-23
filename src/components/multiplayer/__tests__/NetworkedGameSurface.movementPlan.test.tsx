@@ -2,8 +2,6 @@
  * Hosted v4 movement planning: automatic walk/run and evasion contours for
  * the viewer's own active mover, a pending preview of the chosen route, and
  * the pre-submit forecast. Previews never change what is sent.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

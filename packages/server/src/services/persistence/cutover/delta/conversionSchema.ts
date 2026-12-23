@@ -2,7 +2,6 @@
  * Schema the conversion path may create. The DDL is not restated here: the
  * owners that create it run once on a private in-memory database and the
  * resulting `sqlite_schema` rows are the only admissible additions.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';
 

@@ -1,7 +1,6 @@
 /**
  * One live board stays mounted as the space for controls changes. Only the
  * HUD and the floating controls adapt to the available width and height.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useState } from 'react';
 
@@ -13,6 +12,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { TacticalTurnRailProps } from '../TacticalTurnRail';
 import type { IBattleFullscreen } from './useBattleFullscreen';
 
+import { AutomaticStepsStrip } from '../automaticSteps/AutomaticStepsStrip';
 import { GameplayTopBand } from '../GameplayLayout.topBand';
 import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
 import { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -90,6 +90,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   const shots = useBattleShots(view);
   const summaryId = useId();
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
+  const [systems, setSystems] = useState<HTMLDivElement | null>(null);
   const { surface, show, setCommit } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
@@ -131,6 +132,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       decision={decision}
       commitHost={direct ? setCommit : undefined}
       setFeedback={setFeedback}
+      setSystems={setSystems}
       passOnly={!!passReason}
       passControl={game.passControl}
       view={view}
@@ -151,6 +153,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
         feedback: !panel ? feedback : null,
+        systems,
         visibleMoveBudget:
           direct && (!focusedId || focusedId === active)
             ? decision.selected
@@ -171,6 +174,13 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       >
         <div className={styles.field}>
           {board}
+          <div className={styles.automaticSteps}>
+            <AutomaticStepsStrip
+              {...view.automaticSteps}
+              names={view.eventActorLookup}
+              weaponNames={view.eventWeaponLookup}
+            />
+          </div>
           {(view.serverBattle?.notice || view.serverBattle?.missingProfile) && (
             <div className={styles.serviceNotice}>
               {view.serverBattle.notice}

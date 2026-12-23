@@ -26,7 +26,6 @@
  * closing the record sheet and battle history must leave both rotation
  * buttons and the way back to Tabletop reachable.
  *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game @battle-view
  */
 
@@ -417,7 +416,6 @@ async function mapControlsOverlapping(
   );
 }
 
-/** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
 async function checkOrbitRoute(page: Page, unitId: string) {
   const id = 'battle-view-3d-route-total';
   const total = page.getByTestId(id);

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/event-store/spec.md */
 import { sha256 } from 'js-sha256';
 
 import type * as Journal from '@/lib/events/journal/EventJournalContract';

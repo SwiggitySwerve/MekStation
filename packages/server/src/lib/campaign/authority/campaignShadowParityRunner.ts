@@ -16,9 +16,6 @@
  * both evidence digests, and leaves the snapshot authoritative: the
  * campaign keeps working on the log that is still correct while a human
  * finds out why the two disagree.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/event-store/spec.md
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

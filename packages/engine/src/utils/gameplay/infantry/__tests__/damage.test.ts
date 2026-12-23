@@ -1,11 +1,5 @@
 /**
  * Infantry damage resolver tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Casualties from Effective Damage
- *       #requirement Infantry Damage Divisor
- * @spec openspec/changes/add-infantry-combat-behavior/specs/infantry-unit-system/spec.md
- *       #requirement Field Gun Crew Damage
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

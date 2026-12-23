@@ -13,8 +13,6 @@
  *
  * Uses CSS-based responsive display (md: breakpoint) for smooth transitions
  * without layout shift on resize.
- *
- * @spec openspec/specs/customizer-responsive-layout/spec.md
  */
 
 import React, { useId } from 'react';

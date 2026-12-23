@@ -1,8 +1,6 @@
 /**
  * Event Query Interfaces
  * Types for querying and filtering events.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { EventCategory, IEventContext } from './BaseEventInterfaces';

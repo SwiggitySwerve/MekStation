@@ -9,10 +9,6 @@
  * objective map, fails to capture.
  *
  * Covers `add-ai-objective-awareness` tasks 6.1–6.3.
- *
- * @spec openspec/changes/add-ai-objective-awareness/specs/simulation-system/spec.md
- *   Requirement: Objective-Aware Lance Planning
- *   Requirement: Objective-Seeking Movement
  */
 
 import type {

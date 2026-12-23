@@ -165,7 +165,6 @@ export function GameplayMapPanel({
     composerActive && selectedUnit?.side === playerSide
       ? selectedUnit.position
       : undefined;
-  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
   const bands = useMemo(
     () => (origin ? buildMovementBands(movementRange, origin) : []),
     [movementRange, origin],

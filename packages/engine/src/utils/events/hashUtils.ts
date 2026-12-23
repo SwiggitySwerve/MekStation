@@ -1,8 +1,6 @@
 /**
  * Hash Utilities
  * Cryptographic hashing for event verification.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { sha256 as sha256Pure } from 'js-sha256';

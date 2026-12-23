@@ -17,9 +17,6 @@
  * a command with `available: false` STAYS in the dock with a visible
  * label, a `disabled` button state, and a tooltip carrying the
  * engine-derived reason.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.1, §2.3
  */
 
 import React, {
@@ -38,6 +35,8 @@ import type {
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
   AttackIntentComposer,
@@ -48,6 +47,7 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
+import { stealthArmorOrderFor } from '../unitSystemOrders';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -189,11 +189,22 @@ export function TacticalActionDock({
   // declare command into composer state.
   const onBoardShooter = useBattleSurface()?.shooting;
   const attackComposerIsActive = Boolean(attackComposer?.active);
+  const canClearTurretJam = useGameplaySelector(
+    ({ session }) =>
+      session !== null && mayOrderTurretJamCleared(session, ctx.activeUnitId),
+  );
+  const stealthArmorOrder = useGameplaySelector(({ session }) =>
+    stealthArmorOrderFor(session, ctx.activeUnitId),
+  );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
       ...(attackComposerIsActive ? { attackComposerActive: true } : {}),
+      ...(canClearTurretJam ? { activeUnitCanClearTurretJam: true } : {}),
+      ...(stealthArmorOrder
+        ? { activeUnitStealthArmorOrder: stealthArmorOrder }
+        : {}),
     };
     if (
       !previewInputs?.movementInfo &&
@@ -226,6 +237,8 @@ export function TacticalActionDock({
     ctx,
     composerActive,
     attackComposerIsActive,
+    canClearTurretJam,
+    stealthArmorOrder,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

@@ -40,7 +40,6 @@ function chassisModification(id: string): ChassisModification | undefined {
   }
 }
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 export function getVehicleDefensiveTypeModifier(input: VehicleBVInput): number {
   let modifier: number;
   switch (input.motionType) {

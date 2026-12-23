@@ -4,8 +4,6 @@
  * Named presets mapping PilotSkillTemplate enum values to concrete
  * [min, max] ranges for gunnery and piloting skill generation.
  * Lower skill numbers are better (BattleTech convention).
- *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/random-force-generator/spec.md
  */
 
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';

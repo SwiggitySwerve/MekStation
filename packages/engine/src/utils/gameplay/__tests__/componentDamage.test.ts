@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import { DEFAULT_COMPONENT_DAMAGE as simulationDefault } from '@/simulation/runner/SimulationRunnerConstants';
 
 import {

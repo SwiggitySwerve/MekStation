@@ -2,8 +2,6 @@
  * The save-status card when the contract-rules reader gate refuses (S1b,
  * matrix row O): the server's sentence and a Reload action, never Retry or
  * Save now, because neither can succeed on this copy of MekStation.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 
 import {

@@ -3,8 +3,6 @@
  * (wire-interactive-terrain-psrs PR4). MegaMek 48fcb2f64 rolls doTryUnstuck
  * (TWGameManager L31368-L31419) when the movement phase is prepared, before
  * anyone moves.
- *
- * @spec openspec/changes/wire-interactive-terrain-psrs/specs/piloting-skill-rolls/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

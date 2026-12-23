@@ -6,8 +6,6 @@
  * untouched); CHECK laws; the one-way revoke trigger (an UPDATE that
  * changes scopes or un-revokes ABORTS); no-delete; trigger-catalog
  * additions.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import Database from 'better-sqlite3';

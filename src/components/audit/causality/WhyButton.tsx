@@ -1,8 +1,6 @@
 /**
  * WhyButton Component
  * Small "?" button to show causality for a state change.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useState } from 'react';

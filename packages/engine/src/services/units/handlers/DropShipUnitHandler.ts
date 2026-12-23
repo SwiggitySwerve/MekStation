@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing DropShip units.
  * DropShips are large aerospace transport craft capable of planetary landing.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.7
  */
 
 import { IBlkDocument } from '@/types/formats/BlkFormat';

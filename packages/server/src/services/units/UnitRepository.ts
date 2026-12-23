@@ -3,8 +3,6 @@
  *
  * Data access layer for custom units stored in SQLite.
  * Handles CRUD operations and name uniqueness.
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/pilot-system/spec.md */
 import type Database from 'better-sqlite3';
 
 import type { IPilotAward } from '@/types/award/AwardInterfaces';

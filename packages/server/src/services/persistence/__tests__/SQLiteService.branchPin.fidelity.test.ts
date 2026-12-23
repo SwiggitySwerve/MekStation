@@ -14,8 +14,6 @@
  * migration REFUSE inside its own transaction; and that refusal rolls the
  * whole thing back to a byte-identical version-25 tree - the proof that
  * keeping the runner's transaction was what made the parking safe.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import Database from 'better-sqlite3';

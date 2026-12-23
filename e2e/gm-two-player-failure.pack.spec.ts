@@ -10,7 +10,7 @@
  * never a production store constructor.
  *
  * PROVEN HERE (letters quoted from
- * openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md):
+ * e2e/gm-two-player-acceptance-scenarios.md):
  *
  * E2E-61: "WHEN a context sends an unknown command kind or malformed
  *   payload THEN the server SHALL return a typed validation error with no
@@ -87,8 +87,6 @@
  * arm below names the match it belongs to, so these rows can arm several
  * faults across several tests without one landing on another's session.
  *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @failure @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
  */
 

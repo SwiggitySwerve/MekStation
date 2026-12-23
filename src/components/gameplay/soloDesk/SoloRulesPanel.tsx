@@ -3,8 +3,6 @@
  * A fresh server head invalidates that comparison, but preserves the draft.
  * An older campaign without rules waits for the owner to confirm or edit the
  * proposed MekStation v1 rules; any other unreadable rules stay refused.
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { ReactElement } from 'react';
 

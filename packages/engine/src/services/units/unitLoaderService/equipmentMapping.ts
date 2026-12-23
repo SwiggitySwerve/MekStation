@@ -2,8 +2,6 @@
  * Unit Loader Service - Equipment Mapping
  *
  * Functions for mapping equipment arrays from serialized units to mounted equipment instances.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';

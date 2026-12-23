@@ -3,8 +3,6 @@
  *
  * Pure functions for building per-location armor data for validation.
  * Extracts armor calculation logic from useUnitValidation hook.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';

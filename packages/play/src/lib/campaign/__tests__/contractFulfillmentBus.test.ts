@@ -1,7 +1,5 @@
 /**
  * Tests for the contract fulfillment bus.
- *
- * @spec openspec/changes/wire-encounter-to-campaign-round-trip/specs/contract-types/spec.md
  */
 import { describe, it, expect, beforeEach } from '@jest/globals';
 

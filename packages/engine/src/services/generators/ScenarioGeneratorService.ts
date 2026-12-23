@@ -1,8 +1,6 @@
 /**
  * Scenario Generator Service
  * Orchestrates complete scenario generation including templates, OpFor, and modifiers.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -24,6 +22,7 @@ import {
   BiomeType,
   type IBattleModifier,
   type IGeneratedScenario,
+  type IOpForGeneratorResult,
   type IMapPreset,
   type IScenarioGeneratorConfig,
   type IScenarioTemplate,
@@ -37,6 +36,8 @@ import { opForGenerator } from './OpForGeneratorService';
 // =============================================================================
 // Scenario Generator Class
 // =============================================================================
+
+const MAX_OPPONENT_DRAWS = 20;
 
 /**
  * Scenario Generator Service
@@ -202,6 +203,33 @@ export class ScenarioGeneratorService {
     const fallbackPresets = getMapPresetsByBiome(BiomeType.Plains);
     return this.pickRandom(fallbackPresets);
   }
+
+  /**
+   * Draw a new enemy force for a scenario that already has its map and rules.
+   * Redraws until the machines differ from `previous`; a very short unit list
+   * can still give the same ones with new pilots.
+   */
+  generateOpponent = (
+    config: IScenarioGeneratorConfig,
+    template: IScenarioTemplate,
+    previous: IOpForGeneratorResult,
+  ): IOpForGeneratorResult => {
+    if (config.seed !== undefined) this.setSeed(config.seed);
+    const machines = (force: IOpForGeneratorResult): string =>
+      force.units
+        .map((unit) => unit.sourceUnitId)
+        .sort()
+        .join('|');
+    let force = this.generateOpFor(config, template);
+    for (
+      let draws = 1;
+      draws < MAX_OPPONENT_DRAWS && machines(force) === machines(previous);
+      draws++
+    )
+      force = this.generateOpFor(config, template);
+    this.clearSeed();
+    return force;
+  };
 
   /**
    * Generate OpFor based on config and template.

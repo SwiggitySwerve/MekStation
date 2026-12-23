@@ -9,7 +9,6 @@
  * govern armor and slots.
  * TestSupportVehicle.java:630-639 and TestEntity.java:1106-1135 derive the
  * available points from the per-point mass rounded to the nearest kilogram.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 import fs from 'node:fs';
 import path from 'node:path';

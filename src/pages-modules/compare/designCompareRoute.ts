@@ -13,8 +13,6 @@
  *   - `base=custom:<savedId>[&baseVersion=<n>]`: another saved design.
  *
  * Browser-safe and pure.
- *
- * @spec openspec/specs/unit-comparison/spec.md
  */
 import {
   isSavedDesignVersion,

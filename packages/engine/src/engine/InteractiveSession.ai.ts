@@ -32,6 +32,7 @@ import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { visibleOpponents } from './aiMovementPlanning';
@@ -141,8 +142,6 @@ function runInteractiveSessionMovementAI(
     // current position, including moves already declared/locked this turn)
     // so the bot respects stacking and pass-through rules. The
     // static context grid only carries terrain, never occupants.
-    // @spec openspec/specs/movement-system/spec.md — committed validation
-    //   occupancy/stacking gate (same grid the player commit path uses).
     const occupiedGrid = gridWithUnitOccupants(
       context.grid,
       session.currentState.units,
@@ -252,7 +251,13 @@ function runInteractiveSessionWeaponAI(
         }),
       );
     }
-    setSession(lockAttack(session, unitId));
+    setSession(
+      lockAttack(
+        session,
+        unitId,
+        !atkEvt && mayOrderTurretJamCleared(session, unitId),
+      ),
+    );
   }
 }
 

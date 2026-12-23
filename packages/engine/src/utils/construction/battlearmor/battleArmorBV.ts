@@ -5,7 +5,6 @@
  * Rate is 3.5 for reactive/reflective/fire-resistant armor, otherwise 2.5.
  * Native mount projection supplies represented offense; catalog/ammo gaps
  * stay explicit. Squad strength follows BattleArmorBVCalculator.java:193-204.
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import type {

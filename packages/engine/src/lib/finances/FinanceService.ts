@@ -43,7 +43,9 @@ export const DEFAULT_DAILY_MAINTENANCE = 100;
  * Records a transaction in the campaign finances.
  *
  * Adds the transaction to the transactions array and updates the balance.
- * Income transactions increase the balance; expense/cost transactions decrease it.
+ * Only Income and Salvage add money here. LoanDisbursement and ContractPayment
+ * would be subtracted, so credit those to the balance directly. The full sign
+ * table is TRANSACTION_TYPE_SIGN in fastForward/invariants/ledger.ts.
  *
  * @param finances - Current finances state
  * @param transaction - The transaction to record
@@ -86,7 +88,8 @@ export function recordTransaction(
 /**
  * Calculates the balance by summing all transactions.
  *
- * Income and Salvage transactions are positive; all other types are negative.
+ * Income and Salvage transactions are positive; all other types are negative,
+ * LoanDisbursement and ContractPayment included (see recordTransaction).
  * This recomputes the balance from scratch rather than trusting the stored value.
  *
  * @param finances - The finances to compute balance for

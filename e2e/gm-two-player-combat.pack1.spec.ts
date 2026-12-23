@@ -18,9 +18,6 @@
  * sends a unit command only while that unit holds the activation, so a
  * refusal can only come from the rule the row names.
  *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-31, E2E-32, E2E-34)
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- *
  * @tags @combat-pack1 @E2E-31 @E2E-32 @E2E-34
  */
 

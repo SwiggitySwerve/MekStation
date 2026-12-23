@@ -13,8 +13,6 @@
  *
  * BLK files use XML-like tags with content between opening and closing tags.
  * Format: <TagName>\nvalue\n</TagName>
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.2
  */
 
 import type { ResultType } from '@/types/common/result';

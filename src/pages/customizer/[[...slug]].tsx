@@ -7,9 +7,6 @@
  * - /customizer/[unitId]/[tabId] - Specific unit and tab
  *
  * Uses optional catch-all route [[...slug]] to handle all patterns.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import dynamic from 'next/dynamic';

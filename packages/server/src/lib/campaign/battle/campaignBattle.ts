@@ -1,8 +1,6 @@
 /**
  * Authoritative campaign combat. A command is evaluated on the
  * host's scratch session. Only its accepted event batch advances the dice.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';

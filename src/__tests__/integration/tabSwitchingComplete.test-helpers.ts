@@ -7,9 +7,6 @@
  * 2. Each unit maintains its own lastSubTab independently
  * 3. Data integrity is preserved when switching between units
  * 4. Edge cases are handled gracefully
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { act } from '@testing-library/react';

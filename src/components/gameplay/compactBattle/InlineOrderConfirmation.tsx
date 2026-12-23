@@ -1,7 +1,6 @@
 /**
  * Keep the decision beside the order. Opening it only moves focus to Cancel.
  * The caller still owns authority, availability and single submission.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useId, useRef } from 'react';
 

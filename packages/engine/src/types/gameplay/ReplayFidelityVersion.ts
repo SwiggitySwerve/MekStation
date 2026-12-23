@@ -1,11 +1,9 @@
 /**
  * Immutable producer-rules metadata, independent of schema/projector versions.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  * Absent/1 and 2 keep their historical descriptions. Producer 3 records
  * the active battle choices and uses bounded deployment placements.
  * Producer 4 adds the chosen first side, alternating activations, early
  * melee and simultaneous shooting for new live battles.
- * @spec openspec/changes/activate-replay-fidelity-writer/specs/game-state-management/spec.md
  */
 import { GameEventType } from './GameSessionCoreTypes';
 

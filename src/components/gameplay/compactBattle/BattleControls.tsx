@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -85,6 +84,7 @@ export function BattleControls({
   commitHost,
   facingHost,
   setFeedback,
+  setSystems,
 }: IControls & {
   readonly history: React.ReactNode;
   readonly passOnly: boolean;
@@ -93,6 +93,7 @@ export function BattleControls({
   readonly facingHost: BattlePanelHost;
   readonly commitHost?: BattlePanelHost;
   readonly setFeedback: BattlePanelHost;
+  readonly setSystems: BattlePanelHost;
 }): React.ReactElement {
   const {
     session,
@@ -156,6 +157,12 @@ export function BattleControls({
               </button>
             )}
           </div>
+          <div
+            ref={setSystems}
+            className={styles.systems}
+            hidden={choosing || panel === 'log' || panel === 'team'}
+            data-map-fit-inset
+          />
           <BattleUnitChip view={view} panel={panel} show={show} />
         </div>
         {shots > 0 && (

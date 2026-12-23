@@ -295,7 +295,7 @@ export async function materializeCampaignMissionEncounter({
     });
     const opponentForceId = await createAssignedForceWithUnits({
       name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-      // design.md proposes encounter-id seeding, but this materializer's
+      // An encounter-id seed would be natural, but this materializer's
       // REST flow must create forces before the encounter id exists. Campaign
       // plus mission is stable before force creation, and true repeat launches
       // short-circuit through the existing-scenario reuse branch above.

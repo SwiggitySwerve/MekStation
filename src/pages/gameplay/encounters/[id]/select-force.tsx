@@ -1,7 +1,5 @@
 /**
  * Standalone encounter force selection.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 
 import Link from 'next/link';

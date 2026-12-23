@@ -3,8 +3,6 @@
  * match log, and a way to tell the player that a save failed. The engine has
  * neither. The web app passes them in once, from `lib/p2p/localBattleHost.ts`,
  * before any page runs. With none, as on the server, nothing is saved.
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 

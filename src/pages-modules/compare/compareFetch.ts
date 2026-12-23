@@ -1,4 +1,3 @@
-/** @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md */
 import { isValidTechBase } from '@/types/enums/TechBase';
 import {
   isUnitFamily,

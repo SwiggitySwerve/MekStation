@@ -11,8 +11,6 @@
  * The hook subscribes to campaign and roster store slices through Zustand
  * selectors and memoizes the derived summary. Store updates to consumed
  * slices re-render the hook; deriving the summary has no other side effects.
- *
- * @spec openspec/specs/campaign-system/spec.md
  */
 
 import { useMemo } from 'react';

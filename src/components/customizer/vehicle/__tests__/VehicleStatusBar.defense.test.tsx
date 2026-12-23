@@ -19,7 +19,6 @@ jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: false }),
 }));
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 it('recomputes displayed defense for chassis flags and support identity', () => {
   const store = createVehicleStore({
     ...createDefaultVehicleState({

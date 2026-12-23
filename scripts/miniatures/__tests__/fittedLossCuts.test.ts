@@ -2,7 +2,6 @@
  * The writer of the fitted loss cuts: which losses it takes from a folder of
  * fit and result files, the order it writes, what it refuses and what
  * `--check` compares.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import {
   mkdirSync,

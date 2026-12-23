@@ -1,4 +1,3 @@
-/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import type { IGameEngineConfig } from './types';
 
 import { GameEngine } from './GameEngine';

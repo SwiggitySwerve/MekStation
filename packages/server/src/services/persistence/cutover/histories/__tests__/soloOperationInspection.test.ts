@@ -4,8 +4,7 @@
  * its launched battle, the completed battle before settlement, the settled
  * battle, and a later review that was cancelled. Each negative case changes
  * one copied row and must block; each valid state must stay clean.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';

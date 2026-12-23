@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * Event-log ownership, checked by the type checker (A6, PARITY-PLAN §197).
  *
  * Only the event-log owner may build an IGameSession that sets `events` or

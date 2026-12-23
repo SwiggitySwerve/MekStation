@@ -1,7 +1,6 @@
 /**
  * Resolve both force references once. Return the rows used for the
  * encounter summary so the same read can also verify a deployment.
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';

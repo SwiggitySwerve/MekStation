@@ -11,8 +11,6 @@
  * MAX_BY_SAFE; a site that disagrees with the table fails on its own line. The
  * default state has a fixed safe thrust per tonnage band, so it is pinned at a
  * 45-ton fighter (safe thrust 5) only.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

@@ -6,8 +6,6 @@ import { act, render, screen, waitFor } from '@testing-library/react';
  * cannot launch until the other player's participation choice is synced
  * from co-op state. Task 5.3 will flip this once CO1 participation
  * broadcast wiring lands.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import React from 'react';
 

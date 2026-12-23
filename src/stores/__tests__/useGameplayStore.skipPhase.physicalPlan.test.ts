@@ -7,8 +7,6 @@
  * PhysicalAttack kept the staged target and attack, so the map kept
  * highlighting the old target and the next PhysicalAttack panel mount
  * showed the stale forecast. A rejected skip must keep every draft.
- *
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';

@@ -3,8 +3,6 @@
  *
  * Manages synchronization of vault content between peers.
  * Handles change tracking, reconciliation, and conflict detection.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

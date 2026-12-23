@@ -18,9 +18,6 @@
  * snapshot rollback does not apply to an adopted campaign.
  *
  * `campaignAdoptionOffer` decides whether the browser offers adoption.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D8, D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

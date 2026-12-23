@@ -11,7 +11,6 @@ import { calculateBaseBV } from '../battleValueTotals';
 /** Baseline source trace: structure precedes movement, weapons precede speed.
  * The owner has no separate armor/equipment/type/weight contribution. Missing
  * source facts remain absent. Weapon values are retained by the calculation owner.
- * @spec establish-all-unit-data-parity: Infantry per-weapon BV diagnostic projection
  */
 export function infantryBVTerms(
   b: IInfantryBVBreakdown,

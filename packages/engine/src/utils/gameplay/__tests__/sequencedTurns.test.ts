@@ -27,7 +27,6 @@ import {
   lockAttack,
 } from '../gameSessionCore';
 import { chooseFirstMover, pendingInitiativeWinner } from '../turnSequence';
-/** @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md */
 import { historicalBattleEvents } from './historicalBattle';
 import { turnUnit } from './sequencedRoster';
 

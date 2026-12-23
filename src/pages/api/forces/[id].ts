@@ -4,8 +4,6 @@
  * GET /api/forces/[id] - Get a force by ID
  * PATCH /api/forces/[id] - Update a force
  * DELETE /api/forces/[id] - Delete a force
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -2,8 +2,6 @@
  * Unit Validation Initialization Tests
  *
  * Comprehensive tests for validation rule initialization and registration.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

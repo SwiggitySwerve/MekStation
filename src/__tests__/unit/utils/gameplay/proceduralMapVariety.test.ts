@@ -5,8 +5,6 @@
  * two different presets generated at the same seed, dimensions, and biome
  * produce measurably different terrain. Also confirms all 17 presets map to
  * feature directives without loss.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 
 import {

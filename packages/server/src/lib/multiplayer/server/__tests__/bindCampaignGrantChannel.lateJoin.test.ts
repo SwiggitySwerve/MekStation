@@ -10,8 +10,6 @@
  *   double-applies whatever the event did; a gap silently loses it. Both
  *   corrupt the replica while looking perfectly healthy from outside,
  *   which is what makes this worth pinning rather than assuming.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import {

@@ -2,8 +2,6 @@
  * Unit Loader Service - Armor Calculations
  *
  * Functions for calculating armor-related values from unit data.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';

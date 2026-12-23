@@ -11,9 +11,6 @@
  *
  * Per `add-ai-terrain-aware-movement` design D1 — Extract `getTerrainMovementCost`
  * into a shared sim utility.
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: Shared Terrain Movement-Cost Utility
  */
 
 import type { IHex, IHexTerrain, MovementTravelMode } from '@/types/gameplay';

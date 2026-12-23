@@ -10,8 +10,6 @@
  * Heat math is delegated to `calculateMovementHeat` from
  * `utils/gameplay/movement` so this component can never drift from the
  * canonical rules.
- *
- * @spec openspec/changes/add-movement-phase-ui/tasks.md § 9
  */
 
 import React from 'react';

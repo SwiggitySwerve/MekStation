@@ -1,8 +1,6 @@
 /**
  * ConnectionQualityIndicator Component
  * Displays connection quality metrics for P2P sync.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React, { useState, useEffect } from 'react';
 

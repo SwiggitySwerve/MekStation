@@ -1,7 +1,5 @@
 /**
  * Keyboard access for the All Events timeline list.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

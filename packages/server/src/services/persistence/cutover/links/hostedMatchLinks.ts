@@ -2,7 +2,6 @@
  * Hosted matches joined back to the campaign store: the campaign, the
  * shared session and the mission a co-op match was launched for, and the
  * encounter its configuration names.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 

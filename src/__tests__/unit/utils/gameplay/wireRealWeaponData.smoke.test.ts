@@ -8,8 +8,6 @@
  *
  * Fixture: Hunchback-style attacker firing AC/20 + 2 Medium Lasers
  * (catalog damage 20/5/5, catalog heat 7/3/3 = 13 total).
- *
- * @spec openspec/changes/wire-real-weapon-data/tasks.md § 10
  */
 
 import { describe, it, expect } from '@jest/globals';

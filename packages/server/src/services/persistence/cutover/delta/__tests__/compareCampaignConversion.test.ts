@@ -2,8 +2,6 @@
  * Real conversions through prepareCampaignCutover, compared against an
  * independently restored copy of the same backup. Negatives edit file
  * copies of the converted database, so the staged file is never changed.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';
 import assert from 'node:assert/strict';

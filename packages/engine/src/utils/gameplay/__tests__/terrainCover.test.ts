@@ -4,8 +4,6 @@
  * `hexProvidesPartialCover` reads the source-pinned target-hex partial-cover
  * subset. Woods/smoke target terrain modifiers are intentionally kept out of
  * true partial cover so hit-location behavior stays rules-backed.
- *
- * @spec openspec/changes/complete-partial-cover-rules/specs/to-hit-resolution/spec.md
  */
 
 import type { IHex, IHexGrid } from '@/types/gameplay';

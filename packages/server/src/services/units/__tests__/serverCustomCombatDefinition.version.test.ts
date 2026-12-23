@@ -4,8 +4,6 @@
  * A campaign unit assigned version N must launch from version N even after
  * the library saves later versions. A missing, mismatched or unreadable
  * revision reads as null so the caller can refuse before writing.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

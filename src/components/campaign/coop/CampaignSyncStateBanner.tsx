@@ -21,8 +21,6 @@
  * lifecycle vocabulary shared with the tactical and GM surfaces. The
  * strip is deliberately a single element carrying both rather than two
  * strips saying the same thing twice.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5, D6)
  */
 
 import React from 'react';

@@ -1,7 +1,6 @@
 /**
  * Opt-in, read-only evidence across the BV and construction captures.
  * Each source is processed once and the full trace is streamed as JSONL.
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md
  */
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';

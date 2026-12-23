@@ -31,9 +31,6 @@
  * the CO1 campaign event-broadcast channel; an approved proposal's
  * commit goes through the host's single `applyHostIntent` path so the
  * campaign event log stays totally ordered (design D7, D8).
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D3, D4, D5, D6, D7)
  */
 
 import type {

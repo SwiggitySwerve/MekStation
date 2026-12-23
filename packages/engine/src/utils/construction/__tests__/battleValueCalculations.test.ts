@@ -185,10 +185,6 @@ function buildDispatchProto(): IProtoMechUnit {
 }
 
 describe('calculateBattleValueForUnit — PROTOMECH dispatch', () => {
-  /*
-   * @spec openspec/changes/add-protomech-battle-value/specs/battle-value-system/spec.md
-   *       — Requirement: ProtoMech BV Dispatch
-   */
   it('routes a PROTOMECH unit to the proto calculator and returns its breakdown', () => {
     const proto = buildDispatchProto();
 
@@ -269,10 +265,6 @@ function buildDispatchVehicle(): IVehicle {
 }
 
 describe('calculateBattleValueForUnit — VEHICLE dispatch', () => {
-  /*
-   * @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
-   *       — Requirement: Vehicle BV Dispatch
-   */
   it('routes a VEHICLE unit to the vehicle calculator and returns its breakdown', () => {
     const vehicle = buildDispatchVehicle();
 
@@ -357,10 +349,6 @@ function buildDispatchAerospace(unitType: UnitType = UnitType.AEROSPACE): {
 }
 
 describe('calculateBattleValueForUnit — AEROSPACE dispatch', () => {
-  /*
-   * @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
-   *       — Requirement: Aerospace BV Dispatch
-   */
   it('routes an AEROSPACE unit to the aerospace calculator and returns its breakdown', () => {
     const aero = buildDispatchAerospace(UnitType.AEROSPACE);
 

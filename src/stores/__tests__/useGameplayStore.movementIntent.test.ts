@@ -7,8 +7,6 @@
  * the intent→declaration translation is tested to prove it produces the same
  * `applyMovement` arguments the legacy planner does for an equivalent simple
  * move.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import {

@@ -1,6 +1,5 @@
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 
-/** @spec openspec/specs/unit-validation-framework/spec.md */
 import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
 import {
   COCKPIT_DEFINITIONS,

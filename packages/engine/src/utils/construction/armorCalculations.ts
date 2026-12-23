@@ -2,8 +2,6 @@
  * Armor Calculations — Facade
  *
  * Re-exports all armor calculation modules.
- *
- * @spec openspec/specs/armor-system/spec.md
  */
 
 export * from './armorCalculations/index';

@@ -3,9 +3,6 @@
  *
  * Composes ArmorPipRow with a location label and a current/max counter.
  * All per-type diagrams use this block so every location looks identical.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Shared Armor Pip Primitive
  */
 
 import React from 'react';

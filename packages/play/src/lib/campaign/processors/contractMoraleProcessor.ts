@@ -36,7 +36,6 @@
  * contract that ends today is not checked), and before scenario generation (so
  * the new level is the one that day's scenarios see).
  *
- * @spec openspec/changes/add-contract-morale-monthly-check/specs/mission-contracts/spec.md
  * @module lib/campaign/processors/contractMoraleProcessor
  */
 

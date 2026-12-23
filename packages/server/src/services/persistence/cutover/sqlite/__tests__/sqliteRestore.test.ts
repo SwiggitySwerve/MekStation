@@ -5,8 +5,7 @@
  * lists. Interrupted staging or restoration never leaves a completed-looking
  * directory, and a transformed staging copy never affects restoration.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import {

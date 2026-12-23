@@ -18,7 +18,6 @@ import {
   resolveAmmoBV,
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import { processCritAmmoSlot } from '../validate-bv-crit-scan-ammo';
 import { createEmptyCritScan } from '../validate-bv-crit-scan-types';
 

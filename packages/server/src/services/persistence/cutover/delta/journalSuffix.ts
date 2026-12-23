@@ -3,8 +3,6 @@
  * per auto-pinned journal campaign, with its batch, relations and head.
  * Heads come from the launch-head resolver and the fold from the solo journal
  * owner, each bound to an explicit handle rather than the service singleton.
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/event-store/spec.md
  */
 import type Database from 'better-sqlite3';
 

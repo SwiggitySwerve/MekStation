@@ -1,7 +1,5 @@
 /**
  * Tests for forceComparison utilities.
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
  */
 
 import { GameSide } from '@/types/gameplay';

@@ -2,8 +2,6 @@
  * Battle Armor Construction Utilities
  *
  * Barrel export for all BA construction modules.
- *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  */
 
 export * from './antiMech';

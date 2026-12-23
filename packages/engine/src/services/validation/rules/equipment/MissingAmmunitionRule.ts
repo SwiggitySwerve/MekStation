@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-validation-framework/spec.md */
 import { EquipmentCategory } from '@/types/equipment';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {

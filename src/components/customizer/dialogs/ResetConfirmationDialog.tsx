@@ -2,8 +2,6 @@
  * Reset Confirmation Dialog Component
  *
  * Multi-step confirmation dialog for reset operations.
- *
- * @spec openspec/specs/confirmation-dialogs/spec.md
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';

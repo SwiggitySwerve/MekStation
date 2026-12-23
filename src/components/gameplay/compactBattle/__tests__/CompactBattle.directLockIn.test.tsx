@@ -5,7 +5,6 @@
  * control, whether Orders is open or closed, and it commits once. Facing
  * stays reachable through Orders, a forecast piloting roll still travels with
  * Lock In, and Lock In stays disabled until a mode is picked.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, render, screen, waitFor, within } from '@testing-library/react';

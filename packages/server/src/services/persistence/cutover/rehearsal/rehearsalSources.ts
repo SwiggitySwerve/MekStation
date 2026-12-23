@@ -1,7 +1,6 @@
 /**
  * Required, explicit copy locations. Every supplied directory is a closed
  * inventory. A missing store must be reported as absent, never inferred.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';

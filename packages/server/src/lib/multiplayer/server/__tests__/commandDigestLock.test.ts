@@ -24,7 +24,6 @@
  * records its rules and seed and seats the radius-4 roster on the board,
  * so the literal is asserted on a producer 2 control of the same launch,
  * and the launch must differ from it only in those approved fields.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IGameSession } from '@/types/gameplay';

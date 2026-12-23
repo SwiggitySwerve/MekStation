@@ -1,6 +1,5 @@
 /**
  * Combat order preconditions in the requesting player's projection.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { createHash } from 'node:crypto';
 

@@ -9,9 +9,6 @@
  * The day price is a provisional Solo clinic and simulator price. It is not
  * an upstream parity value. Skill costs and vocational XP come from their
  * campaign owners.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/personnel-progression/spec.md
  */
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';

@@ -10,8 +10,6 @@
  * Pages Router (this project does NOT use the App Router). Layout
  * mirrors the Phase 1 victory screen so the two pages feel like
  * siblings.
- *
- * @spec openspec/changes/add-post-battle-review-ui/specs/post-battle-ui/spec.md
  */
 
 import Head from 'next/head';

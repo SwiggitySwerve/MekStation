@@ -1,7 +1,5 @@
 /**
  * OmniMech Helpers Tests
- *
- * @spec openspec/specs/omnimech-system/spec.md
  */
 
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';

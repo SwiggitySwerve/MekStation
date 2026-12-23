@@ -3,8 +3,6 @@ import React, { useEffect, useRef } from 'react';
  * Tab Bar Component
  *
  * Horizontal tab bar with tab management.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import { AppIcon } from '@/components/ui/AppIcon';

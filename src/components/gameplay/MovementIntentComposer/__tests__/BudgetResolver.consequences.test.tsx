@@ -4,8 +4,6 @@
  * route needs is called out per mode (reason, hex, target number when known)
  * before a mode is picked. Values come straight from `IBudgetOption`; the
  * resolver formats them and derives nothing.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

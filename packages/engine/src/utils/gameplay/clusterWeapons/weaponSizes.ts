@@ -1,8 +1,6 @@
 /**
  * Cluster Weapon Sizes
  * Weapon cluster size definitions for common BattleTech weapons.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 /**

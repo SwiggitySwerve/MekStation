@@ -3,8 +3,6 @@
  *
  * React component that provides the active unit's store via context.
  * Child components can use useUnitStore() to access the current unit's state.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import React, { useMemo } from 'react';

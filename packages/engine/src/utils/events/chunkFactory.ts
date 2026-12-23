@@ -1,8 +1,6 @@
 /**
  * Chunk Factory Functions
  * Utilities for creating event chunks and checkpoints.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';

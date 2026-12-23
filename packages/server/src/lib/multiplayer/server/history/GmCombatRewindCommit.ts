@@ -26,8 +26,6 @@
  * GM here means the match's current host (finding #55), the same
  * identity the preview module re-checks through
  * `evaluateGmInterventionAuthority`.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';

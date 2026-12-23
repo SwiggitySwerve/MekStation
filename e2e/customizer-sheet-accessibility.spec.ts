@@ -1,8 +1,6 @@
 /**
  * Phone Build Status and Quick Sheet stay usable at 200% text size and from
  * the keyboard. Uses a canonical unit only; nothing is saved.
- * @spec openspec/specs/customizer-responsive-layout/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 

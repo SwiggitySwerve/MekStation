@@ -14,8 +14,6 @@ import type {
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 (goalPins.megamek):
  * Compute.java:567-727 (stackingViolation), MoveStep.java:901-916,1314-1329,
  * 4105-4149 (enemy entry, transit and departure).
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import { canDeclareGroundRoute, gridWithUnitOccupants } from '../occupancy';
 import {

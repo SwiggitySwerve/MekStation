@@ -2,7 +2,6 @@
  * A deliberately moved camera keeps its subject and zoom when the board
  * turns. An untouched fit, a view switch and Reset View keep their own
  * framing.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { act, renderHook } from '@testing-library/react';
 

@@ -10,9 +10,6 @@
  * Design note: we do NOT touch the existing mech `resolveDamage` /
  * `hitLocation` / movement code. Instead, callers import this dispatcher and
  * feed in the mech path via a fallback resolver. This keeps mech tests stable.
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 1)
  */
 
 import { hasSmallCraftUnitType as targetIsSmallCraft } from '../../../types/unit/AerospaceInterfaces';

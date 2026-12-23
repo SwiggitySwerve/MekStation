@@ -1,7 +1,6 @@
 /**
  * Project an accepted route with the same declaration, state fold, terrain
  * checks and movement modifiers used at lock. No dice, events or mutations.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {

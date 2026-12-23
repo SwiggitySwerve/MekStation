@@ -4,8 +4,6 @@ import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
  * ProtoMech Unit Handler
  *
  * Handler for parsing, validating, and serializing ProtoMech units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.6
  */
 import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
@@ -427,11 +425,6 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
    * The legacy stub that combined armor × 15 + cruiseMP × 10 + jumpMP × 15
    * is replaced: per the spec, the full BV 2.0 proto formula (defensive +
    * offensive, chassis multiplier, pilot adjustment) now applies.
-   *
-   * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
-   *       — Requirement: Scope — Full BV Calculation Included
-   * @spec openspec/changes/add-protomech-battle-value/specs/battle-value-system/spec.md
-   *       — Requirement: ProtoMech BV Dispatch
    */
   protected calculateTypeSpecificBV(unit: IProtoMech): number {
     return this.calculateBVBreakdown(unit).final;

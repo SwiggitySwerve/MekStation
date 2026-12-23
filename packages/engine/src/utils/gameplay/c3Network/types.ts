@@ -64,6 +64,8 @@ export interface IC3NetworkUnit {
    * helper {@link resolveC3ECMDisruption} to batch-update all C3 members.
    */
   readonly ecmDisrupted: boolean;
+  /** Members whose line to this one crosses enemy ECM; worked out per shot. */
+  readonly cutFrom?: readonly string[];
 }
 
 /** A C3 network connecting multiple units */

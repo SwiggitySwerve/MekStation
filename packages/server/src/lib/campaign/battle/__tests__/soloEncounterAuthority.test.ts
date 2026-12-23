@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
@@ -298,7 +294,6 @@ it('deploys both opponents inside a small duel map and preserves the same positi
   );
 });
 
-/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
 it.each(['snapshot', 'journal'] as const)(
   'deploys an unfought %s unit from its assignment with a wounded pilot and full individual bins',
   async (mode) => {

@@ -17,8 +17,6 @@
  *
  * There is NO UI-local attack math in this module — it composes existing
  * calculators and aggregates their outputs.
- *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
 import type {

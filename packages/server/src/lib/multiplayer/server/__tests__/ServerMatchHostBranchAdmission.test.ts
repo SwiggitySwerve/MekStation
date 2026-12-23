@@ -34,7 +34,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { NON_COMBAT_WIRE_INTENT_KINDS } from '@/simulation/runner/CombatActionSupport.wireIntentSupport';
 import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
@@ -42,6 +41,7 @@ import {
   nowIso,
   type IIntent,
 } from '@/types/multiplayer/Protocol';
+import { NON_COMBAT_WIRE_INTENT_KINDS } from '@/types/multiplayer/wireIntentKinds';
 
 import {
   HISTORY_INTEGRITY_BLOCKED_REASON,

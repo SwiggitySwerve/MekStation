@@ -4,9 +4,6 @@
  * wording) to the control that corrects it. The editor does not run the
  * wing-mount and bomb-bay rules, so they have no route; an unrouted result is
  * still listed, without a correction button.
- *
- * @spec openspec/specs/aerospace-unit-system/spec.md
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import type { AerospaceValidationError } from '@/utils/construction/aerospace/validationRules.types';

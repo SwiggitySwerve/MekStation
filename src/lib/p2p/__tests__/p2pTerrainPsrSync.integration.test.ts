@@ -3,8 +3,6 @@
  * Host translation now emits [MovementDeclared, ...terrain, MovementLocked]
  * with dense sequence numbers. The guest mirror applies them live, and a
  * reconnect replay stream rebuilds the same state.
- *
- * @spec openspec/changes/wire-interactive-terrain-psrs/specs/piloting-skill-rolls/spec.md
  */
 
 import * as Y from 'yjs';

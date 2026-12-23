@@ -9,8 +9,6 @@ import type { EditorWeightSelections } from '@/utils/construction/editorMechWeig
  *
  * Computes weights, critical slots, and other derived values
  * based on component selections.
- *
- * @spec openspec/specs/component-configuration/spec.md
  */
 import { MechLocation } from '@/types/construction';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';

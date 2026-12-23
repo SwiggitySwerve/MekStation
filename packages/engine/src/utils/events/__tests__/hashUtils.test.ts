@@ -1,6 +1,5 @@
 /**
  * Tests for Hash Utilities
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { EventCategory, IBaseEvent, IEventChunk } from '@/types/events';

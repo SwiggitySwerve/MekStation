@@ -8,9 +8,6 @@
  * every write method throws, so nothing reaches either copy.
  *
  * `DurableMatchStore` cannot serve here: it opens by path and migrates.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S3)
- * @spec openspec/specs/event-store/spec.md
  */
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';

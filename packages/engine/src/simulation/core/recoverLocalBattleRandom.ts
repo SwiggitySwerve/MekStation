@@ -3,7 +3,6 @@
  * seeded streams. The first event of each batch after launch records its
  * length and both cumulative draw counts. This distinguishes a complete
  * action with no draws from an incomplete save or a lost dice batch.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type {
   IGameEvent,

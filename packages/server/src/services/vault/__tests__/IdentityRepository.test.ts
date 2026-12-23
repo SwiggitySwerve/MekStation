@@ -3,8 +3,6 @@
  *
  * Comprehensive tests for the IdentityRepository class covering
  * identity persistence, retrieval, and management operations.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IStoredIdentity, IEncryptedData } from '@/types/vault';

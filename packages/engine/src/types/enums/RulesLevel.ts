@@ -1,8 +1,6 @@
 /**
  * RulesLevel - Rules complexity enumeration
  * Defines the complexity/availability level of equipment.
- *
- * @spec core-enumerations/spec.md
  */
 
 /**

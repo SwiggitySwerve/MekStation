@@ -11,10 +11,6 @@
  * ejected, or unconscious pilot, the engine's `isPhaseActivationEligible` gate). A
  * prone unit still owes its activation (it may attempt to stand), so it
  * stays active/upcoming and its label flags the posture as the prompt.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md "Tactical Turn Order
- *   Rail" (current live active unit SHALL be visually distinct; completed,
- *   skipped, destroyed, or withdrawn units use distinct compact states)
  */
 
 import { GamePhase, LockState } from '@/types/gameplay/GameSessionCoreTypes';

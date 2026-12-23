@@ -3,8 +3,6 @@
  *
  * Covers `scenario-objectives` delta-spec scenario "Objective map
  * survives serialization" and task 1.4.
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState } from '@/types/gameplay';

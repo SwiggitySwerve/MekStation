@@ -12,7 +12,6 @@ export interface VehicleControlsLiftContext {
   hasNoControlSystems?: boolean;
 }
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 export function computeVehicleControlsLiftWeights(
   context: VehicleControlsLiftContext,
 ): { controls: number; lift: number } {

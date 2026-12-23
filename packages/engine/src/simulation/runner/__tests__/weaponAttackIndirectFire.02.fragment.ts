@@ -19,28 +19,14 @@
  *   - Backward-compat: no grid → no indirect events emitted
  */
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import type {
-  IIndirectFireForwardObserverPayload,
-  IIndirectFireSpotterSelectedPayload,
-} from '@/types/gameplay/IndirectFireInterfaces';
-import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
+import type { IIndirectFireForwardObserverPayload } from '@/types/gameplay/IndirectFireInterfaces';
 
 import {
-  Facing,
-  GamePhase,
   GameSide,
-  GameStatus,
   IAttackDeclaredPayload,
-  IAttackResolvedPayload,
-  IGameEvent,
-  IGameState,
-  IUnitGameState,
-  LockState,
   MovementType,
   GameEventType,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   addC3Network,
   createC3MasterSlaveNetwork,
@@ -48,23 +34,7 @@ import {
   createEmptyC3State,
 } from '@/utils/gameplay/c3Network';
 
-import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT } from '../CombatFeatureSupport';
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
-  makeLRM15,
-  SequenceRandom,
-  ScriptedAttackAI,
-  makeUnit,
-  makeHex,
   makeBlockedGrid,
   makeClearGrid,
   buildScenario,

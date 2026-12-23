@@ -1,5 +1,4 @@
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import {
   GameEventType,
   GamePhase,

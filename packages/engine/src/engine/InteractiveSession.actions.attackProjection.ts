@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type {

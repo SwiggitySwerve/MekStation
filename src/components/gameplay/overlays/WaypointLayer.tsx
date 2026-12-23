@@ -27,9 +27,6 @@
  * foreground, inheriting the projection transform. In the
  * tabletop camera every anchor is the lifted cell centre and labels stay
  * upright.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * The event-log owner's read-only display of a filtered log: sealed events
  * left out (sequence gaps kept), the seed withheld, never a continuation.
  */

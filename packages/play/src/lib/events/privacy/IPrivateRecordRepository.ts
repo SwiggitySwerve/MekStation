@@ -10,8 +10,6 @@
  * Lookups, private export, erase, and redact MUST recheck through
  * authorizeHumanAction kind 'private-audit' and then require role gm.
  * No exported function returns payload without that gate pass.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';

@@ -3,8 +3,6 @@
  * 48fcb2f64 writes (Mek.java:5241-5247 weaponquirk lines; Mek.java:5312-5319
  * gyro line whenever the cockpit/gyro pair is not standard, using
  * Mek.GYRO_STRING, Mek.java:185-186) and reads (MtfFile.java:252-259,645-649).
- *
- * @spec openspec/specs/serialization-formats/spec.md
  */
 
 jest.unmock('@/services/conversion/MTFExportService');

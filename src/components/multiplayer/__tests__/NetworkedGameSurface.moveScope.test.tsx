@@ -11,9 +11,6 @@
  * hex is chosen; re-picking a hex after the plan is forgotten starts from
  * the mover's current facing, and Lock In declares exactly the redrafted
  * destination, mode and facing.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import {

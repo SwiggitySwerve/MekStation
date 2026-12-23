@@ -3,8 +3,6 @@
  *
  * PATCH /api/vault/contacts/[id] - Update contact metadata
  * DELETE /api/vault/contacts/[id] - Remove contact
- *
- * @spec openspec/specs/contacts-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -370,7 +370,6 @@ export function removeMountedInstallationRow(
 }
 
 // BLKInfantryFile.java:229-230; BLKFile.java:252-365 (48fcb2f64).
-// @spec establish-all-unit-data-parity: Infantry Field Gun BV Addition
 // Bins belong to the platoon: the shared ammo owner matches and caps them.
 export function infantrySourceFieldGuns(
   names: readonly string[],

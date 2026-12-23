@@ -3,8 +3,6 @@
  * Every interactive movement commit path applies the shared terrain producer
  * once, between MovementDeclared and MovementLocked; the End-phase drain
  * resolves the queued PSRs.
- *
- * @spec openspec/changes/wire-interactive-terrain-psrs/specs/piloting-skill-rolls/spec.md
  */
 
 import { describe, expect, it, jest } from '@jest/globals';

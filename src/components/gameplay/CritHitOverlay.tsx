@@ -15,8 +15,6 @@
  *   the burst
  * - `pointer-events="none"` on every visual element so the overlay
  *   never intercepts clicks on the underlying token
- *
- * @spec openspec/changes/add-damage-feedback-ui/tasks.md § 3, § 9.2
  */
 
 import React, { useEffect, useRef, useState } from 'react';

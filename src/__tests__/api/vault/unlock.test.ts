@@ -3,8 +3,6 @@
  *
  * Tests identity unlock operations:
  * - POST: Verify password and return public identity
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

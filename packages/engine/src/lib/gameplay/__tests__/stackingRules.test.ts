@@ -1,8 +1,5 @@
 /**
  * Tests for per-type stacking rules.
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Stacking Rules
  */
 
 import { TokenUnitType } from '@/types/gameplay';

@@ -14,9 +14,6 @@
  * Pure unit tests — no fetch, no DB, no rendering. The persistence
  * surface (POST/GET /api/matches) is exercised by the integration
  * test suite and the API route's own unit harness.
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/game-session-management/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

@@ -20,12 +20,6 @@
  * Tolerance: ±3σ Bernoulli proportion margin. 3σ ≈ 0.00828 at p=3/36,
  * n=10000 — observed must land in [0.07505, 0.09161]. 3σ chosen per
  * project MEMORY anti-flake rule (2σ flakes ~3e-5 per CI run).
- *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/ammo-explosion-system/spec.md
- *     - "Heat-Triggered Ammo Explosion" (TN by heat band).
- *   openspec/changes/add-combat-fidelity-suite/specs/simulation-system/spec.md
- *     - "Deterministic D6 Roller Adapter for Test Pyramid".
  */
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';

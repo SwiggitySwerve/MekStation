@@ -4,8 +4,6 @@ import { parseCustomCombatDefinition } from '@/services/units/customCombatDefini
  * Encounter Service Tests
  *
  * Tests for encounter management and launch operations.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 import {
   IEncounter,

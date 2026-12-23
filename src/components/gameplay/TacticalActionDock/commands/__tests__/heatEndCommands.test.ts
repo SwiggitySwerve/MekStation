@@ -5,8 +5,6 @@
  * actions` scenario — end-phase carries `requiresConfirmation: true`
  * so the host confirm step can intercept and route to the unresolved-
  * action warning.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';

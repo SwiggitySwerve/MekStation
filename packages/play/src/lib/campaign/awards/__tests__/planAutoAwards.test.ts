@@ -8,7 +8,6 @@
  *
  * `first-blood` is made stackable through the catalog module the evaluator
  * reads; no catalog award is stackable today.
- * @spec openspec/specs/awards/spec.md
  */
 
 import type { IAward, IPilotAward } from '@/types/award/AwardInterfaces';

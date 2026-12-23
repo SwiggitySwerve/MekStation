@@ -14,7 +14,6 @@
  * real map, and the GM control is reached through the collapsed battle
  * menu.
  *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @rewind-pack @E2E-40 @E2E-41 @E2E-42 @E2E-43 @E2E-44 @E2E-76
  */
 

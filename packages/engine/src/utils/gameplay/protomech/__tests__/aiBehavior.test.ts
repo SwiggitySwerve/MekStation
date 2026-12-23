@@ -1,7 +1,5 @@
 /**
  * ProtoMech AI behavior tests.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §10
  */
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';

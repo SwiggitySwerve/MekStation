@@ -59,6 +59,8 @@ export function runPhysicalAttackForUnit(options: {
     grid: options.grid,
     movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
     optionalRules: options.optionalRules,
+    events: options.events,
+    turn: options.currentState.turn,
     toHitFor: (candidate) => {
       if (isPronePhysicalAttackBlocked(unit, candidate.attackType)) return null;
       const { allowed, finalToHit } = calculatePhysicalToHit(

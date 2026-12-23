@@ -16,7 +16,6 @@
  *    custom units carry `weaponLocationById` in authoritative `GameCreated` (for
  *    server arm/leg legality, redacted under fog by `fogOfWar.ts`), and
  *    legacy/historic fixtures and logs stay intact.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { readFileSync } from 'node:fs';

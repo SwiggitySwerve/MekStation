@@ -1,8 +1,3 @@
-/**
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/specs/infantry-unit-system/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
- */
 import { fireEvent, render, screen } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,7 +1,5 @@
 /**
  * Unit tests for the host-side intent translator.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 5
  */
 
 import type { IWeapon } from '@/simulation/ai/types';

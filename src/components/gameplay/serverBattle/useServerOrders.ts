@@ -1,6 +1,5 @@
 /** Local drafts for a single, server-owned activation. No engine or session
  * is installed in the store. Only an accepted server update advances play.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { useLayoutEffect, useState } from 'react';
 

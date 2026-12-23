@@ -1,8 +1,6 @@
 /**
  * ITemporalEntity - Temporal availability interface
  * Components with introduction dates SHALL implement ITemporalEntity.
- *
- * @spec core-entity-types/spec.md
  */
 
 import { Era } from '../enums/Era';

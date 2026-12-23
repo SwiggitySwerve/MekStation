@@ -5,9 +5,6 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  *
  * Defines the complete state for Infantry platoon units.
  * Infantry are conventional troops with various weapon and armor configurations.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.2
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IInfantryBVBreakdown } from '@/utils/construction/infantry/infantryBV';
@@ -218,8 +215,6 @@ export interface InfantryState
    * May be `undefined` during initial state creation before the first
    * reactive recomputation runs. Consumers (e.g., `InfantryStatusBar`) should
    * handle the undefined case gracefully.
-   *
-   * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
    */
   bvBreakdown?: IInfantryBVBreakdown;
 
@@ -464,8 +459,6 @@ export function calculateInfantryTransportWeight(state: InfantryState): number {
  * Throws what the calculator throws, such as `UnresolvedInfantryWeaponError`
  * naming a weapon it cannot price, so every caller keeps the cause. Display
  * callers use `infantryStateBVForDisplay`.
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
  */
 export function computeInfantryStateBV(
   state: InfantryState,

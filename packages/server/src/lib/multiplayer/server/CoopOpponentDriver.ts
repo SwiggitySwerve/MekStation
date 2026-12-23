@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-server/spec.md
- */
 import { createHash } from 'node:crypto';
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

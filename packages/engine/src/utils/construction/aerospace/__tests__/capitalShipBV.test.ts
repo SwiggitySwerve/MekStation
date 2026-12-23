@@ -4,7 +4,6 @@ import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter
 
 import { calculateAerospaceDefensiveBV } from '../aerospaceBVCalculator';
 
-/** @spec establish-all-unit-data-parity: Capital ship defensive BV dispatch */
 describe('capital defensive BV (MegaMek 48fcb2f64)', () => {
   it.each([
     ['Comitatus (2995)', UnitType.JUMPSHIP, 84, 1, 2142, 5919],

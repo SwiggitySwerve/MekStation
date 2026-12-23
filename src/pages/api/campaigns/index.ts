@@ -8,9 +8,6 @@
  *
  * Spec scenario this satisfies:
  *  - "List returns summaries only"
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D7)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

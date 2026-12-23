@@ -3,9 +3,6 @@
  * that MekStation v1 was pinned for it. The server says only whether earlier
  * battles differed or could not be identified, never which rule differed, so
  * every concrete difference here is an example, not a finding.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useId, type ReactElement } from 'react';
 

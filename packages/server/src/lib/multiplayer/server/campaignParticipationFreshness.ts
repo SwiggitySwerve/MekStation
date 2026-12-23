@@ -30,8 +30,6 @@
  * AND ONLY THE AFFECTED ONE. The task's wording is exact: clear only the
  * readiness a change actually touched. One player losing a mech must not
  * reset the other player's choice.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (9.2)
  */
 
 import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';

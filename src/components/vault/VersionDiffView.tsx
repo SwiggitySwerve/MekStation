@@ -3,8 +3,6 @@
  *
  * Displays a comparison between two versions with unified or side-by-side
  * diff rendering, version selectors, and change summary badges.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';

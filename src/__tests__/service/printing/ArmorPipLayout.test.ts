@@ -1,8 +1,6 @@
 /**
  * Tests for ArmorPipLayout - MegaMekLab Algorithm Port
  *
- * @spec openspec/changes/integrate-mm-data-assets/specs/record-sheet-export/spec.md
- *
  * These tests verify the correct porting of MegaMekLab's ArmorPipLayout algorithm
  * which dynamically generates armor and structure pips within bounding rectangles.
  */

@@ -18,8 +18,6 @@
  *     intents, Wave 4 will add reconnect-resume framing). Adding a new
  *     variant is a non-breaking change for older clients only if the
  *     server keeps emitting the variants the older client already knows.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { z } from 'zod';
@@ -166,8 +164,8 @@ export type IDeliveryAck = z.infer<typeof DeliveryAckSchema>;
  * broadcasts the resulting events or replies with an `Error` envelope.
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
- * `TorsoTwist`, `Attack`, `Physical`, `Pass`, `AdvancePhase`, `Eject`, `Withdraw`,
- * `RequestSpot`, `Concede`.
+ * `TorsoTwist`, `ClearTurretJam`, `SwitchStealthArmor`, `Attack`, `Physical`,
+ * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
  */
@@ -210,6 +208,17 @@ export const TorsoTwistIntentSchema = z.object({
   secondaryFacing: z.number().int().min(0).max(5),
 });
 export type ITorsoTwistIntent = z.infer<typeof TorsoTwistIntentSchema>;
+
+export const ClearTurretJamIntentSchema = z.object({
+  kind: z.literal('ClearTurretJam'),
+  unitId: z.string().min(1),
+});
+
+export const SwitchStealthArmorIntentSchema = z.object({
+  kind: z.literal('SwitchStealthArmor'),
+  unitId: z.string().min(1),
+  on: z.boolean(),
+});
 
 // Each target has its own mounts and modes. The first group retains the
 // original wire fields, so a single legacy attack still has the same shape.
@@ -387,6 +396,8 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   GoProneIntentSchema,
   ActivateMovementEnhancementIntentSchema,
   TorsoTwistIntentSchema,
+  ClearTurretJamIntentSchema,
+  SwitchStealthArmorIntentSchema,
   AttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
@@ -1238,7 +1249,7 @@ export const RECONNECT_MULTIPLIER = 2;
  * the host gets the SeatTimedOut prompt. Configurable per-match in a
  * follow-up; for now this is the constant the server uses.
  *
- * 60s = the reconnect-persistence OpenSpec default; long enough for a
+ * 60s is long enough for a
  * browser refresh or wifi roam, short enough that a hung match doesn't
  * waste the other players' evening.
  */

@@ -18,8 +18,6 @@
  * list means the catalog does not yet describe the item and the picker does not
  * offer it. Placement validation keeps the opposite reading (mainGun.ts: an
  * absent list is unknown, never illegal) so no existing unit becomes invalid.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { EquipmentCategory } from '@/types/equipment';

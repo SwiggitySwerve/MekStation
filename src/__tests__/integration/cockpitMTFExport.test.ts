@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md */
 import { createMinimalUnit } from '@/services/conversion/__tests__/MTFExportService.test-helpers';
 import { MTFExportService } from '@/services/conversion/MTFExportService';
 import { MTFParserService } from '@/services/conversion/MTFParserService';

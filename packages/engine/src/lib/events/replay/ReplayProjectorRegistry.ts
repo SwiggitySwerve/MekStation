@@ -27,8 +27,6 @@
  * recovery PRs. This kernel enforces the mechanics those bindings must
  * satisfy, including `assertReplayProjectorCompleteness` against the
  * supported discriminant set.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { ICurrentReplayPayload } from './ReplaySchemaRegistry';

@@ -9,7 +9,6 @@
  * repositories write their rows. Rows whose live writer needs a verified
  * viewer (epoch, cursor, access audit) are plain inserts that satisfy the
  * owner's schema and triggers.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import Database from 'better-sqlite3';
 import { copyFileSync } from 'node:fs';

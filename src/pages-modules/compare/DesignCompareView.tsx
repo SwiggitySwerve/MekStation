@@ -2,9 +2,6 @@
  * `/compare?design=...`: saved library design against its recorded original,
  * a stock unit or another saved design. A notice explaining a missing or
  * failed side comes first, then the unit pickers, then the result.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { useCallback, useEffect, useState } from 'react';
 

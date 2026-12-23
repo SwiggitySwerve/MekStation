@@ -2,8 +2,6 @@
  * Equipment Placement Rules
  *
  * Defines location restrictions and placement rules for equipment.
- *
- * @spec openspec/specs/equipment-placement/spec.md
  */
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';

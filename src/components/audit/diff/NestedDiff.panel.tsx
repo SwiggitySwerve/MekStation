@@ -2,8 +2,6 @@
  * NestedDiff Component
  * Expandable tree view for nested object diffs with collapsible sections.
  * Shows path breadcrumbs and change count badges.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 import React, { useMemo } from 'react';
 

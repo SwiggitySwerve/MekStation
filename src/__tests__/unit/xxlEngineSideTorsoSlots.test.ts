@@ -3,8 +3,6 @@
  *
  * MegaMek 48fcb2f64 Engine.java:650-687 (getSideTorsoCriticalSlots): Inner
  * Sphere 6 per side, Clan 4, halved on a superheavy.
- *
- * @spec openspec/specs/critical-slot-allocation/spec.md (Side Torso Engine Slots)
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

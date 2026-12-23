@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import {
   GameEventType,
   type IGameEvent,

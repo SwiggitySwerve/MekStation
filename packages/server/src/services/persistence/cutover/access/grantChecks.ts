@@ -2,7 +2,6 @@
  * Host, campaign authority, grant and delivery-cursor checks on the
  * campaign copy. Grants are read by `SQLiteCampaignGrantStore` through
  * the read-only owner handle; campaign authority comes from the context.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import Database from 'better-sqlite3';
 

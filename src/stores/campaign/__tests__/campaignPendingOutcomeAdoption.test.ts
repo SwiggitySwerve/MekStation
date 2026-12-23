@@ -6,7 +6,6 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
  * Real campaign actions, persist rehydration and dirty wiring, with only the
  * HTTP boundary replaced by an in-memory CAS server. A lost keepalive is
  * captured but never delivered to that server.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';

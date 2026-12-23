@@ -2,8 +2,6 @@
  * Armor Location Component
  *
  * Individual clickable location in the armor diagram.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

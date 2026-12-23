@@ -22,9 +22,6 @@
  * Usage:
  *   node scripts/qc/mint-scenario-pack.mjs <pack-id>
  *   node scripts/qc/mint-scenario-pack.mjs --list
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7 layer 1)
  */
 
 import { spawn, spawnSync } from 'node:child_process';

@@ -5,8 +5,6 @@
  *   classifyDamageLevel → computeRecoveryPercentage → estimate*
  *   → aggregateSalvageCandidates → splitByContract / splitByAuction
  *   → applyHostileTerritoryModifier → computeSalvage (top-level).
- *
- * @spec openspec/changes/add-salvage-rules-engine/specs/salvage-rules/spec.md
  */
 
 import { createHash } from 'node:crypto';

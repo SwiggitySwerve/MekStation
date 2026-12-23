@@ -6,8 +6,6 @@
  * panel. Titles come from the same rule results and readout notes the status
  * panel lists, on the same tab (`getPrimaryFixTab` for rule results, the
  * note's own tab for readout notes); nothing is re-derived here.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import type { UnitValidationState } from '@/hooks/useUnitValidation';

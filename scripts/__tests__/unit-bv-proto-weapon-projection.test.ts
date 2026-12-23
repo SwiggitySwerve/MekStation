@@ -13,7 +13,6 @@ import {
 import { nativeProtoEquipmentIndices } from '../../packages/engine/src/utils/construction/protomech/nativeEquipmentIndices';
 import { withProtoMechNativeIndices } from '../../packages/engine/src/utils/construction/protomech/nativeTraceEnrichment';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('ProtoMech weapon diagnostic projection', () => {
   // Pinned MegaMek 48fcb2f6 per-mount output, grouped by native location.
   // Local mount indices/ids deliberately do not claim native equipment identity.

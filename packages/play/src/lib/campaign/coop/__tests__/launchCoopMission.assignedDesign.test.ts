@@ -2,8 +2,6 @@
  * Co-op launch preparation re-reads each deploying unit's stored copy
  * (task 1.2.2) before the launch head, launch authority or any write, and
  * hands the verified verdicts to the client launch gate.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { ICoopForceContribution } from '@/lib/campaign/coop/composeCoopEncounter';

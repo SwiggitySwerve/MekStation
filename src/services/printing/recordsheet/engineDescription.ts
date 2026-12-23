@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/record-sheet-export/spec.md
  * MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878,
  * PrintTank.java:173-174 and PrintAero.java:158-163.
  */

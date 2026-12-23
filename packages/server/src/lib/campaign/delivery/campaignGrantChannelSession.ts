@@ -5,8 +5,6 @@
  * so scope filtering and sequence assignment share one path. Live
  * fan-out is a wakeup after durable append; the host event is never
  * forwarded. An out-of-scope wakeup sends nothing. Time is injected.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {

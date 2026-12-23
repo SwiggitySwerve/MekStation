@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * Derived game session state types
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
@@ -52,7 +51,7 @@ import { PSRTrigger } from './PSRTriggerCodes';
  * Tracks component damage for a unit.
  * Each field directly maps to combat mechanics (to-hit modifiers, PSR triggers, heat effects).
  *
- * @see design.md D4: Component Damage as Typed State, Not Strings
+ * Component damage as Typed State, Not Strings
  */
 export interface IComponentDamageState {
   /** Engine critical hits: 0-3 (3 = destroyed). Each hit adds +5 heat/turn. */
@@ -63,7 +62,7 @@ export interface IComponentDamageState {
   readonly sensorHits: number;
   /** Life support hits: 0-2. Enables pilot heat damage when damaged. */
   readonly lifeSupport: number;
-  /** Cockpit destroyed = pilot killed. */
+  /** A cockpit was hit: its pilot is dead, or one of two crew members. */
   readonly cockpitHit: boolean;
   /** Actuator destruction state per actuator type. */
   readonly actuators: Partial<Record<ActuatorType, boolean>>;
@@ -136,6 +135,8 @@ export interface IAmmoSlotState {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The guidance its missiles take. Absent on every other round. */
+  readonly munition?: import('./AmmoTypes').GuidedMunition;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';
@@ -512,6 +513,10 @@ export interface IUnitGameState {
   readonly carriedGroundObjectIds?: readonly string[];
   /** BattleMech stealth armor installed; active effects still require own ECM support. */
   readonly hasStealthArmor?: boolean;
+  /** How that armor is switched; absent means on. */
+  readonly stealthArmorOn?: boolean;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingStealthArmorOn?: boolean;
   /**
    * ECM suites and active probes built into the unit. Where they reach in the
    * battle is derived from them (`electronicWarfareFromUnits`).
@@ -877,7 +882,7 @@ export interface IGameState {
     readonly reason: string;
   };
   /**
-   * Per `add-scenario-objective-engine` (design.md D1): scenario
+   * Scenario
    * objective markers keyed by canonical `"q,r"` hex coordinate.
    * Carried on the derived state so victory evaluation, control
    * detection, and rendering all read one channel — `IHex` is never

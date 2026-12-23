@@ -5,8 +5,6 @@
  * - Base To-Hit calculation
  * - Consciousness roll target
  * - Any ability modifiers
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 import React from 'react';

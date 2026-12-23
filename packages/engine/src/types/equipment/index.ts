@@ -1,7 +1,5 @@
 /**
  * Equipment Types Barrel Export
- *
- * @spec openspec/specs/equipment-database/spec.md
  */
 
 export * from './EquipmentCategory';

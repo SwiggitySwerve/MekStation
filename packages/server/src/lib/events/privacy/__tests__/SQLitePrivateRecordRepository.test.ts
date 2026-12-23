@@ -6,8 +6,6 @@
  * gate and require role gm; denials are identical for absent vs wrong
  * scope and never leak payload; default export omits payload; erase and
  * redact preserve player-safe facts; restart and retention survive.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type Database from 'better-sqlite3';

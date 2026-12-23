@@ -7,8 +7,6 @@
  * - Tab open/close/reorder operations
  *
  * Unit data is stored separately in individual unit stores.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { create } from 'zustand';
@@ -444,6 +442,7 @@ export const useTabManagerStore = create<TabManagerState>()(
       setLoading: (loading) => set({ isLoading: loading }),
     }),
     {
+      // A stored key, not branding: renaming it loses every user's open tabs.
       name: 'megamek-tab-manager',
       storage: createJSONStorage(() => clientSafeStorage),
       skipHydration: true, // Manually hydrate after client mount

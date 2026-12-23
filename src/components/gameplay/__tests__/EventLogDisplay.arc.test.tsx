@@ -4,8 +4,6 @@
  * Confirms the event log renders the `attackerArc` string from
  * `AttackResolved` payloads so players can see which hit-location table
  * + armor side was consulted.
- *
- * @spec openspec/changes/wire-firing-arc-resolution/specs/combat-resolution/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

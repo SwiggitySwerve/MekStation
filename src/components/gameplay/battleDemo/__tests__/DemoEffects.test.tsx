@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 import { render } from '@testing-library/react';
 import React from 'react';
 

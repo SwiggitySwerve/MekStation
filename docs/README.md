@@ -2,28 +2,17 @@
 
 ## Source of Truth
 
-**OpenSpec is the single source of truth** for all BattleTech construction rules, formulas, and domain logic.
+The code and its `RULES.md` files are the documentation. A rule stands at the code it governs, in a comment or in a `RULES.md` in the same folder.
 
 ```bash
-# Install the pinned OpenSpec CLI once per clone
-npm ci --prefix tools/openspec
+# List the rule files
+git ls-files '*RULES.md' '*.rules.md'
 
-# List all specifications
-node tools/openspec/run.mjs 1.5.0 list --specs
-
-# View a specific specification
-node tools/openspec/run.mjs 1.5.0 show construction-rules-core --type spec
-
-# Search for content
-rg "MASC" openspec/specs/
+# Search the rules and the code
+rg "MASC" packages/engine/src
 ```
 
-See [`openspec/specs/`](../openspec/specs/) for the canonical domain specifications covering:
-
-- Construction rules (engines, gyros, armor, structure)
-- Equipment systems (weapons, electronics, ammunition)
-- Validation rules (critical slots, heat management, battle value)
-- Data models (unit serialization, database schema)
+Work that is wanted but not built is in [Open Work](./OPEN-WORK.md).
 
 ## Documentation Index
 
@@ -59,5 +48,3 @@ See [`openspec/specs/`](../openspec/specs/) for the canonical domain specificati
 ## Quick Links
 
 - **Agent Rules**: See [`AGENTS.md`](../AGENTS.md) for repository rules and invariants
-- **OpenSpec**: See [`openspec/AGENTS.md`](../openspec/AGENTS.md) for spec-driven development workflow
-- **BattleTech Rules**: See [`openspec/specs/`](../openspec/specs/) for all domain specifications

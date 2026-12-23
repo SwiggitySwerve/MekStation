@@ -4,9 +4,6 @@
  * MegaMek separates target-hex woods/smoke to-hit modifiers from true partial
  * cover. This module only answers the latter, so woods/smoke do not trigger
  * partial-cover hit-location behavior.
- *
- * @spec openspec/specs/to-hit-resolution/spec.md
- *        Requirement: Partial Cover Modifier
  */
 
 import type {
@@ -396,9 +393,6 @@ export function resolveTargetCoverOptions(
  * better", so it needs the partial-OR-full predicate rather than the
  * partial-only `hexProvidesPartialCover`. The argument is the raw
  * `IHex.terrain` string tag; an unrecognised or absent tag yields `false`.
- *
- * @spec openspec/specs/simulation-system/spec.md
- *   Requirement: Terrain-Aware Move Scoring
  */
 export function terrainTagOffersCover(terrain: string | undefined): boolean {
   const primaryFeature = getPrimaryTerrainFeatureFromTerrainTag(terrain);

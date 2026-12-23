@@ -2,8 +2,6 @@
  * Phone navigation menu keyboard contract: the full-screen overlay is a
  * modal dialog, so it takes focus on open, keeps Tab inside, closes on
  * Escape and hands focus back to the control that opened it.
- *
- * @spec openspec/specs/app-navigation/spec.md
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';

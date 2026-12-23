@@ -7,7 +7,6 @@
  * same driver; only the reloaded one goes through cold recovery
  * (`persistInteractiveLaunchRecoveryLog` + live event persistence ->
  * `recoverInteractiveSession`). Ids and wall-clock fields are normalized.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import '@/lib/p2p/localBattleHost';

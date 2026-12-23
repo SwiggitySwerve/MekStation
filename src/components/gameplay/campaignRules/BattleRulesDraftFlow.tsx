@@ -2,9 +2,6 @@
  * Edit, review and save flow for a campaign's future battle rules. The draft
  * stays private until the owner confirms the exact comparison; a fresh head
  * invalidates that comparison but preserves the draft.
- *
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 

@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/unit-comparison/spec.md
- */
 import {
   buildDesignCompareHref,
   buildStockCompareHref,

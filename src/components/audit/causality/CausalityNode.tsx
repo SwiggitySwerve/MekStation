@@ -2,8 +2,6 @@
  * CausalityNode Component
  * Individual node in the causality DAG.
  * Shows event type, category badge, and selection state.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

@@ -4,9 +4,6 @@
  * Renders a strip of N armor pips, each filled (allocated) or empty (unallocated).
  * All per-type diagrams (vehicle, aerospace, BA, ProtoMech) delegate pip rendering
  * here so visual consistency and damage-state logic are centralised.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Shared Armor Pip Primitive
  */
 
 import React from 'react';

@@ -19,7 +19,7 @@
  * roller for the precise threshold cases per the pattern in
  * `notepad/learnings.md` "Runner-side seed sweep for crit emission tests".
  *
- * Spec anchor: `combat-resolution/spec.md` "Critical Hit Trigger" Requirement.
+ * Covers "Critical Hit Trigger" .
  */
 
 import type { D6Roller } from '@/utils/gameplay/diceTypes';

@@ -5,8 +5,6 @@
  * caller's SQLite handle; a built-in resolves the bundled catalog design of
  * its own family. Nothing from the incoming client reaches the result, and
  * a missing or inconsistent source is null with no fallback.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import Database from 'better-sqlite3';

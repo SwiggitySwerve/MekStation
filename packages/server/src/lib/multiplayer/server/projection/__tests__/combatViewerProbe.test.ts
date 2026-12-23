@@ -12,8 +12,6 @@
  * agree prove nothing unless disagreeing was possible. So the GM and a
  * player must come out different, and an authority-only field must be
  * the thing that makes them different.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';

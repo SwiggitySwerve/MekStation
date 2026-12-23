@@ -6,7 +6,6 @@
  *
  * An infantry field gun from the editor carries no range facts, so its
  * ranges print as dashes like its unknown damage, never as 0.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { IRecordSheetData } from '@/types/printing';

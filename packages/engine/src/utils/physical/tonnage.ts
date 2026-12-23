@@ -2,8 +2,6 @@
  * Finished capacity uses 0.01 t by default or 1 kg at a native kg limit. Apply this at
  * decision and presentation boundaries after adding the raw contributions.
  * Preserve original input and verifier-specific mass calculations separately.
- *
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md
  */
 
 declare const hundredths: unique symbol;

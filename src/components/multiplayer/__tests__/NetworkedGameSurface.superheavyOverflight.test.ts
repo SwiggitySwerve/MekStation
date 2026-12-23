@@ -17,9 +17,6 @@
  * Data path: real `createGameSession` GameCreated events -> fog redaction
  * for the viewer (`filterEventForPlayer`, fog on) -> `buildMirrorSession` ->
  * `deriveHexMapStateFromEvents` tokens -> `networkedMoverContext`.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import type {
   IGameSession,

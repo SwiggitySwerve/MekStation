@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-services/spec.md */
 import type { EquipmentCatalogEntry } from './types';
 
 function freezeReadonlyEntryField(

@@ -25,9 +25,8 @@
  * Provisional MekStation rule pending published verification: the combined value for a hull-down Mek WITH
  * partial cover. Pinned MegaMek appends the LOS partial-cover +1
  * (LosEffects.java:1142-1157, appended at ComputeTerrainMods.java:155) and
- * then the hull-down +2 (ComputeTerrainMods.java:290), i.e. +3, whereas the
- * committed spec (openspec/specs/hull-down-position/spec.md) and
- * calculate.ts:188 count +2 "in place of" partial cover.
+ * then the hull-down +2 (ComputeTerrainMods.java:290), i.e. +3, whereas
+ * MekStation (calculate.ts:188) counts +2 "in place of" partial cover.
  */
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 

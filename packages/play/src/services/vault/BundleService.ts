@@ -3,8 +3,6 @@
  *
  * Handles creating, signing, and parsing shareable bundles.
  * Bundles contain exported units, pilots, or forces with cryptographic signatures.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

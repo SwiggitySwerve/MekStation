@@ -24,7 +24,6 @@ async function waitForHydration(page: Page): Promise<void> {
 test.describe('Mobile Navigation Header', () => {
   test.use({ viewport: { width: 375, height: 667 } }); // iPhone SE viewport
 
-  /** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
   test('keeps one unboxed MekStation mark and the menu in bounds', async ({
     page,
   }, info) => {

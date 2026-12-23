@@ -4,8 +4,6 @@
  * Shared by the browser (`CanonicalUnitService`) and Node
  * (`NodeCanonicalUnitService`) services so both read an `index.json` row the
  * same way. No fetch, no fs; rows that fail to map are logged and skipped.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';

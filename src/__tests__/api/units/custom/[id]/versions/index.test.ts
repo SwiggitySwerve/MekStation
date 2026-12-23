@@ -2,8 +2,6 @@
  * Tests for Unit Versions API
  *
  * GET /api/units/custom/:id/versions
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

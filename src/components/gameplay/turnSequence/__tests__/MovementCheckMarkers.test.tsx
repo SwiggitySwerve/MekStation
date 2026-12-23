@@ -1,5 +1,3 @@
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
-// @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 

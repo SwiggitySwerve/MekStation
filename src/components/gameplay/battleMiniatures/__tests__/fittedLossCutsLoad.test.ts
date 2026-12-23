@@ -2,7 +2,6 @@
  * The battle loader cuts a released print without a table with its fitted
  * boxes, and leaves a prepared table in charge of its print. A fitted section
  * is not on the list of sections that are left unrepaired.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 

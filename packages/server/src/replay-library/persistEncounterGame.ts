@@ -8,7 +8,7 @@
  * `IEncounterReplayManifestEntry` to the central replay-index.json.
  *
  * Mirrors `packages/server/src/replay-library/persistQuickGame.ts` line-for-line
- * where applicable. Per design.md decision: do NOT extract a shared
+ * where applicable. Do NOT extract a shared
  * helper — the source-specific fields differ (encounter metadata vs
  * `aiVariant`) and the post-stamp uses a different `ReplaySource`
  * discriminator. Two parallel modules > one over-abstracted shared one.
@@ -104,7 +104,7 @@ export interface IPersistEncounterGameResult {
  * Browser builds fail the Node check and short-circuit to the no-op
  * path immediately — no `process` access in the browser bundle.
  *
- * Duplicated from `persistQuickGame.ts` per design.md — shared helper
+ * Duplicated from `persistQuickGame.ts` — shared helper
  * would couple two source-specific persist paths and is rejected.
  */
 function shouldPersistToDisk(cwdProvided: boolean): boolean {
@@ -139,7 +139,7 @@ export function stampEncounterReplaySource(
  * ladder the quick-game pipeline uses so build-time and read-time
  * agree.
  *
- * Duplicated from `persistQuickGame.ts` per design.md — shared helper
+ * Duplicated from `persistQuickGame.ts` — shared helper
  * deferred until at least three call sites need the same logic.
  */
 function countTurnStartedEvents(events: readonly IGameEvent[]): number {

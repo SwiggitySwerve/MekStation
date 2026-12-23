@@ -1,7 +1,5 @@
 /**
  * Shared parser for saved custom combat construction.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import {

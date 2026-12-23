@@ -27,8 +27,6 @@
  * asked while another owner holds one, or bound its build to a head that
  * moved gets the code and (for a stale head) which of the four bound facts
  * broke - never a bare `Error` and never a silent no-op.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import { randomBytes } from 'node:crypto';

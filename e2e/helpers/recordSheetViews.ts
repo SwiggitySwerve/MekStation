@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { activate, tabTo } from './keyboardNavigation';
@@ -148,7 +147,6 @@ interface ISmallUnitPaper {
 /**
  * Measure the actual print document after the browser has laid out its fonts.
  * Page sizes are in points, while rectangles here are CSS pixels.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export async function inspectSmallUnitPaper(
   popup: Page,

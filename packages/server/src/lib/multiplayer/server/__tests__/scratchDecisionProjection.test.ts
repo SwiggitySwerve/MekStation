@@ -35,7 +35,6 @@
  * SCOPE, STATED: zero units on both sides. The recovery re-derives
  * adapted-unit maps from the catalog, and whether a scratch projection
  * stays faithful with units deployed is NOT established here.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

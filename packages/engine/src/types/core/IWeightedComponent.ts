@@ -1,8 +1,6 @@
 /**
  * IWeightedComponent - Physical mass interface
  * Components with physical characteristics SHALL implement this interface.
- *
- * @spec core-entity-types/spec.md
  */
 
 /**

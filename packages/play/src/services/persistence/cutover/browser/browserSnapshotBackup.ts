@@ -1,7 +1,6 @@
 /**
  * Backup text for a browser snapshot. Parsing re-checks every proof, so a
  * truncated or edited backup is refused before anything is restored from it.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import { findProofMismatches } from './browserSnapshotProofs';

@@ -7,8 +7,6 @@
  * opening keep the same map, so the planner does not churn. Until a
  * derivation lands the hook returns `undefined` and the planner shows its
  * unavailable fallback.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 

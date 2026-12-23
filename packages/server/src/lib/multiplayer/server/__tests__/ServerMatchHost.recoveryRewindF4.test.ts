@@ -12,7 +12,6 @@
  * Current openings come from the hosted producer (`buildHostSession`): the match's own
  * ID, its bound rules and the actual seed. Legacy openings keep the same events under a
  * producer 2 opening (`historicalBattleEvents`), as hosted matches stored them before.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { readFileSync } from 'node:fs';

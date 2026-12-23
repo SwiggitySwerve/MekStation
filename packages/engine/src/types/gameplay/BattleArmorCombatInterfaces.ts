@@ -7,9 +7,6 @@
  *
  * Kept separate from the construction `IBattleArmorUnit` so the unit itself
  * remains immutable and the combat engine can manage per-trooper state here.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/battle-armor-unit-system/spec.md
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
  */
 
 // =============================================================================
@@ -361,9 +358,6 @@ export interface ILegAttackPayload {
  *   - `-2` when the targeted location's armor is Hardened
  *   - `+1` when the attacking pilot has the `MISC_HUMAN_TRO_MEK` SPA
  * The two stack additively; default is `0`.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 export interface ILegAttackResolvedPayload {
   /** Attacker (BA squad) unit id. */

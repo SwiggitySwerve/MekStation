@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import Database from 'better-sqlite3';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';

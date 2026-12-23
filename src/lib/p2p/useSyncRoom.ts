@@ -3,8 +3,6 @@
  *
  * React hook for managing P2P sync rooms.
  * Provides a simple API for creating, joining, and leaving rooms.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';

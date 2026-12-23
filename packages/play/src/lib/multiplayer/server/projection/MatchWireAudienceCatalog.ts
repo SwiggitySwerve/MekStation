@@ -14,8 +14,6 @@
  * (`satisfies Record<GameEventType, IPublicAudienceDecision>`).
  * Lobby / Error / Pong / Heartbeat control frames are not events and
  * stay outside this catalog.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -84,6 +82,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.RuntimeMovementStateChanged]: PUBLIC,
   [GameEventType.MovementEnhancementActivated]: PUBLIC,
   [GameEventType.FacingChanged]: PUBLIC,
+  [GameEventType.StealthArmorSwitched]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,

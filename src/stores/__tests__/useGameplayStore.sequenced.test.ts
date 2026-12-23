@@ -3,7 +3,6 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import {
   rollInitiative,
   hydrateGameSessionFromEvents,

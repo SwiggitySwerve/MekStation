@@ -1,8 +1,6 @@
 /**
  * Catalog summary line: the at-limit warning note first, so the cause reads
  * before the counts, then the result count and free capacity.
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 import React from 'react';
 

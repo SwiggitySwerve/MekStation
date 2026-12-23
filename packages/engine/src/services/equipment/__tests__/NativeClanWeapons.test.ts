@@ -3,7 +3,6 @@ import { WeaponContract } from '@/types/contracts/generated/weapon.zod';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/equipment-services/spec.md */
 import electronics from '../../../../../../public/data/equipment/official/electronics/other.json';
 import machineguns from '../../../../../../public/data/equipment/official/weapons/ballistic-machinegun.json';
 import lasers from '../../../../../../public/data/equipment/official/weapons/energy-laser.json';

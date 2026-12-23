@@ -5,10 +5,6 @@
  * count semantics exactly across filtering, row-skipping, missing-family TTL,
  * malformed indexes, cache invalidation, and shipped unit families — while
  * performing zero unit-file reads / BV enrichment and omitting the `data` payload.
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/api-layer/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

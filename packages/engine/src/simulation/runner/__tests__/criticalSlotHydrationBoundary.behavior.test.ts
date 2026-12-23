@@ -1,29 +1,65 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { CriticalSlotComponentType } from '@/utils/gameplay/criticalHitResolution';
+import type {
+  CriticalSlotComponentType,
+  CriticalSlotManifest,
+} from '@/utils/gameplay/criticalHitResolution';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay';
-import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-
 import {
-  CATALOG_CRITICAL_SLOT_HYDRATION_GAPS,
-  CRITICAL_SLOT_HYDRATION_COMBAT_SUPPORT,
-} from '../CombatCriticalSlotHydrationSupport';
+  buildCriticalSlotManifest,
+  buildDefaultCriticalSlotManifest,
+} from '@/utils/gameplay/criticalHitResolution';
+
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
   hydrateCASEProtectionFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
 } from '../UnitHydration';
 
-function manifestComponentTypes(): readonly CriticalSlotComponentType[] {
+function manifestComponentTypes(
+  manifest: CriticalSlotManifest,
+): readonly CriticalSlotComponentType[] {
   return Array.from(
     new Set(
-      Object.values(buildDefaultCriticalSlotManifest())
+      Object.values(manifest)
         .flat()
         .map((slot) => slot.componentType),
     ),
   ).sort();
+}
+
+function readPublicData<T>(...parts: readonly string[]): T {
+  return JSON.parse(
+    fs.readFileSync(
+      path.join(process.cwd(), 'public', 'data', ...parts),
+      'utf8',
+    ),
+  ) as T;
+}
+
+/** Every critical-slot name on an official BattleMech that is fuel or fire. */
+function battleMechFuelOrIncendiarySlotNames(): readonly string[] {
+  const root = path.join('units', 'battlemechs');
+  const names = new Set<string>();
+  const files = fs.readdirSync(
+    path.join(process.cwd(), 'public', 'data', root),
+    { recursive: true, encoding: 'utf8' },
+  );
+  for (const file of files) {
+    if (!file.endsWith('.json')) continue;
+    const unit = readPublicData<{
+      criticalSlots?: Record<string, readonly (string | null)[]>;
+    }>(root, file);
+    for (const slot of Object.values(unit.criticalSlots ?? {}).flat()) {
+      if (slot && /(Fuel Tank|Incendiary|Inferno)/i.test(slot)) names.add(slot);
+    }
+  }
+  return Array.from(names).sort();
 }
 
 describe('catalog critical-slot hydration boundary', () => {
@@ -132,23 +168,9 @@ describe('catalog critical-slot hydration boundary', () => {
       'left_torso-9-ammo-lrm-20',
       'left_torso-10-ammo-srm-6',
     ]);
-    expect(manifestComponentTypes()).toEqual(
+    expect(manifestComponentTypes(buildDefaultCriticalSlotManifest())).toEqual(
       expect.not.arrayContaining(['heat_sink', 'weapon', 'ammo']),
     );
-
-    const defaultManifestTypes = manifestComponentTypes();
-    expect(
-      CATALOG_CRITICAL_SLOT_HYDRATION_GAPS.filter((componentType) =>
-        defaultManifestTypes.includes(componentType),
-      ),
-    ).toEqual([]);
-    for (const componentType of CATALOG_CRITICAL_SLOT_HYDRATION_GAPS) {
-      expect(
-        CRITICAL_SLOT_HYDRATION_COMBAT_SUPPORT[componentType],
-      ).toMatchObject({
-        level: 'helper-only',
-      });
-    }
   });
 
   it('hydrates mounted CASE protection from catalog critical slots', async () => {
@@ -250,5 +272,66 @@ describe('catalog critical-slot hydration boundary', () => {
     expect(hydrateCASEProtectionFromFullUnit(fullUnit)).toEqual({
       right_torso: 'case_ii',
     });
+  });
+
+  it('fills the default manifest with system slots only', () => {
+    expect(manifestComponentTypes(buildDefaultCriticalSlotManifest())).toEqual([
+      'actuator',
+      'cockpit',
+      'engine',
+      'gyro',
+      'life_support',
+      'sensor',
+    ]);
+  });
+
+  it('keeps every slot type a manifest is given', () => {
+    const slotTypes: readonly CriticalSlotComponentType[] = [
+      'actuator',
+      'ammo',
+      'cockpit',
+      'engine',
+      'equipment',
+      'gyro',
+      'heat_sink',
+      'jump_jet',
+      'life_support',
+      'sensor',
+      'weapon',
+    ];
+    const manifest = buildCriticalSlotManifest({
+      center_torso: slotTypes.map((componentType, slotIndex) => ({
+        slotIndex,
+        componentType,
+        componentName: componentType,
+        destroyed: false,
+      })),
+    });
+
+    expect(manifestComponentTypes(manifest)).toEqual(
+      expect.arrayContaining([...slotTypes]),
+    );
+  });
+
+  it('finds only the known fuel tanks and no incendiary slots on official BattleMechs', () => {
+    const otherEquipment = readPublicData<{
+      items: readonly { id: string; name: string; rulesLevel: string }[];
+    }>('equipment', 'official', 'miscellaneous', 'other.json');
+    const nameMappings = readPublicData<Record<string, string>>(
+      'equipment',
+      'name-mappings.json',
+    );
+
+    expect(
+      otherEquipment.items.find((item) => item.id === 'bafueltank'),
+    ).toMatchObject({ name: 'Fuel Tank', rulesLevel: 'UNOFFICIAL' });
+    expect(nameMappings['Extended Fuel Tank']).toBe('extended-fuel-tank');
+    expect(nameMappings['Fuel Tank']).toBe('bafueltank');
+    // Ruling item 3; pinned Carbine CON-8H HaulerMech.mtf:126 and
+    // Vampyr SC-V-1 SalvageMech.mtf:96-98 use unsuffixed Extended Fuel Tank.
+    expect(battleMechFuelOrIncendiarySlotNames()).toEqual([
+      'Extended Fuel Tank',
+      'LAM Fuel Tank',
+    ]);
   });
 });

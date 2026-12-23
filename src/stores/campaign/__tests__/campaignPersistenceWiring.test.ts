@@ -4,9 +4,6 @@
  * Asserts that a change to the live campaign object reference marks the
  * persistence store dirty, that a first load establishes the baseline
  * silently, and that uninstall stops the bridge.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- *   - Requirement: Campaign Persistence Store (Auto-save fires after mutations settle)
  */
 
 import type { StoreApi } from 'zustand';

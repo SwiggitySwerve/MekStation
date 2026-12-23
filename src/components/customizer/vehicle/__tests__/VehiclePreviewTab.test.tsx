@@ -6,11 +6,6 @@
  * the inverse — mounting the Preview tab inside the VEHICLE store context does
  * NOT throw — and that the vehicle unit-object dispatches to the 'vehicle'
  * record-sheet kind.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/customizer-tabs/spec.md
- *        Requirement: Preview Tab — Scenario: Preview tab opens without crashing
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/multi-unit-tabs/spec.md
- *        Requirement: Per-Type Preview Wiring
  */
 
 // PreviewTabForType transitively pulls the mech PreviewTab → jspdf (ESM-only).

@@ -2,8 +2,6 @@
  * DiffHighlight Component
  * Renders a single value with appropriate change-type highlighting.
  * GitHub-style diff visualization with colored backgrounds.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

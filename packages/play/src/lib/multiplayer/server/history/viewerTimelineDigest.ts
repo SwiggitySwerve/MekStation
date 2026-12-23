@@ -24,8 +24,6 @@
  * `committedLastRevision` as keys rather than nulling them, so the GM
  * and player digests differ by construction. Stripping fields here would
  * erase precisely the redaction the digest exists to witness.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import { viewerProjectionHash } from '@/lib/campaign/sync/campaignViewerProjection';

@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';

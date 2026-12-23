@@ -13,8 +13,6 @@
  * text. This is that missing case, isolated at the comparator's own unit
  * level (deliberately-violated-fixture style, matching the invariants/
  * suite's own convention) rather than fought through a live end-to-end run.
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 

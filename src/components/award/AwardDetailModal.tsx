@@ -1,8 +1,6 @@
 /**
  * AwardDetailModal Component
  * Modal showing full award details, requirements progress, and lore.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useEffect, useCallback } from 'react';
 

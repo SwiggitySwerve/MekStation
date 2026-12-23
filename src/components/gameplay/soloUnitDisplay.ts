@@ -1,5 +1,4 @@
 /** Presentation shared by active and completed solo battles.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 

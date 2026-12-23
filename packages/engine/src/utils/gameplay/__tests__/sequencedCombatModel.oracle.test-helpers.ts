@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Independent oracles for the bounded casualty model. Casualties are read
  * from the event log (UnitDestroyed, PilotHit), never from the scheduler,
  * and every window's activation order is predicted from those facts, the

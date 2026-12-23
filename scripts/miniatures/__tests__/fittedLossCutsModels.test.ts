@@ -2,7 +2,6 @@
  * On real released prints, a fitted loss is never more open than the same loss
  * with the default cuts as the game makes them, and these clean ones are
  * closed, with no loose piece, at both levels.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 

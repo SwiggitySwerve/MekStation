@@ -3,10 +3,6 @@
  * or the proposed MekStation v1 rules while an older campaign waits for its
  * GM. Only the GM, who alone receives an edit head, gets editing controls,
  * and a draft stays in this browser until the GM saves it.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useId, type ReactElement } from 'react';
 

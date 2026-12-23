@@ -40,7 +40,6 @@ import { calculateToHit } from '../toHit';
 
 // MegaMek48fcb2f64 Quirks.java:75; OptionsConstants.java:44;
 // ComputeAbilityMods.java:64-68. The merged airborne owner supplies the fact.
-// @spec openspec/changes/establish-all-unit-data-parity/specs/quirk-combat-integration/spec.md
 const attacker: IAttackerState = {
   gunnery: 4,
   movementType: MovementType.Walk,

@@ -3,8 +3,6 @@
  * affordability columns (affordable / affordable-exhausted / over), the
  * world-change recompute flag, and the row-remove dispatch. Covers the spec
  * scenario "Ledger totals against damaged budgets".
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

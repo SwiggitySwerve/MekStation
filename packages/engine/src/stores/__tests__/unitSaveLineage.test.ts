@@ -1,7 +1,5 @@
 /**
  * The one lineage rule every editable family uses on open and on library save.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import type { ILibrarySaveReceipt } from '../unitSaveState';
 

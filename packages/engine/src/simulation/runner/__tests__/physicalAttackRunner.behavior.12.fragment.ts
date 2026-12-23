@@ -3,83 +3,29 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
-  IGameEvent,
   IGameState,
-  IHex,
-  IHexGrid,
-  IDamageAppliedPayload,
   ICriticalHitResolvedPayload,
-  IMinefieldChangedPayload,
-  IRepresentedMinefieldState,
-  IPhysicalAttackDeclaredPayload,
-  IMovementCapability,
-  IPilotHitPayload,
-  IPhysicalAttackResolvedPayload,
-  IUnitDestroyedPayload,
-  IUnitFellPayload,
-  IUnitGameState,
-  LockState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   buildCriticalSlotManifest,
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
-import {
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  type PhysicalAttackINarcPodSelection,
-  type PhysicalAttackLimb,
-  type PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks';
-import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
-import type {
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from '../../ai/IAIPlayer';
-import type { IViolation } from '../../invariants/types';
-
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
 import {
-  DISPLACEMENT_DOMINO_SECONDARY_FALLOUT_UNSUPPORTED_IDS,
-  PHYSICAL_LEGALITY_GATE_SUPPORT,
-} from '../CombatPhysicalLegalityGateSupport';
-import { runPhysicalAttackPhase } from '../phases/physicalAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import {
-  EXPLICIT_UNSUPPORTED_MINEFIELD_VARIANT_TYPES,
-  DeclaresMappedPhysicalAttackAI,
   createUnit,
   createState,
   scriptedD6Random,
   createPhysicalGrid,
-  createSameHexPhysicalGrid,
-  createBreakGrapplePhysicalGrid,
-  createGroundedDropShipDfaGrid,
-  createSamePhaseDisplacementState,
-  createSamePhaseDisplacementGrid,
   createDominoChargeGrid,
-  createBlockedDominoChargeGrid,
-  createFriendlyDfaMissGrid,
   runPhase,
   runPhaseWithState,
-  runAutomaticPhase,
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
@@ -189,69 +135,6 @@ it('applies source-backed charge displacement after a successful charge', () => 
   ]);
   expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 1 });
   expect(result.units['player-1'].position).toEqual({ q: 1, r: 0 });
-});
-
-it('splits represented domino-chain behavior from secondary fallout accounting', () => {
-  const positionalChain =
-    PHYSICAL_LEGALITY_GATE_SUPPORT[
-      'shared.displacement-domino-positional-chain'
-    ];
-  const representedChain =
-    PHYSICAL_LEGALITY_GATE_SUPPORT['shared.displacement-domino-chain'];
-  const secondaryFallout =
-    PHYSICAL_LEGALITY_GATE_SUPPORT[
-      'shared.displacement-domino-secondary-fallout'
-    ];
-
-  expect(positionalChain).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'represented push/charge/DFA/charge-miss target-displacement helpers',
-    ),
-  });
-  expect(representedChain).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'source-backed recursive occupied-hex domino chain',
-    ),
-  });
-  expect(secondaryFallout).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'Broad domino secondary-fallout accounting is split',
-    ),
-  });
-  expect(secondaryFallout.evidence).toContain(
-    'voluntary blocker step-out branch are integrated sibling rows',
-  );
-  expect(secondaryFallout.gap).toBeUndefined();
-  expect(
-    PHYSICAL_LEGALITY_GATE_SUPPORT[
-      'shared.displacement-domino-terrain-building-environment-fallout'
-    ],
-  ).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining(
-      'represented destination terrain/building PSR fallout',
-    ),
-  });
-  expect(DISPLACEMENT_DOMINO_SECONDARY_FALLOUT_UNSUPPORTED_IDS).toEqual([]);
-  expect(
-    PHYSICAL_LEGALITY_GATE_SUPPORT['shared.displacement-domino-step-out-cfr'],
-  ).toMatchObject({
-    level: 'integrated',
-    evidence: expect.stringContaining('blockerStepOutDecision'),
-    sourceRefs: [
-      expect.objectContaining({
-        citation: expect.stringContaining('CFR_DOMINO_EFFECT'),
-        url: expect.stringContaining('L9190-L9280'),
-      }),
-    ],
-  });
-  expect(
-    PHYSICAL_LEGALITY_GATE_SUPPORT['shared.displacement-domino-step-out-cfr']
-      .gap,
-  ).toBeUndefined();
 });
 
 it('cascades source-backed charge displacement through occupied destinations', () => {

@@ -12,8 +12,6 @@
  * immediately, because a tamper that SQLite itself refuses proves only
  * that the trigger works - the point here is that even a mutation which
  * gets past storage is still caught by the hash chain on read.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';

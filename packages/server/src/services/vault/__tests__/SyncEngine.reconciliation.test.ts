@@ -4,8 +4,6 @@
  * Comprehensive tests for the SyncEngine class covering
  * change tracking, reconciliation, conflict detection/resolution,
  * sync state management, and folder-level sync operations.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

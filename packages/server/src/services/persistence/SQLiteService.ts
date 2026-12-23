@@ -3,8 +3,6 @@
  *
  * Provides SQLite database initialization and connection management.
  * Supports both Electron desktop and self-hosted web deployments.
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import Database from 'better-sqlite3';

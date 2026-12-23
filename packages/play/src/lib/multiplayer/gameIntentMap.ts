@@ -15,8 +15,6 @@
  * malformed intent returns `null` so the caller can surface a non-fatal
  * notification rather than send garbage (D3 / scenario "Rejected intent
  * surfaces without breaking the surface").
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
@@ -77,6 +75,15 @@ export interface IActivateMovementEnhancementPayload {
 export interface ITorsoTwistPayload {
   readonly unitId: string;
   readonly secondaryFacing: number;
+}
+
+export interface IClearTurretJamPayload {
+  readonly unitId: string;
+}
+
+export interface ISwitchStealthArmorPayload {
+  readonly unitId: string;
+  readonly on: boolean;
 }
 
 /**
@@ -171,6 +178,20 @@ export function torsoTwistIntent(
   payload: ITorsoTwistPayload,
 ): IGameIntent {
   return { type: 'torsoTwist', payload, authorPeerId };
+}
+
+export function clearTurretJamIntent(
+  authorPeerId: string,
+  payload: IClearTurretJamPayload,
+): IGameIntent {
+  return { type: 'clearTurretJam', payload, authorPeerId };
+}
+
+export function switchStealthArmorIntent(
+  authorPeerId: string,
+  payload: ISwitchStealthArmorPayload,
+): IGameIntent {
+  return { type: 'switchStealthArmor', payload, authorPeerId };
 }
 
 export function declareAttackIntent(
@@ -276,6 +297,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
+  clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
+  switchStealthArmor: toSwitchStealthArmorIntent,
   declareAttack: toAttackIntent,
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
@@ -330,7 +353,7 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
 
 function toUnitIntent(
   payload: unknown,
-  kind: 'Stand' | 'Pass' | 'GoProne' | 'Eject',
+  kind: 'Stand' | 'Pass' | 'GoProne' | 'Eject' | 'ClearTurretJam',
 ): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const { unitId } = payload;
@@ -358,6 +381,14 @@ function toTorsoTwistIntent(payload: unknown): IIntentPayload | null {
     unitId,
     secondaryFacing: ((Math.trunc(secondaryFacing) % 6) + 6) % 6,
   };
+}
+
+function toSwitchStealthArmorIntent(payload: unknown): IIntentPayload | null {
+  if (!isRecord(payload)) return null;
+  const { unitId, on } = payload;
+  if (typeof unitId !== 'string' || unitId.length === 0) return null;
+  if (typeof on !== 'boolean') return null;
+  return { kind: 'SwitchStealthArmor', unitId, on };
 }
 
 function toAttackIntent(payload: unknown): IIntentPayload | null {

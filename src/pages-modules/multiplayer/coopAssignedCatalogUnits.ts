@@ -6,9 +6,6 @@
  * Only identity and digest come back; each copy is then read and checked by
  * the shared recovery adapter. Anything this cannot read is `unknown`, which
  * keeps built-ins unavailable instead of letting today's catalog stand in.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { useEffect, useState } from 'react';
 

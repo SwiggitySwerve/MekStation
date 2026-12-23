@@ -1,8 +1,6 @@
 /**
  * ExportButton Component
  * Dropdown button for exporting events in various formats.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';

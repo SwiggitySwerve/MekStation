@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
- */
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -378,7 +374,7 @@ it('seats a reserve from the desk using only roster ids and the saved head', asy
   );
   await user.selectOptions(form.getByRole('combobox', { name: 'Unit' }), 'one');
   await user.selectOptions(
-    form.getByRole('combobox', { name: 'Reserve Pilot' }),
+    form.getByRole('combobox', { name: 'Available Pilot' }),
     'reserve',
   );
   await user.click(button('Assign Pilot'));
@@ -426,7 +422,7 @@ it('refreshes a stale pilot proposal without resubmitting it against a changed r
   );
   await user.selectOptions(form.getByRole('combobox', { name: 'Unit' }), 'one');
   await user.selectOptions(
-    form.getByRole('combobox', { name: 'Reserve Pilot' }),
+    form.getByRole('combobox', { name: 'Available Pilot' }),
     'reserve',
   );
   await user.click(button('Assign Pilot'));

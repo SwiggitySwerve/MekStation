@@ -2,9 +2,6 @@
  * Damage Matrix Component
  * Displays a grid showing unit-to-unit damage totals from combat events.
  * Rows represent attackers, columns represent targets.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
- * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
  */
 
 import { useMemo } from 'react';

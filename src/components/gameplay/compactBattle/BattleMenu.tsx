@@ -2,8 +2,6 @@
  * Compact battle menu: help, optional browser fullscreen and a confirmed exit
  * back to Games. Concede, withdraw and closing the menu belong to the shell
  * that hosts it, which also owns the interactive session.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';

@@ -8,9 +8,6 @@
  * project (this directory is excluded only from the three responsive
  * projects via `playwright.config.ts`'s `**\/scenario-packs/**` testIgnore,
  * design R8 — chromium itself keeps this file).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D2)
  */
 
 import { expect, test } from '@playwright/test';

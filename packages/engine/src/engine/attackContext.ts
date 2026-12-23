@@ -17,8 +17,6 @@
  * indirect, the result is `{ kind: 'direct' }`.
  *
  * Pure collaborator — reads `gameState` + `grid` but mutates nothing.
- *
- * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md
  */
 
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';

@@ -4,7 +4,6 @@ import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter
 
 import { calculateAerospaceDefensiveBV } from '../aerospaceBVCalculator';
 
-/** @spec establish-all-unit-data-parity: DropShip defensive BV dispatch */
 describe('DropShip defensive BV slice (MegaMek 48fcb2f64)', () => {
   const union = {
     unitType: UnitType.DROPSHIP,

@@ -8,8 +8,6 @@
  * - the import is attempted BEFORE the record is created, so a failed
  *   import leaves nothing half-adopted behind;
  * - a mismatched envelope id is rejected rather than trusted.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D8, D10)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

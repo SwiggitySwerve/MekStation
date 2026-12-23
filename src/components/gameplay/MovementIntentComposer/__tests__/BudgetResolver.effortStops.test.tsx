@@ -7,9 +7,6 @@
  * nothing), or with the arrow, Home and End keys. Nothing is picked or
  * committed automatically, and Lock In stays a separate explicit button.
  * Desktop battles use the same stops, including keyboard navigation.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

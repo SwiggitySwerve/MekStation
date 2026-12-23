@@ -1,8 +1,6 @@
 /**
  * Audit Timeline Page
  * Standalone event timeline browser for viewing all events.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import { useState, useCallback } from 'react';

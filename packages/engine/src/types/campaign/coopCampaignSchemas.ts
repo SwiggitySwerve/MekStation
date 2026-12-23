@@ -11,9 +11,6 @@
  * A proposal's wrapped `intent` is validated with CO1's own
  * `CampaignIntentSchema`, so a structurally-invalid intent fails the
  * proposal parse — there is one boundary, not two.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/tasks.md (task 1.3)
  */
 
 import { z } from 'zod';

@@ -20,9 +20,6 @@
  *   tuple rather than replacing it. A baseline that moves is not a
  *   baseline; a reader consulting it would be told whatever the last
  *   writer believed rather than what was imported.
- *
- * @spec openspec/changes/adopt-combat-event-journal-authority/design.md (D4)
- * @spec openspec/changes/adopt-combat-event-journal-authority/tasks.md (1.3)
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

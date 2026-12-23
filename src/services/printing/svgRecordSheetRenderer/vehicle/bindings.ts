@@ -8,9 +8,6 @@
  * directly from the unit's armor statistics.
  *
  * No I/O, no DOM, no asset access — a deterministic pure function.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters)
  */
 
 import type {

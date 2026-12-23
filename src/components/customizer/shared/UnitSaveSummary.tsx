@@ -279,8 +279,7 @@ export function UnitSaveAction({
     // visible edges of these words, Save, the unit menu glyph and the panel
     // toggle glyph.
     <div className="flex min-w-0 shrink-0 items-center gap-6">
-      {/* Hide immediately while the debounced device hook catches up.
-          @spec openspec/specs/unit-info-banner/spec.md */}
+      {/* Hide immediately while the debounced device hook catches up. */}
       {unitId && (
         <UnitSaveLabel
           unitId={unitId}

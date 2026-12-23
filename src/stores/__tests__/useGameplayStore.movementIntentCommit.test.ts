@@ -3,8 +3,6 @@
  * intent-first commit dispatches the SAME `applyMovement` declaration the
  * legacy `commitPlannedMovement` produces for an equivalent simple move, and
  * resets the composition afterwards.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';

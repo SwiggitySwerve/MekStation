@@ -1,7 +1,6 @@
 /**
  * Floating controls for an active room. The board owns the viewport and
  * measures the visible controls when framing the deployment.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 

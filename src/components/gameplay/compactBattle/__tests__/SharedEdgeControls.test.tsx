@@ -1,7 +1,6 @@
 /**
  * The approved edge controls render the same compact-* buttons on every live
  * width. Wide screens add only the full unit name and a reachable Pass.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -195,6 +194,7 @@ it.each([
         decision={null}
         facingHost={jest.fn()}
         setFeedback={jest.fn()}
+        setSystems={jest.fn()}
       />,
     );
     const pass = screen.queryAllByRole('button', { name: 'Pass activation' });

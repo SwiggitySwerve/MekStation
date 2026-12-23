@@ -16,9 +16,6 @@
  * The career is read with the owner's `readPilot` on the link reader's
  * read-only owner handle. Details name the match and pilot ids and the
  * owner's error class only, never career content.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { IGameSession } from '@/types/gameplay';
 

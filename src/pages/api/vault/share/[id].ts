@@ -4,8 +4,6 @@
  * GET - Get share link details
  * PATCH - Update share link (label, expiry, maxUses, active status)
  * DELETE - Delete share link
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

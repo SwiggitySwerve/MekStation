@@ -19,9 +19,6 @@
  * Building the descriptor array at module-evaluation time would capture
  * half-initialised component bindings; a lazy memoised build runs only after
  * every module in the cycle has fully evaluated.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 import type { StoreApi } from 'zustand';

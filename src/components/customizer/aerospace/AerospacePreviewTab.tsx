@@ -4,9 +4,6 @@
  * Aerospace equivalent of the mech `PreviewTab`: reads ONLY the aerospace
  * store, builds an `IAerospaceRecordSheetUnitInput` object, and wires the
  * Download-PDF / Print toolbar actions to `RecordSheetService`.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import React, { useState } from 'react';

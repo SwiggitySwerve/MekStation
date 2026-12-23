@@ -10,9 +10,6 @@
  * from the new files.
  *
  * @deprecated Import {@link AerospaceArmorDiagram} directly.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Aerospace Diagram Geometry
  */
 
 import React from 'react';

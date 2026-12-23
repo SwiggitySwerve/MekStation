@@ -2,8 +2,6 @@
  * Capital Ship Interfaces
  *
  * Defines interfaces for DropShips, JumpShips, WarShips, and Space Stations.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';

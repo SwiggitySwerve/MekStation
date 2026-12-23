@@ -1,15 +1,13 @@
 /**
  * Per-change smoke test for `add-interactive-combat-core-ui`.
  *
- * Covers the four integration scenarios in tasks.md § 12:
+ * Covers the four integration scenarios:
  *   12.1 Clicking two different tokens in sequence swaps the action
  *        panel content.
  *   12.2 Emitting a phase change advances the phase tracker.
  *   12.3 Emitting a damage event adds an event log entry.
  *   12.4 Resizing the viewport below 1024px collapses the action
  *        panel into a drawer.
- *
- * @spec openspec/changes/add-interactive-combat-core-ui/tasks.md § 12
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';

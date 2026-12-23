@@ -1,4 +1,3 @@
-/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import { act, renderHook } from '@testing-library/react';
 
 import { GameEventType } from '@/types/gameplay';

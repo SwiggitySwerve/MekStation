@@ -11,7 +11,6 @@
  * Both functions are pure with respect to their inputs. Behaviour is
  * preserved exactly — the Phase 1 tonnage stand-in (65t) and the
  * `victoryConditions: ['elimination']` default are unchanged.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
@@ -30,6 +29,7 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { apolloWeaponIdsFromWeapons } from '@/utils/gameplay/apolloGuidance';
 import { constructionFacts } from '@/utils/gameplay/gameState/constructionFields';
@@ -271,7 +271,30 @@ function vehicleCriticalAvailabilityFromWeapons(
     jammableWeaponLocationCounts: liveWeaponLocationCounts,
     destroyableWeaponLocations: liveWeaponLocations,
     destroyableWeaponLocationCounts: liveWeaponLocationCounts,
+    weaponsByLocation: weaponsByVehicleLocation(mountedWeapons),
   };
+}
+
+/**
+ * The guns of each location by Battle Value, highest first, and of two alike
+ * the cooler one (MegaMek 48fcb2f64a1b WeaponComparatorBV.java:56-82).
+ */
+function weaponsByVehicleLocation(
+  weapons: readonly IWeapon[],
+): NonNullable<IVehicleCriticalAvailabilityProfile['weaponsByLocation']> {
+  const byLocation: Record<string, { id: string; name: string }[]> = {};
+  const ranked = weapons
+    .map((weapon) => ({
+      weapon,
+      bv: getWeaponBV(weapon.ammoWeaponType ?? weapon.name),
+    }))
+    .sort((a, b) => b.bv - a.bv || a.weapon.heat - b.weapon.heat);
+  for (const { weapon } of ranked) {
+    const { id, name, vehicleMountLocation } = weapon;
+    if (vehicleMountLocation === undefined) continue;
+    (byLocation[vehicleMountLocation] ??= []).push({ id, name });
+  }
+  return byLocation;
 }
 
 function uniqueVehicleLocations(
@@ -328,6 +351,7 @@ function mergeVehicleCriticalAvailability(
       existing.destroyableWeaponLocationCounts ??
       existing.weaponLocationCounts ??
       derived.destroyableWeaponLocationCounts,
+    weaponsByLocation: existing.weaponsByLocation ?? derived.weaponsByLocation,
     ...(existing.cargoLoaded !== undefined
       ? { cargoLoaded: existing.cargoLoaded }
       : {}),

@@ -1,12 +1,10 @@
 /**
  * Command Actions → Auto-Save — integration test
  *
- * Covers tasks.md 5.1 and the spec scenarios that require a command
+ * Covers the scenarios that require a command
  * mutation to mark the campaign dirty so the persistence store's
  * debounced auto-save (CP0) fires. Exercises the real persistence-store
  * debounce by advancing fake timers past `AUTO_SAVE_DEBOUNCE_MS`.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

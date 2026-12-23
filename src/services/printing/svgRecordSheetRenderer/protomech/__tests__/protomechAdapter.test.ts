@@ -3,9 +3,6 @@
  *
  * Covers `selectProtoMechTemplate` (all 3 keys) and `bindProtoMech`
  * (`PipCounts` for biped, quad, glider).
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters)
  */
 
 import type {

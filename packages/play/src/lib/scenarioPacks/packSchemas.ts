@@ -17,9 +17,6 @@
  * ladder's own graceful-degradation stance) — the zero-residue scan in
  * `packStamping.ts` is the mechanical backstop for id-bearing fields
  * this enumeration doesn't (yet) know about.
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D2, D3)
  */
 
 import { z } from 'zod';

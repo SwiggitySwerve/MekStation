@@ -67,9 +67,6 @@ export function createGyroPSR(entityId: string): IPendingPSR {
  * and explosion checks without queuing a normal fall PSR. The factory
  * preserves MekStation's current EngineHit trigger while source-truth audits
  * keep that deviation visible.
- *
- * @spec openspec/specs/piloting-skill-rolls/spec.md
- *   Requirement: PSR Trigger Catalog
  */
 export function createEngineHitPSR(entityId: string): IPendingPSR {
   return {

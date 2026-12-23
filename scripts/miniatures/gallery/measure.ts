@@ -125,7 +125,7 @@ interface IMeasureInput extends IStockLoadouts {
   readonly assassinPods?: readonly IAssassinPod[];
   readonly armOptic?: IArmOptic;
   readonly bank?: ICheekBank;
-  /** The seats which an earlier pass found hovering at a lens's length. */
+  /** The seats which an earlier pass found unsuited to a lens's length. */
   readonly lensless?: readonly string[];
 }
 
@@ -160,8 +160,8 @@ interface IMeasuredLevel {
   /** The stock guns whose back stands in the air, per loadout. They are no
    * issues of the variant, and are listed by themselves. */
   readonly stockBacks: readonly IHangingGun[][];
-  /** The seats whose gun hovers at the length of a lens. */
-  readonly hovering: readonly string[];
+  /** The seats whose gun the length of a lens does not suit on this mesh. */
+  readonly unsuited: readonly string[];
   readonly customPlacements: readonly ICustomWeaponPlacement[];
   readonly artistStock?: IArtistStock;
   readonly png: Buffer | undefined;
@@ -582,6 +582,7 @@ export async function measureLevel(
     moved,
     issues: [probeIssues, customIssues, ...stockIssues],
     sectionIssues: fittedIssues,
+    lensFaults,
   } = settleLengths(placed, rows, verifier, {
     placements: (table, loadout) =>
       assembleCustomMount({ ...source, table, loadout }).placements,
@@ -639,7 +640,9 @@ export async function measureLevel(
   // is close behind it; a heel changes no issue and moves nothing.
   const scenery = { body: handed, level, tonnage: body.tonnage };
   const table = withHeels(plated, loadouts, [probe, custom], scenery);
-  const hovering = hoveringLenses(table, rows, scenery);
+  const unsuited = Array.from(
+    new Set([...lensFaults, ...hoveringLenses(table, rows, scenery)]),
+  );
   const issues = hardpointTableErrors(table);
   for (const mount of probe) {
     const facing = mount.isRearMounted
@@ -752,7 +755,7 @@ export async function measureLevel(
     },
     stockIssues,
     stockBacks,
-    hovering,
+    unsuited,
     customPlacements: fitted.placements,
     artistStock,
     grip,

@@ -4,8 +4,6 @@
  * Defines the primary categories of equipment that can be mounted on a unit.
  * This is distinct from sub-categories (WeaponCategory, AmmoCategory, etc.)
  * which provide finer-grained classification within each type.
- *
- * @spec core-enumerations/spec.md
  */
 
 /**

@@ -14,8 +14,6 @@
  * committed declaration stay on the single existing movement-type authority.
  * Costs and rules come from `movement-system` code paths; there is NO
  * UI-local MP math in this module.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import type { Facing, IHexCoordinate, MovementType } from './HexGridInterfaces';
@@ -87,8 +85,6 @@ export type IIntentItem =
  * One movement check the declared route would queue, projected before lock.
  * `targetNumber` is present only when the check will be rolled against a
  * known number.
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 export interface IMovementCheckForecast {
   readonly reason: string;

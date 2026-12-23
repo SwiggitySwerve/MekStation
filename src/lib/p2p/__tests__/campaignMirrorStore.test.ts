@@ -4,8 +4,6 @@
  * Covers: a host-broadcast event advances the mirror; a guest-side
  * local campaign mutation is rejected by the append guard; a solo
  * campaign is never treated as a mirror.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';

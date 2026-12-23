@@ -1,8 +1,6 @@
 /**
  * AwardBadge Component
  * Single award display with icon, name, and rarity-based styling.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React from 'react';
 

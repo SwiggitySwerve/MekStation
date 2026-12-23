@@ -7,8 +7,6 @@
  * the fixture, captured from the code at #3296 head 901bbf314) still match: a reviewed
  * loader shim (unitSaveState.rules.md) projects the legacy label back into the fingerprint.
  * Never regenerate the literals; extend the fixture instead.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import type { ProtoMechState } from '@/stores/protoMechState';

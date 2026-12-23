@@ -30,9 +30,6 @@
  *
  * Real boundary only, as S1/S5/S6 did: temp-file SQLite opened the way
  * production opens it.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S1, S6)
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';

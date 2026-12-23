@@ -16,8 +16,6 @@
  * Why source-level: the replay surface must stay statically auditable -
  * a dependency smuggled behind an indirection would still surface here
  * as a new import specifier, which fails the allowlist.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import * as fs from 'node:fs';

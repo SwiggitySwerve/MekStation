@@ -10,11 +10,8 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
-  LightCondition,
 } from '@/types/gameplay';
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import {
   Facing,
   GameEventType,
@@ -23,57 +20,18 @@ import {
   GameStatus,
   MovementType,
   PSRTrigger,
-  type IDamageAppliedPayload,
-  type IGameState,
-  type IMinefieldChangedPayload,
-  type IMovementDeclaredPayload,
   type IMovementInvalidPayload,
-  type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
-  type IRepresentedMinefieldState,
-  type ISwarmDismountedPayload,
-  type IUnitStoodPayload,
 } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { UnitType } from '@/types/unit';
-import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
-import { applyEvent } from '@/utils/gameplay/gameState';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { COMBAT_COMMAND_ACTION_SUPPORT } from '../CombatActionSupport';
-import { CANONICAL_SPA_COMBAT_SCOPE_SUPPORT } from '../CombatCanonicalSpaSupport';
-import {
-  QUIRK_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { RUNNER_PSR_TRIGGER_COMBAT_SUPPORT } from '../CombatLifecycleSupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import {
-  MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT,
-  MOVEMENT_RULE_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-} from '../CombatRuleSupport';
-import { TERRAIN_TYPE_PSR_COMBAT_SUPPORT } from '../CombatTerrainEnvironmentSupport';
-import {
-  applyRunnerMinefieldClearing,
-  applyRunnerMinefieldCommandDetonation,
-  applyRunnerMinefieldDetection,
-  applyRunnerMinefieldManualDetonation,
-  applyRunnerMinefieldReset,
-} from '../phases/minefieldActions';
 import { runMovementPhase } from '../phases/movement';
-import { applyMovementMinefieldEffects } from '../phases/movementMines';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import { resetTurnState } from '../SimulationRunnerState';
-import {
-  createMinimalGrid,
-  createMinimalUnitState,
-} from '../SimulationRunnerSupport';
+import { createMinimalUnitState } from '../SimulationRunnerSupport';
 
 export class ScriptedMovePlayer implements IAIPlayer {
   constructor(

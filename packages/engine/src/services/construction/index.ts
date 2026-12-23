@@ -1,7 +1,5 @@
 /**
  * Construction Services Exports
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 
 export type {

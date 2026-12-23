@@ -9,7 +9,6 @@
  * falls back to a standard medium-mech baseline so the launch flow always
  * has a current build to diff against.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/refit/unitConfiguration
  */
 

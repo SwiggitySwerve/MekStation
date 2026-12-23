@@ -3,8 +3,6 @@
  *
  * GET /api/forces - List all forces
  * POST /api/forces - Create a new force
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -10,8 +10,6 @@
  *
  * The pure formula does NOT filter missile / body-mounted / InfantryAttack
  * weapons -- callers MUST filter upstream. PR-L3+ adds the dispatch filter.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

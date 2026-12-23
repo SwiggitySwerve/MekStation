@@ -9,8 +9,6 @@
  * `missing-required-input` code naming the field - never a repair from
  * current services; and the full 88-fixture sweep replays twice with
  * byte-identical results.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { VALID_REPLAY_BASELINE_EVENT_PAYLOADS } from '../__fixtures__/ReplayBaselineDomainRegistry.fixture';

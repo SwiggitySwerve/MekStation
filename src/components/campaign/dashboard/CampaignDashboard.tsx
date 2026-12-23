@@ -12,8 +12,6 @@
  * tile-grid index" scenario is an explicit follow-up — the legacy
  * tile-grid is still reachable directly via `/gameplay/campaigns/[id]/overview`
  * if a future change adds the settings toggle.
- *
- * @spec openspec/changes/add-campaign-command-center/specs/campaign-system/spec.md
  */
 
 import React from 'react';

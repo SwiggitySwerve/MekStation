@@ -10,9 +10,6 @@ import type {
  * The verdicts are the server's (see `useSavedDesignEligibility`); this
  * component only presents them. It renders nothing for an id that is not a
  * plain saved-design id, so a catalog unit page can mount it unconditionally.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/custom-unit-combat/spec.md
  */
 import { Badge, Button } from '@/components/ui';
 import {

@@ -1,5 +1,4 @@
 /** Shared by the saved match, victory screen and post-battle report.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 

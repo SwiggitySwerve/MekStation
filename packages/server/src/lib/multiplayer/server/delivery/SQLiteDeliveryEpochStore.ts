@@ -14,8 +14,6 @@
  *
  * Server-internal only. Not wired into live socket or route paths;
  * PR 8 owns that seam.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type Database from 'better-sqlite3';

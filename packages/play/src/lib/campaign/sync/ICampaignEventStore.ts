@@ -20,9 +20,6 @@
  *     and leave the log untouched.
  *   - `getEvents(campaignId, fromSeq?)` returns events with
  *     `sequence >= fromSeq`, ascending, with no gaps.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D2)
  */
 
 import type Database from 'better-sqlite3';

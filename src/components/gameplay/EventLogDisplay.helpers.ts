@@ -137,9 +137,6 @@ export function annotateGroupedEvents(
  *   normal   — AttackResolved, DamageApplied, PhysicalAttackResolved, PhaseChanged (standard combat loop)
  *   low      — MovementDeclared, MovementLocked, HeatGenerated, HeatDissipated, TurnStarted,
  *              TurnEnded, InitiativeRolled, FacingChanged (ambient bookkeeping)
- *
- * @spec openspec/changes/add-tactical-map-lenses-feed-replay/specs/tactical-map-interface/spec.md
- *   "Feed prioritizes combat-critical events" scenario
  */
 export type EventPriority = 'critical' | 'high' | 'normal' | 'low';
 

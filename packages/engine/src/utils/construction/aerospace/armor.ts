@@ -5,7 +5,6 @@
  * - Entity.java:13133-13163; SmallCraft.java:153-155,783-796; Jumpship.java:1062-1079,1232-1234
  * - TestEntity.java:584-616,1148-1231; TestAero.java:187-197; TestSmallCraft.java:107-139; TestAdvancedAerospace.java:102-152
  * - RoundWeight.java:56,119-121
- * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
 
 import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';

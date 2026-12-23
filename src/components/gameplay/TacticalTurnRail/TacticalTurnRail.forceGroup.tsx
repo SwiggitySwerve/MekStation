@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IRailUnit } from './TacticalTurnRail.types';

@@ -3,6 +3,7 @@ import React from 'react';
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
 import { TerrainArtLayer } from '@/components/gameplay/terrain/TerrainArtLayer';
+import { MAP_HEX_PAINT, type IMapPaint } from '@/constants/mapOverlays';
 
 import type { SvgDataAttributes } from './HexCell.overlayAttributes';
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -33,7 +34,7 @@ export function HexCellOverlayLayer({
   hex,
   pathD,
   hasOverlay,
-  overlayFill,
+  paint,
   overlayOpacity,
   overlayAttributes,
   isLegacyAttackRangeFallback,
@@ -41,18 +42,25 @@ export function HexCellOverlayLayer({
   readonly hex: IHexCoordinate;
   readonly pathD: string;
   readonly hasOverlay: boolean;
-  readonly overlayFill: string | null;
+  readonly paint: keyof typeof MAP_HEX_PAINT | null;
   readonly overlayOpacity: number;
   readonly overlayAttributes: SvgDataAttributes;
   readonly isLegacyAttackRangeFallback: boolean;
 }): React.ReactElement {
+  const style: IMapPaint | null = paint && MAP_HEX_PAINT[paint];
+  // The run edge and the legacy envelope are their own dashed outlines.
+  const edged = paint !== 'run' && paint !== 'legacyRange';
   return (
     <>
-      {hasOverlay && overlayFill && (
+      {hasOverlay && style && (
         <path
           d={pathD}
-          fill={overlayFill}
-          opacity={overlayOpacity}
+          fill={style.fill}
+          fillOpacity={overlayOpacity}
+          stroke={edged ? style.edge : undefined}
+          strokeWidth={edged ? 1.5 : undefined}
+          strokeDasharray={edged ? style.dash : undefined}
+          data-map-key={paint}
           pointerEvents="none"
           data-testid={`hex-overlay-${hex.q}-${hex.r}`}
           {...overlayAttributes}
@@ -62,9 +70,9 @@ export function HexCellOverlayLayer({
         <path
           d={pathD}
           fill="none"
-          stroke="#334155"
+          stroke={MAP_HEX_PAINT.legacyRange.edge}
           strokeWidth={1.5}
-          strokeDasharray="4 3"
+          strokeDasharray={MAP_HEX_PAINT.legacyRange.dash}
           opacity={0.9}
           pointerEvents="none"
           data-testid={`hex-legacy-range-outline-${hex.q}-${hex.r}`}
@@ -148,9 +156,9 @@ export function HexCellMovementEncodingLayers({
         <path
           d={pathD}
           fill="none"
-          stroke="#854d0e"
+          stroke={MAP_HEX_PAINT.run.edge}
           strokeWidth={2}
-          strokeDasharray="5 3"
+          strokeDasharray={MAP_HEX_PAINT.run.dash}
           opacity={0.92}
           pointerEvents="none"
           data-testid={`run-range-outline-${hex.q}-${hex.r}`}

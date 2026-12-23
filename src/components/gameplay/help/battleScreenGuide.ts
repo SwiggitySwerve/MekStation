@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import { COVER_LAYER_GUIDE } from '../HexMapDisplay/coverLayerGuide';
 
 export const BATTLE_SCREEN_GUIDE_TITLE = 'Battle Screen';

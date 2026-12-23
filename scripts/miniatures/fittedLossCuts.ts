@@ -18,7 +18,6 @@
  *
  * `--check` validates the data against the manifest. With the fit folder at
  * hand it also compares the bytes, by default for the prints the data has.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';

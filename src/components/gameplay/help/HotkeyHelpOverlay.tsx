@@ -30,9 +30,6 @@
  * so the dialog also carries a short Battle Screen guide to them
  * (battleScreenGuide), only while Help is open. A fine pointer gets a note
  * that clicks stand in for taps and the wheel zooms.
- *
- * @spec openspec/specs/camera-controls/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React, {

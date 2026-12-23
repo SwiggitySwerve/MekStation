@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 

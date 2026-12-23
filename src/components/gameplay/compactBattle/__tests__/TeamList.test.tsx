@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- *   "Camera focus is independent of orders"
- */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';

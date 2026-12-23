@@ -2,7 +2,6 @@ import type { IContract } from '@/types/campaign/Mission';
 /**
  * Use the contract market's own terms. Publishing the same selection twice
  * at one campaign head must show the same offers and the same identities.
- * @spec openspec/specs/mission-contracts/spec.md
  */
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { ISoloOffer } from '@/types/campaign/SoloOperations';

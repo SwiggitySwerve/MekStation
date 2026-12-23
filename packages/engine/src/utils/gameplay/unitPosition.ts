@@ -1,8 +1,6 @@
 /**
  * Unit Position Management
  * Track and manage unit positions on the hex grid.
- *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
 import { HEX6_LABELS } from '@/lib/gameplay/facingRules';

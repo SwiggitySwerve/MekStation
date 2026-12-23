@@ -1,8 +1,6 @@
 /**
  * Sensor ring accessible names read a range of one as "1 hex" and every
  * other range as "N hexes".
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render } from '@testing-library/react';
 import React from 'react';

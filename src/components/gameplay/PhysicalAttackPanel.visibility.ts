@@ -1,8 +1,6 @@
 /**
  * Fog rule for the physical attack panel's targets. Pure: reads the viewer's
  * visibility, never changes authoritative state.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { GameSide, type IGameSession, type IHexGrid } from '@/types/gameplay';
 import {

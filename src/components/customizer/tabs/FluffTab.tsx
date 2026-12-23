@@ -7,8 +7,6 @@
  * manufacturing cards at their natural height, so the two columns end near
  * each other; narrower editors stack them in one column, in that order, under
  * a "Jump to section" select.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useRef } from 'react';

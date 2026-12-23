@@ -2,7 +2,6 @@
  * Play a battle again from its opening through today's engine. Recovery
  * trusts the record instead, because a rules fix changes what the engine
  * produces, so only tests require a new battle to come out the same twice.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { getGameCreatedPayload } from '@/utils/gameplay/eventPayloads';
 

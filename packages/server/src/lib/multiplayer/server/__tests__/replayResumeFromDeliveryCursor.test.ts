@@ -13,7 +13,6 @@
  * numbers and no server-side test had ever quoted it on a resume, which
  * is how a recovery that asks the right question and gets an answer one
  * event short stayed invisible.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -319,7 +318,6 @@ describe('resuming a viewer from their delivery cursor', () => {
  * Resuming must return exactly the delivery stamps the viewer lacks,
  * each once, under the numbers already issued - never a frame it holds,
  * never a fresh number, and never an authority number on a player frame.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 describe('resuming across an out-of-order sealed reveal', () => {
   const REVEAL_DELIVERY_TO_AUTHORITY_INDEX: Record<number, number> = {

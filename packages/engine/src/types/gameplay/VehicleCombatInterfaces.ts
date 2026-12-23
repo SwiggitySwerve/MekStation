@@ -3,9 +3,6 @@
  *
  * State, results, and event payloads for the vehicle combat pipeline
  * (damage resolution, motive-damage rolls, vehicle critical hits).
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/vehicle-unit-system/spec.md
  */
 
 import type { EngineType } from '@/types/construction/EngineType';
@@ -140,6 +137,9 @@ export interface IVehicleCritRollResult {
 export interface ITurretLockState {
   readonly primaryLocked: boolean;
   readonly secondaryLocked: boolean;
+  /** `true` while jammed, `false` once cleared, absent if never jammed. */
+  readonly primaryJammed?: boolean;
+  readonly secondaryJammed?: boolean;
 }
 
 // =============================================================================

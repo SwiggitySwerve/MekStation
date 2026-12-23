@@ -19,7 +19,6 @@ export type CombatVehicleTurretSourceResult = {
 
 /**
  * Source allowances only: existing owners retain geometry, legality and mass.
- * @spec openspec/changes/preserve-combat-vehicle-turret-source-facts/specs/vehicle-unit-system/spec.md
  * MegaMek 48fcb2f: BLKTankFile:240-250; BLKVTOLFile:174-191.
  */
 export function projectCombatVehicleTurretSource(

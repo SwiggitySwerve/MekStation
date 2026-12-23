@@ -6,9 +6,6 @@
  * failed, folded to a single "Change Units" row once a result is ready. A
  * base kind is marked pressed only when the URL applies it; opening the stock
  * or saved-design chooser marks that button expanded, never pressed.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 

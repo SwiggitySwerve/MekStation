@@ -596,8 +596,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       ),
       // test:coverage is `jest --coverage`.
       'planted `npm run test:coverage`': plant('npm run test:coverage'),
-      // verify:rules → … && npm run validate:combat && …
-      'planted `npm run verify:rules`': plant('npm run verify:rules'),
+      // verify:full → … && npm run validate:combat && …
+      'planted `npm run verify:full`': plant('npm run verify:full'),
       'planted `npx tsx` of a script that spawns Jest': plant(
         'npx tsx scripts/jest/run-jest-lane.mjs stable',
       ),
@@ -623,7 +623,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           workflows,
           'catalog-and-model-tests',
           'Validate Combat Suite',
-        ).run = 'npm run validate:combat:gaps && npm run validate:combat';
+        ).run = 'npm run lint && npm run validate:combat';
       },
     };
     const real = readWorkflows();

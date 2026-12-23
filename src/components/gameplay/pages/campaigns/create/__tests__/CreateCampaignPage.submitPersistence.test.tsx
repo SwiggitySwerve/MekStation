@@ -1,8 +1,5 @@
 import type { NextRouter } from 'next/router';
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -79,7 +76,7 @@ describe('CreateCampaignPage submit persistence', () => {
     const input = {
       campaignType: CampaignType.MERCENARY,
       description: '',
-      name: 'CAMP-01F Persist Co.',
+      name: 'Persist Co.',
       pilotAssignments: {},
       router,
       selectedPilots: [],
@@ -112,18 +109,22 @@ describe('CreateCampaignPage submit persistence', () => {
     const rootForce = accepted?.body.forces.find(
       ([, force]) => force.id === accepted.body.rootForceId,
     )?.[1];
-    // prettier-ignore
-    const assertions = { 'campaignIdMatched===true': accepted?.campaignId === firstId && puts.every((entry) => entry.envelope.campaignId === firstId), 'conflictOverwritePrevented===true': conflictPuts.length === 1 && conflictPuts[0]?.baseVersion === 0 && useCampaignStore().getState().campaign?.name === 'CAMP-01F Persist Co.', 'conflictSameIdRetried===true': conflictPuts[0]?.envelope.campaignId === firstId, 'constructionPayloadAbsent===true': !accepted?.body.unitConfigurations || Object.keys(accepted.body.unitConfigurations).length === 0, 'requestMethodPut===true': puts.length >= 3, 'responseAccepted===true': useCampaignPersistenceStore.getState().saveState === 'saved', 'rootForceContainsInstance===true': Boolean(rosterUnit?.unitId) && (rootForce?.unitIds.includes(rosterUnit?.unitId ?? '') ?? false), 'rosterInstanceIdPresent===true': Boolean(rosterUnit?.unitId) && rosterUnit?.unitId !== savedId, 'sameIdRetried===true': puts.length >= 3, 'successSuppressedOnFailure===true': (router.push as jest.Mock).mock.calls.length === 1, 'unitRefMatched===true': rosterUnit?.unitRef === savedId, 'unitSourceCustom===true': rosterUnit?.unitSource === 'custom' };
-    expect(Object.values(assertions).every((value) => value === true)).toBe(
-      true,
-    );
-
-    const artifactDir = process.env.CAMP01_ARTIFACT_DIR;
-    const runId = process.env.CAMP01_RUN_ID;
-    if (!artifactDir || !runId) return;
-    const wavePath = path.join(artifactDir, 'wave-result.json');
-    if (fs.existsSync(wavePath)) return;
-    // prettier-ignore
-    fs.writeFileSync(wavePath, `${JSON.stringify({ schema: 'camp01-wave-result/v1', wave: 'camp-01f', runId, status: 'passed', assertions })}\n`, { flag: 'wx' });
+    expect(puts.length).toBeGreaterThanOrEqual(3);
+    expect(accepted?.campaignId).toBe(firstId);
+    for (const { envelope } of puts) expect(envelope.campaignId).toBe(firstId);
+    // The refused (409) save is not repeated and overwrites nothing.
+    expect(conflictPuts).toHaveLength(1);
+    expect(conflictPuts[0].baseVersion).toBe(0);
+    expect(useCampaignStore().getState().campaign?.name).toBe('Persist Co.');
+    expect(useCampaignPersistenceStore.getState().saveState).toBe('saved');
+    // Only the accepted save leaves the page.
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(rosterUnit?.unitId).toBeTruthy();
+    expect(rosterUnit?.unitId).not.toBe(savedId);
+    expect(rosterUnit?.unitRef).toBe(savedId);
+    expect(rosterUnit?.unitSource).toBe('custom');
+    expect(rootForce?.unitIds).toContain(rosterUnit?.unitId);
+    // The save carries the design's id, not its construction data.
+    expect(accepted?.body.unitConfigurations ?? {}).toEqual({});
   });
 });

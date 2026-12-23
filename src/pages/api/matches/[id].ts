@@ -14,8 +14,6 @@
  *  - "Unversioned report rejected on read"
  *  - "Unknown-version report rejected on read"
  *  - "Reload reads persisted report"
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/after-combat-report/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

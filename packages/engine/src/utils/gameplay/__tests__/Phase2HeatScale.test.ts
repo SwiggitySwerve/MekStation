@@ -118,9 +118,7 @@ describe('Phase 2.1 heat scale: ammunition explosion avoid number', () => {
 
   // HeatResolver.java:805-806 on the standard scale (mtHeat
   // false) still rolls against 8 at heat 30+; there is no automatic
-  // explosion. openspec/specs/heat-overflow-effects/spec.md "Ammunition check
-  // during automatic shutdown" agrees ("a roll of 8 SHALL prevent an
-  // explosion").
+  // explosion: a roll of 8 prevents it, also during an automatic shutdown.
   it('heat 30 and 35 still roll against 8 on the standard scale', () => {
     expect(getAmmoExplosionTN(30)).toBe(8);
     expect(getAmmoExplosionTN(35)).toBe(8);

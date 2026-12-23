@@ -98,8 +98,6 @@ export interface IInteractiveSessionPhaseContext {
    * `getSquadDef` returns swarm-eligible weapons + flags for the squad;
    * `getHostLocationLabel` (optional) picks the location label for the
    * emitted event.
-   *
-   * @spec openspec/specs/battle-armor-combat/spec.md
    */
   readonly swarmFireOptions?: IResolveSwarmFireOptions;
 }

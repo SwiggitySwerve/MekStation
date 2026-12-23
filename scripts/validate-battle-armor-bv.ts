@@ -14,9 +14,6 @@
  *
  * Usage:
  *   npx tsx scripts/validate-battle-armor-bv.ts
- *
- * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-armor-unit-system/spec.md
- *       Requirement: BA BV Parity Harness
  */
 
 import * as fs from 'fs';

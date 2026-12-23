@@ -92,9 +92,6 @@ export function applyInteractiveSessionSwarmFire(
  *      (carries hit / damage / hitLocation / critModifier).
  *
  * Pattern mirror: `applyInteractiveSessionSwarmFire` (PR-L2 §3).
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 export interface IApplyLegAttackInput {
   readonly session: IGameSession;

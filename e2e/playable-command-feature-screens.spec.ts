@@ -150,7 +150,8 @@ function writeEvidenceManifest(screens: readonly EvidenceScreen[]): void {
         buildMode,
         proofMode,
         capturedAt,
-        captureCommand: 'npm run qc:command-evidence:capture',
+        captureCommand:
+          'node scripts/playwright/run-playwright.mjs test --project=chromium e2e/playable-command-feature-screens.spec.ts --workers=1',
         screens,
       },
       null,
@@ -178,7 +179,7 @@ function writeEvidenceProvenanceReadme(
   const banner =
     buildMode === 'production'
       ? '**Production-build evidence** — captured against `npm run build` + the standalone server.'
-      : '**DEV-BUILD EVIDENCE** — captured against the dev server (`next dev`); the N badge on frames is the Next.js dev indicator, not product UI. For sign-off captures run `npm run qc:command-evidence:prod`.';
+      : '**DEV-BUILD EVIDENCE** — captured against the dev server (`next dev`); the N badge on frames is the Next.js dev indicator, not product UI. For sign-off captures run this spec through scripts/playwright/run-playwright.mjs with --prod-evidence.';
   const harnessCount = screens.filter(
     (screen) => screen.routeKind === 'harness',
   ).length;
@@ -543,7 +544,6 @@ async function captureGmLedgerScreens(
   }
 }
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 async function captureTacticalCommandScreen(
   page: Page,
   manifestScreens: EvidenceScreen[],

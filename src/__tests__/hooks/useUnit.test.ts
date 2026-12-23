@@ -1,7 +1,5 @@
 /**
  * Tests for useUnit, useSelection, and useUnitEditor hooks
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import { renderHook, act } from '@testing-library/react';

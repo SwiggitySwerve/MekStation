@@ -18,9 +18,6 @@
  *     same group ('vehicle-armor').
  *   - Auto-Allocate prompts an app dialog when the diagram is not in
  *     its default (all-zero) state to prevent accidental loss of work.
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Vehicle Diagram Geometry
  */
 
 import React, { useCallback, useMemo, useLayoutEffect, useRef } from 'react';

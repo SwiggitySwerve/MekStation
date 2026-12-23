@@ -1,8 +1,5 @@
 /**
  * ForceComparisonPanel Tests
- *
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-pre-battle-force-comparison/specs/game-session-management/spec.md
  */
 
 import '@testing-library/jest-dom';

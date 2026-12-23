@@ -19,7 +19,6 @@ import { applyEvent } from './gameState';
  * back to Planning. Keep the delivered route, heat and event identities, but
  * never reopen a slot the viewer has already seen close. This adjustment is
  * confined to the read-only mirror. The authoritative log stays untouched.
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 export function projectRevealedLocks(session: IGameSession): IGameState {
   const { currentState: state, events } = session;

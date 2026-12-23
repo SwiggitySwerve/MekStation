@@ -2,8 +2,6 @@
  * Tests for Unit Revert API
  *
  * POST /api/units/custom/:id/revert/:version
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-engine-orchestration/spec.md
  * Combat command decision seam (adopt-combat-event-journal-authority
  * task 2.2 / design D1).
  *

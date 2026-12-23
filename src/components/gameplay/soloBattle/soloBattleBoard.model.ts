@@ -2,8 +2,6 @@
  * Pure projections for the solo battle board. Every planner here is a
  * preview only: the parent submits the resulting CampaignAction and the
  * server's campaign command path decides whether it is legal.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md (Solo battle presentation and order preview)
  */
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
@@ -288,7 +286,6 @@ export { filterSealedChoices as publicEvents } from '@/lib/gameplay/sealedChoice
 const LEADING_GLYPH = /^[✓✕⚠]\s+/u;
 
 /** A solo shot names its target. The drawer already names the acting unit.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function formatSoloHistoryEvent(
   event: IGameEvent,

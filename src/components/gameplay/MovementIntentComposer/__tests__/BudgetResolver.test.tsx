@@ -5,8 +5,6 @@
  * world-change lock-block. Covers the spec scenarios "Multiple affordable modes
  * require an explicit choice", "Forced Mode is still explicit", and "Lock-In
  * commits the whole sequence".
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

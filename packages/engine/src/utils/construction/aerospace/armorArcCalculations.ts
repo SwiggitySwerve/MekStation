@@ -8,7 +8,6 @@
  * Total fighter limits are owned by `aerospaceFighterMaxArmorPoints` in `armor.ts`;
  * small-craft totals require SI, shape, and armor identity via `smallCraftArmor`.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Armor Allocation per Firing Arc
  */
 

@@ -40,7 +40,6 @@ export function matchesEquipmentMutationPolicy(
   );
 }
 
-/** @spec openspec/specs/omnimech-system/spec.md */
 export function isFixedOmniEquipment(
   isOmni: boolean,
   equipment: Pick<IMountedEquipmentInstance, 'isOmniPodMounted'>,

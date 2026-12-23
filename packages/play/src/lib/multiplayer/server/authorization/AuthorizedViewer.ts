@@ -38,8 +38,6 @@
  * Proxy around a real viewer) as `IAuthorizedViewer` if code only
  * reads `role`/`ownedForceIds`/`kind`. The brand check is the
  * authorization; the fields are merely scope data.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/authority-history/spec.md
  */
 
 export type ViewerRole = 'gm' | 'player';

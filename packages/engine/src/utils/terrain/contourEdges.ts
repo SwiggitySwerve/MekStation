@@ -4,8 +4,6 @@
  * Derives contour line segments to render on hex edges where the
  * adjacent hex's elevation differs by 1 or more.
  *
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-rendering/spec.md
- *
  * Contour contract:
  * - Delta 0 between neighbors -> no contour.
  * - Delta 1 -> 1px line.

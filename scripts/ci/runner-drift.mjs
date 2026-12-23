@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Runner toolchain drift sentinel. A hosted image bump (windows-latest moving
-// to Git 2.56.1.windows.1, run 47782103043) left CAMP-01 red on main for days
-// because nothing read the non-gating run. Each Desktop Packs leg runs both
+// Runner toolchain drift sentinel: names a hosted image bump that would
+// otherwise only show as an unexplained failure. Each Desktop Packs leg runs both
 // halves, on each main push and on its daily schedule:
 //   check - compares the runner's facts with config/ci/runner-drift.json,
 //           leaves a "Runner drift" warning per mismatch (else one "Runner
@@ -11,8 +10,6 @@
 //           "Runner image drift: <label>" issue: opens or updates it while
 //           the leg drifts, closes it when the leg is clean. Its own errors
 //           become a warning; it never fails the leg either.
-// CAMP-01 itself still fails closed on an unknown Git: this only names the
-// drift, it never widens CAMP01_GIT_VERSIONS (scripts/qc/camp01-git-trust.mjs).
 // Usage: runner-drift.mjs check --label <runs-on label>
 //        runner-drift.mjs issue --label <runs-on label> [--dry-run]
 //        (issue needs GH_TOKEN with issues:write and GITHUB_REPOSITORY)
@@ -35,7 +32,7 @@ export function loadExpected(file = EXPECTED) {
 }
 
 /** Fail closed: a fact that is missing, unknown or unexpected is drift. */
-export function compareRunnerFacts({ label, expected, facts, gitAllowList }) {
+export function compareRunnerFacts({ label, expected, facts }) {
   const want = Object.hasOwn(expected, label) ? expected[label] : undefined;
   if (!want)
     return [
@@ -45,10 +42,6 @@ export function compareRunnerFacts({ label, expected, facts, gitAllowList }) {
   if (facts.imageOS !== want.imageOS)
     drift.push(
       `ImageOS ${facts.imageOS ?? 'missing'}, expected ${want.imageOS}`,
-    );
-  if (want.git === 'camp01' && !gitAllowList.includes(facts.git))
-    drift.push(
-      `Git ${facts.git ?? 'missing'} is not in CAMP01_GIT_VERSIONS (scripts/qc/camp01-git-trust.mjs); CAMP-01 fails closed on it`,
     );
   return drift;
 }
@@ -61,7 +54,7 @@ export function collectFacts(env = process.env, gitVersion = readGitVersion) {
         .trim()
         .replace(/^git version\s+/, '') || null;
   } catch {
-    // Left null: the comparison reports a missing Git as drift.
+    // Left null: Git is only reported, not compared.
   }
   return {
     os: env.RUNNER_OS || null,
@@ -95,12 +88,10 @@ async function check(label) {
   const facts = collectFacts();
   let drift;
   try {
-    const { CAMP01_GIT_VERSIONS } = await import('../qc/camp01-git-trust.mjs');
     drift = compareRunnerFacts({
       label,
       expected: loadExpected(),
       facts,
-      gitAllowList: CAMP01_GIT_VERSIONS,
     });
   } catch (error) {
     drift = [`sentinel could not compare: ${error.message}`];
@@ -200,7 +191,7 @@ export function issueBody(label, problems, evidenceUrl) {
     '',
     `Latest evidence: ${evidenceUrl}`,
     '',
-    'A Git build outside `CAMP01_GIT_VERSIONS` turns CAMP-01 red on its next main run: measure the new build, then extend the allow-list deliberately. Update `config/ci/runner-drift.json` once an image change is accepted. This issue closes itself when this leg reports clean.',
+    'Update `config/ci/runner-drift.json` once an image change is accepted. This issue closes itself when this leg reports clean.',
   ].join('\n');
 }
 

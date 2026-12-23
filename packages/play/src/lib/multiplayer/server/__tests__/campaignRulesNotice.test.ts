@@ -1,8 +1,6 @@
 /**
  * The rules-change watcher on its own: the seed ordering and failure
  * branches the socket rows cannot time deterministically.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 

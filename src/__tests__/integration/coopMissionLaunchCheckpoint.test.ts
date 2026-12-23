@@ -1,6 +1,5 @@
 /**
  * Real authenticated routes, journal checkpoint and cold SQLite reads for K15.
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

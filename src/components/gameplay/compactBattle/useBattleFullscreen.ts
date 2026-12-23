@@ -1,7 +1,6 @@
 /**
  * Browser fullscreen belongs to the match. Entering it can resize the window
  * enough to replace the compact or desktop menu that requested it.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 

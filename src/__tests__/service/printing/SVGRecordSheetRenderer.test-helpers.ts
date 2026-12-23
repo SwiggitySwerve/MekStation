@@ -1,8 +1,6 @@
 /**
  * Tests for SVGRecordSheetRenderer - Multi-Configuration Support
  *
- * @spec openspec/changes/integrate-mm-data-assets/specs/record-sheet-export/spec.md
- *
  * Verifies that the SVG renderer correctly handles:
  * - Template loading for different mech configurations
  * - Dynamic pip generation using ArmorPipLayout

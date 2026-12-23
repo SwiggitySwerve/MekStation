@@ -11,8 +11,6 @@
  * then fails closed in `authenticateRequest` (`scope-unchecked`), and an
  * unscoped one still has to clear whatever seat or grant gate the route
  * applies - which a campaign with no session refuses on its own.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import type { IPlayerTokenScope } from '@/types/multiplayer/Player';

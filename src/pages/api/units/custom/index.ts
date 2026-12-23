@@ -3,8 +3,6 @@
  *
  * GET /api/units/custom - List all custom units
  * POST /api/units/custom - Create a new custom unit
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

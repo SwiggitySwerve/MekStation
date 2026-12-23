@@ -1,8 +1,6 @@
 /**
  * Game Session Interfaces
  * Compatibility barrel for the game session type modules.
- *
- * @spec openspec/changes/add-game-session-core/specs/game-session-core/spec.md
  */
 
 export * from './GameSessionCoreTypes';

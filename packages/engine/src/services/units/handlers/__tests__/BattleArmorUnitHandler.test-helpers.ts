@@ -4,7 +4,6 @@
  * Comprehensive tests for Battle Armor BLK parsing, validation, and calculations.
  *
  * @see BattleArmorUnitHandler.ts
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.4
  */
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';

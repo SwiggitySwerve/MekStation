@@ -24,8 +24,6 @@
  * Commands are enabled in exactly ONE of them. Anything else is a claim
  * that the local view is authoritative when the code already knows it is
  * not.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5, D6)
  */
 
 /** The five degraded postures plus the converged one. */

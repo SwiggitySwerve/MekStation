@@ -4,8 +4,6 @@
  * Identity authority is the SQLite unit row. Embedded payload ids are replaced
  * with `record.id` before parsing so a forged inner id cannot select another
  * design. Chassis and variant are likewise taken from the row.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';

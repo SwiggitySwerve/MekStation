@@ -44,8 +44,6 @@
  *
  * ADDITIVE ONLY: no foreign key into `event_journal_*`, no column or
  * trigger change on any existing table.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 const MAX_SAFE_INTEGER = 9007199254740991;

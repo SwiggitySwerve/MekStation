@@ -1,8 +1,6 @@
 /**
  * Audit Timeline Hooks
  * Hooks for the event timeline, state diffs and causality chains.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 // Timeline Hook

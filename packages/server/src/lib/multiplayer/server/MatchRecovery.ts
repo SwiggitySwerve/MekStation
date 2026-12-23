@@ -19,8 +19,6 @@
  * write — recovery replays only fully-committed events. A match whose
  * log cannot be rebuilt (missing `GameCreated`, corrupt blob) is
  * skipped with a warning rather than crashing the whole boot.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -283,6 +281,22 @@ async function repairCompletedMatch(
 }
 
 /**
+ * Every `active` match, or only the named one. A lobby is rebuilt when a player
+ * comes back to it, so only by name.
+ */
+async function matchesToRecover(
+  store: IRecoverableMatchStore,
+  matchId: string | undefined,
+): Promise<readonly IMatchMeta[]> {
+  const active = await store.listActiveMatches();
+  if (matchId === undefined) return active;
+  const named = active.filter((meta) => meta.matchId === matchId);
+  if (named.length > 0) return named;
+  const meta = await store.getMatchMeta(matchId);
+  return meta.status === 'lobby' && !meta.coopMission ? [meta] : [];
+}
+
+/**
  * Recover every `active` match in the durable store. For each match,
  * the event log is replayed into an `InteractiveSession` and a
  * `ServerMatchHost` is re-instantiated via `ServerMatchHost.recover`.
@@ -320,14 +334,13 @@ export async function recoverActiveMatches(
 
   let active: readonly IMatchMeta[];
   try {
-    active = await store.listActiveMatches();
+    active = await matchesToRecover(store, matchId);
   } catch (e) {
     logger.warn('[MatchRecovery] failed to enumerate active matches', e);
     return result();
   }
 
   for (const meta of active) {
-    if (matchId !== undefined && meta.matchId !== matchId) continue;
     // The full pass is the boot pass: no socket survived the restart, so
     // persisted spectator seats are crash leftovers. A scoped pass is the
     // runtime co-op rebuild, where a fresh registration must stay.

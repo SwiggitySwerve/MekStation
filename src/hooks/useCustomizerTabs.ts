@@ -4,10 +4,6 @@
  * Per-type tab state management for the customizer.  Wraps activeTab,
  * dirtyTabs, and validationError tracking so every per-type customizer stays
  * thin: it delegates all tab-state logic here.
- *
- * Spec: openspec/specs/multi-unit-tabs/spec.md
- *   § Requirement: Tab Dirty Tracking
- *   § Requirement: Validation Error Markers
  */
 
 import { useState, useCallback, useLayoutEffect, useRef } from 'react';

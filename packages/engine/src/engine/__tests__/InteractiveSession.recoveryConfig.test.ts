@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';

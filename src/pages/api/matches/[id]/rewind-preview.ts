@@ -58,8 +58,6 @@
  * prior head and the candidate through `matchJournalBranchSegmentReader`
  * - the journal the commit anchors its candidate to - so what the GM
  * approves here is computed from the history the commit will verify.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

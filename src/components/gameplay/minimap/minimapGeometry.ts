@@ -5,8 +5,6 @@
  * isolation. Keeps the component file under 300 lines per project
  * guidance and means a failing "minimap click centers camera" test
  * can target the conversion, not the React render.
- *
- * @spec openspec/changes/add-minimap-and-camera-controls/specs/tactical-map-interface/spec.md
  */
 
 import { HEX_HEIGHT, HEX_SIZE, HEX_WIDTH } from '@/constants/hexMap';

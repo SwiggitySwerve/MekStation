@@ -8,9 +8,6 @@
  *
  * All SVG rendering runs in jsdom. Components are rendered inside an <svg>
  * wrapper because jsdom requires SVG children to live inside an <svg> root.
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — dispatcher routes to correct renderer per unit type
  */
 
 import { act, render, screen, fireEvent } from '@testing-library/react';

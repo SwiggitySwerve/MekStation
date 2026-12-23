@@ -2,8 +2,6 @@
  * Unit Revert API - Revert to Previous Version
  *
  * POST /api/units/custom/:id/revert/:version - Revert a unit to a previous version
- *
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

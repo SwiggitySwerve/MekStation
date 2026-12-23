@@ -11,8 +11,6 @@
  * Driven through the real `NetworkedGameSurface` with `fitViewport`, from
  * the props a live client supplies, so the policy is pinned on the wiring
  * rather than on a hand-built posture.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

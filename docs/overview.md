@@ -1,6 +1,6 @@
 # MekStation Overview
 
-MekStation is a comprehensive unit construction application that implements official BattleTech TechManual rules using an OpenSpec-driven architecture. This document contains the detailed background that was removed from the root README.
+MekStation is a comprehensive unit construction application that implements official BattleTech TechManual rules in TypeScript. This document contains the detailed background that was removed from the root README.
 
 ## Key Features
 
@@ -38,12 +38,10 @@ MekStation is a comprehensive unit construction application that implements offi
 
 ## Architecture
 
-Spec-driven flow:
-
 ```
-OpenSpec Specs → TypeScript Types → Services → Components
-     ↓                 ↓              ↓           ↓
-  (Rules)          (Contracts)    (Logic)      (UI)
+TypeScript Types → Services → Components
+       ↓              ↓           ↓
+  (Contracts)      (Rules)      (UI)
 ```
 
 ### Tech Stack
@@ -64,9 +62,6 @@ OpenSpec Specs → TypeScript Types → Services → Components
 
 ```
 MekStation/
-├── openspec/               # Specifications (domain truth)
-│   ├── specs/              # Capability specs
-│   └── changes/            # Proposals (active & archived)
 ├── src/                    # App code
 │   ├── components/         # React UI
 │   ├── pages/              # Next.js pages & API routes
@@ -77,35 +72,9 @@ MekStation/
 └── docs/                   # Documentation
 ```
 
-## OpenSpec System
+## Where the rules are
 
-This project uses [OpenSpec](../openspec/AGENTS.md) as the single source of truth for BattleTech rules.
-
-```bash
-# Install the pinned OpenSpec CLI once per clone
-npm ci --prefix tools/openspec
-
-# List all specifications
-node tools/openspec/run.mjs 1.5.0 list --specs
-
-# View a specific spec
-node tools/openspec/run.mjs 1.5.0 show engine-system --type spec
-
-# List active changes
-node tools/openspec/run.mjs 1.5.0 list
-```
-
-### Specification Categories
-
-| Category      | Examples                                                     |
-| ------------- | ------------------------------------------------------------ |
-| Foundation    | Core entity types, enumerations, eras, weight classes        |
-| Construction  | Engine, gyro, armor, structure, heat sinks, movement         |
-| Equipment     | Weapons, ammunition, electronics, physical weapons           |
-| Validation    | Construction rules, validation patterns, data integrity      |
-| UI Components | Critical slots, armor diagram, equipment browser             |
-| Services      | Unit services, equipment services, persistence, construction |
-| Data Models   | Unit serialization, database schema                          |
+The code and its `RULES.md` files are the documentation. Construction rules are in `packages/engine/src/utils/construction/`, combat and movement rules in `packages/engine/src/utils/gameplay/`, and campaign rules in `packages/play/src/lib/campaign/`.
 
 ## API Reference (summary)
 
@@ -165,10 +134,10 @@ node tools/openspec/run.mjs 1.5.0 list
 
 ## Development Workflow
 
-1. Check OpenSpec for relevant specs.
-2. Create a change proposal in `openspec/changes/` for new capabilities.
+1. Read the code you change and the `RULES.md` files beside it.
+2. Check [Open Work](OPEN-WORK.md) for what is wanted and not built.
 3. Implement with concrete types from `packages/engine/src/types/`.
-4. Add tests matching spec scenarios.
+4. Add a test that fails without the change.
 5. Validate with `npm run validate:refactor`.
 
 ### Code Standards (highlights)
@@ -209,7 +178,7 @@ npm run units:validate    # Committed equipment and units against their JSON Sch
 ## Credits & Attribution
 
 - Inspired by **MegaMek** (https://megamek.org). Data/assets licensed CC BY-NC-SA 4.0; original code GPL-3.0-or-later.
-- Built by **SwerveLabs** as a modern TypeScript/React implementation with OpenSpec-driven rules.
+- Built by **SwerveLabs** as a modern TypeScript/React implementation.
 - Non-commercial use for derived data per CC BY-NC-SA 4.0 and MegaMek content policy.
 
 BattleTech trademarks are owned by their respective holders. This is an unofficial, fan-created tool.

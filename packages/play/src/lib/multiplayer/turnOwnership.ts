@@ -23,8 +23,6 @@
  *     alternating Movement / WeaponAttack / PhysicalAttack phases the
  *     engine identifies the next eligible unit with an unfinished action.
  *     Eligibility changes cannot move a numeric cursor past a pending actor.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';

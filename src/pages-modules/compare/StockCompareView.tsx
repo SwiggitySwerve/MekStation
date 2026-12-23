@@ -1,8 +1,5 @@
 /**
  * Stock catalog comparison: up to four catalog units side by side.
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
- *
- * @spec openspec/specs/unit-comparison/spec.md
  */
 import { useEffect, useState, useCallback } from 'react';
 

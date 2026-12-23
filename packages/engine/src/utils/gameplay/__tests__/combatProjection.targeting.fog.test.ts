@@ -4,8 +4,6 @@
  * the recorded hex of a last-known contact. A hidden contact, or a
  * last-known one with no recorded hex, adds nothing at its live hex, so no
  * projection caller (map, command preview, layout target ids) can locate it.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { GameSide } from '@/types/gameplay';
 

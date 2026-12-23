@@ -2,8 +2,6 @@
  * Identity Repository
  *
  * Handles persistence of vault identities to SQLite (server-side).
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IStoredIdentity, IEncryptedData } from '@/types/vault';

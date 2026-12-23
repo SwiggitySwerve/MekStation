@@ -4,9 +4,6 @@
  * Configuration of armor type, tonnage, and per-location allocation.
  * Uses tonnage-first workflow where user sets armor tonnage, then
  * distributes available points to locations.
- *
- * @spec openspec/specs/armor-system/spec.md
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React, {

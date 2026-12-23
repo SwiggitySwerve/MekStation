@@ -8,9 +8,6 @@
  *
  * The campaign date is pinned at enrollment, and the seed is the first whose
  * battle damages the unit that way.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/pilot-system/spec.md
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';

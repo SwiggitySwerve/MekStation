@@ -8,8 +8,6 @@
  * one rank, a gate that reads the wrong threshold, or a report that is
  * re-read from a previous run all produce a green pack while measuring
  * nothing - and none of those failures are visible from the pack itself.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (23.1, 23.2)
  */
 
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';

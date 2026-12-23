@@ -21,6 +21,7 @@ import {
   useTabManagerStore,
   UNIT_TEMPLATES,
 } from '@/stores/useTabManagerStore';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import * as vehicleRegistry from '@/stores/vehicleStoreRegistry';
 import { logger } from '@/utils/logger';
 
@@ -61,6 +62,11 @@ export function exposeStoresForE2E(): void {
   // a page script. Read-only accessor, behind the same E2E-mode guard as
   // every other exposure here.
   window.__CAMPAIGN_SYNC_TRANSPORT__ = getActiveCampaignSyncTransport;
+
+  // Browser tests press every phase button themselves, unless one has already
+  // chosen this setting on its page.
+  if (!localStorage.getItem('tactical-settings:v1'))
+    useTacticalSettingsStore.getState().setAutomaticSteps(false);
 
   logger.debug('[E2E] Stores exposed for testing');
 }

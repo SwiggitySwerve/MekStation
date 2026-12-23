@@ -17,8 +17,6 @@
  * Branch fixtures explicitly select shadow mode; the production constant
  * is never touched. The last row alone clears the override and pins the
  * shipped default. That default-bound row is retained for the cutover.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/tasks.md (1.2)
  */
 
 import type Database from 'better-sqlite3';

@@ -5,8 +5,6 @@
  * group `armor_diagram_biped`), cleaned of micro-steps and mirrored about the
  * sheet's centre line. Units are the record sheet's viewBox units: the FRONT
  * view is the full figure, the REAR view the sheet's own rear-torso inset.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import { MechLocation } from '@/types/construction';

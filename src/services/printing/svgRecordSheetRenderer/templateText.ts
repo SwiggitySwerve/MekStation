@@ -1,7 +1,6 @@
 /**
  * Measure changed labels and inventory cells on the mounted drawing. Template
  * metadata lives in the literal style attribute, outside the CSS vocabulary.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 function fieldWidth(field: Element): number {
   const style = field.getAttribute('style') ?? '';

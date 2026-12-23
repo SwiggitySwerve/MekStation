@@ -9,8 +9,6 @@ import {
  *
  * Pure functions for building per-location critical slot data for validation.
  * Extracts slot calculation logic from useUnitValidation hook.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {

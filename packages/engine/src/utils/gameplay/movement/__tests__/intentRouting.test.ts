@@ -17,9 +17,6 @@
  * {q:0,r:-1}). A leg travelling straight North (toward decreasing `r`) incurs no
  * turning MP, so its cost is pure terrain — used for the clean cost assertions.
  * Legs that change travel direction accrue facing-change MP at the pivot.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';

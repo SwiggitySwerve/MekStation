@@ -2,8 +2,6 @@
  * File Service
  *
  * Export JSON and prepare JSON or native source files for unit import.
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import { FileError } from '@/services/common/errors';

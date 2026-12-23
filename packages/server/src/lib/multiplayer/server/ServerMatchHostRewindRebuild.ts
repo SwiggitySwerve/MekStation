@@ -19,7 +19,6 @@
  *
  * The path reads take an explicit campaign read handle and default to the
  * global service, so a copy can be read with the same owner.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

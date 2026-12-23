@@ -10,8 +10,6 @@
  *
  * Behavior is identical to the inline `tryPublishOutcome` method it
  * replaces — pure structural extraction.
- *
- * @spec openspec/changes/add-multiplayer-server-infrastructure/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

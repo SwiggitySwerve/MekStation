@@ -1,8 +1,6 @@
 /**
  * Economy ledger invariant tests (design R4, spec "Economy Ledger
  * Invariants Across a Fast-Forwarded Run").
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 

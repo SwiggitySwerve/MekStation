@@ -3,8 +3,6 @@
  *
  * Provides access to the currently active unit in the customizer.
  * Combines multi-unit store state with unit-specific data.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import { useMemo, useCallback } from 'react';

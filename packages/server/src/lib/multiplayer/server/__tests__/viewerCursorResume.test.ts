@@ -107,7 +107,6 @@ describe('ViewerDeliveryCursors resume translation', () => {
  * d12+->a12+. The replay start must be a SAFE LOWER BOUND - no greater
  * than any authority behind a delivery the viewer lacks - or the replay
  * from it silently drops the reveal.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 describe('ViewerDeliveryCursors resume after an out-of-order sealed reveal', () => {
   const REVEAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 8, 12, 13, 14];

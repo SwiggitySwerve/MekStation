@@ -31,8 +31,6 @@
  *   player. Losing the row is bad; converting a clean refusal into an
  *   internal error would be worse, and would be a denial-of-service
  *   lever on any command whose id collided.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import { sha256 } from 'js-sha256';

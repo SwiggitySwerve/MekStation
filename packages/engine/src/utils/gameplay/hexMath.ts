@@ -1,8 +1,6 @@
 /**
  * Hex Math Utilities
  * Core mathematical operations for hex grid coordinates.
- *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
 import {

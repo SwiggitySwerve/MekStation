@@ -1,9 +1,7 @@
 /**
  * Tests for useTacticalSettingsStore
  *
- * Covers §2.2 settings store behaviour per:
- *   openspec/changes/add-responsive-tactical-hud-accessibility/specs/
- *     mobile-interaction-patterns/spec.md
+ * Covers §2.2 settings store behaviour.
  *
  * Strategy:
  *   - Reset store to defaults between tests via `resetToDefaults()`.

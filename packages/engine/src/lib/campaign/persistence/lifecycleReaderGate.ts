@@ -5,8 +5,6 @@
  *
  * All version arithmetic lives in `ContractLifecycleRules.ts`; this module
  * only reads the stored value and hands it over.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import {
   LIFECYCLE_RULES_READER_MAX,

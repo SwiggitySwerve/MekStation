@@ -1,7 +1,7 @@
 /**
  * Task 1.9 — 100-batch win-rate variance: asymmetric skills vs symmetric baseline.
  *
- * Spec contract: simulation-system/spec.md
+ * Covers:
  *   MODIFIED Requirement: "Pilot Skills Drive AI Decisions"
  *   Scenario: "Skill delta produces measurable battle outcome"
  *

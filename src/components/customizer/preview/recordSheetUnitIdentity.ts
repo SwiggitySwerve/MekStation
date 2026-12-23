@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 export interface RecordSheetUnitIdentityInput {
   id: string;
   name: string;

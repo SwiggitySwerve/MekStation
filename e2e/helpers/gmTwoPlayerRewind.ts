@@ -2,8 +2,6 @@
  * HTTP rewind door, lineage read, and socket inject helpers for the
  * rewind pack. Kept beside gmTwoPlayerMatchFlow so the spec can stay
  * under the pack line cap.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 
 import {

@@ -3,8 +3,6 @@
  *
  * Tests conversion of ISerializedUnit to IBattleMech.
  * Validates parsing, equipment resolution, and derived value calculation.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';

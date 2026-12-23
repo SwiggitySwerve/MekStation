@@ -4,10 +4,6 @@
  * Validates:
  *  - All 4 arc labels rendered (Nose / Left Wing / Right Wing / Aft)
  *  - SI bar rendered with data-testid
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *       Scenario: Arcs match aerospace-unit-system
- *       Scenario: SI bar rendered separately
  */
 
 import type { StoreApi } from 'zustand';

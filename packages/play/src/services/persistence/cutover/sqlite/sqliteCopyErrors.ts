@@ -1,6 +1,5 @@
 /**
  * Typed refusals for the offline SQLite copy boundary.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 export enum SqliteCopyErrorCode {

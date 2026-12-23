@@ -2,8 +2,6 @@
  * Local battle-rule templates. A preset is a copy of a draft selection saved on
  * this device; applying one copies it into a campaign draft, so renaming or
  * deleting it never changes a campaign. Unreadable data is reported and kept.
- *
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { z } from 'zod';
 

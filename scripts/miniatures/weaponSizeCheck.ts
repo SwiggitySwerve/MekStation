@@ -13,7 +13,8 @@
  * fails on a gap which is not in that list and on a listed one which is gone.
  * A gun of a gallery run whose back stands in the air is held to its own list
  * (see hangingGuns). `--write-missing` writes both lists anew for the bodies
- * of the run. A wrong size can never be listed.
+ * of the run, and stops where a gallery run left out some of their variants.
+ * A wrong size can never be listed.
  *
  * A launcher in a printed bay keeps the bay, so only its tubes are measured.
  * Hand fits and the artist's cut-out guns are not replayed here.
@@ -546,6 +547,8 @@ export function movedLines(
  * type taken from the gallery's builders would tie every caller to them. */
 interface IGalleryRecord {
   readonly modelId: string;
+  /** The mech in the manifest. A hand-made or old record may lack it. */
+  readonly referenceId?: string;
   readonly tonnage: number;
   readonly levels: Readonly<
     Record<MountLevel, { readonly table: IChassisHardpointTable }>
@@ -601,6 +604,26 @@ export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
       shown: { unresolved, warnings },
     };
   });
+
+/** Why a gallery record does not stand for every variant of its mech. */
+function partialRecord(
+  { modelId, referenceId, variants }: IGalleryRecord,
+  bodies: readonly {
+    readonly referenceId: string;
+    readonly variantIds: readonly string[];
+  }[],
+): string[] {
+  if (!referenceId) return [`${modelId} was prepared for no mech`];
+  const body = bodies.find((b) => b.referenceId === referenceId);
+  if (!body)
+    return [
+      `${modelId} was prepared for ${referenceId}, which the manifest lacks`,
+    ];
+  const left = body.variantIds.filter(
+    (id) => !variants.some(({ stockId }) => stockId === id),
+  );
+  return left.length ? [`${modelId} was prepared without ${left.join()}`] : [];
+}
 
 type RosterlessRow = Omit<IStockRow, 'loadout' | 'withheld'> & {
   /** What the gallery could not draw, after it fitted tools of the print. */
@@ -683,6 +706,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         tonnage,
       });
   }
+  const partial: string[] = [];
   if (values.candidates) {
     for (const file of readdirSync(values.candidates).sort()) {
       if (!file.endsWith('.json')) continue;
@@ -690,6 +714,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         readFileSync(join(values.candidates, file), 'utf8'),
       );
       rows.push(...recordRows(record));
+      partial.push(...partialRecord(record, manifest.bodies));
     }
   }
   const stock = await withRosters(rows);
@@ -704,6 +729,9 @@ export async function main(argv: readonly string[]): Promise<void> {
   let failures = [...report.failures, ...hanging.failures];
   let gaps = report.found.length;
   if (values['write-missing']) {
+    // A line names the worst of all variants, so some of them cannot tell
+    // which lines still hold.
+    if (partial.length) throw Error(partial.join('; '));
     // Bodies outside this run keep their entries.
     const bodies = new Set(stock.map((row) => row.table.chassisId));
     const next = [

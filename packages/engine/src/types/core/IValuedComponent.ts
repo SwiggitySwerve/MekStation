@@ -1,8 +1,6 @@
 /**
  * IValuedComponent - Economic properties interface
  * Components with economic value SHALL implement IValuedComponent.
- *
- * @spec core-entity-types/spec.md
  */
 
 /**

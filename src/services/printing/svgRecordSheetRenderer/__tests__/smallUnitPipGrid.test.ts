@@ -4,9 +4,6 @@
  * Covers the Battle Armor per-trooper pip grid and the infantry platoon
  * pip grid added to the shared pip engine, and asserts the existing
  * per-location layout is unchanged by the additions.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Battle Armor Per-Trooper Pip Grid)
  */
 
 import {
@@ -59,7 +56,6 @@ function infantryTemplate(slots: number): Document {
 }
 
 describe('layoutBattleArmorPipGrid', () => {
-  // @spec openspec/specs/record-sheet-export/spec.md
   // MegaMekLab 62bf1936, PrintBattleArmor.java:135-174 and
   // PrintRecordSheet.java:116,1249-1250. Counts alone missed blank white marks.
   it('paints the trooper dark and every writable armor ring with an outline', () => {
@@ -137,7 +133,6 @@ describe('layoutBattleArmorPipGrid', () => {
 });
 
 describe('layoutInfantryPlatoonPipGrid', () => {
-  // @spec openspec/specs/record-sheet-export/spec.md
   // MegaMekLab 62bf1936, PrintInfantry.java:102-109.
   it.each([0, 1, 21, 30])(
     'shows %i occupied icons and the complementary empty slots without painting over them',

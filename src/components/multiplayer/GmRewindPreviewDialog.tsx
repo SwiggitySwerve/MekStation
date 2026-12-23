@@ -15,8 +15,6 @@
  * The preview arrives after the dialog opens. Follow its state while
  * preserving deliberate focus changes. Render outside the transformed
  * details panel so the backdrop covers the entire battlefield.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';

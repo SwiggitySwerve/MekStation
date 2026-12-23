@@ -9,9 +9,6 @@
  * - Fog off: every audience receives the identical event.
  * - A delivered check keeps its reason, target number and dice, so the
  *   recipient's battle history still reads them after the wire round trip.
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Visibility Classes)
- * @spec openspec/specs/fog-of-war/spec.md (Fog Mode Opt-In Per Match)
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

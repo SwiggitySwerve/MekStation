@@ -58,7 +58,6 @@ interface IStandUpPsrModifier {
 }
 
 /**
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  * The normal ground movement command gets up before it declares the route.
  * The separate stand-in-place command does not go through this path.
  */

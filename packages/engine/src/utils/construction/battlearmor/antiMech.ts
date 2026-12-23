@@ -4,7 +4,6 @@
  * Validates anti-mech equipment class restrictions and computes
  * the mass and slot contributions of special systems.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Anti-Mech Equipment
  */
 

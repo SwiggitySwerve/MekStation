@@ -3,8 +3,6 @@
  *
  * Armor allocation actions for the unit store.
  * Manages armor tonnage, per-location allocation, auto-allocation, and maximize/clear.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import type { UnitState } from '@/stores/unitState';

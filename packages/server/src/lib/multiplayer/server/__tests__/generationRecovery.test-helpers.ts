@@ -8,7 +8,6 @@
  * `joinObserver` admits and joins a bare socket (another tab, or the
  * GM's view) and records every frame the server writes to it, parsed
  * with the protocol schema.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';

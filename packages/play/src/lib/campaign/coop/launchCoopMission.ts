@@ -46,7 +46,6 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
  * map and each `command-hq` player to the campaign-management surfaces
  * (design D2 / spec "Per-Mission Participation Choice").
  *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  * @module lib/campaign/coop/launchCoopMission
  */
 import { resolveLaunchForces } from '@/lib/campaign/encounter/requestLaunchAuthority';

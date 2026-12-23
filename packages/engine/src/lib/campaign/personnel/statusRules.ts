@@ -7,7 +7,6 @@ import { PersonnelStatus } from '@/types/campaign/enums/PersonnelStatus';
 type RosterStatus = Pick<ICampaignRosterEntry, 'status' | 'departureReason'>;
 
 /** Permanent injuries persist after a pilot is cleared for duty.
- * @spec openspec/specs/medical-system/spec.md
  */
 export function canReturnToDuty(
   injuries: readonly Pick<IInjury, 'permanent'>[] | undefined,

@@ -1,7 +1,6 @@
 /**
  * Keep the original table name so retries survive an upgrade. A command
  * receipt is private to the authenticated source identity in its fingerprint.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

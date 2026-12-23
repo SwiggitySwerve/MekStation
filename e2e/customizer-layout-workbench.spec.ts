@@ -418,10 +418,6 @@ test('validation keeps section badges, guidance and focused destinations @custom
   await expect(mobileDrawer).toBeHidden();
 });
 
-/**
- * @spec openspec/specs/record-sheet-export/spec.md
- * @spec openspec/specs/validation-patterns/spec.md
- */
 test('preview uses the latest build and the same keyboard fixes on desktop and phone @customizer', async ({
   page,
 }) => {

@@ -13,6 +13,7 @@ import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 import type { IAIUnitState } from './types';
 
 import { estimateAIAttackToHit } from './AITargetToHitEstimate';
+import { damageAgainst } from './AIWeaponDamage';
 import {
   isAIWeaponReachableWithAmmo,
   maximumWeaponRange,
@@ -52,7 +53,7 @@ function expectedWeaponDamage(
   for (const weapon of unit.weapons) {
     if (!isAIWeaponReachableWithAmmo(unit, weapon, distance)) continue;
     damage +=
-      weapon.damage *
+      damageAgainst(weapon, enemy) *
       estimateAIAttackToHit(unit, enemy, { weapon }).probability2d6;
   }
   return damage;

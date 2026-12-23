@@ -13,8 +13,6 @@
  * Characterized contract: payout identity is the contract id, recorded in
  * `processedFulfilledContractIds`; outcome identity is the match id, recorded
  * in `processedBattleIds`. Expiry settles SUCCESS and pays nothing (D5).
- *
- * @spec openspec/specs/contract-types/spec.md
  */
 import type { IContract } from '@/types/campaign/Mission';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';

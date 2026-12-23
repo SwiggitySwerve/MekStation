@@ -6,8 +6,6 @@
  * over-balance spend is rejected and mutates nothing; a rejected intent
  * leaves the session open for retry; a stale-mirror intent is validated
  * against host state.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';

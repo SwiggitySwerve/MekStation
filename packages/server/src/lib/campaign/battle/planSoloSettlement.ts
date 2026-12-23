@@ -6,8 +6,6 @@ import type {
  * Attribute only the player units present at launch. The immutable battle
  * supplies final condition. The campaign supplies prior condition and the
  * active roster. No client outcome, totals or pilot counters are accepted.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {

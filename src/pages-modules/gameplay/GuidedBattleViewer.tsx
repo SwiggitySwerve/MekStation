@@ -1,5 +1,4 @@
 /** A standalone viewer. No gameplay store, campaign or replay adapter.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, {
   useCallback,

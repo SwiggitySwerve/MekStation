@@ -34,7 +34,6 @@ const RESULT_STATUS_TONE: Readonly<Record<CommandCommitStatus, string>> = {
   'manual-required': 'text-amber-300',
 };
 
-/** @spec openspec/specs/multiplayer-game-surface/spec.md */
 export function NetworkedCommandResultFeed({
   results,
 }: {
@@ -146,8 +145,6 @@ const COMMAND_PATH_LABELS: Readonly<Record<CommandAuthorityPath, string>> = {
 /**
  * Role and command path in plain language. The raw contract tokens stay on
  * `data-*` attributes for tests and diagnostics, never as visible copy.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 export function NetworkedAuthorityStrip({
   projection,

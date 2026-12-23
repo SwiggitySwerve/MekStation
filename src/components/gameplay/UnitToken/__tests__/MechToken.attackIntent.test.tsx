@@ -8,8 +8,6 @@
  *    rules-backed reason available on inspection (<title>);
  *  - primary ring unchanged (pulsing red, MODIFIED Target Lock
  *    Visualization keeps the legacy scenarios intact).
- *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import type { IMechToken } from '@/types/gameplay';

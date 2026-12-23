@@ -10,7 +10,6 @@
  * wires to `campaignCommandActions.acceptContractOffer` /
  * `declineContractOffer`.
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module components/campaign/command/ContractMarketPanel
  */
 

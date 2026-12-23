@@ -1,8 +1,7 @@
 /**
- * Gated-absent manifest of the GM two-player acceptance run (roadmap unit
- * U29): the data behind the requirement 'Acceptance Run Excludes Only
- * Named-Gate Rows' in the e2e-testing delta of
- * openspec/changes/harden-gm-two-player-campaign-sessions. This file only
+ * Gated-absent manifest of the GM two-player acceptance run : the
+ * data behind 'Acceptance Run Excludes Only Named-Gate Rows' in
+ * e2e/gm-two-player-acceptance-scenarios.md. This file only
  * lists; scripts/__tests__/gm-two-player-acceptance-gates.test.ts decides.
  *
  * Each catalogue id E2E-01..80 resolves exactly once: to its authored rows
@@ -12,30 +11,28 @@
  * resolved until it does.
  */
 
-// E2E-80 is proven by the exact-main regression ladder, not by a row.
+// E2E-80 asks that the whole suite passes on main; Nightly runs all of it.
 const EXACT_MAIN_CONTRACT = Object.freeze({
   id: 'E2E-80',
-  path: 'scripts/qc/validate-exact-main-regression-ladder.mjs',
+  path: '.github/workflows/nightly-validation.yml',
 });
 
-// Gate tags a strict test.fail may carry, each with the holder whose change
-// removes it (council 2026-09-21 decision 7; U25 ungates the rewind rows).
+// Gate tags a strict test.fail may carry, each with the work that removes it.
 const NAMED_GATES = Object.freeze({
-  '@until-journal-cutover': 'adopt-combat-journal-cutover-and-gm-rewind',
+  '@until-journal-cutover': 'GM rewind in a live match',
 });
 
 /** One frozen entry per id, all sharing a gate tag, a holder and a source. */
 const absent = (ids, gateTag, holder, source) =>
   ids.map((id) => Object.freeze({ id, gateTag, holder, source }));
 
-// Catalogue ids with no authored row, each named with the open change and the
-// tasks.md row that would add it.
+// Catalogue ids with no authored row, each with the open item that would add it.
 const GATED_ABSENT = Object.freeze([
   ...absent(
     ['E2E-33', 'E2E-35', 'E2E-36', 'E2E-37', 'E2E-38', 'E2E-39', 'E2E-45'],
-    '@until-U54',
-    'harden-gm-two-player-campaign-sessions',
-    'tasks.md 21.3',
+    '@until-combat-authority-and-outcomes',
+    'Play ten co-op scenarios in a row',
+    'docs/OPEN-WORK.md',
   ),
   ...absent(
     [
@@ -55,15 +52,15 @@ const GATED_ABSENT = Object.freeze([
       'E2E-59',
       'E2E-60',
     ],
-    '@until-DF-branch-and-time-cascade',
-    'harden-gm-two-player-campaign-sessions',
-    'tasks.md 22.1',
+    '@until-branch-and-time-cascade',
+    'Play ten co-op scenarios in a row',
+    'docs/OPEN-WORK.md',
   ),
   ...absent(
     ['E2E-64', 'E2E-65', 'E2E-67', 'E2E-68', 'E2E-69'],
-    '@until-U52',
-    'harden-gm-two-player-campaign-sessions',
-    'tasks.md 22.2',
+    '@until-failure-and-recovery',
+    'Play ten co-op scenarios in a row',
+    'docs/OPEN-WORK.md',
   ),
 ]);
 

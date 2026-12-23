@@ -45,7 +45,6 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
-/** @spec openspec/specs/game-session-management/spec.md */
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
@@ -324,10 +323,6 @@ describe('GameEngine', () => {
       },
     );
 
-    /**
-     * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
-     * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
-     */
     it('opens recorded battles at v4 for both interactive and automatic play and preserves standalone simulation', () => {
       const engine = new GameEngine({
         seed: 21,
@@ -625,7 +620,7 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '1113fac44fec59232f6cd78d2a5acf154cad8039d67cb9b3fe438e6d211a1bbb'
+            ? '6966b29db2eb087a6800db022208ca515d24a089e923b36ea5fa7f7c94b3f57a'
             : '660000401c26c8e361c0d4e09c8b8ba51b8fb0d4c88d2409a47bebde11f45a87',
         );
         const actual = {
@@ -641,13 +636,15 @@ describe('GameEngine', () => {
         };
         // Recorded again on 2026-12-23: the computer player moves toward the
         // enemy, and a kick counts how far both 'Mechs moved.
+        // Seed 42 once more: a location a fall destroys says whether damage
+        // moved into it (`viaTransfer`). Nothing else in the battle changed.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 49,
               events:
-                '96e8464983bc709484a00b3f164eb9ee9ad5d38170bede5a3e3aa75d841caaaa',
+                '7bc0bcc634ff9056e6462ecae125ce55f99cfe792de5d3223b880531d5269832',
               outcome: {
                 winner: 'player',
                 reason: 'destruction',

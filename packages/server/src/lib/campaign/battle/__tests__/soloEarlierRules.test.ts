@@ -2,8 +2,6 @@
  * A battle recorded before a rules fix. The record is made here: play a
  * battle, then change one cooling result so that the heat left over is not
  * what today's engine produces from the same commands and dice.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameEventType, GameStatus } from '@/types/gameplay';

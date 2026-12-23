@@ -5,8 +5,7 @@
  * hashes, keys and edges, repeat to the same run, survive interruption at
  * every stage and refuse a source that changes during the copy.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';

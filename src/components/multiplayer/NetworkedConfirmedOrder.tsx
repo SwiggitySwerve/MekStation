@@ -1,4 +1,3 @@
-// @spec openspec/specs/multiplayer-game-surface/spec.md
 import React, { useEffect, useId, useRef, useState } from 'react';
 
 import { useBattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';

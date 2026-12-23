@@ -21,9 +21,6 @@
  * attributes (`Bounds.fromRect`). When a caller instead measures via
  * `getBBox()`, the template SVG MUST be mounted in a live DOM first —
  * see `TemplateRecordSheetRenderer.mount()`.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Shared Dynamic Pip Engine)
  */
 
 import { ArmorPipLayout, Bounds } from '../ArmorPipLayout';
@@ -270,7 +267,6 @@ const INFANTRY_PLATOON_PIP_CLASS = 'pip platoon-trooper';
 /**
  * MegaMekLab 62bf1936, PrintInfantry.java:102-109. Use the paired occupied
  * and empty soldier artwork when present. Legacy unpaired guides use a ring.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function layoutInfantryPlatoonPipGrid(
   svgDoc: Document,

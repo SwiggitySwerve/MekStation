@@ -24,8 +24,6 @@
  * but not the two players from each other; that is stated here rather
  * than hidden, and the per-player separation is what the campaign
  * pipelines above prove.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

@@ -3,8 +3,6 @@
  *
  * Provides map-based parsing for BattleTech enum types.
  * Replaces switch statements with extensible registry pattern.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import {

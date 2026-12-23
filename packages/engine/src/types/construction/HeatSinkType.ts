@@ -2,8 +2,6 @@
  * Heat Sink Type Definitions
  *
  * Defines all standard BattleTech heat sink types.
- *
- * @spec openspec/specs/heat-sink-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

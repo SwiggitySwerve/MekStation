@@ -7,8 +7,6 @@
  * wreck as `{ unitId }` only and drops component events for unseen
  * units (`filterUnitDestroyedForViewer`, `filterObserverVisibleEvent`),
  * so rows may only show what the delivered payload holds.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';

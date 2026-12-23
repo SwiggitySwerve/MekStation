@@ -5,8 +5,6 @@
  * exercise the rendering branches (tonnage shown vs. hidden), the input
  * sanitisation rules (MUL-ID digits/hyphen only, year integer parsing) and the
  * read-only mode.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

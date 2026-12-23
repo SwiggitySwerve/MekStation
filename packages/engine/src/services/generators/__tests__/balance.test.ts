@@ -1,8 +1,6 @@
 /**
  * Balance Testing for Scenario Generators
  * Verifies that generated scenarios produce fair and balanced battles.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 
 import { Faction } from '@/constants/scenario/rats';

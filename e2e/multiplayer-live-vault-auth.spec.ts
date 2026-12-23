@@ -10,9 +10,6 @@
  *   - verifies the initiative winner can defer, the other seat acts first
  *     across reconnect, and movement and shooting follow that order
  *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- *
  * Release proof: REST-created matches now bootstrap the active host with a
  * real unit roster, so the launched browser surface renders unit-backed
  * tactical state through the same signed WebSocket path the players use.
@@ -392,7 +389,6 @@ async function expectHostedMapTools(page: Page) {
     .toEqual([]);
 }
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 async function reviewHostedHistory(page: Page, info: TestInfo) {
   const toggle = page.getByTestId('event-log-toggle');
   const search = page.getByTestId('event-log-search');

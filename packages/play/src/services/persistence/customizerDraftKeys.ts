@@ -5,6 +5,10 @@ export interface CustomizerDraftTarget {
   readonly unitType: UnitType;
 }
 
+/**
+ * The `megamek-*` prefixes name drafts already saved in users' browsers.
+ * Renaming one orphans those drafts.
+ */
 function getDraftStoragePrefix(unitType: UnitType): string {
   switch (unitType) {
     case UnitType.BATTLEMECH:

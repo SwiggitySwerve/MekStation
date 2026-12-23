@@ -1,6 +1,5 @@
 /**
  * The roster panel passes axe with the dense details both closed and open.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render } from '@testing-library/react';
 import { axe } from 'jest-axe';

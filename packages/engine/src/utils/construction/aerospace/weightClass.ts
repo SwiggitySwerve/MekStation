@@ -18,8 +18,6 @@
  *
  * The catalog converter calls it too; the committed catalog is checked by
  * `packages/engine/src/utils/construction/aerospace/__tests__/weightClass.parity.test.ts`.
- *
- * @spec openspec/specs/aerospace-unit-system/spec.md
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';

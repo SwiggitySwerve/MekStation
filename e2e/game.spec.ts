@@ -5,10 +5,6 @@
  * recorded replay at /gameplay/games/demo/replay and the missing-game error.
  * Orders go through the visible battle controls. The store is read only.
  *
- * @spec openspec/specs/e2e-testing/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game
  */
 

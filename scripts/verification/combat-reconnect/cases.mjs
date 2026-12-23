@@ -1,6 +1,4 @@
 // Expected outcomes for the combat reconnect design models.
-// @spec openspec/specs/multiplayer-server/spec.md
-// @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
 // Reproduced with tla@0.0.22 and one worker. In the original audit's
 // observations.json, branch-identity, branch-existing and branch-always
 // correspond to generation, generation-never-reset and generation-always-reset.

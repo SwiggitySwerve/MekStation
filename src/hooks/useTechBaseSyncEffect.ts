@@ -4,8 +4,6 @@
  * Automatically updates component selections when their tech base changes.
  * This ensures that selections remain valid when switching between
  * Inner Sphere and Clan tech bases.
- *
- * @spec openspec/specs/component-configuration/spec.md
  */
 
 import { useEffect, useRef } from 'react';

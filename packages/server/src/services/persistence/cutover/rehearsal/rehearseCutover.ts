@@ -1,7 +1,5 @@
 /**
  * Offline only. No live paths, account creation, activation or deletion.
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type {
   ICampaignConversionOptions,

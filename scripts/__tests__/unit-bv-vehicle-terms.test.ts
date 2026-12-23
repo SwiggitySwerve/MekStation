@@ -53,7 +53,6 @@ test('vehicle adapter exposes type, penalty and weight without folding them into
   });
 });
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 describe('vehicle BV diagnostic projection', () => {
   const input = (patch: Partial<VehicleBVInput> = {}): VehicleBVInput => ({
     motionType: GroundMotionType.TRACKED,

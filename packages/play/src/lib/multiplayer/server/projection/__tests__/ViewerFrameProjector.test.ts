@@ -7,8 +7,6 @@
  * identity to decide whether to rebuild an envelope at all); and it
  * fails closed, because the last step before serialization is exactly
  * where a silent fallback would be invisible.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-authority-redaction/spec.md
  */
 
 import {

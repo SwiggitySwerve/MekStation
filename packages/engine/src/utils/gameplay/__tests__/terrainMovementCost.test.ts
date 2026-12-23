@@ -5,9 +5,6 @@
  * `add-ai-terrain-aware-movement` — scenarios "Open ground costs one movement
  * point" and "Heavy terrain costs more than open ground" — plus determinism
  * and the grid-tag adapter the AI pathfinder consults.
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: Shared Terrain Movement-Cost Utility
  */
 
 import type { IHex, IHexTerrain, ITerrainFeature } from '@/types/gameplay';

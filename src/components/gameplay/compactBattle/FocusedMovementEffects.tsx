@@ -2,8 +2,6 @@
  * Small translucent readouts beside the unit focus: route cost against
  * capacity, heat generated, own fire penalty and evasion. The parent places
  * them in flow; nothing here is fixed or absolutely positioned.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import React from 'react';
 

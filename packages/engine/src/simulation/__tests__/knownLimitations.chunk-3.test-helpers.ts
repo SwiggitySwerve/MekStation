@@ -1,16 +1,13 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
 import {
-  isKnownLimitation,
-  getLimitationPatternCategory,
   getLimitationCategory,
   getLimitationExplanation,
+  getLimitationPatternCategory,
   filterKnownLimitations,
   partitionViolations,
+  KNOWN_LIMITATION_CATEGORY_IDS,
   type IViolation,
+  type KnownLimitationCategory,
 } from '../core/knownLimitations';
-import { getCombatValidationUnresolvedRefs } from '../runner/CombatValidationGapInventory';
 
 describe('knownLimitations', () => {
   describe('getLimitationCategory', () => {
@@ -143,6 +140,47 @@ describe('knownLimitations', () => {
       const filtered = filterKnownLimitations(violations);
 
       expect(filtered).toHaveLength(2);
+    });
+
+    it('keeps a new check visible when its message matches any limitation text', () => {
+      const messages: Record<KnownLimitationCategory, string> = {
+        physicalAttacks: 'physical attack charge and death from above',
+        ammoConsumption: 'ammo consumption not decremented when fired',
+        heatShutdown: 'heat induced shutdown restart after shutdown',
+        terrainMovement: 'terrain movement cost water hex rubble cost',
+        pilotingChecks: 'piloting check fall check skid check',
+        criticalEffects: 'critical hit effect actuator damage gyro hit',
+        lineOfSight: 'line of sight blocked by intervening terrain',
+        specialAbilities: 'special pilot ability spa effect not applied',
+        vehicleAerospace:
+          'vehicle movement vtol altitude wheeled tracked hover movement',
+        campaignProgression:
+          'campaign system xp award skill progression unit repair',
+        mtfParsing: 'mtf file parsing mtf import mechtech format',
+      };
+      const violations = Object.values(messages).map(
+        (message): IViolation => ({
+          invariant: 'battlemech-combat-validation',
+          severity: 'warning',
+          message,
+          context: {},
+        }),
+      );
+
+      expect(Object.keys(messages).sort()).toEqual(
+        [...KNOWN_LIMITATION_CATEGORY_IDS].sort(),
+      );
+      expect(violations.map(getLimitationPatternCategory)).toEqual(
+        Object.keys(messages),
+      );
+      expect(violations.map(getLimitationCategory)).toEqual(
+        violations.map(() => null),
+      );
+      expect(filterKnownLimitations(violations)).toEqual(violations);
+      expect(partitionViolations(violations)).toEqual({
+        knownLimitations: [],
+        potentialBugs: violations,
+      });
     });
 
     it('should keep combat-validation violations even when message text matches a broad limitation', () => {

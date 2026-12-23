@@ -2,8 +2,6 @@
  * Unit Validation Initialization
  *
  * Registers all validation rules with the registry on startup.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '../../types/unit/BattleMechInterfaces';

@@ -19,8 +19,6 @@
  * front-door control to create, so the `pending` posture is covered by
  * jest rows only and becomes assertable here when the sweep becomes
  * two-browser.
- *
- * @spec openspec/specs/scenario-packs/spec.md
  */
 
 import { expect, test } from '@playwright/test';

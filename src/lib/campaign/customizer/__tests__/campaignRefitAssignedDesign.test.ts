@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
- * @spec openspec/specs/campaign-refit-and-prestige/spec.md
- */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

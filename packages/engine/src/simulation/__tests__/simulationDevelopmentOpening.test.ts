@@ -1,9 +1,6 @@
 /**
  * Producer 3 on isolated simulation runs: the runner records the full
  * opening it actually plays, and the snapshot reader restores that opening.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import * as fs from 'fs';
 import { tmpdir } from 'os';

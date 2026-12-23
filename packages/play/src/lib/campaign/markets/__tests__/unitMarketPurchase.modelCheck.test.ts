@@ -19,8 +19,6 @@
  * consumes every other live offer for that design, and a design already in any
  * force can't be bought. Duplicate clicks need no client identity: the offer
  * id is the payment identity (`tx-purchase-<offerId>`).
- *
- * @spec openspec/specs/markets-system/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';

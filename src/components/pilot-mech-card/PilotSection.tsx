@@ -3,8 +3,6 @@
  *
  * Displays pilot identity, skills, wounds, career stats, and abilities.
  * Used as part of the PilotMechCard composite component.
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 import React, { useMemo } from 'react';

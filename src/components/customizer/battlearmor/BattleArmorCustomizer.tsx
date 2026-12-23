@@ -4,9 +4,6 @@
  * Main component for customizing Battle Armor units.
  * Tab set is data-driven from BATTLE_ARMOR_TABS registry — construction
  * proposals wire real content by updating the registry, not this file.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React, { useMemo } from 'react';

@@ -23,8 +23,6 @@
  * `p2p/gameSessionChannel` streams raw store rows with no viewer at all.
  *
  * PURE, like the rest of this directory: no IO, no clock, no store.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-authority-redaction/spec.md
  */
 
 import type { IReplayEnd, IReplayStart } from '@/types/multiplayer/Protocol';

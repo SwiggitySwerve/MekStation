@@ -20,7 +20,6 @@ const contractLocations = new Map(
 /** Read-only aircraft trace. Actual summary facts may replace the legacy
  * compatibility projection; omission preserves its previous output.
  * Optional mount facts are formatted without recalculating their values.
- * @spec establish-all-unit-data-parity: Aerospace weapon diagnostics
  */
 export function aerospaceBVTerms(
   b: IAerospaceBVBreakdown,

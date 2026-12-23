@@ -22,7 +22,6 @@ jest.mock('@/stores/campaign/campaignUnitMaxStates', () => ({
   ensureCampaignUnitMaxStates: jest.fn(async () => undefined),
 }));
 
-/** @spec openspec/changes/fix-campaign-creation-recovery/specs/campaign-persistence/spec.md */
 describe('campaign wizard creation recovery', () => {
   let puts: {
     url: string;

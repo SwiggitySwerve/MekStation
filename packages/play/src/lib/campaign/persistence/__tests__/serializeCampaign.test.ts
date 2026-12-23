@@ -1,9 +1,5 @@
 /**
  * Campaign serialization round-trip tests (tasks 1.5)
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- *   - Requirement: Campaign Serialization Round-Trip
- *   - Requirement: Serialized Campaign Envelope (Body is JSON-safe)
  */
 
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';

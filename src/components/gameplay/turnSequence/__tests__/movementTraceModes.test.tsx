@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import React from 'react';
 
 import { HEX_SIZE } from '@/constants/hexMap';

@@ -6,8 +6,6 @@
  * - Assigned pilot (or empty state)
  * - Assigned unit/mech (or empty state)
  * - Quick actions (clear, swap)
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import React from 'react';

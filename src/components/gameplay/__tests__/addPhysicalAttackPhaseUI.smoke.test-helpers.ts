@@ -10,8 +10,6 @@
  *    setPhysicalAttackType / clearPhysicalAttackPlan update the store,
  *    and commitPhysicalAttack pushes a `PhysicalAttackDeclared` event
  *    onto the underlying session.
- *
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

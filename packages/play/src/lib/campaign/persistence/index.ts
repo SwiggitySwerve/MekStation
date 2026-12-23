@@ -3,8 +3,6 @@
  *
  * Serialization, schema migration, and envelope helpers for server-side
  * campaign persistence.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
  */
 
 export {

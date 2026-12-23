@@ -5,9 +5,6 @@
  * never updated or deleted, so a match id can never be linked twice.
  * Completion lives in `hostedEncounterCompletion.ts`, which the match host
  * graph imports; keep this module's solo-battle imports out of that graph.
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md (section 4)
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type Database from 'better-sqlite3';
 

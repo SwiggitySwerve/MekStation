@@ -1,8 +1,6 @@
 /**
  * The live VAL-AERO-* result for the aerospace unit being edited. One owner
  * for the Structure tab's error panel and the status bar's Build Status.
- *
- * @spec openspec/specs/aerospace-unit-system/spec.md
  */
 
 import { useMemo } from 'react';

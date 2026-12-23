@@ -271,7 +271,6 @@ describe('capital page export integration', () => {
   });
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 792" width="612" height="792"/>';
-  // @spec openspec/specs/record-sheet-export/spec.md
   it('preserves player text and the continuation heading on every page', async () => {
     const data = load('crucible-station');
     const name = 'Lorem Ipsum %d';

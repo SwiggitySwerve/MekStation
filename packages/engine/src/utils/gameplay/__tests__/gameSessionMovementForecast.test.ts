@@ -13,8 +13,6 @@
  *   in a hex where `Hex.hasPavement()` is a pavement step)
  * - `megamek/src/megamek/common/Hex.java:528-545` (`hasPavement` includes a
  *   paved road; dirt 3 and gravel 4 roads are not paved)
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

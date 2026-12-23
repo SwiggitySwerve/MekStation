@@ -1,7 +1,5 @@
 /**
  * Tests for the post-battle prestige-update step.
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { IUnitPrestige } from '@/types/campaign/Prestige';

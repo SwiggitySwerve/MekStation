@@ -1,8 +1,6 @@
 /**
  * FilterChip Component
  * Small removable chip showing an active filter.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

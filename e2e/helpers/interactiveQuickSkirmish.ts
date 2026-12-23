@@ -1,5 +1,4 @@
 /** Shared UI setup for command, movement and targeting journeys.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -10,6 +9,7 @@ export async function startInteractiveQuickSkirmish(
   unitNames: readonly RegExp[] = [/Atlas AS7-D/i, /Marauder MAD-3R/i],
   seed?: number,
   beforeLaunch?: (page: Page) => Promise<void>,
+  battleModifiers?: number,
 ): Promise<void> {
   // The engine seed only selects combat dice. Scenario generation reads the
   // clock for terrain, forces and deployment. Keep both repeatable in tests.
@@ -39,6 +39,10 @@ export async function startInteractiveQuickSkirmish(
   await expect(
     page.getByRole('heading', { name: /configure scenario/i }),
   ).toBeVisible();
+  if (battleModifiers !== undefined)
+    await page
+      .getByLabel('Battle Modifiers', { exact: true })
+      .fill(String(battleModifiers));
   await page.getByTestId('generate-scenario-btn').click();
   await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
     timeout: 20_000,
@@ -73,7 +77,6 @@ export async function readBattleDraft(page: Page) {
 }
 
 /** Select a real destination through the visible board after its camera settles.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 export async function plotGroundRoute(
   page: Page,
@@ -110,7 +113,6 @@ export async function plotGroundRoute(
 }
 
 /** A human can go first after winning. An automated winner defers.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 export async function beginPlayerMovement(page: Page) {
   const advance = page.getByTestId('sp-advance-phase-button');
@@ -159,7 +161,6 @@ export async function holdAllForShooting(page: Page): Promise<void> {
  * `contact: 'run'` makes the player's last one-hex step into contact a Run,
  * after the enemy has finished moving, so the engine opens early melee for
  * a charge. The setup stops before that window resolves.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 export async function preparePhysicalLayout(
   page: Page,

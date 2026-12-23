@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-replication/spec.md */
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 
 /**

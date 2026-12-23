@@ -3,7 +3,6 @@
  * of token-level fog rules for view-only derivations (map layers, combat
  * projection, planning panels). Pure: no React, no authoritative state is
  * changed, and authoritative validation never reads these.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   Facing,

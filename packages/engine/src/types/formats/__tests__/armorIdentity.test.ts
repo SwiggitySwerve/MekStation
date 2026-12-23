@@ -26,8 +26,6 @@ import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
  * a change to one without the other fails here. The names that the
  * catalog converter accepts are checked in
  * scripts/unit-conversion/__tests__/battlemech-names.test.ts.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  */
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
 import { mapArmorType as bvArmorKey } from '@/utils/construction/validate-bv-unit-derived';

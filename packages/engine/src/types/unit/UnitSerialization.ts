@@ -4,8 +4,6 @@ import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
  * Unit Serialization Types
  *
  * Defines JSON save/load formats and serialization interfaces.
- *
- * @spec openspec/specs/serialization-formats/spec.md
  */
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 

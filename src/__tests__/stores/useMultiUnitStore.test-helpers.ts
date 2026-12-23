@@ -3,8 +3,6 @@
  *
  * Tests for the multi-unit tab store, including tab management
  * and component selection actions.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import { act } from '@testing-library/react';

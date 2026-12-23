@@ -1,7 +1,6 @@
 /**
  * File helpers for the copy boundary: hashing, durable exclusive copies,
  * source fingerprints and atomic publication of a finished directory.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

@@ -6,7 +6,6 @@
  * that same history, an admitted genesis included. The reader must keep the
  * hydration rules over those rows, let a snapshot delivered after that head
  * decide, and leave a stream without a hydration head to the plain fold.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

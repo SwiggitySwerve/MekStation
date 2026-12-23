@@ -1,8 +1,6 @@
 /**
  * Award System Interfaces
  * Type definitions for the pilot awards and achievements system.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import type { IAutoGrantCriteria } from '../campaign/awards/autoAwardTypes';

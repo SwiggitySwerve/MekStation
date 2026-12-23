@@ -8,8 +8,6 @@
  *
  * Private free-text reasons are PR 5 (design D4). This module only
  * admits the closed id-free safe_reason_code set.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/audit-timeline/spec.md
  */
 
 export const ACTION_AUDIT_ACTOR_ROLES = ['gm', 'player'] as const;

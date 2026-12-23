@@ -2,9 +2,6 @@
  * Tab Components
  *
  * Multi-unit tabs and customizer section tabs.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 export { MultiUnitTabs } from './MultiUnitTabs';

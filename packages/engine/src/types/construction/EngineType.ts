@@ -2,8 +2,6 @@
  * Engine Type Definitions
  *
  * Defines all standard BattleTech engine types with their characteristics.
- *
- * @spec openspec/specs/engine-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

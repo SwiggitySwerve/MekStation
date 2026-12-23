@@ -9,8 +9,6 @@
  * the same member the same view and digest, on first join, through the
  * scoped snapshot frame, and on reconnect, without the save's other material
  * or a synthetic item at the withheld cut.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type { IProjectCampaignStreamPage } from '@/lib/campaign/delivery/campaignDeliveryTypes';

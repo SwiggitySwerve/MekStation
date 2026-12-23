@@ -15,8 +15,6 @@
  *     route refuses a reason longer than its bound. The first row pins
  *     that bound by asking the route's own body check, so the input rows
  *     are measured against what the server takes, not a copied number.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import '@testing-library/jest-dom';

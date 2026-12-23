@@ -234,7 +234,7 @@ export function acceptFixtureParticipation(
 }
 
 /** Keep launch fixtures on the same review protocol as real participants.
- * @spec openspec/specs/coop-campaign-sync/spec.md */
+ */
 export async function reviewFixtureRules(
   entry: ICampaignHostRegistryEntry,
   participants: readonly string[],

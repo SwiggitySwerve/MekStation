@@ -26,8 +26,8 @@ export type PilotMatchTerminalState =
 
 /**
  * Per-match per-pilot summary record. One entry per pilot active in
- * the match, regardless of side. Conservation invariant from
- * `after-combat-report/spec.md`: the count of summaries grouped by
+ * the match, regardless of side. Conservation invariant:
+ * the count of summaries grouped by
  * `matchTerminalState` MUST sum to the total pilot roster size, and
  * `count('kia')` MUST equal the count of `UnitDestroyed` events with
  * `cause: 'pilot_death'` OR `cause: 'head_destroyed'` (per side).
@@ -272,8 +272,6 @@ export {
  * with `alive: false` so index positions remain stable for mounted-trooper
  * location lookups. Indices are 1-based (LOC_TROOPER_1..LOC_TROOPER_6) per
  * MegaMek convention.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
  */
 export interface ITrooperState {
   /** 1-based trooper index (1..squadSize). */
@@ -294,8 +292,6 @@ export interface ITrooperState {
  * `swarmedByUnitIds` exists here so this interface can be embedded on ANY
  * unit (a host mech will have this field populated while a BA squad is
  * attached, even though the mech itself has no troopers).
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
  */
 export interface IBASquadCombatState {
   /** Per-trooper state array; dead troopers retained with alive=false. */
@@ -322,9 +318,6 @@ export interface IBASquadCombatState {
  *
  * The `squadId` / `attackerId` / `hostId` fields are unit IDs that can be
  * correlated with `IGameUnit.id` in the session state.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- * @spec openspec/changes/add-battle-armor-combat/specs/combat-resolution/spec.md
  */
 export type BACombatEvent =
   /** Emitted when a BA squad successfully attaches to a host mech via swarm. */

@@ -15,8 +15,6 @@
  * typed per-event evidence; no partial baseline can be hydrated from a
  * blocked gate result because accepted events are only returned on the
  * fully-accepted arm.
- *
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';

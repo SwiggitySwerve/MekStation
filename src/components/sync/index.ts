@@ -22,8 +22,6 @@
  * // On vault items
  * <SyncBadge state={SyncState.Synced} />
  * ```
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 export { SyncStatusIndicator } from './SyncStatusIndicator';

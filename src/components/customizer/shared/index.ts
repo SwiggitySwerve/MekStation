@@ -2,9 +2,6 @@
  * Shared Customizer Components
  *
  * Common components used across the customizer.
- *
- * @spec openspec/specs/color-system/spec.md
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 export { ColorLegend } from './ColorLegend';

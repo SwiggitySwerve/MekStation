@@ -5,8 +5,6 @@ import { createContext, useContext } from 'react';
  * Creates isolated Zustand stores for individual vehicles.
  * Each vehicle has its own store instance with independent persistence.
  * Parallels useUnitStore.ts but for vehicles.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.1
  */
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';

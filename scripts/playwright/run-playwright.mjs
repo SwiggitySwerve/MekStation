@@ -3,10 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { pipeFilteredOutput } from '../lib/known-validation-output.mjs';
-import { captureEnvironment } from '../qc/camp01-capture-transaction.mjs';
-import { selectOrdinaryExitNormalizer } from '../qc/camp01-h-report-normalizer.mjs';
-import { prepareCamp01PlaywrightCollection } from '../qc/camp01-playwright-normalizer.mjs';
-import { createCamp01RunnerIsolation } from '../qc/camp01-runner-isolation.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -21,12 +17,6 @@ const playwrightCli = path.join(
   'cli.js',
 );
 const rawArgs = process.argv.slice(2);
-const campIsolation = createCamp01RunnerIsolation(process.env, { repoRoot });
-const campCollection = prepareCamp01PlaywrightCollection(
-  process.env,
-  campIsolation,
-  { repoRoot },
-);
 // Prod-evidence capture (command-screens re-audit H2): `--prod-evidence` is
 // OUR flag, stripped before forwarding to the Playwright CLI. It flips the
 // webServer to a build+start chain against the standalone production server
@@ -34,11 +24,8 @@ const campCollection = prepareCamp01PlaywrightCollection(
 // reads MEKSTATION_COMMAND_SCREEN_BUILD_MODE from this process's env).
 const prodEvidence = rawArgs.includes('--prod-evidence');
 const playwrightArgs = rawArgs.filter((arg) => arg !== '--prod-evidence');
-const prodServerCommand = campIsolation.active
-  ? `node scripts/next/run-dev.mjs --check-port && npm run build && node ${JSON.stringify(
-      path.join(campIsolation.paths.next, 'standalone', 'server.js'),
-    )}`
-  : 'node scripts/next/run-dev.mjs --check-port && npm run build && node .next/standalone/server.js';
+const prodServerCommand =
+  'node scripts/next/run-dev.mjs --check-port && npm run build && node .next/standalone/server.js';
 const prodEvidenceEnv = prodEvidence
   ? {
       MEKSTATION_E2E_SERVER_COMMAND: prodServerCommand,
@@ -47,30 +34,16 @@ const prodEvidenceEnv = prodEvidence
       MEKSTATION_COMMAND_SCREEN_BUILD_MODE: 'production',
     }
   : {};
-// Receipt runs inherit a stripped PATH and empty npm cache. Preserve their
-// direct server invocation with the same Node and their longer startup budget.
-const campDevServerEnv =
-  campIsolation.active && !prodEvidence
-    ? {
-        MEKSTATION_E2E_SERVER_COMMAND: `${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(repoRoot, 'server.js'))}`,
-        MEKSTATION_E2E_SERVER_TIMEOUT_MS: '600000',
-      }
-    : {};
 const isInteractive =
   playwrightArgs.includes('--ui') || playwrightArgs.includes('--debug');
-const campCaptureEnvironment = captureEnvironment(process.env);
 
 const child = spawn(process.execPath, [playwrightCli, ...playwrightArgs], {
   cwd: repoRoot,
   env: {
     ...process.env,
-    ...campIsolation.environment,
-    ...campCollection.environment,
     BASELINE_BROWSER_MAPPING_IGNORE_OLD_DATA: 'true',
     BROWSERSLIST_IGNORE_OLD_DATA: 'true',
-    ...campDevServerEnv,
     ...prodEvidenceEnv,
-    ...campCaptureEnvironment,
   },
   stdio: isInteractive ? 'inherit' : ['inherit', 'pipe', 'pipe'],
 });
@@ -80,26 +53,12 @@ if (!isInteractive) {
   pipeFilteredOutput(child.stderr, process.stderr);
 }
 
-child.on('error', async (error) => {
+child.on('error', (error) => {
   console.error(error);
-  try {
-    await campIsolation.finish();
-  } catch (cleanupError) {
-    console.error('[playwright] runtime cleanup failed:', cleanupError);
-  }
   process.exit(1);
 });
 
-child.on('exit', async (code, signal) => {
-  try {
-    await campIsolation.finish(
-      selectOrdinaryExitNormalizer(code, signal, campCollection.normalize),
-    );
-  } catch (cleanupError) {
-    console.error('[playwright] runtime cleanup failed:', cleanupError);
-    process.exit(1);
-    return;
-  }
+child.on('exit', (code, signal) => {
   if (signal) {
     process.kill(process.pid, signal);
     return;

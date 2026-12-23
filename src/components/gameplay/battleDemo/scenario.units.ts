@@ -3,7 +3,6 @@ import type { IMovementStackingUnit } from '@/utils/gameplay/movement/stacking';
 /**
  * Mutable per-unit ledger state and its projection into immutable demo frames
  * (map token, armor pips and aggregate condition figures).
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   LockState,

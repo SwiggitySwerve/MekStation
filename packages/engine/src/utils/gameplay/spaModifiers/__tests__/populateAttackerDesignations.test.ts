@@ -4,8 +4,6 @@
  * Confirms the typed designations stored on the pilot record are mapped
  * onto the flat `designated*` fields of `IAttackerState` so existing
  * modifier functions keep reading their inputs from the wire format.
- *
- * @spec openspec/changes/add-spa-designation-persistence/tasks.md
  */
 
 import {

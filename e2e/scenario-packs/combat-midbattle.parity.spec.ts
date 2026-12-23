@@ -15,9 +15,6 @@
  * session-scoped deployed unit ids are never remapped by the stamper
  * (design D4.2), so the raw committed payload's roster is exactly what
  * the loaded session recovers.
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D6, D9)
  */
 
 import { expect, test, type Page } from '@playwright/test';

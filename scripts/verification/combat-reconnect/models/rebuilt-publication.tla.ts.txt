@@ -1,6 +1,5 @@
 // Rebuilt batch publication after a failed apply. One host, one committed
 // batch, one later order and one outage. No disconnect, restart or rewind.
-// @spec openspec/specs/multiplayer-server/spec.md
 // A command commits durably, then applying it to the live host fails the
 // digest check. The host rebuilds the batch from the store (its one fold) but
 // does not publish it, and keeps a pending marker that refuses new decisions.

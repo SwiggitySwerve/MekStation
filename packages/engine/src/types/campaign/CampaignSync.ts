@@ -19,9 +19,6 @@
  * Every shape is JSON-safe — `JSON.parse(JSON.stringify(x))` reproduces
  * it without loss — so events survive the WebSocket transport and the
  * persisted log round-trip.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D2, D3, D8)
  */
 
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';

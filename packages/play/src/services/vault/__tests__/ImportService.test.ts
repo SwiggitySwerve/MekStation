@@ -2,8 +2,6 @@
  * Import Service Tests
  *
  * Tests for bundle import, conflict detection, and ID remapping.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IShareableBundle } from '@/types/vault';

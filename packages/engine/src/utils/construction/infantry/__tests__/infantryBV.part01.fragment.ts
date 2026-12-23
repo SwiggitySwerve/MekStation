@@ -11,7 +11,7 @@ import {
 } from '../infantryBV';
 import { baseInput } from './infantryBV.test.helpers';
 
-describe('Infantry Per-Trooper BV - Primary Weapon (spec.md Primary weapon contribution)', () => {
+describe('Infantry Per-Trooper BV - Primary Weapon', () => {
   it('primary Laser Rifle (BV 12, divisor 1) contributes 12', () => {
     const weapon: InfantryWeaponRef = {
       id: 'inf-laser-rifle',
@@ -40,7 +40,7 @@ describe('Infantry Per-Trooper BV - Primary Weapon (spec.md Primary weapon contr
   });
 });
 
-describe('Infantry Per-Trooper BV - Secondary Ratio (spec.md Secondary ratio scaling)', () => {
+describe('Infantry Per-Trooper BV - Secondary Ratio', () => {
   it('secondary SRM launcher (BV 25, divisor 1) at ratio 4 = 6.25', () => {
     const weapon: InfantryWeaponRef = {
       id: 'inf-srm2',
@@ -79,7 +79,7 @@ describe('Infantry Per-Trooper BV - Secondary Ratio (spec.md Secondary ratio sca
   });
 });
 
-describe('Infantry Per-Trooper BV - Armor Kit Modifier (spec.md Armor kit modifier)', () => {
+describe('Infantry Per-Trooper BV - Armor Kit Modifier', () => {
   it('Sneak Camo adds 3 BV per trooper', () => {
     const input = baseInput({
       armorKit: InfantryArmorKit.SNEAK_CAMO,
@@ -122,7 +122,7 @@ describe('Infantry Per-Trooper BV - Armor Kit Modifier (spec.md Armor kit modifi
   });
 });
 
-describe('Infantry Platoon BV - Motive Multiplier (spec.md Infantry Platoon BV with Motive Multiplier)', () => {
+describe('Infantry Platoon BV - Motive Multiplier', () => {
   it('Foot multiplier = 1.0', () => {
     expect(getInfantryMotiveMultiplier(InfantryMotive.FOOT)).toBe(1.0);
   });
@@ -186,7 +186,7 @@ describe('Infantry Platoon BV - Motive Multiplier (spec.md Infantry Platoon BV w
   });
 });
 
-describe('Infantry Anti-Mech Training Multiplier (spec.md Infantry Anti-Mech Training Multiplier)', () => {
+describe('Infantry Anti-Mech Training Multiplier', () => {
   it('trained Foot platoonBV 420 becomes 462 (x1.1)', () => {
     const input = baseInput({
       motive: InfantryMotive.FOOT,

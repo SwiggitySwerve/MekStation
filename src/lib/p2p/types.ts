@@ -2,8 +2,6 @@
  * P2P Vault Sync Types
  *
  * Type definitions for peer-to-peer synchronization infrastructure.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 import type { IndexeddbPersistence } from 'y-indexeddb';

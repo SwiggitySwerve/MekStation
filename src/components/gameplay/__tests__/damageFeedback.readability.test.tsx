@@ -227,7 +227,6 @@ describe('crit burst under reduced motion', () => {
   });
 });
 
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 it('starts below a tabletop unit, clear of the name tag above it', () => {
   jest.useFakeTimers();
   const entries = [{ id: 'hit', amount: 20, location: 'CTR' }];
@@ -248,7 +247,6 @@ it('starts below a tabletop unit, clear of the name tag above it', () => {
   jest.useRealTimers();
 });
 
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 describe('damage numbers across hits', () => {
   const hit = (id: string, amount: number) => ({ id, amount });
   const [first, second, third] = [hit('a', 5), hit('b', 20), hit('c', 2)];

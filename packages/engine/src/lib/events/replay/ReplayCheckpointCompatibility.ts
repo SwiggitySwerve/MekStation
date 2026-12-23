@@ -20,8 +20,6 @@
  *
  * Not wired to production replay/recovery; storage lands in PR 15A/B
  * and recovery integration in PR 19A/B.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { sha256 } from 'js-sha256';

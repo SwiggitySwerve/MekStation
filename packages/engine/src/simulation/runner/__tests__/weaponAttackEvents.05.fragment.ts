@@ -2,11 +2,6 @@
  * Phase 2 of `add-combat-fidelity-suite` — per-event-type unit tests for
  * `runAttackPhase`'s lifecycle event chain.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events"
- *     - "Location Destruction and Damage Transfer Events"
- *
  * Each test constructs a synthetic minimal scenario (1v1 mech mirror or
  * skewed armor budget) and asserts the discriminated-union payload
  * shape of the events produced by `runAttackPhase`. Determinism is
@@ -19,85 +14,21 @@
  * test at `packages/engine/src/simulation/__tests__/atlasMirrorEventChain.integration.test.ts`.
  */
 
-import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
-
 import {
-  Facing,
-  FiringArc,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
   IAttackResolvedPayload,
   IDamageAppliedPayload,
   IDesignatorMarkerAppliedPayload,
   IGameEvent,
-  IGameState,
-  ILocationDestroyedPayload,
-  ITransferDamagePayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
   GameEventType,
 } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
-import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
-import type { IBotBehavior, IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import {
-  SPA_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
-import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { resolveAMSInterception } from '../phases/weaponAttackAMS';
-import {
-  isSemiGuidedAmmoSelectedForWeapon,
-  resolveSpecialProjectileHit,
-} from '../phases/weaponAttackFiringModes';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  toAIWeapon,
-  type ICatalogWeaponStats,
-} from '../UnitHydration';
-import {
-  weaponLookup,
-  createAC20,
-  createTacOpsRapidFireAC20,
-  createMediumLaser,
-  createPlasmaCannon,
-  createUltraAC5,
-  createRotaryAC2,
-  createLBX10,
-  createMML3,
-  createNarcBeacon,
-  createINarcBeacon,
   createSelectableINarcBeacon,
   createTAGDesignator,
-  createAMS,
-  createLaserAMS,
-  createLRM10,
-  createMRM10,
-  createStreakSRM6,
-  createThunderbolt10,
-  sequenceD6Roller,
   SequenceRandom,
   createAmmoBin,
-  VETERAN_MODE_BEHAVIOR,
   ScriptedAttackAI,
-  ScriptedMultiWeaponAttackAI,
-  ScriptedSelectedAMSAttackAI,
-  createUnit,
   buildScenario,
-  runPhase,
   runPhaseWithResult,
 } from './weaponAttackEvents.test-helpers';
 
@@ -150,14 +81,6 @@ it('iNARC explosive ammo resolves source-backed damage without marker attachment
   expect(
     result.state.units['player-1'].ammoState?.[ammoBin.binId].remainingRounds,
   ).toBe(1);
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['inarc-explosive-ammo-compatibility']
-      .level,
-  ).toBe('integrated');
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['inarc-explosive-ammo-compatibility']
-      .evidence,
-  ).toContain('source-backed 6-point impact damage');
 });
 
 it('iNARC unknown ammo does not fall back to Homing marker attachment', () => {
@@ -201,9 +124,6 @@ it('iNARC unknown ammo does not fall back to Homing marker attachment', () => {
   expect(
     result.state.units['player-1'].ammoState?.[ammoBin.binId].remainingRounds,
   ).toBe(1);
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT['inarc-pod-variants'].evidence,
-  ).toContain('markerless unknown-ammo guard behavior');
 });
 
 it('TAG hits designate the target without applying damage', () => {
@@ -244,8 +164,4 @@ it('TAG hits designate the target without applying damage', () => {
   expect(
     result.events.some((event) => event.type === GameEventType.DamageApplied),
   ).toBe(false);
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT.tag.level).toBe('integrated');
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT.tag.evidence).toContain(
-    'tagDesignated',
-  );
 });

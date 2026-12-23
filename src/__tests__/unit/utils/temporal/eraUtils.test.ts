@@ -2,8 +2,6 @@
  * Era Utils Tests
  *
  * Tests for era determination and boundary functions.
- *
- * @spec openspec/specs/era-temporal-system/spec.md
  */
 
 import { Era, ERA_DEFINITIONS } from '@/types/temporal/Era';

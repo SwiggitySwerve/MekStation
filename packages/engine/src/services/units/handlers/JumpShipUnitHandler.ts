@@ -3,8 +3,6 @@
  *
  * Handler for parsing, validating, and serializing JumpShip units.
  * JumpShips are large interstellar transport vessels equipped with Kearny-Fuchida drives.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';

@@ -8,8 +8,6 @@
  *
  * This module is intentionally in-memory. It is the live browser/runtime
  * session layer for an opened co-op campaign, not persisted campaign data.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';

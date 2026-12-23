@@ -17,8 +17,6 @@
  * passed, so the passes finish BEFORE the arm: the one-shot fault then
  * lands on the phase-close append, as it always has.
  *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-13)
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @fault-pack @tactical @E2E-13
  */
 import { expect, test } from '@playwright/test';

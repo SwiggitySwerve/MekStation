@@ -5,8 +5,6 @@
  * and which map edge to head toward. Both functions are deterministic
  * — no randomness — so identical states always yield identical retreat
  * decisions (per spec § 8.1).
- *
- * @spec openspec/changes/add-bot-retreat-behavior/tasks.md § 2, § 3
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';

@@ -173,8 +173,6 @@ function calculateAerospaceWeaponHeat(
  * group. The weaker forward/rear group contributes at 50% (ties favor forward).
  * Primary identifies the largest populated arc within the dominant group.
  * Pinned AeroBVCalculator.java:147-155; BVCalculator.java:690-699,835-837.
- *
- * @spec battle-value-system spec: Aerospace Offensive BV Arc Fire Pool
  */
 export function calculateAerospaceArcContributions(input: IAerospaceBVInput): {
   contributions: IAerospaceArcContribution[];

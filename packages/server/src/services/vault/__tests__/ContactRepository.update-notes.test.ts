@@ -2,8 +2,6 @@
  * Contact Repository Tests
  *
  * Tests for contact persistence including CRUD operations and queries.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IContact, IStoredContact } from '@/types/vault';

@@ -14,8 +14,6 @@
  *   - `npm run dev` routes through this file. Production/package
  *     reachability is tracked separately because `next start` and the
  *     standalone build can still shadow this custom upgrade handler.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 const fs = require('node:fs');

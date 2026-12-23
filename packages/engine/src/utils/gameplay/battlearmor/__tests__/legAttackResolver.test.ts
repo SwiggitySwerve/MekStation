@@ -11,9 +11,6 @@
  *
  * The pure damage formula is covered by `baCombat.legAttack.test.ts`;
  * this file focuses on the resolver wiring contract.
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
- *   (Requirement: Leg Attack)
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -3,8 +3,6 @@
  *
  * Data access layer for forces stored in SQLite.
  * Handles CRUD operations for forces and assignments.
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import type {

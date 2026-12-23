@@ -303,6 +303,7 @@ function appendCockpitModifiers(
     pilotAbilities: input.pilotAbilities,
     neuralInterfaceMode: input.neuralInterfaceMode,
     hasDNICockpitMod: input.hasDNICockpitMod,
+    isTripodMek: input.isTripodMek,
   })) {
     appendModifier(modifiers, name, value, 'cockpit');
   }

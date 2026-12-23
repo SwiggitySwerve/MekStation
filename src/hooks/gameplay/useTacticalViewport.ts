@@ -12,9 +12,6 @@
  * `src/hooks/useDeviceType.ts` (ontouchstart + hover media query). User
  * density preference from `useTacticalSettingsStore` (§2.2) overlays the
  * breakpoint default when set.
- *
- * @spec openspec/changes/add-responsive-tactical-hud-accessibility/specs/mobile-interaction-patterns/spec.md
- *   "Tactical HUD Responsive Slot Reallocation" ADDED requirement — §1.1 + §1.2
  */
 
 import { useCallback, useEffect, useState } from 'react';

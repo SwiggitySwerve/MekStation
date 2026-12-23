@@ -119,7 +119,6 @@ export function advanceReplayIndex(
 /**
  * A viewer can have gaps in the original sequence. Seek and the playhead
  * count visible events, so each tick must use that same index.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 export function createMarkers(events: readonly IGameEvent[]): IEventMarker[] {
   return events.map((event, index) => ({

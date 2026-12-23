@@ -5,7 +5,6 @@
  * a test still opens the real `mekstation` owner and pins its stores.
  * Labels are for reporting only: every localStorage key is captured whatever
  * its label, so a stale label can never drop data.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import {

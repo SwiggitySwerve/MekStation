@@ -3,8 +3,6 @@
  *
  * SVG icon components for awards. Uses inline SVGs to avoid
  * adding external dependencies.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import React from 'react';

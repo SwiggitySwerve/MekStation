@@ -14,11 +14,6 @@
  * Scope: this proves the engine's live handling of the saved fighter as it
  * stands (one hex move at safe thrust on the ground map, then fire). It does
  * not claim velocity, altitude or other flight rules.
- *
- * @spec openspec/changes/complete-designer-journey/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { soloEnrollmentDesignRefusal } from '@/lib/campaign/authority/soloEnrollment';
 import { readSavedDesignEligibility } from '@/services/units/savedDesignEligibility';

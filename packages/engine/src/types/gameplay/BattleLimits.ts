@@ -1,5 +1,4 @@
 /** Numeric limits shared by match admission and development battle records.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { z } from 'zod';
 

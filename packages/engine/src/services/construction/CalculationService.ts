@@ -2,8 +2,6 @@
  * Calculation Service
  *
  * Computes derived values for mech builds.
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import {
@@ -134,8 +132,6 @@ export class CalculationService implements ICalculationService {
    * Calculate Battle Value using the validated BV 2.0 engine.
    *
    * Uses the same source-input owner as validate:bv, with live editor changes.
-   *
-   * @spec openspec/specs/battle-value-system/spec.md
    */
   calculateBattleValue = (mech: IEditableMech): number => {
     const input = buildEditableMechBVInput(mech);

@@ -3,8 +3,6 @@
  *
  * PUT /api/forces/assignments/[id] - Update an assignment (pilot, unit, or both)
  * DELETE /api/forces/assignments/[id] - Clear an assignment
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

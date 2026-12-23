@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/unit-services/spec.md */
 import { createHash } from 'node:crypto';
 
 import { createMockProtoMechState } from '@/services/conversion/__tests__/BlkExportService.test-helpers';

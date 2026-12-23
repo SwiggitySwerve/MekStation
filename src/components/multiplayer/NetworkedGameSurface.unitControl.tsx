@@ -2,8 +2,6 @@
  * Co-op mission: says who commands whose units, and closes the order
  * controls while a teammate's unit is the active one. The server refuses
  * such an order anyway; this keeps the player from having to find out.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import { useMemo, type ReactElement } from 'react';
 

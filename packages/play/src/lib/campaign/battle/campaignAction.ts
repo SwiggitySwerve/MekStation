@@ -1,6 +1,5 @@
 /**
  * The closed action vocabulary shared by solo player, AI and simulation.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { z } from 'zod';
 
@@ -11,16 +10,23 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   AdvancePhaseIntentSchema,
   AttackIntentSchema,
+  ClearTurretJamIntentSchema,
   ConcedeIntentSchema,
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
+  SwitchStealthArmorIntentSchema,
 } from '@/types/multiplayer/Protocol';
 import {
   getActivePhaseUnitId,
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
+import {
+  mayOrderStealthArmorSwitch,
+  orderedStealthArmorOn,
+} from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 export const campaignActionSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema.extend({
@@ -32,6 +38,8 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
   PassIntentSchema.strict(),
+  ClearTurretJamIntentSchema.strict(),
+  SwitchStealthArmorIntentSchema.strict(),
 ]);
 
 export type CampaignAction = z.infer<typeof campaignActionSchema>;
@@ -85,6 +93,17 @@ export function parseCampaignAction(
     (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
   )
     throw new CampaignActionRefused('Action is not available in this phase');
+  if (
+    action.kind === 'ClearTurretJam' &&
+    !mayOrderTurretJamCleared(session, unitId)
+  )
+    throw new CampaignActionRefused('No turret jam can be cleared now');
+  if (
+    action.kind === 'SwitchStealthArmor' &&
+    (!mayOrderStealthArmorSwitch(session, unitId) ||
+      orderedStealthArmorOn(units[unitId]) === action.on)
+  )
+    throw new CampaignActionRefused('Stealth armor cannot be switched now');
   if (
     'targetId' in action &&
     (!Object.hasOwn(units, action.targetId) ||

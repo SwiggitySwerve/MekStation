@@ -2,8 +2,6 @@
  * Bulk Permissions API
  *
  * POST /api/vault/permissions/bulk - Apply bulk permission operations
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

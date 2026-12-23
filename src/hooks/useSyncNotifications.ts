@@ -6,8 +6,6 @@
  * - Sync conflicts detected
  * - Connection status changes
  * - Sync completion
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import { useEffect, useCallback, useRef } from 'react';

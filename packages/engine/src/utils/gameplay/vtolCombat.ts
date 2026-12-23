@@ -4,9 +4,6 @@
  * Implements VTOL-specific damage consequences: rotor tracking, crash checks,
  * and fall damage scaling with altitude. Altitude state lives in
  * `IVehicleCombatState.altitude` (0 = hover, 1-5 = flight).
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-hit-location-tables (VTOL rotor)
  */
 
 import { VTOLLocation } from '@/types/construction/UnitLocation';

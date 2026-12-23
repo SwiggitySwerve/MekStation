@@ -6,8 +6,6 @@
  * quad-leg placement and `damageLocationShortLabel`); a location those owners
  * do not know (vehicle or other families) is shown as its source string, so
  * no context is invented or lost.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';

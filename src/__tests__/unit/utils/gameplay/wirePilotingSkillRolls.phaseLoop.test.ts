@@ -10,8 +10,6 @@
  * - Replay determinism (task 10.2 / 11.6): reprocessing the event log
  *   through `deriveState` yields a state equivalent (pendingPSRs,
  *   prone flag, pilot wounds) to the live session.
- *
- * @spec openspec/changes/wire-piloting-skill-rolls/tasks.md § 10.2, 11.6
  */
 
 import { describe, it, expect } from '@jest/globals';

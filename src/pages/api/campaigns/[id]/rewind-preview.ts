@@ -7,8 +7,6 @@
  * (campaign analogue of the combat host-as-GM remap). store() runs only
  * AFTER a preview result, using the route-injected clock. No GET; not
  * on any timeline.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

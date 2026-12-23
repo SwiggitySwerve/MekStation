@@ -4,7 +4,6 @@
  * Validates weight-class thresholds for heavy weapon mounting and the
  * Light-class-only anti-personnel (AP) weapon slot.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * @tasks §7.1 (heavy-weapon weight class gate), §8.4 (AP weapon slot)
  */
 
@@ -23,8 +22,6 @@ import { battleArmorWeightClassToCode } from './weightClass';
  * Per Total Warfare p.259: heavy weapons on a BA trooper require at
  * least Medium class. PA(L) and Light cannot carry heavy weapons, even
  * with a Heavy / Battle Claw — the chassis frame cannot bear the load.
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §7.1
  */
 export const MIN_CLASS_FOR_HEAVY_WEAPON: BAWeightClass = BAWeightClass.MEDIUM;
 
@@ -43,8 +40,6 @@ export interface WeaponGateResult {
  *
  * Returns a `VAL-BA-CLASS` error if the weapon is heavy and the squad is
  * below `MIN_CLASS_FOR_HEAVY_WEAPON`.
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §7.1
  */
 export function validateHeavyWeaponClass(
   weapon: IBAWeaponMount,
@@ -89,8 +84,6 @@ export function validateAllHeavyWeaponClasses(
  * needlers, small pistols) is specifically a **Light** BA feature.
  * PA(L) relies on inherent pistols; Medium and heavier suits replace
  * the slot with heavier armament.
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §8.4
  */
 export const AP_WEAPON_SLOT_CLASS: BAWeightClass = BAWeightClass.LIGHT;
 
@@ -100,8 +93,6 @@ export const AP_WEAPON_SLOT_CLASS: BAWeightClass = BAWeightClass.LIGHT;
  *
  * Returns a `VAL-BA-CLASS` error for each AP-flagged weapon on a
  * non-Light squad.
- *
- * @spec openspec/changes/add-battlearmor-construction/tasks.md §8.4
  */
 export function validateAPWeaponSlot(
   weapons: readonly IBAWeaponMount[],

@@ -5,9 +5,6 @@
  * etc) — anything in the registry flagged `targetsHex`. Like
  * TokenContextMenu, it pulls from the SAME `useCommandRegistry`
  * the dock uses, so no parallel dispatch.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.2
  */
 
 import React, { useCallback, useMemo } from 'react';

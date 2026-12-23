@@ -2,8 +2,6 @@
  * A solo campaign roster unit loses its frozen construction on the source
  * copy. Solo launch admitted that unit only with a bound copy, so the
  * suspended battle cannot settle without it and activation must block.
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import Database from 'better-sqlite3';
 

@@ -8,8 +8,6 @@
  * contents - plus recovery guidance; the panel announces via
  * role="alert"/aria-live and moves focus to its heading; row overflow
  * is summarized; and no partial replay is presented as complete.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import '@testing-library/jest-dom';

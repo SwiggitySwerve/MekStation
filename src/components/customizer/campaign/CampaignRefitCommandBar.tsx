@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import { useRouter } from 'next/router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';

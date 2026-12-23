@@ -1,8 +1,6 @@
 /**
  * Causality Graph Components
  * Barrel export for DAG visualization components.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 // Main graph container

@@ -44,8 +44,6 @@
  * ADDITIVE ONLY: no foreign key into `event_journal_*` or into matches.
  * These rows describe lineage over a stream and never become a second
  * authority on whether the stream's events exist.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 const MAX_SAFE_INTEGER = 9007199254740991;

@@ -3,8 +3,6 @@
  *
  * Focused hook for structure-related validation data.
  * Provides component type information for validation.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo } from 'react';

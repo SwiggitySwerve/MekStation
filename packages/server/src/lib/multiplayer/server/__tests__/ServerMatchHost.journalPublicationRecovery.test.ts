@@ -17,8 +17,6 @@
  *   that seat never receives the author's private reply;
  * - a committed replacement command is protected before the journal
  *   mirrors it, on retry, restart and a disabled-mode restart.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';

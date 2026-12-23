@@ -19,37 +19,18 @@ process.env.BROWSERSLIST_IGNORE_OLD_DATA ??= 'true';
 const e2eReadyURL = `${e2eBaseURL}/__playwright_e2e_ready__?runId=${encodeURIComponent(
   e2eRunId,
 )}`;
-const campRuntimeRouted = /^[0-9a-f]{64}$/.test(
-  process.env.CAMP01_RUNTIME_LEASE ?? '',
-);
-const campJsonCollection = Boolean(
-  campRuntimeRouted &&
-  process.env.PLAYWRIGHT_JSON_OUTPUT_DIR &&
-  process.env.PLAYWRIGHT_JSON_OUTPUT_NAME,
-);
 // CI records durations without replacing the GitHub/HTML failure reporters.
 // Each invocation owns its output file, including concurrent suite runners.
-const jsonCollection =
-  campJsonCollection || Boolean(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE);
-const playwrightResults =
-  campRuntimeRouted && process.env.CAMP01_PLAYWRIGHT_OUTPUT_DIR
-    ? process.env.CAMP01_PLAYWRIGHT_OUTPUT_DIR
-    : 'test-results';
-const playwrightHtml =
-  campRuntimeRouted && process.env.CAMP01_PLAYWRIGHT_HTML_DIR
-    ? process.env.CAMP01_PLAYWRIGHT_HTML_DIR
-    : 'playwright-report';
-const playwrightSnapshots =
-  campRuntimeRouted && process.env.CAMP01_PLAYWRIGHT_SNAPSHOT_DIR
-    ? process.env.CAMP01_PLAYWRIGHT_SNAPSHOT_DIR
-    : '.sisyphus/evidence/screenshots';
+const jsonCollection = Boolean(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE);
+const playwrightResults = 'test-results';
+const playwrightHtml = 'playwright-report';
+const playwrightSnapshots = '.sisyphus/evidence/screenshots';
 // Absolute on purpose: the standalone server (server.js) chdirs into
 // .next/standalone, so a relative path would put the databases there while
 // the specs read them from the repo root.
-const e2eRuntimeDir =
-  campRuntimeRouted && process.env.CAMP01_DATABASE_DIR
-    ? process.env.CAMP01_DATABASE_DIR
-    : path.resolve(`.sisyphus/e2e-runtime/${e2eRunId}`).replace(/\\/g, '/');
+const e2eRuntimeDir = path
+  .resolve(`.sisyphus/e2e-runtime/${e2eRunId}`)
+  .replace(/\\/g, '/');
 
 /**
  * Playwright configuration for MekStation E2E tests
@@ -92,19 +73,6 @@ export default defineConfig({
      listening; carries its own budget (MEKSTATION_E2E_WARMUP_TIMEOUT_MS),
      so no test timeout below is relaxed to pay for a compile. */
   globalSetup: './e2e/globalSetup.ts',
-
-  ...(campJsonCollection
-    ? {
-        metadata: {
-          camp01: {
-            artifactDir: process.env.CAMP01_ARTIFACT_DIR,
-            executionId: process.env.CAMP01_EXECUTION_ID,
-            invocationId: process.env.CAMP01_INVOCATION_ID,
-            runId: process.env.CAMP01_RUN_ID,
-          },
-        },
-      }
-    : {}),
 
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -166,17 +134,6 @@ export default defineConfig({
 
     /* Navigation timeout */
     navigationTimeout: 30 * 1000,
-
-    ...(campRuntimeRouted && process.env.CAMP01_BROWSER_STORAGE_STATE
-      ? { storageState: process.env.CAMP01_BROWSER_STORAGE_STATE }
-      : {}),
-    ...(campRuntimeRouted && process.env.CAMP01_BROWSER_DOWNLOADS_DIR
-      ? {
-          launchOptions: {
-            downloadsPath: process.env.CAMP01_BROWSER_DOWNLOADS_DIR,
-          },
-        }
-      : {}),
   },
 
   /* Configure projects for major browsers */
@@ -319,9 +276,6 @@ export default defineConfig({
       MULTIPLAYER_STORE: 'durable',
       MULTIPLAYER_DB_PATH: `${e2eRuntimeDir}/multiplayer-matches.db`,
       DATABASE_PATH: `${e2eRuntimeDir}/mekstation.db`,
-      ...(campRuntimeRouted && process.env.MEKSTATION_NEXT_DIST_DIR
-        ? { MEKSTATION_NEXT_DIST_DIR: process.env.MEKSTATION_NEXT_DIST_DIR }
-        : {}),
       // Fixture-only combat journal authority. Playwright's webServer.env
       // is a whitelist, so the QC plan's opt-in never reaches server.js
       // unless it is forwarded here, under a presence guard. It is passed

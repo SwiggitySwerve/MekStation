@@ -4,8 +4,6 @@
  * withheld from that player. The notice names only the match: no sequence,
  * revision, rules or other payload, and it never fires for a checkpoint that
  * leaves the public rules unchanged.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/simulation-system/spec.md */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';

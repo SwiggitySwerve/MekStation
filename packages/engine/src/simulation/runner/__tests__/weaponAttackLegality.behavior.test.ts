@@ -565,7 +565,7 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
       ]);
       expect(destroyedAndJammed.random.rollsConsumed).toBe(0);
     });
-    it('prevents a stale mount from firing when an earlier attacker in the same phase destroys its location', () => {
+    it('fires a mount whose location an earlier attacker destroys in the same phase', () => {
       const mlRightArm = makeMediumLaser('medium-laser-0', {
         location: 'RIGHT_ARM',
         mountingArcs: [FiringArc.Front, FiringArc.Right],
@@ -653,23 +653,17 @@ describe('SimulationRunner weapon attack legality (A1 / A2 / A6e / A8a)', () => 
         e1AiView?.weapons.map((w) => ({ id: w.id, destroyed: w.destroyed })),
       ).toEqual([
         { id: 'medium-laser-0', destroyed: false },
-        { id: 'medium-laser-1', destroyed: true },
+        { id: 'medium-laser-1', destroyed: false },
       ]);
-      expect(
-        invalidPayloads(events).filter((p) => p.attackerId === 'e1'),
-      ).toEqual([
-        expect.objectContaining({
-          attackerId: 'e1',
-          targetId: 'p1',
-          weaponId: 'medium-laser-1',
-          reason: 'WeaponDestroyed',
-        }),
-      ]);
+      expect(invalidPayloads(events)).toEqual([]);
       expect(
         declaredPayloads(events)
           .filter((p) => p.attackerId === 'e1')
           .map((p) => p.weapons),
-      ).toEqual([['medium-laser-0']]);
+      ).toEqual([['medium-laser-1'], ['medium-laser-0']]);
+      expect(
+        events.filter((e) => e.type === GameEventType.AttackResolved),
+      ).toHaveLength(3);
     });
   });
 

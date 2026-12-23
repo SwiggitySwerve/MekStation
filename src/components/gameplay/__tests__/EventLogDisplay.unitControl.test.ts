@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import { GamePhase, type IGameEvent } from '@/types/gameplay';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents';
 

@@ -13,8 +13,6 @@
  *   - Origin-only purchase outside creation flow is rejected.
  *   - Removal outside creation flow is rejected.
  *   - Removal inside creation flow refunds the recorded XP.
- *
- * @spec openspec/changes/add-pilot-spa-editor-integration/tasks.md
  */
 
 import {

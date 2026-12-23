@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import fs from 'node:fs';
 import path from 'node:path';
 

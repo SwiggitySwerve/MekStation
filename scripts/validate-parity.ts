@@ -14,8 +14,6 @@
  *   --filter <pattern>  Filter units by path pattern (e.g., "3039u")
  *   --verbose           Show detailed progress
  *   --help              Show this help message
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 import * as path from 'path';

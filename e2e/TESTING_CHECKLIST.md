@@ -7,6 +7,15 @@
 - `flow-audit` registers only with `MEKSTATION_FLOW_ID` (invoke via `npm run qc:flow`); `scenario-pack-mint` registers only with `MEKSTATION_MINT_PACK_ID` (invoke via `node scripts/qc/mint-scenario-pack.mjs <pack-id>`, never through ordinary `npm run test:e2e`).
 - Use `node scripts/playwright/run-playwright.mjs ...` in repo scripts so run IDs, `.sisyphus/e2e-runtime/<runId>/`, and server setup stay consistent.
 
+## Flow audits
+
+`npm run qc:flow -- <flow-id>` plays one path through the real app and writes a catalog of screenshots, console errors and timings to `.sisyphus/evidence/flow-audit/<runId>/`. `npm run qc:ux-audit` does the same for every journey. Both are evidence for a reviewer and never decide a merge.
+
+- `--list` prints the flows and checkpoints of `e2e/flows/manifest.ts`, without a browser.
+- `--until <checkpoint>` stops early. `--viewport mobile|tablet|desktop|<W>x<H>` sets the size.
+- `--hold` uses your own running server and leaves the result in place, so you can open it yourself. Start that server with `NEXT_PUBLIC_E2E_MODE=true PLAYWRIGHT_E2E_RUN_ID=mekstation-flow-hold npm run dev` (not `dev:e2e`). It can only stop at a checkpoint marked `holdSafe`: anything else lives in the test browser and is gone when that closes.
+- The last line printed is `FLOW_AUDIT_SUMMARY=<path>`, a JSON summary for scripts.
+
 ## Quick Start
 
 ```bash

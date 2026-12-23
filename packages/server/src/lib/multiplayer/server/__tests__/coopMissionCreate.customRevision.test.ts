@@ -7,8 +7,6 @@
  * and must refuse before any match write when a pinned revision is
  * missing or unreadable. Recovery keeps the recorded snapshots after the
  * library changes again.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import assert from 'node:assert/strict';

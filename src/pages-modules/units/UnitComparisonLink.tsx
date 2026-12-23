@@ -1,4 +1,3 @@
-/** @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md */
 import Link from 'next/link';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';

@@ -4,9 +4,6 @@
  * Infantry equivalent of the mech `PreviewTab`: reads ONLY the infantry store,
  * builds an `IInfantryRecordSheetUnitInput` object, and wires the Download-PDF
  * / Print toolbar actions to `RecordSheetService`.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import React, { useMemo, useState } from 'react';

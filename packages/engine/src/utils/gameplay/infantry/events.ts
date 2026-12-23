@@ -4,9 +4,6 @@
  * Discriminated-union event types emitted by the infantry combat pipeline.
  * Resolvers collect these into a `readonly InfantryEvent[]` on their return
  * value; the combat engine is expected to fan them out to its event bus.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-infantry-combat-behavior/specs/infantry-unit-system/spec.md
  */
 
 // ============================================================================

@@ -3,7 +3,6 @@
  * targets: one is resolved, several are ambiguous, none is dangling when
  * required and absent when optional. Dangling and ambiguous links are also
  * findings, so the coordinator can block on findings alone.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import {
   type ISqliteLink,

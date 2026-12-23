@@ -2,8 +2,6 @@
  * Auto-Grant Rank Awards
  *
  * Awards automatically granted when reaching certain ranks.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

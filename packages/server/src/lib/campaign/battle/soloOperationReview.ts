@@ -1,8 +1,6 @@
 /**
  * The review keeps the original, generated force identities. A launch
  * rechecks that the live campaign and encounter still match that review.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';

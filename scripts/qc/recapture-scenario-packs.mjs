@@ -3,8 +3,8 @@
  * Scenario Pack Nightly Recapture — CLI entry point (task 6.1, design D7
  * layer 4: "CI re-capture with invariant-level comparison").
  *
- * Thin dispatcher, mirroring `scripts/qc/run-flow-audit.mjs` /
- * `validate-flow-audit.mjs`'s own tsx-subprocess pattern: the real logic
+ * Thin dispatcher, mirroring `scripts/qc/run-flow-audit.mjs`'s own
+ * tsx-subprocess pattern: the real logic
  * (zod schema/pin re-validation, re-mint orchestration, per-genesis-class
  * invariant comparison) lives in the typed sidecar
  * `recapture-scenario-packs-core.ts` so it can import the pack library's
@@ -19,9 +19,6 @@
  *
  * Usage:
  *   node scripts/qc/recapture-scenario-packs.mjs [--pack <id>[,<id>...]] [--json]
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7, R6, R9)
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

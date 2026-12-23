@@ -2,11 +2,6 @@
  * Phase 4 of `add-combat-fidelity-suite` — alpha-strike shutdown
  * scenario test (task 4.6).
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Heat Lifecycle Events" (Scenario: "Atlas alpha-strike at heat 0
- *       produces shutdown event chain")
- *
  * Strategy:
  *   - Drive `runHeatPhase` directly with a hand-built unit at heat 0
  *     after firing a synthetic Atlas alpha-strike (~30 heat). The

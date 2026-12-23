@@ -20,9 +20,6 @@ import {
  * The binary "0 ammo = culled" rule is unchanged — runway only modulates
  * *priority*, never *eligibility*. This module is a pure deterministic
  * function of weapon/ammo state — it never consumes `SeededRandom`.
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Ammo-Runway Projection
  */
 
 import type { IWeapon } from './types';

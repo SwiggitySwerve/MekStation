@@ -3,7 +3,6 @@
  * section, in place of the default cut of that section. A print without an
  * entry, or whose board mesh changed since the fit, keeps the default cuts.
  * `scripts/miniatures/fittedLossCuts.ts` writes the data.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { logger } from '@/utils/logger';
 

@@ -5,8 +5,6 @@
  * after dropping the v12 record is clean; payload/state CHECK law and
  * opaque-ref shape hold; DELETE is refused; legal present-to-erased
  * updates work; and writes never touch action_audit or journal rows.
- *
- * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import Database from 'better-sqlite3';

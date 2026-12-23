@@ -1,5 +1,4 @@
 /** Scripted examples only. No game session, dice stream or campaign writes.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type {
   GamePhase,

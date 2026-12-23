@@ -1,5 +1,4 @@
 import { act, render, screen } from '@testing-library/react';
-/** @spec harden-unit-and-combat-rules/battle-value-system */
 import { readFileSync } from 'node:fs';
 import React from 'react';
 

@@ -1,7 +1,7 @@
-/** @spec openspec/specs/game-state-management/spec.md */
 import {
   IAttackDeclaredPayload,
   IAttacksRevealedPayload,
+  IAttackLockedPayload,
   IFacingChangedPayload,
   IGameEvent,
   IGameState,
@@ -23,6 +23,8 @@ import {
 } from '@/utils/gameplay/movement/conversionAccounting';
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
+
+import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 
 export function applyMovementDeclared(
   state: IGameState,
@@ -360,7 +362,9 @@ export function applyAttackLocked(
     units: {
       ...state.units,
       [unitId]: {
-        ...unit,
+        ...((event.payload as IAttackLockedPayload).clearTurretJam
+          ? withTurretJamCleared(unit)
+          : unit),
         lockState: LockState.Locked,
       },
     },

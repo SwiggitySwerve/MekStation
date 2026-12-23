@@ -6,9 +6,6 @@
  * survives caller mutation; unknown format/version, binding mismatch,
  * ambiguous attribution, and the generic missing-version fallback all fail
  * closed with typed source identity.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import {

@@ -16,9 +16,6 @@
  *  - After a successful click, the banner reloads the encounter list
  *    so the cleared row's banner disappears (the hydrated encounter no
  *    longer reports either side as missing).
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Encounter Detail Page Repair Banner)
  */
 
 import { useCallback, useState } from 'react';

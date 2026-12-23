@@ -2,8 +2,6 @@
  * Validation Rule Registry
  *
  * Manages registration and retrieval of validation rules.
- *
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 import {

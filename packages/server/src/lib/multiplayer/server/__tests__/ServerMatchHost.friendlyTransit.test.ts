@@ -6,9 +6,6 @@
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
  * (`Compute.java:567-761`, `stackingViolation` / `isEnemyIn`), as cited by
  * `packages/engine/src/utils/gameplay/movement/stacking.ts`.
- *
- * @spec openspec/specs/movement-system/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type { IHexCoordinate } from '@/types/gameplay';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';

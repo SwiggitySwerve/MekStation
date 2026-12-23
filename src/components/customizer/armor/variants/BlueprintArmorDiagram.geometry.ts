@@ -2,8 +2,6 @@
  * Blueprint biped armor geometry: the plates built from the record-sheet
  * outlines (inset so neighbours stay apart, with focus rings outside them),
  * the view frames, the fists and the type sizes, all in record-sheet units.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import { MechLocation } from '@/types/construction';

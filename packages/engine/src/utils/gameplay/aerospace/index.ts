@@ -1,7 +1,5 @@
 /**
  * Aerospace Combat — barrel export
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/combat-resolution/spec.md
  */
 
 export * from './state';

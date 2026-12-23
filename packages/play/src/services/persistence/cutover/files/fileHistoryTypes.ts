@@ -4,9 +4,7 @@
  * reports can be aggregated without carrying record bodies or credentials.
  * See RULES.md §History analysis.
  *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/vault-sync/spec.md
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 import type {

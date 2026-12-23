@@ -17,8 +17,6 @@
  *
  * IMembershipRecord is not widened. Grant scopes ride separately into
  * the projection filter.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4)
  */
 
 import { sha256 } from 'js-sha256';

@@ -1,7 +1,6 @@
 /**
  * Server-only durable public application evidence. Receipt issuance and consumer
  * completion belong to the delivery layer; this owner never accepts a wire cut.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/coop-campaign-sync/spec.md
  */
 import type Database from 'better-sqlite3';
 

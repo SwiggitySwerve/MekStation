@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/unit-services/spec.md */
 import {
   readBlkProtoEquipmentEntry,
   readBlkProtoEquipmentName,

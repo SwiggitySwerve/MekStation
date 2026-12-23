@@ -4,7 +4,6 @@
  * Storage / IDBFactory handles. Nothing here migrates or writes records.
  * `buildBrowserInventory` reads a verified snapshot semantically (ids,
  * versions, links, issues) for the migration coordinator to join with SQLite.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 export {

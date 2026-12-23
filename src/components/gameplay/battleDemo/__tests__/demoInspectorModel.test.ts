@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
- */
 import type { IMechToken } from '@/types/gameplay';
 
 import {

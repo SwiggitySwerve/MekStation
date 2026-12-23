@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
- */
 import { act, render, renderHook } from '@testing-library/react';
 import React, { StrictMode } from 'react';
 // The browser server build needs MessageChannel, which jsdom lacks.

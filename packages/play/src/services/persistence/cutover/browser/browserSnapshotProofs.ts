@@ -3,7 +3,6 @@
  * captured strings, so any changed byte, key, schema field or record count
  * changes the store, database and snapshot proofs. `capturedAt` is excluded,
  * so two captures of identical content carry the same proof.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import { sha256Sync } from '@/utils/events/hashUtils';

@@ -12,8 +12,6 @@
  * `population?`. Future extensions (industrial rating, system stats,
  * jump-distance graph) layer on as optional fields when the full SUCKit
  * import lands; the MVP shape stays a strict subset.
- *
- * @spec openspec/changes/wire-starmap-into-campaign/specs/starmap-interface/spec.md
  */
 
 /**

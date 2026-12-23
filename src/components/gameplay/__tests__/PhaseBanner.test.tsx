@@ -1,8 +1,5 @@
 /**
  * PhaseBanner Component Tests
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

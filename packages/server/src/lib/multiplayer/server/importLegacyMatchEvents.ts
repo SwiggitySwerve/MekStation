@@ -25,9 +25,6 @@
  * stream as revision 0, so a retained log that starts at K>0 would be
  * a revision conflict — which is the right answer for a live command
  * and the wrong one for adopting a log that honestly begins later.
- *
- * @spec openspec/changes/adopt-combat-event-journal-authority/design.md (D4)
- * @spec openspec/changes/adopt-combat-event-journal-authority/tasks.md (1.3)
  */
 
 import { sha256 as sha256Pure } from 'js-sha256';

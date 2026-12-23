@@ -10,7 +10,6 @@
  * roster projection (`IRosterUnitProjection`, which carries the derived
  * `readiness`) and the repair-bay ticket list.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/MechBay
  */
 

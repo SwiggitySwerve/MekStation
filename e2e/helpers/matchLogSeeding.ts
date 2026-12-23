@@ -223,8 +223,7 @@ export function asSeededMatchesRowFields(
  * 'sequence']` + `byMatchId`/`bySavedAt` indexes, `matches` keyPath
  * `'matchId'` + `byStatus`/`byLastActivity` indexes). This is the exact
  * mechanism `/gameplay/games/:id`'s cold route mount recovers from —
- * front-door state seeding, not seam injection (design.md "Technical
- * Approach").
+ * front-door state seeding, not seam injection.
  *
  * The `page.evaluate` callback below is stringified and executed in the
  * browser realm: it MUST NOT close over any outer TypeScript function or

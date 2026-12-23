@@ -2,8 +2,6 @@
  * Force Management Interfaces
  *
  * Core type definitions for force organization and pilot-mech assignments.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 
 import type { UnitFamily } from '../unit/UnitIndex';

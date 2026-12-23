@@ -6,7 +6,6 @@
  * versions and exact values. Nothing is migrated, parsed into domain types or
  * written. Anything that cannot be reproduced exactly is refused, never
  * skipped: the whole capture fails and lists every refusal.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import {

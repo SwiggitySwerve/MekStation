@@ -5,8 +5,6 @@
  * when present, falls back to `delta.unitId` when absent (byte-for-byte
  * legacy compat), skips without failing when the linkage is unresolvable,
  * and leaves kill attribution keyed on the session `unitId`.
- *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-combat-loop/spec.md
  */
 import { afterEach, describe, expect, it } from '@jest/globals';
 

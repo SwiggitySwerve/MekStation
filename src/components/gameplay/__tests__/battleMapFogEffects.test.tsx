@@ -456,7 +456,6 @@ describe('unit token effects under fog', () => {
     expect(token).toHaveAttribute('data-token-facing', `${Facing.Southwest}`);
   });
 
-  // @spec openspec/specs/tactical-map-interface/spec.md
   it('shows no carrier badge or damage number on a passenger at its last-known hex', () => {
     const host = mechToken('host', { position: GHOST_HEX });
     const passenger = {

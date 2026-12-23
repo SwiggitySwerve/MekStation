@@ -24,8 +24,6 @@
  * functions. Doing it per surface let them disagree. An event with
  * nothing to remove keeps its identity, so a frame the projector does
  * not touch is still the object the authority published.
- *
- * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import type {

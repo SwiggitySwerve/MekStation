@@ -11,8 +11,6 @@
  * `target-pending` is written by 17.2-b after the campaign replacement
  * receipt lands. `completed` stays reserved for 17.3. This file still
  * does not write those states.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-combat-loop/spec.md
  */
 
 import type Database from 'better-sqlite3';

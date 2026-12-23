@@ -24,9 +24,6 @@
  * `PrintProtoMek`). The `IdConstants` field name is noted per entry.
  * No catalogued ID diverges from `IdConstants`. Divergences, where they
  * exist, are flagged inline with a `DIVERGENCE:` comment.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/mm-data-asset-integration/spec.md
- *   (Requirement: Canonical Template Element ID Catalog)
  */
 
 /**

@@ -19,11 +19,6 @@
  * fires nowhere `pagehide` does not, and registering it disables bfcache
  * in some engines, which is a regression in a fix whose whole purpose is
  * not losing state.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D6)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
- *   - Requirement: Pending client mutations are flushed before the document is discarded
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

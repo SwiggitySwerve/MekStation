@@ -1,7 +1,5 @@
 /**
  * Board-only selection marks for the hosted surface.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import type { IUnitToken } from '@/types/gameplay';
 

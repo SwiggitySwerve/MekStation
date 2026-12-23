@@ -7,8 +7,6 @@
  * This is the same trap that bit Phase 1's `selectTarget`; if a future
  * change introduces non-deterministic engine consumption, this test
  * MUST fail.
- *
- * @spec openspec/specs/simulation-system/spec.md
  */
 
 import {

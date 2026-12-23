@@ -32,6 +32,10 @@ const TARGET_VISIBLE_EVENTS = new Set<GameEventType>([
   GameEventType.PhysicalAttackResolved,
 ]);
 
+/**
+ * An event type missing from the lists above is sent to anyone who can see its
+ * unit. Add an event that reveals a plan or a hidden unit to a stricter list.
+ */
 export function classifyGameEventVisibility(event: {
   readonly type: GameEventType;
   readonly visibility?: GameEventVisibility;

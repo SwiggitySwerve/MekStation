@@ -36,7 +36,6 @@
  * The match store records completion and the current outcome id. The
  * campaign inbox lives in the journal database. CombatRewindBoundary
  * resolves both sources, including legacy deliveries by match id.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

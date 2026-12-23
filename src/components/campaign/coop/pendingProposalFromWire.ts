@@ -9,8 +9,6 @@
  *
  * Lives beside the connected surface rather than inside it: it is pure
  * wire parsing with no React in it.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';

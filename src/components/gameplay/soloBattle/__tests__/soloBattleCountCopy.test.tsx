@@ -1,7 +1,6 @@
 /**
  * Solo battle count copy reads "1 hex" / "2 hexes" and "1 weapon" /
  * "2 weapons" through the shared plural owner.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';

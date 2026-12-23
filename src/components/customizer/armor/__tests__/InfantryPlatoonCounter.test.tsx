@@ -7,11 +7,6 @@
  *  - Strength progressbar aria attributes are correct
  *  - "No per-location armor" notice is rendered
  *  - Defaults to full strength when currentTroopers is not supplied
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *       Requirement: Infantry Platoon Counter
- *       Scenario: Color thresholds match TechManual §infantry damage
- *       Scenario: No per-location armor notice present
  */
 
 import { render, screen } from '@testing-library/react';

@@ -7,9 +7,6 @@
  * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  *   - `battlevalue/BVCalculator.java:232-242` (`processBaseBV` — legitimate `0` BV)
  *   - `verifier/TestInfantry.java:550-556` (`getWeight` — infantry has no fixed chassis tonnage)
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

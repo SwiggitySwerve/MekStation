@@ -1,8 +1,5 @@
 /**
  * Campaign migration ladder tests (tasks 2.3)
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- *   - Requirement: Schema Version and Migration Ladder
  */
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';

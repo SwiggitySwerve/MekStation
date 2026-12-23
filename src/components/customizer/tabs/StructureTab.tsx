@@ -4,9 +4,6 @@
  * Configuration of structural components (engine, gyro, structure, cockpit)
  * and movement settings. Uses movement-first design where Walk MP determines
  * engine rating.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import React, { useCallback } from 'react';

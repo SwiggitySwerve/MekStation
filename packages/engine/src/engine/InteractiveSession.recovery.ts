@@ -1,5 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
-
 import type {
   AssignedDesignResult,
   AssignedDesignUnit,

@@ -2,8 +2,6 @@
  * StateDiffPanel Component
  * Side-by-side display showing "Before" and "After" state with diff visualization.
  * Uses Card components with headers showing sequence numbers and timestamps.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useMemo } from 'react';

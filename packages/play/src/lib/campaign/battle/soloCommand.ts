@@ -2,8 +2,6 @@
  * The closed set of requests a solo campaign's owner can send, and what the
  * server replies. The route validates with this schema and the browser
  * builds its requests from the same types.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { z } from 'zod';
 

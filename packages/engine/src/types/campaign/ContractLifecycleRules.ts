@@ -1,8 +1,12 @@
 /** Version and persisted-state contract for staged completion. Writer stays dark.
- * @spec openspec/changes/add-contract-lifecycle-s1/specs/mission-contracts/spec.md
  */
 import { z } from 'zod';
 
+/**
+ * Do not raise this to 2 until orphaned `.lifecycle` storage slots can be
+ * recovered and a second version 2 campaign cannot replace the first one's slot
+ * (lifecycleStorage.ts).
+ */
 export const CURRENT_LIFECYCLE_RULES_WRITER = 1;
 export const MAX_SUPPORTED_LIFECYCLE_RULES_VERSION = 2;
 

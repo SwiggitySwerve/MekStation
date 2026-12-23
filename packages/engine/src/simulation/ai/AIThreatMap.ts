@@ -19,9 +19,6 @@
  * independent of the order of either input list (design D1) — entries are
  * ranked by aggregate threat descending, ties broken by canonical
  * lexicographic `enemyId` order. No `SeededRandom` is consumed.
- *
- * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
- *   Requirement: Multi-Unit Threat Aggregation
  */
 
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';

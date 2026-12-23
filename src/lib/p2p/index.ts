@@ -15,8 +15,6 @@
  *   // Create or join a room, then sync items
  * }
  * ```
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 // Types

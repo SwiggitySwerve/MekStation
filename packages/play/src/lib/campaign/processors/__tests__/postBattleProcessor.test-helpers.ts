@@ -1,7 +1,5 @@
 /**
  * Tests for postBattleProcessor — Phase 3 Wave 2.
- *
- * @spec openspec/changes/add-post-battle-processor/specs/post-battle-processor/spec.md
  */
 import { describe, it, expect, afterEach } from '@jest/globals';
 

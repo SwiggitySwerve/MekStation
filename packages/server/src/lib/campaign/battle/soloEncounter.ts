@@ -1,8 +1,5 @@
 /**
  * Only the local source issues launch receipts and commits accepted actions.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import type Database from 'better-sqlite3';
 

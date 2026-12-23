@@ -13,8 +13,6 @@
  *
  * Refused commands return their entropy to the next capture, so the
  * effective dice cursor advances only with journaled commands.
- *
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';

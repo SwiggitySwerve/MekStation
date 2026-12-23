@@ -7,8 +7,6 @@
  * even though the branches leaf shipped every table above it. This suite
  * pins what the pin did (row a), what replaces it (row b), and that
  * lifting it changed no stored history (row d).
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

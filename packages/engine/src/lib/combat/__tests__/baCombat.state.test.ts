@@ -5,8 +5,6 @@
  *   §1 — initial-state population, dead-trooper retention, helper thresholds
  *   §2 — distribute 4 damage on full squad; re-roll skips dead trooper;
  *         trooper killed when armor reaches 0; TacOps crit-slot trigger
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -48,7 +48,6 @@ function buildQuickGameStockUnit(
 /** Existing quick-pick presets and browsed units share the same BV and pilot defaults. */
 export const buildQuickGameDemoUnit = buildQuickGameStockUnit;
 
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 export async function loadQuickGameStockDesign(
   id: string,
 ): Promise<IQuickGameUnitRequest> {

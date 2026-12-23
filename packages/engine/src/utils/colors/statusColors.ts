@@ -2,8 +2,6 @@
  * Status and Interactive State Colors
  *
  * Colors for validation states, allocation status, and interactive feedback.
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 /**
