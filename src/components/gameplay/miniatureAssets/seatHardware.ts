@@ -132,8 +132,12 @@ function arrangeSeat(
   drawing: typeof drawGun,
 ): ISeatHardware {
   const layout = weaponLayout(seat.weaponLayouts, styles);
-  // The artist's muzzle plane, in body coordinates, for a gun alone here.
-  const reach = styles.length === 1 ? artistReach(seat, styles[0]) : undefined;
+  // The artist's muzzle plane, in body coordinates, for a gun alone here. A
+  // gun as long as its twin has none: it has that length where it stands.
+  const reach =
+    styles.length === 1 && sizing.twinReach === undefined
+      ? artistReach(seat, styles[0])
+      : undefined;
   const muzzle =
     reach === undefined
       ? undefined
@@ -183,7 +187,7 @@ function buildSeat(
   const gun = (
     style: ModuleStyle,
     recessedNozzle?: boolean,
-    front?: number,
+    front: number | undefined = sizing.twinReach,
   ) => {
     const { across, along } = gunFactors(style, sizing);
     const look = { level, group: seat.group, style, across, recessedNozzle };
