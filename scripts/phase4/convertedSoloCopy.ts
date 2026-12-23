@@ -196,7 +196,7 @@ export function inspectOlderInput(bytes: Buffer): Schema1Envelope {
     parsed.schemaVersion !== 1
   )
     refuse('Expected an older schema-1 envelope without D2 identity');
-  const legacy = parsed as unknown as Schema1Envelope;
+  const legacy = parsed as Schema1Envelope;
   const body = legacy.body as SerializedCampaignBody & Record<string, unknown>;
   const later = Object.keys(body ?? {}).filter(
     (key) => !SCHEMA_1_BODY_KEYS.has(key),

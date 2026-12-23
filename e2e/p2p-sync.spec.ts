@@ -245,25 +245,3 @@ test.describe('P2P Sync - Multiple Items', () => {
     await expect(itemsList).toContainText('Locust LCT-1V');
   });
 });
-
-// =============================================================================
-// Multi-Peer Tests — deferred (needs real multi-context WebRTC harness)
-// =============================================================================
-
-// fixme(Wave 2 `reconcile-multiplayer-coop-reality`): BroadcastChannel does
-// not cross Playwright's isolated browser contexts. Replace this
-// describe.fixme with two-context/WebRTC transport assertions once the
-// harness owns real multi-peer transport + reconnect simulation.
-test.describe.fixme('P2P Sync - Multi-Peer Flow', () => {
-  test('two peers can connect via room code', async () => {
-    // Placeholder until multi-peer e2e harness lands.
-  });
-
-  test('data syncs between connected peers', async () => {
-    // Placeholder until multi-peer e2e harness lands.
-  });
-
-  test('peer reconnects after network interruption', async () => {
-    // Placeholder until multi-peer e2e harness lands.
-  });
-});

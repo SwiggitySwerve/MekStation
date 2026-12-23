@@ -17,14 +17,9 @@ function loadHandler(): (
   req: NextApiRequest,
   res: NextApiResponse,
 ) => Promise<void> {
-  let mod: {
-    default?: (req: NextApiRequest, res: NextApiResponse) => Promise<void>;
-  } = {};
-  try {
-    mod = jest.requireActual('@/pages/api/multiplayer/auth/local-seats');
-  } catch {}
-  expect(typeof mod.default).toBe('function');
-  return mod.default!;
+  return jest.requireActual<
+    typeof import('@/pages/api/multiplayer/auth/local-seats')
+  >('@/pages/api/multiplayer/auth/local-seats').default;
 }
 import {
   getSQLiteService,
