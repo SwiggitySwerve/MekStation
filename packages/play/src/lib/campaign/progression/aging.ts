@@ -283,13 +283,13 @@ export function calculateAge(
   const current =
     typeof currentDate === 'string' ? new Date(currentDate) : currentDate;
 
-  let age = current.getFullYear() - birth.getFullYear();
+  let age = current.getUTCFullYear() - birth.getUTCFullYear();
 
   // Adjust if birthday hasn't occurred yet this year
-  const birthMonth = birth.getMonth();
-  const birthDay = birth.getDate();
-  const currentMonth = current.getMonth();
-  const currentDay = current.getDate();
+  const birthMonth = birth.getUTCMonth();
+  const birthDay = birth.getUTCDate();
+  const currentMonth = current.getUTCMonth();
+  const currentDay = current.getUTCDate();
 
   if (
     currentMonth < birthMonth ||
@@ -323,8 +323,8 @@ export function isBirthday(
     typeof currentDate === 'string' ? new Date(currentDate) : currentDate;
 
   return (
-    birth.getMonth() === current.getMonth() &&
-    birth.getDate() === current.getDate()
+    birth.getUTCMonth() === current.getUTCMonth() &&
+    birth.getUTCDate() === current.getUTCDate()
   );
 }
 

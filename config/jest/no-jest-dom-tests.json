@@ -3111,6 +3111,7 @@
   "src/__tests__/integration/vaultSharing.sqlite.test.ts",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.coop.test.tsx",
   "src/__tests__/pages/gameplay/campaigns/gm-ledger.inflight.test.tsx",
+  "src/__tests__/pages/gameplay/campaigns/starmap.coop.test.tsx",
   "src/__tests__/pages/gameplay/encounters/create.test.tsx",
   "src/__tests__/pages/gameplay/encounters/networkedEntryPolicy.test.tsx",
   "src/__tests__/pages/gameplay/games/entryGuards.test.tsx",

@@ -17,6 +17,7 @@ import React from 'react';
 import { repairKindShortLabel } from '@/components/campaign/campaignStatusLabels';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import {
   type IRepairTicket,
   type RepairTicketKind,
@@ -125,7 +126,7 @@ export function RepairPreviewPanel({
                 className="font-mono text-lg text-cyan-400"
                 data-testid="repair-total-hours"
               >
-                {totalHours}
+                {formatTechHours(totalHours)}
               </div>
             </div>
           </div>
@@ -155,7 +156,7 @@ export function RepairPreviewPanel({
                   </span>
                 </div>
                 <div className="text-text-theme-primary font-mono text-sm">
-                  {g.hours} h
+                  {formatTechHours(g.hours)} h
                 </div>
               </li>
             ))}

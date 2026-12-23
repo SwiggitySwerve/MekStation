@@ -146,7 +146,7 @@ const defaultSourceAnchors = [
       'buildRosterRecoveryPatchesFromExternalEffects',
       'gm.roster.recovery',
       'isRosterPilotRecovering',
-      'RETURNED_TO_DUTY',
+      'RETURNED_TO_DUTY.status',
       ':recovery',
       'recovery advanced',
     ],

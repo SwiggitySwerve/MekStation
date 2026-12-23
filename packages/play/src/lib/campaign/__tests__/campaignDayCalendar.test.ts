@@ -1,82 +1,81 @@
 /**
- * Advancing a campaign day must move the CALENDAR by one day (#1340).
+ * A campaign date is the UTC date of its instant, whatever time zone the
+ * player is in (#1340).
  *
- * The campaign date is a game-calendar date. Advancing it by adding 24
- * hours of elapsed time makes the game calendar depend on the player's
- * real-world timezone: in a zone that observes daylight saving, the
- * autumn fall-back adds an extra real hour to the day, so 100 advances
- * move the local calendar only 99 days. A player in Denver loses a
- * campaign day every autumn; a player in UTC never does.
- *
- * The boundary is pinned explicitly rather than taken from the current
- * clock. A test that only fails when today happens to sit within an hour
- * of midnight, in a DST zone, some months before a transition, is a test
- * that reports the bug as a flake.
+ * Local date arithmetic passes these under UTC, which is what CI runs. To see
+ * them catch it, set the zone on the process: TZ=America/Denver npx jest <file>.
  */
 
+import { createLoan, makePayment } from '@/lib/finances/loanService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
+import { Money } from '@/types/campaign/Money';
 
+import {
+  addCampaignDays,
+  addCampaignMonths,
+  campaignDaysBetween,
+  formatCampaignDate,
+} from '../campaignCalendar';
 import { advanceDay } from '../dayAdvancement';
 import { buildPopulatedCampaign } from '../persistence/__tests__/campaignFixture';
+import { calculateAge, isBirthday } from '../progression/aging';
 
-/** True when the host zone observes DST across the pinned window. */
-function hostObservesDst(): boolean {
-  const before = new Date(2026, 9, 1).getTimezoneOffset();
-  const after = new Date(2026, 11, 1).getTimezoneOffset();
-  return before !== after;
-}
+const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
-describe('campaign day advancement across a DST boundary', () => {
-  it('moves the calendar one day per advance, whatever the clock does', () => {
-    if (!hostObservesDst()) {
-      // On a fixed-offset host (CI runs UTC) the arithmetic cannot be
-      // distinguished, so state that rather than pass silently for the
-      // wrong reason. The row below still runs everywhere.
-      expect(hostObservesDst()).toBe(false);
-      return;
-    }
-
-    // 00:30 local on a day whose 100-day window crosses the autumn
-    // fall-back. The early hour is what makes an hour of drift flip the
-    // calendar date.
-    const start = new Date(2026, 7, 24, 0, 30, 0, 0);
+describe('campaign dates', () => {
+  it('moves one date per advance across both clock changes of a year', () => {
+    // US clocks change on 1 November 2026 and 14 March 2027.
+    const start = day('2026-08-24');
     let campaign = { ...buildPopulatedCampaign(), currentDate: start };
 
-    for (let day = 0; day < 100; day += 1) {
+    for (let count = 0; count < 100; count += 1) {
       campaign = advanceDay(campaign, campaignDayStores).campaign;
     }
 
-    const expected = new Date(start);
-    expected.setDate(expected.getDate() + 100);
-    expect(campaign.currentDate.toDateString()).toBe(expected.toDateString());
+    expect(campaign.currentDate.toISOString()).toBe('2026-12-02T00:00:00.000Z');
+    expect(addCampaignDays(start, 240).toISOString()).toBe(
+      '2027-04-21T00:00:00.000Z',
+    );
   });
 
-  it('keeps the local time-of-day stable across the transition', () => {
-    // Elapsed-time arithmetic shifts the campaign clock by an hour at the
-    // transition. Nothing should read the time component of a campaign
-    // date, but a date that silently drifts an hour is how a "day" ends
-    // up 23 hours long for anyone who does.
-    const start = new Date(2026, 9, 25, 12, 0, 0, 0);
-    let campaign = { ...buildPopulatedCampaign(), currentDate: start };
-
-    for (let day = 0; day < 20; day += 1) {
-      campaign = advanceDay(campaign, campaignDayStores).campaign;
-    }
-
-    expect(campaign.currentDate.getHours()).toBe(12);
+  it('keeps the day of the month, or the last day of a shorter month', () => {
+    expect(addCampaignMonths(day('2026-10-15'), 1)).toEqual(day('2026-11-15'));
+    expect(addCampaignMonths(day('2026-01-31'), 1)).toEqual(day('2026-02-28'));
+    expect(addCampaignMonths(day('2026-11-01'), 3)).toEqual(day('2027-02-01'));
   });
 
-  it('advances exactly one calendar day at a time', () => {
-    const start = new Date(2026, 10, 1, 0, 30, 0, 0);
-    const campaign = {
-      ...buildPopulatedCampaign(),
-      currentDate: start,
-    };
+  it('counts the dates crossed, not the hours', () => {
+    const late = new Date('2026-10-31T23:30:00.000Z');
+    const early = new Date('2026-11-02T00:10:00.000Z');
+    expect(campaignDaysBetween(late, early)).toBe(2);
+    expect(campaignDaysBetween(early, late)).toBe(0);
+    expect(
+      campaignDaysBetween(
+        day('2026-11-01'),
+        new Date('2026-11-01T23:59:00.000Z'),
+      ),
+    ).toBe(0);
+  });
 
-    const advanced = advanceDay(campaign, campaignDayStores).campaign;
+  it('shows the date the campaign is on', () => {
+    const shown = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC' });
+    expect(formatCampaignDate(day('3025-06-15'))).toBe(
+      shown.format(day('3025-06-15')),
+    );
+    expect(formatCampaignDate(day('3025-06-15'))).toContain('15');
+  });
 
-    const expected = new Date(start);
-    expected.setDate(expected.getDate() + 1);
-    expect(advanced.currentDate.toDateString()).toBe(expected.toDateString());
+  it('keeps a loan payment on its date across a clock change', () => {
+    const loan = createLoan(new Money(12_000), 0.05, 12, day('2026-10-15'));
+    expect(loan.nextPaymentDate).toEqual(day('2026-11-15'));
+    expect(makePayment(loan).updatedLoan.nextPaymentDate).toEqual(
+      day('2026-12-15'),
+    );
+  });
+
+  it('reads a birthday stored with a time of day on its own date', () => {
+    expect(isBirthday('2000-06-15', '3025-06-15T23:00:00.000Z')).toBe(true);
+    expect(calculateAge('3000-06-15', '3025-06-15T23:00:00.000Z')).toBe(25);
+    expect(calculateAge('3000-06-15T23:00:00.000Z', '3025-06-15')).toBe(25);
   });
 });

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 
 import type { DayReport } from '@/lib/campaign/dayAdvancement';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { Money } from '@/types/campaign/Money';
 
 import { DayReportPanel } from '../DayReportPanel';
@@ -67,17 +68,17 @@ describe('DayReportPanel', () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(firstReport.date.toLocaleDateString(), {
+      screen.getByText(formatCampaignDate(firstReport.date), {
         selector: 'summary',
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(finalReport.date.toLocaleDateString(), {
+      screen.getByText(formatCampaignDate(finalReport.date), {
         selector: 'summary',
       }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText(eventlessReport.date.toLocaleDateString(), {
+      screen.queryByText(formatCampaignDate(eventlessReport.date), {
         selector: 'summary',
       }),
     ).not.toBeInTheDocument();
