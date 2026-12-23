@@ -395,7 +395,8 @@ describe.each(LEVELS)('a gun as short as a lens at %s detail', (level) => {
   });
   const twin = { ...gun('b'), location: L.RIGHT_TORSO };
   const under = armor([20, 60], [-4, 0.5], [-5, 30]);
-  const table = tableOf(seat(), lens);
+  const port = { ...seat(), lensLengths: { lens: ['laser.s2'] } };
+  const table = tableOf(port, lens);
   const both = [[medium, twin]];
   const run = (gap: number, stock = both, trials: typeof both = []) => {
     const at = scene(level, ledge(), floor(gap), under);

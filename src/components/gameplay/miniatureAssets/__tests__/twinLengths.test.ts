@@ -29,7 +29,7 @@ import { loadoutSizing } from '../loadoutSizing';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
 import { LEVELS, transformByFrame, type MountLevel } from '../weaponGeometry';
-import { gunBox } from '../weaponSize';
+import { gunBox, standsOut } from '../weaponSize';
 
 const TONNAGE = 55;
 const PLACES = {
@@ -293,10 +293,10 @@ describe('the same weapon on one mech', () => {
     expect(got.ra).toBeCloseTo(plainLength(), 4);
   });
 
-  it('takes nothing from a lens which does not stand out, a face of ports or a recorded muzzle', () => {
+  it('takes nothing from a lens it was not measured with, a face of ports or a recorded muzzle', () => {
     for (const more of [
-      measured(0.4),
-      estimated(0.4),
+      measured(1.8),
+      estimated(1.8),
       measured(1, { sleeveWells: 5 }),
       { muzzle: 21 },
       { ...measured(9), muzzle: 21 },
@@ -411,22 +411,28 @@ describe('a gun which would follow a flush lens', () => {
   /** A lens which reaches so far from its seat, in body units. */
   const lens = (reach: number, scale = 2) =>
     measured(reach / scale, { width: 9, height: 9 });
-  /** Whether the gun on a plain seat takes its twin's lens length. */
+  /** Leave to take the lens on a seat, as preparation stores it. */
+  const suits = (id: string, ...styles: ModuleStyle[]) => ({
+    lensLengths: { [id]: styles },
+  });
+  /** Whether the gun on a plain seat may take its twin's lens length. Where it
+   * may, it is drawn so. */
   function follows(
     reach: number,
     {
       name = LASER,
+      style = 'laser.s2' as ModuleStyle,
       lensScale = 2,
       scale = 2,
       collarFront = undefined as number | undefined,
       level = LEVELS[0] as MountLevel,
     } = {},
   ): boolean {
-    const taker = seat('ra', { collarFront }, { scale });
+    const plain = seat('ra', { collarFront }, { scale });
+    if (!standsOut(plain, style, reach, { tonnage: TONNAGE })) return false;
+    const taker = { ...plain, ...suits('la', style) };
     const giver = seat('la', lens(reach, lensScale), { scale: lensScale });
-    const plain = muzzles([taker], [['ra', name]], level).ra;
     const got = muzzles([taker, giver], pair(name), level).ra;
-    if (Math.abs(got - plain) < 1e-6) return false;
     // A collar moves a short gun forward until its muzzle shows.
     const lip = collarFront === undefined ? 0 : (collarFront + 0.65) * scale;
     expect(got).toBeCloseTo(Math.max(reach, lip), 2);
@@ -451,13 +457,22 @@ describe('a gun which would follow a flush lens', () => {
   it('is decided alike where the levels draw different thicknesses', () => {
     const limit = inset(2) + thickness('flamer.fluid.s1') / 4;
     for (const level of LEVELS) {
-      expect(follows(limit + 0.01, { name: 'Fluid Gun', level })).toBe(true);
-      expect(follows(limit - 0.01, { name: 'Fluid Gun', level })).toBe(false);
+      const gun = {
+        name: 'Fluid Gun',
+        style: 'flamer.fluid.s1',
+        level,
+      } as const;
+      expect(follows(limit + 0.01, gun)).toBe(true);
+      expect(follows(limit - 0.01, gun)).toBe(false);
     }
   });
 
   it('keeps its back in the armor where a collar moves it forward', () => {
-    const gun = { name: 'Machine Gun', collarFront: 1 };
+    const gun = {
+      name: 'Machine Gun',
+      style: 'machine-gun.s1',
+      collarFront: 1,
+    } as const;
     // Shorter than this, the collar pushes the back out of the armor.
     const attached = (1 + 0.65 - HEEL_INSET) * 2;
     const visible = inset(2) + thickness('machine-gun.s1') / 4;
@@ -472,7 +487,7 @@ describe('a gun which would follow a flush lens', () => {
       const got = muzzles(
         [
           { ...seat('ra', lens(4)), id: 'ra-0' },
-          seat('ra'),
+          seat('ra', suits('ra-0', 'laser.s2')),
           seat('la', barrel),
         ],
         [['ra', LASER], ...pair(LASER)],
@@ -485,17 +500,36 @@ describe('a gun which would follow a flush lens', () => {
     },
   );
 
-  it('passes over a flat lens for a farther one which stands out', () => {
+  it('passes over a lens for a farther one it was measured with', () => {
     const got = muzzles(
-      [seat('ra'), seat('la', lens(0.9)), seat('lt', lens(4))],
+      [
+        seat('ra', suits('lt', 'laser.s2')),
+        seat('la', lens(3)),
+        seat('lt', lens(4)),
+      ],
       [...pair(LASER), ['lt', LASER]],
     );
     expect(got.ra).toBeCloseTo(4, 2);
   });
 
+  // As on a Preta with two guns swapped: its head laser hung 0.8 in the air.
+  it.each([
+    ['nothing was measured', {}],
+    ['another weapon was measured', suits('la', 'pulse.s2', 'laser.er.s2')],
+    ['another lens was measured', suits('lt', 'laser.s2')],
+  ])('has the length of the table where %s', (_name, more) => {
+    const got = muzzles([seat('ra', more), seat('la', lens(4))], pair(LASER));
+    expect(got.ra).toBeCloseTo(plainLength(), 4);
+    expect(got.la).toBeCloseTo(4, 2);
+  });
+
   it('is never a lens or a gun on an estimated barrel', () => {
     const got = muzzles(
-      [seat('ra', lens(4)), seat('la', lens(3)), seat('lt', estimated(6))],
+      [
+        seat('ra', { ...lens(4), ...suits('la', 'laser.s2') }),
+        seat('la', lens(3)),
+        seat('lt', { ...estimated(6), ...suits('la', 'laser.s2') }),
+      ],
       [...pair(LASER), ['lt', LASER]],
     );
     expect(got).toEqual({
@@ -528,13 +562,6 @@ describe('a gun which would follow a flush lens', () => {
     ['Ares', 0.41, 0.876, 60, 'pulse.s3', false],
   ] as const)('on the %s', (_name, reach, scale, tonnage, style, gives) => {
     const taker = seat('ra', {}, { scale });
-    const sizingAt = loadoutSizing(
-      [
-        [taker, [style]],
-        [seat('la', lens(reach)), [style]],
-      ],
-      { tonnage },
-    );
-    expect(sizingAt(taker).twinReach !== undefined).toBe(gives);
+    expect(standsOut(taker, style, reach, { tonnage })).toBe(gives);
   });
 });

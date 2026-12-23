@@ -153,9 +153,15 @@ function settle(
       lensless,
     },
   );
-  const at = (id: Place) =>
-    got.table.hardpoints.find((s) => s.id === id)!.coveredLengths;
-  return { ...got, at, drawn: rows.map((row) => lengths(row, got.table)) };
+  const seatAt = (id: Place) => got.table.hardpoints.find((s) => s.id === id)!;
+  const at = (id: Place) => seatAt(id).coveredLengths;
+  const lensAt = (id: Place) => seatAt(id).lensLengths;
+  return {
+    ...got,
+    at,
+    lensAt,
+    drawn: rows.map((row) => lengths(row, got.table)),
+  };
 }
 
 describe('the length of a barrel where it covers the muzzle', () => {
@@ -356,6 +362,31 @@ describe('the length of a lens', () => {
     expect(got.drawn).toEqual([{ ct: 2, la: 2 }]);
   });
 
+  it('is left only to the seat and weapon a loadout drew it with', () => {
+    const rows = [guns('ct', 'la'), guns('ra')];
+    const seats = table(seat('ct'), seat('la', lens), seat('ra'));
+    const got = settle(seats, {}, rows);
+    expect(got.lensAt('ct')).toEqual({ la: [STYLE] });
+    // The arm never met the lens in a loadout, nor does the lens itself.
+    expect(got.lensAt('ra')).toBeUndefined();
+    expect(got.lensAt('la')).toBeUndefined();
+    const { hardpoints } = got.table;
+    const [custom] = [guns('la', 'ra')].map((row) => lengths(row, got.table));
+    expect(custom).toEqual({ la: 2, ra: TABLE });
+    // The board would try another list and follows the studio's.
+    const board = settle(seats, {}, [guns('la', 'ra')], hardpoints);
+    expect(board.lensAt('ct')).toEqual({ la: [STYLE] });
+    expect(board.lensAt('ra')).toBeUndefined();
+    expect(board.drawn).toEqual([{ la: 2, ra: TABLE }]);
+  });
+
+  it('is not tried where the gun would not stand out', () => {
+    const flat = { ...lens, front: 0.5 };
+    const got = settle(table(seat('ct'), seat('la', flat)), {}, all);
+    expect(got.lensAt('ct')).toBeUndefined();
+    expect(got.drawn).toEqual([{ ct: TABLE, la: 0.5 }]);
+  });
+
   it.each([
     'floating:ct[0]',
     'collision:ct[0]/la[0]',
@@ -366,6 +397,7 @@ describe('the length of a lens', () => {
     const ct: Fault = (length) => (length < 3 ? issue : undefined);
     const got = settle(start(), { ct }, all);
     expect(got.at('ct')).toEqual(['la']);
+    expect(got.lensAt('ct')).toBeUndefined();
     expect(got.drawn).toEqual([{ ct: TABLE, la: 2 }]);
     expect(got.issues).toEqual([[]]);
     // The board shows no fault and follows the studio all the same.
@@ -377,7 +409,7 @@ describe('the length of a lens', () => {
     const rows = [guns('ct', 'la', 'ra')];
     const seats = table(seat('ct'), seat('la', lens), seat('ra', lens));
     const got = settle(seats, {}, rows, undefined, () => [], ['ct']);
-    expect(got.at('ct')).toEqual(['la', 'ra']);
+    expect(got.lensAt('ct')).toBeUndefined();
     expect(got.drawn).toEqual([{ ct: TABLE, la: 2, ra: 2 }]);
     // Only a lens: a barrel's length stays.
     const barrel = table(seat('ct'), seat('la', lens), seat('ra', measured(3)));

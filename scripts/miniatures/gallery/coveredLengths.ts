@@ -3,8 +3,8 @@
  * table's thickness stands: an estimate inside a hand, or a twin's stub
  * behind a ridge. The gun then takes the next length which shows its muzzle,
  * at last the table's. A length from a flush lens is passed over in the same
- * way for any new fault of its gun. No length ever moves a gun from its
- * place.
+ * way for any new fault of its gun, and a seat names the lenses and weapons it
+ * was tried with. No length ever moves a gun from its place.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
@@ -13,8 +13,10 @@ import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/ha
 
 import { lengthGiver } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
+  artistReach,
   isShallow,
   SIZE_TOLERANCE,
+  standsOut,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 
@@ -73,22 +75,84 @@ function sameLength(table: GalleryTable, id: string): string[] {
     .map(([other]) => other);
 }
 
-/** Whether the gun on a seat is as long as a flush lens elsewhere. */
-export function takesLens(
+/** The flush lens elsewhere which gives the gun on a seat its length. */
+export function lensGiver(
   id: string,
   seats: readonly ISeatHardpoint[],
   placements: Placements,
-  sizing: IGunSizing,
-): boolean {
+): string | undefined {
   const seat = seats.find((s) => s.id === id)!;
-  const giver = lengthGiver(seat, seats, placements, sizing);
-  return lenses(seats).some((lens) => lens === giver && lens !== id);
+  const giver = lengthGiver(seat, seats, placements);
+  return lenses(seats).find((lens) => lens.id === giver && giver !== id)?.id;
 }
 
 const lenses = (seats: readonly ISeatHardpoint[]) =>
-  seats
-    .filter(({ barrelFit }) => barrelFit && isShallow(barrelFit))
-    .map(({ id }) => id);
+  seats.filter(({ barrelFit }) => barrelFit && isShallow(barrelFit));
+
+type LensLengths = NonNullable<ISeatHardpoint['lensLengths']>;
+
+/** The table whose seats may take exactly these lenses' lengths. */
+const withLenses = (
+  table: GalleryTable,
+  lengths: (seat: ISeatHardpoint) => LensLengths,
+): GalleryTable =>
+  withSeats(table, (seat) => {
+    const { lensLengths: before, ...bare } = seat;
+    const lensLengths = Object.fromEntries(
+      Object.entries(lengths(seat)).filter(([, styles]) => styles.length),
+    );
+    if (Object.keys(lensLengths).length) return { ...bare, lensLengths };
+    return before ? bare : seat;
+  });
+
+/** Every lens and weapon of the loadouts that may be tried on each seat. */
+function openLenses(
+  table: GalleryTable,
+  loadouts: readonly Loadout[],
+  { placements, sizing, lensless = [] }: ISettleContext,
+): GalleryTable {
+  const givers = lenses(table.hardpoints);
+  if (!givers.length) return table;
+  const drawn = loadouts.flatMap((row) => placements(table, row));
+  const styles = Array.from(new Set(drawn.map((p) => p.style))).sort();
+  return withLenses(table, (seat) =>
+    Object.fromEntries(
+      (lensless.includes(seat.id) ? [] : givers)
+        .filter((lens) => lens.id !== seat.id)
+        .map((lens) => [
+          lens.id,
+          styles.filter((style) => {
+            const reach = artistReach(lens, style);
+            return reach && standsOut(seat, style, reach, sizing);
+          }),
+        ]),
+    ),
+  );
+}
+
+/** Leaves each seat the lenses and weapons a loadout drew there: only those
+ * were checked. Any other gun has the table's length. */
+function usedLenses(
+  table: GalleryTable,
+  loadouts: readonly Loadout[],
+  { placements }: ISettleContext,
+): GalleryTable {
+  if (!table.hardpoints.some((s) => s.lensLengths)) return table;
+  const rows = loadouts.map((row) => placements(table, row));
+  return withLenses(table, ({ id, lensLengths = {} }) => {
+    const used = rows.flatMap((guns) => {
+      const lens = lensGiver(id, table.hardpoints, guns);
+      const gun = guns.find((p) => p.hardpointId === id);
+      return lens && gun ? [`${lens} ${gun.style}`] : [];
+    });
+    return Object.fromEntries(
+      Object.entries(lensLengths).map(([lens, styles]) => [
+        lens,
+        styles.filter((style) => used.includes(`${lens} ${style}`)),
+      ]),
+    );
+  });
+}
 
 interface ISettleContext {
   readonly sizing: IGunSizing;
@@ -107,31 +171,34 @@ export function settleLengths(
   placed: ISeatFit & { readonly sectionIssues: string[] },
   loadouts: readonly Loadout[],
   verifier: ISupportVerifier,
-  { placements, sizing, studio, lensless = [] }: ISettleContext,
+  context: ISettleContext,
 ): ISeatFit & { readonly sectionIssues: string[] } {
   const check = (table: GalleryTable) => ({
     table,
     issues: loadouts.map((row) => verifier.checkLoadout(row, table)),
   });
-  const { hardpoints } = placed.table;
-  const exceptions = new Map(
-    studio?.map((s) => [s.id, s.coveredLengths]) ??
-      lensless.map((id) => [id, lenses(hardpoints).filter((s) => s !== id)]),
-  );
+  const { placements, studio } = context;
+  const decided = new Map(studio?.map((s) => [s.id, s]));
   let fit = check(
-    withSeats(placed.table, (seat) => {
-      const coveredLengths = exceptions.get(seat.id);
-      return coveredLengths ? { ...seat, coveredLengths } : seat;
-    }),
+    studio
+      ? withSeats(placed.table, (seat) => {
+          const { coveredLengths, lensLengths } = decided.get(seat.id) ?? {};
+          if (!coveredLengths && !lensLengths) return seat;
+          return {
+            ...seat,
+            ...(coveredLengths ? { coveredLengths } : {}),
+            ...(lensLengths ? { lensLengths } : {}),
+          };
+        })
+      : openLenses(placed.table, loadouts, context),
   );
-  for (const { id } of studio ? [] : hardpoints) {
+  for (const { id } of studio ? [] : placed.table.hardpoints) {
     const issue = `${StockGapKind.Blocked}:${id}[0]`;
     const giverIn = (table: GalleryTable, loadout: Loadout) =>
       lengthGiver(
         table.hardpoints.find((s) => s.id === id)!,
         table.hardpoints,
         placements(table, loadout),
-        sizing,
       );
     /** The first loadout whose length does not suit the gun: it covers the
      * muzzle or, a lens's, brings the gun any other new fault. */
@@ -143,7 +210,7 @@ export function settleLengths(
         if (fresh.includes(issue)) return true;
         if (!fresh.length) return false;
         const guns = placements(table, loadouts[i]);
-        return takesLens(id, table.hardpoints, guns, sizing);
+        return lensGiver(id, table.hardpoints, guns) !== undefined;
       });
     let trial = fit;
     for (let i = spoiled(trial); i >= 0; i = spoiled(trial)) {
@@ -174,9 +241,11 @@ export function settleLengths(
     )
       fit = trial;
   }
+  const table = studio ? fit.table : usedLenses(fit.table, loadouts, context);
   return {
     ...placed,
     ...fit,
-    sectionIssues: verifier.checkSections(fit.table),
+    table,
+    sectionIssues: verifier.checkSections(table),
   };
 }

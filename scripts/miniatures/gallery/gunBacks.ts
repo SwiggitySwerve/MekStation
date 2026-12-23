@@ -24,7 +24,7 @@ import type { IHangingGun } from '../hangingGuns';
 
 import { assembleCustomMount, seatHardware, valueKey } from '../meshMemory';
 import { meshTree } from '../mounts/checks';
-import { takesLens } from './coveredLengths';
+import { lensGiver } from './coveredLengths';
 import { trySeat, type GalleryTable, type Loadout } from './refine';
 import { createGalleryVerifier } from './verify';
 
@@ -78,10 +78,9 @@ function drawnSeats(
       return seatHardware(seat, styles, at, sizing);
     },
   );
-  const rule = { tonnage, chassisId: table.chassisId };
   return seats.map((drawn) => ({
     ...drawn,
-    lens: takesLens(drawn.seat.id, table.hardpoints, placements, rule),
+    lens: lensGiver(drawn.seat.id, table.hardpoints, placements) !== undefined,
     instanceIds: placements
       .filter((p) => p.hardpointId === drawn.seat.id)
       .map((p) => p.instanceId),

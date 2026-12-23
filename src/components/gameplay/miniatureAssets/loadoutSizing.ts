@@ -11,7 +11,6 @@ import {
   artistReach,
   isPortFace,
   isShallow,
-  standsOut,
   type IGunSizing,
 } from './weaponSize';
 
@@ -25,6 +24,15 @@ enum Source {
 
 const isCovered = (seat: ISeatHardpoint, giver: ISeatHardpoint) =>
   seat.coveredLengths?.includes(giver.id) ?? false;
+
+/** Whether this weapon was measured here at the length of that lens. A gun so
+ * short is a loose plate on armor which does not fit it, and only offline
+ * preparation sees the armor. */
+const suitsLens = (
+  seat: ISeatHardpoint,
+  lens: ISeatHardpoint,
+  style: ModuleStyle,
+) => seat.lensLengths?.[lens.id]?.includes(style) ?? false;
 
 /** A face of ports and a covered estimate have no length to give, and a
  * recorded muzzle belongs to the place it was recorded for. The length of a
@@ -54,7 +62,6 @@ function twinOf(
   seat: ISeatHardpoint,
   style: ModuleStyle,
   seats: readonly ISeatHardpoint[],
-  sizing: IGunSizing,
 ): ISeatHardpoint | undefined {
   const own = sourceOf(seat);
   // A lens and a recorded muzzle have their own place.
@@ -64,8 +71,7 @@ function twinOf(
       (s) =>
         sourceOf(s) < own &&
         !isCovered(seat, s) &&
-        (sourceOf(s) !== Source.Lens ||
-          standsOut(seat, style, artistReach(s, style) ?? 0, sizing)),
+        (sourceOf(s) !== Source.Lens || suitsLens(seat, s, style)),
     )
     .sort(
       (a, b) =>
@@ -87,7 +93,6 @@ type Guns = Iterable<readonly [ISeatHardpoint, readonly ModuleStyle[]]>;
  */
 function twins(
   guns: Guns,
-  sizing: IGunSizing,
 ): Map<string, { giver: ISeatHardpoint; style: ModuleStyle }> {
   const groups = new Map<ModuleStyle, ISeatHardpoint[]>();
   for (const [seat, styles] of guns) {
@@ -102,7 +107,7 @@ function twins(
   >();
   for (const [style, seats] of groups)
     for (const seat of seats) {
-      const giver = twinOf(seat, style, seats, sizing);
+      const giver = twinOf(seat, style, seats);
       if (giver) found.set(seat.id, { giver, style });
     }
   return found;
@@ -110,7 +115,7 @@ function twins(
 
 /** The size of the gun on each seat, given every gun of the mech. */
 export function loadoutSizing(guns: Guns, sizing: IGunSizing): SeatSizing {
-  const found = twins(guns, sizing);
+  const found = twins(guns);
   return (seat) => {
     const twin = found.get(seat.id);
     if (!twin) return sizing;
@@ -138,9 +143,8 @@ export function lengthGiver(
   seat: ISeatHardpoint,
   seats: readonly ISeatHardpoint[],
   placements: readonly IPlacedGun[],
-  sizing: IGunSizing,
 ): string | undefined {
-  const twin = twins(placedGuns(seats, placements), sizing).get(seat.id);
+  const twin = twins(placedGuns(seats, placements)).get(seat.id);
   if (twin) return twin.giver.id;
   const [gun, second] = placements.filter((p) => p.hardpointId === seat.id);
   if (gun && !second && artistReach(seat, gun.style) !== undefined)

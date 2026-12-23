@@ -368,7 +368,6 @@ function inspect({
           seats.find((s) => s.id === hardpointId)!,
           seats,
           placements,
-          rule,
         ) ?? 'the table';
       const first = givers.get(instanceId) ?? from;
       givers.set(instanceId, first);
