@@ -206,7 +206,7 @@ Wait until open pull requests have refreshed, because older runs load main's cop
 
 - `budget-aggregate.mjs` is the `Lint and Test` check itself, and `mac-retry-gate.mjs` uses it. Move it and its job list to a plainly named file.
 - `budget-workflow.mjs` also reads workflow files for ten other tests, such as `unit-shards` and `storybook-gate`. Move that reader out.
-- The release workflow runs `budget-artifacts.mjs`, which needs `budget-config.mjs` and the Python helpers.
+- The release workflow runs `budget-artifacts.mjs`, which needs `budget-config.mjs`, `budget-census.mjs` and `zip.mjs`.
 - The parity workflows need `ci-report-github.mjs` and whatever it imports.
 - `release.yml` runs `generate-v220-steps.mjs` for v2.2 releases. Remove that step or keep the script and its data.
 - `scripts/next/run-dev.mjs` uses `scripts/qc/machine-idle.mjs`.

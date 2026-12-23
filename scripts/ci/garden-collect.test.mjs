@@ -1,28 +1,33 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import {
   collectGardenObservations,
   decodeObservationArtifact,
 } from './garden-collect.mjs';
+import { writeZip } from './zip.mjs';
 
-const python = process.platform === 'win32' ? 'python' : 'python3';
 const filename = 'ci-observation-123-1.json';
-function archive(members) {
-  return execFileSync(
-    python,
-    [
-      '-B',
-      '-c',
-      'import io,json,sys,zipfile; b=io.BytesIO(); z=zipfile.ZipFile(b,"w",zipfile.ZIP_DEFLATED); [(z.writestr(name,data)) for name,data in json.load(sys.stdin)]; z.close(); sys.stdout.buffer.write(b.getvalue())',
-    ],
-    {
-      input: JSON.stringify(members),
-      windowsHide: true,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    },
-  );
+function archive(members, mode = 0o100644) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'garden-zip-'));
+  const file = path.join(directory, 'a.zip');
+  try {
+    writeZip(
+      file,
+      members.map(([name, data]) => ({
+        name,
+        data: Buffer.from(data),
+        mode,
+        mtime: new Date(),
+      })),
+    );
+    return fs.readFileSync(file);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 test('bounded ZIP decoder reads one exact JSON member without extraction', () => {
@@ -43,6 +48,25 @@ test('bounded ZIP decoder reads one exact JSON member without extraction', () =>
     [[filename, 'x'.repeat(8 * 1024 * 1024 + 1)]],
   ])
     assert.throws(() => decodeObservationArtifact(archive(members), filename));
+  const one = [[filename, '{}']];
+  const encrypted = archive(one);
+  encrypted[encrypted.indexOf('PK\x01\x02') + 8] |= 1;
+  const understated = archive([[filename, '{"valid":true}']]);
+  understated.writeUInt32LE(2, understated.indexOf('PK\x01\x02') + 24);
+  for (const [bytes, message] of [
+    [archive(one, 0o120777), /not an ordinary unencrypted file/],
+    [encrypted, /not an ordinary unencrypted file/],
+    [understated, /Observation rejected/],
+    [archive([[filename, '']]), /exceeds size bounds/],
+    [archive([[filename, '{"n":1e999}']]), /out of range/],
+    [Buffer.alloc(8 * 1024 * 1024 + 1), /exceeds eight MiB/],
+    [Buffer.from('not a zip at all, only text'), /Not a ZIP archive/],
+  ])
+    assert.throws(() => decodeObservationArtifact(bytes, filename), message);
+  assert.throws(
+    () => decodeObservationArtifact(archive(one), 'other.json'),
+    /Unexpected observation filename/,
+  );
 });
 
 function fixture({ guard = false } = {}) {
