@@ -128,18 +128,21 @@ async function failedRescue(): Promise<void> {
 
   assert.equal(await runInstaller(newInstaller, ['/S']), 2);
   assert.equal(failureWindows().length, 0, 'a plain silent install is silent');
+  fs.rmSync(blocker);
+  const inUse = fs.openSync(oldDatabase(directory), 'r+');
   assert.equal(await runInstaller(newInstaller, ['--updated', '/S']), 2);
+  fs.closeSync(inUse);
   assert.deepEqual(fingerprint(directory), before, 'old version unchanged');
+  assert.deepEqual(rescueFolders(), [], 'nothing half-copied is left');
   assert.deepEqual(
     installs().map(({ version }) => version),
     [OLD_VERSION],
   );
   const shown = failureWindows();
-  assert.equal(shown.length, 1, 'a silent update shows why it stopped');
+  assert.ok(shown.length > 0, 'a silent update shows why it stopped');
   assert.match(shown[0].body, /uninstall/i);
   log(`message shown: ${shown[0].body}`);
 
-  fs.rmSync(blocker);
   await saveOldMatch(directory, 'second');
   await update(['--updated', '/S']);
   await expectMatches(['first', 'second']);

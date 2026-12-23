@@ -35,6 +35,14 @@
   ${endIf}
 !macroend
 
+# Stops the install if the step before it failed. NSIS clears the error flag
+# when it is read, so every step needs its own check.
+!macro stopOnError
+  ${if} ${Errors}
+    Call stopInstall
+  ${endIf}
+!macroend
+
 # electron-builder expands this before its own install section, so the section
 # below runs right before the one that removes the old version: after the
 # wizard's pages, and also in silent and elevated installs.
@@ -99,15 +107,14 @@
         ClearErrors
         FileOpen $matchesLock "$matchesSource\multiplayer-matches.db" r
         ${ifNot} ${Errors}
-        ${orIf} $R1 >= 10
           ${exitDo}
+        ${endIf}
+        ${if} $R1 >= 10
+          Call stopInstall
         ${endIf}
         IntOp $R1 $R1 + 1
         Sleep 500
       ${loop}
-      ${if} ${Errors}
-        Call stopInstall
-      ${endIf}
 
       # Electron always uses per-user app data.
       SetShellVarContext current
@@ -120,20 +127,15 @@
       RMDir /r "$matchesTarget.partial"
       ClearErrors
       CreateDirectory "$matchesTarget.partial"
-      ${ifNot} ${Errors}
-        CopyFiles /SILENT "$matchesSource\multiplayer-matches.db*" "$matchesTarget.partial"
-      ${endIf}
-      ${ifNot} ${Errors}
-      ${andIf} ${FileExists} "$matchesTarget\*.*"
+      !insertmacro stopOnError
+      CopyFiles /SILENT "$matchesSource\multiplayer-matches.db*" "$matchesTarget.partial"
+      !insertmacro stopOnError
+      ${if} ${FileExists} "$matchesTarget\*.*"
         Rename "$matchesTarget" "$matchesTarget-$matchesSuffix"
+        !insertmacro stopOnError
       ${endIf}
-      ${ifNot} ${Errors}
-        Rename "$matchesTarget.partial" "$matchesTarget"
-      ${endIf}
-      ${if} ${Errors}
-        FileClose $matchesLock
-        Call stopInstall
-      ${endIf}
+      Rename "$matchesTarget.partial" "$matchesTarget"
+      !insertmacro stopOnError
       FileClose $matchesLock
 
       ${if} $installMode == "all"
