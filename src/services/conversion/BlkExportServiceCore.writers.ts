@@ -6,6 +6,7 @@ import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 
 import { aerospaceLocationToBlockName } from './BlkExportServiceCore.formatters';
 import { getBlkProtoEquipmentByLocation } from './BlkProtoEquipment';
@@ -138,15 +139,13 @@ export function writeBattleArmorEquipment(
   const slotless: string[] = [];
 
   for (const eq of unit.equipment) {
-    const rawUnitLoc = eq.unitLocation?.trim();
-    if (rawUnitLoc && rawUnitLoc.toUpperCase() === 'NONE') {
+    const location = battleArmorEquipmentBlock(eq.unitLocation);
+    if (location?.kind === 'slotless') {
       slotless.push(eq.name);
       continue;
     }
     const block =
-      rawUnitLoc && /^Trooper\s+\d+$/i.test(rawUnitLoc)
-        ? `Trooper ${rawUnitLoc.replace(/^Trooper\s+/i, '')}`
-        : squadBlock;
+      location?.kind === 'trooper' ? `Trooper ${location.digits}` : squadBlock;
     (blocks[block] ??= []).push(eq.name);
   }
 

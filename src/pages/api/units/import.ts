@@ -8,6 +8,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { UnitFamily } from '@/types/unit/UnitIndex';
+
 import {
   initializeApiDatabase,
   rejectUnexpectedMethod,
@@ -15,6 +17,11 @@ import {
 } from '@/pages-modules/api/routeHelpers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { importMTFDefinition } from '@/services/units/importMTFDefinition';
+import {
+  getUnitDesignExportFormat,
+  UnitDesignExportFormat,
+} from '@/services/units/unitDesignExportFormat';
+import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import {
   ISerializedUnitEnvelope,
@@ -25,6 +32,75 @@ import {
  * Expected format version
  */
 const SUPPORTED_FORMAT_VERSIONS = ['1.0.0'];
+
+/** Stand-in for the identity the repository allocates on create. */
+const REOPEN_CHECK_ID = 'custom-import-check';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+/**
+ * Field issues that would stop a saved JSON unit from reopening, or none.
+ * A saved row reopens with its own id, chassis and variant over its data
+ * (`CustomUnitApiService.getById`) and its saved `family`, defaulting to
+ * BattleMechs (`UnitRepository` index), through `loadUnitDefinition`.
+ */
+async function reopenIssues(
+  unitData: Record<string, unknown>,
+  chassis: string,
+  variant: string,
+): Promise<string[]> {
+  const loaded = await loadUnitDefinition(
+    {
+      read: async () => ({
+        ...unitData,
+        id: REOPEN_CHECK_ID,
+        chassis,
+        variant,
+      }),
+    },
+    {
+      source: 'custom',
+      id: REOPEN_CHECK_ID,
+      ...(unitData.family === undefined
+        ? {}
+        : { family: unitData.family as UnitFamily }),
+    },
+  );
+  if (loaded.success) return [];
+  return loaded.issues?.length
+    ? loaded.issues.map(
+        (issue) => `${issue.path || '<root>'}: ${issue.message}`,
+      )
+    : [loaded.error];
+}
+
+/**
+ * Construction diagnostics the definition saves with itself: the BLK
+ * handler's verdict (`blkSource.diagnostics`). The top-level
+ * `validationErrors` is a parse-time copy of the same verdict
+ * (`unitHandlerShared.ts`), so it is not read again. These describe the
+ * saved design; they never refuse the import.
+ */
+function savedConstructionWarnings(
+  definition: Record<string, unknown>,
+): string[] {
+  const source = isRecord(definition.blkSource) ? definition.blkSource : {};
+  const diagnostics = isRecord(source.diagnostics) ? source.diagnostics : {};
+  return [
+    ...new Set([
+      ...strings(diagnostics.errors),
+      ...strings(diagnostics.warnings),
+    ]),
+  ];
+}
 
 /**
  * Response types
@@ -114,14 +190,14 @@ export default async function handler(
 
     // Accept either 'variant' or 'model' for compatibility
     const variant = (unitData.variant || unitData.model) as string | undefined;
-    if (
-      !variant &&
-      !(
-        'sourceFormat' in body &&
-        body.sourceFormat === 'blk' &&
-        unitData.model === ''
-      )
-    ) {
+    // BLK permits an explicit blank model. JSON backups retain that value
+    // without the sourceFormat wrapper used for the original file upload.
+    const blankBlkModel =
+      unitData.model === '' &&
+      typeof unitData.unitType === 'string' &&
+      getUnitDesignExportFormat({ unitType: unitData.unitType }) ===
+        UnitDesignExportFormat.BLK;
+    if (!variant && !blankBlkModel) {
       validationErrors.push('Missing field: variant or model');
     }
 
@@ -136,6 +212,24 @@ export default async function handler(
     }
 
     const chassis = unitData.chassis as string;
+
+    // MTF and BLK definitions already passed this boundary in their importer.
+    if (!('sourceFormat' in body)) {
+      // Legacy JSON may name the design only by `variant`; the unit contract
+      // requires `model`. Copy it into the saved data so the unit reopens.
+      // A present but malformed `model` is left for the contract to refuse.
+      if (!('model' in unitData) && typeof unitData.variant === 'string') {
+        unitData = { ...unitData, model: unitData.variant };
+      }
+      const issues = await reopenIssues(unitData, chassis, variant!);
+      if (issues.length > 0) {
+        return res.status(400).json({
+          success: false,
+          error: { message: 'Validation failed', validationErrors: issues },
+        });
+      }
+    }
+
     const unitRepository = getUnitRepository();
 
     // Check for name conflict
@@ -162,11 +256,13 @@ export default async function handler(
     });
 
     if (result.success) {
+      const constructionWarnings = savedConstructionWarnings(unitData);
       return res.status(201).json({
         success: true,
         data: {
           unitId: result.data.id,
           ...(sourceWarnings.length ? { warnings: sourceWarnings } : {}),
+          ...(constructionWarnings.length ? { constructionWarnings } : {}),
         },
       });
     } else {

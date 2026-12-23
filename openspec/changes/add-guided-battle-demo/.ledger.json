@@ -1,0 +1,6 @@
+{
+  "name": "add-guided-battle-demo",
+  "status": "implemented",
+  "reason": "Switchback Pass supports three team sizes, step review, location-level damage and touch playback on the tactical board. The lesson is scripted and isolated from saved games.",
+  "lastReviewed": "2026-12-20"
+}

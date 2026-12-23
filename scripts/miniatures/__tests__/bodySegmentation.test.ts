@@ -4,7 +4,8 @@
  * `board` and `studio` detail levels:
  * - Intact fast path (`omitted = []`) returns the exact input surface array by
  *   reference and preserves 6/6 pinned `body.prepared` SHA-256 digests.
- * - Every calibrated `sectionCut` in `PREPARED_HARDPOINTS` removes >0 triangles,
+ * - Every calibrated `sectionCut` in `PREPARED_HARDPOINTS` removes >0 triangles
+ *   (from a mount, where it is there for a mounted gun only),
  *   leaves >0 surviving triangles, and produces non-empty `MechPartMaterial.Frame`
  *   cross-section caps for `CLIP_AND_CAP` cuts.
  * - `REMOVE_SHELLS` arm/pod cuts on Panther and Catapult C1 remove the limb
@@ -27,6 +28,7 @@ import {
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   HardpointAnchorKind,
+  type ISectionCut,
   SeatRole,
   SectionCutMode,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -42,6 +44,7 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { selectsExactly } from '../gallery/cutsShell';
+import { onWaist } from '../gallery/hipTops';
 import { matchesWaistRims } from '../gallery/moveShells';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
@@ -51,6 +54,7 @@ import { LEVELS, MountLevel } from '../mounts/geometry';
 import {
   extractBareBody,
   type IMountManifestAsset,
+  releasedModels,
 } from './preparedBody.test-support';
 
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
@@ -90,6 +94,32 @@ const CAPPED_RIM_CUTS = new Set([
   'catapult-cplt-c1:head',
   'panther-alley-cat-1:head',
 ]);
+
+/** The mount with a gun in the box of every cut in `GUN_CUTS`. */
+const GUN_MOUNT = 'miniature-mounts/trial-wasp-wsp-1w';
+/** Shell removals that find nothing on the bare body, at each level. They take
+ * the chest guns that a mount adds, so that no gun is sliced at the wall. */
+const GUN_CUTS = [
+  'wasp-wsp-1l:left-torso',
+  'wasp-wsp-1l:left-torso',
+  'wasp-wsp-1l:left-torso',
+  'wasp-wsp-1l:right-torso',
+];
+
+/** Clips that take bare M.Frame hull only and leave all the skin, and how many
+ * there are: the low boxes of the Catapult's side torsos, which end where the
+ * upper wall box starts. */
+const BARE_HULL_CUTS: Readonly<Record<string, number>> = {
+  'catapult-cplt-c1:left-torso:22-23': 3,
+  'catapult-cplt-c1:right-torso:22-23': 3,
+};
+
+/** The name of a clip in `BARE_HULL_CUTS`, if it has one there. */
+const bareHullName = (body: string, cut: ISectionCut): string | undefined => {
+  if (!cut.clipBounds) return undefined;
+  const name = `${body}:${cut.section}:${cut.bounds!.lo[2]}-${cut.bounds!.hi[2]}`;
+  return name in BARE_HULL_CUTS ? name : undefined;
+};
 
 describeWithModels(
   'calibrated real-artist body segmentation (Panther, Wasp, Catapult C1)',
@@ -229,7 +259,41 @@ describeWithModels(
       expect(failures).toEqual([]);
     });
 
+    it('excuses no more clips from taking skin than were reviewed', () => {
+      const excused = (planted: readonly ISectionCut[] = []) => {
+        const counts: Record<string, number> = {};
+        for (const { body } of recipes)
+          for (const cut of [
+            ...PREPARED_HARDPOINTS.table(body.id)!.sectionCuts!,
+            ...(body.id === 'catapult-cplt-c1' ? planted : []),
+          ]) {
+            const name = bareHullName(body.id, cut);
+            if (name) counts[name] = (counts[name] ?? 0) + 1;
+          }
+        return counts;
+      };
+      expect(excused()).toEqual(BARE_HULL_CUTS);
+
+      // One more low box on either side, over a depth of its own, is seen.
+      const cuts = PREPARED_HARDPOINTS.table('catapult-cplt-c1')!.sectionCuts!;
+      for (const [name, count] of Object.entries(BARE_HULL_CUTS)) {
+        const box = cuts.find(
+          (c) => bareHullName('catapult-cplt-c1', c) === name,
+        )!;
+        const { lo, hi } = box.bounds!;
+        const extra: ISectionCut = {
+          ...box,
+          bounds: { lo: [lo[0], 5, lo[2]], hi: [hi[0], 6, hi[2]] },
+        };
+        expect(excused([extra])).toEqual({
+          ...BARE_HULL_CUTS,
+          [name]: count + 1,
+        });
+      }
+    });
+
     it('every calibrated cut removes >0 triangles, leaves >0 surviving triangles, and caps CLIP_AND_CAP cuts with M.Frame', () => {
+      const gunCuts: Record<MountLevel, string[]> = { board: [], studio: [] };
       for (const recipe of recipes) {
         const table = PREPARED_HARDPOINTS.table(recipe.body.id)!;
         const cuts = table.sectionCuts!;
@@ -240,15 +304,39 @@ describeWithModels(
           const bareFrameTris = triCount(
             bare.filter((s) => s.material === M.Frame),
           );
+          const bareSkin = skinArea(bare);
+          // A section's clips must take skin without the help of its shell
+          // removals, which take skin by themselves.
+          const clips = cuts.filter((c) => c.clipBounds);
+          for (const section of new Set(clips.map((c) => c.section))) {
+            const clipped = segmentBodySurfaces(bare, [section], clips);
+            expect(skinArea(clipped.surfaces)).toBeLessThan(bareSkin);
+          }
+          let armed: IMiniatureSurface[] | undefined;
           for (const cut of cuts) {
-            const res = segmentBodySurfaces(bare, [cut.section], cuts);
+            const res = segmentBodySurfaces(bare, [cut.section], [cut]);
             const afterTris = triCount(res.surfaces);
-            expect(res.removedTriangles).toBeGreaterThan(0);
+            if (!res.removedTriangles) {
+              gunCuts[level].push(`${recipe.body.id}:${cut.section}`);
+              expect(cut.mode).toBe(SectionCutMode.REMOVE_SHELLS);
+              armed ??= releasedModels(recipe.body.id)
+                .find((m) => m.name === GUN_MOUNT)
+                ?.mesh(level);
+              expect(armed).toBeDefined();
+              const taken = segmentBodySurfaces(armed!, [cut.section], [cut]);
+              expect(taken.removedTriangles).toBeGreaterThan(0);
+              expect(triCount(taken.surfaces)).toBeGreaterThan(0);
+              expect(taken.capTriangles).toBe(0);
+              continue;
+            }
             expect(afterTris).toBeGreaterThan(0);
             if (cut.clipBounds) {
               // Box walls split the faces they cross, so the kept triangle
-              // count can grow; the artist skin still shrinks.
-              expect(skinArea(res.surfaces)).toBeLessThan(skinArea(bare));
+              // count can grow.
+              const skin = skinArea(res.surfaces);
+              if (bareHullName(recipe.body.id, cut))
+                expect(skin).toBeCloseTo(bareSkin, 2);
+              else expect(skin).toBeLessThan(bareSkin);
             } else {
               expect(afterTris).toBeLessThan(bareTris + res.capTriangles);
             }
@@ -292,6 +380,7 @@ describeWithModels(
           }
         }
       }
+      expect(gunCuts).toEqual({ board: GUN_CUTS, studio: GUN_CUTS });
     });
 
     it.each(['wasp-wsp-1l', 'catapult-cplt-c1'])(
@@ -305,10 +394,8 @@ describeWithModels(
           const upper = stripMesh(bare, G.Upper);
           // These conversions split the hip at the waist. Match complete,
           // oppositely wound edge loops, independent of the authored bounds.
-          const rims = upper.shells.filter(
-            (s) =>
-              s.lo[2] === waist &&
-              matchesWaistRims(upper, new Set([s.id]), lower, waist),
+          const rims = onWaist(bare, upper).filter((s) =>
+            matchesWaistRims(upper, new Set([s.id]), lower, waist),
           );
           for (const leg of [SectionId.LEFT_THIGH, SectionId.RIGHT_THIGH]) {
             const { surfaces } = segmentBodySurfaces(

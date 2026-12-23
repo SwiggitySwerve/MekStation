@@ -2,7 +2,7 @@
  * Catalog API selection and response orchestration.
  *
  * Single authoritative owner for `/api/catalog` query validation, search
- * selection, and full vs. count-only response construction.
+ * selection, and full, index-only or count-only response construction.
  *
  * Exact count equivalence:
  * - `NodeCanonicalUnitService.getIndex({ family })` and
@@ -12,12 +12,12 @@
  *   malformed-index fallback, and `clearCache()` invalidation.
  * - `NodeCatalogBVEnricher` maps each raw entry 1-to-1 without adding,
  *   dropping, or altering `name`, `chassis`, or `variant`.
- * - Both full and count-only responses run `selectCatalogEntries` so counts
- *   are always exact while `countOnly=true` skips unit-file reads, BV
- *   calculation, and `data` serialization.
+ * - All responses use `selectCatalogEntries`. Counts and comparison pickers
+ *   skip unit-file reads and BV calculation. Counts also omit `data`.
  *
  * @spec openspec/specs/unit-services/spec.md
  * @spec openspec/specs/api-layer/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 
 import type { NextApiRequest } from 'next';
@@ -40,6 +40,7 @@ export interface ICatalogQuerySelection {
   readonly family: UnitFamily;
   readonly search?: string;
   readonly countOnly: boolean;
+  readonly includeBV?: boolean;
 }
 
 export type CatalogQueryParseResult =
@@ -51,6 +52,16 @@ export type CatalogIndexService = Pick<
   'getIndex' | 'getIndexWithBV'
 >;
 
+function catalogFlag(
+  value: string | string[] | undefined,
+  fallback: boolean,
+): boolean | undefined {
+  if (value === undefined) return fallback;
+  if (value === 'true' || value === '1') return true;
+  if (value === 'false' || value === '0') return false;
+  return undefined;
+}
+
 export function parseCatalogQuery(
   query: NextApiRequest['query'],
 ): CatalogQueryParseResult {
@@ -59,15 +70,13 @@ export function parseCatalogQuery(
     return { ok: false, error: 'Invalid unit family' };
   }
 
-  let countOnly = false;
-  if (query.countOnly !== undefined) {
-    if (query.countOnly === 'true' || query.countOnly === '1') {
-      countOnly = true;
-    } else if (query.countOnly === 'false' || query.countOnly === '0') {
-      countOnly = false;
-    } else {
-      return { ok: false, error: 'Invalid countOnly parameter' };
-    }
+  const countOnly = catalogFlag(query.countOnly, false);
+  if (countOnly === undefined) {
+    return { ok: false, error: 'Invalid countOnly parameter' };
+  }
+  const includeBV = catalogFlag(query.includeBV, true);
+  if (includeBV === undefined) {
+    return { ok: false, error: 'Invalid includeBV parameter' };
   }
 
   const search =
@@ -81,6 +90,7 @@ export function parseCatalogQuery(
       family,
       ...(search !== undefined && { search }),
       countOnly,
+      includeBV,
     },
   };
 }
@@ -110,20 +120,27 @@ export async function readCatalogResponse(
   selection: ICatalogQuerySelection,
   service: CatalogIndexService = getNodeCanonicalUnitService(),
 ): Promise<CatalogApiResponse> {
-  if (selection.countOnly) {
-    const index = await service.getIndex({ family: selection.family });
-    const selected = selectCatalogEntries(index, selection.search);
-    return {
-      success: true,
-      count: selected.length,
-    };
+  const options = { family: selection.family };
+  const index =
+    selection.countOnly || selection.includeBV === false
+      ? await service.getIndex(options)
+      : await service.getIndexWithBV(options);
+  // Each shipped family has units. The tolerant loader also returns an empty
+  // index for missing or unreadable files. Check it before applying a search.
+  if (!selection.countOnly && selection.includeBV === false && !index.length) {
+    throw new Error('Catalog index unavailable');
   }
-
-  const index = await service.getIndexWithBV({ family: selection.family });
   const selected = selectCatalogEntries(index, selection.search);
+  if (selection.countOnly) {
+    return { success: true, count: selected.length };
+  }
   return {
     success: true,
-    data: selected,
+    // A shipped index can carry an older BV. Never present it as a live value.
+    data:
+      selection.includeBV === false
+        ? selected.map(({ bv: _bv, ...entry }) => entry)
+        : selected,
     count: selected.length,
   };
 }

@@ -4,7 +4,7 @@
 
 Open **Quick Game** at `/gameplay/quick`. Setup has three steps.
 
-1. **Select Units.** Add units from the list or saved combat-ready biped BattleMechs.
+1. **Select Units.** Add units from the list or choose [saved combat-ready biped BattleMechs](designing-a-unit.md#check-battle-eligibility).
 2. **Configure.** Choose the scenario type, difficulty, enemy skill and map, then generate the scenario.
 3. **Review.** Check both forces and pick how to play.
 
@@ -13,6 +13,16 @@ Choose **Browse 3D models** during unit selection to find stock designs with a d
 **Interactive Skirmish** lets you command your units turn by turn. **Watch AI Battle** shows the computer playing both sides. **Auto-Resolve** skips to the result.
 
 ## Try a battle or watch a replay
+
+Choose **Guided Battle** in Gameplay or Games to watch Switchback Pass at `/gameplay/demo`. Pick one, two or four units per side. Use **Play** to watch or the arrows to play one action. Select a log entry to replay it. Changing team size restarts the lesson.
+
+On a phone, tap the stage to jump through the turn, the step count to open the log or a unit to inspect it. Settings lets you change speed, seek within one action, loop or pause after each step. The lesson uses scripted rolls and leaves your games and miniature choices alone.
+
+Read the log left to right. The acting unit is on the left, the action icon stays in one column and the target is on the right. Silver crossed swords mark melee. **DFA** means Death From Above. The caption spells out the move below the names. Each unit’s loss appears at contact.
+
+Each weapon gets its own line. **SL**, **ML** and **LL** are small, medium and large lasers. **MG** is a machine gun. A crosshair marks a declaration. When two lines share a step number, either plays the same declaration. Select the step for the full weapon names.
+
+Open **Action details** to see where the damage landed. **LT 7** means seven points of left torso armor. **RA** is the right arm, **LL** is the left leg and **IS** is internal structure. For a jump attack, the swords mark impact and the down arrow marks landing damage. A volley groups hits by unit. Step through individual shots to see the weapon, roll and damage.
 
 From **Games**, choose **New Game (Demo)** to pilot an Atlas AS7-D against a Hunchback HBK-4G. Roll initiative to start. Reloading starts a fresh duel. The demo leaves your saved games and battle history alone.
 

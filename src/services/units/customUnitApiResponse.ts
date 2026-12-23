@@ -35,6 +35,9 @@ export function parseUnitImportResponse(
       ...(Array.isArray(data.warnings)
         ? { warnings: strings(data.warnings) }
         : {}),
+      ...(Array.isArray(data.constructionWarnings)
+        ? { constructionWarnings: strings(data.constructionWarnings) }
+        : {}),
     };
   }
   return {

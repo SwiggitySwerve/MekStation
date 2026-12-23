@@ -16,8 +16,8 @@
  *   - Point BV from {@link calculateProtoPointBV} using live `pointSize` (1–5),
  *     never fabricating a count when missing or invalid
  *
- * @spec openspec/changes/add-protomech-battle-value/tasks.md §8
- * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
+ * @spec openspec/specs/protomech-unit-system/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -37,12 +37,15 @@ import {
 import { formatTons } from '@/utils/formatting';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
+import { type IFamilyBuildField } from '../shared/familyBuildGuidance';
+import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { formatKilograms } from '../shared/unitMassFormatting';
 import {
   StatusItem,
   UnitStatusBar,
   type StatusLevel,
 } from '../tabs/StatusItem';
+import { getProtoMechBuildGuidance } from './protoMechBuildGuidance';
 
 // =============================================================================
 // Constants & Types
@@ -60,6 +63,8 @@ interface ProtoMechStatusBarProps {
   gunnery?: number;
   /** Piloting skill override (defaults to 5 = baseline) */
   piloting?: number;
+  /** Opens a Build Status correction's tab and focuses its control. */
+  onNavigate?: (field: IFamilyBuildField) => void;
 }
 
 // =============================================================================
@@ -116,6 +121,7 @@ export function ProtoMechStatusBar({
   compact = false,
   gunnery = 4,
   piloting = 5,
+  onNavigate,
 }: ProtoMechStatusBarProps): React.ReactElement {
   // Store slices — one hook per slice so only the relevant fields trigger
   // re-render (matches the pattern used by the other per-type status bars).
@@ -135,10 +141,50 @@ export function ProtoMechStatusBar({
   const unitType = useProtoMechStore((s) => s.unitType);
   const techBase = useProtoMechStore((s) => s.techBase);
   const mulId = useProtoMechStore((s) => s.mulId);
+  const chassisName = useProtoMechStore((s) => s.chassis);
 
   const totalArmor = useMemo(
     () => sumByLocation(armorByLocation),
     [armorByLocation],
+  );
+
+  const guidance = useMemo(
+    () =>
+      getProtoMechBuildGuidance({
+        tonnage,
+        chassisType,
+        hasMainGun,
+        armorByLocation,
+        structureByLocation,
+        armorType,
+        equipment,
+        walkMP,
+        jumpMP,
+        engineRating,
+        year,
+      }),
+    [
+      tonnage,
+      chassisType,
+      hasMainGun,
+      armorByLocation,
+      structureByLocation,
+      armorType,
+      equipment,
+      walkMP,
+      jumpMP,
+      engineRating,
+      year,
+    ],
+  );
+  const checks = (
+    <FamilyBuildStatus
+      familyLabel="ProtoMech"
+      unitName={chassisName}
+      issues={guidance}
+      onNavigate={onNavigate}
+      compact={compact}
+    />
   );
 
   // Live single-unit construction mass from the established ProtoMech weight owner.
@@ -327,6 +373,7 @@ export function ProtoMechStatusBar({
               : '(pt unavailable)'}
           </span>
         </span>
+        {checks}
       </UnitStatusBar>
     );
   }
@@ -379,6 +426,8 @@ export function ProtoMechStatusBar({
         status={pointBvStatus}
         title={pointBvTitle}
       />
+
+      {checks}
     </UnitStatusBar>
   );
 }

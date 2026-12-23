@@ -1,12 +1,19 @@
 import {
   APP_SHELL_CHROME_OVERLAP_TARGETS,
   APP_SHELL_CHROME_PRIMARY_AFFORDANCE,
+  COMBAT_HEX_MAP_CANVAS_TARGET,
 } from './screenInventory.chrome';
 import {
   affordance,
   quarantineAllViewports,
   type SweptScreenEntry,
 } from './screenInventory.types';
+
+const DEMO_PLAYBACK = affordance({
+  label: 'play or pause the lesson',
+  role: 'button',
+  name: /^(?:Play|Pause|Play again)$/,
+});
 
 /** Standalone gameplay and dashboard routes. */
 export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
@@ -124,6 +131,26 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
         name: /Start Quick Game Setup/i,
       }),
     ],
+    quarantine: [],
+  },
+  {
+    // The lesson loads its own battle and uses the live game's hex map.
+    id: 'gameplay-demo',
+    class: 'standalone',
+    label: 'guided battle',
+    manifestPaths: ['/gameplay/demo'],
+    goto: '/gameplay/demo',
+    primaryAffordances: [DEMO_PLAYBACK],
+    overlapTargets: [
+      affordance({
+        label: 'previous step',
+        role: 'button',
+        name: /^Previous step$/,
+      }),
+      DEMO_PLAYBACK,
+      affordance({ label: 'next step', role: 'button', name: /^Next step$/ }),
+    ],
+    canvasLocator: COMBAT_HEX_MAP_CANVAS_TARGET,
     quarantine: [],
   },
   {

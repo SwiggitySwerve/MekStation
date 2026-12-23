@@ -6,18 +6,19 @@
  * proposals wire real content by updating the registry, not this file.
  *
  * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StoreApi, useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import { BATTLE_ARMOR_TABS } from '@/components/customizer/shared/tabRegistry';
 import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { PersonnelTabs } from '@/components/customizer/tabs/PersonnelTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
   BattleArmorStoreContext,
@@ -29,6 +30,10 @@ import {
 } from '@/utils/construction/battlearmor/mass';
 
 import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
+import {
+  getBattleArmorBuildGuidance,
+  type BattleArmorGuidanceInput,
+} from './battleArmorBuildGuidance';
 import { BattleArmorDiagram } from './BattleArmorDiagram';
 
 // =============================================================================
@@ -85,6 +90,27 @@ export function BattleArmorCustomizer({
   const jumpMP = useStore(store, (s) => s.jumpMP);
   const umuMP = useStore(store, (s) => s.umuMP);
   const bv = useStore(store, (s) => s.bvBreakdown?.final);
+  const unitName = useStore(store, (s) => s.chassis);
+  const guidanceInput = useStore(
+    store,
+    useShallow(
+      (s): BattleArmorGuidanceInput => ({
+        squadSize: s.squadSize,
+        techBase: s.techBase,
+        weightClass: s.weightClass,
+        baArmorType: s.baArmorType,
+        armorPerTrooper: s.armorPerTrooper,
+        groundMP: s.groundMP,
+        jumpMP: s.jumpMP,
+        umuMP: s.umuMP,
+        weightPerTrooper: s.weightPerTrooper,
+      }),
+    ),
+  );
+  const guidance = useMemo(
+    () => getBattleArmorBuildGuidance(guidanceInput),
+    [guidanceInput],
+  );
   const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
   const trooperMassValidation = validateTrooperMass(
     weightPerTrooper,
@@ -140,8 +166,13 @@ export function BattleArmorCustomizer({
             status={bv === undefined ? 'warning' : 'success'}
           />
         </UnitStatusBar>
-        {/* Tab Bar */}
-        <CustomizerTabs {...tabBarProps} readOnly={readOnly} />
+        <PersonnelTabs
+          {...tabBarProps}
+          readOnly={readOnly}
+          familyLabel="Battle Armor"
+          unitName={unitName}
+          issues={guidance}
+        />
 
         {/* Main Content Area */}
         <div className="flex min-h-0 flex-1 overflow-hidden">

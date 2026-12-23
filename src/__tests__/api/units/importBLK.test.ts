@@ -14,6 +14,7 @@ import type {
 } from '@/types/unit/UnitTypeHandler';
 
 import customHandler from '@/pages/api/units/custom/[id]';
+import exportHandler from '@/pages/api/units/custom/[id]/export';
 import handler from '@/pages/api/units/import';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
@@ -91,6 +92,68 @@ afterEach(() => {
   resetSQLiteService();
   jest.restoreAllMocks();
 });
+
+async function blankModelBackup() {
+  const source = fixtures.find((row) => row.path === '3060/Minotaur.blk');
+  if (!source) throw new Error('Missing pinned Minotaur fixture');
+  const original = parseImportResponse(await post(source.blk)).data?.unitId;
+  if (!original) throw new Error('Expected saved ProtoMech');
+  const backup = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'GET',
+    query: { id: original },
+  });
+  await exportHandler(backup.req, backup.res);
+  expect(backup.res._getStatusCode()).toBe(200);
+  const envelope = JSON.parse(backup.res._getData());
+  expect(envelope.unit).toMatchObject({ chassis: 'Minotaur', model: '' });
+  return { source, original, envelope };
+}
+
+// @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
+it.each(['envelope', 'raw'])(
+  'restores a blank native model from the %s JSON backup under a new id',
+  async (shape) => {
+    const { source, original, envelope } = await blankModelBackup();
+    expect(getUnitRepository().delete(original).success).toBe(true);
+
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+      body: shape === 'raw' ? envelope.unit : envelope,
+    });
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(201);
+    const restored = parseImportResponse(res).data?.unitId;
+    if (!restored) throw new Error('Expected restored ProtoMech');
+    expect(restored).not.toBe(original);
+    expect(getUnitRepository().getById(restored)?.variant).toBe('');
+    expect(await reload('protomechs', restored)).toMatchObject({
+      success: true,
+      definition: { id: restored, model: '', blkSource: { text: source.blk } },
+    });
+  },
+);
+
+it.each(['model', 'chassis'])(
+  'still requires the %s field on a blank native model backup',
+  async (field) => {
+    const { envelope } = await blankModelBackup();
+    const unit = envelope.unit;
+    if (field === 'model') delete unit.model;
+    else unit.chassis = '';
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+      body: unit,
+    });
+    await handler(req, res);
+    expect(res._getStatusCode()).toBe(400);
+    expect(parseImportResponse(res).error?.validationErrors).toContain(
+      field === 'model'
+        ? 'Missing field: variant or model'
+        : 'Missing or invalid field: chassis',
+    );
+    expect(getUnitRepository().list()).toHaveLength(1);
+  },
+);
 
 it.each(
   mixedTechnologyFixtures.fixtures.filter(
@@ -483,6 +546,45 @@ it('saves and reloads a loadable construction-invalid vehicle with diagnostics',
   );
   expect(text).not.toBe(source);
   await expectVehicleImport(text, UnitType.VTOL, 'VTOL', true);
+});
+
+it('returns the saved construction diagnostics of an invalid design apart from parser warnings', async () => {
+  const source = vehicleText(vehicleSources[3][0]);
+  const text = source.replace(
+    /<cruiseMP>[\s\S]*?<\/cruiseMP>/i,
+    '<cruiseMP>\n0\n</cruiseMP>',
+  );
+  const parsed = new BlkParserService().parse(text);
+  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
+  const expected = parseExpected(parsed.data.document, createVTOLHandler());
+  expect(expected.diagnostics.isValid).toBe(false);
+  const res = await post(text);
+  expect(res._getStatusCode()).toBe(201);
+  const data = JSON.parse(res._getData()).data;
+  // Construction diagnostics are their own list, not mixed into parser notes.
+  expect(data.constructionWarnings).toEqual(
+    expect.arrayContaining([...expected.diagnostics.errors]),
+  );
+  for (const error of expected.diagnostics.errors)
+    expect(data.warnings ?? []).not.toContain(error);
+  expect(getUnitRepository().getById(data.unitId)).not.toBeNull();
+});
+
+it('reports no construction warnings for a design whose saved diagnostics are clean', async () => {
+  const text = fixtures[0].blk;
+  const parsed = new BlkParserService().parse(text);
+  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
+  const expected = parseExpected(
+    parsed.data.document,
+    createProtoMechHandler(),
+  );
+  expect(expected.diagnostics.errors).toEqual([]);
+  expect(expected.diagnostics.warnings).toEqual([]);
+  const res = await post(text);
+  expect(res._getStatusCode()).toBe(201);
+  expect(JSON.parse(res._getData()).data).not.toHaveProperty(
+    'constructionWarnings',
+  );
 });
 
 it('rejects a vehicle name conflict without overwriting its saved source', async () => {

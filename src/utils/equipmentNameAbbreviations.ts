@@ -45,3 +45,22 @@ export function abbreviateEquipmentName(name: string): string {
   }
   return result;
 }
+
+/** The action column has room for a weapon code. Match whole names only
+ * so ammunition and modified weapons keep their distinguishing terms.
+ * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
+ */
+export function abbreviateBattleWeapon(name: string): string {
+  switch (name) {
+    case 'Small Laser':
+      return 'SL';
+    case 'Medium Laser':
+      return 'ML';
+    case 'Large Laser':
+      return 'LL';
+    case 'Machine Gun':
+      return 'MG';
+    default:
+      return name.replace(/^(LRM|SRM) (\d+)$/, '$1-$2');
+  }
+}

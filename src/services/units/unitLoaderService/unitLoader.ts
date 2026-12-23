@@ -16,6 +16,7 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
 import { createDefaultInfantryState } from '@/stores/infantryState';
+import { getLoadedLineage } from '@/stores/unitSaveLineage';
 import {
   createEditorLibrarySaveReceipt,
   type UnitSaveEditor,
@@ -62,7 +63,7 @@ function unitLoadErrorMessage(error: unknown, fallback: string): string {
 }
 
 /** Route a validated non-mech definition to its store mapper or read-only view. */
-function mapFamilyState(
+export function mapFamilyState(
   store: FamilyEditorState['store'],
   definition: IUnitContract,
   reference: IUnitDefinitionReference,
@@ -99,6 +100,20 @@ function mapFamilyState(
       createdAt: Date.now(),
     }),
   };
+}
+
+/** Record the opened definition's original through the one lineage rule. */
+function withLoadedLineage<TEditor extends UnitSaveEditor>(
+  editor: TEditor,
+  definition: IUnitContract,
+  reference: IUnitDefinitionReference,
+): TEditor {
+  const sourceDefinition = getLoadedLineage(
+    definition.sourceDefinition,
+    reference,
+  );
+  if (sourceDefinition === undefined) return editor;
+  return { ...editor, state: { ...editor.state, sourceDefinition } };
 }
 
 /** Attach confirmed metadata after mapping; admission and loading remain unchanged. */
@@ -195,14 +210,22 @@ export class UnitLoaderService {
           familyState:
             editor.store === 'capital'
               ? editor
-              : withLoadedLibrarySave(editor, source, loaded.reference),
+              : withLoadedLibrarySave(
+                  withLoadedLineage(
+                    editor,
+                    loaded.definition,
+                    loaded.reference,
+                  ),
+                  source,
+                  loaded.reference,
+                ),
           sourceDefinition: loaded.reference,
         };
       }
       const state = this.mapToUnitState(
         loaded.definition as IRawSerializedUnit,
         source === 'canonical',
-        loaded.definition.sourceDefinition ?? loaded.reference,
+        getLoadedLineage(loaded.definition.sourceDefinition, loaded.reference),
       );
       return {
         success: true,
