@@ -95,6 +95,16 @@ const ORDINARY = [
   ['PPC', 3],
   ['AC/5', 4],
 ] as const;
+/** Launchers which share one side torso, some beside lasers. */
+const LAUNCHER_SETS = [
+  ['SRM 4', 'SRM 4', 'SRM 4', 'SRM 4'],
+  ['SRM 4', 'SRM 4', 'SRM 4', 'SRM 6'],
+  ['SRM 4', 'SRM 4', 'SRM 4', 'LRM 10'],
+  ['LRM 10', 'LRM 10', 'LRM 10', 'LRM 10'],
+  ['LRM 15', 'LRM 15', 'LRM 15'],
+  ['Medium Laser', 'SRM 2', 'SRM 2', 'LRM 10'],
+  ['Medium Laser', 'Medium Laser', 'SRM 4', 'LRM 15'],
+];
 
 const load = galleryPrintFixture(id);
 async function measure() {
@@ -318,6 +328,23 @@ for (const level of LEVELS) {
             ]);
           }
       }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'holds a full set of launchers in each side torso on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      for (const location of [L.LEFT_TORSO, L.RIGHT_TORSO])
+        for (const names of LAUNCHER_SETS) {
+          const loadout = names.map((name, i) => mount(location, name, i));
+          const label = location + ': ' + names.join(' + ');
+          expect([label, verifier.checkLoadout(loadout)]).toEqual([label, []]);
+        }
     },
     240_000,
   );

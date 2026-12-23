@@ -248,15 +248,15 @@
         "kind": "seat",
         "seatId": "rt-front-4",
         "rest": {
-          "origin": [11.55, 1.2, 43.0],
+          "origin": [12.3, 1.2, 43.0],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
       },
       "extraPoint": {
-        "width": 3.55,
-        "height": 3.35,
+        "width": 4.4,
+        "height": 3.7,
         "length": 10.7
       },
       "existing": false
@@ -457,14 +457,14 @@
         "kind": "seat",
         "seatId": "lt-front-3",
         "rest": {
-          "origin": [-7.55, -10, 49.6],
+          "origin": [-6.5, -10, 49.6],
           "forward": [0, 1, 0],
           "up": [0, 0, 1],
           "scale": 1
         }
       },
       "extraPoint": {
-        "width": 4.4,
+        "width": 5.5,
         "height": 4.65,
         "length": 10.7,
         "side": "bottom"
@@ -488,8 +488,8 @@
         }
       },
       "extraPoint": {
-        "width": 3.55,
-        "height": 3.35,
+        "width": 4.4,
+        "height": 3.7,
         "length": 10.7,
         "side": "bottom"
       },
