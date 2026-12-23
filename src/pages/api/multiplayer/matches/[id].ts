@@ -18,6 +18,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
@@ -57,7 +58,7 @@ interface IErrorResponse {
 // Handler
 // =============================================================================
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<
     IGetMatchResponse | IDeleteMatchResponse | IErrorResponse
@@ -176,3 +177,5 @@ export default async function handler(
   res.setHeader('Allow', ['GET', 'DELETE']);
   res.status(405).json({ error: `Method ${req.method} Not Allowed` });
 }
+
+export default refuseNewerMatchData(handler);
