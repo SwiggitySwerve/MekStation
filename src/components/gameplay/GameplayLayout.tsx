@@ -10,6 +10,7 @@ import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
 import { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
 import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
+import { deriveAttackInfeasibleReasons } from '@/lib/gameplay/planning/attackFeasibility';
 import {
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
@@ -47,7 +48,6 @@ import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
-import { deriveAttackInfeasibleReasons } from './GameplayLayout.attackFeasibility';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import { useFogRedactedEvents } from './GameplayLayout.fogEvents';

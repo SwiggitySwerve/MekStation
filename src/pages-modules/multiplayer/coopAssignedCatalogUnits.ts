@@ -9,9 +9,8 @@
  */
 import { useEffect, useState } from 'react';
 
+import type { AssignedCatalogKnowledge } from '@/lib/multiplayer/hostedMovementCapabilities';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
-
-import type { AssignedCatalogKnowledge } from './hostedMovementCapabilities';
 
 const UNKNOWN: AssignedCatalogKnowledge = { kind: 'unknown' };
 

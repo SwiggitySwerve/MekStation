@@ -8,7 +8,7 @@ import {
   isCoopMissionMatchId,
   resolveCoopMissionEntry,
   type ICoopMissionExpectation,
-} from '@/pages-modules/gameplay/encounters/coopMissionEntry';
+} from '@/lib/campaign/coop/coopMissionEntry';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 const MATCH_ID = `coop-${'ab'.repeat(32)}`;

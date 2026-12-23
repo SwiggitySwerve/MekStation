@@ -15,6 +15,7 @@
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  */
 
+import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
 import type {
   Facing,
   IAttackIntentState,
@@ -23,6 +24,10 @@ import type {
 } from '@/types/gameplay';
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
+import {
+  projectComposerAssignments,
+  projectFocusedTargetPreview,
+} from '@/lib/gameplay/planning/attackForecast';
 import {
   selectPrimaryTargetId,
   selectVolleyGroups,
@@ -44,17 +49,11 @@ import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type {
-  IAttackComposerContext,
   IListedWeaponStats,
   IResolverGroupLine,
   IThresholdChip,
   IWeaponPaletteRow,
 } from './composer.types';
-
-import {
-  projectComposerAssignments,
-  projectFocusedTargetPreview,
-} from './AttackIntentComposer.forecast';
 
 function unitName(
   context: IAttackComposerContext,

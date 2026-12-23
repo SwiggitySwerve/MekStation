@@ -86,6 +86,10 @@ import {
   battleUnitManifestFor,
   resolveDeltaRosterUnit,
 } from '@/lib/campaign/battleUnitManifest';
+import {
+  groupRepairBayByUnit,
+  selectRepairBay,
+} from '@/lib/campaign/bays/campaignBaySelectors';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
@@ -105,10 +109,6 @@ import {
   type CampaignPackPayload,
 } from '@/lib/scenarioPacks/packSchemas';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
-import {
-  groupRepairBayByUnit,
-  selectRepairBay,
-} from '@/stores/campaign/campaignBaySelectors';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';

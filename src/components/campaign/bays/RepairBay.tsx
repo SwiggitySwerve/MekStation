@@ -25,8 +25,8 @@ import {
 } from '@/components/campaign/campaignStatusLabels';
 import { Badge, Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
-import { groupRepairBayByUnit } from '@/stores/campaign/campaignBaySelectors';
 
 import { BayEmpty } from './BayStates';
 

@@ -2,6 +2,7 @@ import type { IGameSession, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
 import { combatProjectionForAttackTarget } from '@/lib/gameplay/planning/combatPlan';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
@@ -35,7 +36,6 @@ import {
   numberVisibleTargets,
 } from '../../compactBattle/battleAim';
 import { buildCoverShotPreviewModel } from '../../HexMapDisplay/CoverShotPreview.model';
-import { forecastByWeaponId } from '../AttackIntentComposer.forecast';
 
 // MegaMek 48fcb2f64 ComputeAbilityMods.java:267-279, Compute.java:3214-3295.
 // MekStation v1, CAMPAIGN-HOUSE-RULES.md:21-22. Cover and pilot wounds

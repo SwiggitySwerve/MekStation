@@ -18,6 +18,10 @@ import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import {
+  buildPreBattleLaunchLinkage,
+  resolveLaunchCampaign,
+} from '@/lib/campaign/encounter/preBattleLaunchLinkage';
+import {
   buildEncounterBreadcrumbs,
   buildEncounterDetailHref,
   encounterRouteIdentityFromRouter,
@@ -28,10 +32,6 @@ import {
   EncounterBattleRules,
   useEncounterBattleRules,
 } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
-import {
-  buildPreBattleLaunchLinkage,
-  resolveLaunchCampaign,
-} from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
 import {
   BattlefieldCard,
   BVComparison,

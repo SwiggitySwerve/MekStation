@@ -12,6 +12,10 @@
 import type { IGameSession, IPSRResolvedPayload } from '@/types/gameplay';
 
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
+import {
+  networkedMoverContext,
+  previewNetworkedMove,
+} from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
   GameEventType,
@@ -28,10 +32,6 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import {
-  networkedMoverContext,
-  previewNetworkedMove,
-} from '../NetworkedGameSurface.movementPlan';
 import {
   CAPABILITIES,
   freeNeighbour,

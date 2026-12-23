@@ -18,11 +18,11 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
+import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementHeight';
 import {
   buildMovementBands,
   type IMovementBandCell,
-} from '@/components/gameplay/turnSequence/movementBands';
-import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.movementHeight';
+} from '@/lib/gameplay/planning/movementBands';
 import {
   mergeJumpMovementRangeHexes,
   mergeRunMovementRangeHexes,

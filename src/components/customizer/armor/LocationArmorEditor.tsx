@@ -15,9 +15,8 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FRONT_ARMOR_COLOR, REAR_ARMOR_COLOR } from '@/utils/armor/armorColors';
+import { getArmorFaceMaximums } from '@/utils/armor/armorFaceMaximums';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
-
-import { getArmorFaceMaximums } from './shared/ArmorFaceMaximums';
 
 // =============================================================================
 // Types

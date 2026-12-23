@@ -21,6 +21,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
 import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 
 import { deriveTargetArcUnderIntent } from '@/lib/gameplay/planning/attackIntent.derive';
@@ -39,8 +40,6 @@ import {
   type IWeaponStatus,
 } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
-
-import type { IAttackComposerContext } from '../composer.types';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';

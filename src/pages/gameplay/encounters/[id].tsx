@@ -11,13 +11,13 @@ import type { IGeneratedScenario } from '@/types/scenario';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionEntry';
 import {
   buildEncounterForceSelectionHref,
   buildEncounterPreBattleHref,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
-import { isCoopMissionMatchId } from '@/pages-modules/gameplay/encounters/coopMissionEntry';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
   buildEncounterBreadcrumbs,

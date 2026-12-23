@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { NetworkedMovementCapabilities } from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
+import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import type {
   GameSide,
   IGameSession,
@@ -23,7 +23,7 @@ import {
   hostedMovementOpeningKey,
   type AssignedCatalogKnowledge,
   type IHostedMovementPorts,
-} from './hostedMovementCapabilities';
+} from '@/lib/multiplayer/hostedMovementCapabilities';
 
 export interface IUseHostedMovementCapabilitiesInput {
   readonly session: IGameSession | null;

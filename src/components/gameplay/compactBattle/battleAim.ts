@@ -6,13 +6,14 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import type { IAttackComposerContext } from '../AttackIntentComposer';
-
 import {
   composerReadings,
   previewWeaponAtTarget,
   type IComposerReadings,
-} from '../AttackIntentComposer/AttackIntentComposer.forecast';
+} from '@/lib/gameplay/planning/attackForecast';
+
+import type { IAttackComposerContext } from '../AttackIntentComposer';
+
 import {
   rankTargets,
   readyMount,

@@ -8,12 +8,12 @@ import { useMemo } from 'react';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
-
 import {
   NO_ASSIGNED_CATALOG_UNITS,
   type IHostedBattleRoster,
-} from './hostedMovementCapabilities';
+} from '@/lib/multiplayer/hostedMovementCapabilities';
+import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
+
 import { useHostedBattleRoster } from './useHostedMovementCapabilities';
 
 export function useLobbyBattleRoster(

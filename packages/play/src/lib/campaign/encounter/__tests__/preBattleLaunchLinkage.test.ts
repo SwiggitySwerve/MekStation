@@ -1,6 +1,6 @@
 import type { IEncounter } from '@/types/encounter/EncounterInterfaces';
 
-import { buildPreBattleLaunchLinkage } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+import { buildPreBattleLaunchLinkage } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import {
   EncounterStatus,
   ScenarioTemplateType,

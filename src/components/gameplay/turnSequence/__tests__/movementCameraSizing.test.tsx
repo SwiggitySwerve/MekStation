@@ -2,11 +2,11 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { HEX_COLORS } from '@/constants/hexMap';
+import { buildMovementBands } from '@/lib/gameplay/planning/movementBands';
 import { MovementType } from '@/types/gameplay';
 
 import { TileGlyph } from '../../HexMapDisplay/HexMapDisplay.mpLegendGlyphs';
 import { TabletopScaleContext } from '../../HexMapDisplay/TabletopContext';
-import { buildMovementBands } from '../movementBands';
 import { MovementBands } from '../MovementBandsLayer';
 import {
   CHEVRON_PATH,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { IResolvedLaunchCampaign } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import {

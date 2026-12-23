@@ -17,7 +17,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
-import type { IMovementBandCell } from '../turnSequence/movementBands';
+import type { IMovementBandCell } from '@/lib/gameplay/planning/movementBands';
+
 import type { IBoard3D } from './battleView3d.model';
 
 import {

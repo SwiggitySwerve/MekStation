@@ -5,6 +5,7 @@
       "owner": "C3",
       "paths": [
         "src/components/customizer/**",
+        "packages/engine/src/utils/armor/armorFaceMaximums.ts",
         "packages/engine/src/stores/unitState.ts",
         "packages/engine/src/services/units/unitLoaderService/**",
         "packages/engine/src/utils/serialization/**",
@@ -59,6 +60,7 @@
       "owner": "C3",
       "paths": [
         "src/components/customizer/**",
+        "packages/engine/src/utils/armor/armorFaceMaximums.ts",
         "packages/engine/src/utils/construction/**",
         "src/utils/validation/**",
         "packages/engine/src/services/construction/**",
@@ -131,6 +133,7 @@
       "paths": [
         "packages/play/src/lib/campaign/processors/**",
         "src/stores/campaign/**",
+        "packages/play/src/lib/campaign/bays/campaignBaySelectors.ts",
         "src/services/campaignPersistence/**",
         "packages/play/src/lib/campaign/dayAdvancement.ts",
         "packages/play/src/lib/campaign/dayPipeline.ts",
@@ -240,6 +243,7 @@
         "packages/engine/src/engine/InteractiveSession*.ts",
         "src/stores/useGameplayStore*.ts",
         "packages/engine/src/lib/gameplay/gameplayTokens.ts",
+        "packages/engine/src/lib/gameplay/planning/{attackFeasibility,movementBands}.ts",
         "packages/engine/src/lib/gameplay/planning/attackIntent*.ts",
         "packages/engine/src/lib/gameplay/planning/movementIntent.ts",
         "packages/engine/src/lib/gameplay/planning/movementIntent.composition.ts",
@@ -511,6 +515,7 @@
       "owner": "C3",
       "paths": [
         "src/components/customizer/**",
+        "packages/engine/src/utils/armor/armorFaceMaximums.ts",
         "packages/engine/src/stores/unitState.ts",
         "packages/engine/src/services/units/unitLoaderService/**",
         "packages/engine/src/utils/serialization/**",

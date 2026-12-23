@@ -17,6 +17,7 @@ import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
 import { combatProjectionForAttackTarget } from '@/lib/gameplay/planning/combatPlan';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
@@ -39,7 +40,6 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
-import { forecastByWeaponId } from '../AttackIntentComposer/AttackIntentComposer.forecast';
 import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
 
 // Ship centred at (2,1): footprint holds (2,0) and (3,0) on the (0,0)->(4,0) line.

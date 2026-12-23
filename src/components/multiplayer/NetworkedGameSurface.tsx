@@ -51,6 +51,8 @@ import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
 } from '@/lib/command-screen';
+import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
+import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 import {
   deriveTacticalLifecyclePosture,
@@ -74,7 +76,6 @@ import type {
   GmCorrectionPreviewHandler,
 } from './NetworkedGameSurface.gmCorrection';
 
-import { hostedBattleIntent } from './hostedBattleIntent';
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
 import { NetworkedActionBar } from './NetworkedGameSurface.actionbar';
@@ -90,7 +91,6 @@ import {
   NetworkedMoveOverlay,
   NetworkedMovePanel,
 } from './NetworkedGameSurface.moveLayers';
-import { type NetworkedMovementCapabilities } from './NetworkedGameSurface.movementPlan';
 import { useNetworkedMovePlanner } from './NetworkedGameSurface.movePlanner';
 import {
   IntentErrorToast,

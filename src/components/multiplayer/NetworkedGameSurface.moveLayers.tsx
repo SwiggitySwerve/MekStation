@@ -6,6 +6,7 @@
  */
 import React from 'react';
 
+import type { NetworkedMovePreview } from '@/lib/multiplayer/hostedMovementPlan';
 import type {
   Facing,
   GameSide,
@@ -19,7 +20,6 @@ import { MovementBands } from '@/components/gameplay/turnSequence/MovementBandsL
 import { visibleMovementTraces } from '@/components/gameplay/turnSequence/movementTraceModel';
 import { MovementTraces } from '@/components/gameplay/turnSequence/MovementTraces';
 
-import type { NetworkedMovePreview } from './NetworkedGameSurface.movementPlan';
 import type { INetworkedMovePlanner } from './NetworkedGameSurface.movePlanner';
 
 import { NetworkedMoveForecast } from './NetworkedGameSurface.moveForecast';

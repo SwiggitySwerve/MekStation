@@ -1,14 +1,13 @@
+import {
+  isJumpRefused,
+  offeredMovementModes,
+  offeredMovementType,
+} from '@/lib/multiplayer/hostedMovementModes';
 /**
  * The single owner of the hosted move order's offered modes and the
  * planner's Jump-to-Walk fallback.
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
-
-import {
-  isJumpRefused,
-  offeredMovementModes,
-  offeredMovementType,
-} from '../NetworkedGameSurface.moveModes';
 
 const NO_JETS: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 0 };
 const JETS: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 4 };

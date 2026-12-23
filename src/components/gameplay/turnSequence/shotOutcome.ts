@@ -1,4 +1,8 @@
 import {
+  readShotCover,
+  type IShotCover,
+} from '@/lib/gameplay/planning/shotCover';
+import {
   GameEventType,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
@@ -11,8 +15,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { rollMargin } from '../rollReadout';
-import { readShotCover, type IShotCover } from '../shotCover';
-export { ShotCoverKind } from '../shotCover';
+export { ShotCoverKind } from '@/lib/gameplay/planning/shotCover';
 
 /**
  * What a resolved shot meant for the viewer, read only from events they

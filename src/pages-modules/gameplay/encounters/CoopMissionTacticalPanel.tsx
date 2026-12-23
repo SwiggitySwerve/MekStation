@@ -11,6 +11,8 @@
 import Link from 'next/link';
 import { useMemo, type ReactElement } from 'react';
 
+import type { CoopMissionRefusalReason } from '@/lib/campaign/coop/coopMissionEntry';
+
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { readSoloReviewRules } from '@/components/gameplay/soloReview/soloReviewRules';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
@@ -22,8 +24,6 @@ import { buildWsUrl } from '@/lib/multiplayer/client/playerToken';
 import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
-
-import type { CoopMissionRefusalReason } from './coopMissionEntry';
 
 import {
   DEFAULT_COOP_MISSION_ENTRY_PORTS,

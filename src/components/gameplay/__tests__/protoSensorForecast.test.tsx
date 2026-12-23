@@ -9,6 +9,7 @@ import {
   laser,
   missile,
 } from '@/engine/__tests__/rangedProtoMechFixtures';
+import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
 import {
   attackerStateForSelected,
   forecastOptionsForAttackPlan,
@@ -20,7 +21,6 @@ import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 import { previewAttackOutcome } from '@/utils/gameplay/toHit/preview';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
-import { forecastByWeaponId } from '../AttackIntentComposer/AttackIntentComposer.forecast';
 import { WeaponSelector } from '../WeaponSelector';
 
 function planning(

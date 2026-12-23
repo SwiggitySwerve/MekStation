@@ -14,14 +14,14 @@ import type {
 
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import {
-  readCoopAssignedCatalogUnits,
-  useCoopAssignedCatalogUnits,
-} from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
-import {
   deriveHostedMovementCapabilities,
   type DeriveAdaptedUnits,
   type IHostedMovementPorts,
-} from '@/pages-modules/multiplayer/hostedMovementCapabilities';
+} from '@/lib/multiplayer/hostedMovementCapabilities';
+import {
+  readCoopAssignedCatalogUnits,
+  useCoopAssignedCatalogUnits,
+} from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import {
   useHostedBattleRoster,
   useHostedMovementCapabilities,

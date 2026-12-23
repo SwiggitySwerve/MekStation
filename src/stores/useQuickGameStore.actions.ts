@@ -5,6 +5,10 @@ import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { scenarioGenerator } from '@/services/generators';
+import {
+  quickGameOpponentForce,
+  quickGameScenarioRequest,
+} from '@/stores/quickGameOpponent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GameStatus,
@@ -22,10 +26,6 @@ import {
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
-import {
-  quickGameOpponentForce,
-  quickGameScenarioRequest,
-} from './quickGameOpponent';
 import {
   adaptUnits,
   completeQuickGame,

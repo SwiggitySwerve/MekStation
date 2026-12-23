@@ -1,3 +1,4 @@
+import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
 import type {
   IAttackIntentState,
   ICombatRangeHex,
@@ -33,8 +34,6 @@ import {
   filterWeaponsInMountArc,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
-
-import type { IAttackComposerContext } from './composer.types';
 
 function buildComposerProjectionInputs({
   session,

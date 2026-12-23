@@ -1,15 +1,14 @@
 import {
+  buildMovementBands,
+  resolveMovementBandMode,
+  type IMovementBandCell,
+} from '@/lib/gameplay/planning/movementBands';
+import {
   MovementType,
   type IHexCoordinate,
   type IMovementRangeHex,
 } from '@/types/gameplay';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
-
-import {
-  buildMovementBands,
-  resolveMovementBandMode,
-  type IMovementBandCell,
-} from '../movementBands';
 
 const origin: IHexCoordinate = { q: 0, r: 0 };
 

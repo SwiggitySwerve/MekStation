@@ -10,6 +10,7 @@ import type { IGameSession } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import { EncounterSessionRefused } from '@/services/encounter/EncounterLifecycle';
 import {
   reviewedEncounterRules,
@@ -23,7 +24,6 @@ import {
   type BattleMode,
   type IPreBattleLaunchLinkage,
 } from './preBattleLaunchCommit';
-import { resolveLaunchCampaign } from './preBattleLaunchLinkage';
 import {
   prepareEncounterBattle,
   type EncounterBattleConfig,

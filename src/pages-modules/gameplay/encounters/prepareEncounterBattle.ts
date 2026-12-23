@@ -1,3 +1,4 @@
+import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 /**
  * Inputs shared by an actual launch and its Quick Resolve forecast. Only
  * launch may attach campaign identifiers, commit or publish the result.
@@ -18,8 +19,6 @@ import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssigne
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
-
-import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
 
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 

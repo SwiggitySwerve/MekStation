@@ -1,3 +1,4 @@
+import type { IAdaptedUnit } from '@/engine/types';
 /**
  * Equipment and movement capability for the hosted battle, derived in
  * the browser from the opening roster the viewer already holds.
@@ -11,8 +12,7 @@
  * without a capability; the planner then shows its unavailable fallback.
  * Runtime effects (damage, heat, prone) are applied later by the planner.
  */
-import type { NetworkedMovementCapabilities } from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
-import type { IAdaptedUnit } from '@/engine/types';
+import type { NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type {
   GameSide,

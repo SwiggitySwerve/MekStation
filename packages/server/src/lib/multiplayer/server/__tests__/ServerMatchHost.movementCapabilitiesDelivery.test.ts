@@ -13,7 +13,7 @@
  * are built from them. Nothing here hands the planner a capability map.
  *
  * Neighbouring suites: `hostedMovementCapabilities.test.tsx` covers the
- * derivation rules on synthetic sessions, `NetworkedGameSurface.movementPlan`
+ * derivation rules on synthetic sessions, `hostedMovementPlan`
  * covers the planner on supplied maps, and `ServerMatchHost.sequencedRejoin`
  * covers rejoin authority with hand-built units.
  *
@@ -36,15 +36,15 @@ import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
+  deriveHostedMovementCapabilities,
+  NO_ASSIGNED_CATALOG_UNITS,
+} from '@/lib/multiplayer/hostedMovementCapabilities';
+import {
   networkedGroundRange,
   networkedMoverContext,
   previewNetworkedMove,
-} from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
+} from '@/lib/multiplayer/hostedMovementPlan';
 import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
-import {
-  deriveHostedMovementCapabilities,
-  NO_ASSIGNED_CATALOG_UNITS,
-} from '@/pages-modules/multiplayer/hostedMovementCapabilities';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   GameEventType,

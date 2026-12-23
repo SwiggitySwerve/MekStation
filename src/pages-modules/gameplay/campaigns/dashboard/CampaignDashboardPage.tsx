@@ -15,6 +15,7 @@ import { DayReportPanel } from '@/components/campaign/DayReportPanel';
 import { DeleteCampaignDialog } from '@/components/campaign/DeleteCampaignDialog';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, PageLayout } from '@/components/ui';
+import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
@@ -34,7 +35,6 @@ import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuth
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
-import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';

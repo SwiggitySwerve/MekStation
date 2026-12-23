@@ -12,13 +12,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { decodeTokenFromWire } from '@/types/multiplayer/Player';
-
 import {
   isCoopMissionMatchId,
   resolveCoopMissionEntry,
   type CoopMissionEntry,
-} from './coopMissionEntry';
+} from '@/lib/campaign/coop/coopMissionEntry';
+import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 export interface ICoopMissionEntryPorts {
   /** The campaign's co-op session id, or null when it is not a co-op campaign. */

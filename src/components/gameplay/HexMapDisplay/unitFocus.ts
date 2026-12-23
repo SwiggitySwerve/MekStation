@@ -1,10 +1,10 @@
 import type { GameSide, IMovementRangeHex, IUnitToken } from '@/types/gameplay';
 
+import { resolveMovementBandMode } from '@/lib/gameplay/planning/movementBands';
 import { TokenUnitType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { isTokenVisibleToViewer } from '../fogVisibility';
-import { resolveMovementBandMode } from '../turnSequence/movementBands';
 import {
   CameraFitRole,
   type ICameraFitHex,

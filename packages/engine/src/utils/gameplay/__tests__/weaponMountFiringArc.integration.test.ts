@@ -1,4 +1,4 @@
-import type { IAttackComposerContext } from '@/components/gameplay/AttackIntentComposer/composer.types';
+import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
 import type {
   IGameSession,
   IHex,
@@ -7,7 +7,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { forecastByWeaponId } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.forecast';
+import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,

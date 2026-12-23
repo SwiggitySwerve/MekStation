@@ -3,6 +3,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { selectSalvageBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import {
   storeCoopCampaignToken,
   readCoopCampaignToken,
@@ -18,7 +19,6 @@ import { readCampaign } from '@/services/campaignPersistence/CampaignPersistence
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { mapRawIndexEntry } from '@/services/units/unitIndexMapper';
 import { setSalvageItemStatus } from '@/stores/campaign/campaignBayActions';
-import { selectSalvageBay } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {

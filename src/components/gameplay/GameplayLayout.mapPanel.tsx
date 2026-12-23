@@ -16,6 +16,7 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { buildMovementBands } from '@/lib/gameplay/planning/movementBands';
 import { movementLegPath } from '@/lib/gameplay/planning/movementIntent.composition';
 import { GamePhase } from '@/types/gameplay';
 
@@ -46,7 +47,6 @@ import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
-import { buildMovementBands } from './turnSequence/movementBands';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
 import { visibleMovementTraces } from './turnSequence/movementTraceModel';

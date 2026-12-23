@@ -26,6 +26,9 @@
 
 import React, { useMemo, useState } from 'react';
 
+import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
+
+import { composerReadings } from '@/lib/gameplay/planning/attackForecast';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,
@@ -33,10 +36,7 @@ import {
   type IAttackInvalidPayload,
 } from '@/types/gameplay';
 
-import type { IAttackComposerContext } from './composer.types';
-
 import { useBattleSurface } from '../compactBattle/BattleSurface';
-import { composerReadings } from './AttackIntentComposer.forecast';
 import {
   anyLegalAssignment,
   buildLedgerModel,
