@@ -11,6 +11,8 @@ export interface IECMSuite {
   readonly entityId: string;
   readonly teamId: string;
   readonly position: IHexCoordinate;
+  /** Set only for a suite that reaches less than `ECM_RADIUS`. */
+  readonly range?: number;
 }
 
 export type ActiveProbeType =

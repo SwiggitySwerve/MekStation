@@ -32,6 +32,8 @@ const C3_SPOTTER = 'battlemechs/4-clan-invasion/advanced/BattleMaster BLR-CM';
 /** Guardian ECM suite and Beagle active probe. */
 const ECM_RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
 const NO_ECM = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+/** Electronic Warfare equipment: ECM out to three hexes. */
+const EW_RAVEN = 'battlemechs/3-succession-wars/standard/Raven RVN-3X';
 /** ATM 9, no probe. */
 const ATM_SHOOTER = 'battlemechs/4-clan-invasion/advanced/Battle Cobra C';
 /** ATM 6 and a Clan active probe. */
@@ -215,6 +217,20 @@ describe('ECM in a player battle', () => {
         },
       }),
     ).toEqual([]);
+  });
+
+  it('gives Electronic Warfare equipment a three-hex bubble', () => {
+    const { fire } = catalogBattle(PROBE_SHOOTER, 5, EW_RAVEN);
+    const shot = fire(['koshi-e-atm-6-1'], [6, 6, 3, 4]);
+
+    // The target is inside its own bubble, so the ATM loses its guidance.
+    expect(resolvedDamage(shot.events)).toBe(8);
+    const carrier = c3Shot(EW_RAVEN);
+    expect(electronicWarfareFromUnits(carrier.units).ecmSuites).toMatchObject([
+      { type: 'guardian', range: 3 },
+    ]);
+    // The C3 spotter stands four hexes off, so it still works.
+    expect(carrier.toHitNumber).toBe(2);
   });
 
   it('spoils ATM guidance when the enemy ECM covers the shooter alone', () => {

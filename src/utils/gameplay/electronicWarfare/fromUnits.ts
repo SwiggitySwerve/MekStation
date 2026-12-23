@@ -16,6 +16,9 @@ import {
   isGenericECMCriticalComponent,
   normalizeEquipmentText,
 } from '../gameState/criticalHitPayloadPredicates';
+import { EW_EQUIPMENT_ECM_RADIUS } from './constants';
+
+const EW_EQUIPMENT = /(?:ew|electronicwarfare)equipment/;
 
 /**
  * The electronic warfare on the board as the units stand: each working ECM
@@ -42,6 +45,10 @@ export function electronicWarfareFromUnits(
         type: mount.type,
         mode: mount.mode ?? 'ecm',
         operational: true,
+        // CoreRulesEquipment.java:138, MegaMek 48fcb2f64a1b.
+        ...(EW_EQUIPMENT.test(normalizeEquipmentText(mount.sourceEquipmentId))
+          ? { range: EW_EQUIPMENT_ECM_RADIUS }
+          : {}),
         // Readers match a unit's own suites on the `unitId:` prefix.
         entityId: `${unit.id}:${mount.sourceEquipmentId}:${index}`,
       });
