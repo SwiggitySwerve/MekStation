@@ -63,6 +63,7 @@ import {
   lateralShiftMpSurcharge,
 } from '@/utils/gameplay/movement/eventPathDecomposition';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
+import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
 import {
   getValidDestinations,
   planMovement,
@@ -653,7 +654,8 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
       }),
     ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
 
-    // Damaged leg on QuadMek does NOT block lateral shift (MovePath.java:272-277 has no bad-leg gate)
+    // Damaged leg on QuadMek does NOT block lateral shift (MovePath.java:272-277 has no bad-leg gate).
+    // It costs 1 of the 3 walking MP.
     expect(
       validateCommittedMovement({
         grid: clearGrid,
@@ -661,7 +663,7 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
         to: LATERAL_RIGHT,
         facing: Facing.North,
         movementType: MovementType.Walk,
-        capability: cap2,
+        capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
       }),
     ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
 
@@ -1256,6 +1258,28 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
         abilities: ['maneuvering_ace'],
       };
 
+      // The lost leg leaves 1 MP, so no commit can show the price: ask the
+      // side-step owner.
+      expect(
+        lateralShiftMpSurcharge({
+          from: ORIGIN,
+          to: LATERAL_RIGHT,
+          fromFacing: Facing.North,
+          toFacing: Facing.North,
+          movementType: MovementType.Walk,
+          path: [ORIGIN, LATERAL_RIGHT],
+          movementCapability: cap2,
+          movementContext: {
+            declaredMovementType: MovementType.Walk,
+            pilotAbilities: damagedTripodMa.abilities,
+            lateralShiftUnit: lateralShiftUnitContextForUnit(
+              damagedTripodMa,
+              cap2,
+            ),
+          },
+        }),
+      ).toBeNull();
+
       for (const path of [undefined, [ORIGIN, LATERAL_RIGHT]] as const) {
         expect(
           validateCommittedMovement({
@@ -1267,7 +1291,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
             capability: cap2,
             ...(path ? { path } : {}),
           }),
-        ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
+        ).toMatchObject({ valid: false, reason: 'InsufficientMP' });
       }
 
       // Runner rejects at walkMP=2
@@ -1294,7 +1318,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
         validationCapability: cap2,
         validationHeat: 0,
       });
-      expect(runnerPlan.validation).toMatchObject({ valid: false, mpCost: 3 });
+      expect(runnerPlan.validation).toMatchObject({ valid: false });
 
       // AI rejects at walkMP=2
       const session = sessionAtMovement({
@@ -1324,7 +1348,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
           },
         },
       });
-      expect(aiPlan).toMatchObject({ valid: false, mpCost: 3 });
+      expect(aiPlan).toMatchObject({ valid: false });
     }
 
     // Tripod capability without intact-leg proof does NOT infer intact legs and does NOT fall through to Biped+MA

@@ -71,6 +71,16 @@ export function normalizedConversionMode(
   return value === undefined ? undefined : STRING_CONVERSION_MODES[value];
 }
 
+/** Whether a QuadVee or LAM is out of its 'Mech mode. */
+export function movesInOtherMode(
+  unit: IUnitGameState,
+  profile: MovementUnitHeightProfile | undefined,
+): boolean {
+  if (profile?.kind !== 'quadvee' && profile?.kind !== 'lam') return false;
+  const mode = normalizedConversionMode(unit.conversionMode, profile);
+  return mode === 'vehicle' || mode === 'airmek' || mode === 'fighter';
+}
+
 /**
  * True only when explicit typed runtime conversion facts identify a QuadVee in
  * vehicle mode (`QuadVee.CONV_MODE_VEHICLE`, pinned MegaMek `48fcb2f64`

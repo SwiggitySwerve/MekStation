@@ -1059,6 +1059,8 @@ describe('seeded preview / planning / validation / commit agreement invariants a
     readonly capability: IMovementCapability;
     readonly reservedCost: number;
     readonly startsAfterStanding: boolean;
+    /** Moves the trials must check, 20 unless the unit can barely move. */
+    readonly moreReachableThan?: number;
   }[] = [
     {
       label: 'standard biped',
@@ -1092,6 +1094,8 @@ describe('seeded preview / planning / validation / commit agreement invariants a
       capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
       reservedCost: 0,
       startsAfterStanding: false,
+      // The lost leg leaves 1 MP.
+      moreReachableThan: 0,
     },
     {
       label: 'prone biped standing up',
@@ -1278,7 +1282,7 @@ describe('seeded preview / planning / validation / commit agreement invariants a
         }
       }
 
-      expect(checkedReachable).toBeGreaterThan(20);
+      expect(checkedReachable).toBeGreaterThan(profile.moreReachableThan ?? 20);
       expect(checkedUnreachable).toBeGreaterThan(0);
       expect(mismatches).toEqual([]);
     },
