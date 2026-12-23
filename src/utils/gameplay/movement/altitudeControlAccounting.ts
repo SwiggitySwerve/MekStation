@@ -57,15 +57,24 @@ export function accumulatedAltitudeControlMovementPatch(
   };
 }
 
+/** Returns `unit` itself when it carries neither pending field. */
 export function clearPendingAltitudeControlMovementCost<
-  T extends Record<string, unknown>,
+  T extends Pick<
+    IUnitGameState,
+    'pendingAltitudeControlStepCount' | 'pendingAltitudeControlMpCost'
+  >,
 >(unit: T): T {
+  if (
+    !('pendingAltitudeControlStepCount' in unit) &&
+    !('pendingAltitudeControlMpCost' in unit)
+  )
+    return unit;
   const {
     pendingAltitudeControlStepCount: _stepCount,
     pendingAltitudeControlMpCost: _mpCost,
     ...rest
   } = unit;
-  return rest as T;
+  return rest as unknown as T;
 }
 
 export function withPendingAltitudeControlProjection(

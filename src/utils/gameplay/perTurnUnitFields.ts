@@ -1,6 +1,9 @@
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { resetPerTurnMovementState } from './movement/perTurnMovementState';
+import {
+  clearPendingMovementCosts,
+  perTurnMovementFields,
+} from './movement/perTurnMovementState';
 import { advanceEmpShutdownTurns } from './shutdownStartup';
 
 /**
@@ -48,8 +51,9 @@ export function resetPerTurnUnitFields(
   options: { readonly presence: PerTurnResetPresence },
 ): IUnitGameState {
   const explicit = options.presence === 'explicit';
-  return {
-    ...resetPerTurnMovementState(unit),
+  return clearPendingMovementCosts({
+    ...unit,
+    ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],
     ...(explicit ? { isLoadingOrUnloadingCargo: false } : {}),
@@ -85,7 +89,7 @@ export function resetPerTurnUnitFields(
               }
             : {}),
         }),
-  };
+  });
 }
 
 /** MegaMek 48fcb2f64 Entity.newRound: `empInterferenceRounds--`, floored at 0. */
