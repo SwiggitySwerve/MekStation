@@ -112,19 +112,19 @@ export const TabletopMech = React.memo(function TabletopMech({
 });
 
 /** Crisp non-miniature tactical chevron projected onto the plinth when no
- * artist model is loaded. Never draws a blocky procedural robot. */
+ * artist model is loaded, pointing where the front marker points. Never draws a blocky procedural robot. */
 function tacticalMarkerPath(radius: number, headingSteps: number): string {
-  const tip = projectTabletopVertex(0, radius * 0.62, 4, headingSteps);
+  const tip = projectTabletopVertex(0, -radius * 0.62, 4, headingSteps);
   const left = projectTabletopVertex(
     -radius * 0.44,
-    -radius * 0.34,
+    radius * 0.34,
     4,
     headingSteps,
   );
-  const notch = projectTabletopVertex(0, -radius * 0.12, 4, headingSteps);
+  const notch = projectTabletopVertex(0, radius * 0.12, 4, headingSteps);
   const right = projectTabletopVertex(
     radius * 0.44,
-    -radius * 0.34,
+    radius * 0.34,
     4,
     headingSteps,
   );
