@@ -87,26 +87,29 @@ it('retains the vehicle motive roll without counting it twice during recovery', 
     'vehicles:manticore-heavy-tank',
     { strict: true },
   )!;
-  let battle = open({ opponentDesign, seed: 20, damaged: false });
-  let start = 0;
-  for (
-    let i = 0;
-    i < 80 && battle.session.currentState.status === GameStatus.Active;
-    i++
-  ) {
-    start = battle.session.events.length;
-    battle = stepCampaignAutomation(battle);
-    if (
-      battle.session.events
-        .slice(start)
-        .some((e) => e.type === GameEventType.MotiveDamaged)
-    )
-      break;
+  // Any battle with a motive hit will do, so take the first one that has it.
+  const start = (seed: number) =>
+    open({ opponentDesign, seed, damaged: false });
+  let battle = start(20);
+  let batch: readonly IGameEvent[] = [];
+  let motive: IGameEvent | undefined;
+  for (let seed = 20; !motive && seed < 60; seed++) {
+    battle = start(seed);
+    for (
+      let i = 0;
+      !motive &&
+      i < 80 &&
+      battle.session.currentState.status === GameStatus.Active;
+      i++
+    ) {
+      const before = battle.session.events.length;
+      battle = stepCampaignAutomation(battle);
+      batch = battle.session.events.slice(before);
+      motive = batch.find(
+        (event) => event.type === GameEventType.MotiveDamaged,
+      );
+    }
   }
-  const batch = battle.session.events.slice(start);
-  const motive = batch.find(
-    (event) => event.type === GameEventType.MotiveDamaged,
-  );
   expect(motive).toBeDefined();
   expect(motive).not.toBe(batch[0]);
   expect(eventRolls(motive!)).toHaveLength(2);

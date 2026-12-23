@@ -341,10 +341,8 @@ export function selectPlannableWeapons(
  *
  *   projected = currentHeat + movementHeat + sum(firedWeaponHeat)
  *
- * Dissipation is NOT subtracted here — callers pass
- * `safeHeatThreshold` pre-adjusted if they want the
- * "dissipation-aware" flavor. This keeps the function pure and
- * orthogonal to game-state heat models.
+ * Dissipation is not subtracted here: the caller adds it to the budget
+ * (`heatBudgetBeforeSinks`).
  *
  * While projected > threshold, drop the LOWEST damage-per-heat
  * weapon (tail of the sorted list — preserves ordering invariant

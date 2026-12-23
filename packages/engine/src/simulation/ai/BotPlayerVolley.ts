@@ -1,0 +1,131 @@
+import type { IHexGrid } from '@/types/gameplay';
+
+import { BASE_HEAT_SINKS } from '@/constants/heat';
+
+import type { IAITierResourceParameters } from './AITierRegistry';
+import type { IBotBehavior, IAIUnitState, IWeapon } from './types';
+
+import { planEffectiveThreshold } from './AIHeatPlanner';
+import { estimateAIAttackToHit } from './AITargetToHitEstimate';
+import {
+  type AttackAI,
+  applyHeatBudget,
+  type IFireListEntry,
+} from './AttackAI';
+import { computeMovementHeat } from './BotPlayerRetreatSignals';
+import { heatBudgetBeforeSinks } from './RetreatAI';
+
+export interface IVolleyRules {
+  readonly attackAI: AttackAI;
+  readonly behavior: IBotBehavior;
+  readonly resource: IAITierResourceParameters;
+}
+
+/** What a volley is expected to do: each weapon's damage times its odds. */
+export function expectedVolleyDamage(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  weapons: readonly IWeapon[],
+  grid?: IHexGrid,
+): number {
+  return weapons.reduce(
+    (sum, weapon) =>
+      sum +
+      weapon.damage *
+        estimateAIAttackToHit(attacker, target, { weapon, grid })
+          .probability2d6,
+    0,
+  );
+}
+
+/**
+ * The weapons `attacker` fires at `target` within its heat budget, with
+ * the damage and heat of the mode each one fires in.
+ */
+export function planVolley(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  { attackAI, behavior, resource }: IVolleyRules,
+  grid?: IHexGrid,
+): {
+  readonly planned: readonly IFireListEntry[];
+  readonly weapons: readonly IWeapon[];
+} {
+  // The heat budget: what the sinks remove plus the heat left over that
+  // this behavior accepts.
+  const movementHeat = computeMovementHeat(
+    attacker.movementType,
+    attacker.hexesMoved,
+  );
+  const baseThreshold = heatBudgetBeforeSinks(attacker, behavior);
+
+  // Per `add-ai-resource-planning` (A2) design D2: plan the fire list with
+  // ammo-runway conservation and weapon-mode selection. For the inert
+  // `Green`/`Regular` block this is the legacy `selectWeapons` order with
+  // every weapon in its default mode — byte-identical to pre-A2.
+  const heatHeadroom = Math.max(
+    0,
+    baseThreshold - attacker.heat - movementHeat,
+  );
+  const planned = attackAI.planFireList(attacker, target, {
+    resource,
+    heatHeadroom,
+    ...(grid !== undefined ? { grid } : {}),
+  });
+  if (planned.length === 0) {
+    return { planned, weapons: [] };
+  }
+
+  // Per `add-ai-resource-planning` (A2) design D1: multi-turn heat
+  // projection. `planEffectiveThreshold` projects the heat curve assuming
+  // the planned fire list repeats each turn and lowers the budget if a
+  // shutdown is predicted. `heatLookaheadTurns: 0` (Green/Regular) returns
+  // `baseThreshold` unchanged — the legacy single-turn ceiling.
+  const perTurnHeatGenerated =
+    movementHeat +
+    planned.reduce((sum, entry) => sum + entry.mode.effectiveHeat, 0);
+  const effectiveThreshold = planEffectiveThreshold(
+    baseThreshold,
+    attacker.heat,
+    attacker.heatDissipation ?? BASE_HEAT_SINKS,
+    perTurnHeatGenerated,
+    movementHeat,
+    resource.heatLookaheadTurns,
+  );
+
+  // Per `improve-bot-basic-combat-competence` task 5: the single-turn
+  // trim still runs each turn (design D1) — now against the possibly
+  // lowered `effectiveThreshold`. `applyHeatBudget` operates on the
+  // efficiency-sorted weapon list; the planned modes' heat is folded in
+  // via a synthetic weapon list so the trim sees mode-adjusted heat.
+  const modeWeapons: readonly IWeapon[] = planned.map((entry) => ({
+    ...entry.weapon,
+    damage: entry.mode.effectiveDamage,
+    heat: entry.mode.effectiveHeat,
+  }));
+  let trimmed = applyHeatBudget(
+    modeWeapons,
+    attacker.heat,
+    movementHeat,
+    effectiveThreshold,
+  );
+  // Per `add-ai-resource-planning` (A2) scenario "Veteran bot throttles
+  // before shutdown": the heat planner culls lower-efficiency weapons, it
+  // does not silence the unit — if the planner's lowered budget empties
+  // the list but the legacy `baseThreshold` would have kept a weapon, the
+  // bot still fires its single best one. Scoped to the planner-over-trim
+  // case (`effectiveThreshold < baseThreshold`) so the legacy "trim to
+  // nothing returns null" contract is byte-identical when no planner runs.
+  if (trimmed.length === 0 && effectiveThreshold < baseThreshold) {
+    const legacyTrim = applyHeatBudget(
+      modeWeapons,
+      attacker.heat,
+      movementHeat,
+      baseThreshold,
+    );
+    if (legacyTrim.length > 0) {
+      trimmed = [modeWeapons[0]];
+    }
+  }
+  return { planned, weapons: trimmed };
+}

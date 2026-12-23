@@ -120,6 +120,21 @@ describe('campaign wizard creation recovery', () => {
     expect(submission.router.push).toHaveBeenCalledTimes(1);
   });
 
+  it('hires the first pilots on the campaign start date', async () => {
+    jest
+      .spyOn(usePilotStore.getState(), 'createPilot')
+      .mockResolvedValueOnce('vault-a')
+      .mockResolvedValueOnce('vault-b');
+
+    await submitCampaignCreation(input());
+
+    const start = useCampaignStore().getState().campaign?.campaignStartDate;
+    expect(start).toBeDefined();
+    expect(
+      useCampaignRosterStore.getState().pilots.map((pilot) => pilot.hireDate),
+    ).toEqual([start, start]);
+  });
+
   it('reuses the complete campaign after a save failure without registering pilots again', async () => {
     const createPilot = jest
       .spyOn(usePilotStore.getState(), 'createPilot')

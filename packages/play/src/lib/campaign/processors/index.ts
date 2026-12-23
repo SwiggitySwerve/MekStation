@@ -12,6 +12,7 @@ export type {
   ICampaignWithBattleState,
 } from './postBattleProcessor';
 export { createDailyCostsProcessor } from './dailyCostsProcessor';
+export { createFinancialProcessor } from './financialProcessor';
 export { repairProgressProcessor } from './repairProgressProcessor';
 export { registerAcquisitionProcessor } from './acquisitionProcessor';
 export {
