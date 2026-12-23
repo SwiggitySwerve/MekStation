@@ -10,18 +10,14 @@ import {
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { BODY_SIDES } from '../gallery/bodySides';
 import { dervishTorsoCuts } from '../gallery/dervishTorsoCuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { newlyLoose } from '../gallery/loosePieces';
-import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
 import { loseSections } from '../gallery/sectionLoss';
-import { selectGalleryPrint } from '../gallery/selection';
 import * as seams from '../gallery/verifySeams';
 import * as sections from '../gallery/verifySections';
+import { DERVISH, loadDervish } from './galleryDervish.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -41,7 +37,7 @@ jest.mock('../gallery/verifySections', () => {
   };
 });
 
-const model = 'dervish-dv-6m';
+const model = DERVISH;
 
 // Measured on the print, in body units (the body is 49.5 tall). The side
 // torso starts above 28.35. Losing it leaves nothing further out than 6.65
@@ -72,38 +68,6 @@ const LOSSES: readonly (readonly S[])[] = [
   [LEFT.torso, RIGHT.torso],
   [S.HEAD],
 ];
-
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], [model]);
-  const roster = await readGalleryRoster(model, C.BIPED);
-  const print = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[model, roster]]),
-    directory,
-  );
-  const { record } = await prepareBody(job, recipes, directory, false);
-  return { print, record };
-}
-let pending: ReturnType<typeof read> | undefined;
-
-/** The bare body and its final cuts, exactly as the gallery builds them. */
-async function load(level: MountLevel) {
-  const { print, record } = await (pending ??= read());
-  expect(record.modelId).toBe(model);
-  const body = print[level].strip.surfaces;
-  const { table, surfaceHash } = record.levels[level];
-  expect(surfaceDigest(body)).toBe(surfaceHash);
-  return {
-    body,
-    cuts: table.sectionCuts!,
-    configuration: table.configuration,
-  };
-}
 
 /** The side wall of a torso cut, not the chest door cut beside it. */
 function wall(cuts: readonly ISectionCut[], section: S) {
@@ -159,7 +123,7 @@ for (const level of LEVELS) {
   itWithModels(
     'stands the Dervish side torso walls where they belong at ' + level,
     async () => {
-      const { cuts } = await load(level);
+      const { cuts } = await loadDervish(level);
       const [left, right] = [LEFT, RIGHT].map((s) => wall(cuts, s.torso));
       expect(left.plane.point[0]).toBeCloseTo(WALLS[level][0], 4);
       expect(right.plane.point[0]).toBeCloseTo(WALLS[level][1], 4);
@@ -170,7 +134,7 @@ for (const level of LEVELS) {
   itWithModels(
     'drops only what is lost from the Dervish, closed, at ' + level,
     async () => {
-      const { body, cuts, configuration } = await load(level);
+      const { body, cuts, configuration } = await loadDervish(level);
       const intact = surfaceDigest(body);
       const loose = newlyLoose(body);
       for (const lost of LOSSES) {
@@ -213,7 +177,7 @@ itWithModels(
   async () => {
     const walls: ISectionCut[] = [];
     for (const level of LEVELS) {
-      const { cuts } = await load(level);
+      const { cuts } = await loadDervish(level);
       for (const { torso } of BODY_SIDES) walls.push(wall(cuts, torso));
     }
     const reaches = walls.map(reach);
@@ -231,7 +195,7 @@ itWithModels(
 itWithModels(
   'keeps a clean band around the Dervish studio right wall',
   async () => {
-    const { body, cuts, configuration } = await load(MountLevel.Studio);
+    const { body, cuts, configuration } = await loadDervish(MountLevel.Studio);
     const [x] = wall(cuts, RIGHT.torso).plane.point;
     const cracked: string[] = [];
     const steps = Math.round(BAND / SAMPLE);
@@ -256,19 +220,22 @@ itWithModels(
 itWithModels(
   'moves only the x of the Dervish studio right wall',
   async () => {
-    const studio = await load(MountLevel.Studio);
+    // The cut step runs before the hip armour moves, on the bare strip.
+    const studio = await loadDervish(MountLevel.Studio);
     const fitted = withRightAt(studio.cuts, FITTED_STUDIO_RIGHT);
     const original = JSON.stringify(fitted);
-    const fixed = dervishTorsoCuts(model, studio.body, fitted);
+    const fixed = dervishTorsoCuts(model, studio.strip, fitted);
     expect(fixed).toEqual(studio.cuts);
     expect(fixed.filter((c, i) => c !== fitted[i])).toEqual([
       wall(fixed, RIGHT.torso),
     ]);
     expect(JSON.stringify(fitted)).toBe(original);
-    expect(dervishTorsoCuts(model, studio.body, studio.cuts)).toBe(studio.cuts);
+    expect(dervishTorsoCuts(model, studio.strip, studio.cuts)).toBe(
+      studio.cuts,
+    );
 
-    const board = await load(MountLevel.Board);
-    expect(dervishTorsoCuts(model, board.body, board.cuts)).toBe(board.cuts);
+    const board = await loadDervish(MountLevel.Board);
+    expect(dervishTorsoCuts(model, board.strip, board.cuts)).toBe(board.cuts);
   },
   600000,
 );
@@ -276,7 +243,7 @@ itWithModels(
 itWithModels(
   'leaves other prints and unfit Dervish plans alone',
   async () => {
-    const { body, cuts } = await load(MountLevel.Studio);
+    const { strip: body, cuts } = await loadDervish(MountLevel.Studio);
     const fitted = withRightAt(cuts, FITTED_STUDIO_RIGHT);
     for (const other of ['other-print', 'clint-clnt-2-3t'])
       expect(dervishTorsoCuts(other, body, fitted)).toBe(fitted);

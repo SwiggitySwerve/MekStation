@@ -7,7 +7,7 @@
  * or not a loss would cut it, and its rim must match the legs edge for edge.
  * A shell on the waist that straddles the centre is a pelvis casting and
  * stays; one that reaches more than twice as far to one side as to the other
- * could be either, and is refused. A listed body that does not fit is an
+ * could be either, and is refused. A body handed over that does not fit is an
  * error.
  *
  * A piece the torso keeps counts as hip when it lies wholly on one side of
@@ -18,8 +18,23 @@
  * their torso), or that sits wholly in front of or behind them, which is where
  * collar and chin pieces sit. Nor is a twist: a piece that starts just above
  * the waist split stays on the torso and turns with it.
+ *
+ * A hip top can stand on a casting that is one piece with the pelvis and both
+ * legs, which belongs to no side. It is measured, not named: it reaches both
+ * sides of centre, neither more than twice as far as the other. Losing a leg
+ * may cut that leg off it, and only when all of these hold. Every face of
+ * every hip top stays. Under each top, what is left is at least as deep as
+ * the top is tall, measured down from the top's foot to the highest point the
+ * loss takes from the legs. And the casting loses surface only from faces that
+ * lie wholly on a lost leg's side of centre. A face that touches the centre,
+ * crosses it or lies on the other side keeps its corners and all of its area,
+ * though the cut may divide it. Arm and torso losses on their own never take
+ * any of the casting. Not covered: a part of the pelvis that lies wholly on
+ * one side cannot be told from that side's leg.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import { Triangle, Vector3 } from 'three';
+
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
@@ -41,7 +56,9 @@ import { loseSections } from './sectionLoss';
 import { stripMesh, type IStripMesh } from './stripMesh';
 import { countOpenSeams } from './verifySeams';
 
-/** Bodies that opt in. Every other body passes through untouched. */
+/** Bodies that `handOverHipTops` hands over while it places their cuts. The
+ * Dervish is not listed: its armour must first be cut free, after its cuts are
+ * final, so `dervishHipArmour` calls `handOver` itself. */
 export const HAND_OVER_BODIES: ReadonlySet<string> = new Set([
   'catapult-cplt-h2',
   'catapult-cplt-k2',
@@ -136,6 +153,82 @@ const shellFaces = (numbers: Numbers, mesh: IStripMesh, shell: Shell) => {
   return shell.triangles.map((t) => corners(of, mesh.indices, t));
 };
 
+/** Whether a waist piece or casting reaches one side of centre more than twice
+ * as far as the other. Every piece that does not cross the centre does. */
+const lopsided = (s: Shell) =>
+  Math.max(-s.lo[0], s.hi[0]) > 2 * Math.min(-s.lo[0], s.hi[0]);
+
+/** How far a corner of a divided face may stray from the face it came from. */
+const ON_FACE = 1e-4;
+
+const triangles = (surfaces: Surfaces, group: G): Triangle[] =>
+  surfaces
+    .filter((s) => s.group === group)
+    .flatMap(({ positions, indices }) =>
+      Array.from({ length: indices.length / 3 }, (_, t) => {
+        const [a, b, c] = [0, 1, 2].map((k) =>
+          new Vector3().fromArray(positions, 3 * indices[3 * t + k]),
+        );
+        return new Triangle(a, b, c);
+      }),
+    );
+
+/** Whether a face lies wholly on one side of centre, touching it nowhere. */
+const onSide = ({ a, b, c }: Triangle, sign: number) =>
+  Math.min(sign * a.x, sign * b.x, sign * c.x) > 0;
+
+/** The pieces that lie on a face and face the same way. */
+function piecesOn(
+  face: Triangle,
+  pieces: readonly Triangle[],
+): readonly Triangle[] {
+  const normal = face.getNormal(new Vector3());
+  const spot = new Vector3();
+  const on = (p: Vector3) =>
+    face.closestPointToPoint(p, spot).distanceTo(p) <= ON_FACE;
+  return pieces.filter(
+    (t) =>
+      on(t.a) && on(t.b) && on(t.c) && t.getNormal(spot).dot(normal) > 0.99,
+  );
+}
+
+/** Whether the pieces still draw the whole of a face, corners and area. */
+function covered(face: Triangle, pieces: readonly Triangle[]): boolean {
+  const own = piecesOn(face, pieces);
+  return (
+    [face.a, face.b, face.c].every((corner) =>
+      own.some((t) =>
+        [t.a, t.b, t.c].some((p) => p.distanceTo(corner) <= ON_FACE),
+      ),
+    ) &&
+    own.reduce((sum, t) => sum + t.getArea(), 0) >=
+      face.getArea() * (1 - 1e-3) - 1e-5
+  );
+}
+
+/** The highest point a loss takes from the legs: a corner that is gone, or one
+ * that the cut has made. */
+function cutHeight(numbers: Numbers, body: Surfaces, after: Surfaces): number {
+  const points = (surfaces: Surfaces) => {
+    const found = new Map<number, number>();
+    for (const { group, positions, indices } of surfaces) {
+      if (group !== G.Lower) continue;
+      const of = numbers(positions);
+      for (const i of indices) found.set(of[i], positions[3 * i + 2]);
+    }
+    return found;
+  };
+  const before = points(body),
+    left = points(after);
+  let top = -Infinity;
+  for (const [one, other] of [
+    [before, left],
+    [left, before],
+  ])
+    for (const [point, z] of one) if (!other.has(point) && z > top) top = z;
+  return top;
+}
+
 /** The shells of a torso mesh that start on the print's waist split, where
  * the hip tops and the pelvis plates stand. */
 export function onWaist(print: Surfaces, torso: IStripMesh): Shell[] {
@@ -147,7 +240,8 @@ export function onWaist(print: Surfaces, torso: IStripMesh): Shell[] {
  * every loss the cuts are closed, nothing new hangs loose, and each hip part
  * is whole. A hip part is a leg shell that carries a top, with its complete
  * casting, or a hip piece left on the torso. Only losing its own leg may take
- * a leg shell, and only by removing whole shells, so nothing of it can stay.
+ * a leg shell, and only by removing whole shells, so nothing of it can stay;
+ * the one exception is a casting shared with the pelvis, described above.
  * Which other castings go with a lost leg is for `keepHipDrums` to check, when
  * it places the cuts. */
 export function checkHipTops(
@@ -183,6 +277,20 @@ export function checkHipTops(
     side: BODY_SIDES.find((side) => side.sign === sideOf(shell)),
     group: mesh.group,
     own: shellFaces(numbers, mesh, shell).map(faceKey),
+    // A casting that belongs to neither side: its faces, to see what a leg
+    // loss takes of them.
+    shared:
+      mesh.group === G.Lower && !lopsided(shell)
+        ? shell.triangles.map((t) => {
+            const [a, b, c] = [0, 1, 2].map((k) =>
+              new Vector3().fromArray(
+                mesh.positions,
+                3 * mesh.indices[3 * t + k],
+              ),
+            );
+            return new Triangle(a, b, c);
+          })
+        : undefined,
   });
   const parts = [
     ...legMesh.shells
@@ -208,8 +316,10 @@ export function checkHipTops(
 
   const removals = cuts.filter((c) => c.mode === Mode.REMOVE_SHELLS);
   const looseAfter = newlyLoose(body);
+  const intact = new Set(faceKeys(numbers, body, G.Lower));
   for (const lost of [
     ...BODY_SIDES.map((side) => [side.thigh]),
+    BODY_SIDES.map((side) => side.thigh),
     ...HIP_LOSSES,
   ]) {
     const where = lost.join('+');
@@ -224,13 +334,41 @@ export function checkHipTops(
     const damaged = new Map(
       [G.Upper, G.Lower].map((g) => [g, new Set(faceKeys(numbers, after, g))]),
     );
-    for (const { what, side, group, own } of parts) {
+    const legs = BODY_SIDES.filter((s) => lost.includes(s.thigh));
+    /** Whether a lost leg may be cut off a casting that both legs share. */
+    const cutOff = (shared: readonly Triangle[], own: number[]) => {
+      const left = damaged.get(G.Lower)!;
+      if (!tops.every((t) => t.own.every((f) => left.has(faceKey(f)))))
+        return false;
+      const keys = faceKeys(numbers, after, G.Lower);
+      const pieces = triangles(after, G.Lower).filter(
+        (_, i) => !intact.has(keys[i]),
+      );
+      // A cut along edges the casting already has makes no new corner, so the
+      // faces that are gone without a piece count with all their height.
+      const was = faceKeys(numbers, body, G.Lower);
+      const cut = triangles(body, G.Lower)
+        .filter((f, i) => !left.has(was[i]) && !piecesOn(f, pieces).length)
+        .reduce(
+          (top, { a, b, c }) => Math.max(top, a.z, b.z, c.z),
+          cutHeight(numbers, body, after),
+        );
+      if (!tops.every(({ shell: { lo, hi } }) => lo[2] - cut >= hi[2] - lo[2]))
+        return false;
+      return shared.every(
+        (face, i) =>
+          left.has(own[i]) ||
+          legs.some(({ sign }) => onSide(face, sign)) ||
+          covered(face, pieces),
+      );
+    };
+    for (const { what, side, group, own, shared } of parts) {
       const whole = own.every((f) => damaged.get(group)!.has(f));
       const gone =
         group === G.Lower &&
         lost.some((s) => s === side?.thigh) &&
         !own.some((f) => unremoved.has(f));
-      if (!whole && !gone)
+      if (!whole && !gone && !(shared && legs.length && cutOff(shared, own)))
         refuse(side?.name ?? 'centre', `losing ${where} cuts ${what}`);
     }
     const open = countOpenSeams(body, after, selected);
@@ -268,8 +406,6 @@ function moveHipTops(
     );
   if (across.some(cut))
     refuse('centre', 'a centre casting on the waist would be cut');
-  const lopsided = (s: Shell) =>
-    Math.max(-s.lo[0], s.hi[0]) > 2 * Math.min(-s.lo[0], s.hi[0]);
   if (across.some(lopsided))
     refuse('centre', 'cannot tell a pelvis casting from a hip top');
 

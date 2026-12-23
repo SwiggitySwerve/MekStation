@@ -705,6 +705,177 @@ describe('handing the hip tops to the legs', () => {
     );
   });
 
+  /** A pelvis cast in one piece with both legs, drawn in x and z and two
+   * units deep: two columns up to the waist at x 3 to 5, with edges round them
+   * at 9.5, and a bridge between them. With `seamed` the bridge has a joint on
+   * the centre line. */
+  function pelvisAndLegs(seamed = false): V[][] {
+    const quads: [number, number, number, number][] = [];
+    for (const { sign } of BODY_SIDES) {
+      for (const [a, b, z0, z1] of [
+        [3, 5, 0, 5],
+        [3, 5, 5, 8],
+        [3, 5, 8, 9.5],
+        [3, 5, 9.5, 10],
+        [2, 3, 5, 8],
+      ] as const)
+        quads.push([...mirrored(sign, [a, b]), z0, z1]);
+      if (seamed) quads.push([...mirrored(sign, [0, 2]), 5, 8]);
+    }
+    if (!seamed) quads.push([-2, 2, 5, 8]);
+    const around = ([x0, x1, z0, z1]: (typeof quads)[number]) =>
+      [
+        [x0, z0],
+        [x1, z0],
+        [x1, z1],
+        [x0, z1],
+      ] as const;
+    const side = (a: readonly number[], b: readonly number[]) =>
+      [String(a), String(b)].sort().join();
+    const sides = quads.flatMap((q) => {
+      const c = around(q);
+      return c.map((a, i) => side(a, c[(i + 1) % 4]));
+    });
+    return quads.flatMap((quad) => {
+      const c = around(quad);
+      const at = (i: number, y: number): V => [c[i][0], y, c[i][1]];
+      const flat = [
+        [at(0, -1), at(1, -1), at(2, -1)],
+        [at(0, -1), at(2, -1), at(3, -1)],
+        [at(0, 1), at(2, 1), at(1, 1)],
+        [at(0, 1), at(3, 1), at(2, 1)],
+      ];
+      // A side shared by two quads lies inside the casting.
+      const walls = c.flatMap((a, i) => {
+        const j = (i + 1) % 4;
+        return sides.filter((k) => k === side(a, c[j])).length > 1
+          ? []
+          : [
+              [at(i, -1), at(i, 1), at(j, 1)],
+              [at(i, -1), at(j, 1), at(j, -1)],
+            ];
+      });
+      return [...flat, ...walls];
+    });
+  }
+
+  /** Takes what lies below `z` from `from` outward on one side. A negative
+   * `from` reaches past the centre. */
+  const knife = (
+    section: S,
+    sign: number,
+    z: number,
+    from = 2,
+  ): ISectionCut => {
+    const [near, far] = mirrored(sign, [from, 20]);
+    return {
+      section,
+      group: G.Lower,
+      mode: Mode.CLIP_AND_CAP,
+      clipBounds: true,
+      plane: { point: [0, 0, z], normal: [0, 0, -1] },
+      bounds: { lo: [near, -5, -1], hi: [far, 5, 15] },
+    };
+  };
+  const [left, right] = BODY_SIDES;
+  const walls = plan.filter((c) => c.group === G.Upper);
+  const legs = (low: number, high = low, from = 2) => [
+    ...walls,
+    knife(left.thigh, -1, low, from),
+    knife(right.thigh, 1, high, from),
+  ];
+  // It reaches down over the bridge and into the tops, so a leg cut that severs
+  // a casting does not also leave it loose: only the hip rules can refuse it.
+  const chest = box([-8, 8], [-2, 2], [7.9, 20]);
+  /** Hand over onto the one-piece casting and ship these cuts. */
+  const shipped =
+    (cuts: readonly ISectionCut[], seamed = false) =>
+    () =>
+      handOver(
+        [
+          surface(G.Lower, pelvisAndLegs(seamed)),
+          surface(G.Upper, top(-1), top(1), chest),
+        ],
+        legs(4),
+        'test studio',
+        () => cuts,
+      );
+
+  it('lets a lost leg be cut off a pelvis cast in one with both legs', () => {
+    expect(shipped(legs(4))).not.toThrow();
+    expect(shipped(legs(4), true)).not.toThrow();
+  });
+
+  it('refuses a left leg cut through the hip armour', () => {
+    expect(shipped(legs(11, 4))).toThrow(
+      /test studio centre: losing left-thigh cuts a hip top or its casting/,
+    );
+  });
+
+  it('refuses a right leg cut through the hip armour', () => {
+    expect(shipped(legs(4, 11))).toThrow(
+      /test studio centre: losing right-thigh cuts a hip top or its casting/,
+    );
+  });
+
+  it('refuses a leg cut just above the waist', () => {
+    expect(shipped(legs(10.1))).toThrow(
+      /losing (left|right)-thigh cuts a hip top or its casting/,
+    );
+  });
+
+  it('refuses an arm loss that also slices the leg casting', () => {
+    expect(shipped([...legs(4), knife(right.arm, 1, 4)])).toThrow(
+      /losing right-upper-arm cuts a hip top or its casting/,
+    );
+  });
+
+  it('refuses a torso loss that also slices the hip armour', () => {
+    expect(shipped([...legs(4), knife(right.torso, 1, 11)])).toThrow(
+      /losing right-torso cuts a hip top or its casting/,
+    );
+  });
+
+  it('refuses a leg cut that leaves the armour on a thin remnant', () => {
+    // One unit under tops that are two units tall.
+    expect(shipped(legs(9))).toThrow(
+      /losing (left|right)-thigh cuts a hip top or its casting/,
+    );
+  });
+
+  it('refuses a thin remnant cut along edges the casting already has', () => {
+    // At 9.5 and at the waist the cut makes no corner that was not there.
+    for (const z of [9.5, 10])
+      expect(shipped(legs(z))).toThrow(
+        /losing (left|right)-thigh cuts a hip top or its casting/,
+      );
+  });
+
+  it('refuses a leg loss that takes a band out of the pelvis', () => {
+    // The bridge keeps its corners above and below the band, not its area.
+    const { plane, ...band } = knife(right.thigh, 1, 6.5, -1);
+    const [lo, hi] = [band.bounds!.lo, band.bounds!.hi];
+    expect(
+      shipped([
+        ...legs(4),
+        { ...band, plane, bounds: { lo: [lo[0], lo[1], 6], hi } },
+      ]),
+    ).toThrow(/losing right-thigh cuts a hip top or its casting/);
+  });
+
+  it('refuses a leg loss that also takes the pelvis or the other leg', () => {
+    const refusal = /losing (left|right)-thigh cuts a hip top or its casting/;
+    // Past the centre into the bridge, deep enough under the tops.
+    expect(shipped(legs(7, 7, -1))).toThrow(refusal);
+    // The whole of the other leg, under the bridge.
+    expect(shipped([...legs(4), knife(right.thigh, 1, 4, -20)])).toThrow(
+      /losing right-thigh cuts a hip top or its casting/,
+    );
+    // Up to the centre only, where the bridge has a joint: a face that
+    // touches the centre stays too.
+    expect(shipped(legs(7, 7, 0), true)).toThrow(refusal);
+  });
+
   // A hull whose roof is missing over one thin strip on the right wall.
   const slotted = [
     ...box([-8, 3.995], [-2, 2], [14, 20]).slice(0, 10),
