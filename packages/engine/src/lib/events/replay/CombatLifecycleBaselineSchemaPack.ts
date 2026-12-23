@@ -207,11 +207,16 @@ const recordedGameUnitSchema = gameUnitSchema
             'Condition must match the recorded construction and its limits',
         });
     }
-    const places = [
-      ...(condition.destroyedLocations ?? []),
-      ...(condition.criticalHits ?? []).map((hit) => hit.location),
-    ];
-    if (places.some((place) => !Object.hasOwn(limits.structure, place)))
+    // An aircraft has one structure and is hit in its armored arcs.
+    const hitPlaces = unit.aerospaceInit ? limits.armor : limits.structure;
+    if (
+      condition.destroyedLocations?.some(
+        (place) => !Object.hasOwn(limits.structure, place),
+      ) ||
+      condition.criticalHits?.some(
+        ({ location }) => !Object.hasOwn(hitPlaces, location),
+      )
+    )
       ctx.addIssue({
         code: 'custom',
         path: ['campaignCondition'],

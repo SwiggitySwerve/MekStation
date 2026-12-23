@@ -25,6 +25,8 @@ The [Solo workshop](../recovery/RULES.md) uses the same ticket completion and st
 
 Rebuilding a location restores `combatReady` only when that location is the center torso. Any other repair leaves the flag as it was, so an arm cannot bring back a unit with a destroyed engine.
 
+A vehicle's motive system and its wounded crew positions are component tickets without a part: they take the hours of a component and nothing from stores. MekHQ has no replacement for a motive system either (`MekHQ/src/mekhq/campaign/parts/MotiveSystem.java:163-166`).
+
 ## Lifecycle and pruning
 
 Active work is queued, in-progress or parts-needed. Completed and cancelled tickets are terminal. Terminal work is excluded from active bay rows, counts, totals and warnings immediately.

@@ -51,17 +51,20 @@ function label(ticket: IRepairTicket, kind: WorkKind): string {
   }
 }
 
-function validWork(ticket: IRepairTicket, partId: string): boolean {
+function validWork(ticket: IRepairTicket, reference: IRepairTicket): boolean {
   const points = ticket.kind === 'component' ? 1 : ticket.pointsToRestore;
   if (!points || !Number.isSafeInteger(points) || points < 1) return false;
-  const [part] = ticket.partsRequired;
+  const [expected] = reference.partsRequired;
   const hours = ticket.remainingHours ?? ticket.expectedHours;
   return (
-    ticket.partsRequired.length === 1 &&
-    part.partId === partId &&
-    part.quantity === points &&
-    typeof part.matched === 'boolean' &&
-    (!part.matched || !!part.matchedFromInventoryId) &&
+    ticket.partsRequired.length === reference.partsRequired.length &&
+    ticket.partsRequired.every(
+      (part) =>
+        part.partId === expected.partId &&
+        part.quantity === points &&
+        typeof part.matched === 'boolean' &&
+        (!part.matched || !!part.matchedFromInventoryId),
+    ) &&
     Number.isFinite(hours) &&
     hours > 0 &&
     hours <= ticket.expectedHours &&
@@ -89,7 +92,7 @@ function targetBlocker(
   }
   if (!reference)
     return `No matching damage or ammunition shortage for ${name}.`;
-  if (!tickets.every((t) => validWork(t, reference.partsRequired[0].partId)))
+  if (!tickets.every((t) => validWork(t, reference)))
     return `Check the quantities, parts and work hours for ${name}.`;
   if (kind !== 'component') {
     const missing = reference.pointsToRestore!;

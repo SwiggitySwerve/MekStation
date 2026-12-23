@@ -219,7 +219,9 @@ function ticketDetail(ticket: IRepairTicket): string {
     case 'structure':
       return `Restore ${ticket.pointsToRestore} structure points on ${ticket.location}`;
     case 'component':
-      return `Replace ${ticket.componentName} (${ticket.location})`;
+      return ticket.partsRequired.length > 0
+        ? `Replace ${ticket.componentName} (${ticket.location})`
+        : `${ticket.componentName} (${ticket.location})`;
     case 'ammo':
       return `Load ${ticket.pointsToRestore} rounds into ${ticket.ammoBinId}`;
     case 'heat-recovery':
