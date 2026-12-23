@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -203,6 +204,32 @@ export async function seedMatch(
   }
   assert.ok(readMatches(path.join(scratch, 'with.db')).has(id), `${id} saved`);
   log(`seeded ${id} in ${database} (-wal only)`);
+}
+
+/**
+ * Keeps every other program from opening a file until the returned release is
+ * called. Denying access would not do: an administrator can bypass that.
+ * PowerShell because Node always opens files shared.
+ */
+export async function lockFile(file: string): Promise<() => Promise<void>> {
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$file = [IO.File]::Open($env:FILE_TO_LOCK, 'Open', 'Read', 'None')",
+    "[Console]::Out.WriteLine('locked')",
+    '[void][Console]::In.ReadLine()',
+    '$file.Close()',
+  ].join('; ');
+  const child = spawn('powershell.exe', ['-NoProfile', '-Command', script], {
+    env: { ...process.env, FILE_TO_LOCK: file },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const exited = once(child, 'exit');
+  const first = await Promise.race([once(child.stdout, 'data'), exited]);
+  assert.match(String(first[0]), /locked/, `${file} is locked`);
+  return async () => {
+    child.stdin.end();
+    await exited;
+  };
 }
 
 /** Keeps committing matches from the installed app until it is stopped. */

@@ -4,10 +4,10 @@
  *
  *   node scripts/desktop-update/run-case.ts <case>
  *
- * Needs OLD_INSTALLER, NEW_INSTALLER, NEW_PORTABLE and NEW_VERSION.
+ * Needs OLD_INSTALLER, NEW_INSTALLER, NEW_PORTABLE, NEW_VERSION and
+ * NO_COPY_CHECK_INSTALLER.
  */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import {
   currentDatabase,
   installs,
   killApp,
+  lockFile,
   log,
   MATCH_DB,
   oldDatabase,
@@ -47,6 +48,7 @@ const oldInstaller = path.resolve(required('OLD_INSTALLER'));
 const newInstaller = path.resolve(required('NEW_INSTALLER'));
 const newPortable = path.resolve(required('NEW_PORTABLE'));
 const newVersion = required('NEW_VERSION');
+const noCopyCheckInstaller = path.resolve(required('NO_COPY_CHECK_INSTALLER'));
 
 /** Installs 2.1.3 and returns its folder. */
 async function installOld(
@@ -149,23 +151,27 @@ async function failedRescue(): Promise<void> {
   await expectMatches(['first', 'second']);
 }
 
-/** The -wal, which holds the newest matches, cannot be read. */
-async function failedCopy(): Promise<void> {
+const INCOMPLETE_COPY = 'the app must not find an incomplete copy';
+
+/** Another program locks the -wal, which holds the newest matches. */
+async function failedCopy(installer = newInstaller): Promise<void> {
   const directory = await installOld();
   await saveOldMatch(directory, 'first');
   const before = fingerprint(directory);
+  const target = path.join(userData, 'pre-update-matches');
   const wal = `${oldDatabase(directory)}-wal`;
-  const icacls = (...args: string[]) =>
-    assert.equal(spawnSync('icacls', [wal, ...args]).status, 0);
-  icacls('/deny', '*S-1-1-0:(RD)');
-  assert.throws(() => fs.readFileSync(wal), 'the -wal is unreadable');
-
-  assert.equal(await runInstaller(newInstaller, ['/S']), 2);
-  assert.ok(
-    !fs.existsSync(path.join(userData, 'pre-update-matches')),
-    'the app must not find an incomplete copy',
-  );
-  icacls('/remove:d', '*S-1-1-0');
+  const unlock = await lockFile(wal);
+  try {
+    assert.throws(() => fs.readFileSync(wal), { code: 'EBUSY' });
+    assert.equal(await runInstaller(installer, ['/S']), 2);
+  } finally {
+    await unlock();
+  }
+  assert.ok(!fs.existsSync(target), INCOMPLETE_COPY);
+  // The database is there, so the installer got as far as copying.
+  const copied = fs.readdirSync(`${target}.partial`);
+  log(`copied before the failure: ${copied.join(', ')}`);
+  assert.ok(copied.includes(MATCH_DB), 'the copy had started');
   assert.deepEqual(fingerprint(directory), before, 'old version unchanged');
 
   await update(['/S']);
@@ -290,7 +296,12 @@ const CASES: Readonly<Record<string, () => Promise<void>>> = {
     assert.equal(newInstall().directory, folder);
   },
   'failed-rescue': failedRescue,
-  'failed-copy': failedCopy,
+  'failed-copy': () => failedCopy(),
+  // Proves that failed-copy notices when the installer's check is missing.
+  'failed-copy-unchecked': () =>
+    assert.rejects(failedCopy(noCopyCheckInstaller), {
+      message: INCOMPLETE_COPY,
+    }),
   'failed-rename': failedRename,
   'running-new-folder': () =>
     updateWhileRunning(['/S', '/currentuser', '/D=C:\\Games New\\MekStation']),

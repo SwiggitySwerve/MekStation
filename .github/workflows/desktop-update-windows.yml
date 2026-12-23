@@ -73,6 +73,22 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # The same installer without its check that the copy worked. The case
+      # failed-copy-unchecked proves that the test notices.
+      - name: Build faulty installer
+        working-directory: desktop
+        shell: bash
+        run: |
+          script=installer/preserve-matches.nsh
+          sed -i.original '/CopyFiles \/SILENT/{n;/stopOnError/d}' "$script"
+          if diff "$script.original" "$script"; then exit 1; fi
+          npx electron-builder --win nsis --x64 --prepackaged release/win-unpacked \
+            --config.extraMetadata.version="$NEW_VERSION" \
+            --config.compression=store --config.directories.output=faulty --publish never
+          mv "faulty/MekStation-$NEW_VERSION-win-x64.exe" release/no-copy-check-win-x64.exe
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
       - name: Upload test installer
         uses: actions/upload-artifact@v7
         with:
@@ -97,6 +113,7 @@ jobs:
           - custom-folder
           - failed-rescue
           - failed-copy
+          - failed-copy-unchecked
           - failed-rename
           - running-new-folder
           - running-to-all-users
@@ -136,6 +153,7 @@ jobs:
         env:
           OLD_INSTALLER: installers/MekStation-2.1.3-win-x64.exe
           NEW_INSTALLER: installers/MekStation-${{ env.NEW_VERSION }}-win-x64.exe
+          NO_COPY_CHECK_INSTALLER: installers/no-copy-check-win-x64.exe
           NEW_PORTABLE: installers/MekStation-${{ env.NEW_VERSION }}-portable.exe
         run: node scripts/desktop-update/run-case.ts "${{ matrix.case }}"
 
