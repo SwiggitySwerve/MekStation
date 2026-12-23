@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { CockpitType } from '@/types/construction/CockpitType';
+
 import type {
   IActuatorDamage,
   ICombatContext,
@@ -111,31 +113,29 @@ describe('calculateTargetingComputerModifier', () => {
 });
 
 describe('calculateSensorDamageModifier', () => {
-  it('should return null for 0 sensor hits', () => {
-    expect(calculateSensorDamageModifier(0)).toBeNull();
+  it.each([
+    ["a 'Mech", {}, [0, 2, Infinity]],
+    ['an IndustrialMech', { hasIndustrialStructure: true }, [0, Infinity]],
+    [
+      'a torso-mounted cockpit',
+      { cockpitType: CockpitType.TORSO_MOUNTED },
+      [0, 2, 4, Infinity],
+    ],
+    ['a vehicle', { combatStateKind: 'vehicle' }, [0, 1, 2, 3, Infinity]],
+  ])('adds what each hit costs %s', (_, unit, byHits) => {
+    expect(
+      byHits.map(
+        (__, sensorHits) =>
+          calculateSensorDamageModifier({ ...unit, sensorHits })?.value ?? 0,
+      ),
+    ).toEqual(byHits);
   });
 
-  it('should return null for negative sensor hits', () => {
-    expect(calculateSensorDamageModifier(-1)).toBeNull();
-  });
-
-  it('should return +1 for 1 sensor hit', () => {
-    const mod = calculateSensorDamageModifier(1);
-    expect(mod?.value).toBe(1);
-  });
-
-  it('should return +2 for 2 sensor hits', () => {
-    const mod = calculateSensorDamageModifier(2);
-    expect(mod?.value).toBe(2);
-  });
-
-  it('should set source to damage', () => {
-    expect(calculateSensorDamageModifier(1)?.source).toBe('damage');
-  });
-
-  it('should include hit count in description', () => {
-    const mod = calculateSensorDamageModifier(3);
-    expect(mod?.description).toContain('3');
+  it('names the hits', () => {
+    expect(calculateSensorDamageModifier({ sensorHits: 1 })).toMatchObject({
+      source: 'damage',
+      description: '1 sensor hit: +2',
+    });
   });
 });
 

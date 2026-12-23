@@ -9,6 +9,11 @@ import {
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import {
+  sensorDamage,
+  SENSORS_DESTROYED,
+  type ISensorFacts,
+} from '../sensorDamage';
 import { getSharpshooterBonus } from '../spaModifiers';
 
 /**
@@ -116,17 +121,19 @@ export function calculateSecondaryTargetModifier(
 }
 
 export function calculateSensorDamageModifier(
-  sensorHits: number,
+  attacker: ISensorFacts,
 ): IToHitModifierDetail | null {
-  if (sensorHits <= 0) {
-    return null;
-  }
+  const { hits, toHitModifier } = sensorDamage(attacker);
+  if (toHitModifier === 0) return null;
 
   return {
     name: 'Sensor Damage',
-    value: sensorHits,
+    value: toHitModifier,
     source: 'damage',
-    description: `${sensorHits} sensor hit${sensorHits > 1 ? 's' : ''}: +${sensorHits}`,
+    description:
+      toHitModifier === Infinity
+        ? SENSORS_DESTROYED
+        : `${hits} sensor hit${hits > 1 ? 's' : ''}: +${toHitModifier}`,
   };
 }
 

@@ -210,7 +210,7 @@ describe('BattleMech to-hit support matrix modifiers', () => {
       expectedModifierName: 'Sensor Damage',
       calculate: () =>
         calculateToHit(
-          makeAttacker({ sensorHits: 2 }),
+          makeAttacker({ sensorHits: 1 }),
           makeTarget(),
           RangeBracket.Short,
           3,

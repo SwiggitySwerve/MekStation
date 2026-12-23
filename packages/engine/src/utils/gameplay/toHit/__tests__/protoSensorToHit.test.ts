@@ -152,10 +152,10 @@ describe('calculateToHit — ProtoMech head sensors (no C3)', () => {
     expect(result.finalToHit).toBe(6);
   });
 
-  it('BattleMech sensor hits keep their existing contract', () => {
+  it("a 'Mech keeps its long range and pays its own sensor modifier", () => {
     const result = calculateToHit({
       attacker: {
-        ...proto(2),
+        ...proto(1),
         unitType: UnitType.BATTLEMECH,
         combatStateKind: undefined,
       },

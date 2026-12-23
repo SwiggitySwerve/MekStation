@@ -17,7 +17,6 @@ import { calculateStealthArmorModifier } from '../electronicWarfare/stealth';
 import { infantryKind } from '../infantry/identity';
 import { sameHexInfantryModifiers } from '../infantry/ranged';
 import {
-  effectiveSensorHits,
   protoSensorRangeBlocked,
   protoSensorRangeBlockReason,
 } from '../protomech/sensorRestrictions';
@@ -316,13 +315,9 @@ function collectAttackerConditionModifiers({
     ...attacker.damageModifiers,
     ...calculateWeaponAccuracyModifiers(attacker, directRangeBracket),
   ];
-  const sensorHits = effectiveSensorHits(attacker);
 
   appendModifier(modifiers, getPilotWoundModifier(attacker, rules));
-  appendModifier(
-    modifiers,
-    sensorHits ? calculateSensorDamageModifier(sensorHits) : null,
-  );
+  appendModifier(modifiers, calculateSensorDamageModifier(attacker));
   appendModifier(
     modifiers,
     attacker.actuatorDamage

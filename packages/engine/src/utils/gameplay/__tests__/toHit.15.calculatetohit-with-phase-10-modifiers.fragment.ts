@@ -71,8 +71,8 @@ describe('calculateToHit with Phase 10 modifiers', () => {
     const attacker = createTestAttackerState({ gunnery: 4, sensorHits: 1 });
     const target = createTestTargetState();
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + sensor 1 = 5
-    expect(result.finalToHit).toBe(5);
+    // Gunnery 4 + sensor 2 = 6
+    expect(result.finalToHit).toBe(6);
     expect(result.modifiers.some((m) => m.name === 'Sensor Damage')).toBe(true);
   });
 
@@ -200,8 +200,8 @@ describe('calculateToHit with Phase 10 modifiers', () => {
     });
     const target = createTestTargetState();
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + wounds 1 + sensor 1 + TC -1 + prone 2 = 7
-    expect(result.finalToHit).toBe(7);
+    // Gunnery 4 + wounds 1 + sensor 2 + TC -1 + prone 2 = 8
+    expect(result.finalToHit).toBe(8);
   });
 
   it('should not apply optional modifiers when not set', () => {
@@ -237,7 +237,7 @@ describe('calculateToHit with Phase 10 modifiers', () => {
       gunnery: 4,
       movementType: MovementType.Jump,
       pilotWounds: 3,
-      sensorHits: 2,
+      sensorHits: 1,
       calledShot: true,
     });
     const target = createTestTargetState({

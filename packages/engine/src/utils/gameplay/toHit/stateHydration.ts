@@ -15,10 +15,7 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
-import {
-  effectiveSensorHits,
-  isProtoMechSensorUnit,
-} from '../protomech/sensorRestrictions';
+import { unitSensorHits } from '../sensorDamage';
 import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   deriveVehicleToHitContext,
@@ -130,10 +127,9 @@ export function buildWeaponAttackAttackerToHitState(
       !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
         ? unit.pilotWounds
         : undefined,
-    // ProtoMech head sensors: destroyed Head counts as 2, capped at 2.
-    sensorHits: isProtoMechSensorUnit(unit)
-      ? effectiveSensorHits(unit)
-      : unit.componentDamage?.sensorHits,
+    sensorHits: unitSensorHits(unit),
+    cockpitType: unit.cockpitType,
+    hasIndustrialStructure: unit.hasIndustrialStructure,
     actuatorDamage: buildWeaponAttackActuatorDamage(unit.componentDamage),
     targetingComputer:
       unit.targetingComputerEquipment === true ||

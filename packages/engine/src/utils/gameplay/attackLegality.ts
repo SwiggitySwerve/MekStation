@@ -48,6 +48,7 @@ import {
   isIndirectFireCapable,
 } from './indirectFire';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { sensorsDestroyedReason } from './sensorDamage';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
 
 export {
@@ -507,6 +508,8 @@ export function evaluateAttackDeclaration(input: {
   if (!operability.canAttack) {
     return invalidTargetFailure(operability.details!, input.weaponIds[0]);
   }
+  const blind = sensorsDestroyedReason(input.attackerUnit);
+  if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
