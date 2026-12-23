@@ -203,41 +203,22 @@ test('the workflow transports the generated JSON to all existing shard invocatio
     matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] },
   });
   assert.equal(jobs.e2e['timeout-minutes'], 15);
-  // The data specs run beside the smoke suite, on their own port, and never
-  // beside the gates, which have no retry. Both data steps run under the
-  // condition that some specs were selected.
-  const [gates, start, smoke, report] = [
-    'Run seam anchor, customizer and GM ledger regression gates',
-    'Start data- and flow-keyed regression specs',
-    'Run customizer library and tactical-map visual smoke',
-    'Run data- and flow-keyed regression specs',
-  ].map(at);
-  assert.ok(gates > at('Wait for production build'));
-  assert.ok(gates < start && start < smoke && smoke < report);
-  for (const index of [start, report]) {
-    const step = jobs.e2e.steps[index];
-    assert.equal(
-      step.if,
-      "${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}",
-    );
-    assert.equal(step['continue-on-error'], undefined);
-  }
+  // The suites run one after another: another suite beside them made the gates
+  // and the data specs pass their time limits.
+  const data = jobs.e2e.steps[at('Run data- and flow-keyed regression specs')];
   assert.equal(
-    jobs.e2e.steps[start].run,
-    'node scripts/ci/background-step.mjs start data-specs -- node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data',
+    data.if,
+    "${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}",
   );
   assert.equal(
-    jobs.e2e.steps[report].run,
-    'node scripts/ci/background-step.mjs wait data-specs',
+    data.run,
+    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data',
   );
   assert.equal(
-    jobs.e2e.steps[start].env.MEKSTATION_E2E_SERVER_COMMAND,
+    data.env.MEKSTATION_E2E_SERVER_COMMAND,
     'node .next/standalone/server.js',
   );
-  const ports = [start, smoke].map(
-    (index) => jobs.e2e.steps[index].env.MEKSTATION_E2E_PORT,
-  );
-  assert.notEqual(ports[0], ports[1], 'two servers need two ports');
+  assert.equal(data['continue-on-error'], undefined);
   assert.ok(jobs['lint-and-test'].needs.includes('e2e'));
   // Every runner step plans the same shard count the matrix runs; a step planning
   // more shards than the matrix has would leave its last shards' tests unrun.
@@ -264,7 +245,10 @@ test('the workflow transports the generated JSON to all existing shard invocatio
       assert.equal(parsed.shardCount, shards.length);
       return parsed.suite.name;
     });
-    assert.deepEqual(names.sort(), suites.map(({ name }) => name).sort());
+    assert.deepEqual(
+      names,
+      suites.map(({ name }) => name),
+    );
   }
 });
 

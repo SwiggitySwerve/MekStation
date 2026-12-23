@@ -744,9 +744,9 @@ jobs:
   #     47785466093).
   #   - the data suite runs only what change detection selected: specs that
   #     name a changed unit file, plus the PR-tier flows of
-  #     config/playwright/shared-flows.json whose paths the PR changed. It has
-  #     one worker and runs beside the smoke specs, on a second server with
-  #     its own port and database, never beside the gates.
+  #     config/playwright/shared-flows.json whose paths the PR changed. One
+  #     worker, after the other suites: beside the gates or the smoke specs
+  #     tests passed their time limits (runs 51278328141 and 51282292819).
   #   - smoke specs keep the config's CI retries. The customizer library
   #     suite (each test saves under a unique per-worker/UUID chassis/model)
   #     and the tactical-map visual smoke run as one Playwright invocation on
@@ -849,21 +849,6 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
         run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/gates
 
-      # Beside the smoke suite below, never beside the gates: those have no
-      # retry, and a PDF gate passed its 30 s limit there (run 51278328141).
-      # "Run data- and flow-keyed regression specs" reports it. Its own port and
-      # per-run database keep the two servers apart.
-      - name: Start data- and flow-keyed regression specs
-        if: ${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}
-        env:
-          CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
-          MEKSTATION_E2E_PORT: '3700'
-          MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
-          HOSTNAME: '127.0.0.1'
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
-          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
-        run: node scripts/ci/background-step.mjs start data-specs -- node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data
-
       # Each library test saves under a unique per-worker/UUID chassis/model
       # and cleans up its own savedId, so all 4 workers run hermetically. The
       # tactical-map smoke shares the run: one server boot and census, and its
@@ -880,8 +865,13 @@ jobs:
 
       - name: Run data- and flow-keyed regression specs
         if: ${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}
-        timeout-minutes: 11
-        run: node scripts/ci/background-step.mjs wait data-specs
+        env:
+          CI_E2E_DATA_SPECS: ${{ steps.changes.outputs.data-specs || '[]' }}
+          MEKSTATION_E2E_SERVER_COMMAND: 'node .next/standalone/server.js'
+          HOSTNAME: '127.0.0.1'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
+          PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
+        run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data
 
       # Each test that passed only on retry becomes a warning annotation at
       # its spec line and a row in the job summary; Playwright's github

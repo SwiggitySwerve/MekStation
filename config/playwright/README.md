@@ -14,21 +14,20 @@ refreshed). A `test.fail()` test's first-attempt expected failure
 is recorded like a pass. Missing specs, duplicates, collection errors or
 invalid weights fail.
 
-The planner assigns the longest groups first to the PR shard that would end
-first (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
+The planner assigns the longest groups first to the lightest of the PR
+shards (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
 PR Checks uses eight shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
 split by test, with one worker for gates and four for library-smoke. Data
 and shared-flow specs stay together by file on one worker, except a file listed
-in the suite's `splitFiles`. They run beside library-smoke on their own server, so
-the planner counts only the longer of the two.
+in the suite's `splitFiles`.
 
 Before execution, the runner verifies its generated native `--test-list` against
 Playwright's actual selection. After execution it verifies the JSON report
 against the same plan. The original gate retries remain zero with retained
 failure traces; the library-smoke suite (the customizer library and the
 tactical-map smoke in one 4-worker run) retains its configured retries. The
-gate suite runs before it, and the data suite beside it.
+gate suite runs before it, and the data suite after it.
 
 CI uploads each shard's plan and JSON reports for three days. Refresh weights
 from downloaded reports, then review and format the generated JSON:
